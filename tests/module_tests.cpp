@@ -2252,6 +2252,76 @@ TEST_SUITE("modules") {
         checkSpeed("delay", ref);
     }
 
+    TEST_CASE("grains: a clean echo with nothing turned up; scatter, pitch, reverse, spread and feedback each change it") {
+        const auto click = impulse(3.0);
+        auto wet = [&](std::map<std::string, float> p, const AudioData& in) {
+            p["mix"] = 1.f;
+            if (!p.count("spread")) p["spread"] = 0.f;
+            return render(*load("effects/grains.dsp", std::move(p)).processor, in.numFrames() / kRate, &in).audio;
+        };
+        // The part of the energy between two times.
+        auto share = [](const AudioData& a, double from, double to) {
+            double in = 0.0, all = 0.0;
+            for (size_t i = 0; i < a.numFrames(); ++i) {
+                const double v = static_cast<double>(a.channels[0][i]) * a.channels[0][i];
+                all += v;
+                if (i >= static_cast<size_t>(from * kRate) && i < static_cast<size_t>(to * kRate)) in += v;
+            }
+            return in / std::max(all, 1e-18);
+        };
+        // Nothing turned up: the click comes back once, 250 ms later, as loud as it went in, the same on both sides.
+        const auto echo = wet({}, click);
+        CHECK(allFinite(echo));
+        CHECK(share(echo, 0.249, 0.252) > 0.999);
+        CHECK(peak(echo) == doctest::Approx(peak(click)).epsilon(0.02));
+        CHECK(rms(echo, 0.0, 3.0, 0) == doctest::Approx(rms(echo, 0.0, 3.0, 1)).epsilon(0.001));
+        // A steady tone comes through whole: the fades add up, with no flutter at the grain rate.
+        const auto tone = sine(440.0, 3.0, 0.5f);
+        const auto through = wet({}, tone);
+        CHECK(rms(through, 1.0, 1.02) == doctest::Approx(rms(tone, 1.0, 1.02)).epsilon(0.02));
+        CHECK(rms(through, 1.07, 1.09) == doctest::Approx(rms(tone, 1.0, 1.02)).epsilon(0.02));
+        CHECK(pitchOf(through, 1.0, 2.0) == doctest::Approx(440.0).epsilon(0.01));
+        // Scatter takes grains from other moments: the click comes back several times, later.
+        const auto cloud = wet({{"scatter", 1.f}}, click);
+        CHECK(share(cloud, 0.249, 0.252) < 0.6);
+        CHECK(share(cloud, 0.26, 1.3) > 0.4);
+        CHECK(rms(cloud, 0.0, 0.24) < 1e-6);
+        // Pitch: an octave up doubles the tone, an octave down halves it. (Grains of
+        // this size hold a whole number of cycles and start a whole number apart, so they add up instead of cancelling.)
+        CHECK(pitchOf(wet({{"pitch", 12.f}, {"size", 109.0909f}}, tone), 1.0, 2.0) == doctest::Approx(880.0).epsilon(0.02));
+        const auto down = wet({{"pitch", -12.f}, {"size", 109.0909f}}, tone);
+        CHECK(partialAt(down, 220.0) > 0.1);
+        CHECK(partialAt(down, 440.0) < partialAt(down, 220.0) * 0.1);
+        // Backwards: a click no longer comes back at one moment only, and a tone keeps its pitch.
+        const auto backwards = wet({{"reverse", 1.f}}, click);
+        CHECK(share(backwards, 0.249, 0.252) < 0.5);
+        const auto toneBack = wet({{"reverse", 1.f}, {"size", 109.0909f}}, tone);
+        CHECK(partialAt(toneBack, 440.0) > 0.1);
+        CHECK(partialAt(toneBack, 880.0) < partialAt(toneBack, 440.0) * 0.1);
+        // Spread lands grains on different sides.
+        const auto wide = wet({{"spread", 1.f}}, tone);
+        double diff = 0.0;
+        for (size_t i = static_cast<size_t>(kRate); i < static_cast<size_t>(2 * kRate); ++i) diff = std::max(diff, double(std::abs(wide.channels[0][i] - wide.channels[1][i])));
+        CHECK(diff > 0.05);
+        // Feedback brings the click back again and again, quieter each time, and never runs away.
+        const auto again = wet({{"feedback", 0.7f}}, click);
+        CHECK(share(again, 0.49, 0.51) > 0.1);
+        CHECK(rms(again, 0.74, 0.76) > 1e-4);
+        CHECK(rms(again, 0.74, 0.76) < rms(again, 0.49, 0.51));
+        const auto ph = phrase(3.0);
+        const auto wild = wet({{"feedback", 0.95f}, {"pitch", 12.f}, {"scatter", 0.5f}, {"spread", 1.f}}, ph);
+        CHECK(allFinite(wild));
+        CHECK(peak(wild) < 2.0);
+        // Mix 0 is the sound as it came.
+        auto dry = render(*load("effects/grains.dsp", {{"mix", 0.f}}).processor, 3.0, &ph);
+        CHECK(rms(dry.audio, 0.5, 3.0) == doctest::Approx(rms(ph, 0.5, 3.0)).epsilon(0.001));
+
+        auto ref = render(*load("effects/grains.dsp", {{"scatter", 0.3f}, {"feedback", 0.4f}}).processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("grains", ref.audio);
+        checkSpeed("grains", ref);
+    }
+
     TEST_CASE("plate: a tail that starts after the predelay, rings for its length, darkens with damping and differs between the sides") {
         const auto in = impulse(4.0);
         auto tail = [&](std::map<std::string, float> p) {

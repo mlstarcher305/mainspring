@@ -23,6 +23,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
 | Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
+| Grains | `modules/effects/grains.dsp` | Granular delay: the sound comes back as overlapping grains taken from different moments, pitched, reversed and spread |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
@@ -404,6 +405,26 @@ For a smooth tail use Plate or Reverb.
 | size | 0 to 1 | 0.5 | How long the springs are: the gap before the first splash and between one and the next |
 | tone | 1000 to 8000 Hz | 4000 | How bright the springs are; a real tank has little above 4 kHz |
 | mix | 0 to 1 | 0.25 | 0 is the sound as it came, 1 only the springs (for use on a group fed by sends) |
+
+### Grains
+
+A granular delay. The last few seconds are kept and played back as six overlapping grains, short slices that
+fade in and out. With everything at zero the grains join up into a clean echo; scatter, pitch, reverse and
+spread each pull them apart in their own way, and feedback sends the result round again.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| size | 20 to 500 ms | 120 | How long each grain is: short ones buzz and stutter, long ones keep words and notes whole |
+| delay | 0 to 2000 ms | 250 | How far back the grains are taken from |
+| scatter | 0 to 1 | 0 | How much further back, at random, each grain may reach (up to a second) |
+| pitch | -12 to 12 semitones | 0 | Grains play this much higher or lower |
+| reverse | 0 to 1 | 0 | The chance that a grain plays backwards |
+| feedback | 0 to 0.95 | 0 | How much of the grains goes back in, to be cut up again; with pitch, each round climbs or sinks |
+| spread | 0 to 1 | 0.5 | How far from the centre each grain may land |
+| mix | 0 to 1 | 0.35 | 0 is the sound as it came, 1 only the grains |
+
+With `pitch` away from 0 and no scatter, a long steady tone can flutter or thin out at some sizes, because
+the grains line up against each other. A little scatter cures it.
 
 ### De-esser
 

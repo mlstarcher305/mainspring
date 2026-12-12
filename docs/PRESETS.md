@@ -64,6 +64,7 @@ The bundled effects have them too:
 | Filter | Low-pass, Slow sweep over four bars, Wobble on the quarter, Eighth note chop, Thin it out, Radio, Whistling peak |
 | Flanger | Jet, Slow metal, Hollow, Fast warble, Thicken |
 | Freeze | Hold the chord, Slow pad underneath, Stop on a moment, Buzzing drone, Long wash |
+| Grains | Clean echo, Cloud, Shimmer, Backwards, Half and half, Sinking, Stutter, Fifths climbing, Smear, all wet |
 | Gate | Quiet the gaps, Tight drum, Turn down, not off, Chop the tail |
 | Overdrive | Warm it up, Crunch, Fuzz, Bright edge, Bass grit, Dark and heavy |
 | Phaser | Slow sweep, Deep and ringing, Fast swirl, Barely there, Low growl |
