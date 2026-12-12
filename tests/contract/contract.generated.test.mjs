@@ -311,6 +311,13 @@ describe("clips.quantize", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.quantize", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.glide", () => {
+  test("example: Join a three-note line", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":2,"length":2,"pitch":62,"velocity":0.8}]}}], (s) => expectResult(s, "clips.glide", {"track":"drums","clip":"c1"}, {"changed":2,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8,"expression":[{"at":0.75,"type":"bend","value":0},{"at":1,"type":"bend","value":4}]},{"start":1,"length":1,"pitch":64,"velocity":0.8,"expression":[{"at":0.75,"type":"bend","value":0},{"at":1,"type":"bend","value":-2}]},{"start":2,"length":2,"pitch":62,"velocity":0.8}]}}, ["/changed","/clip/notes"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":2,"length":2,"pitch":62,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.glide", {"track":"drums","clip":"c1"}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.glide", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.glide", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.move", () => {
   test("example: Move to bar 2", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectResult(s, "clips.move", {"track":"drums","clip":"c1","start":4}, {"id":"c1","type":"midi","name":"","start":4,"length":4,"notes":[]}, ["/start"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectEvent(s, "clips.move", {"track":"drums","clip":"c1","start":4}, "clips.changed")));

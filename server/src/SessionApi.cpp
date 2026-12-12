@@ -894,6 +894,17 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (changed < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
         return json{{"changed", changed}, {"clip", clipById(t, c)}};
     });
+    api_.on("clips.glide", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);  // throws NotFound
+        std::vector<int> which;
+        if (p.contains("notes"))
+            for (const auto& i : p["notes"]) which.push_back(i.get<int>());
+        if (p.contains("notes") && which.empty()) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const int changed = session_.glideClip(t, c, p.value("glide", 0.25), which);
+        if (changed < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
     api_.on("clips.setControls", [this, clipEdit](const json& p, CallContext&) {
         return clipEdit(p, [&](const std::string& t, const std::string& c) {
             std::vector<ClipControl> controls;

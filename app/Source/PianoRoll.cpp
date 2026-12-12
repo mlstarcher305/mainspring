@@ -1640,7 +1640,7 @@ void PianoRoll::showTools() {
         }
         if (r == 9) {
             // Each note bends to the next one's pitch over its last sixteenth (MPE note bends).
-            if (glideNotes(notes, std::vector<int>(self.selected_.begin(), self.selected_.end())) > 0) self.commit(notes);
+            self.session_.glideClip(self.trackId_, self.clipId_, 0.25, std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
         if (r == 1 || r == 2 || r == 3) {

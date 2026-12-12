@@ -590,6 +590,11 @@ public:
     // such MIDI clip or the grid is not above 0.
     int quantizeClip(const std::string& trackId, const std::string& clipId, QuantizeOptions options,
                      const std::vector<int>& which = {});
+    // Slides each note of a MIDI clip into the one after it with a bend of
+    // its own over its last `glide` quarters (see glideNotes; undoable,
+    // "Glide"). Returns how many notes changed, or -1 when there is no such
+    // MIDI clip.
+    int glideClip(const std::string& trackId, const std::string& clipId, double glide = 0.25, const std::vector<int>& which = {});
     // Moves a clip; the automation under it goes along when
     // automationFollowsClips() is on (and `withAutomation` is true: a drag
     // passes false while it moves and shifts the automation once at the end).

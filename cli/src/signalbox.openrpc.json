@@ -4441,7 +4441,7 @@
         },
         {
           "name": "notes",
-          "description": "Indices into the clip's notes to quantize. Leave out for every note.",
+          "description": "Indices into the clip's notes to glide. Leave out for every note.",
           "required": false,
           "schema": {
             "type": "array",
@@ -4553,6 +4553,195 @@
                     "start": 1.04,
                     "length": 0.5,
                     "pitch": 38,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.glide",
+      "summary": "Slide each note of a MIDI clip into the note after it.",
+      "description": "Gives each note a bend of its own (note expression, MPE) over its last `glide` quarters, at most its second half, that lands on the pitch of the note that follows, the way a singer or a fretless bass joins two notes. The note that follows is the next to start among the chosen notes, as this one ends or up to a sixteenth after; of several starting together, the nearest in pitch. A note's earlier bend is replaced; notes with nothing to slide to are left alone. One undo step (\"Glide\"); nothing is recorded when no note changes.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "glide",
+          "description": "How long the slide takes, in quarters, at the end of each note.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 64,
+            "default": 0.25
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to glide. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "changed",
+            "clip"
+          ],
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "description": "How many notes got a new bend."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Join a three-note line",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 2,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8,
+                    "expression": [
+                      {
+                        "at": 0.75,
+                        "type": "bend",
+                        "value": 0
+                      },
+                      {
+                        "at": 1,
+                        "type": "bend",
+                        "value": 4
+                      }
+                    ]
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8,
+                    "expression": [
+                      {
+                        "at": 0.75,
+                        "type": "bend",
+                        "value": 0
+                      },
+                      {
+                        "at": 1,
+                        "type": "bend",
+                        "value": -2
+                      }
+                    ]
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 62,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 62,
                     "velocity": 0.8
                   }
                 ]

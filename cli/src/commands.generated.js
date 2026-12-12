@@ -1693,7 +1693,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "json",
-        "description": "Indices into the clip's notes to quantize. Leave out for every note."
+        "description": "Indices into the clip's notes to glide. Leave out for every note."
       }
     ],
     "example": {
@@ -1705,6 +1705,56 @@ export const commands = [
         "c1",
         "--grid",
         "0.25"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "glide",
+    "method": "clips.glide",
+    "summary": "Slide each note of a MIDI clip into the note after it.",
+    "description": "Gives each note a bend of its own (note expression, MPE) over its last `glide` quarters, at most its second half, that lands on the pitch of the note that follows, the way a singer or a fretless bass joins two notes. The note that follows is the next to start among the chosen notes, as this one ends or up to a sixteenth after; of several starting together, the nearest in pitch. A note's earlier bend is replaced; notes with nothing to slide to are left alone. One undo step (\"Glide\"); nothing is recorded when no note changes.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "glide",
+        "flag": "glide",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "How long the slide takes, in quarters, at the end of each note."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to glide. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Join a three-note line",
+      "argv": [
+        "clips",
+        "glide",
+        "drums",
+        "c1"
       ]
     }
   },

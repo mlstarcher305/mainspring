@@ -1795,6 +1795,21 @@ int Session::quantizeClip(const std::string& trackId, const std::string& clipId,
     return changed;
 }
 
+int Session::glideClip(const std::string& trackId, const std::string& clipId, double glide, const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi || !std::isfinite(glide)) return -1;
+    auto notes = c->notes;
+    const int changed = glideNotes(notes, which, glide);
+    if (changed == 0) return 0;  // nothing to join: no undo step
+    EditScope editScope(*this, "Glide");
+    c->notes = std::move(notes);
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return changed;
+}
+
 bool Session::setClipControls(const std::string& trackId, const std::string& clipId,
                               std::vector<ClipControl> controls) {
     TrackModel* m = findModel(trackId);

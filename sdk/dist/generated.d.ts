@@ -1960,12 +1960,29 @@ export interface ClipsQuantizeParams {
     swing?: number;
     /** Also move note ends to the grid. A note is never made shorter than one step. */
     ends?: boolean;
-    /** Indices into the clip's notes to quantize. Leave out for every note. */
+    /** Indices into the clip's notes to glide. Leave out for every note. */
     notes?: number[];
 }
 /** Result of clips.quantize. */
 export type ClipsQuantizeResult = {
     /** How many notes moved or changed length. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.glide. */
+export interface ClipsGlideParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How long the slide takes, in quarters, at the end of each note. */
+    glide?: number;
+    /** Indices into the clip's notes to glide. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.glide. */
+export type ClipsGlideResult = {
+    /** How many notes got a new bend. */
     changed: number;
     clip: Clip;
 };
@@ -4092,6 +4109,10 @@ export interface Methods {
         params: ClipsQuantizeParams;
         result: ClipsQuantizeResult;
     };
+    "clips.glide": {
+        params: ClipsGlideParams;
+        result: ClipsGlideResult;
+    };
     "clips.move": {
         params: ClipsMoveParams;
         result: ClipsMoveResult;
@@ -5189,6 +5210,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         quantize: (params: ClipsQuantizeParams) => Promise<ClipsQuantizeResult>;
+        /**
+         * Slide each note of a MIDI clip into the note after it.
+         * Gives each note a bend of its own (note expression, MPE) over its last `glide` quarters, at most its second half, that lands on the pitch of the note that follows, the way a singer or a fretless bass joins two notes. The note that follows is the next to start among the chosen notes, as this one ends or up to a sixteenth after; of several starting together, the nearest in pitch. A note's earlier bend is replaced; notes with nothing to slide to are left alone. One undo step ("Glide"); nothing is recorded when no note changes.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        glide: (params: ClipsGlideParams) => Promise<ClipsGlideResult>;
         /**
          * Move a clip.
          * A clip dropped inside an earlier clip on its lane lands at that clip's end. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.

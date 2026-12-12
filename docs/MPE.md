@@ -92,6 +92,9 @@ fretless bass joins two notes. It needs the next note to start as this one ends,
 Run it on a bass line or a lead and the notes join; the bend lane shows what it drew, and you can redraw
 any of it there.
 
+From the API it is `clips.glide {track, clip, glide?, notes?}` (`signalbox clips glide drums c1`); `glide` is
+how long the slide takes in quarters, a sixteenth unless given.
+
 ## API and project file
 
 `clips.addMidi` and `clips.setNotes` take notes with `expression`:
