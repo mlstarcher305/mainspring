@@ -195,6 +195,23 @@ TEST_SUITE("midifx") {
         CHECK(pitches(Arpeggiator::Diverge, 5) == std::vector<int>{67, 64, 72, 60, 67});
         CHECK(pitches(Arpeggiator::Thumb, 7) == std::vector<int>{60, 64, 60, 67, 60, 72, 60});
         CHECK(Arpeggiator().parameters()[0].choices.size() == Arpeggiator::kNumPatterns);
+        {
+            // Chord: every held note on each step, up an octave on the next when there are two, and every
+            // note that starts also ends.
+            Arpeggiator arp;
+            arp.setParameter(0, Arpeggiator::Chord);
+            arp.setParameter(2, 2);
+            const auto all = runEffect(arp, {{0, on(60)}, {0, on(64)}, {0, on(67)}, {20000, off(60)}, {20000, off(64)}, {20000, off(67)}}, 200);
+            const auto o = ons(all);
+            REQUIRE(o.size() >= 9);
+            CHECK(o[0].at == 0);
+            CHECK(o[2].at == 0);
+            CHECK(std::vector<int>{o[0].pitch, o[1].pitch, o[2].pitch} == std::vector<int>{60, 64, 67});
+            CHECK(o[3].at == 6000);
+            CHECK(std::vector<int>{o[3].pitch, o[4].pitch, o[5].pitch} == std::vector<int>{72, 76, 79});
+            CHECK(o[6].pitch == 60);
+            CHECK(all.size() == 2 * o.size());
+        }
         // The rates added later: a half note, dotted eighths and sixteenths, thirty-second triplets.
         CHECK(Arpeggiator().parameters()[1].choices.size() == Arpeggiator::kNumRates);
         for (const auto& [rate, samples] : std::vector<std::pair<int, int>>{{6, 48000}, {7, 18000}, {8, 9000}, {9, 2000}}) {
@@ -260,6 +277,68 @@ TEST_SUITE("midifx") {
         CHECK(after60 == 0);
     }
 
+    TEST_CASE("chord: chords of the clock's key from one finger, and inversions") {
+        auto play = [](ChordEffect& chord, std::vector<MidiEvent> in, const TimeInfo& time) {
+            std::vector<MidiEvent> out;
+            out.reserve(64);
+            MidiSink sink(out);
+            chord.processMidi(in, sink, kBlock, time);
+            std::vector<int> ons;
+            for (const auto& e : out)
+                if (e.isNoteOn()) ons.push_back(e.data1);
+            return std::pair{ons, out};
+        };
+        TimeInfo cMajor;
+        cMajor.keyRoot = 0;
+        cMajor.keyMask = 0b101010110101;
+        const int triad = static_cast<int>(ChordEffect().parameters()[0].choices.size()) - 2;
+        {
+            ChordEffect chord;
+            chord.setParameter(0, static_cast<float>(triad));
+            CHECK(play(chord, {on(60)}, cMajor).first == std::vector<int>{60, 64, 67});  // C major
+            CHECK(play(chord, {on(62)}, cMajor).first == std::vector<int>{62, 65, 69});  // D minor
+            CHECK(play(chord, {on(71)}, cMajor).first == std::vector<int>{71, 74, 77});  // B diminished
+            chord.reset();
+            chord.setParameter(0, static_cast<float>(triad + 1));
+            CHECK(play(chord, {on(67)}, cMajor).first == std::vector<int>{67, 71, 74, 77});  // G7
+            // A held key ends the notes it started, even after the key has changed under it.
+            TimeInfo dMinor;
+            dMinor.keyRoot = 2;
+            dMinor.keyMask = 0b010110101101;
+            const auto ended = play(chord, {off(67)}, dMinor).second;
+            std::vector<int> offs;
+            for (const auto& e : ended)
+                if (e.isNoteOff()) offs.push_back(e.data1);
+            CHECK(offs == std::vector<int>{67, 71, 74, 77});
+            // With no key on the clock it reads C major.
+            chord.reset();
+            CHECK(play(chord, {on(60)}, TimeInfo{}).first == std::vector<int>{60, 64, 67, 71});
+        }
+        {
+            ChordEffect chord;  // major
+            chord.setParameter(1, 1);
+            CHECK(play(chord, {on(60)}, TimeInfo{}).first == std::vector<int>{72, 64, 67});  // first inversion: E G C
+            chord.reset();
+            chord.setParameter(1, 2);
+            CHECK(play(chord, {on(48)}, TimeInfo{}).first == std::vector<int>{60, 64, 55});  // second: G C E
+            // More steps than the chord has notes to lift stops at the last but one.
+            chord.setParameter(0, 1);  // fifth: two notes
+            chord.setParameter(1, 3);
+            CHECK(play(chord, {on(36)}, TimeInfo{}).first == std::vector<int>{48, 43});
+        }
+        {
+            // The same key twice without letting go does not leave a note sounding.
+            ChordEffect chord;
+            std::vector<MidiEvent> out;
+            out.reserve(64);
+            MidiSink sink(out);
+            chord.processMidi(std::vector<MidiEvent>{on(60), on(60), off(60)}, sink, kBlock, TimeInfo{});
+            int balance = 0;
+            for (const auto& e : out) balance += e.isNoteOn() ? 1 : e.isNoteOff() ? -1 : 0;
+            CHECK(balance == 0);
+        }
+    }
+
     TEST_CASE("chord, scale and note length") {
         {
             ChordEffect chord;  // major
@@ -304,6 +383,16 @@ TEST_SUITE("midifx") {
             CHECK(n[1].at == 6100);
             CHECK_FALSE(n[1].on);
         }
+        // The lengths added later: triplets, dotted notes and two bars.
+        CHECK(NoteLengthEffect().parameters()[0].choices.size() == 11);
+        for (const auto& [choice, samples] : std::vector<std::pair<int, int>>{{6, 4000}, {7, 8000}, {8, 18000}, {9, 36000}}) {
+            NoteLengthEffect len;
+            len.setParameter(0, static_cast<float>(choice));
+            const auto n = runEffect(len, {{100, on(60)}, {300, off(60)}}, 220);
+            REQUIRE(n.size() >= 2);
+            CHECK_FALSE(n[1].on);
+            CHECK(n[1].at == 100 + samples);
+        }
     }
 
     TEST_CASE("an arpeggiator in a track's chain changes what the instrument and MIDI out get") {
@@ -318,7 +407,7 @@ TEST_SUITE("midifx") {
         REQUIRE(fx.size() == 1);
         CHECK(fx[0].loadedName == "Arpeggiator");
         REQUIRE(fx[0].params.size() == 6);
-        CHECK(fx[0].params[0].info.choices.size() == 8);
+        CHECK(fx[0].params[0].info.choices.size() == 9);
         REQUIRE_MESSAGE(s.setMidiEffectParameter("keys", 0, "rate", 1, error), error);  // eighths: 12000 samples
 
         s.play();

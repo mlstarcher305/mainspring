@@ -13889,7 +13889,7 @@ await ms.midifx.add({ track: "bells", kind: "builtin", name: "arpeggiator" });
       "id": "pattern",
       "name": "Pattern",
       "min": 0,
-      "max": 7,
+      "max": 8,
       "default": 0,
       "value": 0,
       "choices": [
@@ -13900,7 +13900,8 @@ await ms.midifx.add({ track: "bells", kind: "builtin", name: "arpeggiator" });
         "As played",
         "Converge",
         "Diverge",
-        "Thumb"
+        "Thumb",
+        "Chord"
       ]
     },
     {
@@ -14084,7 +14085,7 @@ await ms.midifx.set({ track: "bells", index: 0, kind: "builtin", name: "chord" }
       "id": "shape",
       "name": "Shape",
       "min": 0,
-      "max": 11,
+      "max": 13,
       "default": 2,
       "value": 2,
       "choices": [
@@ -14099,7 +14100,23 @@ await ms.midifx.set({ track: "bells", index: 0, kind: "builtin", name: "chord" }
         "Dominant 7",
         "Diminished",
         "Augmented",
-        "Fifth and octave"
+        "Fifth and octave",
+        "Triad in the key",
+        "Seventh in the key"
+      ]
+    },
+    {
+      "id": "inversion",
+      "name": "Inversion",
+      "min": 0,
+      "max": 3,
+      "default": 0,
+      "value": 0,
+      "choices": [
+        "Root position",
+        "First",
+        "Second",
+        "Third"
       ]
     }
   ]
@@ -14224,7 +14241,7 @@ await ms.midifx.move({ track: "bells", from: 1, to: 0 });
           "id": "shape",
           "name": "Shape",
           "min": 0,
-          "max": 11,
+          "max": 13,
           "default": 2,
           "value": 2,
           "choices": [
@@ -14239,7 +14256,23 @@ await ms.midifx.move({ track: "bells", from: 1, to: 0 });
             "Dominant 7",
             "Diminished",
             "Augmented",
-            "Fifth and octave"
+            "Fifth and octave",
+            "Triad in the key",
+            "Seventh in the key"
+          ]
+        },
+        {
+          "id": "inversion",
+          "name": "Inversion",
+          "min": 0,
+          "max": 3,
+          "default": 0,
+          "value": 0,
+          "choices": [
+            "Root position",
+            "First",
+            "Second",
+            "Third"
           ]
         }
       ]
@@ -14257,7 +14290,7 @@ await ms.midifx.move({ track: "bells", from: 1, to: 0 });
           "id": "pattern",
           "name": "Pattern",
           "min": 0,
-          "max": 4,
+          "max": 8,
           "default": 0,
           "value": 0,
           "choices": [
@@ -14265,7 +14298,11 @@ await ms.midifx.move({ track: "bells", from: 1, to: 0 });
             "Down",
             "Up and down",
             "Random",
-            "As played"
+            "As played",
+            "Converge",
+            "Diverge",
+            "Thumb",
+            "Chord"
           ]
         },
         {
@@ -14369,7 +14406,7 @@ await ms.midifx.setBypass({ track: "bells", index: 0, bypass: true });
       "id": "pattern",
       "name": "Pattern",
       "min": 0,
-      "max": 4,
+      "max": 8,
       "default": 0,
       "value": 0,
       "choices": [
@@ -14377,7 +14414,11 @@ await ms.midifx.setBypass({ track: "bells", index: 0, bypass: true });
         "Down",
         "Up and down",
         "Random",
-        "As played"
+        "As played",
+        "Converge",
+        "Diverge",
+        "Thumb",
+        "Chord"
       ]
     },
     {
@@ -14481,7 +14522,7 @@ await ms.midifx.setParameter({ track: "bells", index: 0, id: "rate", value: 1 })
       "id": "pattern",
       "name": "Pattern",
       "min": 0,
-      "max": 4,
+      "max": 8,
       "default": 0,
       "value": 0,
       "choices": [
@@ -14489,7 +14530,11 @@ await ms.midifx.setParameter({ track: "bells", index: 0, id: "rate", value: 1 })
         "Down",
         "Up and down",
         "Random",
-        "As played"
+        "As played",
+        "Converge",
+        "Diverge",
+        "Thumb",
+        "Chord"
       ]
     },
     {

@@ -125,8 +125,9 @@ struct EffectBeat {
 class Arpeggiator final : public Processor {
 public:
     // Converge goes from the outside in (lowest, highest, next lowest...), Diverge from the middle out, and
-    // Thumb comes back to the lowest note between each of the others. New patterns go at the end.
-    enum Pattern { Up = 0, Down, UpDown, Random, AsPlayed, Converge, Diverge, Thumb, kNumPatterns };
+    // Thumb comes back to the lowest note between each of the others. Chord plays every held note together
+    // on each step, an octave higher each time when there are octaves. New patterns go at the end.
+    enum Pattern { Up = 0, Down, UpDown, Random, AsPlayed, Converge, Diverge, Thumb, Chord, kNumPatterns };
     void prepare(double, int) override {}
     void process(float* const*, int, int, std::span<const MidiEvent>, const TimeInfo&) override {}
     void processMidi(std::span<const MidiEvent> in, MidiSink& out, int numFrames, const TimeInfo& time) override;
@@ -150,6 +151,7 @@ private:
     void noteOn(const MidiEvent& e);
     void noteOff(const MidiEvent& e);
     void fireStep(MidiSink& out, int offset, double quarter, double stepQ);
+    void endSounding(MidiSink& out, int offset);
     // When the step whose place on the grid is `q` plays: every second one is late by the swing.
     double due(double q, double stepQ, bool playing) const;
     static void add(HeldList& list, int& count, const Held& h);
@@ -168,6 +170,8 @@ private:
     int playCount_ = 0;
     int sounding_ = -1;  // pitch now sounding, -1 for none
     uint8_t soundingChannel_ = 0;
+    HeldList also_{};    // the rest of a chord sounding with it (the Chord pattern)
+    int alsoCount_ = 0;
     double soundingOffQ_ = 0.0;
     double nextStepQ_ = -1.0;
     bool gridValid_ = false;
@@ -187,12 +191,20 @@ public:
     void reset() override;
     bool isMidiEffect() const override { return true; }
     const char* name() const override { return "Chord"; }
-    std::vector<ParameterInfo> parameters() const override;  // shape
+    // shape (the last two build the chord from the clock's key, so one finger plays the key's own chords),
+    // inversion (how many of the chord's lowest notes go up an octave)
+    std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;
 
 private:
+    // What a held key became, so its note-off ends the same notes whatever has changed since.
+    struct Sent {
+        uint8_t count = 0;  // 0: not one of ours
+        std::array<int8_t, 5> offsets{};  // from the played pitch
+    };
     int shape_ = 2;                       // major
-    std::array<uint8_t, 2048> shapeOf_{};  // per channel+pitch played: shape + 1
+    int inversion_ = 0;
+    std::array<Sent, 2048> sent_{};         // per channel+pitch played
     std::array<uint8_t, 2048> sounding_{};  // per channel+pitch sent: how many held notes made it
 };
 
