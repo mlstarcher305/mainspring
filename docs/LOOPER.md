@@ -29,6 +29,15 @@ controller with MIDI learn (right-click the control). A foot switch on Mode is t
 | Input | `input` | 0 Off, 1 On | Whether the live signal passes through. Turn it off when the looper sits on a send. |
 | Clear | `clear` | 0 Keep, 1 Clear | Going to Clear throws the loop away. Set it back to Keep before clearing again. |
 | Last dub | `undo` | 0 Keep, 1 Undo | Going to Undo takes out everything added since Dub was last switched on. Back to Keep puts it in again, until you dub something new. |
+| Direction | `direction` | 0 Forward, 1 Reverse | Reverse plays the loop backwards from where it is. |
+| Speed | `speed` | 0 Normal, 1 Half | Half plays the loop at half speed, an octave down and twice as long. |
+
+**Backwards and half speed.** Direction and Speed take effect at once, in Play and in Dub, and can be
+combined. A dub is written the way the loop is running: play over a reversed loop, switch back to
+Forward, and what you added is the part that now sounds backwards; dub at half speed, go back to Normal,
+and the new layer is an octave up and twice as fast. Recording the first pass is always forwards at
+normal speed. The last dub can be undone whichever way it was made. With Sync on, a loop at half speed
+still lasts a whole number of bars.
 
 **Taking a dub back.** Each time you switch to Dub, the looper keeps the loop as it was. If the new layer
 was a mistake, set Last dub to Undo (a second foot switch on it works well): the loop is back to how it

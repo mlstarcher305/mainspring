@@ -24,11 +24,17 @@ namespace signalbox {
 // aside costs nothing audible: the loop is moved over to a second buffer a
 // little at a time while it plays.
 //
+// Direction and Speed change how the loop is read while it plays and while it
+// is dubbed: backwards, at half speed (an octave down), or both. A dub made
+// that way is written the same way, so it comes out reversed or an octave up
+// once the loop runs normally again. Recording the first pass is always
+// forwards at normal speed.
+//
 // The loop itself lives in memory only: it is not saved with the project.
 class Looper final : public Processor {
 public:
     enum Mode { Stop = 0, Record, Play, Overdub };
-    enum Param { kMode = 0, kLength, kSync, kFeedback, kLevel, kInput, kClear, kUndo, kNumParams };
+    enum Param { kMode = 0, kLength, kSync, kFeedback, kLevel, kInput, kClear, kUndo, kDirection, kSpeed, kNumParams };
     static constexpr double kMaxSeconds = 120.0;
 
     void prepare(double sampleRate, int maxBlockSize) override;
@@ -91,6 +97,10 @@ private:
     float feedback_ = 1.0f;
     float level_ = 1.0f;
     bool input_ = true;
+    bool reverse_ = false;
+    bool half_ = false;
+    int phase_ = 0;           // at half speed: 0 on a sample of the loop, 1 between two
+    float held_[2] = {0, 0};  // the input of the sample before, for a dub at half speed
     bool clear_ = false;
     bool fixed_ = false;      // the loop in memory has a set length (recording wraps)
     int64_t length_ = 0;      // 0: no loop

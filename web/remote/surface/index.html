@@ -83,6 +83,9 @@
   .looper .bar i { display:block; height:100%; width:0; background:var(--accent); }
   .looper .len { font-family:var(--mono); color:var(--muted); font-size:14px; min-width:52px; text-align:right; }
   .looper .undo { margin-top:8px; width:100%; }
+  .looper .how { display:flex; gap:8px; margin-top:8px; }
+  .looper .how button { flex:1; }
+  .looper .how button.sel { background:var(--accent); border-color:var(--accent); color:#2a1206; }
 
   /* Tuners */
   .tuner { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; text-align:center; }
@@ -132,7 +135,7 @@
 <script type="module">
 import { connect } from '/sdk/index.js';
 import { MIN_DB, MAX_DB, gainToDb, formatDb, parseDb, meterFill, formatTime, readSurface, setLevel, setMuted, latestOnly,
-         readReadouts, centsPlace, undoLastDub, IN_TUNE_CENTS } from './surface.js';
+         readReadouts, centsPlace, undoLastDub, setLooperPlayback, IN_TUNE_CENTS } from './surface.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -289,9 +292,17 @@ function renderLoopers() {
     const el = document.createElement('div');
     el.className = 'looper';
     el.innerHTML = '<h3></h3><div class="modes"></div><div class="where"><div class="bar"><i></i></div><span class="len"></span></div>'
+                 + '<div class="how"><button data-how="reverse">Reverse</button><button data-how="half">Half speed</button></div>'
                  + '<button class="undo" disabled>Undo last dub</button><button class="clear">Clear loop</button>';
     l.el = el;
     el.querySelector('.undo').onclick = guard(() => undoLastDub(ms, l, l.dub ?? 0));
+    for (const b of el.querySelectorAll('.how button')) {
+      b.classList.toggle('sel', !!l[b.dataset.how]);
+      b.onclick = guard(async () => {
+        await setLooperPlayback(ms, l, b.dataset.how, !l[b.dataset.how]);
+        b.classList.toggle('sel', !!l[b.dataset.how]);
+      });
+    }
     el.querySelector('h3').textContent = `${l.stripName} · slot ${l.slot + 1}`;
     l.modes.forEach((name, m) => {
       const b = document.createElement('button');

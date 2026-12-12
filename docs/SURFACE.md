@@ -23,7 +23,7 @@ On the computer itself, `http://127.0.0.1:7400/surface/` works with no token.
 | Top bar | Play, Stop, Rec (records on armed tracks), Click (the metronome), the first clock's bar and beat, the time. |
 | Mix | One column per track, then one per group. Drag up or down anywhere in the column to change the level, double-tap for 0 dB, or tap the number and type one (`-6`, `-inf`). M mutes, S solos. The meter shows the peak and outlines red after a clip. |
 | Cues | The cue list. GO plays the next cue, as in the app; tapping a cue jumps to it with the launch quantize the project uses; Cancel drops a queued jump or a wait. |
-| Loopers | Every [Looper](LOOPER.md) in the project with its four modes as large buttons, a bar that runs through the loop with the loop's length beside it, Undo last dub (which turns into "Put the dub back" after an undo) and Clear. |
+| Loopers | Every [Looper](LOOPER.md) in the project with its four modes as large buttons, a bar that runs through the loop with the loop's length beside it, Reverse and Half speed switches, Undo last dub (which turns into "Put the dub back" after an undo) and Clear. |
 | Tuner | Every [Tuner](TUNER.md) in the project: the note in large letters, a needle for the cents either side of the middle, the frequency, and a Mute button for tuning silently. The note turns green within 5 cents. |
 | Clocks | Each clock's tempo, one BPM per tap. |
 
@@ -39,7 +39,8 @@ and sets, with no browser code in it). `surface.js` is the part to copy:
 
 - `readSurface(ms)` reads tracks, groups, transport, clocks, cues, loopers and tuners in one go.
 - `readReadouts(ms, device)` reads what a looper or tuner shows now, by readout id; `undoLastDub(ms, looper,
-  dub)` takes a looper's last dub out or puts it back, whichever side its control was left on.
+  dub)` takes a looper's last dub out or puts it back, whichever side its control was left on;
+  `setLooperPlayback(ms, looper, "reverse" | "half", on)` switches its direction or speed.
 - `setLevel(ms, strip, db)` and `setMuted(ms, strip, muted)` work on tracks and groups alike.
 - `latestOnly(send)` is the pattern for anything dragged: one call in flight per control, and only the
   newest value waits.
