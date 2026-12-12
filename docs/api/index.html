@@ -57,6 +57,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.add">clocks.add</a>
 <a href="#clocks.setTempo">clocks.setTempo</a>
 <a href="#clocks.setMeter">clocks.setMeter</a>
+<a href="#clocks.setKey">clocks.setKey</a>
 <a href="#clocks.setTempoChanges">clocks.setTempoChanges</a>
 <a href="#clocks.setMeterChanges">clocks.setMeterChanges</a>
 <a href="#clocks.link">clocks.link</a>
@@ -419,6 +420,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-Modulator">Modulator</a>
 <a href="#type-Modulators">Modulators</a>
 <a href="#type-ModulatorType">ModulatorType</a>
+<a href="#type-ScaleId">ScaleId</a>
+<a href="#type-ClockKey">ClockKey</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -971,6 +974,46 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;beat&quot;: 1
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/clocks/setMeter &quot;b&quot; 5 8</pre>
+</section>
+<section class="m" id="clocks.setKey"><h3>clocks.setKey</h3><p class="sum">Set or clear the key of a clock.</p>
+<p class="desc">A clock's key is the root note and scale of everything that follows it. Scale MIDI effects whose Key is set to Clock move notes into it, and the piano roll shades the notes outside it. It changes no notes by itself. Leave out scale to clear the key. It is one undo step and is saved with the project.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>root</code></td><td><code>number</code></td><td>The root note: 0 is C, 1 is C sharp, up to 11 for B. Ignored when the key is cleared. <span style="color:var(--muted)">(≥ 0, ≤ 11)</span></td></tr>
+<tr><td><code>scale</code></td><td><code>ScaleId</code></td><td>The scale. Without it the clock has no key. <span style="color:var(--muted)">(one of &quot;major&quot;, &quot;minor&quot;, &quot;dorian&quot;, &quot;phrygian&quot;, &quot;lydian&quot;, &quot;mixolydian&quot;, &quot;harmonicMinor&quot;, &quot;majorPentatonic&quot;, &quot;minorPentatonic&quot;, &quot;blues&quot;, &quot;wholeTone&quot;, &quot;chromatic&quot;, &quot;melodicMinor&quot;, &quot;locrian&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put clock a in D minor</div>
+<pre>await ms.clocks.setKey({ clock: &quot;a&quot;, root: 2, scale: &quot;minor&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.setKey&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;root&quot;: 2,
+    &quot;scale&quot;: &quot;minor&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;key&quot;: {
+    &quot;root&quot;: 2,
+    &quot;scale&quot;: &quot;minor&quot;,
+    &quot;name&quot;: &quot;D Minor&quot;
+  }
+}</pre></div></div>
 </section>
 <section class="m" id="clocks.setTempoChanges"><h3>clocks.setTempoChanges</h3><p class="sum">Set every tempo along a clock: speed-ups, slow-downs and ramps.</p>
 <p class="desc">The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.</p>
@@ -11133,6 +11176,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   tempos?: TempoChange[];
   /** Present when the meter changes along the clock: every meter, the base first. */
   meters?: MeterChange[];
+  /** Present when the clock has a key. */
+  key?: ClockKey;
 };</pre></section>
 <section class="m" id="type-ClockPosition"><h3>ClockPosition</h3>
 <pre>type ClockPosition = {
@@ -12465,6 +12510,16 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     /** For a setting that picks one of a few things: their names, for values 0, 1, 2... */
     choices?: string[];
   }[];
+};</pre></section>
+<section class="m" id="type-ScaleId"><h3>ScaleId</h3><p class="desc">A scale Signalbox knows by name.</p>
+<pre>type ScaleId = &quot;major&quot; | &quot;minor&quot; | &quot;dorian&quot; | &quot;phrygian&quot; | &quot;lydian&quot; | &quot;mixolydian&quot; | &quot;harmonicMinor&quot; | &quot;majorPentatonic&quot; | &quot;minorPentatonic&quot; | &quot;blues&quot; | &quot;wholeTone&quot; | &quot;chromatic&quot; | &quot;melodicMinor&quot; | &quot;locrian&quot;;</pre></section>
+<section class="m" id="type-ClockKey"><h3>ClockKey</h3>
+<pre>type ClockKey = {
+  /** The root note: 0 is C, 11 is B. */
+  root: number;
+  scale: ScaleId;
+  /** The key as people say it, for example &quot;D Minor&quot;. */
+  name: string;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

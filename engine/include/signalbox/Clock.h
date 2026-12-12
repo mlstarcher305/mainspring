@@ -48,6 +48,15 @@ public:
     Meter meterAt(double quarter) const { return map_ ? map_->meterAt(quarter) : meter_; }
     const TimeMap* map() const { return map_; }
 
+    // The key content on this clock is in: root 0-11 and the scale's notes as
+    // bits above the root. A mask of 0 means no key.
+    int keyRoot() const { return keyRoot_; }
+    uint16_t keyMask() const { return keyMask_; }
+    void setKey(int root, uint16_t mask) {
+        keyRoot_ = ((root % 12) + 12) % 12;
+        keyMask_ = static_cast<uint16_t>(mask & 0x0FFF);
+    }
+
     // Loop length in quarters for content that follows this clock; 0 means
     // "use the content's own length".
     double loopQuarters() const { return loopQuarters_; }
@@ -195,6 +204,8 @@ private:
     double bpm_ = 120.0;
     Meter meter_{};
     double loopQuarters_ = 0.0;
+    int keyRoot_ = 0;
+    uint16_t keyMask_ = 0;
 
     // A map with one tempo runs through the plain formulas, so results stay
     // bit-identical to a clock without one.

@@ -85,6 +85,8 @@ export interface ClockState {
     tempos?: TempoChange[];
     /** Present when the meter changes along the clock: every meter, the base first. */
     meters?: MeterChange[];
+    /** Present when the clock has a key. */
+    key?: ClockKey;
 }
 export interface ClockPosition {
     id: ClockId;
@@ -1372,6 +1374,15 @@ export interface ModulatorType {
         choices?: string[];
     }[];
 }
+/** A scale Signalbox knows by name. */
+export type ScaleId = "major" | "minor" | "dorian" | "phrygian" | "lydian" | "mixolydian" | "harmonicMinor" | "majorPentatonic" | "minorPentatonic" | "blues" | "wholeTone" | "chromatic" | "melodicMinor" | "locrian";
+export interface ClockKey {
+    /** The root note: 0 is C, 11 is B. */
+    root: number;
+    scale: ScaleId;
+    /** The key as people say it, for example "D Minor". */
+    name: string;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -1479,6 +1490,17 @@ export interface ClocksSetMeterParams {
 }
 /** Result of clocks.setMeter. */
 export type ClocksSetMeterResult = ClockState;
+/** Parameters of clocks.setKey. */
+export interface ClocksSetKeyParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** The root note: 0 is C, 1 is C sharp, up to 11 for B. Ignored when the key is cleared. */
+    root?: number;
+    /** The scale. Without it the clock has no key. */
+    scale?: ScaleId;
+}
+/** Result of clocks.setKey. */
+export type ClocksSetKeyResult = ClockState;
 /** Parameters of clocks.setTempoChanges. */
 export interface ClocksSetTempoChangesParams {
     /** The clock's id. */
@@ -3585,6 +3607,10 @@ export interface Methods {
         params: ClocksSetMeterParams;
         result: ClocksSetMeterResult;
     };
+    "clocks.setKey": {
+        params: ClocksSetKeyParams;
+        result: ClocksSetKeyResult;
+    };
     "clocks.setTempoChanges": {
         params: ClocksSetTempoChangesParams;
         result: ClocksSetTempoChangesResult;
@@ -4552,6 +4578,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         setMeter: (params: ClocksSetMeterParams) => Promise<ClocksSetMeterResult>;
+        /**
+         * Set or clear the key of a clock.
+         * A clock's key is the root note and scale of everything that follows it. Scale MIDI effects whose Key is set to Clock move notes into it, and the piano roll shades the notes outside it. It changes no notes by itself. Leave out scale to clear the key. It is one undo step and is saved with the project.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setKey: (params: ClocksSetKeyParams) => Promise<ClocksSetKeyResult>;
         /**
          * Set every tempo along a clock: speed-ups, slow-downs and ramps.
          * The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.

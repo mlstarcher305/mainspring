@@ -252,6 +252,24 @@ Example, put clock b in 5/8:
 signalbox clocks set-meter b 5 8
 ```
 
+### signalbox clocks set-key
+
+Set or clear the key of a clock.
+
+```
+signalbox clocks set-key <clock> [--root <integer>] [--scale <string>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--root` (integer): The root note: 0 is C, 1 is C sharp, up to 11 for B. Ignored when the key is cleared.
+- `--scale` ("major" | "minor" | "dorian" | "phrygian" | "lydian" | "mixolydian" | "harmonicMinor" | "majorPentatonic" | "minorPentatonic" | "blues" | "wholeTone" | "chromatic" | "melodicMinor" | "locrian"): The scale. Without it the clock has no key.
+
+Example, put clock a in D minor:
+
+```sh
+signalbox clocks set-key a --root 2 --scale minor
+```
+
 ### signalbox clocks set-tempo-changes
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps.

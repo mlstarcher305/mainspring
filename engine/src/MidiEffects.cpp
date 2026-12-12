@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/MidiEffects.h"
+#include "signalbox/Scales.h"
 
 #include <algorithm>
 #include <climits>
@@ -478,43 +479,20 @@ void ChordEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int,
 
 // ------------------------------------------------------------------ scale
 
-namespace {
-struct ScaleDef {
-    const char* name;
-    uint16_t mask;  // bit n: n semitones above the root is in the scale
-};
-constexpr uint16_t bits(std::initializer_list<int> steps) {
-    uint16_t m = 0;
-    for (int s : steps) m = static_cast<uint16_t>(m | (1u << s));
-    return m;
-}
-constexpr ScaleDef kScales[] = {
-    {"Major", bits({0, 2, 4, 5, 7, 9, 11})},
-    {"Minor", bits({0, 2, 3, 5, 7, 8, 10})},
-    {"Dorian", bits({0, 2, 3, 5, 7, 9, 10})},
-    {"Phrygian", bits({0, 1, 3, 5, 7, 8, 10})},
-    {"Lydian", bits({0, 2, 4, 6, 7, 9, 11})},
-    {"Mixolydian", bits({0, 2, 4, 5, 7, 9, 10})},
-    {"Harmonic minor", bits({0, 2, 3, 5, 7, 8, 11})},
-    {"Major pentatonic", bits({0, 2, 4, 7, 9})},
-    {"Minor pentatonic", bits({0, 3, 5, 7, 10})},
-    {"Blues", bits({0, 3, 5, 6, 7, 10})},
-    {"Whole tone", bits({0, 2, 4, 6, 8, 10})},
-    {"Chromatic", 0x0FFF},
-};
-constexpr int kNumScales = static_cast<int>(sizeof(kScales) / sizeof(kScales[0]));
-}  // namespace
+constexpr int kNumScales = static_cast<int>(kScales.size());
 
 std::vector<ParameterInfo> ScaleEffect::parameters() const {
     std::vector<std::string> names;
     for (const auto& s : kScales) names.emplace_back(s.name);
     return {choiceParam("root", "Root", {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}, 0),
-            choiceParam("scale", "Scale", std::move(names), 0)};
+            choiceParam("scale", "Scale", std::move(names), 0),
+            choiceParam("key", "Key", {"Own", "Clock"}, 0)};
 }
 
 void ScaleEffect::setParameter(int index, float value) {
     if (index == 0) root_ = toChoice(value, 12);
     if (index == 1) scale_ = toChoice(value, kNumScales);
+    if (index == 2) followClock_ = toChoice(value, 2) == 1;
 }
 
 void ScaleEffect::reset() {
@@ -523,20 +501,18 @@ void ScaleEffect::reset() {
 }
 
 int ScaleEffect::quantize(int pitch) const {
-    const uint16_t mask = kScales[scale_].mask;
-    auto inScale = [&](int p) { return p >= 0 && p <= 127 && (mask >> (((p - root_) % 12 + 12) % 12) & 1); };
-    for (int d = 0; d <= 6; ++d) {
-        if (inScale(pitch - d)) return pitch - d;
-        if (inScale(pitch + d)) return pitch + d;
-    }
-    return pitch;
+    return toScale(pitch, root_, kScales[static_cast<size_t>(scale_)].mask);
 }
 
-void ScaleEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int, const TimeInfo&) {
+void ScaleEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int, const TimeInfo& time) {
+    // Following the clock: its key when it has one, this effect's own otherwise.
+    const bool clockKey = followClock_ && time.keyMask != 0;
+    const int root = clockKey ? time.keyRoot : root_;
+    const uint16_t mask = clockKey ? time.keyMask : kScales[static_cast<size_t>(scale_)].mask;
     for (const auto& e : in) {
         const uint8_t type = e.status & 0xF0;
         if (e.isNoteOn()) {
-            const int q = quantize(e.data1);
+            const int q = toScale(e.data1, root, mask);
             mapped_[key(e.status, e.data1)] = static_cast<uint8_t>(q + 1);
             uint8_t& count = sounding_[key(e.status, static_cast<uint8_t>(q))];
             if (count < 255) ++count;

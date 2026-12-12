@@ -399,6 +399,58 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_setKey",
+    "method": "clocks.setKey",
+    "description": "Set or clear the key of a clock.\n\nA clock's key is the root note and scale of everything that follows it. Scale MIDI effects whose Key is set to Clock move notes into it, and the piano roll shades the notes outside it. It changes no notes by itself. Leave out scale to clear the key. It is one undo step and is saved with the project.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put clock a in D minor): {\"clock\":\"a\",\"root\":2,\"scale\":\"minor\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "root": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 11,
+          "default": 0,
+          "description": "The root note: 0 is C, 1 is C sharp, up to 11 for B. Ignored when the key is cleared."
+        },
+        "scale": {
+          "type": "string",
+          "enum": [
+            "major",
+            "minor",
+            "dorian",
+            "phrygian",
+            "lydian",
+            "mixolydian",
+            "harmonicMinor",
+            "majorPentatonic",
+            "minorPentatonic",
+            "blues",
+            "wholeTone",
+            "chromatic",
+            "melodicMinor",
+            "locrian"
+          ],
+          "description": "The scale. Without it the clock has no key."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_setTempoChanges",
     "method": "clocks.setTempoChanges",
     "description": "Set every tempo along a clock: speed-ups, slow-downs and ramps.\n\nThe list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Ramp clock a from 120 to 140 over eight bars): {\"clock\":\"a\",\"tempos\":[{\"at\":0,\"bpm\":120,\"ramp\":true},{\"at\":32,\"bpm\":140}]}",

@@ -281,7 +281,7 @@ public:
     // ---- commands (message thread, any time). `atSample` < 0 means "as soon
     // as possible"; otherwise the command applies on that exact sample.
     enum class CommandType { Play, Stop, SetTempo, Link, Unlink, SetMeter, Locate, SetLoop, Record, ActivateClock, SetMap,
-                             CueJump, CueCancel };
+                             CueJump, CueCancel, SetKey };
     struct Command {
         CommandType type = CommandType::Play;
         int clock = -1;
@@ -306,6 +306,8 @@ public:
     void link(int child, int parent, double ratio, int64_t atSample = -1);
     void unlink(int clock, int64_t atSample = -1);
     void setMeter(int clock, int numerator, int denominator);
+    // The clock's key (see Clock::setKey); a mask of 0 clears it.
+    void setKey(int clock, int root, int mask);
     // Move the playhead to a timeline sample.
     void locate(int64_t sample);
     void setLoop(bool enabled, int64_t startSample, int64_t endSample);

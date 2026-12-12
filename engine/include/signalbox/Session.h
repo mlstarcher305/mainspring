@@ -189,6 +189,10 @@ struct ClockInfo {
     std::string linkedTo;  // empty when free
     double ratio = 1.0;
     double quarter = 0.0;  // position now
+    // The key content on this clock is in: root 0-11 (C = 0) and a scale id
+    // from Scales.h. An empty scale means the clock has no key.
+    int keyRoot = 0;
+    std::string keyScale;
 };
 
 struct TransportInfo {
@@ -389,6 +393,10 @@ public:
     std::string addClock(double bpm = 120.0, int numerator = 4, int denominator = 4, const std::string& id = {});
     bool setTempo(const std::string& clock, double bpm);
     bool setMeter(const std::string& clock, int numerator, int denominator);
+    // The key of everything on a clock: a root (0-11, C = 0) and a scale id
+    // from Scales.h. An empty scale clears the key. Scale effects set to
+    // follow the clock use it, and the piano roll shows it.
+    bool setClockKey(const std::string& clock, int root, const std::string& scale, std::string& error);
     // Links `clock` to `parent` at a tempo ratio from the parent's next bar.
     bool link(const std::string& clock, const std::string& parent, double ratio);
     bool unlink(const std::string& clock);
@@ -1127,9 +1135,13 @@ private:
         std::vector<TempoPoint> tempoChanges;  // after the base, quarter > 0
         std::vector<MeterPoint> meterChanges;  // after the base, bar > 0
         std::shared_ptr<const TimeMap> map;
+        int keyRoot = 0;
+        std::string keyScale;  // a scale id; empty = no key
         void rebuildMap();
     };
     void pushMap(ClockModel& c);
+    void pushKey(const ClockModel& c);
+    static void clockKeyFromJson(const nlohmann::json& c, ClockModel& cm);
     static void clockMapsFromJson(const nlohmann::json& c, ClockModel& cm);
     struct TrackSettings {
         float gain = 0.8f, pan = 0.0f;

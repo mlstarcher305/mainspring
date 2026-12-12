@@ -453,6 +453,67 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "set-key",
+    "method": "clocks.setKey",
+    "summary": "Set or clear the key of a clock.",
+    "description": "A clock's key is the root note and scale of everything that follows it. Scale MIDI effects whose Key is set to Clock move notes into it, and the piano roll shades the notes outside it. It changes no notes by itself. Leave out scale to clear the key. It is one undo step and is saved with the project.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "root",
+        "flag": "root",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The root note: 0 is C, 1 is C sharp, up to 11 for B. Ignored when the key is cleared."
+      },
+      {
+        "name": "scale",
+        "flag": "scale",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "major",
+          "minor",
+          "dorian",
+          "phrygian",
+          "lydian",
+          "mixolydian",
+          "harmonicMinor",
+          "majorPentatonic",
+          "minorPentatonic",
+          "blues",
+          "wholeTone",
+          "chromatic",
+          "melodicMinor",
+          "locrian"
+        ],
+        "description": "The scale. Without it the clock has no key."
+      }
+    ],
+    "example": {
+      "name": "Put clock a in D minor",
+      "argv": [
+        "clocks",
+        "set-key",
+        "a",
+        "--root",
+        "2",
+        "--scale",
+        "minor"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tempo-changes",
     "method": "clocks.setTempoChanges",
     "summary": "Set every tempo along a clock: speed-ups, slow-downs and ramps.",

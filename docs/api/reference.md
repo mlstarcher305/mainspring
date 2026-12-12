@@ -784,6 +784,63 @@ await ms.clocks.setMeter({ clock: "b", numerator: 5, denominator: 8 });
 }
 ```
 
+### clocks.setKey
+
+Set or clear the key of a clock. A clock's key is the root note and scale of everything that follows it. Scale MIDI effects whose Key is set to Clock move notes into it, and the piano roll shades the notes outside it. It changes no notes by itself. Leave out scale to clear the key. It is one undo step and is saved with the project.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `root` | `number` | no | The root note: 0 is C, 1 is C sharp, up to 11 for B. Ignored when the key is cleared. (≥ 0, ≤ 11) |
+| `scale` | `ScaleId` | no | The scale. Without it the clock has no key. (one of "major", "minor", "dorian", "phrygian", "lydian", "mixolydian", "harmonicMinor", "majorPentatonic", "minorPentatonic", "blues", "wholeTone", "chromatic", "melodicMinor", "locrian") |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Put clock a in D minor:
+
+```ts
+await ms.clocks.setKey({ clock: "a", root: 2, scale: "minor" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.setKey",
+  "params": {
+    "clock": "a",
+    "root": 2,
+    "scale": "minor"
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "key": {
+    "root": 2,
+    "scale": "minor",
+    "name": "D Minor"
+  }
+}
+```
+
 ### clocks.setTempoChanges
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps. The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.
@@ -15209,6 +15266,8 @@ type ClockState = {
   tempos?: TempoChange[];
   /** Present when the meter changes along the clock: every meter, the base first. */
   meters?: MeterChange[];
+  /** Present when the clock has a key. */
+  key?: ClockKey;
 };
 ```
 
@@ -17085,6 +17144,26 @@ type ModulatorType = {
     /** For a setting that picks one of a few things: their names, for values 0, 1, 2... */
     choices?: string[];
   }[];
+};
+```
+
+### ScaleId
+
+A scale Signalbox knows by name.
+
+```ts
+type ScaleId = "major" | "minor" | "dorian" | "phrygian" | "lydian" | "mixolydian" | "harmonicMinor" | "majorPentatonic" | "minorPentatonic" | "blues" | "wholeTone" | "chromatic" | "melodicMinor" | "locrian";
+```
+
+### ClockKey
+
+```ts
+type ClockKey = {
+  /** The root note: 0 is C, 11 is B. */
+  root: number;
+  scale: ScaleId;
+  /** The key as people say it, for example "D Minor". */
+  name: string;
 };
 ```
 

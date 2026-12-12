@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/Session.h"
+#include "signalbox/Scales.h"
 #include "signalbox/MidiEffects.h"
 
 #include <algorithm>
@@ -498,6 +499,46 @@ void Session::pushMap(ClockModel& c) {
     if (idx >= 0) engine_->setClockMap(idx, std::make_unique<TimeMap>(*c.map));
 }
 
+void Session::pushKey(const ClockModel& c) {
+    const int idx = engineClock(c.id);
+    const ScaleDef* def = findScale(c.keyScale);
+    if (idx >= 0) engine_->setKey(idx, c.keyRoot, def ? def->mask : 0);
+}
+
+void Session::clockKeyFromJson(const json& c, ClockModel& cm) {
+    cm.keyRoot = 0;
+    cm.keyScale.clear();
+    if (!c.contains("key") || !c["key"].is_object()) return;
+    const std::string scale = c["key"].value("scale", std::string());
+    // A scale this version does not know is dropped, so a newer file opens.
+    if (!findScale(scale)) return;
+    cm.keyScale = scale;
+    cm.keyRoot = ((c["key"].value("root", 0) % 12) + 12) % 12;
+}
+
+bool Session::setClockKey(const std::string& clock, int root, const std::string& scale, std::string& error) {
+    EditScope editScope(*this, "Key");
+    ClockModel* c = findClockModel(clock);
+    if (!c) {
+        error = "no clock '" + clock + "'";
+        return false;
+    }
+    if (!scale.empty() && !findScale(scale)) {
+        error = "'" + scale + "' is not a scale";
+        return false;
+    }
+    if (root < 0 || root > 11) {
+        error = "the root is a note from 0 (C) to 11 (B)";
+        return false;
+    }
+    c->keyScale = scale;
+    c->keyRoot = scale.empty() ? 0 : root;
+    pushKey(*c);
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
+}
+
 std::shared_ptr<const TimeMap> Session::clockMap(const std::string& clock) const {
     const ClockModel* c = findClockModel(clock);
     return c ? c->map : nullptr;
@@ -594,6 +635,8 @@ SessionState Session::state() const {
         ci.bpm = steady ? c.bpm : v.bpm;
         ci.baseBpm = c.bpm;
         ci.baseMeter = c.meter;
+        ci.keyRoot = c.keyRoot;
+        ci.keyScale = c.keyScale;
         ci.numerator = v.numerator;
         ci.denominator = v.denominator;
         if (c.map) {
@@ -2160,6 +2203,11 @@ void Session::applyProjectJson(const std::string& text) {
         wanted.bpm = bpm;
         wanted.meter = meter;
         clockMapsFromJson(c, wanted);
+        clockKeyFromJson(c, wanted);
+        if (wanted.keyRoot != cm->keyRoot || wanted.keyScale != cm->keyScale) {
+            std::string ignored;
+            setClockKey(id, wanted.keyRoot, wanted.keyScale, ignored);
+        }
         if (wanted.map->meters() != cm->map->meters()) setMeterMap(id, wanted.map->meters());
         if (c.contains("link")) {
             cm->tempoChanges = wanted.tempoChanges;  // kept for when it is unlinked
@@ -2381,6 +2429,7 @@ std::string Session::toJson() const {
     for (const auto& c : clocks_) {
         json cj = {{"id", c.id}, {"bpm", c.bpm}, {"meter", {c.meter.numerator, c.meter.denominator}}};
         if (!c.linkedTo.empty()) cj["link"] = {{"to", c.linkedTo}, {"ratio", c.ratio}};
+        if (!c.keyScale.empty()) cj["key"] = {{"root", c.keyRoot}, {"scale", c.keyScale}};
         if (!c.tempoChanges.empty() || c.baseRamp) {
             json t = json::array();
             t.push_back({{"at", 0.0}, {"bpm", c.bpm}, {"ramp", c.baseRamp}});
@@ -2819,6 +2868,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
                 cm.ratio = c["link"].value("ratio", 1.0);
             }
             clockMapsFromJson(c, cm);
+            clockKeyFromJson(c, cm);
             clocks.push_back(cm);
         }
         if (clocks.empty()) throw std::runtime_error("a project needs at least one clock");
@@ -2854,7 +2904,9 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     // Build the engine for the new project, then swap it in whole.
     auto next = std::make_unique<Engine>();
     for (const auto& c : clocks) {
-        next->addClock(c.id, Clock(sampleRate_, c.bpm, c.meter));
+        Clock clock(sampleRate_, c.bpm, c.meter);
+        if (const ScaleDef* def = findScale(c.keyScale)) clock.setKey(c.keyRoot, def->mask);
+        next->addClock(c.id, clock);
         next->setClockMap(next->findClock(c.id), std::make_unique<TimeMap>(*c.map));
     }
     for (size_t i = 0; i < clocks.size(); ++i)

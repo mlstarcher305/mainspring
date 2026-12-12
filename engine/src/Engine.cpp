@@ -809,6 +809,15 @@ void Engine::unlink(int clock, int64_t atSample) {
     send(c);
 }
 
+void Engine::setKey(int clock, int root, int mask) {
+    Command c;
+    c.type = CommandType::SetKey;
+    c.clock = clock;
+    c.a = root;
+    c.b = mask;
+    send(c);
+}
+
 void Engine::setMeter(int clock, int numerator, int denominator) {
     Command c;
     c.type = CommandType::SetMeter;
@@ -1336,6 +1345,9 @@ void Engine::applyCommand(const Command& c, int64_t at) {
             break;
         case CommandType::SetMeter:
             if (validClock && c.a > 0 && c.b > 0) clocks_[static_cast<size_t>(c.clock)].setMeter({c.a, c.b});
+            break;
+        case CommandType::SetKey:
+            if (validClock) clocks_[static_cast<size_t>(c.clock)].setKey(c.a, static_cast<uint16_t>(c.b));
             break;
         case CommandType::SetMap:
             if (validClock) {

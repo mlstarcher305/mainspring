@@ -50,6 +50,10 @@ struct TimeInfo {
     double loopEndQuarter = 0.0;  // equal to start when not looping
     // Rendering offline: take as long as needed, there is no deadline.
     bool offline = false;
+    // The clock's key: root 0-11 (C = 0) and the scale's notes as bits above
+    // the root. A mask of 0 means the clock has no key.
+    int keyRoot = 0;
+    uint16_t keyMask = 0;
 
     static TimeInfo fromClock(const Clock& clock, int64_t sample, bool playing) {
         TimeInfo t;
@@ -61,6 +65,8 @@ struct TimeInfo {
         t.timelineSample = sample;
         t.playing = playing;
         t.offline = offlineRenderThread;
+        t.keyRoot = clock.keyRoot();
+        t.keyMask = clock.keyMask();
         if (clock.loopQuarters() > 0) t.loopEndQuarter = clock.loopQuarters();
         return t;
     }
