@@ -9,6 +9,8 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Simple Synth | `modules/instruments/synth.dsp` | Two-oscillator subtractive synth, 8 voices |
 | Simple Sampler | `modules/instruments/sampler.dsp` | Plays a WAV file at the pitch of each note, 8 voices |
 | Drums | `modules/instruments/drums.dsp` | Eight synthesized drums on the General MIDI drum notes (36 kick, 38 snare, 42 hat ...); Track > New Drum Track uses it |
+| Electric Piano | `modules/instruments/keys.dsp` | FM electric piano: round when played softly, barking when played hard, with a bell at the start of each note and a sway between the sides, 12 voices |
+| Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -21,6 +23,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Overdrive | `modules/effects/overdrive.dsp` | Warmth to fuzz: drive into a soft ceiling, `bite` for a buzzier, lopsided edge, tone, level, mix |
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
+| Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
 
 Want to hear them before opening the app? The Mac download has short renders of each one in
 `modules/renders/` (the same files the automated tests compare against).
@@ -71,6 +74,37 @@ Each track has one Faust slot for now, so one module per track.
 The default sample is `modules/samples/bell-c4.wav`, a short bell synthesized for Signalbox. To use your own,
 put a WAV (mono or stereo; 16-bit, 24-bit or 32-bit float) in `modules/samples` or next to `sampler.dsp`, change
 `'bell-c4.wav'` in the `soundfile(...)` line to its name (or a full path), save, and set `root note`.
+
+### Electric Piano
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| bark | 0 to 1 | 0.5 | How much the sound brightens, most of all on hard notes |
+| bell | 0 to 1 | 0.4 | The chime at the start of each note |
+| decay | 0.2 to 12 s | 6 | How long a held middle C takes to fade away; notes two octaves up take half as long |
+| release | 0.01 to 2 s | 0.15 | How fast a note stops when the key comes up |
+| tremolo | 0 to 1 | 0.3 | How far the sound sways between left and right |
+| speed | 0.1 to 12 Hz | 4.5 | How fast it sways |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Each note's own pressure and timbre (from an MPE controller or a clip's note lanes) brighten that note.
+
+### Organ
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| drawbar 16, 5 1-3, 8, 4, 2 2-3, 2, 1 3-5, 1 1-3, 1 | 0 to 8 | 8, 8, 8, then 0 | How loud each of the nine tones is. 8 is the note itself, 16 an octave below, 4 an octave above, 2 2-3 an octave and a fifth above, and so on up |
+| percussion | 0 to 1 | 0 | A short ping at the start of each note |
+| perc pitch | 0 or 1 | 0 | 0 = the ping is an octave up, 1 = an octave and a fifth |
+| click | 0 to 1 | 0.2 | The click of the key contact |
+| vibrato | 0 to 1 | 0 | Wobble in pitch |
+| chorus | 0 or 1 | 0 | 1 = the plain sound is mixed back in beside the wobble |
+| rotary | 0 to 2 | 0 | 0 = still, 1 = a speaker turning slowly, 2 = fast. It takes a moment to speed up and slow down |
+| drive | 0 to 1 | 0.2 | Pushes the organ into its amplifier |
+| volume | -60 to 6 dB | -9 | Output level |
+
+An organ note holds its level for as long as the key is down, and velocity only sets how loud the click and
+the percussion are. Automate `rotary` between 1 and 2 for the classic speed change.
 
 ### EQ
 
@@ -159,6 +193,17 @@ turn `mix` down so the original comes through beside the driven sound.
 
 Both sides open and close together, from the louder of the two.
 
+### Utility
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| gain | -60 to 24 dB | 0 | Level |
+| balance | -1 to 1 | 0 | -1 = only the left side, 1 = only the right. Turning towards one side only turns the other down |
+| width | 0 to 2 | 1 | 0 = mono, 1 = as it came, 2 = twice as wide |
+| mono below | 0 to 500 Hz | 0 | The lows under this pitch are made mono; 0 = off |
+| flip left, flip right | 0 or 1 | 0 | Turns that side upside down, for a recording whose sides cancel in mono |
+| swap | 0 or 1 | 0 | Left and right change places |
+
 ## Writing your own
 
 Any `.dsp` file works with **Faust...**. Three Signalbox conventions turn a Faust program into an instrument
@@ -166,7 +211,8 @@ or a clock-aware effect:
 
 - **Instruments.** Add `declare options "[midi:on][nvoices:8]";` and name three controls `freq` (Hz), `gain`
   (0 to 1, from velocity) and `gate` (a `button`, 1 while the key is held). Signalbox then plays one copy of
-  `process` per note, mixes them, and runs `effect = ...;` (if you define one) once on the mix. An instrument
+  `process` per note, mixes them, and runs `effect = ...;` (if you define one) once on the mix. If `effect` does not
+  compile, the instrument loads without it and says so in its warnings. An instrument
   must have no audio inputs. Notes start on the exact sample they are scheduled for. Each voice's `freq`
   follows the pitch bend of its note's channel, so [tunings](TUNING.md) and [note bends](MPE.md) work with
   no code in the module.

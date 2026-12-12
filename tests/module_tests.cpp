@@ -717,6 +717,224 @@ TEST_SUITE("modules") {
         checkSpeed("gate", ref);
     }
 
+    TEST_CASE("electric piano: in tune, brighter when played hard, fades while held and sways between the sides") {
+        auto m = load("instruments/keys.dsp", {{"tremolo", 0.f}});
+        CHECK(m.voices == 12);
+        CHECK(m.processor->isInstrument());
+        auto r = render(*m.processor, 4.0, nullptr, {{0.25, 2.5, 69, 100}});
+        const auto& a = r.audio;
+        CHECK(allFinite(a));
+        CHECK(rms(a, 0.0, 0.24) < 1e-6);
+        CHECK(pitchOf(a, 0.5, 1.0) == doctest::Approx(440.0).epsilon(0.02));
+        // It fades while the key is down, and stops soon after it comes up.
+        CHECK(rms(a, 1.0, 1.2) < rms(a, 0.3, 0.5) * 0.6);
+        CHECK(rms(a, 1.0, 1.2) > rms(a, 0.3, 0.5) * 0.1);
+        CHECK(rms(a, 3.5, 4.0) < 1e-4);
+        CHECK(peak(a) < 1.0);
+
+        // How much of the sound sits above the note itself.
+        auto bright = [](const AudioData& x, double from, double to) {
+            double hi = 0.0, all = 0.0, prev = 0.0;
+            for (size_t i = static_cast<size_t>(from * kRate); i < static_cast<size_t>(to * kRate); ++i) {
+                const double v = x.channels[0][i];
+                hi += (v - prev) * (v - prev);
+                all += v * v;
+                prev = v;
+            }
+            return hi / std::max(all, 1e-12);
+        };
+        auto soft = render(*load("instruments/keys.dsp", {{"tremolo", 0.f}, {"bell", 0.f}}).processor, 1.0, nullptr, {{0.1, 0.9, 57, 30}});
+        auto hard = render(*load("instruments/keys.dsp", {{"tremolo", 0.f}, {"bell", 0.f}}).processor, 1.0, nullptr, {{0.1, 0.9, 57, 127}});
+        CHECK(rms(hard.audio, 0.15, 0.5) > rms(soft.audio, 0.15, 0.5) * 2.0);
+        CHECK(bright(hard.audio, 0.1, 0.2) > bright(soft.audio, 0.1, 0.2) * 2.0);
+        // The bell is there at the start of a note and gone a moment later.
+        auto plain = render(*load("instruments/keys.dsp", {{"tremolo", 0.f}, {"bell", 0.f}}).processor, 1.0, nullptr, {{0.1, 0.9, 57, 100}});
+        auto belled = render(*load("instruments/keys.dsp", {{"tremolo", 0.f}, {"bell", 1.f}}).processor, 1.0, nullptr, {{0.1, 0.9, 57, 100}});
+        CHECK(bright(belled.audio, 0.1, 0.14) > bright(plain.audio, 0.1, 0.14) * 1.5);
+        CHECK(bright(belled.audio, 0.6, 0.9) == doctest::Approx(bright(plain.audio, 0.6, 0.9)).epsilon(0.05));
+        // A high note rings for less time than a low one.
+        auto fade = [](int key) {
+            auto x = render(*load("instruments/keys.dsp", {{"tremolo", 0.f}}).processor, 2.0, nullptr, {{0.1, 1.9, key, 100}});
+            return rms(x.audio, 1.5, 1.8) / rms(x.audio, 0.2, 0.5);
+        };
+        CHECK(fade(84) < fade(36) * 0.5);
+
+        // With tremolo the sides take turns, about 4.5 times a second.
+        auto sway = render(*load("instruments/keys.dsp", {{"tremolo", 1.f}, {"decay", 12.f}}).processor, 2.0, nullptr, {{0.1, 1.9, 60, 100}});
+        double most = 0.0, least = 1e9;
+        for (double t = 0.3; t < 1.5; t += 0.01) {
+            const double ratio = rms(sway.audio, t, t + 0.01, 0) / std::max(rms(sway.audio, t, t + 0.01, 1), 1e-9);
+            most = std::max(most, ratio);
+            least = std::min(least, ratio);
+        }
+        CHECK(most > 3.0);
+        CHECK(least < 1.0 / 3.0);
+
+        auto def = load("instruments/keys.dsp");
+        auto d = render(*def.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("keys", d.audio);
+        checkSpeed("electric piano (3 voices)", d);
+    }
+
+    TEST_CASE("organ: each drawbar is its own pure tone, notes hold steady, and the speaker moves the sound") {
+        // The level of one pure tone in a stretch of the left side.
+        auto partial = [](const AudioData& a, double hz, double from, double to) {
+            double re = 0.0, im = 0.0;
+            const auto first = static_cast<size_t>(from * kRate), last = static_cast<size_t>(to * kRate);
+            for (size_t i = first; i < last; ++i) {
+                const double w = 2 * std::numbers::pi * hz * double(i) / kRate;
+                re += a.channels[0][i] * std::cos(w);
+                im += a.channels[0][i] * std::sin(w);
+            }
+            return 2.0 * std::sqrt(re * re + im * im) / double(last - first);
+        };
+        const std::map<std::string, float> bare = {{"drawbar 16", 0.f}, {"drawbar 5 1-3", 0.f}, {"drawbar 8", 0.f}, {"click", 0.f}, {"drive", 0.f}};
+        auto with = [&](std::map<std::string, float> more) {
+            auto all = bare;
+            for (const auto& [k, v] : more) all[k] = v;
+            return all;
+        };
+        auto m = load("instruments/organ.dsp", with({{"drawbar 8", 8.f}}));
+        CHECK(m.voices == 16);
+        CHECK(m.processor->isInstrument());
+        auto r = render(*m.processor, 3.0, nullptr, {{0.25, 2.0, 69, 100}});
+        const auto& a = r.audio;
+        CHECK(allFinite(a));
+        CHECK(rms(a, 0.0, 0.24) < 1e-6);
+        CHECK(pitchOf(a, 0.5, 1.0) == doctest::Approx(440.0).epsilon(0.02));
+        // An organ note does not fade while held, and stops at once.
+        CHECK(rms(a, 1.6, 1.9) == doctest::Approx(rms(a, 0.4, 0.7)).epsilon(0.01));
+        CHECK(rms(a, 2.2, 3.0) < 1e-4);
+        // Only the note itself sounds with the 8 alone.
+        CHECK(partial(a, 880.0, 0.5, 1.5) < partial(a, 440.0, 0.5, 1.5) * 0.01);
+
+        // Each drawbar adds its own tone and no other: the 2 2-3 is the third harmonic.
+        auto two = render(*load("instruments/organ.dsp", with({{"drawbar 8", 8.f}, {"drawbar 2 2-3", 8.f}, {"drawbar 16", 4.f}})).processor, 2.0, nullptr, {{0.25, 1.8, 69, 100}});
+        const double base = partial(two.audio, 440.0, 0.5, 1.5);
+        CHECK(partial(two.audio, 1320.0, 0.5, 1.5) == doctest::Approx(base).epsilon(0.03));
+        CHECK(partial(two.audio, 220.0, 0.5, 1.5) == doctest::Approx(base * 0.5).epsilon(0.03));
+        CHECK(partial(two.audio, 880.0, 0.5, 1.5) < base * 0.01);
+
+        // Velocity does not change the level.
+        auto softly = render(*load("instruments/organ.dsp", with({{"drawbar 8", 8.f}})).processor, 1.0, nullptr, {{0.1, 0.9, 69, 20}});
+        auto firmly = render(*load("instruments/organ.dsp", with({{"drawbar 8", 8.f}})).processor, 1.0, nullptr, {{0.1, 0.9, 69, 127}});
+        CHECK(rms(softly.audio, 0.4, 0.8) == doctest::Approx(rms(firmly.audio, 0.4, 0.8)).epsilon(0.01));
+
+        // Percussion pings an octave up (or an octave and a fifth) at the start and is gone a second later.
+        auto ping = render(*load("instruments/organ.dsp", with({{"drawbar 8", 8.f}, {"percussion", 1.f}})).processor, 2.0, nullptr, {{0.25, 1.8, 69, 100}});
+        CHECK(partial(ping.audio, 880.0, 0.255, 0.285) > partial(ping.audio, 440.0, 0.255, 0.285) * 0.3);
+        CHECK(partial(ping.audio, 880.0, 1.3, 1.7) < partial(ping.audio, 440.0, 1.3, 1.7) * 0.01);
+        auto fifth = render(*load("instruments/organ.dsp", with({{"drawbar 8", 8.f}, {"percussion", 1.f}, {"perc pitch", 1.f}})).processor, 1.0, nullptr, {{0.25, 0.9, 69, 100}});
+        CHECK(partial(fifth.audio, 1320.0, 0.255, 0.285) > partial(fifth.audio, 880.0, 0.255, 0.285) * 5.0);
+
+        // Still, the two sides are the same; with the speaker turning they take turns being louder.
+        auto apart = [&](float rotary) {
+            auto x = render(*load("instruments/organ.dsp", with({{"drawbar 8", 8.f}, {"rotary", rotary}})).processor, 4.0, nullptr, {{0.1, 3.9, 69, 100}});
+            CHECK(allFinite(x.audio));
+            int changes = 0;
+            bool leftLouder = false;
+            double most = 0.0;
+            for (double t = 2.0; t < 3.99; t += 0.01) {
+                const double l = rms(x.audio, t, t + 0.01, 0), rr = rms(x.audio, t, t + 0.01, 1);
+                most = std::max(most, std::abs(l - rr) / std::max(l, rr));
+                const bool now = l > rr;
+                if (t > 2.0 && now != leftLouder) ++changes;
+                leftLouder = now;
+            }
+            return std::pair<double, int>{most, changes};
+        };
+        CHECK(apart(0.f).first < 0.01);
+        const auto slow = apart(1.f), fast = apart(2.f);
+        CHECK(slow.first > 0.15);
+        CHECK(fast.first > 0.15);
+        CHECK(fast.second > slow.second * 4);
+
+        // Vibrato moves the pitch around the note; a full chord with drive stays under full scale.
+        auto vib = render(*load("instruments/organ.dsp", with({{"drawbar 8", 8.f}, {"vibrato", 1.f}})).processor, 2.0, nullptr, {{0.1, 1.9, 69, 100}});
+        CHECK(pitchOf(vib.audio, 0.5, 1.5) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(partial(vib.audio, 440.0, 0.5, 1.5) < partial(a, 440.0, 0.5, 1.5) * 0.99);
+        std::map<std::string, float> full = {{"drive", 1.f}, {"percussion", 1.f}, {"click", 1.f}, {"rotary", 2.f}, {"vibrato", 1.f}, {"chorus", 1.f}, {"volume", 6.f}};
+        for (const char* bar : {"drawbar 16", "drawbar 5 1-3", "drawbar 8", "drawbar 4", "drawbar 2 2-3", "drawbar 2", "drawbar 1 3-5", "drawbar 1 1-3", "drawbar 1"})
+            full[bar] = 8.f;
+        auto big = render(*load("instruments/organ.dsp", full).processor, 2.0, nullptr,
+                          {{0.1, 1.9, 36}, {0.1, 1.9, 48}, {0.1, 1.9, 60}, {0.1, 1.9, 64}, {0.1, 1.9, 67}, {0.1, 1.9, 72}, {0.1, 1.9, 96}, {0.1, 1.9, 108}});
+        CHECK(allFinite(big.audio));
+        CHECK(peak(big.audio) < 2.0);
+        checkSpeed("organ (8 voices, everything on)", big);
+
+        auto def = load("instruments/organ.dsp");
+        auto d = render(*def.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("organ", d.audio);
+    }
+
+    TEST_CASE("utility: gain, balance, width, mono lows, flips and swap each do one thing") {
+        // Left 440 Hz, right 660 Hz: easy to tell which side is which.
+        AudioData in = sine(440.0, 1.0, 0.25);
+        {
+            const auto other = sine(660.0, 1.0, 0.25);
+            in.channels[1] = other.channels[0];
+        }
+        auto worst = [](const AudioData& a, int ch, const std::vector<float>& want, double scale = 1.0) {
+            double d = 0.0;
+            for (size_t i = a.numFrames() / 2; i < a.numFrames(); ++i) d = std::max(d, std::abs(double(a.channels[size_t(ch)][i]) - want[i] * scale));
+            return d;
+        };
+        const auto& L = in.channels[0];
+        const auto& R = in.channels[1];
+        auto run = [&](std::map<std::string, float> params, const AudioData& x) { return render(*load("effects/utility.dsp", std::move(params)).processor, 1.0, &x).audio; };
+
+        auto same = run({}, in);
+        CHECK(worst(same, 0, L) < 1e-6);
+        CHECK(worst(same, 1, R) < 1e-6);
+        auto up = run({{"gain", 6.f}}, in);
+        CHECK(worst(up, 0, L, std::pow(10.0, 6.0 / 20.0)) < 1e-4);
+        auto right = run({{"balance", 1.f}}, in);
+        CHECK(rms(right, 0.5, 1.0, 0) < 1e-5);
+        CHECK(worst(right, 1, R) < 1e-5);
+        auto half = run({{"balance", -0.5f}}, in);
+        CHECK(worst(half, 0, L) < 1e-5);
+        CHECK(worst(half, 1, R, 0.5) < 1e-5);
+
+        auto mono = run({{"width", 0.f}}, in);
+        double apart = 0.0;
+        for (size_t i = mono.numFrames() / 2; i < mono.numFrames(); ++i) apart = std::max(apart, std::abs(double(mono.channels[0][i]) - mono.channels[1][i]));
+        CHECK(apart < 1e-6);
+        CHECK(rms(mono, 0.5, 1.0) > 0.05);
+        // Twice as wide: what the sides share stays, where they differ doubles.
+        auto wide = run({{"width", 2.f}}, in);
+        std::vector<float> want(L.size());
+        for (size_t i = 0; i < L.size(); ++i) want[i] = 0.5f * (L[i] + R[i]) + (L[i] - R[i]);
+        CHECK(worst(wide, 0, want) < 1e-5);
+
+        auto swapped = run({{"swap", 1.f}}, in);
+        CHECK(worst(swapped, 0, R) < 1e-5);
+        CHECK(worst(swapped, 1, L) < 1e-5);
+        auto flipped = run({{"flip left", 1.f}}, in);
+        CHECK(worst(flipped, 0, L, -1.0) < 1e-5);
+        CHECK(worst(flipped, 1, R) < 1e-5);
+        // A recording with one side upside down cancels in mono; flipping that side brings it back.
+        AudioData broken = sine(440.0, 1.0, 0.25);
+        for (auto& v : broken.channels[1]) v = -v;
+        CHECK(rms(run({{"width", 0.f}}, broken), 0.5, 1.0) < 1e-5);
+        CHECK(rms(run({{"width", 0.f}, {"flip right", 1.f}}, broken), 0.5, 1.0) == doctest::Approx(rms(broken, 0.5, 1.0)).epsilon(0.01));
+
+        // Mono below 200 Hz: a low tone on one side comes out in the middle, a high one stays where it was.
+        AudioData low = sine(50.0, 1.0, 0.25), high = sine(4000.0, 1.0, 0.25);
+        for (auto& v : low.channels[1]) v = 0.f;
+        for (auto& v : high.channels[1]) v = 0.f;
+        auto lowOut = run({{"mono below", 200.f}}, low);
+        CHECK(rms(lowOut, 0.5, 1.0, 1) > rms(lowOut, 0.5, 1.0, 0) * 0.8);
+        auto highOut = run({{"mono below", 200.f}}, high);
+        CHECK(rms(highOut, 0.5, 1.0, 1) < rms(highOut, 0.5, 1.0, 0) * 0.05);
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/utility.dsp", {{"width", 1.5f}, {"mono below", 150.f}, {"gain", -3.f}}).processor, 2.0, &p);
+        checkReference("utility", ref.audio);
+        checkSpeed("utility", ref);
+    }
+
     TEST_CASE("limiter: nothing passes the ceiling, quiet sound is left alone, and it says how late it is") {
         const double ceiling = std::pow(10.0, -1.0 / 20.0);
         const auto loud = phrase(2.0);
