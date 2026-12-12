@@ -27,7 +27,7 @@ clips, pattern, live keys  ->  MIDI effect 0 -> MIDI effect 1 -> ...  ->  instru
 | --- | --- |
 | `arpeggiator` | Pattern (Up, Down, Up and down, Random, As played, Converge: from the outside in, Diverge: from the middle out, Thumb: back to the lowest note between each of the others, Chord: every held note together on each step), Rate (1/2 to 1/32, with triplets and dotted eighths and sixteenths), Octaves (1 to 4), Gate (how much of each step a note lasts), Latch (keeps playing after the keys come up, until the next chord), Swing (0 to 0.75: how late every second step comes; with the transport running those are the off-beats of the clock). |
 | `chord` | Shape: octave, fifth, major, minor, sus2, sus4, 7th chords, diminished, augmented, and Triad in the key and Seventh in the key, which build each chord from the [clock's key](KEYS.md) so one finger plays the chords that belong to it (in C major, D gives D minor and G gives G7; with no key set it reads C major). Inversion: root position, or the lowest one, two or three notes an octave up. |
-| `scale` | Root and scale (major, minor, modes, pentatonics, blues, whole tone, chromatic): every note moves to the nearest note in the scale. Set Key to `Clock` and it follows the [clock's key](KEYS.md) instead of its own; set it to `Chord` and notes land on the tones of the [chord playing on the clock](CHORDS.md). |
+| `scale` | Root and scale (major, minor, modes, pentatonics, blues, whole tone, chromatic): every note moves to the nearest note in the scale. Set Key to `Clock` and it follows the [clock's key](KEYS.md) instead of its own; set it to `Chord` and notes land on the tones of the [chord playing on the clock](CHORDS.md). Notes outside: `Move to the nearest`, or `Leave out`, which drops them so only the notes of the scale (or of the chord) play. |
 | `note-length` | Length (1/32 to two bars, with triplets and dotted notes): every note lasts exactly that long, synced to the clock. |
 
 Order matters: a Scale before an Arpeggiator corrects the held notes; after it,
@@ -59,8 +59,10 @@ Anything that loads into a slot can be a MIDI effect once it says so:
   `"modules"` in `signalbox-extension.json`. An extension that only brings
   files needs no `"entry"` program. [extensions/midi-effects-pack](../extensions/midi-effects-pack/)
   is one: Transpose, Velocity, Note echo, Chord tones, Chance (notes play only some of the time, at
-  random pitches if you like) Ratchet (each note becomes a quick run of repeats on the clock) and Strum (the notes of a chord start
-  one after another, live; the piano roll's Strum tool writes the same into the clip). Its effects appear in
+  random pitches if you like) Ratchet (each note becomes a quick run of repeats on the clock), Strum (the notes of a chord start
+  one after another, live; the piano roll's Strum tool writes the same into the clip) and Key range (only the notes
+  between two keys and two velocities pass: put one on each of two tracks that hear the same keyboard to split it
+  between two instruments, or to layer them by how hard you play). Its effects appear in
   `midifx.catalog` and in Settings > Extensions while it is on.
 - **Plugins**: Audio Unit MIDI FX (`aumi`) and VST3 plugins with MIDI in and
   out but no audio out are hosted in the chain (desktop app; they run in

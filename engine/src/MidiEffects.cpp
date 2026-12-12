@@ -580,13 +580,15 @@ std::vector<ParameterInfo> ScaleEffect::parameters() const {
     for (const auto& s : kScales) names.emplace_back(s.name);
     return {choiceParam("root", "Root", {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}, 0),
             choiceParam("scale", "Scale", std::move(names), 0),
-            choiceParam("key", "Key", {"Own", "Clock", "Chord"}, 0)};
+            choiceParam("key", "Key", {"Own", "Clock", "Chord"}, 0),
+            choiceParam("outside", "Notes outside", {"Move to the nearest", "Leave out"}, 0)};
 }
 
 void ScaleEffect::setParameter(int index, float value) {
     if (index == 0) root_ = toChoice(value, 12);
     if (index == 1) scale_ = toChoice(value, kNumScales);
     if (index == 2) follow_ = toChoice(value, 3);
+    if (index == 3) leaveOut_ = toChoice(value, 2) == 1;
 }
 
 void ScaleEffect::reset() {
@@ -611,6 +613,11 @@ void ScaleEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int,
             if (follow_ >= 1) time.keyAtOffset(e.offset, root, mask);
             if (follow_ == 2) time.chordAtOffset(e.offset, root, mask);
             const int q = toScale(e.data1, root, mask);
+            if (leaveOut_ && q != e.data1) {
+                // Not a note of the scale: it does not play, and its note-off goes with it.
+                mapped_[key(e.status, e.data1)] = kLeftOut;
+                continue;
+            }
             mapped_[key(e.status, e.data1)] = static_cast<uint8_t>(q + 1);
             uint8_t& count = sounding_[key(e.status, static_cast<uint8_t>(q))];
             if (count < 255) ++count;
@@ -622,6 +629,7 @@ void ScaleEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int,
                 continue;
             }
             mapped_[key(e.status, e.data1)] = 0;
+            if (m == kLeftOut) continue;
             const auto q = static_cast<uint8_t>(m - 1);
             uint8_t& count = sounding_[key(e.status, q)];
             if (count > 0 && --count == 0) out.push(e.offset, e.status, q, e.data2);

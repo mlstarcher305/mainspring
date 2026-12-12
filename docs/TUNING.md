@@ -86,6 +86,8 @@ signalbox clocks tunings
   puts a seven-note scale on the white keys. After the last entry the map starts again `keysOctave` notes
   higher (left out: one period of the scale, or 12 without a scale). A map works without a scale too:
   `--keys '[0, 2, 4, 6, 8, 10]' --keys-octave 12` makes every key a whole tone.
+- `firstKey` and `lastKey` are the lowest and highest key that play (0 and 127 when left out); the keys
+  outside them stay silent. A `.kbm` file sets them too.
 - `a4` is concert pitch in Hz, 380 to 480. Left out it is 440, so give it again when you change the scale.
 - The clock's state has `tuning: {id?, name, root, cents, a4, keys?, keysOctave?}` while it has one (`cents` is empty when only
   concert pitch is changed). Setting a tuning is one undo step.
@@ -100,4 +102,3 @@ signalbox clocks tunings
 - A WebAssembly instrument gets the same MIDI and has to follow per-channel bends itself. The bundled pluck
   does, and [WASM.md](WASM.md) has a helper for your own.
 - Tunings that change along the clock.
-- The first and last key of a keyboard mapping (`.kbm`): every key plays, whatever range the file gives.

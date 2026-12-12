@@ -168,6 +168,18 @@ TEST_SUITE("tuning") {
         CHECK(whole.pitch(66) == doctest::Approx(72.0));
         CHECK(whole.pitch(59) == doctest::Approx(58.0));
 
+        // A mapping's first and last key: the keys outside them stay silent.
+        Tuning ranged;
+        REQUIRE_MESSAGE(applyKeyboardMapping("0\n36\n84\n60\n69\n440\n12\n", ranged, error), error);
+        CHECK(ranged.firstKey == 36);
+        CHECK(ranged.lastKey == 84);
+        CHECK(ranged.active());
+        CHECK_FALSE(ranged.sounds(35));
+        CHECK(ranged.sounds(36));
+        CHECK(ranged.sounds(84));
+        CHECK_FALSE(ranged.sounds(85));
+        CHECK(ranged.pitch(60) == doctest::Approx(60.0));
+
         CHECK_FALSE(Tuning::keysProblem({-1, -1}, 0).empty());
         CHECK_FALSE(Tuning::keysProblem({0, 600}, 0).empty());
         CHECK_FALSE(Tuning::keysProblem({0, 1}, -3).empty());

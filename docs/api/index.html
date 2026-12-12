@@ -1103,9 +1103,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>scala</code></td><td><code>string</code></td><td>The text of a Scala scale file (.scl). <span style="color:var(--muted)">(up to 65536 characters)</span></td></tr>
 <tr><td><code>root</code></td><td><code>number</code></td><td>The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
 <tr><td><code>a4</code></td><td><code>number</code></td><td>Concert pitch: what the A above middle C sounds at, in Hz. Every key moves with it. <span style="color:var(--muted)">(≥ 380, ≤ 480)</span></td></tr>
-<tr><td><code>kbm</code></td><td><code>string</code></td><td>The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root`, its reference key and frequency set `a4`, and a map that skips or reorders keys becomes `keys` and `keysOctave`. The first and last key of the mapping are not used: every key plays. <span style="color:var(--muted)">(up to 65536 characters)</span></td></tr>
+<tr><td><code>kbm</code></td><td><code>string</code></td><td>The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root`, its reference key and frequency set `a4`, its first and last key become `firstKey` and `lastKey`, and a map that skips or reorders keys becomes `keys` and `keysOctave`. <span style="color:var(--muted)">(up to 65536 characters)</span></td></tr>
 <tr><td><code>keys</code></td><td><code>number[]</code></td><td>A keyboard map: for each key of a round starting at `root`, the note of the scale it plays (0 is the root's own note), or -1 for a key that stays silent. After the last entry the map starts again `keysOctave` notes higher. Not together with `kbm`. <span style="color:var(--muted)">(at least 1 item, each ≥ -1, ≤ 511)</span></td></tr>
 <tr><td><code>keysOctave</code></td><td><code>number</code></td><td>How many notes of the scale higher each round of `keys` starts. Left out, one period of the scale (12 without a scale). <span style="color:var(--muted)">(≥ 1, ≤ 512)</span></td></tr>
+<tr><td><code>firstKey</code></td><td><code>number</code></td><td>The lowest key that plays; the keys below it stay silent. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>lastKey</code></td><td><code>number</code></td><td>The highest key that plays; the keys above it stay silent. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>A name to show for `cents`. A preset is shown by its own name and a Scala file by its description. <span style="color:var(--muted)">(up to 100 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
@@ -13998,6 +14000,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   keys?: number[];
   /** How many notes of the scale higher each round of `keys` starts. Present with `keys`. */
   keysOctave?: number;
+  /** The lowest key that plays. Present with `lastKey` when the tuning leaves keys at either end silent. */
+  firstKey?: number;
+  /** The highest key that plays. */
+  lastKey?: number;
 };</pre></section>
 <section class="m" id="type-PadEffect"><h3>PadEffect</h3><p class="desc">An audio effect on one drum pad: what slots.set would load into an insert slot.</p>
 <pre>type PadEffect = {
