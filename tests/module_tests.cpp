@@ -579,6 +579,144 @@ TEST_SUITE("modules") {
         checkSpeed("phaser", ref);
     }
 
+    TEST_CASE("tremolo: the level rises and falls with the track's tempo, and pan makes the sides take turns") {
+        const auto in = sine(440.0, 4.0, 0.5);
+        const double full = rms(in, 1.0, 3.0);
+        auto still = render(*load("effects/tremolo.dsp", {{"depth", 0.f}}).processor, 1.0, &in);
+        CHECK(rms(still.audio, 0.3, 1.0) == doctest::Approx(rms(in, 0.3, 1.0)).epsilon(0.005));
+
+        // One cycle a quarter: twice a second at 120 BPM, once at 60. Depth 1 reaches silence.
+        for (double bpm : {120.0, 60.0}) {
+            auto r = render(*load("effects/tremolo.dsp", {{"depth", 1.f}, {"division", 2.f}}).processor, 4.0, &in, {}, bpm);
+            int dips = 0;
+            bool down = false;
+            double low = 1e9;
+            for (double t = 1.0; t < 2.995; t += 0.01) {
+                const double v = rms(r.audio, t, t + 0.01);
+                low = std::min(low, v);
+                const bool now = v < full * 0.3;
+                if (now && !down) ++dips;
+                down = now;
+            }
+            CHECK(dips == (bpm == 120.0 ? 4 : 2));
+            CHECK(low < full * 0.05);
+            // The cycle starts open, so the beat itself comes through.
+            CHECK(rms(r.audio, 2.0, 2.01) > full * 0.9);
+        }
+
+        // Not synced, `rate` sets the speed; a hard shape spends more time at the extremes.
+        auto level = [&](float shape) {
+            auto r = render(*load("effects/tremolo.dsp", {{"depth", 1.f}, {"sync", 0.f}, {"rate", 2.f}, {"shape", shape}}).processor, 4.0, &in);
+            int middle = 0, all = 0;
+            for (double t = 1.0; t < 3.0; t += 0.005, ++all) {
+                const double v = rms(r.audio, t, t + 0.005) / full;
+                if (v > 0.2 && v < 0.8) ++middle;
+            }
+            CHECK(allFinite(r.audio));
+            return double(middle) / all;
+        };
+        CHECK(level(1.f) < level(0.f) * 0.4);
+
+        // Auto-pan: when the left is at its loudest the right is at its quietest, and the two stay level together.
+        auto pan = render(*load("effects/tremolo.dsp", {{"depth", 1.f}, {"pan", 1.f}, {"division", 2.f}}).processor, 4.0, &in);
+        CHECK(rms(pan.audio, 2.0, 2.01, 0) > full * 0.9);
+        CHECK(rms(pan.audio, 2.0, 2.01, 1) < full * 0.1);
+        CHECK(rms(pan.audio, 2.25, 2.26, 1) > full * 0.9);
+        CHECK(rms(pan.audio, 2.25, 2.26, 0) < full * 0.1);
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/tremolo.dsp").processor, 2.0, &p);
+        checkReference("tremolo", ref.audio);
+        checkSpeed("tremolo", ref);
+    }
+
+    TEST_CASE("overdrive: drive adds harmonics without adding level, bite adds the octave, tone darkens") {
+        const auto in = sine(220.0, 1.0, 0.5);
+        // The share of the sound that is not the tone itself, and the level of one harmonic.
+        auto partial = [](const AudioData& a, double hz) {
+            double re = 0.0, im = 0.0;
+            const size_t from = a.numFrames() / 2, n = a.numFrames() - from;
+            for (size_t i = from; i < a.numFrames(); ++i) {
+                const double w = 2 * std::numbers::pi * hz * double(i) / kRate;
+                re += a.channels[0][i] * std::cos(w);
+                im += a.channels[0][i] * std::sin(w);
+            }
+            return 2.0 * std::sqrt(re * re + im * im) / double(n);
+        };
+        auto dry = render(*load("effects/overdrive.dsp", {{"mix", 0.f}}).processor, 1.0, &in);
+        CHECK(rms(dry.audio, 0.3, 1.0) == doctest::Approx(rms(in, 0.3, 1.0)).epsilon(0.005));
+
+        auto clean = render(*load("effects/overdrive.dsp", {{"drive", 0.f}, {"bite", 0.f}, {"tone", 1.f}}).processor, 1.0, &in);
+        auto hot = render(*load("effects/overdrive.dsp", {{"drive", 36.f}, {"bite", 0.f}, {"tone", 1.f}}).processor, 1.0, &in);
+        CHECK(partial(hot.audio, 660.0) > partial(clean.audio, 660.0) * 4.0);
+        CHECK(partial(hot.audio, 660.0) > partial(hot.audio, 220.0) * 0.15);
+        CHECK(allFinite(hot.audio));
+        // More drive is more grit, not much more volume, and never past full scale.
+        CHECK(rms(hot.audio, 0.5, 1.0) < rms(in, 0.5, 1.0) * 2.0);
+        CHECK(rms(hot.audio, 0.5, 1.0) > rms(in, 0.5, 1.0) * 0.5);
+        const auto loud = sine(220.0, 1.0, 1.0);
+        auto top = render(*load("effects/overdrive.dsp", {{"drive", 48.f}, {"bite", 1.f}, {"tone", 1.f}}).processor, 1.0, &loud);
+        CHECK(peak(top.audio) < 1.5);
+
+        // Even with no lean the octave (the second harmonic) is all but absent; bite brings it in.
+        auto even = render(*load("effects/overdrive.dsp", {{"drive", 24.f}, {"bite", 0.f}, {"tone", 1.f}}).processor, 1.0, &in);
+        auto lean = render(*load("effects/overdrive.dsp", {{"drive", 24.f}, {"bite", 1.f}, {"tone", 1.f}}).processor, 1.0, &in);
+        CHECK(partial(even.audio, 440.0) < partial(even.audio, 220.0) * 0.01);
+        CHECK(partial(lean.audio, 440.0) > partial(lean.audio, 220.0) * 0.05);
+        // No standing offset comes out.
+        double mean = 0.0;
+        for (size_t i = lean.audio.numFrames() / 2; i < lean.audio.numFrames(); ++i) mean += lean.audio.channels[0][i];
+        CHECK(std::abs(mean / (lean.audio.numFrames() / 2)) < 0.01);
+
+        auto dark = render(*load("effects/overdrive.dsp", {{"drive", 36.f}, {"bite", 0.f}, {"tone", 0.f}}).processor, 1.0, &in);
+        CHECK(partial(dark.audio, 2420.0) < partial(hot.audio, 2420.0) * 0.3);
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/overdrive.dsp").processor, 2.0, &p);
+        CHECK(allFinite(ref.audio));
+        checkReference("overdrive", ref.audio);
+        checkSpeed("overdrive", ref);
+    }
+
+    TEST_CASE("gate: quiet sound is shut off, loud sound passes, and hold and range do what they say") {
+        // Half a second loud, then the same tone 40 dB down.
+        AudioData in = sine(440.0, 2.0, 0.5);
+        const auto drop = static_cast<size_t>(0.5 * kRate);
+        for (auto& ch : in.channels)
+            for (size_t i = drop; i < ch.size(); ++i) ch[i] *= 0.01f;
+
+        auto r = render(*load("effects/gate.dsp", {{"threshold", -30.f}, {"hold", 100.f}, {"release", 20.f}}).processor, 2.0, &in);
+        CHECK(allFinite(r.audio));
+        CHECK(rms(r.audio, 0.1, 0.45) == doctest::Approx(rms(in, 0.1, 0.45)).epsilon(0.01));
+        // Still open through the hold, then it closes.
+        CHECK(rms(r.audio, 0.52, 0.58) == doctest::Approx(rms(in, 0.52, 0.58)).epsilon(0.05));
+        CHECK(rms(r.audio, 1.0, 2.0) < rms(in, 1.0, 2.0) * 0.001);
+        // Both sides move together.
+        CHECK(rms(r.audio, 0.1, 0.45, 1) == doctest::Approx(rms(in, 0.1, 0.45, 1)).epsilon(0.01));
+        CHECK(rms(r.audio, 1.0, 2.0, 1) < rms(in, 1.0, 2.0, 1) * 0.001);
+
+        // A longer hold keeps it open longer.
+        auto longer = render(*load("effects/gate.dsp", {{"threshold", -30.f}, {"hold", 400.f}, {"release", 20.f}}).processor, 2.0, &in);
+        CHECK(rms(longer.audio, 0.8, 0.88) == doctest::Approx(rms(in, 0.8, 0.88)).epsilon(0.05));
+        CHECK(rms(r.audio, 0.8, 0.88) < rms(in, 0.8, 0.88) * 0.01);
+
+        // Range -12: a shut gate turns down by 12 dB instead of to silence.
+        auto partly = render(*load("effects/gate.dsp", {{"threshold", -30.f}, {"range", -12.f}, {"hold", 100.f}, {"release", 20.f}}).processor, 2.0, &in);
+        CHECK(rms(partly.audio, 1.0, 2.0) / rms(in, 1.0, 2.0) == doctest::Approx(std::pow(10.0, -12.0 / 20.0)).epsilon(0.02));
+
+        // Under the threshold from the start, nothing gets through; with the threshold at the bottom, everything does.
+        const auto quiet = sine(440.0, 1.0, 0.005);
+        auto shut = render(*load("effects/gate.dsp", {{"threshold", -30.f}}).processor, 1.0, &quiet);
+        CHECK(peak(shut.audio) < 1e-5);
+        auto wide = render(*load("effects/gate.dsp", {{"threshold", -80.f}}).processor, 1.0, &quiet);
+        CHECK(rms(wide.audio, 0.2, 1.0) == doctest::Approx(rms(quiet, 0.2, 1.0)).epsilon(0.01));
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/gate.dsp", {{"threshold", -24.f}}).processor, 2.0, &p);
+        checkReference("gate", ref.audio);
+        checkSpeed("gate", ref);
+    }
+
     TEST_CASE("limiter: nothing passes the ceiling, quiet sound is left alone, and it says how late it is") {
         const double ceiling = std::pow(10.0, -1.0 / 20.0);
         const auto loud = phrase(2.0);

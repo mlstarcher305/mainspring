@@ -1,6 +1,6 @@
 # Starter instruments and effects
 
-Signalbox ships with eight sound modules so the free core can make music on its own. They are plain
+Signalbox ships with a set of sound modules so the free core can make music on its own. They are plain
 [Faust](https://faust.grame.fr) files in the `modules/` folder: open one in a text editor, change it, save,
 and Signalbox reloads it while it plays. They are meant to be read and taken apart.
 
@@ -18,6 +18,9 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
 | Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
+| Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
+| Overdrive | `modules/effects/overdrive.dsp` | Warmth to fuzz: drive into a soft ceiling, `bite` for a buzzier, lopsided edge, tone, level, mix |
+| Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
 
 Want to hear them before opening the app? The Mac download has short renders of each one in
 `modules/renders/` (the same files the automated tests compare against).
@@ -117,6 +120,44 @@ that one plays ([Mixing: Sidechain](MIXING.md#sidechain)).
 | damping | 1500 to 20000 Hz | 6000 | Above this the tail dies fast; lower is a softer room |
 | predelay | 20 to 100 ms | 20 | Gap before the reverb starts |
 | mix | 0 to 1 | 0.25 | Wet level; the dry level drops as it rises |
+
+### Tremolo
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| depth | 0 to 1 | 0.6 | How far the level drops at the bottom of each cycle; 1 reaches silence |
+| shape | 0 to 1 | 0 | 0 = smooth, 1 = hard on and off (a chopper) |
+| pan | 0 to 1 | 0 | 0 = both sides move together, 1 = the sides take turns, so the sound moves left and right |
+| sync | 0 or 1 | 1 | 1 = the cycle follows the track's clock, 0 = use `rate` |
+| division | 0 to 5 | 3 | One cycle every: 0 = bar of 4/4, 1 = half, 2 = quarter, 3 = eighth, 4 = eighth triplet, 5 = sixteenth |
+| rate | 0.05 to 20 Hz | 5 | Cycles a second when sync is 0 |
+
+Each cycle starts open, so a synced tremolo lets the beat itself through and dips between beats.
+
+### Overdrive
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| drive | 0 to 48 dB | 18 | How hard the sound is pushed into the ceiling. The level is brought back down, so more drive is more grit and about the same volume |
+| bite | 0 to 1 | 0.2 | 0 = round and even, 1 = lopsided and buzzy (adds the octave above each note) |
+| tone | 0 to 1 | 0.6 | A low-pass after the ceiling: 0 = dark (700 Hz), 1 = bright (16 kHz) |
+| level | -24 to 12 dB | 0 | Output level |
+| mix | 0 to 1 | 1 | 0 = the original only, 1 = the driven sound only |
+
+Lows under 120 Hz are trimmed before the ceiling so bass notes stay clear. For a bass that keeps its bottom,
+turn `mix` down so the original comes through beside the driven sound.
+
+### Gate
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| threshold | -80 to 0 dB | -40 | The gate opens when the sound is louder than this, and closes 3 dB lower |
+| range | -80 to 0 dB | -80 | How far a shut gate turns the sound down; -80 is silence |
+| attack | 0.1 to 50 ms | 1 | How fast it opens |
+| hold | 0 to 500 ms | 50 | How long it stays open after the sound drops under the threshold |
+| release | 5 to 2000 ms | 120 | How fast it closes after that |
+
+Both sides open and close together, from the louder of the two.
 
 ## Writing your own
 
