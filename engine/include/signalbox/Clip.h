@@ -233,7 +233,10 @@ struct ClipSet {
     std::vector<AudioRegion> regions;
     std::vector<std::shared_ptr<const AudioData>> sources;
 
-    static std::unique_ptr<ClipSet> build(const std::vector<Clip>& clips, const Groove& groove = {});
+    // `bendRange`: how many semitones a full bend is on the channels of notes
+    // with their own expression (see Track::mpeBendRange).
+    static std::unique_ptr<ClipSet> build(const std::vector<Clip>& clips, const Groove& groove = {},
+                                          float bendRange = NoteExpression::kBendRange);
 
     // At most this many MIDI events on one track; past it, later notes are
     // dropped rather than let a tiny loop on a long clip eat all memory.
@@ -243,7 +246,8 @@ struct ClipSet {
 
     // The note events one MIDI clip produces, in quarters from the clip start,
     // up to `maxEvents` of them.
-    static void midiEvents(const Clip& clip, std::vector<Event>& out, size_t maxEvents = kMaxEvents);
+    static void midiEvents(const Clip& clip, std::vector<Event>& out, size_t maxEvents = kMaxEvents,
+                           float bendRange = NoteExpression::kBendRange);
 };
 
 }  // namespace signalbox

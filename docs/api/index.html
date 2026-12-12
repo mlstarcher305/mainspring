@@ -1849,6 +1849,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>player</code></td><td><code>ClipPlayer</code></td><td>How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). <span style="color:var(--muted)">(one of &quot;stretch&quot;, &quot;varispeed&quot;)</span></td></tr>
 <tr><td><code>swing</code></td><td><code>number</code></td><td>Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. <span style="color:var(--muted)">(≥ 0, ≤ 0.75)</span></td></tr>
 <tr><td><code>swingGrid</code></td><td><code>0.5 | 0.25</code></td><td>The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). <span style="color:var(--muted)">(one of 0.5, 0.25)</span></td></tr>
+<tr><td><code>mpeBendRange</code></td><td><code>number</code></td><td>MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts. <span style="color:var(--muted)">(≥ 1, ≤ 96)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Track">Track</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
@@ -12061,6 +12062,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   midiOutput?: MidiOutput;
   /** The MIDI-effect chain in front of the instrument. Present when the track's kind offers one (kinds that hold MIDI do, unless they say &quot;midiEffects&quot;: false). */
   midiEffects?: MidiEffect[];
+  /** MPE bend range in semitones (see tracks.update). Present only when it is not 48. */
+  mpeBendRange?: number;
 };</pre></section>
 <section class="m" id="type-SlotState"><h3>SlotState</h3>
 <pre>type SlotState = {

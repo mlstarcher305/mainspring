@@ -3137,6 +3137,14 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
         m.addSubMenu(track->midiOutput.empty() ? juce::String("MIDI output: none")
                                                : "MIDI output: " + juce::String(track->midiOutput),
                      out);
+        // MPE: how far a full bend goes on the channels of notes with their own expression.
+        juce::PopupMenu bend;
+        for (const int semitones : {2, 12, 24, 48, 96})
+            bend.addItem(juce::String(semitones) + (semitones == 48 ? " semitones (MPE default)" : " semitones"), open,
+                         track->mpeBendRange == semitones, [safe, trackId, semitones] {
+                             if (safe) safe->host_.session().setMpeBendRange(trackId, semitones);
+                         });
+        m.addSubMenu("MPE bend range: " + juce::String(track->mpeBendRange), bend);
     }
     m.addItem("Show automation lanes (A)", true, automationShown(trackId), [safe, trackId] {
         if (safe) safe->toggleAutomation(trackId);

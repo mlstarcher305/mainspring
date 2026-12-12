@@ -3029,6 +3029,16 @@
               0.25
             ]
           }
+        },
+        {
+          "name": "mpeBendRange",
+          "required": false,
+          "description": "MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts.",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 96
+          }
         }
       ],
       "result": {
@@ -25730,6 +25740,12 @@
               "$ref": "#/components/schemas/MidiEffect"
             },
             "description": "The MIDI-effect chain in front of the instrument. Present when the track's kind offers one (kinds that hold MIDI do, unless they say \"midiEffects\": false)."
+          },
+          "mpeBendRange": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 96,
+            "description": "MPE bend range in semitones (see tracks.update). Present only when it is not 48."
           }
         }
       },

@@ -188,6 +188,7 @@ json SessionApi::trackJson(const TrackInfo& t) {
         j["swing"] = round6(t.groove.swing);
         j["swingGrid"] = t.groove.grid;
     }
+    if (t.mpeBendRange != 48) j["mpeBendRange"] = t.mpeBendRange;
     j["input"] = {{"left", t.inputLeft}, {"right", t.inputRight}, {"midi", t.midiInput}};
     j["clips"] = json::array();  // filled by callers that know the clock's tempo
     json slots = json::array();
@@ -718,6 +719,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             const Groove now = track(s, p["track"]).groove;
             session_.setSwing(id, p.value("swing", now.swing), p.value("swingGrid", now.grid));
         }
+        if (p.contains("mpeBendRange")) session_.setMpeBendRange(id, p["mpeBendRange"].get<int>());
         const SessionState after = session_.state();
         return fullTrack(after, track(after, p["track"]));
     });

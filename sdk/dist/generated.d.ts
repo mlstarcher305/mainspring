@@ -174,6 +174,8 @@ export interface Track {
     midiOutput?: MidiOutput;
     /** The MIDI-effect chain in front of the instrument. Present when the track's kind offers one (kinds that hold MIDI do, unless they say "midiEffects": false). */
     midiEffects?: MidiEffect[];
+    /** MPE bend range in semitones (see tracks.update). Present only when it is not 48. */
+    mpeBendRange?: number;
 }
 export interface SlotState {
     index: number;
@@ -1786,6 +1788,8 @@ export interface TracksUpdateParams {
     swing?: number;
     /** The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). */
     swingGrid?: 0.5 | 0.25;
+    /** MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts. */
+    mpeBendRange?: number;
 }
 /** Result of tracks.update. */
 export type TracksUpdateResult = Track;

@@ -78,6 +78,8 @@ void SimpleSynth::reset() {
     bend_.fill(0.0f);
     pressure_.fill(0.0f);
     timbre_.fill(0.5f);
+    rpnMsb_.fill(127);  // no parameter chosen
+    rpnLsb_.fill(127);
 }
 
 void SimpleSynth::bendChanged(int channel) {
@@ -155,12 +157,20 @@ void SimpleSynth::process(float* const* audio, int numChannels, int numFrames, s
         else if (e.isNoteOff()) noteOff(e.data1, ch);
         else if (type == 0xE0) {
             const int v = e.data1 | (e.data2 << 7);
-            bend_[static_cast<size_t>(ch)] = static_cast<float>(v - 8192) / 8192.0f * (ch == 0 ? 2.0f : NoteExpression::kBendRange);
+            bend_[static_cast<size_t>(ch)] = static_cast<float>(v - 8192) / 8192.0f * (ch == 0 ? 2.0f : memberBendRange_);
             bendChanged(ch);
         } else if (type == 0xD0) {
             pressure_[static_cast<size_t>(ch)] = static_cast<float>(e.data1) / 127.0f;
         } else if (type == 0xB0 && e.data1 == 74) {
             timbre_[static_cast<size_t>(ch)] = static_cast<float>(e.data2) / 127.0f;
+        } else if (type == 0xB0 && e.data1 == 101) {
+            rpnMsb_[static_cast<size_t>(ch)] = e.data2;
+        } else if (type == 0xB0 && e.data1 == 100) {
+            rpnLsb_[static_cast<size_t>(ch)] = e.data2;
+        } else if (type == 0xB0 && e.data1 == 6) {
+            // Pitch bend sensitivity (RPN 0) on any member channel sets the range of them all.
+            if (ch != 0 && rpnMsb_[static_cast<size_t>(ch)] == 0 && rpnLsb_[static_cast<size_t>(ch)] == 0 && e.data2 >= 1 && e.data2 <= 96)
+                memberBendRange_ = static_cast<float>(e.data2);
         } else if (type == 0xB0 && e.data1 == 123) {
             for (auto& v : voices_)
                 if (v.stage != 0 && v.stage != 4 && (ch == 0 || v.channel == ch)) v.stage = 4;

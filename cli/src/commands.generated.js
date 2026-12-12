@@ -1206,6 +1206,14 @@ export const commands = [
           0.25
         ],
         "description": "The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths)."
+      },
+      {
+        "name": "mpeBendRange",
+        "flag": "mpe-bend-range",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts."
       }
     ],
     "example": {

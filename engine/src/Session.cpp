@@ -843,6 +843,7 @@ SessionState Session::state() const {
         ti.midiInput = tr.midiInput.load();
         ti.player = static_cast<ClipPlayer>(tr.player.load());
         ti.groove = m.groove;
+        ti.mpeBendRange = m.mpeBendRange;
         ti.midiOutput = m.midiOut;
         ti.midiOutputChannel = m.midiOutChannel;
         ti.peak = tr.peak.load();
@@ -1321,6 +1322,18 @@ bool Session::setSwing(const std::string& id, double swing, double grid) {
     return true;
 }
 
+bool Session::setMpeBendRange(const std::string& id, int semitones) {
+    TrackModel* m = findModel(id);
+    if (!m || semitones < 1 || semitones > 96) return false;
+    if (m->mpeBendRange == semitones) return true;
+    EditScope editScope(*this, "Bend range");
+    m->mpeBendRange = semitones;
+    pushClips(*m);
+    notify(SessionEvent::Kind::Track, id);
+    markDirty();
+    return true;
+}
+
 bool Session::setArmed(const std::string& id, bool armed) {
     const int idx = engineTrack(id);
     if (idx < 0) return false;
@@ -1545,6 +1558,7 @@ void Session::pushClips(TrackModel& m) {
     syncLinks(m);
     // A frozen track plays its render; its own clips wait in the model.
     engine_->track(idx).frozen.store(m.frozen.has_value());
+    engine_->track(idx).mpeBendRange.store(m.mpeBendRange);
     // A crossfade lasts only while the next clip on the lane starts where
     // its clip ends: once an edit parts them, it is gone.
     for (auto& c : m.clips) {
@@ -2122,7 +2136,8 @@ std::vector<LiveTake> Session::liveTakes() const {
 // note's own expression. `looped`: the passes of a loop recording layer over
 // [qs, qe) and a note held across the loop end is cut there.
 void Session::notesFromPlayedMidi(const std::vector<RecordedMidi>& midi, int midiLatency, const std::string& clock, double qs,
-                                  double qe, bool looped, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls) const {
+                                  double qe, bool looped, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls,
+                                  float bendRange) const {
     auto span = [&](double on, double off) { return off > on ? off - on : (looped ? qe - qs - on : 1e-3); };
     std::array<double, 128> onAt{};
     std::array<float, 128> onVel{};
@@ -2177,7 +2192,7 @@ void Session::notesFromPlayedMidi(const std::vector<RecordedMidi>& midi, int mid
             const int kind = type == 0xE0 ? NoteExpression::Bend : type == 0xD0 ? NoteExpression::Pressure : NoteExpression::Timbre;
             float v = 0.0f;
             if (type == 0xE0)
-                v = static_cast<float>(((ev.data1 & 0x7F) | ((ev.data2 & 0x7F) << 7)) - 8192) / 8192.0f * NoteExpression::kBendRange;
+                v = static_cast<float>(((ev.data1 & 0x7F) | ((ev.data2 & 0x7F) << 7)) - 8192) / 8192.0f * bendRange;
             else
                 v = static_cast<float>((type == 0xD0 ? ev.data1 : ev.data2) & 0x7F) / 127.0f;
             chValue[static_cast<size_t>(kind)][ch] = v;
@@ -2329,7 +2344,8 @@ void Session::finishTakes() {
             }
             std::vector<ClipNote> notes;
             std::vector<ClipControl> controls;
-            notesFromPlayedMidi(take.midi, take.midiLatency, m->clock, qs, qe, looped, notes, controls);
+            notesFromPlayedMidi(take.midi, take.midiLatency, m->clock, qs, qe, looped, notes, controls,
+                                static_cast<float>(m->mpeBendRange));
             if (!notes.empty() || !controls.empty()) {
                 Clip c;
                 c.type = Clip::Type::Midi;
@@ -2527,6 +2543,7 @@ void Session::applyProjectJson(const std::string& text) {
             applySettings(engine_->track(idx), st);
             m->clips = parsed.clips;
             m->groove = parsed.groove;
+            m->mpeBendRange = parsed.mpeBendRange;
             m->signal = parsed.signal;
             m->frozen = parsed.frozen;
             m->frozenSource = parsed.frozenSource;
@@ -2755,6 +2772,7 @@ std::string Session::toJson() const {
         if (t.player.load() != static_cast<int>(ClipPlayer::Stretch))
             tj["player"] = clipPlayerName(static_cast<ClipPlayer>(t.player.load()));
         if (m.groove.active()) tj["groove"] = {{"swing", m.groove.swing}, {"grid", m.groove.grid}};
+        if (m.mpeBendRange != 48) tj["mpeBendRange"] = m.mpeBendRange;
         if (!m.midiOut.empty()) tj["midiOut"] = {{"device", m.midiOut}, {"channel", m.midiOutChannel}};
         if (m.hasPattern) tj["pattern"] = patternToJson(m.pattern);
         if (m.holdsSignal) tj["signal"] = signalTrackToJson(m.signal);
@@ -2991,6 +3009,8 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         m.groove.swing = std::clamp(t["groove"].value("swing", 0.0), 0.0, Groove::kMaxSwing);
         m.groove.grid = t["groove"].value("grid", 0.5) == 0.25 ? 0.25 : 0.5;
     }
+    if (t.contains("mpeBendRange") && t["mpeBendRange"].is_number_integer())
+        m.mpeBendRange = std::clamp(t["mpeBendRange"].get<int>(), 1, 96);
     if (t.contains("midiOut") && t["midiOut"].is_object()) {
         m.midiOut = t["midiOut"].value("device", std::string());
         m.midiOutChannel = std::clamp(t["midiOut"].value("channel", 0), 0, 16);

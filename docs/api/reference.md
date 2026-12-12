@@ -1941,6 +1941,7 @@ Change a track's settings. Only the settings you pass change.
 | `player` | `ClipPlayer` | no | How the track plays audio clips that follow the tempo: stretch (pitch kept) or varispeed (pitch follows speed, like tape). (one of "stretch", "varispeed") |
 | `swing` | `number` | no | Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. (≥ 0, ≤ 0.75) |
 | `swingGrid` | `0.5 \| 0.25` | no | The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). (one of 0.5, 0.25) |
+| `mpeBendRange` | `number` | no | MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts. (≥ 1, ≤ 96) |
 
 Result: `Track`
 
@@ -16501,6 +16502,8 @@ type Track = {
   midiOutput?: MidiOutput;
   /** The MIDI-effect chain in front of the instrument. Present when the track's kind offers one (kinds that hold MIDI do, unless they say "midiEffects": false). */
   midiEffects?: MidiEffect[];
+  /** MPE bend range in semitones (see tracks.update). Present only when it is not 48. */
+  mpeBendRange?: number;
 };
 ```
 
