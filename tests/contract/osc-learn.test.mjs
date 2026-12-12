@@ -102,3 +102,38 @@ test('a learned control tells the controller when something else moves it', () =
       sock.close();
     }
   }));
+
+test('a controller that listens on another port says so with /signalbox/reply', () =>
+  withServer([], async (s) => {
+    const out = createSocket('udp4');
+    const listen = createSocket('udp4');
+    await new Promise((r) => out.bind(0, '127.0.0.1', r));
+    await new Promise((r) => listen.bind(0, '127.0.0.1', r));
+    const atOut = [], atListen = [];
+    out.on('message', (m) => atOut.push(oscFloat(m)));
+    listen.on('message', (m) => atListen.push(oscFloat(m)));
+    const send = async (address, args) => {
+      await new Promise((r) => out.send(oscMessage(address, args), s.ports.oscPort, '127.0.0.1', r));
+      await new Promise((r) => setTimeout(r, 250));
+    };
+    try {
+      await send('/signalbox/reply', [listen.address().port]);
+      assert.equal((await s.rpc('mixer.learn', { strip: 'bells', control: 'gain' })).error, undefined);
+      await send('/1/fader1', [0.5]);
+      assert.equal(atListen.length, 1);
+      assert.equal(atListen[0].address, '/1/fader1');
+      assert.equal(atOut.length, 0);
+
+      // 0 goes back to answering the port it sends from.
+      await send('/signalbox/reply', [0]);
+      const g = await gain(s);
+      assert.equal((await s.rpc('mixer.setControl', { strip: 'bells', control: 'gain', value: g.max })).error, undefined);
+      await new Promise((r) => setTimeout(r, 250));
+      assert.equal(atListen.length, 1);
+      assert.equal(atOut.length, 1);
+      assert.ok(Math.abs(atOut[0].value - 1) < 1e-4);
+    } finally {
+      out.close();
+      listen.close();
+    }
+  }));

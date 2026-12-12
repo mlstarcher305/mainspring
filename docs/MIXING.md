@@ -156,6 +156,11 @@ controller that has sent it a fader or button, at the address and port the contr
 touch-screen fader or a motor fader stays where the control really is. A controller's own moves are not
 echoed back to it. Right after learning, the controller is told where the control stands.
 
+Many controller apps listen on a port of their own (TouchOSC's "receive port") and send from another. Such
+a controller says where it listens by sending `/signalbox/reply PORT` once (an integer; `0` goes back to
+the port it sends from). Signalbox then answers that address on that port until it quits, and the app's
+log says so.
+
 ## Groups
 
 A group has one of two modes, and can link what is inside it:
@@ -338,4 +343,4 @@ for `mixer.*` and `export` for `export.*` (exports also need to run on the same 
 
 ## Not yet
 
-Per-bus delay compensation display in the arrange view, a separate reply port for OSC controllers that listen on another port than they send from, and sending values back to MIDI controllers.
+Per-bus delay compensation display in the arrange view, remembering an OSC controller's reply port between runs, and sending values back to MIDI controllers.

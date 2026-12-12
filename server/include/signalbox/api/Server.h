@@ -14,6 +14,8 @@
 #include <thread>
 #include <vector>
 
+struct sockaddr_storage;
+
 #include "signalbox/api/Api.h"
 
 namespace signalbox::api {
@@ -119,6 +121,7 @@ private:
     void respond(Connection& c, int status, const std::string& reason, const std::string& type,
                  const std::string& body, bool headOnly = false);
     void readOsc();
+    void rememberOscController(::sockaddr_storage addr, unsigned len, const std::string& peer);
     void flushOutgoing();
     void closeConnection(Connection& c);
     void sendText(uint64_t connection, const std::string& text);
@@ -138,6 +141,7 @@ private:
     std::map<uint64_t, std::unique_ptr<Connection>> connections_;
     uint64_t nextId_ = 1;
     std::set<std::string> pairedOscPeers_;
+    std::map<std::string, int> oscReplyPorts_;  // by address: the port a controller listens on (/signalbox/reply)
 
     // Shared, guarded by mutex_.
     mutable std::mutex mutex_;
