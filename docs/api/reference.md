@@ -1006,6 +1006,83 @@ await ms.clocks.setChords({ clock: "a", chords: [{at: 0, root: 0, type: "maj"}, 
 }
 ```
 
+### clocks.writeChords
+
+Write chords along a clock by name. Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`); slash chords are not. The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `text` | `string` | yes | The chords, for example `Dm7 G7 | Cmaj7`. (1 to 4000 characters) |
+| `at` | `number` | no | The quarter of the clock where the first bar starts. Default 0. (≥ 0) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Four bars typed from the start:
+
+```ts
+await ms.clocks.writeChords({ clock: "a", text: "C Am Fmaj7 G7" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.writeChords",
+  "params": {
+    "clock": "a",
+    "text": "C Am Fmaj7 G7"
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 4,
+      "root": 9,
+      "type": "min",
+      "name": "Am"
+    },
+    {
+      "at": 8,
+      "root": 5,
+      "type": "maj7",
+      "name": "Fmaj7"
+    },
+    {
+      "at": 12,
+      "root": 7,
+      "type": "7",
+      "name": "G7"
+    }
+  ]
+}
+```
+
 ### clocks.setTempoChanges
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps. The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.

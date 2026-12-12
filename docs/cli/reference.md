@@ -290,6 +290,24 @@ Example, four bars: C, A minor, F major seventh, G seventh:
 signalbox clocks set-chords a '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,"type":"min"},{"at":8,"root":5,"type":"maj7"},{"at":12,"root":7,"type":"7"}]'
 ```
 
+### signalbox clocks write-chords
+
+Write chords along a clock by name.
+
+```
+signalbox clocks write-chords <clock> <text> [--at <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `<text>` (string): The chords, for example `Dm7 G7 | Cmaj7`.
+- `--at` (number): The quarter of the clock where the first bar starts. Default 0.
+
+Example, four bars typed from the start:
+
+```sh
+signalbox clocks write-chords a 'C Am Fmaj7 G7'
+```
+
 ### signalbox clocks set-tempo-changes
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps.

@@ -359,6 +359,27 @@ private:
         return found;
     }
 
+    // Asks for chords by name ("C Am | F G7") and writes them from `quarter` on.
+    void typeChords(const std::string& clockId, double quarter) {
+        auto* w = new juce::AlertWindow("Type chords", "One chord per bar, or bars between | signs:  C Am | F G7",
+                                        juce::MessageBoxIconType::NoIcon);
+        w->addTextEditor("chords", {}, "Chords");
+        w->addButton("Write", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        w->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<ChordLane>(this), w, clockId,
+                                                                      quarter](int ok) {
+                               if (!safe || !ok) return;
+                               const auto text = w->getTextEditorContents("chords").trim().toStdString();
+                               if (text.empty()) return;
+                               std::string error;
+                               double end = 0.0;
+                               if (!safe->owner_.host_.session().writeChords(clockId, text, quarter, end, error))
+                                   safe->owner_.host_.log("Chords: " + juce::String(error));
+                           }),
+                           true);
+        if (auto* field = w->getTextEditor("chords")) field->grabKeyboardFocus();
+    }
+
     // Root and type for chord `index` of `chords` (the clock's own when empty).
     // `newAt` >= 0 offers a new chord at that quarter as well.
     void showMenu(int index, std::vector<ChordPoint> chords = {}, double newAt = -1.0) {
@@ -378,6 +399,7 @@ private:
             m.addSubMenu(kNoteNames[static_cast<size_t>(r)], types, true, nullptr, !adding && now.root == r && now.type != "none");
         }
         m.addSeparator();
+        m.addItem(4, "Type chords...");
         m.addItem(2, "No chord", true, !adding && now.type == "none");
         if (!adding) m.addItem(1, "Delete");
         if (!adding && newAt >= 0.0 && std::fabs(newAt - now.quarter) > 1e-6) {
@@ -391,6 +413,10 @@ private:
                 juce::MessageManager::callAsync([safe, newAt] {
                     if (safe) safe->addAt(newAt);
                 });
+                return;
+            }
+            if (r == 4) {
+                safe->typeChords(clockId, chords[static_cast<size_t>(index)].quarter);
                 return;
             }
             const auto i = static_cast<size_t>(index);

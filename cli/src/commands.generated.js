@@ -572,6 +572,48 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "write-chords",
+    "method": "clocks.writeChords",
+    "summary": "Write chords along a clock by name.",
+    "description": "Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`); slash chords are not. The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "text",
+        "flag": "text",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The chords, for example `Dm7 G7 | Cmaj7`."
+      },
+      {
+        "name": "at",
+        "flag": "at",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter of the clock where the first bar starts. Default 0."
+      }
+    ],
+    "example": {
+      "name": "Four bars typed from the start",
+      "argv": [
+        "clocks",
+        "write-chords",
+        "a",
+        "C Am Fmaj7 G7"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tempo-changes",
     "method": "clocks.setTempoChanges",
     "summary": "Set every tempo along a clock: speed-ups, slow-downs and ramps.",

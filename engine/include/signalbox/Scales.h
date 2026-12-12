@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 #include <string_view>
 
 namespace signalbox {
@@ -92,6 +93,21 @@ inline std::string chordName(int root, std::string_view type) {
     if (def->mask == 0) return def->suffix;
     return std::string(kNoteNames[static_cast<size_t>(((root % 12) + 12) % 12)]) + def->suffix;
 }
+
+// Reads a chord as written on a chart ("F#m7", "Bb", "Asus4", "N.C."): the
+// root as a letter with an optional # or b, then the type. The usual other
+// spellings are understood too (min, -, M7, +, sus, ...). False for anything
+// else, slash chords included.
+bool parseChordName(std::string_view text, int& root, std::string& type);
+
+// Reads a line of chords into places along a clock. Bars are separated by
+// "|" and the chords inside a bar share it evenly ("C Am | F G7" is two bars
+// of two chords); without any "|" each chord gets a bar of its own. "%"
+// holds the chord before it. `at` is where the first bar starts and
+// `barQuarters` how long a bar is. Gives the chords and the quarter where
+// the text ends; false with `error` naming the word that is not a chord.
+bool parseChordText(std::string_view text, double at, double barQuarters, std::vector<ChordPoint>& chords, double& end,
+                    std::string& error);
 
 // nullptr for an id that is not a scale.
 inline const ScaleDef* findScale(std::string_view id) {

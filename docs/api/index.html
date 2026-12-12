@@ -59,6 +59,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setMeter">clocks.setMeter</a>
 <a href="#clocks.setKey">clocks.setKey</a>
 <a href="#clocks.setChords">clocks.setChords</a>
+<a href="#clocks.writeChords">clocks.writeChords</a>
 <a href="#clocks.setTempoChanges">clocks.setTempoChanges</a>
 <a href="#clocks.setMeterChanges">clocks.setMeterChanges</a>
 <a href="#clocks.link">clocks.link</a>
@@ -1121,6 +1122,66 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
         &quot;type&quot;: &quot;7&quot;
       }
     ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;C&quot;
+    },
+    {
+      &quot;at&quot;: 4,
+      &quot;root&quot;: 9,
+      &quot;type&quot;: &quot;min&quot;,
+      &quot;name&quot;: &quot;Am&quot;
+    },
+    {
+      &quot;at&quot;: 8,
+      &quot;root&quot;: 5,
+      &quot;type&quot;: &quot;maj7&quot;,
+      &quot;name&quot;: &quot;Fmaj7&quot;
+    },
+    {
+      &quot;at&quot;: 12,
+      &quot;root&quot;: 7,
+      &quot;type&quot;: &quot;7&quot;,
+      &quot;name&quot;: &quot;G7&quot;
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.writeChords"><h3>clocks.writeChords</h3><p class="sum">Write chords along a clock by name.</p>
+<p class="desc">Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`); slash chords are not. The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>text</code> <span class="req">required</span></td><td><code>string</code></td><td>The chords, for example `Dm7 G7 | Cmaj7`. <span style="color:var(--muted)">(1 to 4000 characters)</span></td></tr>
+<tr><td><code>at</code></td><td><code>number</code></td><td>The quarter of the clock where the first bar starts. Default 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Four bars typed from the start</div>
+<pre>await ms.clocks.writeChords({ clock: &quot;a&quot;, text: &quot;C Am Fmaj7 G7&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.writeChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;text&quot;: &quot;C Am Fmaj7 G7&quot;
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;id&quot;: &quot;a&quot;,

@@ -305,6 +305,10 @@ bool PianoRoll::update(const SessionState& state) {
                 if (chosen) scale_.setSelectedId(kClockKey, juce::dontSendNotification);
                 repaint();
             }
+            if (c.chords != chords_) {
+                chords_ = c.chords;
+                repaint();
+            }
             barQuarters_ = m.quartersPerBar();
             beatQuarters_ = m.quartersPerMeterBeat();
         }
@@ -791,6 +795,23 @@ void PianoRoll::paint(juce::Graphics& g) {
             g.setColour(T().gridBar.withAlpha(0.5f));
             g.drawHorizontalLine(static_cast<int>(y + rowHeight_), static_cast<float>(area.getX()),
                                  static_cast<float>(area.getRight()));
+        }
+    }
+    // The tones of each chord along the clock, tinted over the stretch the
+    // chord holds (for the clip's first pass when it loops).
+    if (!drums_) {
+        const double first = clip_.offset, last = clip_.offset + (clip_.loopLength > 0 ? std::min(clip_.loopLength, clip_.length) : clip_.length);
+        for (size_t i = 0; i < chords_.size(); ++i) {
+            const ChordDef* def = findChord(chords_[i].type);
+            if (!def || def->mask == 0) continue;
+            const double from = chords_[i].quarter - clip_.start + clip_.offset;
+            const double to = i + 1 < chords_.size() ? chords_[i + 1].quarter - clip_.start + clip_.offset : last;
+            const float xa = std::max(quarterToX(std::max(from, first)), static_cast<float>(area.getX()));
+            const float xb = std::min(quarterToX(std::min(to, last)), static_cast<float>(area.getRight()));
+            if (xb <= xa) continue;
+            g.setColour(T().accent.withAlpha(0.11f));
+            for (int p = topPitch_; p >= lowPitch; --p)
+                if (signalbox::inScale(p, chords_[i].root, def->mask)) g.fillRect(xa, pitchToY(p), xb - xa, rowHeight_ - 1.0f);
         }
     }
     g.restoreState();

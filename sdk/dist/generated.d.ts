@@ -1607,6 +1607,17 @@ export interface ClocksSetChordsParams {
 }
 /** Result of clocks.setChords. */
 export type ClocksSetChordsResult = ClockState;
+/** Parameters of clocks.writeChords. */
+export interface ClocksWriteChordsParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** The chords, for example `Dm7 G7 | Cmaj7`. */
+    text: string;
+    /** The quarter of the clock where the first bar starts. Default 0. */
+    at?: number;
+}
+/** Result of clocks.writeChords. */
+export type ClocksWriteChordsResult = ClockState;
 /** Parameters of clocks.setTempoChanges. */
 export interface ClocksSetTempoChangesParams {
     /** The clock's id. */
@@ -3880,6 +3891,10 @@ export interface Methods {
         params: ClocksSetChordsParams;
         result: ClocksSetChordsResult;
     };
+    "clocks.writeChords": {
+        params: ClocksWriteChordsParams;
+        result: ClocksWriteChordsResult;
+    };
     "clocks.setTempoChanges": {
         params: ClocksSetTempoChangesParams;
         result: ClocksSetTempoChangesResult;
@@ -4900,6 +4915,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setChords: (params: ClocksSetChordsParams) => Promise<ClocksSetChordsResult>;
+        /**
+         * Write chords along a clock by name.
+         * Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`); slash chords are not. The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        writeChords: (params: ClocksWriteChordsParams) => Promise<ClocksWriteChordsResult>;
         /**
          * Set every tempo along a clock: speed-ups, slow-downs and ramps.
          * The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.

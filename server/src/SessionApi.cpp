@@ -527,6 +527,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (!session_.setChords(id, std::move(chords), error)) throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
         return clockJson(clock(session_.state(), p["clock"]));
     });
+    api_.on("clocks.writeChords", [this](const json& p, CallContext&) {
+        const std::string id = clock(session_.state(), p["clock"]).id;
+        std::string error;
+        double end = 0.0;
+        if (!session_.writeChords(id, p["text"].get<std::string>(), p.value("at", 0.0), end, error))
+            throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
+        return clockJson(clock(session_.state(), p["clock"]));
+    });
     api_.on("clocks.setTempoChanges", [this](const json& p, CallContext&) {
         const SessionState before = session_.state();
         const ClockInfo& c = clock(before, p["clock"]);
