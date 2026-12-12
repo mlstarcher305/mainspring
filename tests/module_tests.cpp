@@ -2121,6 +2121,69 @@ TEST_SUITE("modules") {
         checkSpeed("delay", ref);
     }
 
+    TEST_CASE("plate: a tail that starts after the predelay, rings for its length, darkens with damping and differs between the sides") {
+        const auto in = impulse(4.0);
+        auto tail = [&](std::map<std::string, float> p) {
+            p["mix"] = 1.f;
+            return render(*load("effects/plate.dsp", std::move(p)).processor, 4.0, &in).audio;
+        };
+        // How much of the sound sits high up, from how fast it changes sample to sample.
+        auto bright = [](const AudioData& x, double from, double to) {
+            double hi = 0.0, all = 0.0;
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i) {
+                const double v = x.channels[0][i], d = v - x.channels[0][i - 1];
+                hi += d * d;
+                all += v * v;
+            }
+            return hi / std::max(all, 1e-18);
+        };
+        const auto mid = tail({{"predelay", 0.f}});
+        CHECK(allFinite(mid));
+        CHECK(rms(mid, 0.05, 0.3) > 1e-4);
+        CHECK(peak(mid) < 1.0);
+        // A longer plate has lost less after a second; even the longest dies away.
+        auto dropDb = [](const AudioData& a) { return 20 * std::log10(rms(a, 0.1, 0.3) / std::max(rms(a, 1.1, 1.3), 1e-12)); };
+        const auto shortTail = tail({{"predelay", 0.f}, {"length", 0.f}}), longTail = tail({{"predelay", 0.f}, {"length", 1.f}});
+        MESSAGE("dropped in one second: short " << dropDb(shortTail) << " dB, middle " << dropDb(mid) << " dB, long " << dropDb(longTail) << " dB");
+        CHECK(dropDb(shortTail) > dropDb(mid) + 10.0);
+        CHECK(dropDb(mid) > dropDb(longTail) + 5.0);
+        CHECK(dropDb(longTail) > 1.0);
+        // Nothing comes out before the predelay.
+        const auto late = tail({{"predelay", 100.f}});
+        CHECK(rms(late, 0.0, 0.095) < 1e-6);
+        CHECK(rms(late, 0.11, 0.3) > 1e-4);
+        // Damping takes the top off the tail, and the low cut takes the bottom.
+        const auto open = tail({{"predelay", 0.f}, {"damping", 0.f}}), dark = tail({{"predelay", 0.f}, {"damping", 1.f}});
+        CHECK(bright(dark, 0.5, 1.0) < bright(open, 0.5, 1.0) * 0.5);
+        const auto full = tail({{"predelay", 0.f}, {"low cut", 20.f}}), thin = tail({{"predelay", 0.f}, {"low cut", 800.f}});
+        // The share of the tail that is left after averaging over 4 ms: its bottom.
+        auto bottom = [](const AudioData& x, double from, double to) {
+            const size_t span = 192;
+            double low = 0.0, all = 0.0, sum = 0.0;
+            const auto& ch = x.channels[0];
+            for (size_t i = static_cast<size_t>(from * kRate); i < static_cast<size_t>(to * kRate); ++i) {
+                sum += ch[i] - (i >= span ? ch[i - span] : 0.0f);
+                low += (sum / span) * (sum / span);
+                all += ch[i] * ch[i];
+            }
+            return low / std::max(all, 1e-18);
+        };
+        CHECK(bottom(thin, 0.1, 0.6) < bottom(full, 0.1, 0.6) * 0.5);
+        // The two sides are not the same.
+        double diff = 0.0;
+        for (size_t i = 0; i < mid.numFrames(); ++i) diff = std::max(diff, double(std::abs(mid.channels[0][i] - mid.channels[1][i])));
+        CHECK(diff > 1e-3);
+        // Mix 0 is the sound as it came.
+        const auto ph = phrase(3.0);
+        auto dry = render(*load("effects/plate.dsp", {{"mix", 0.f}}).processor, 3.0, &ph);
+        CHECK(rms(dry.audio, 0.5, 3.0) == doctest::Approx(rms(ph, 0.5, 3.0)).epsilon(0.001));
+
+        auto ref = render(*load("effects/plate.dsp").processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("plate", ref.audio);
+        checkSpeed("plate", ref);
+    }
+
     TEST_CASE("reverb: an impulse becomes a tail that decays at the set rate") {
         auto m = load("effects/reverb.dsp", {{"mix", 1.f}, {"decay", 2.f}, {"low decay ratio", 1.f}});
         const auto in = impulse(3.0);

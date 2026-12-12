@@ -1,0 +1,76 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Vocal plate",
+      "values": {
+        "predelay": 30,
+        "length": 0.55,
+        "damping": 0.3,
+        "low cut": 180,
+        "mix": 0.2
+      }
+    },
+    {
+      "name": "Snare plate",
+      "values": {
+        "predelay": 5,
+        "length": 0.4,
+        "damping": 0.2,
+        "tone": 0.9,
+        "low cut": 250,
+        "mix": 0.3
+      }
+    },
+    {
+      "name": "Short splash",
+      "values": {
+        "predelay": 0,
+        "length": 0.15,
+        "damping": 0.2,
+        "mix": 0.25
+      }
+    },
+    {
+      "name": "Long and dark",
+      "values": {
+        "predelay": 20,
+        "length": 0.85,
+        "damping": 0.7,
+        "tone": 0.5,
+        "mix": 0.3
+      }
+    },
+    {
+      "name": "Bright shimmer",
+      "values": {
+        "predelay": 15,
+        "length": 0.7,
+        "damping": 0.05,
+        "tone": 1,
+        "low cut": 300,
+        "mix": 0.25
+      }
+    },
+    {
+      "name": "Drum room stand-in",
+      "values": {
+        "predelay": 0,
+        "length": 0.3,
+        "damping": 0.5,
+        "tone": 0.6,
+        "low cut": 80,
+        "mix": 0.15
+      }
+    },
+    {
+      "name": "Wash",
+      "values": {
+        "predelay": 40,
+        "length": 0.95,
+        "damping": 0.4,
+        "mix": 0.6
+      }
+    }
+  ]
+}

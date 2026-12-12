@@ -19,6 +19,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
+| Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
@@ -331,6 +332,20 @@ only those back. It opens up a dull voice or an old sample where an EQ has nothi
 
 Turn `listen` on, set `frequency` and `drive` until what you hear is bright but not gritty, turn it off and
 bring `amount` up from zero until you miss it when the effect is bypassed.
+
+### Plate
+
+A plate reverb: no room and no early echoes, just a dense tail that starts at once and fades evenly. Use it on
+voices and snares; for a room or a hall use Reverb.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| predelay | 0 to 150 ms | 10 | A gap before the tail starts, which keeps a voice in front of it |
+| length | 0 to 1 | 0.5 | How long the tail rings: 0 is a short splash, 1 goes on for many seconds |
+| damping | 0 to 1 | 0.3 | How fast the top of the tail dies; more is darker |
+| tone | 0 to 1 | 0.8 | How bright the sound going into the plate is |
+| low cut | 20 to 800 Hz | 120 | Takes the bottom out of the tail so it does not cloud the mix |
+| mix | 0 to 1 | 0.25 | 0 is the sound as it came, 1 only the plate (for use on a group fed by sends) |
 
 ### De-esser
 
