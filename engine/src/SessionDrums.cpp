@@ -33,25 +33,45 @@ std::string keyOf(int slot, const std::string& id) { return std::to_string(slot)
 
 }  // namespace
 
-SlotLoadResult loadDrumSlot(const SlotSpec& spec) {
+DrumRack::LoadEffect Session::padEffectLoader(double sampleRate, int maxBlock) {
+    return [this, sampleRate, maxBlock](const PadEffect& e, std::string& error) -> std::unique_ptr<Processor> {
+        auto it = loaders_.find(e.kind);
+        if (it == loaders_.end()) {
+            error = "nothing can load effect kind '" + e.kind + "'";
+            return nullptr;
+        }
+        SlotSpec spec;
+        spec.kind = e.kind;
+        spec.name = e.name;
+        spec.path = e.path;
+        spec.code = e.code;
+        spec.pluginId = e.pluginId;
+        spec.sandbox = e.sandbox;
+        SlotLoadResult r = it->second.loader(spec, sampleRate, maxBlock);
+        error = r.error;
+        return std::move(r.processor);
+    };
+}
+
+SlotLoadResult loadDrumSlot(const SlotSpec& spec, const DrumRack::LoadEffect& load) {
     SlotLoadResult r;
     DrumKit kit;
     if (!kitOf(spec, kit, r.error)) return r;
     auto rack = std::make_unique<DrumRack>();
     rack->setTitle(!spec.name.empty() ? spec.name : kit.name);
-    rack->apply(kit);
+    rack->apply(kit, load);
     r.processor = std::move(rack);
     return r;
 }
 
-bool applyDrumSlot(Processor* p, const SlotSpec& spec) {
+bool applyDrumSlot(Processor* p, const SlotSpec& spec, const DrumRack::LoadEffect& load) {
     auto* rack = dynamic_cast<DrumRack*>(p);
     if (!rack) return false;
     DrumKit kit;
     std::string error;
     if (!kitOf(spec, kit, error)) return false;
     rack->setTitle(!spec.name.empty() ? spec.name : kit.name);
-    rack->apply(kit);
+    rack->apply(kit, load);
     return true;
 }
 
@@ -164,6 +184,10 @@ std::vector<Session::PadInfo> Session::pads(const std::string& trackId, int slot
         p.pad = kit.pads[i];
         auto e = errors.find(static_cast<int>(i));
         if (e != errors.end()) p.error = e->second;
+        // An effect that did not load, when the pad itself is fine.
+        const std::string fxId = "p" + std::to_string(i + 1) + ".fx";
+        for (const auto& [id, why] : rack->effectErrors())
+            if (p.error.empty() && id.rfind(fxId, 0) == 0) p.error = "effect " + id.substr(fxId.size()) + ": " + why;
         const auto a = rack->activity(static_cast<int>(i));
         p.hits = a.hits;
         p.playing = a.playing;

@@ -182,8 +182,15 @@ public:
             g.fillRoundedRectangle(label, 3.0f);
             g.setColour(info.pad.source == "empty" ? T().textDim : T().text);
             g.setFont(T().font(std::min(12.0f, rh * 0.7f)));
-            g.drawText(info.pad.source == "empty" ? noteName(info.pad.note) : juce::String(info.pad.displayName()),
-                       label.reduced(4.0f, 0.0f), juce::Justification::centredLeft, true);
+            auto text = label.reduced(4.0f, 0.0f);
+            if (!info.pad.effects.empty()) {
+                // A pad with its own effects says so.
+                g.setColour(T().textDim);
+                g.drawText("fx", text.removeFromRight(14.0f), juce::Justification::centredRight, false);
+                g.setColour(info.pad.source == "empty" ? T().textDim : T().text);
+            }
+            g.drawText(info.pad.source == "empty" ? noteName(info.pad.note) : juce::String(info.pad.displayName()), text,
+                       juce::Justification::centredLeft, true);
             for (int s = 0; s < d.stepsPerBar; ++s) {
                 const auto cell = juce::Rectangle<float>(kLabelWidth + s * sw, y, sw, rh).reduced(1.5f);
                 const double q = (d.page * d.stepsPerBar + s) * v_.stepQuarters();
@@ -867,6 +874,105 @@ void DrumMachineView::loadSample(int pad, const juce::File& file) {
     hit(pad, 0.85f);
 }
 
+namespace {
+
+// What to call an effect on a pad: its name, else its file's.
+juce::String effectName(const PadEffect& e) {
+    if (!e.name.empty()) return juce::String(e.name).substring(0, 1).toUpperCase() + juce::String(e.name).substring(1);
+    if (!e.path.empty()) return juce::File(e.path).getFileNameWithoutExtension();
+    return e.kind == "rack" ? juce::String("Rack") : juce::String("Effect");
+}
+
+// The settings of one effect on a pad: a slider for each of its parameters.
+class PadEffectPanel final : public juce::Component {
+public:
+    PadEffectPanel(Session& session, std::string track, int slot, const std::string& prefix, const juce::String& title)
+        : session_(session), track_(std::move(track)), slot_(slot) {
+        title_.setText(title, juce::dontSendNotification);
+        title_.setFont(T().font(13.0f, true));
+        title_.setColour(juce::Label::textColourId, T().text);
+        addAndMakeVisible(title_);
+        for (const auto& pv : session_.parameters(track_, slot_)) {
+            if (pv.info.id.rfind(prefix, 0) != 0) continue;
+            auto row = std::make_unique<Row>();
+            row->id = pv.info.id;
+            // Its name without the pad and effect in front ("1 Kick Tuner: Mute").
+            const auto colon = pv.info.name.find(": ");
+            row->name.setText(colon == std::string::npos ? pv.info.id.substr(prefix.size()) : pv.info.name.substr(colon + 2),
+                              juce::dontSendNotification);
+            row->name.setFont(T().font(12.0f));
+            row->name.setColour(juce::Label::textColourId, T().textDim);
+            row->slider.setSliderStyle(juce::Slider::LinearHorizontal);
+            row->slider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 64, 18);
+            const bool steps = !pv.info.choices.empty();
+            row->slider.setRange(pv.info.min, std::max(pv.info.max, pv.info.min + 1.0e-6f), steps ? 1.0 : 0.0);
+            if (steps) {
+                const auto choices = pv.info.choices;
+                const float min = pv.info.min;
+                row->slider.textFromValueFunction = [choices, min](double v) {
+                    const auto i = static_cast<size_t>(std::clamp(std::lround(v - min), 0L, static_cast<long>(choices.size()) - 1));
+                    return juce::String(choices[i]);
+                };
+            } else {
+                row->slider.setNumDecimalPlacesToDisplay(3);
+            }
+            row->slider.setValue(pv.value, juce::dontSendNotification);
+            row->slider.setDoubleClickReturnValue(true, pv.info.defaultValue);
+            row->slider.onValueChange = [this, r = row.get()] {
+                std::string error;
+                session_.setParameter(track_, slot_, r->id, static_cast<float>(r->slider.getValue()), error);
+            };
+            addAndMakeVisible(row->name);
+            addAndMakeVisible(row->slider);
+            rows_.push_back(std::move(row));
+        }
+        if (rows_.empty()) {
+            none_.setText("Nothing to set", juce::dontSendNotification);
+            none_.setFont(T().font(12.0f));
+            none_.setColour(juce::Label::textColourId, T().textDim);
+            addAndMakeVisible(none_);
+        }
+        const int shown = std::min(static_cast<int>(rows_.size()), 14);
+        setSize(380, 34 + std::max(1, shown) * 24 + 6);
+    }
+    void paint(juce::Graphics& g) override { g.fillAll(T().panel); }
+    void resized() override {
+        auto area = getLocalBounds().reduced(8, 4);
+        title_.setBounds(area.removeFromTop(24));
+        none_.setBounds(area.withHeight(24));
+        for (auto& r : rows_) {
+            auto line = area.removeFromTop(24);
+            r->name.setBounds(line.removeFromLeft(130));
+            r->slider.setBounds(line);
+        }
+    }
+
+private:
+    struct Row {
+        std::string id;
+        juce::Label name;
+        juce::Slider slider;
+    };
+    Session& session_;
+    std::string track_;
+    int slot_;
+    juce::Label title_, none_;
+    std::vector<std::unique_ptr<Row>> rows_;
+};
+
+}  // namespace
+
+void DrumMachineView::showPadEffect(int pad, int effect) {
+    if (slot_ < 0 || pad < 0 || pad >= static_cast<int>(data_.pads.size())) return;
+    const DrumPad& p = data_.pads[static_cast<size_t>(pad)].pad;
+    if (effect < 0 || effect >= static_cast<int>(p.effects.size())) return;
+    const std::string prefix = "p" + std::to_string(pad + 1) + ".fx" + std::to_string(effect + 1) + ".";
+    const juce::String title = juce::String(p.displayName().empty() ? "Pad " + std::to_string(pad + 1) : p.displayName()) + ": " +
+                               effectName(p.effects[static_cast<size_t>(effect)]);
+    auto panel = std::make_unique<PadEffectPanel>(session_, track_, slot_, prefix, title);
+    juce::CallOutBox::launchAsynchronously(std::move(panel), getScreenBounds().withSizeKeepingCentre(10, 10), nullptr);
+}
+
 void DrumMachineView::padMenu(int pad) {
     if (pad < 0 || pad >= static_cast<int>(data_.pads.size())) return;
     const DrumPad p = data_.pads[static_cast<size_t>(pad)].pad;
@@ -885,6 +991,18 @@ void DrumMachineView::padMenu(int pad) {
                                     juce::Colour(0xff8b5cf6), juce::Colour(0xffec4899), juce::Colour(0xff94a3b8)};
     colours.addItem(400, "Automatic", true, p.colour.empty());
     for (int i = 0; i < 9; ++i) colours.addColouredItem(401 + i, juce::String("Colour ") + juce::String(i + 1), palette[i]);
+    // The pad's own effects: add one, open one's settings, take one away.
+    juce::PopupMenu effects;
+    effects.addItem(500, "Add an effect...", static_cast<int>(p.effects.size()) < DrumPad::kMaxEffects && host_.chooseDevice != nullptr);
+    if (!p.effects.empty()) effects.addSeparator();
+    for (size_t k = 0; k < p.effects.size(); ++k) {
+        const juce::String name = effectName(p.effects[k]);
+        juce::PopupMenu one;
+        one.addItem(510 + static_cast<int>(k), "Settings...");
+        one.addItem(530 + static_cast<int>(k), "Move up", k > 0);
+        one.addItem(550 + static_cast<int>(k), "Remove");
+        effects.addSubMenu(juce::String(static_cast<int>(k) + 1) + "  " + name, one);
+    }
     juce::PopupMenu m;
     m.addSectionHeader("Pad " + juce::String(pad + 1));
     m.addItem(1, "Play");
@@ -897,6 +1015,7 @@ void DrumMachineView::padMenu(int pad) {
     m.addItem(4, "Mute", true, p.mute);
     m.addSubMenu("Colour", colours);
     m.addItem(5, "Rename...");
+    m.addSubMenu("Effects on this pad", effects, p.source != "empty");
     m.addSeparator();
     m.addItem(6, "Copy sound to the next pad");
     m.addItem(7, "Clear pad", p.source != "empty");
@@ -938,8 +1057,10 @@ void DrumMachineView::padMenu(int pad) {
             v.changePad(pad, [&model](DrumPad& x) {
                 const int note = x.note, choke = x.choke;
                 const std::string character = x.source == "synth" ? x.character : std::string("analog");
+                const auto fx = x.effects;
                 x = DrumKit::voicePad(model.id, character);
                 x.note = note;
+                x.effects = fx;
                 if (choke) x.choke = choke;
             });
         } else if (r >= 200 && r < 300) {
@@ -952,6 +1073,30 @@ void DrumMachineView::padMenu(int pad) {
         } else if (r > 400 && r < 410) {
             const std::string hex = hexOf(palette[r - 401]);
             v.changePad(pad, [&hex](DrumPad& x) { x.colour = hex; });
+        } else if (r == 500) {
+            v.host_.chooseDevice(false, v, [safe, pad](const SlotSpec& s) {
+                if (!safe) return;
+                safe->changePad(pad, [&s](DrumPad& x) {
+                    if (static_cast<int>(x.effects.size()) < DrumPad::kMaxEffects)
+                        x.effects.push_back({s.kind, s.name, s.path, s.code, s.pluginId, s.sandbox});
+                });
+                // Straight to its settings.
+                const auto& pads = safe->data_.pads;
+                if (pad < static_cast<int>(pads.size()) && !pads[static_cast<size_t>(pad)].pad.effects.empty())
+                    safe->showPadEffect(pad, static_cast<int>(pads[static_cast<size_t>(pad)].pad.effects.size()) - 1);
+            });
+        } else if (r >= 510 && r < 530) {
+            v.showPadEffect(pad, r - 510);
+        } else if (r >= 530 && r < 550) {
+            const size_t k = static_cast<size_t>(r - 530);
+            v.changePad(pad, [k](DrumPad& x) {
+                if (k > 0 && k < x.effects.size()) std::swap(x.effects[k], x.effects[k - 1]);
+            });
+        } else if (r >= 550 && r < 570) {
+            const size_t k = static_cast<size_t>(r - 550);
+            v.changePad(pad, [k](DrumPad& x) {
+                if (k < x.effects.size()) x.effects.erase(x.effects.begin() + static_cast<std::ptrdiff_t>(k));
+            });
         }
     });
 }

@@ -1361,7 +1361,7 @@ export interface DrumPad {
   velocity?: number;
   /** Samples: where playing starts, as a fraction of the file. */
   start?: number;
-  /** Why its sample does not play; empty when fine. */
+  /** Why its sample does not play, or which of its effects did not load and why; empty when fine. */
   error?: string;
   /** The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error. */
   light: "empty" | "ready" | "playing" | "muted" | "error";
@@ -1369,6 +1369,8 @@ export interface DrumPad {
   hits: number;
   /** Sounds of this pad ringing now. */
   playing: number;
+  /** Effects only this pad's sound goes through, in order, before it joins the other pads. Left out when it has none. The parameters of effect K (from 1) on pad N (from 1) are the slot's parameters "pN.fxK.<id>": read them with mixer.parameters, set them with mixer.setParameter. */
+  effects?: PadEffect[];
 }
 
 /** A drum rack: the instrument of drum machine and drum rack tracks (slot kind drums). Its kit is saved with the project; files of it (format signalbox-drums) are presets. */
@@ -1425,6 +1427,8 @@ export interface DrumPadChange {
   velocity?: number;
   /** Samples: where playing starts, as a fraction of the file. */
   start?: number;
+  /** The pad's own effects, in order; this list replaces the one it has ([] takes them all away). An effect that stays in the list is kept loaded with its values. See docs/DRUMS.md. */
+  effects?: PadEffect[];
 }
 
 export interface DrumPadLight {
@@ -1633,6 +1637,22 @@ export interface ClockTuning {
   root: number;
   /** The steps of one period above the root; the last is the period. */
   cents: number[];
+}
+
+/** An audio effect on one drum pad: what slots.set would load into an insert slot. */
+export interface PadEffect {
+  /** As for slots.set. Only audio effects go on a pad. */
+  kind: "builtin" | "faust" | "plugin" | "wasm" | "clap" | "rack";
+  /** Built-in name, or a display name for Faust code or a WebAssembly module. */
+  name?: string;
+  /** Faust source code, a WebAssembly module in base64, or a rack's JSON. */
+  code?: string;
+  /** A .dsp, .wasm or .clap file. Only from programs on this computer. */
+  path?: string;
+  /** The plugin's identifier, for kind plugin or clap. */
+  pluginId?: string;
+  /** For plugins: run it in its own process. */
+  sandbox?: boolean;
 }
 
 // ---------------------------------------------------------------- methods
@@ -6071,7 +6091,7 @@ export class GeneratedApi {
     set: (params: DrumsSetParams): Promise<DrumsSetResult> => this.caller.call("drums.set", params ?? {}),
     /**
      * Change one pad: what it plays, its note, name, colour, choke group or sound.
-     * Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.
+     * Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only. effects replaces the pad's own effect chain; each effect passes the same checks as slots.set.
      * Errors: NotFound, InvalidValue.
      */
     setPad: (params: DrumsSetPadParams): Promise<DrumsSetPadResult> => this.caller.call("drums.setPad", params ?? {}),

@@ -385,6 +385,38 @@ bool DrumKit::parse(const std::string& text, DrumKit& out, std::string& error) {
             p.mute = pj.value("mute", false);
             for (const auto& n : padParams())
                 if (pj.contains(n) && pj[n].is_number()) setPadValue(p, n, pj[n].get<float>());
+            if (pj.contains("effects")) {
+                const auto& ej = pj["effects"];
+                if (!ej.is_array()) {
+                    error = "a pad's effects must be a list";
+                    return false;
+                }
+                if (ej.size() > static_cast<size_t>(DrumPad::kMaxEffects)) {
+                    error = "a pad holds at most " + std::to_string(DrumPad::kMaxEffects) + " effects";
+                    return false;
+                }
+                for (const auto& e : ej) {
+                    auto str = [&](const char* key) {
+                        return e.is_object() && e.contains(key) && e[key].is_string() ? e[key].get<std::string>() : std::string();
+                    };
+                    PadEffect fx;
+                    fx.kind = str("kind");
+                    if (fx.kind.empty()) {
+                        error = "each effect on a pad needs a kind";
+                        return false;
+                    }
+                    if (fx.kind == "drums") {
+                        error = "a drum rack can't be an effect on a pad";
+                        return false;
+                    }
+                    fx.name = str("name");
+                    fx.path = str("path");
+                    fx.code = str("code");
+                    fx.pluginId = str("pluginId");
+                    fx.sandbox = e.contains("sandbox") && e["sandbox"].is_boolean() && e["sandbox"].get<bool>();
+                    p.effects.push_back(std::move(fx));
+                }
+            }
             k.pads.push_back(p);
         }
     }
@@ -410,6 +442,19 @@ std::string DrumKit::toJson() const {
         if (p.mode != "oneshot") pj["mode"] = p.mode;
         if (p.mute) pj["mute"] = true;
         for (const auto& n : padParams()) pj[n] = std::round(padValue(p, n) * 10000.0f) / 10000.0f;
+        if (!p.effects.empty()) {
+            json fx = json::array();
+            for (const auto& e : p.effects) {
+                json ej = {{"kind", e.kind}};
+                if (!e.name.empty()) ej["name"] = e.name;
+                if (!e.path.empty()) ej["path"] = e.path;
+                if (!e.code.empty()) ej["code"] = e.code;
+                if (!e.pluginId.empty()) ej["pluginId"] = e.pluginId;
+                if (e.sandbox) ej["sandbox"] = true;
+                fx.push_back(std::move(ej));
+            }
+            pj["effects"] = std::move(fx);
+        }
         pads.push_back(pj);
     }
     json j = {{"format", "signalbox-drums"}, {"name", name}, {"banks", banks}, {"volume", volume}, {"pads", pads}};
@@ -418,7 +463,27 @@ std::string DrumKit::toJson() const {
 
 // ------------------------------------------------------------------ DrumRack
 
+// One pad's effects. The pad's sounds collect in l and r for a block, the
+// effects run over them, and the result joins the other pads. It goes on
+// running after the last hit until it has been quiet for a while, so echoes
+// and reverbs ring out.
+struct DrumRack::Chain {
+    std::vector<std::shared_ptr<Processor>> fx;
+    std::vector<float> l, r;
+    // Audio thread.
+    bool fed = false;
+    bool awake = true;
+    int64_t quiet = 0;
+};
+
 struct DrumRack::Live {
+    struct FxParam {
+        Processor* processor = nullptr;
+        int index = 0;
+    };
+    std::vector<std::shared_ptr<Chain>> chains;  // per pad, null when it has no effects
+    std::vector<Chain*> running;                 // the chains there are
+    std::vector<FxParam> fxParams;               // the parameters after the pads' own
     DrumKit kit;
     std::vector<std::shared_ptr<const AudioData>> audio;  // per pad, null if none
     std::vector<DrumSound> sounds;                        // per pad
@@ -476,7 +541,7 @@ void DrumRack::freeRetired() {
     while (auto r = retired_.pop()) delete *r;
 }
 
-void DrumRack::apply(const DrumKit& in) {
+void DrumRack::apply(const DrumKit& in, const LoadEffect& load) {
     freeRetired();
     DrumKit kit = in;
     kit.fit();
@@ -511,6 +576,59 @@ void DrumRack::apply(const DrumKit& in) {
             live->padByNote[static_cast<size_t>(p.note)] = static_cast<int16_t>(i);
     }
     cache_ = std::move(cache);
+
+    // Pads' effects: the ones that stay are kept as they are.
+    fxErrors_.clear();
+    std::map<int, std::vector<Loaded>> fx;
+    live->chains.resize(kit.pads.size());
+    chains_.clear();
+    for (size_t i = 0; i < kit.pads.size(); ++i) {
+        const DrumPad& p = kit.pads[i];
+        if (p.effects.empty()) continue;
+        std::vector<Loaded> had;
+        if (auto it = fx_.find(static_cast<int>(i)); it != fx_.end()) had = it->second;
+        auto chain = std::make_shared<Chain>();
+        auto& now = fx[static_cast<int>(i)];
+        for (size_t k = 0; k < p.effects.size(); ++k) {
+            const PadEffect& e = p.effects[k];
+            std::shared_ptr<Processor> proc;
+            // The same effect in the same place first, then one that moved.
+            if (k < had.size() && had[k].processor && had[k].from == e) proc = std::move(had[k].processor);
+            for (size_t h = 0; h < had.size() && !proc; ++h)
+                if (had[h].processor && had[h].from == e && (h >= p.effects.size() || !(p.effects[h] == e)))
+                    proc = std::move(had[h].processor);
+            if (!proc && load) {
+                std::string why;
+                std::unique_ptr<Processor> made;
+                try {
+                    made = load(e, why);
+                } catch (const std::exception& ex) {
+                    why = ex.what();
+                }
+                if (made && (made->isInstrument() || made->isMidiEffect())) {
+                    made.reset();
+                    why = "only audio effects go on a pad";
+                }
+                if (made) {
+                    if (prepared_) made->prepare(sampleRate_, maxBlock_);
+                    proc = std::move(made);
+                } else {
+                    fxErrors_["p" + std::to_string(i + 1) + ".fx" + std::to_string(k + 1)] = why.empty() ? "could not load" : why;
+                }
+            }
+            if (proc) chain->fx.push_back(proc);
+            now.push_back({e, std::move(proc)});
+        }
+        if (chain->fx.empty()) continue;
+        if (prepared_) {
+            chain->l.assign(static_cast<size_t>(maxBlock_), 0.0f);
+            chain->r.assign(static_cast<size_t>(maxBlock_), 0.0f);
+        }
+        live->running.push_back(chain.get());
+        chains_.push_back(chain);
+        live->chains[i] = std::move(chain);
+    }
+    fx_ = std::move(fx);
     live->kit = kit;
 
     // Parameter values start where the kit says.
@@ -538,6 +656,25 @@ void DrumRack::apply(const DrumKit& in) {
         infos.push_back({id + ".velocity", nm + " velocity", 0.0f, 1.0f, p.velocity, {}});
         infos.push_back({id + ".start", nm + " start", 0.0f, 0.95f, p.start, {}});
     }
+    // The pads' effects, after every pad's own parameters.
+    for (size_t i = 0; i < kit.pads.size(); ++i) {
+        auto it = fx_.find(static_cast<int>(i));
+        if (it == fx_.end()) continue;
+        const std::string nm = kit.pads[i].displayName().empty() ? "Pad " + std::to_string(i + 1)
+                                                                  : std::to_string(i + 1) + " " + kit.pads[i].displayName();
+        for (size_t k = 0; k < it->second.size(); ++k) {
+            Processor* proc = it->second[k].processor.get();
+            if (!proc) continue;
+            const std::string id = "p" + std::to_string(i + 1) + ".fx" + std::to_string(k + 1) + ".";
+            int index = 0;
+            for (auto info : proc->parameters()) {
+                info.name = nm + " " + proc->name() + ": " + info.name;
+                info.id = id + info.id;
+                infos.push_back(std::move(info));
+                live->fxParams.push_back({proc, index++});
+            }
+        }
+    }
     infos_ = std::move(infos);
     numPads_ = live->numPads;
     kit_ = std::move(kit);
@@ -554,6 +691,13 @@ void DrumRack::setParameter(int index, float value) {
     }
     const int i = index - 1;
     if (i < 0) return;
+    // A value for a kit that was just given comes before the block that takes it up.
+    if (pending_.load(std::memory_order_relaxed)) adopt();
+    if (live_ && i >= live_->numPads * kParams) {
+        const size_t f = static_cast<size_t>(i - live_->numPads * kParams);
+        if (f < live_->fxParams.size()) live_->fxParams[f].processor->setParameter(live_->fxParams[f].index, value);
+        return;
+    }
     const int pad = i / kParams;
     const int k = i % kParams;
     if (pad >= DrumKit::kMaxPads) return;
@@ -579,9 +723,39 @@ DrumRack::PadActivity DrumRack::activity(int pad) {
     return a;
 }
 
-void DrumRack::prepare(double sampleRate, int) {
+void DrumRack::prepare(double sampleRate, int maxBlockSize) {
     sampleRate_ = sampleRate;
+    maxBlock_ = std::max(1, maxBlockSize);
+    prepared_ = true;
+    for (auto& [pad, list] : fx_)
+        for (auto& f : list)
+            if (f.processor) f.processor->prepare(sampleRate_, maxBlock_);
+    for (auto& c : chains_) {
+        c->l.assign(static_cast<size_t>(maxBlock_), 0.0f);
+        c->r.assign(static_cast<size_t>(maxBlock_), 0.0f);
+    }
     reset();
+}
+
+std::string DrumRack::saveState() const {
+    json j = json::object();
+    for (const auto& [pad, list] : fx_)
+        for (size_t k = 0; k < list.size(); ++k)
+            if (list[k].processor) {
+                std::string s = list[k].processor->saveState();
+                if (!s.empty()) j["p" + std::to_string(pad + 1) + ".fx" + std::to_string(k + 1)] = s;
+            }
+    return j.empty() ? std::string() : j.dump();
+}
+
+void DrumRack::loadState(const std::string& state) {
+    const json j = json::parse(state, nullptr, false);
+    if (!j.is_object()) return;
+    for (const auto& [pad, list] : fx_)
+        for (size_t k = 0; k < list.size(); ++k) {
+            const std::string id = "p" + std::to_string(pad + 1) + ".fx" + std::to_string(k + 1);
+            if (list[k].processor && j.contains(id) && j[id].is_string()) list[k].processor->loadState(j[id].get<std::string>());
+        }
 }
 
 void DrumRack::reset() {
@@ -726,6 +900,13 @@ void DrumRack::render(float* const* audio, int numChannels, int from, int to) {
         Voice& v = voices_[vi];
         if (!v.on) continue;
         float peak = 0.0f;
+        // A pad with effects collects its sound apart from the others.
+        Chain* chain = nullptr;
+        if (live_ && v.pad >= 0 && static_cast<size_t>(v.pad) < live_->chains.size()) {
+            chain = live_->chains[static_cast<size_t>(v.pad)].get();
+            if (chain && chain->l.size() < static_cast<size_t>(to)) chain = nullptr;
+        }
+        if (chain) chain->fed = true;
         for (int i = from; i < to; ++i) {
             float l = 0.0f, r = 0.0f;
             if (!v.sample) {
@@ -786,9 +967,16 @@ void DrumRack::render(float* const* audio, int numChannels, int from, int to) {
                 l *= v.fade;
                 r *= v.fade;
             }
+            if (chain) {
+                // The rack's volume comes after the pad's effects.
+                chain->l[static_cast<size_t>(i)] += l;
+                chain->r[static_cast<size_t>(i)] += r;
+            }
             l *= vol;
             r *= vol;
-            if (numChannels > 1) {
+            if (chain) {
+                // Its effects run at the end of the block.
+            } else if (numChannels > 1) {
                 audio[0][i] += l;
                 audio[1][i] += r;
             } else if (numChannels == 1) {
@@ -802,8 +990,14 @@ void DrumRack::render(float* const* audio, int numChannels, int from, int to) {
 }
 
 void DrumRack::process(float* const* audio, int numChannels, int numFrames, std::span<const MidiEvent> midi,
-                       const TimeInfo&) {
+                       const TimeInfo& time) {
     adopt();
+    if (live_)
+        for (Chain* c : live_->running) {
+            const size_t n = std::min(c->l.size(), static_cast<size_t>(numFrames));
+            std::fill_n(c->l.begin(), n, 0.0f);
+            std::fill_n(c->r.begin(), n, 0.0f);
+        }
     while (auto c = commands_.pop()) {
         if (c->velocity > 0.0f) startPad(c->pad, c->velocity);
         else stopPad(c->pad);
@@ -829,6 +1023,36 @@ void DrumRack::process(float* const* audio, int numChannels, int numFrames, std:
         }
     }
     render(audio, numChannels, cursor, numFrames);
+    // The pads with effects: through their effects, then in with the rest.
+    if (live_) {
+        const float vol = volume_.load(std::memory_order_relaxed);
+        for (Chain* c : live_->running) {
+            if (c->l.size() < static_cast<size_t>(numFrames)) continue;
+            if (c->fed) {
+                c->awake = true;
+                c->quiet = 0;
+            }
+            if (!c->awake) continue;
+            float* bufs[2] = {c->l.data(), c->r.data()};
+            for (auto& fx : c->fx) fx->process(bufs, 2, numFrames, {}, time);
+            float peak = 0.0f;
+            for (int i = 0; i < numFrames; ++i) {
+                const float l = bufs[0][i], r = bufs[1][i];
+                peak = std::max(peak, std::max(std::fabs(l), std::fabs(r)));
+                if (numChannels > 1) {
+                    audio[0][i] += l * vol;
+                    audio[1][i] += r * vol;
+                } else if (numChannels == 1) {
+                    audio[0][i] += 0.5f * (l + r) * vol;
+                }
+            }
+            // Asleep after three seconds with nothing going in or coming out.
+            if (c->fed || peak > 1.0e-5f) c->quiet = 0;
+            else c->quiet += numFrames;
+            if (c->quiet > static_cast<int64_t>(3.0 * sampleRate_)) c->awake = false;
+            c->fed = false;
+        }
+    }
     // How many sounds each pad has ringing, for lights.
     std::array<int, DrumKit::kMaxPads> count{};
     for (int i = 0; i < kVoices; ++i)

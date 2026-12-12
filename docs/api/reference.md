@@ -15465,7 +15465,7 @@ await ms.drums.set({ track: "bells", preset: "nope" });
 
 ### drums.setPad
 
-Change one pad: what it plays, its note, name, colour, choke group or sound. Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.
+Change one pad: what it plays, its note, name, colour, choke group or sound. Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only. effects replaces the pad's own effect chain; each effect passes the same checks as slots.set.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -15558,6 +15558,56 @@ await ms.drums.setPad({ track: "bells", pad: 0, change: {tune: -3} });
   "hits": 0,
   "playing": 0,
   "tune": -3
+}
+```
+
+Example, Put a tuner on the kick alone (after slots.set):
+
+```ts
+await ms.drums.setPad({ track: "bells", pad: 0, change: {effects: [{kind: "builtin", name: "tuner"}]} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "drums.setPad",
+  "params": {
+    "track": "bells",
+    "pad": 0,
+    "change": {
+      "effects": [
+        {
+          "kind": "builtin",
+          "name": "tuner"
+        }
+      ]
+    }
+  }
+}
+```
+
+```json
+{
+  "index": 0,
+  "bank": 0,
+  "row": 0,
+  "column": 0,
+  "note": 36,
+  "label": "Kick",
+  "shade": "#e11d48",
+  "source": "synth",
+  "model": "kick",
+  "character": "analog",
+  "light": "ready",
+  "hits": 0,
+  "playing": 0,
+  "effects": [
+    {
+      "kind": "builtin",
+      "name": "tuner"
+    }
+  ]
 }
 ```
 
@@ -18292,7 +18342,7 @@ type DrumPad = {
   velocity?: number;
   /** Samples: where playing starts, as a fraction of the file. */
   start?: number;
-  /** Why its sample does not play; empty when fine. */
+  /** Why its sample does not play, or which of its effects did not load and why; empty when fine. */
   error?: string;
   /** The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error. */
   light: "empty" | "ready" | "playing" | "muted" | "error";
@@ -18300,6 +18350,8 @@ type DrumPad = {
   hits: number;
   /** Sounds of this pad ringing now. */
   playing: number;
+  /** Effects only this pad's sound goes through, in order, before it joins the other pads. Left out when it has none. The parameters of effect K (from 1) on pad N (from 1) are the slot's parameters "pN.fxK.<id>": read them with mixer.parameters, set them with mixer.setParameter. */
+  effects?: PadEffect[];
 };
 ```
 
@@ -18366,6 +18418,8 @@ type DrumPadChange = {
   velocity?: number;
   /** Samples: where playing starts, as a fraction of the file. */
   start?: number;
+  /** The pad's own effects, in order; this list replaces the one it has ([] takes them all away). An effect that stays in the list is kept loaded with its values. See docs/DRUMS.md. */
+  effects?: PadEffect[];
 };
 ```
 
@@ -18661,6 +18715,27 @@ type ClockTuning = {
   root: number;
   /** The steps of one period above the root; the last is the period. */
   cents: number[];
+};
+```
+
+### PadEffect
+
+An audio effect on one drum pad: what slots.set would load into an insert slot.
+
+```ts
+type PadEffect = {
+  /** As for slots.set. Only audio effects go on a pad. */
+  kind: "builtin" | "faust" | "plugin" | "wasm" | "clap" | "rack";
+  /** Built-in name, or a display name for Faust code or a WebAssembly module. */
+  name?: string;
+  /** Faust source code, a WebAssembly module in base64, or a rack's JSON. */
+  code?: string;
+  /** A .dsp, .wasm or .clap file. Only from programs on this computer. */
+  path?: string;
+  /** The plugin's identifier, for kind plugin or clap. */
+  pluginId?: string;
+  /** For plugins: run it in its own process. */
+  sandbox?: boolean;
 };
 ```
 

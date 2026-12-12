@@ -24189,7 +24189,7 @@
     {
       "name": "drums.setPad",
       "summary": "Change one pad: what it plays, its note, name, colour, choke group or sound.",
-      "description": "Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.",
+      "description": "Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only. effects replaces the pad's own effect chain; each effect passes the same checks as slots.set.",
       "params": [
         {
           "name": "track",
@@ -24351,6 +24351,68 @@
           },
           "x-check": [
             "/tune"
+          ]
+        },
+        {
+          "name": "Put a tuner on the kick alone",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "pad",
+              "value": 0
+            },
+            {
+              "name": "change",
+              "value": {
+                "effects": [
+                  {
+                    "kind": "builtin",
+                    "name": "tuner"
+                  }
+                ]
+              }
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "slots.set",
+              "params": {
+                "track": "bells",
+                "slot": 0,
+                "kind": "drums",
+                "code": "boom"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 0,
+              "bank": 0,
+              "row": 0,
+              "column": 0,
+              "note": 36,
+              "label": "Kick",
+              "shade": "#e11d48",
+              "source": "synth",
+              "model": "kick",
+              "character": "analog",
+              "light": "ready",
+              "hits": 0,
+              "playing": 0,
+              "effects": [
+                {
+                  "kind": "builtin",
+                  "name": "tuner"
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/effects/0/name"
           ]
         },
         {
@@ -29935,7 +29997,7 @@
           },
           "error": {
             "type": "string",
-            "description": "Why its sample does not play; empty when fine."
+            "description": "Why its sample does not play, or which of its effects did not load and why; empty when fine."
           },
           "light": {
             "type": "string",
@@ -29957,6 +30019,14 @@
             "type": "integer",
             "minimum": 0,
             "description": "Sounds of this pad ringing now."
+          },
+          "effects": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/PadEffect"
+            },
+            "description": "Effects only this pad's sound goes through, in order, before it joins the other pads. Left out when it has none. The parameters of effect K (from 1) on pad N (from 1) are the slot's parameters \"pN.fxK.<id>\": read them with mixer.parameters, set them with mixer.setParameter."
           }
         },
         "description": "One pad of a drum rack. Pads are laid out 4 by 4 in banks of 16, like a hardware drum machine: pad 0 bottom-left, 3 bottom-right, 12 top-left. The sound values (tune ... start) are the slot's parameters p<N>.<name>, N = index + 1, so they automate and MIDI-learn like any parameter."
@@ -30131,6 +30201,14 @@
             "minimum": 0,
             "maximum": 0.95,
             "description": "Samples: where playing starts, as a fraction of the file."
+          },
+          "effects": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/PadEffect"
+            },
+            "description": "The pad's own effects, in order; this list replaces the one it has ([] takes them all away). An effect that stays in the list is kept loaded with its values. See docs/DRUMS.md."
           }
         },
         "description": "Pad settings to change; leave out what stays."
@@ -30772,6 +30850,52 @@
               "type": "number"
             },
             "description": "The steps of one period above the root; the last is the period."
+          }
+        }
+      },
+      "PadEffect": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind"
+        ],
+        "description": "An audio effect on one drum pad: what slots.set would load into an insert slot.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "faust",
+              "plugin",
+              "wasm",
+              "clap",
+              "rack"
+            ],
+            "description": "As for slots.set. Only audio effects go on a pad."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Built-in name, or a display name for Faust code or a WebAssembly module."
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 1000000,
+            "description": "Faust source code, a WebAssembly module in base64, or a rack's JSON."
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "A .dsp, .wasm or .clap file. Only from programs on this computer."
+          },
+          "pluginId": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "The plugin's identifier, for kind plugin or clap."
+          },
+          "sandbox": {
+            "type": "boolean",
+            "description": "For plugins: run it in its own process."
           }
         }
       }

@@ -1306,6 +1306,18 @@ SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
                 slotSpecFrom(dj, ctx);
             }
     }
+    if (spec.kind == "drums" && !spec.code.empty() && spec.code.front() == '{') {
+        // So does every effect on a pad of a kit.
+        DrumKit kit;
+        std::string error;
+        if (!DrumKit::parse(spec.code, kit, error)) throw ApiError(errc::InvalidValue, "Not a drum kit: " + error);
+        for (const auto& pad : kit.pads)
+            for (const auto& e : pad.effects) {
+                json ej = {{"kind", e.kind}, {"name", e.name}, {"code", e.code},
+                           {"path", e.path}, {"pluginId", e.pluginId}, {"sandbox", e.sandbox}};
+                slotSpecFrom(ej, ctx);
+            }
+    }
     if (spec.kind == "plugin" && !has("plugins"))
         throw ApiError(errc::Unavailable, "Plugins are only available in the desktop app");
     if (spec.kind == "builtin" && spec.name.empty())

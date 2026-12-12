@@ -67,6 +67,56 @@ void writeFlat(const fs::path& p, int frames, float level) {
     REQUIRE(writeWav(p.string(), a));
 }
 
+// A test effect: a gain with one parameter, that also counts how often it was made.
+struct PadGain final : Processor {
+    explicit PadGain(float g) : gain(g) { ++made; }
+    void prepare(double, int) override {}
+    void process(float* const* audio, int numChannels, int numFrames, std::span<const MidiEvent>, const TimeInfo&) override {
+        for (int c = 0; c < numChannels; ++c)
+            for (int i = 0; i < numFrames; ++i) audio[c][i] *= gain;
+    }
+    const char* name() const override { return "Gain"; }
+    std::vector<ParameterInfo> parameters() const override { return {{"gain", "Gain", 0.0f, 4.0f, 1.0f, {}}}; }
+    void setParameter(int index, float value) override {
+        if (index == 0) gain = value;
+    }
+    float gain;
+    static inline int made = 0;
+};
+
+// An echo of one second, to hear a pad's effects ring on after its sound ends.
+struct PadEcho final : Processor {
+    void prepare(double sampleRate, int) override { line.assign(static_cast<size_t>(sampleRate), 0.0f); }
+    void process(float* const* audio, int numChannels, int numFrames, std::span<const MidiEvent>, const TimeInfo&) override {
+        for (int i = 0; i < numFrames; ++i) {
+            const float in = audio[0][i];
+            const float out = line[at];
+            line[at] = in;
+            at = (at + 1) % line.size();
+            for (int c = 0; c < numChannels; ++c) audio[c][i] += out;
+        }
+    }
+    std::vector<float> line;
+    size_t at = 0;
+};
+
+DrumRack::LoadEffect testEffects() {
+    return [](const PadEffect& e, std::string& error) -> std::unique_ptr<Processor> {
+        if (e.kind == "gain") return std::make_unique<PadGain>(static_cast<float>(std::atof(e.name.c_str())));
+        if (e.kind == "echo") return std::make_unique<PadEcho>();
+        if (e.kind == "synth") {
+            struct Synth final : Processor {
+                void prepare(double, int) override {}
+                void process(float* const*, int, int, std::span<const MidiEvent>, const TimeInfo&) override {}
+                bool isInstrument() const override { return true; }
+            };
+            return std::make_unique<Synth>();
+        }
+        error = "no such effect";
+        return nullptr;
+    };
+}
+
 }  // namespace
 
 TEST_SUITE("drums") {
@@ -264,6 +314,170 @@ TEST_CASE("a drum rack in a track: kits change in place, pad sounds are paramete
 }  // TEST_SUITE
 
 TEST_SUITE("drums") {
+
+TEST_CASE("effects on a pad change that pad only, and are its parameters") {
+    DrumRack r;
+    r.prepare(kRate, 48000);
+    DrumKit k;
+    REQUIRE(DrumKit::preset("boom", k));
+    r.apply(k, testEffects());
+    const float kick = peakOf(play(r, {{0, 0x90, 36, 127}}));
+    r.reset();
+    const float snare = peakOf(play(r, {{0, 0x90, 38, 127}}));
+    const size_t plain = r.parameters().size();
+
+    // Half as loud through a gain of 0.5, twice over: a quarter.
+    const int kickPad = k.padForNote(36);
+    k.pads[static_cast<size_t>(kickPad)].effects = {{"gain", "0.5", "", "", "", false}, {"gain", "0.50", "", "", "", false}};
+    PadGain::made = 0;
+    r.apply(k, testEffects());
+    CHECK(PadGain::made == 2);
+    r.reset();
+    CHECK(peakOf(play(r, {{0, 0x90, 36, 127}})) == doctest::Approx(kick * 0.25f).epsilon(0.06));
+    r.reset();
+    CHECK(peakOf(play(r, {{0, 0x90, 38, 127}})) == doctest::Approx(snare).epsilon(0.06));
+
+    // Their parameters come after the pads' own, named by pad and place.
+    const auto params = r.parameters();
+    REQUIRE(params.size() == plain + 2);
+    const std::string pad = "p" + std::to_string(kickPad + 1);
+    CHECK(params[plain].id == pad + ".fx1.gain");
+    CHECK(params[plain + 1].id == pad + ".fx2.gain");
+    r.setParameter(static_cast<int>(plain) + 1, 2.0f);
+    r.reset();
+    CHECK(peakOf(play(r, {{0, 0x90, 36, 127}})) == doctest::Approx(kick).epsilon(0.06));
+
+    // A kit change keeps the effects that stay: nothing is made again, and
+    // the second gain is still where it was set.
+    k.pads[static_cast<size_t>(kickPad)].name = "Boom";
+    r.apply(k, testEffects());
+    CHECK(PadGain::made == 2);
+    r.reset();
+    CHECK(peakOf(play(r, {{0, 0x90, 36, 127}})) == doctest::Approx(kick).epsilon(0.06));
+    // Taking the first one away keeps the one that moves up.
+    k.pads[static_cast<size_t>(kickPad)].effects.erase(k.pads[static_cast<size_t>(kickPad)].effects.begin());
+    r.apply(k, testEffects());
+    CHECK(PadGain::made == 2);
+    CHECK(r.parameters().size() == plain + 1);
+    r.reset();
+    CHECK(peakOf(play(r, {{0, 0x90, 36, 127}})) == doctest::Approx(kick * 2.0f).epsilon(0.06));
+
+    // The kit carries them through JSON.
+    DrumKit back;
+    std::string error;
+    REQUIRE_MESSAGE(DrumKit::parse(k.toJson(), back, error), error);
+    REQUIRE(back.pads[static_cast<size_t>(kickPad)].effects.size() == 1);
+    CHECK(back.pads[static_cast<size_t>(kickPad)].effects[0] == k.pads[static_cast<size_t>(kickPad)].effects[0]);
+}
+
+TEST_CASE("a pad's effects ring on after its sound; what can't load says why") {
+    DrumRack r;
+    r.prepare(kRate, 4800);
+    DrumKit k;
+    REQUIRE(DrumKit::preset("tiny", k));
+    const int hat = k.padForNote(42);
+    REQUIRE(hat >= 0);
+    k.pads[static_cast<size_t>(hat)].effects = {{"echo", "", "", "", "", false}};
+    r.apply(k, testEffects());
+    // The closed hat is over within half a second; its echo comes a second after the hit.
+    std::vector<float> all;
+    for (int b = 0; b < 15; ++b) {
+        auto part = play(r, b == 0 ? std::vector<MidiEvent>{{0, 0x90, 42, 127}} : std::vector<MidiEvent>{}, 4800);
+        all.insert(all.end(), part.begin(), part.end());
+    }
+    CHECK(peakOf(all, 0, 4800) > 0.02f);
+    CHECK(peakOf(all, 36000, 47000) < 0.001f);
+    CHECK(peakOf(all, 48000, 52800) == doctest::Approx(peakOf(all, 0, 4800)).epsilon(0.01));
+
+    // An instrument is no effect; an unknown kind neither. The pad still plays.
+    k.pads[static_cast<size_t>(hat)].effects = {{"synth", "", "", "", "", false}, {"nothing", "", "", "", "", false}};
+    r.apply(k, testEffects());
+    const std::string id = "p" + std::to_string(hat + 1);
+    REQUIRE(r.effectErrors().count(id + ".fx1") == 1);
+    CHECK(r.effectErrors().at(id + ".fx1") == "only audio effects go on a pad");
+    CHECK(r.effectErrors().at(id + ".fx2") == "no such effect");
+    r.reset();
+    CHECK(peakOf(play(r, {{0, 0x90, 42, 127}})) > 0.02f);
+
+    // More than eight, or a drum rack on a pad, is no kit.
+    DrumKit bad;
+    std::string error;
+    CHECK_FALSE(DrumKit::parse(R"({"pads":[{"note":36,"effects":[{"kind":"drums"}]}]})", bad, error));
+    CHECK_FALSE(DrumKit::parse(R"({"pads":[{"note":36,"effects":[{}]}]})", bad, error));
+}
+
+TEST_CASE("pad effects in a track load like slots, keep their values and undo") {
+    Session s;
+    s.prepare(kRate, 256, 0, 2);
+    s.registerSlotLoader("gain", [](const SlotSpec& spec, double, int) {
+        SlotLoadResult r;
+        r.processor = std::make_unique<PadGain>(static_cast<float>(std::atof(spec.name.c_str())));
+        return r;
+    }, true);
+    const std::string t = s.addTrack(TrackKind::Midi, "Drums");
+    SlotSpec spec;
+    spec.kind = "drums";
+    spec.code = "boom";
+    REQUIRE(s.setSlot(t, 0, spec));
+    auto hear = [&](int pad) {
+        REQUIRE(s.hitPad(t, 0, pad, 1.0f));
+        std::vector<float> l(256), r(256);
+        float* out[2] = {l.data(), r.data()};
+        float peak = 0.0f;
+        for (int b = 0; b < 400; ++b) {
+            std::fill(l.begin(), l.end(), 0.0f);
+            std::fill(r.begin(), r.end(), 0.0f);
+            s.process(nullptr, 0, out, 2, 256);
+            peak = std::max(peak, peakOf(l));
+        }
+        return peak;
+    };
+    const float plain = hear(0);
+    REQUIRE(plain > 0.05f);
+
+    DrumKit k;
+    REQUIRE(s.drumKit(t, 0, k));
+    DrumPad pad = k.pads[0];
+    pad.effects = {{"gain", "0.5", "", "", "", false}};
+    std::string error;
+    REQUIRE_MESSAGE(s.setDrumPad(t, 0, 0, pad, error), error);
+    CHECK(s.pads(t, 0)[0].error.empty());
+    const float half = hear(0);
+    CHECK(half < plain * 0.7f);
+
+    // The effect's knob is a parameter of the slot, and another kit edit leaves it where it was set.
+    REQUIRE_MESSAGE(s.setParameter(t, 0, "p1.fx1.gain", 0.25f, error), error);
+    CHECK(hear(0) == doctest::Approx(half * 0.5f).epsilon(0.08));
+    REQUIRE(s.drumKit(t, 0, k));
+    REQUIRE(k.pads[0].effects.size() == 1);
+    pad = k.pads[1];
+    pad.name = "Other";
+    REQUIRE_MESSAGE(s.setDrumPad(t, 0, 1, pad, error), error);
+    CHECK(hear(0) == doctest::Approx(half * 0.5f).epsilon(0.08));
+
+    // An effect nothing can load is the pad's error.
+    REQUIRE(s.drumKit(t, 0, k));
+    pad = k.pads[2];
+    pad.effects = {{"nowhere", "", "", "", "", false}};
+    REQUIRE_MESSAGE(s.setDrumPad(t, 0, 2, pad, error), error);
+    CHECK(s.pads(t, 0)[2].error.find("effect 1") == 0);
+    REQUIRE(s.undo());
+    CHECK(s.pads(t, 0)[2].error.empty());
+
+    // Saved and opened again, the pad still goes through its effect at the value set.
+    const std::string saved = s.toJson();
+    Session again;
+    again.prepare(kRate, 256, 0, 2);
+    again.registerSlotLoader("gain", [](const SlotSpec& spec2, double, int) {
+        SlotLoadResult r;
+        r.processor = std::make_unique<PadGain>(static_cast<float>(std::atof(spec2.name.c_str())));
+        return r;
+    }, true);
+    REQUIRE_MESSAGE(again.loadJson(saved, "", error), error);
+    DrumKit k2;
+    REQUIRE(again.drumKit(again.state().tracks.back().id, 0, k2));
+    CHECK(k2.pads[0].effects.size() == 1);
+}
 
 TEST_CASE("notes with a chance play some of the time, and their note offs go with them") {
     Clip c;

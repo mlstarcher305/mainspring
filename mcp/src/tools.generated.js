@@ -8926,6 +8926,57 @@ export const tools = [
                     "minimum": 0,
                     "maximum": 0.95,
                     "description": "Samples: where playing starts, as a fraction of the file."
+                  },
+                  "effects": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind"
+                      ],
+                      "description": "An audio effect on one drum pad: what slots.set would load into an insert slot.",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "builtin",
+                            "faust",
+                            "plugin",
+                            "wasm",
+                            "clap",
+                            "rack"
+                          ],
+                          "description": "As for slots.set. Only audio effects go on a pad."
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "Built-in name, or a display name for Faust code or a WebAssembly module."
+                        },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 1000000,
+                          "description": "Faust source code, a WebAssembly module in base64, or a rack's JSON."
+                        },
+                        "path": {
+                          "type": "string",
+                          "maxLength": 4096,
+                          "description": "A .dsp, .wasm or .clap file. Only from programs on this computer."
+                        },
+                        "pluginId": {
+                          "type": "string",
+                          "maxLength": 1000,
+                          "description": "The plugin's identifier, for kind plugin or clap."
+                        },
+                        "sandbox": {
+                          "type": "boolean",
+                          "description": "For plugins: run it in its own process."
+                        }
+                      }
+                    },
+                    "description": "The pad's own effects, in order; this list replaces the one it has ([] takes them all away). An effect that stays in the list is kept loaded with its values. See docs/DRUMS.md."
                   }
                 },
                 "description": "Pad settings to change; leave out what stays."
@@ -8953,7 +9004,7 @@ export const tools = [
   {
     "name": "drums_setPad",
     "method": "drums.setPad",
-    "description": "Change one pad: what it plays, its note, name, colour, choke group or sound.\n\nLeave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Rename the clap and put it in choke group 2): {\"track\":\"bells\",\"pad\":3,\"change\":{\"name\":\"Big clap\",\"choke\":2}}",
+    "description": "Change one pad: what it plays, its note, name, colour, choke group or sound.\n\nLeave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only. effects replaces the pad's own effect chain; each effect passes the same checks as slots.set.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Rename the clap and put it in choke group 2): {\"track\":\"bells\",\"pad\":3,\"change\":{\"name\":\"Big clap\",\"choke\":2}}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -9102,6 +9153,57 @@ export const tools = [
               "minimum": 0,
               "maximum": 0.95,
               "description": "Samples: where playing starts, as a fraction of the file."
+            },
+            "effects": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "description": "An audio effect on one drum pad: what slots.set would load into an insert slot.",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "builtin",
+                      "faust",
+                      "plugin",
+                      "wasm",
+                      "clap",
+                      "rack"
+                    ],
+                    "description": "As for slots.set. Only audio effects go on a pad."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Built-in name, or a display name for Faust code or a WebAssembly module."
+                  },
+                  "code": {
+                    "type": "string",
+                    "maxLength": 1000000,
+                    "description": "Faust source code, a WebAssembly module in base64, or a rack's JSON."
+                  },
+                  "path": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "description": "A .dsp, .wasm or .clap file. Only from programs on this computer."
+                  },
+                  "pluginId": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "The plugin's identifier, for kind plugin or clap."
+                  },
+                  "sandbox": {
+                    "type": "boolean",
+                    "description": "For plugins: run it in its own process."
+                  }
+                }
+              },
+              "description": "The pad's own effects, in order; this list replaces the one it has ([] takes them all away). An effect that stays in the list is kept loaded with its values. See docs/DRUMS.md."
             }
           },
           "description": "What to change."

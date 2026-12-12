@@ -446,6 +446,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-RefusedCall">RefusedCall</a>
 <a href="#type-KeyChange">KeyChange</a>
 <a href="#type-ClockTuning">ClockTuning</a>
+<a href="#type-PadEffect">PadEffect</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -11318,7 +11319,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/drums/set &quot;bells&quot; &quot;nope&quot;</pre>
 </section>
 <section class="m" id="drums.setPad"><h3>drums.setPad</h3><p class="sum">Change one pad: what it plays, its note, name, colour, choke group or sound.</p>
-<p class="desc">Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.</p>
+<p class="desc">Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only. effects replaces the pad's own effect chain; each effect passes the same checks as slots.set.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -11388,6 +11389,46 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;hits&quot;: 0,
   &quot;playing&quot;: 0,
   &quot;tune&quot;: -3
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put a tuner on the kick alone <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.drums.setPad({ track: &quot;bells&quot;, pad: 0, change: {effects: [{kind: &quot;builtin&quot;, name: &quot;tuner&quot;}]} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.setPad&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;pad&quot;: 0,
+    &quot;change&quot;: {
+      &quot;effects&quot;: [
+        {
+          &quot;kind&quot;: &quot;builtin&quot;,
+          &quot;name&quot;: &quot;tuner&quot;
+        }
+      ]
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 0,
+  &quot;bank&quot;: 0,
+  &quot;row&quot;: 0,
+  &quot;column&quot;: 0,
+  &quot;note&quot;: 36,
+  &quot;label&quot;: &quot;Kick&quot;,
+  &quot;shade&quot;: &quot;#e11d48&quot;,
+  &quot;source&quot;: &quot;synth&quot;,
+  &quot;model&quot;: &quot;kick&quot;,
+  &quot;character&quot;: &quot;analog&quot;,
+  &quot;light&quot;: &quot;ready&quot;,
+  &quot;hits&quot;: 0,
+  &quot;playing&quot;: 0,
+  &quot;effects&quot;: [
+    {
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;tuner&quot;
+    }
+  ]
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">No pad 40 in one bank <span style="font-weight:400">(after slots.set)</span></div>
 <pre>await ms.drums.setPad({ track: &quot;bells&quot;, pad: 40, change: {tune: 1} });</pre>
@@ -13357,7 +13398,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   velocity?: number;
   /** Samples: where playing starts, as a fraction of the file. */
   start?: number;
-  /** Why its sample does not play; empty when fine. */
+  /** Why its sample does not play, or which of its effects did not load and why; empty when fine. */
   error?: string;
   /** The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error. */
   light: &quot;empty&quot; | &quot;ready&quot; | &quot;playing&quot; | &quot;muted&quot; | &quot;error&quot;;
@@ -13365,6 +13406,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   hits: number;
   /** Sounds of this pad ringing now. */
   playing: number;
+  /** Effects only this pad's sound goes through, in order, before it joins the other pads. Left out when it has none. The parameters of effect K (from 1) on pad N (from 1) are the slot's parameters &quot;pN.fxK.&lt;id&gt;&quot;: read them with mixer.parameters, set them with mixer.setParameter. */
+  effects?: PadEffect[];
 };</pre></section>
 <section class="m" id="type-DrumKit"><h3>DrumKit</h3><p class="desc">A drum rack: the instrument of drum machine and drum rack tracks (slot kind drums). Its kit is saved with the project; files of it (format signalbox-drums) are presets.</p>
 <pre>type DrumKit = {
@@ -13419,6 +13462,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   velocity?: number;
   /** Samples: where playing starts, as a fraction of the file. */
   start?: number;
+  /** The pad's own effects, in order; this list replaces the one it has ([] takes them all away). An effect that stays in the list is kept loaded with its values. See docs/DRUMS.md. */
+  effects?: PadEffect[];
 };</pre></section>
 <section class="m" id="type-DrumPadLight"><h3>DrumPadLight</h3>
 <pre>type DrumPadLight = {
@@ -13616,6 +13661,21 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   root: number;
   /** The steps of one period above the root; the last is the period. */
   cents: number[];
+};</pre></section>
+<section class="m" id="type-PadEffect"><h3>PadEffect</h3><p class="desc">An audio effect on one drum pad: what slots.set would load into an insert slot.</p>
+<pre>type PadEffect = {
+  /** As for slots.set. Only audio effects go on a pad. */
+  kind: &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot; | &quot;wasm&quot; | &quot;clap&quot; | &quot;rack&quot;;
+  /** Built-in name, or a display name for Faust code or a WebAssembly module. */
+  name?: string;
+  /** Faust source code, a WebAssembly module in base64, or a rack's JSON. */
+  code?: string;
+  /** A .dsp, .wasm or .clap file. Only from programs on this computer. */
+  path?: string;
+  /** The plugin's identifier, for kind plugin or clap. */
+  pluginId?: string;
+  /** For plugins: run it in its own process. */
+  sandbox?: boolean;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

@@ -1528,6 +1528,8 @@ private:
     void pruneAudioCache();
 
     std::map<std::string, LoaderEntry> loaders_;
+    // Loads an effect on a drum pad with the same loaders as slots.
+    DrumRack::LoadEffect padEffectLoader(double sampleRate, int maxBlock);
     std::map<int, std::function<void(const SessionEvent&)>> listeners_;
     int nextListener_ = 1;
 

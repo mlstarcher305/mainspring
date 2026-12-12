@@ -1951,6 +1951,9 @@ void MainComponent::openDrumMachine(const std::string& trackId, int slot, const 
     };
     host.openPianoRoll = [this](const std::string& track, const std::string& clip) { openPianoRoll(track, clip); };
     host.log = [this](const juce::String& line) { log(line); };
+    host.chooseDevice = [this](bool instruments, juce::Component& t, std::function<void(const SlotSpec&)> done) {
+        chooseRackDevice(instruments, t, std::move(done));
+    };
     auto view = std::make_unique<DrumMachineView>(*session_, std::move(host));
     view->setLocked(showShown_);
     view->pinTo(trackId);

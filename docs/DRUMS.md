@@ -102,9 +102,49 @@ subscribe to `drums.pads`, send `drums.hit` when a pad is struck.
 Notes in clips have a `chance` (0 to 1): the probability that the note
 plays each time the clip passes it.
 
+## Effects on one pad
+
+A pad can have effects of its own: up to eight, in order. Only that pad's
+sound goes through them, after its pan and level and before it joins the
+other pads and the rack's volume. So the snare can have a reverb and the kick
+a compressor while both stay on one track.
+
+In the Drum Machine window, right-click a pad and choose **Effects on this
+pad**: add an effect (the same choice as for a rack: plugin effects, Faust and
+WebAssembly effects), open one's settings, move it up, or remove it. A pad
+with effects shows "fx" beside its name in the step grid.
+
+Over the API a pad's `effects` is a list of what `slots.set` would load, and
+`drums.setPad` replaces the list:
+
+```json
+{"method": "drums.setPad", "params": {"track": "drums", "pad": 1,
+  "change": {"effects": [{"kind": "faust", "path": "modules/effects/reverb.dsp"},
+                          {"kind": "builtin", "name": "tuner"}]}}}
+```
+
+- The parameters of effect K on pad N (both from 1) are parameters of the drum
+  rack's slot, with ids `pN.fxK.<id>` (`p2.fx1.mix`). They come after every
+  pad's own in `mixer.parameters`; set them with `mixer.setParameter`, automate
+  them, MIDI-learn them or pin them to the mix strip like any other.
+- An effect that stays in the list when the kit changes is kept loaded with its
+  values and its sound; so is one that moves up because the one before it was
+  removed. Changing a pad's voice keeps its effects. Two identical effects on
+  one pad can't be told apart when one is removed, and values follow the place
+  (`fx1`, `fx2`), so set them again after reordering.
+- The effects go on running after the pad's sound ends, until three seconds
+  have passed with nothing going in or coming out, so echoes and reverbs ring
+  out. Choke groups stop the pad's sound, not what is already in its effects.
+- Only audio effects load: an instrument, a MIDI effect or a drum rack on a
+  pad is left out, and the pad's `error` says which effect and why (the pad
+  still plays). Each effect passes the same checks as a slot (file paths only
+  from programs on this computer, CLAP by path never from an extension).
+- An effect's latency is not compensated inside the rack, and effects on a pad
+  take no sidechain key.
+- A kit file saved from the kit menu carries its pads' effects.
+
 ## Not yet
 
-- Per-pad effect chains (each pad its own rack chain) once racks land.
 - Controller profiles that light Launchpad-, Push- or MPC-style pads over
   MIDI directly from the app. Today a controller is driven through the API
   (`drums.pads` and `drums.hit`).

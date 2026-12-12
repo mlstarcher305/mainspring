@@ -57,6 +57,19 @@ json SessionApi::drumPadJson(const Session::PadInfo& info) {
     }
     if (p.source == "sample") j["path"] = p.path;
     for (const auto& n : DrumKit::padParams()) j[n] = round4(DrumKit::padValue(p, n));
+    if (!p.effects.empty()) {
+        json fx = json::array();
+        for (const auto& e : p.effects) {
+            json ej = {{"kind", e.kind}};
+            if (!e.name.empty()) ej["name"] = e.name;
+            if (!e.code.empty()) ej["code"] = e.code;
+            if (!e.path.empty()) ej["path"] = e.path;
+            if (!e.pluginId.empty()) ej["pluginId"] = e.pluginId;
+            if (e.sandbox) ej["sandbox"] = true;
+            fx.push_back(std::move(ej));
+        }
+        j["effects"] = std::move(fx);
+    }
     return j;
 }
 
@@ -96,6 +109,7 @@ void SessionApi::bindDrums() {
             const int note = pad.note;
             const std::string name = pad.name, colour = pad.colour;
             const int choke = pad.choke;
+            const std::vector<PadEffect> effects = pad.effects;
             if (source == "synth") {
                 const std::string model = c.value("model", pad.model);
                 if (!drumModel(model)) throw ApiError(errc::InvalidValue, "No drum voice called '" + model + "' (see drums.catalog)");
@@ -112,6 +126,16 @@ void SessionApi::bindDrums() {
             pad.note = note;
             pad.name = name;
             pad.colour = colour;
+            pad.effects = effects;
+            structural = true;
+        }
+        if (c.contains("effects")) {
+            pad.effects.clear();
+            for (const auto& ej : c["effects"]) {
+                // Each passes the checks a slot would.
+                const SlotSpec spec = self.slotSpecFrom(ej, ctx);
+                pad.effects.push_back({spec.kind, spec.name, spec.path, spec.code, spec.pluginId, spec.sandbox});
+            }
             structural = true;
         }
         if (c.contains("path")) self.requireLocal(ctx, "Loading samples from a file");

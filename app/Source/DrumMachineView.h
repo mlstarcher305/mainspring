@@ -52,6 +52,8 @@ public:
         std::function<void(const std::string& track, const std::string& clip)> openPianoRoll;
         std::function<void(const juce::String&)> log;
         std::function<void()> addDrumTrack;
+        // Lets the person pick an effect (for a pad's own effects).
+        std::function<void(bool instruments, juce::Component& target, std::function<void(const SlotSpec&)>)> chooseDevice;
     };
 
     DrumMachineView(Session& session, Host host);
@@ -113,6 +115,8 @@ private:
     void release(int pad);
     void selectPad(int pad);
     void padMenu(int pad);
+    // Opens the settings of one of a pad's own effects.
+    void showPadEffect(int pad, int effect);
     void kitMenu();
     void clipMenu();
     void loadSample(int pad, const juce::File& file);

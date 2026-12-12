@@ -102,7 +102,11 @@ Session::Session() {
     exporter_ = std::make_unique<SessionExporter>();
     freezer_ = std::make_unique<SessionFreezer>();
     registerSlotLoader(
-        "drums", [](const SlotSpec& spec, double, int) { return loadDrumSlot(spec); }, true);
+        "drums",
+        [this](const SlotSpec& spec, double sampleRate, int maxBlock) {
+            return loadDrumSlot(spec, padEffectLoader(sampleRate, maxBlock));
+        },
+        true);
     registerSlotLoader(
         "rack", [this](const SlotSpec& spec, double sampleRate, int maxBlock) { return loadRack(spec, sampleRate, maxBlock); },
         true);
@@ -1488,7 +1492,8 @@ bool Session::setSlot(const std::string& trackId, int slot, const SlotSpec& spec
         fitTrackSlots(*m, std::max(slot + 1, m->numSlots()));
     const auto s = static_cast<size_t>(slot);
     // A drum rack given a new kit stays loaded, so sounds ringing go on.
-    if (spec.kind == "drums" && m->slots[s].kind == "drums" && m->processors[s] && applyDrumSlot(m->processors[s], spec)) {
+    if (spec.kind == "drums" && m->slots[s].kind == "drums" && m->processors[s] &&
+        applyDrumSlot(m->processors[s], spec, padEffectLoader(sampleRate_, maxBlock_))) {
         m->slots[s] = spec;
         m->slotErrors[s].clear();
         m->loadedNames[s] = m->processors[s]->name();
