@@ -120,16 +120,26 @@ function nextFreeChannel() {
 }
 
 // ------------------------------------------------------------------ lights list
+let lightTypes = LIGHT_TYPES;
+async function loadTypes() {
+  try {
+    const { types } = await sb.signals.listTypes();
+    const mine = types.filter((t) => t.id.startsWith(TYPE_PREFIX)).map((t) => ({ id: t.id.slice(TYPE_PREFIX.length), name: t.name, lanes: t.lanes ?? [] }));
+    if (mine.length) lightTypes = mine;
+  } catch { /* the built-in list stands */ }
+}
+
 function renderAddBar() {
   const bar = $('addbar');
   bar.innerHTML = '';
-  for (const t of LIGHT_TYPES) {
+  // The built-in types, and the fixtures from the settings once the driver has registered them.
+  for (const t of lightTypes) {
     const b = document.createElement('button');
     b.textContent = `+ ${t.name}`;
     b.onclick = async () => {
       try {
         const start = nextFreeChannel();
-        const n = LIGHT_TYPES.find((x) => x.id === t.id).lanes.length;
+        const n = t.lanes.length;
         const track = await sb.tracks.add({ kind: 'signal', type: TYPE_PREFIX + t.id, name: `${t.name.split(' (')[0]} ${lights.length + 1}` });
         const got = await sb.signals.get({ track: track.id });
         if (start + n - 1 <= 512) await sb.signals.set({ track: track.id, lanes: repatch(got.lanes, 1, start) });
@@ -438,6 +448,8 @@ async function start() {
     if (p) $('pos').textContent = `${t.clock}: bar ${cl.find((c) => c.id === t.clock)?.bar ?? '–'}`;
   });
   await setup();
+  await loadTypes();
+  renderAddBar();
   requestAnimationFrame(animate);
 }
 
