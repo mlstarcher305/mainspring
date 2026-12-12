@@ -43,7 +43,8 @@ place on, that key holds until the next.
 
 - In the app, put the playhead in the bar where the new key starts, open the clock's key button and use
   "Change key from this bar" (Root, Scale or No key). The button always shows the key where the playhead is.
-  "Remove the key changes" clears them all.
+  "Remove the key changes" clears them all. The chord lane in the arrange view marks each change with a
+  line and the key's name ("Key: D Major") where there is room, and it shows itself once a clock has one.
 - Scale effects set to `Clock` follow the key in force at each note, so a note just before the change and
   one on it are each kept in their own key.
 - The piano roll uses the key where the clip starts.
@@ -89,6 +90,6 @@ at a sample inside the block (the spans live in the clock's `TimeMap`, `keyAt(qu
 
 - Pattern clips in steps of the key read the clock's first key wherever they sit, and the piano roll shows
   one key per clip.
-- Key changes are not drawn along the timeline yet; the key button shows the one at the playhead.
+- Key changes cannot be dragged along the timeline yet; set them from the key button or the API.
 - Tunings other than twelve-tone equal temperament.
 - Plugins and WebAssembly modules do not receive the key.

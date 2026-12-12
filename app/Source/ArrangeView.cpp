@@ -308,6 +308,33 @@ public:
             g.setColour(rest ? t.textDim : t.text);
             if (box.getWidth() > 14) g.drawText(juce::String(chordName(c.root, c.type, c.bass)), box.reduced(5, 0), juce::Justification::centredLeft, true);
         }
+        // Key changes: a line where each takes over and its name, when no chord's name is in the way.
+        g.setFont(t.font(t.smallFontSize - 1.0f, false));
+        for (const auto& k : clock->keyChanges) {
+            const float x = owner_.secondsToX(s.secondsAt(clock->id, k.quarter));
+            if (x < -80 || x > getWidth()) continue;
+            g.setColour(t.accent);
+            g.fillRect(x - 1.0f, 0.0f, 2.0f, static_cast<float>(getHeight()) - 1.0f);
+            const ScaleDef* scale = findScale(k.scale);
+            const juce::String name = scale ? juce::String(kNoteNames[static_cast<size_t>(k.root)]) + " " + scale->name : juce::String("No key");
+            const float width = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), "Key: " + name) + 8.0f;
+            // The name goes after the line, past the name of a chord that starts there, if it fits before the next chord.
+            float left = x + 5.0f, nextStart = static_cast<float>(getWidth()) + width;
+            for (const auto& c : chords) {
+                const float cx = owner_.secondsToX(s.secondsAt(clock->id, c.quarter));
+                if (cx > x + 2.0f) {
+                    nextStart = std::min(nextStart, cx);
+                    continue;
+                }
+                const float nameEnd = cx + 12.0f + juce::GlyphArrangement::getStringWidth(t.font(t.smallFontSize, true),
+                                                                                         juce::String(chordName(c.root, c.type, c.bass)));
+                left = std::max(left, nameEnd);
+            }
+            if (left + width > nextStart) continue;
+            g.setColour(t.accent);
+            g.drawText("Key: " + name, juce::Rectangle<float>(left, 2.0f, width, static_cast<float>(getHeight()) - 5.0f),
+                       juce::Justification::centredLeft, false);
+        }
         owner_.paintPlayhead(g, static_cast<float>(getHeight()));
     }
 
@@ -2650,7 +2677,7 @@ void ArrangeView::update(const SessionState& state) {
 // The chord lane shows once any clock has chords, or when asked for; hiding it by hand wins until chords are added again.
 void ArrangeView::showChordLane() {
     bool any = false;
-    for (const auto& c : state_.clocks) any = any || !c.chords.empty();
+    for (const auto& c : state_.clocks) any = any || !c.chords.empty() || !c.keyChanges.empty();
     if (!any) chordsHidden_ = false;
     const bool show = chordsWanted_ || (any && !chordsHidden_);
     if (show != chordLane_->isVisible()) {
