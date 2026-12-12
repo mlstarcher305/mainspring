@@ -413,6 +413,19 @@ public:
     int latencySamples() const override {
         return latencyFrames_ + static_cast<int>(std::lround(latencySeconds_ * sampleRate_));
     }
+    // `declare name "Tempo Delay";` is what the module is called on its device
+    // card and in the log. A module that does not say keeps the name it was
+    // loaded under (its file's name).
+    void readName() {
+        struct Reader final : Meta {
+            void declare(const char* key, const char* value) override {
+                if (key && value && std::string(key) == "name" && *value) name = value;
+            }
+            std::string name;
+        } reader;
+        dsp_->metadata(&reader);
+        if (!reader.name.empty()) name_ = reader.name;
+    }
     void readLatency() {
         struct Reader final : Meta {
             void declare(const char* key, const char* value) override {
@@ -706,6 +719,7 @@ FaustCompileResult compileFaust(const std::string& code, const std::string& name
             if (!found.count(label)) r.warnings.push_back("no parameter named \"" + label + "\"");
     }
 
+    module->readName();
     if (!poly) module->readLatency();
     r.voices = nvoices;
     r.processor = std::move(module);

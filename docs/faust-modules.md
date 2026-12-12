@@ -753,6 +753,8 @@ or a clock-aware effect:
   `declare description "...";` if you would rather, is the module's description. The Library shows it when
   the pointer rests on the module, and its search looks in it, so a module that calls itself "a spring
   reverb" is found by typing "reverb". `library.list` returns it as `description`.
+- **Give it a name.** `declare name "Tempo Delay";` is what the module is called in the menus, in the Library
+  and on its device card. Without it, it goes by its file's name.
 - **Say what kind it is.** `declare category "Modulation";` puts an effect in that submenu of the effect
   menus instead of at the top level, shows the kind beside its name in the Library, and lets the Library's
   search find it by it. The bundled effects use Dynamics, EQ and filter, Distortion, Delay and reverb,

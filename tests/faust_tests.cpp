@@ -45,6 +45,22 @@ TEST_SUITE("faust") {
         CHECK(s.r[10] == doctest::Approx(0.25f));
     }
 
+    TEST_CASE("a module is called what it declares, or what it was loaded as") {
+        auto plain = compileFaust("process = *(0.5), *(0.25);", "gain", 48000);
+        REQUIRE_MESSAGE(plain.processor, plain.error);
+        CHECK(std::string(plain.processor->name()) == "gain");
+        auto named = compileFaust("declare name \"Half as Loud\";\nprocess = *(0.5), *(0.5);", "gain", 48000);
+        REQUIRE_MESSAGE(named.processor, named.error);
+        CHECK(std::string(named.processor->name()) == "Half as Loud");
+        // An instrument too, where the voices sit inside a mixer of their own.
+        auto synth = compileFaust("declare name \"Beep\";\ndeclare options \"[midi:on][nvoices:4]\";\nimport(\"stdfaust.lib\");\n"
+                                  "freq = hslider(\"freq\", 440, 20, 20000, 0.01);\ngain = hslider(\"gain\", 0.5, 0, 1, 0.01);\n"
+                                  "gate = button(\"gate\");\nprocess = os.osc(freq) * gain * gate;",
+                                  "beep", 48000);
+        REQUIRE_MESSAGE(synth.processor, synth.error);
+        CHECK(std::string(synth.processor->name()) == "Beep");
+    }
+
     TEST_CASE("a module's sliders are parameters that change its sound") {
         auto r = compileFaust("level = hslider(\"level\", 0.5, 0, 1, 0.01);\n"
                               "beat = hslider(\"beat[signalbox:beat]\", 0, 0, 1000, 1);\n"
