@@ -33,6 +33,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
+| Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
 | Ring Mod | `modules/effects/ringmod.dsp` | Ring modulator and frequency shifter: bells, robots, shimmer and metal (mode, frequency, spread, mix) |
 | Resonator | `modules/effects/resonator.dsp` | Four tuned strings that ring a chord when sound passes through (note, chord, decay, tone, spread, mix) |
 | Pitch Shifter | `modules/effects/pitch.dsp` | Moves the sound up or down in pitch without changing its length (pitch, fine, grain, feedback, mix) |
@@ -277,6 +278,26 @@ turn `mix` down so the original comes through beside the driven sound.
 | release | 5 to 2000 ms | 120 | How fast it closes after that |
 
 Both sides open and close together, from the louder of the two.
+
+### Multiband
+
+Three compressors in one. The sound is split at two frequencies, each part is evened out on its own and the
+parts are added back together, so a loud kick turns down only the lows and a harsh top is tamed without
+dulling the rest. With the thresholds at 0 and the gains at 0 the sound passes at its level at every pitch.
+The card shows a gain reduction meter for each part.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| low split | 60 to 1000 Hz | 200 | Where the lows end and the middle begins |
+| high split | 1200 to 12000 Hz | 3000 | Where the middle ends and the top begins |
+| low threshold, mid threshold, high threshold | -60 to 0 dB | -24 | The level above which that part is turned down; 0 leaves it alone |
+| ratio | 1 to 10 | 3 | How hard: above the threshold, this many dB in become 1 dB out |
+| attack | 0.1 to 200 ms | 15 | How fast every part is turned down |
+| release | 5 to 2000 ms | 150 | How fast it comes back |
+| low gain, mid gain, high gain | -12 to 12 dB | 0 | Each part's level afterwards |
+| mix | 0 to 1 | 1 | 1 is the compressed sound, 0 the sound as it came |
+
+The splits do not glide, so turning one while sound plays can tick; set them, then work the thresholds.
 
 ### De-esser
 

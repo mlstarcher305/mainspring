@@ -767,6 +767,66 @@ TEST_SUITE("modules") {
         checkSpeed("gate", ref);
     }
 
+    TEST_CASE("multiband: each part is turned down on its own, and with nothing to do the sound passes at its level") {
+        // Three pure tones, one in each part.
+        auto three = [](double low, double mid, double high) {
+            AudioData a = sine(80.0, 1.5, low);
+            const AudioData b = sine(1000.0, 1.5, mid), c = sine(8000.0, 1.5, high);
+            for (size_t ch = 0; ch < a.channels.size(); ++ch)
+                for (size_t i = 0; i < a.channels[ch].size(); ++i) a.channels[ch][i] += b.channels[ch][i] + c.channels[ch][i];
+            return a;
+        };
+        const std::map<std::string, float> open = {{"low threshold", 0.f}, {"mid threshold", 0.f}, {"high threshold", 0.f}};
+        // Nothing over a threshold: every pitch comes out as loud as it went in,
+        // also right at the splits and between them.
+        for (double hz : {80.0, 200.0, 450.0, 1000.0, 3000.0, 5000.0, 8000.0}) {
+            const auto in = sine(hz, 1.0, 0.25);
+            auto r = render(*load("effects/multiband.dsp", open).processor, 1.0, &in);
+            INFO(hz << " Hz");
+            CHECK(partialAt(r.audio, hz) == doctest::Approx(0.25).epsilon(0.02));
+        }
+        // A loud low part is turned down; the middle and the top are not.
+        auto lows = open;
+        lows["low threshold"] = -30.f;
+        lows["ratio"] = 4.f;
+        const auto in = three(0.5, 0.1, 0.1);
+        auto m = load("effects/multiband.dsp", lows);
+        auto r = render(*m.processor, 1.5, &in);
+        CHECK(allFinite(r.audio));
+        // 0.5 is -6 dB: 24 dB over, and 4:1 leaves 6 dB over, so 18 dB down.
+        CHECK(partialAt(r.audio, 80.0) == doctest::Approx(0.5 * std::pow(10.0, -18.0 / 20)).epsilon(0.08));
+        CHECK(partialAt(r.audio, 1000.0) == doctest::Approx(0.1).epsilon(0.03));
+        CHECK(partialAt(r.audio, 8000.0) == doctest::Approx(0.1).epsilon(0.03));
+        // Three meters, one per part, and only the lows' has moved.
+        const auto shown = m.processor->readouts();
+        REQUIRE(shown.size() == 3);
+        CHECK(shown[0].id == "low reduction");
+        CHECK(shown[0].unit == "dB");
+        CHECK(m.processor->readout(0) == doctest::Approx(-18.0f).epsilon(0.08));
+        CHECK(m.processor->readout(1) > -0.5f);
+        CHECK(m.processor->readout(2) > -0.5f);
+        // The top on its own, and each part's gain afterwards.
+        auto top = open;
+        top["high threshold"] = -40.f;
+        top["ratio"] = 10.f;
+        top["mid gain"] = 6.f;
+        auto t = render(*load("effects/multiband.dsp", top).processor, 1.5, &in);
+        CHECK(partialAt(t.audio, 8000.0) < 0.1 * 0.25);
+        CHECK(partialAt(t.audio, 80.0) == doctest::Approx(0.5).epsilon(0.03));
+        CHECK(partialAt(t.audio, 1000.0) == doctest::Approx(0.2).epsilon(0.04));
+        // Mix at 0 is the sound as it came.
+        auto dry = lows;
+        dry["mix"] = 0.f;
+        auto d = render(*load("effects/multiband.dsp", dry).processor, 1.5, &in);
+        CHECK(partialAt(d.audio, 80.0) == doctest::Approx(0.5).epsilon(0.02));
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/multiband.dsp").processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("multiband", ref.audio);
+        checkSpeed("multiband", ref);
+    }
+
     TEST_CASE("de-esser: a loud top is turned down by the range, a quiet top and the rest are left alone") {
         auto partial = [](const AudioData& a, double hz) {
             double re = 0.0, im = 0.0;
