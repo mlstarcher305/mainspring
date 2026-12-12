@@ -26,7 +26,7 @@ export interface Hello {
   apiVersion: string;
   /** The engine's sample rate in Hz. */
   sampleRate: number;
-  /** Optional features this server has: "faust" (live-coded Faust in slots) and "plugins" (VST3 and Audio Unit hosting). */
+  /** Optional features this server has: "faust" (live-coded Faust in slots) and "plugins" (VST3, Audio Unit and scanned CLAP plugins, in the desktop app), "wasm" (WebAssembly modules) and "clap" (CLAP plugins by file path). */
   capabilities: string[];
   /** True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed. */
   local: boolean;
@@ -145,7 +145,7 @@ export type MonitorMode = "off" | "auto" | "on";
 /** How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way. */
 export type ClipPlayer = "stretch" | "varispeed";
 
-export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack";
+export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "clap" | "drums" | "rack";
 
 export interface TrackSummary {
   id: TrackId;
@@ -1950,15 +1950,15 @@ export interface SlotsSetParams {
   track: TrackId;
   /** 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. */
   slot: number;
-  /** What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. */
+  /** What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3, Audio Unit or CLAP plugin the app's scan found, by pluginId, desktop app only), "clap" (a CLAP plugin by the path of its .clap file, see docs/PLUGINS.md), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. */
   kind: SlotKind;
   /** Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module. */
   name?: string;
   /** Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. */
   code?: string;
-  /** A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. */
+  /** A .dsp file (kind faust), a .wasm file (kind wasm), a .clap file (kind clap), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. */
   path?: string;
-  /** The plugin's identifier, for kind plugin. */
+  /** The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. */
   pluginId?: string;
   /** For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux. */
   sandbox?: boolean;
@@ -2126,7 +2126,7 @@ export interface MixerSetBusSlotParams {
   code?: string;
   /** A .dsp file on this computer, for kind faust. Only from programs on this computer. */
   path?: string;
-  /** The plugin's identifier, for kind plugin. */
+  /** The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. */
   pluginId?: string;
 }
 
@@ -3930,7 +3930,7 @@ export interface MidifxAddParams {
   code?: string;
   /** A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. */
   path?: string;
-  /** The plugin's identifier, for kind plugin. */
+  /** The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. */
   pluginId?: string;
   /** For plugins: run it in its own process (see slots.set). */
   sandbox?: boolean;
@@ -3953,7 +3953,7 @@ export interface MidifxSetParams {
   code?: string;
   /** A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. */
   path?: string;
-  /** The plugin's identifier, for kind plugin. */
+  /** The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. */
   pluginId?: string;
   /** For plugins: run it in its own process (see slots.set). */
   sandbox?: boolean;

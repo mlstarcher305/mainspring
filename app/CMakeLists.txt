@@ -40,6 +40,7 @@ target_sources(SignalboxApp PRIVATE
   Source/SlotLoaders.cpp
   Source/HostedPlugin.cpp
   Source/PluginScanner.cpp
+  Source/ClapFormat.cpp
   Source/PluginCatalog.cpp
   Source/PluginBrowserView.cpp
   Source/PluginSettingsPage.cpp
@@ -92,6 +93,12 @@ if(SIGNALBOX_WITH_WASM)
   target_link_libraries(SignalboxApp PRIVATE signalbox::wasm)
 endif()
 
+if(SIGNALBOX_WITH_CLAP)
+  target_link_libraries(SignalboxApp PRIVATE signalbox::clap)
+else()
+  target_compile_definitions(SignalboxApp PRIVATE SIGNALBOX_WITH_CLAP=0)
+endif()
+
 if(SIGNALBOX_WITH_FAUST)
   target_link_libraries(SignalboxApp PRIVATE signalbox::faust)
   target_compile_definitions(SignalboxApp PRIVATE SIGNALBOX_WITH_FAUST=1)
@@ -134,9 +141,15 @@ endif()
 
 if(SIGNALBOX_BUILD_TESTS)
   # M2 done test: crash-safe scanning and per-track tempo for plugins.
+  set(selftest_clap "")
+  if(TARGET signalbox-test-clap)
+    set(selftest_clap "$<TARGET_FILE:signalbox-test-clap>")
+    add_dependencies(SignalboxApp signalbox-test-clap)
+  endif()
   add_test(NAME host.plugins
     COMMAND SignalboxApp --self-test
       "$<GENEX_EVAL:$<TARGET_PROPERTY:SignalboxSyncDelay_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>"
-      "$<GENEX_EVAL:$<TARGET_PROPERTY:SignalboxCrashOnScan_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
+      "$<GENEX_EVAL:$<TARGET_PROPERTY:SignalboxCrashOnScan_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>"
+      ${selftest_clap})
   set_tests_properties(host.plugins PROPERTIES TIMEOUT 300)
 endif()

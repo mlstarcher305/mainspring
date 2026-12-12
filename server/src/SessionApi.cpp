@@ -1182,6 +1182,15 @@ SlotSpec SessionApi::slotSpecFrom(const json& p, const CallContext& ctx) const {
         if (spec.code.empty() && spec.path.empty())
             throw ApiError(errc::InvalidValue, "WebAssembly slots need a path or code (the module in base64)");
     }
+    if (spec.kind == "clap") {
+        if (!has("clap")) throw ApiError(errc::Unavailable, "This Signalbox was built without CLAP plugin hosting");
+        if (spec.path.empty()) throw ApiError(errc::InvalidValue, "CLAP slots need the path of a .clap file");
+        // A plugin is a program with the run of the computer, so only the
+        // person at it may point Signalbox at one, never an extension.
+        requireLocal(ctx, "Loading a CLAP plugin from a file");
+        if (!ctx.extension.empty())
+            throw ApiError(errc::Forbidden, "Extensions cannot load a CLAP plugin by path. Plugins found by the app's scan load with kind \"plugin\".");
+    }
     if (spec.kind == "rack" && !spec.code.empty()) {
         // Every device in it passes the same checks as a slot would.
         RackSpec rack;

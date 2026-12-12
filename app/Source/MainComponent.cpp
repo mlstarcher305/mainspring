@@ -1,6 +1,10 @@
 // Signalbox - a time-based platform for sending and receiving signals.
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "ClapFormat.h"
+#if SIGNALBOX_WITH_CLAP
+#include "signalbox/ClapModule.h"
+#endif
 #include "MainComponent.h"
 
 #include "signalbox/Scales.h"
@@ -308,7 +312,7 @@ private:
 // ------------------------------------------------------------------ setup
 
 MainComponent::MainComponent() {
-    juce::addDefaultFormatsToManager(formats_);
+    addPluginFormats(formats_);
     scanner_ = std::make_unique<PluginScanner>(formats_, appDataDir().getChildFile("plugins.xml"));
     catalog_ = std::make_unique<PluginCatalog>(
         juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".signalbox/plugins.json"));
@@ -604,6 +608,9 @@ void MainComponent::startApi() {
 #endif
 #if SIGNALBOX_WITH_WASM
     opt.capabilities.push_back("wasm");
+#endif
+#if SIGNALBOX_WITH_CLAP
+    opt.capabilities.push_back("clap");
 #endif
     opt.log = [this](const std::string& line) {
         // Server logs come from the message thread (pump) and the network thread.
@@ -1174,6 +1181,9 @@ void MainComponent::onSessionEvent(const SessionEvent& e) {
 
 void MainComponent::timerCallback() {
     session_->idle();
+#if SIGNALBOX_WITH_CLAP
+    clapIdle();
+#endif
     if (api_) api_->tick();
     state_ = session_->state();
     if (session_->showSafe() != showShown_) applyShowSafe(session_->showSafe());

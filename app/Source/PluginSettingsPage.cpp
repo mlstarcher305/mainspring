@@ -497,7 +497,7 @@ void PluginSettingsPage::paint(juce::Graphics& g) {
     g.drawText("Plugins", 0, 0, getWidth(), 26, juce::Justification::centredLeft);
     g.setColour(T().textDim);
     g.setFont(T().font(T().fontSize));
-    g.drawFittedText("Audio Units and VST3 plugins. Each is checked in its own helper process, so one that crashes cannot "
+    g.drawFittedText("Audio Units, VST3 and CLAP plugins. Each is checked in its own helper process, so one that crashes cannot "
                      "take Signalbox down. Later scans only look at new or changed plugins.",
                      0, 28, getWidth(), 34, juce::Justification::topLeft, 2);
 }

@@ -1,6 +1,7 @@
 // Signalbox - a time-based platform for sending and receiving signals.
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "ClapFormat.h"
 #include "PluginScanner.h"
 
 #include <atomic>
@@ -244,7 +245,7 @@ int runScannerChild(const juce::StringArray& args) {
     out.truncate();
 
     juce::AudioPluginFormatManager formats;
-    juce::addDefaultFormatsToManager(formats);
+    addPluginFormats(formats);
     juce::AudioPluginFormat* format = nullptr;
     for (auto* f : formats.getFormats())
         if (f->getName() == formatName) format = f;

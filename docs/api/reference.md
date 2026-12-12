@@ -2161,11 +2161,11 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. (≥ 0, ≤ 127) |
-| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "drums", "rack") |
+| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3, Audio Unit or CLAP plugin the app's scan found, by pluginId, desktop app only), "clap" (a CLAP plugin by the path of its .clap file, see docs/PLUGINS.md), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "clap", "drums", "rack") |
 | `name` | `string` | no | Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. (up to 1000000 characters) |
-| `path` | `string` | no | A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. (up to 4096 characters) |
-| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `path` | `string` | no | A .dsp file (kind faust), a .wasm file (kind wasm), a .clap file (kind clap), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. (up to 4096 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. (up to 1000 characters) |
 | `sandbox` | `boolean` | no | For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux. |
 
 Result: `SlotState`
@@ -3076,11 +3076,11 @@ Put an effect in one of a bus's insert slots, or empty it. Unlike track slots, b
 |---|---|---|---|
 | `bus` | `BusId` | yes | The bus. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 and up, in order. A slot past the end of the chain grows it (to at most 127). (≥ 0, ≤ 127) |
-| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "drums", "rack") |
+| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "clap", "drums", "rack") |
 | `name` | `string` | no | A display name, or the built-in name. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
 | `path` | `string` | no | A .dsp file on this computer, for kind faust. Only from programs on this computer. (up to 4096 characters) |
-| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. (up to 1000 characters) |
 
 Result: `Bus`
 
@@ -13064,7 +13064,7 @@ Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effe
 | `name` | `string` | no | Built-in effect name, or a display name for a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | The module's bytes in base64, for kind wasm. (up to 1000000 characters) |
 | `path` | `string` | no | A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
-| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. (up to 1000 characters) |
 | `sandbox` | `boolean` | no | For plugins: run it in its own process (see slots.set). |
 
 Result: `MidiEffect`
@@ -13243,7 +13243,7 @@ Replace the MIDI effect in one place of a track's chain. Keeps its place and byp
 | `name` | `string` | no | Built-in effect name, or a display name for a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | The module's bytes in base64, for kind wasm. (up to 1000000 characters) |
 | `path` | `string` | no | A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
-| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. (up to 1000 characters) |
 | `sandbox` | `boolean` | no | For plugins: run it in its own process (see slots.set). |
 
 Result: `MidiEffect`
@@ -16072,7 +16072,7 @@ type Hello = {
   apiVersion: string;
   /** The engine's sample rate in Hz. */
   sampleRate: number;
-  /** Optional features this server has: "faust" (live-coded Faust in slots) and "plugins" (VST3 and Audio Unit hosting). */
+  /** Optional features this server has: "faust" (live-coded Faust in slots) and "plugins" (VST3, Audio Unit and scanned CLAP plugins, in the desktop app), "wasm" (WebAssembly modules) and "clap" (CLAP plugins by file path). */
   capabilities: string[];
   /** True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed. */
   local: boolean;
@@ -16243,7 +16243,7 @@ type ClipPlayer = "stretch" | "varispeed";
 ### SlotKind
 
 ```ts
-type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack";
+type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "clap" | "drums" | "rack";
 ```
 
 ### TrackSummary
