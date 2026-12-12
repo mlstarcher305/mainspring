@@ -708,6 +708,8 @@ bool Session::removeGroup(const std::string& id) {
     };
     for (auto& [tid, m] : mx.tracks) dropRoutes(m);
     for (auto& x : mx.buses) dropRoutes(x.strip);
+    // Nothing may keep listening to a group that is going away.
+    SessionMixer::unhookGroupKey(*this, gid, true);
     auto it = std::find_if(mx.buses.begin(), mx.buses.end(), [&](const BusModel& x) { return x.id == gid; });
     if (it->key >= 0) engine_->mixer().removeBus(it->key);
     mx.buses.erase(it);
@@ -765,6 +767,7 @@ bool Session::updateGroup(const GroupInfo& in, std::string& error) {
     if (in.kind != b->mode) {
         b->mode = in.kind;
         if (b->mode == "vca" && b->key >= 0) {
+            SessionMixer::unhookGroupKey(*this, gid, true);
             engine_->mixer().removeBus(b->key);
             b->key = -1;
             b->slots.assign(Bus::kInsertSlots, {});

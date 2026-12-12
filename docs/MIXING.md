@@ -78,6 +78,12 @@ track" disconnects the key and the device goes back to listening to itself.
 - The key is the source track **after its own effects and before its fader**. Mute the source, or pull its
   fader all the way down, and it still keys: a silent "ghost" kick can pump a whole mix.
 - Any track that makes or holds sound can be a key. Devices on groups can listen to a track too.
+- A **group** can be a key: choose it under "A group" in the same menu, or give its id from the API. The
+  device hears everything inside the group, after the group's own effects and before its fader, so one
+  Compressor can duck a pad under all the drums at once. Only groups that sum their tracks have audio to
+  offer; a VCA group is refused. Tracks render before groups are mixed, so a track hears a group one
+  audio block late (about 5 ms at 256 samples and 48 kHz). That is fine for ducking; for a key that has
+  to be exact to the sample, listen to a track.
 - An **audio input** can be a key as well: choose it under "An audio input" in the same menu (`in:1`,
   `in:2`, ... from the API). The device hears what comes in on that input directly, so no track is
   needed. A Compressor on the Main group listening to the talk microphone's input turns the music down
@@ -85,7 +91,7 @@ track" disconnects the key and the device goes back to listening to itself.
 - The source always renders first, so the device hears the very same block of audio, with no delay,
   wherever the two tracks sit in the track list. A track cannot listen to itself, and a loop (A listens to
   B, B listens to A) is refused.
-- Removing the source track disconnects whatever listened to it. The setting stays with its slot when
+- Removing the source track or group disconnects whatever listened to it. The setting stays with its slot when
   devices are reordered, and is saved and undoable.
 - Latency that other plugins add to the listening track is not applied to the key.
 
@@ -98,7 +104,7 @@ Which devices take a key:
 | AU and VST3 plugins | Plugins with a sidechain input bus get the key there (not when run sandboxed in their own process). Turn on "external sidechain" in the plugin if it has such a switch |
 | Racks | A rack takes a key when a device inside it does; every such device hears the same key |
 
-From the API: `mixer.setSlotSidechain` with `{ strip, slot, source }` (a track id, or `in:N` for an input); `mixer.strip` reports `slotSidechain`
+From the API: `mixer.setSlotSidechain` with `{ strip, slot, source }` (a track id, a group id, or `in:N` for an input); `mixer.strip` reports `slotSidechain`
 (the source per slot) and `slotTakesSidechain` (whether the device there listens to one).
 
 ```js
@@ -315,5 +321,4 @@ for `mixer.*` and `export` for `export.*` (exports also need to run on the same 
 
 ## Not yet
 
-Sidechain keys taken from a group, OSC learn, and
-per-bus delay compensation display in the arrange view.
+OSC learn, and per-bus delay compensation display in the arrange view.

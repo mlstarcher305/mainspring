@@ -279,6 +279,13 @@ public:
     void prepare(double sampleRate, int maxBlock, int channels);
     float* const* input() { return inPtrs_.data(); }
     int collectGarbage();
+    // The group's signal after its effects and before its fader: what it
+    // offers as a sidechain key. It holds the block the mixer made last, so a
+    // track (tracks render before groups are mixed) hears it one block late,
+    // and so does a group that is mixed before this one. Good from prepare()
+    // for as long as the bus lives.
+    const KeyTap* keyTap() const { return &keyTap_; }
+    void keepKey(int numFrames);
 
 private:
     int key_;
@@ -286,6 +293,9 @@ private:
     SlotChain inserts_{kInsertSlots};
     std::vector<std::vector<float>> in_;
     std::vector<float*> inPtrs_;
+    std::vector<std::vector<float>> keyBuf_;
+    std::vector<const float*> keyPtrs_;
+    KeyTap keyTap_;
 };
 
 // Receives each strip's post-fader signal during offline rendering (stems).

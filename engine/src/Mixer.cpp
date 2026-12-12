@@ -106,9 +106,21 @@ void Bus::prepare(double sampleRate, int maxBlock, int channels) {
     inserts_.prepare(sampleRate, maxBlock, 2);
     in_.assign(2, std::vector<float>(static_cast<size_t>(maxBlock), 0.0f));
     inPtrs_ = {in_[0].data(), in_[1].data()};
+    keyBuf_.assign(2, std::vector<float>(static_cast<size_t>(maxBlock), 0.0f));
+    keyPtrs_ = {keyBuf_[0].data(), keyBuf_[1].data()};
+    keyTap_ = {keyPtrs_.data(), 2};
     mix.prepare(2, maxBlock);
     loudness.prepare(sampleRate);
     spectrum.prepare(sampleRate);
+}
+
+void Bus::keepKey(int numFrames) {
+    for (size_t c = 0; c < keyBuf_.size(); ++c) {
+        const int n = std::min(numFrames, static_cast<int>(keyBuf_[c].size()));
+        std::copy_n(in_[c].data(), n, keyBuf_[c].data());
+        // A shorter block than the last one: nothing old stays behind it.
+        std::fill(keyBuf_[c].begin() + n, keyBuf_[c].end(), 0.0f);
+    }
 }
 
 int Bus::collectGarbage() {
@@ -577,6 +589,7 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
         runSlots(m, nullptr, inserts, au, q0, q1);
         const TimeInfo time = TimeInfo::fromClock(clk, start, playing);
         for (Slot* s : inserts) s->process(bus->input(), 2, numFrames, {}, time);
+        bus->keepKey(numFrames);
         const bool silent = bus->muted.load(std::memory_order_relaxed) ||
                             automationValue(au, AutomationTarget::Mute, 0, q1, 0.0f) > 0.5f;
         const float g1 = silent ? 0.0f

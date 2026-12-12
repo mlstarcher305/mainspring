@@ -182,6 +182,9 @@ struct SessionMixer {
     // Sidechain: the order tracks render in, so each key renders before the
     // tracks that listen to it.
     static void pushRenderOrder(Session& s);
+    // Before a group's bus goes away: every device listening to it lets go
+    // (the setting stays unless `forget`, which also clears it).
+    static void unhookGroupKey(Session& s, const std::string& group, bool forget);
     // Would `listener` hearing `source` make a loop (through other keys)?
     bool keyLoop(const std::string& listener, const std::string& source) const;
     // Outputs, VCA gains and the mix pair of every strip.

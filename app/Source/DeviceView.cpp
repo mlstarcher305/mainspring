@@ -896,7 +896,9 @@ private:
         if (const int input = Session::keyInput(source); input > 0) name = "audio input " + juce::String(input);
         for (const auto& t : view_.session_.state().tracks)
             if (t.id == source) name = t.name.empty() ? t.id : t.name;
-        key_.setTooltip(source.empty() ? juce::String("Sidechain: make this device listen to another track or an audio input")
+        for (const auto& b : view_.session_.buses())
+            if (b.id == source) name = b.name.empty() ? b.id : b.name;
+        key_.setTooltip(source.empty() ? juce::String("Sidechain: make this device listen to another track, a group or an audio input")
                                        : "Sidechain: listening to " + name + ". Click to change.");
     }
     void keyMenu() {
@@ -913,6 +915,19 @@ private:
             if (t.id == strip_ || t.holdsSignal) continue;
             const std::string id = t.id;
             m.addItem(juce::String(t.name.empty() ? t.id : t.name), true, keySource_ == id, [pick, id] { pick(id); });
+        }
+        // Groups: everything inside one, after the group's own effects (all the drums, say).
+        juce::PopupMenu groups;
+        bool groupChosen = false;
+        for (const auto& b : view_.session_.buses()) {
+            if (b.id == strip_) continue;
+            const std::string id = b.id;
+            groupChosen = groupChosen || keySource_ == id;
+            groups.addItem(juce::String(b.name.empty() ? b.id : b.name), true, keySource_ == id, [pick, id] { pick(id); });
+        }
+        if (groups.getNumItems() > 0) {
+            m.addSeparator();
+            m.addSubMenu("A group", groups, true, nullptr, groupChosen);
         }
         // The audio device's inputs: a talk microphone can duck the music without a track of its own.
         const int inputs = std::min(view_.session_.numInputs(), Engine::kMaxKeyInputs);
