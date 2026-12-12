@@ -2057,6 +2057,70 @@ export const tools = [
     }
   },
   {
+    "name": "project_history",
+    "method": "project.history",
+    "description": "List the undo history.\n\nEvery edit made through the app, the API or a script is a named step. Opening or starting a project empties the history.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_undo",
+    "method": "project.undo",
+    "description": "Undo the last step, or several.\n\nTakes back the newest steps of the history. Returns the history afterwards with `done`, the number of steps undone (0 when there was nothing to undo).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 1,
+          "description": "How many steps. More than there are does them all."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_redo",
+    "method": "project.redo",
+    "description": "Redo what was undone, one step or several.\n\nReturns the history afterwards with `done`, the number of steps redone. A new edit after an undo empties the redo list.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 1,
+          "description": "How many steps. More than there are does them all."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "project_get",
     "method": "project.get",
     "description": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
@@ -2079,7 +2143,30 @@ export const tools = [
   {
     "name": "project_new",
     "method": "project.new",
-    "description": "Start a new, empty project: one clock, one audio track, one MIDI track.\n\nUnsaved changes in the current project are lost.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.",
+    "description": "Start a new project: empty, or from a template.\n\nWith no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1006 Failed; 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "template": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "A template's id from project.templates. Leave out for an empty project."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_templates",
+    "method": "project.templates",
+    "description": "List the project templates.\n\nThe built-in templates first, then the person's own by name. A person's template with a built-in's id stands in for it.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -2088,7 +2175,37 @@ export const tools = [
     },
     "annotations": {
       "readOnlyHint": false,
-      "destructiveHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_saveTemplate",
+    "method": "project.saveTemplate",
+    "description": "Save the open project as a template.\n\nWrites a copy of the project, audio included, into the templates folder (~/.signalbox/templates). The open project stays the project it was: its folder and its unsaved state do not change. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1006 Failed; 1007 Only from this computer.\n\nExample (Keep this setup): {\"name\":\"My band\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "The template's name. Letters, digits, spaces, - and _ are kept; anything else becomes _."
+        },
+        "replace": {
+          "type": "boolean",
+          "default": false,
+          "description": "Overwrite a template of the same name."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },

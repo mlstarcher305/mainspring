@@ -150,8 +150,13 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#export.get">export.get</a>
 <a href="#export.cancel">export.cancel</a>
 <h2>project</h2>
+<a href="#project.history">project.history</a>
+<a href="#project.undo">project.undo</a>
+<a href="#project.redo">project.redo</a>
 <a href="#project.get">project.get</a>
 <a href="#project.new">project.new</a>
+<a href="#project.templates">project.templates</a>
+<a href="#project.saveTemplate">project.saveTemplate</a>
 <a href="#project.save">project.save</a>
 <a href="#project.open">project.open</a>
 <a href="#project.preload">project.preload</a>
@@ -401,6 +406,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-DrumPadLight">DrumPadLight</a>
 <a href="#type-LoudnessMeter">LoudnessMeter</a>
 <a href="#type-WarpMarker">WarpMarker</a>
+<a href="#type-History">History</a>
+<a href="#type-Template">Template</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -6116,6 +6123,73 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/export/cancel</pre>
 </section>
 <h2 class="sec">project</h2>
+<section class="m" id="project.history"><h3>project.history</h3><p class="sum">List the undo history.</p>
+<p class="desc">Every edit made through the app, the API or a script is a named step. Opening or starting a project empties the history.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code><a href="#type-History">History</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">One clip added <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.history();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.history&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;undo&quot;: [
+    &quot;Add clip&quot;
+  ],
+  &quot;redo&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="project.undo"><h3>project.undo</h3><p class="sum">Undo the last step, or several.</p>
+<p class="desc">Takes back the newest steps of the history. Returns the history afterwards with `done`, the number of steps undone (0 when there was nothing to undo).</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends project.changed</span><span class="tag">sends tracks.changed</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>steps</code></td><td><code>number</code></td><td>How many steps. More than there are does them all. <span style="color:var(--muted)">(≥ 1, ≤ 200)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-History">History</a></code></div>
+<div style="margin-top:6px">Errors: <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Take back adding a clip <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.undo();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.undo&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;undo&quot;: [],
+  &quot;redo&quot;: [
+    &quot;Add clip&quot;
+  ],
+  &quot;done&quot;: 1
+}</pre></div></div>
+</section>
+<section class="m" id="project.redo"><h3>project.redo</h3><p class="sum">Redo what was undone, one step or several.</p>
+<p class="desc">Returns the history afterwards with `done`, the number of steps redone. A new edit after an undo empties the redo list.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends project.changed</span><span class="tag">sends tracks.changed</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>steps</code></td><td><code>number</code></td><td>How many steps. More than there are does them all. <span style="color:var(--muted)">(≥ 1, ≤ 200)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-History">History</a></code></div>
+<div style="margin-top:6px">Errors: <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Bring back an undone clip <span style="font-weight:400">(after clips.addMidi, project.undo)</span></div>
+<pre>await ms.project.redo();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.redo&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;undo&quot;: [
+    &quot;Add clip&quot;
+  ],
+  &quot;redo&quot;: [],
+  &quot;done&quot;: 1
+}</pre></div></div>
+</section>
 <section class="m" id="project.get"><h3>project.get</h3><p class="sum">Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
@@ -6136,11 +6210,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;sampleRate&quot;: 48000
 }</pre></div></div>
 </section>
-<section class="m" id="project.new"><h3>project.new</h3><p class="sum">Start a new, empty project: one clock, one audio track, one MIDI track.</p>
-<p class="desc">Unsaved changes in the current project are lost.</p>
+<section class="m" id="project.new"><h3>project.new</h3><p class="sum">Start a new project: empty, or from a template.</p>
+<p class="desc">With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends project.changed</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>template</code></td><td><code>string</code></td><td>A template's id from project.templates. Leave out for an empty project. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
+</table>
 <div>Result: <code><a href="#type-ProjectState">ProjectState</a></code></div>
-<div style="margin-top:6px">Errors: <code>1010</code> Show-safe mode is on</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1006</code> Failed, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">New project</div>
 <pre>await ms.project.new();</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -6153,6 +6230,86 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;path&quot;: &quot;&quot;,
   &quot;dirty&quot;: false,
   &quot;sampleRate&quot;: 48000
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">From the song starter</div>
+<pre>await ms.project.new({ template: &quot;song-starter&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.new&quot;,
+  &quot;params&quot;: {
+    &quot;template&quot;: &quot;song-starter&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;path&quot;: &quot;&quot;,
+  &quot;dirty&quot;: false,
+  &quot;sampleRate&quot;: 48000
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown template is not found</div>
+<pre>await ms.project.new({ template: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.new&quot;,
+  &quot;params&quot;: {
+    &quot;template&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="project.templates"><h3>project.templates</h3><p class="sum">List the project templates.</p>
+<p class="desc">The built-in templates first, then the person's own by name. A person's template with a built-in's id stands in for it.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ templates: Template[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The built-in templates</div>
+<pre>await ms.project.templates();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.templates&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;templates&quot;: [
+    {
+      &quot;id&quot;: &quot;recording-session&quot;,
+      &quot;name&quot;: &quot;Recording session&quot;,
+      &quot;description&quot;: &quot;Four audio tracks, the metronome on and a one-bar count-in.&quot;,
+      &quot;builtin&quot;: true
+    },
+    {
+      &quot;id&quot;: &quot;song-starter&quot;,
+      &quot;name&quot;: &quot;Song starter&quot;,
+      &quot;description&quot;: &quot;Drums, bass, keys and two audio tracks at 120 BPM.&quot;,
+      &quot;builtin&quot;: true
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="project.saveTemplate"><h3>project.saveTemplate</h3><p class="sum">Save the open project as a template.</p>
+<p class="desc">Writes a copy of the project, audio included, into the templates folder (~/.signalbox/templates). The open project stays the project it was: its folder and its unsaved state do not change. Only from programs on this computer.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>name</code> <span class="req">required</span></td><td><code>string</code></td><td>The template's name. Letters, digits, spaces, - and _ are kept; anything else becomes _. <span style="color:var(--muted)">(1 to 100 characters)</span></td></tr>
+<tr><td><code>replace</code></td><td><code>boolean</code></td><td>Overwrite a template of the same name.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Template">Template</a></code></div>
+<div style="margin-top:6px">Errors: <code>1006</code> Failed, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Keep this setup</div>
+<pre>await ms.project.saveTemplate({ name: &quot;My band&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.saveTemplate&quot;,
+  &quot;params&quot;: {
+    &quot;name&quot;: &quot;My band&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;My band&quot;,
+  &quot;name&quot;: &quot;My band&quot;,
+  &quot;builtin&quot;: false
 }</pre></div></div>
 </section>
 <section class="m" id="project.save"><h3>project.save</h3><p class="sum">Save the project to a folder on this computer.</p>
@@ -11831,6 +11988,25 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   quarter: number;
   /** The moment, in seconds into the audio file. */
   time: number;
+};</pre></section>
+<section class="m" id="type-History"><h3>History</h3><p class="desc">The undo history: the name of each step (&quot;Move clip&quot;, &quot;Quantize&quot; ...). Up to 200 steps are kept.</p>
+<pre>type History = {
+  /** The steps that can be undone, oldest first. The last one is what project.undo takes back. */
+  undo: string[];
+  /** What was undone, the next step to redo first. */
+  redo: string[];
+  /** After project.undo or project.redo: how many steps were done. */
+  done?: number;
+};</pre></section>
+<section class="m" id="type-Template"><h3>Template</h3><p class="desc">A project template: a project to start a new one from.</p>
+<pre>type Template = {
+  /** What project.new takes. */
+  id: string;
+  name: string;
+  /** One line on what it holds. Built-in templates have one. */
+  description?: string;
+  /** True for the ones that come with Signalbox; false for the person's own, which are project folders in the templates folder. */
+  builtin: boolean;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

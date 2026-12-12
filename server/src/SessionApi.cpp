@@ -758,12 +758,53 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     });
 
     // ---- project
+    auto historyJson = [this](int done) {
+        const auto h = session_.history();
+        json j = {{"undo", h.undo}, {"redo", h.redo}};
+        if (done >= 0) j["done"] = done;
+        return j;
+    };
+    api_.on("project.history", [historyJson](const json&, CallContext&) { return historyJson(-1); });
+    api_.on("project.undo", [this, historyJson](const json& p, CallContext&) {
+        return historyJson(session_.undoSteps(std::max(1, p.value("steps", 1))));
+    });
+    api_.on("project.redo", [this, historyJson](const json& p, CallContext&) {
+        return historyJson(session_.redoSteps(std::max(1, p.value("steps", 1))));
+    });
     api_.on("project.get", [this](const json& p, CallContext&) {
         return projectJson(session_.state(), p.value("document", false));
     });
-    api_.on("project.new", [this](const json&, CallContext&) {
-        session_.newProject();
+    api_.on("project.new", [this](const json& p, CallContext&) {
+        if (p.contains("template") && p["template"].is_string()) {
+            std::string error;
+            const std::string id = p["template"].get<std::string>();
+            const auto all = session_.templates();
+            if (std::none_of(all.begin(), all.end(), [&](const TemplateInfo& t) { return t.id == id; }))
+                throw ApiError(errc::NotFound, "No template '" + id + "'");
+            if (!session_.newFromTemplate(id, error)) throw ApiError(errc::Failed, "Could not start from the template: " + error);
+        } else {
+            session_.newProject();
+        }
         return projectJson(session_.state(), false);
+    });
+    auto templateJson = [](const TemplateInfo& t) {
+        json j = {{"id", t.id}, {"name", t.name}, {"builtin", t.builtin}};
+        if (!t.description.empty()) j["description"] = t.description;
+        return j;
+    };
+    api_.on("project.templates", [this, templateJson](const json&, CallContext&) {
+        json list = json::array();
+        for (const auto& t : session_.templates()) list.push_back(templateJson(t));
+        return json{{"templates", list}};
+    });
+    api_.on("project.saveTemplate", [this, templateJson](const json& p, CallContext& ctx) {
+        requireLocal(ctx, "Saving templates");
+        std::string error, id;
+        if (!session_.saveTemplate(p["name"].get<std::string>(), p.value("replace", false), error, &id))
+            throw ApiError(errc::Failed, "Could not save the template: " + error);
+        for (const auto& t : session_.templates())
+            if (t.id == id && !t.builtin) return templateJson(t);
+        return json{{"id", id}, {"name", id}, {"builtin", false}};
     });
     api_.on("project.save", [this](const json& p, CallContext& ctx) {
         requireLocal(ctx, "Saving projects");

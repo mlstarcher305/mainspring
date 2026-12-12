@@ -340,6 +340,8 @@ MainComponent::MainComponent() {
 
     addButton_.onClick = [this] { showAddMenu(); };
     undoButton_.onClick = [this] { commands_.invokeDirectly(cmdUndo, true); };
+    undoButton_.addMouseListener(this, false);
+    redoButton_.addMouseListener(this, false);
     redoButton_.onClick = [this] { commands_.invokeDirectly(cmdRedo, true); };
     playButton_.onClick = [this] { session_->play(); };
     stopButton_.onClick = [this] { session_->stop(); };
@@ -847,6 +849,76 @@ void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     statusLabel_->setBounds(top);
 }
 
+void MainComponent::showCommandPalette() {
+    if (!palette_) {
+        palette_ = std::make_unique<CommandPalette>();
+        palette_->onDone = [this] { workbench_.closeModal(); };
+    }
+    std::vector<CommandPalette::Entry> entries;
+    // Every command, with the name and state its menu item has right now.
+    juce::Array<juce::CommandID> ids;
+    getAllCommands(ids);
+    for (const auto id : ids) {
+        if (id == cmdCommandPalette) continue;
+        juce::ApplicationCommandInfo info(id);
+        getCommandInfo(id, info);
+        if (info.shortName.isEmpty()) continue;
+        const auto keys = commands_.getKeyMappings()->getKeyPressesAssignedToCommand(id);
+        entries.push_back({info.shortName.upToLastOccurrenceOf("...", false, false), info.categoryName,
+                           keys.isEmpty() ? juce::String() : keys.getFirst().getTextDescriptionWithIcons(),
+                           (info.flags & juce::ApplicationCommandInfo::isDisabled) == 0,
+                           [this, id] { commands_.invokeDirectly(id, true); }});
+    }
+    for (int n : {0, 1, 2, 4})
+        entries.push_back({"Count-In: " + (n == 0 ? juce::String("Off") : n == 1 ? juce::String("1 bar") : juce::String(n) + " bars"),
+                           "Transport", {}, !showShown_, [this, n] { session_->setCountIn(n); }});
+    // Views (extension panels included), layouts and markers have no command of their own.
+    for (const auto& id : workbench_.viewIds()) {
+        const auto* v = workbench_.view(id);
+        if (!v) continue;
+        const juce::String title = v->titleNow ? v->titleNow() : v->title;
+        entries.push_back({(workbench_.isShowing(id) ? "Hide " : "Show ") + title, "View", {}, true, [this, id] { workbench_.toggleView(id); }});
+    }
+    if (api_) {
+        for (const auto& l : api_->layouts().list()) {
+            const auto id = l.value("id", std::string());
+            if (id.empty() || l.contains("error")) continue;
+            entries.push_back({juce::String(l.value("name", id)), "Layout", {}, !showShown_, [this, id] { applyLayout(id); }});
+        }
+    }
+    for (const auto& t : session_->templates())
+        entries.push_back({"New from " + juce::String(t.name), "Template", {}, !showShown_, [this, id = t.id] { newFromTemplate(id); }});
+    if (!session_->templateFolder().empty())
+        entries.push_back({"Save as Template", "File", {}, true, [this] { saveAsTemplate(); }});
+    for (const auto& mk : session_->markers()) {
+        const double at = mk.seconds;
+        entries.push_back({"Go to " + juce::String(mk.name.empty() ? mk.id : mk.name), "Marker", {}, true,
+                           [this, at] { session_->locateSeconds(at); }});
+    }
+    workbench_.showModal("Commands", *palette_, CommandPalette::kWidth, CommandPalette::kHeight);
+    palette_->open(std::move(entries));
+}
+
+juce::PopupMenu MainComponent::historyMenu() {
+    juce::PopupMenu m;
+    const auto h = session_->history();
+    const bool editable = !showShown_;
+    constexpr int kShown = 40;
+    const int redo = static_cast<int>(h.redo.size()), undo = static_cast<int>(h.undo.size());
+    for (int i = std::min(redo, kShown) - 1; i >= 0; --i)
+        m.addItem(juce::String(h.redo[static_cast<size_t>(i)]), editable, false, [this, i] { session_->redoSteps(i + 1); });
+    m.addItem(undo + redo == 0 ? "No changes yet" : "Now", false, undo + redo > 0, [] {});
+    for (int i = undo - 1; i >= std::max(0, undo - kShown); --i)
+        m.addItem(juce::String(h.undo[static_cast<size_t>(i)]), editable, false, [this, undo, i] { session_->undoSteps(undo - i); });
+    return m;
+}
+
+void MainComponent::mouseDown(const juce::MouseEvent& e) {
+    // Right-click Undo or Redo: the history, to go back several steps at once.
+    if (e.mods.isPopupMenu() && (e.eventComponent == &undoButton_ || e.eventComponent == &redoButton_))
+        historyMenu().showMenuAsync(juce::PopupMenu::Options().withTargetComponent(e.eventComponent));
+}
+
 void MainComponent::showQuantizeMenu() {
     juce::PopupMenu m;
     m.addSectionHeader("Launch quantize (first clock)");
@@ -1144,8 +1216,8 @@ void MainComponent::timerCallback() {
         lastCommandStatus_ = status;
         commands_.commandStatusChanged();  // menu ticks and greyed items
     }
-    undoButton_.setTooltip(session_->canUndo() ? "Undo " + juce::String(session_->undoLabel()) + " (Cmd-Z)" : "Nothing to undo");
-    redoButton_.setTooltip(session_->canRedo() ? "Redo " + juce::String(session_->redoLabel()) + " (Shift-Cmd-Z)" : "Nothing to redo");
+    undoButton_.setTooltip(session_->canUndo() ? "Undo " + juce::String(session_->undoLabel()) + " (Cmd-Z). Right-click for the history" : "Nothing to undo");
+    redoButton_.setTooltip(session_->canRedo() ? "Redo " + juce::String(session_->redoLabel()) + " (Shift-Cmd-Z). Right-click for the history" : "Nothing to redo");
     if (auto* w = findParentComponentOfClass<juce::DocumentWindow>()) {
         const auto title = windowTitle();
         if (w->getName() != title) w->setName(title);
@@ -2425,6 +2497,59 @@ void MainComponent::newProject() {
     confirmUnsaved(go);
 }
 
+void MainComponent::newFromTemplate(const std::string& id) {
+    if (showShown_) return;
+    auto go = [safe = juce::Component::SafePointer<MainComponent>(this), id] {
+        if (!safe) return;
+        safe->editors_.clear();
+        std::string error;
+        if (safe->session_->newFromTemplate(id, error))
+            safe->log("New project from the template " + juce::String(id) + ".");
+        else
+            safe->log("Could not start from the template " + juce::String(id) + ": " + juce::String(error));
+    };
+    confirmUnsaved(go);
+}
+
+void MainComponent::saveAsTemplate(bool replace, juce::String preset) {
+    if (replace) {
+        std::string error;
+        if (session_->saveTemplate(preset.toStdString(), true, error))
+            log("Saved the template " + preset + ". It is in File > New from Template.");
+        else
+            log("Couldn't save the template: " + juce::String(error));
+        return;
+    }
+    auto* w = new juce::AlertWindow("Save as template", "A name for this template. It goes in File > New from Template.",
+                                    juce::MessageBoxIconType::NoIcon, this);
+    w->addTextEditor("name", preset);
+    w->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    w->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<MainComponent>(this), w](int r) {
+        const auto name = w->getTextEditorContents("name").trim();
+        if (!safe || r != 1 || name.isEmpty()) return;
+        std::string error, id;
+        if (safe->session_->saveTemplate(name.toStdString(), false, error, &id)) {
+            safe->log("Saved the template " + juce::String(id) + ". It is in File > New from Template.");
+            return;
+        }
+        if (juce::String(error).contains("already")) {
+            auto options = juce::MessageBoxOptions()
+                               .withIconType(juce::MessageBoxIconType::QuestionIcon)
+                               .withTitle("Replace the template?")
+                               .withMessage("There is a template called " + name + " already.")
+                               .withButton("Replace", 1)
+                               .withButton("Cancel", 0)
+                               .withAssociatedComponent(safe.getComponent());
+            juce::AlertWindow::showAsync(options, [safe, name](int result) {
+                if (safe && result == 1) safe->saveAsTemplate(true, name);
+            });
+            return;
+        }
+        safe->log("Couldn't save the template: " + juce::String(error));
+    }), true);
+}
+
 void MainComponent::openProject() {
     confirmUnsaved([safe = juce::Component::SafePointer<MainComponent>(this)] {
         if (safe) safe->chooseProjectToOpen();
@@ -2607,7 +2732,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues, cmdViewLoudness,
                   cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
-                  cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade});
+                  cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade, cmdCommandPalette});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -2747,6 +2872,10 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             break;
         case cmdShortcuts:
             info.setInfo("Keyboard Shortcuts...", "See and change every command's keys", "App", 0);
+            break;
+        case cmdCommandPalette:
+            info.setInfo("Command Palette...", "Search everything the app can do and run it", "View", 0);
+            info.addDefaultKeypress('p', cmd | shift);
             break;
         case cmdGoToStart:
             info.setInfo("Go to Start", "Move the playhead to the start", "Transport", 0);
@@ -2948,6 +3077,7 @@ bool MainComponent::perform(const InvocationInfo& info) {
             break;
         case cmdAudioSettings: showSettings("audio"); break;
         case cmdShortcuts: showSettings("shortcuts"); break;
+        case cmdCommandPalette: showCommandPalette(); break;
         case cmdGoToStart: s.locateSeconds(0.0); break;
         case cmdAddMarker: arrange_.addMarkerAtPlayhead(); break;
         case cmdViewBrowser: workbench_.toggleView("browser"); break;
@@ -3053,9 +3183,28 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
             });
         }
         m.addSubMenu("Open Recent", recent, !recent_.isEmpty());
+        juce::PopupMenu fromTemplate;
+        bool ownHeader = false;
+        for (const auto& t : session_->templates()) {
+            if (!t.builtin && !ownHeader) {
+                fromTemplate.addSeparator();
+                ownHeader = true;
+            }
+            fromTemplate.addItem(juce::String(t.name), !showShown_, false, [this, id = t.id] { newFromTemplate(id); });
+        }
+        if (!session_->templateFolder().empty()) {
+            fromTemplate.addSeparator();
+            fromTemplate.addItem("Show Templates Folder", [this] {
+                juce::File dir(session_->templateFolder());
+                dir.createDirectory();
+                dir.revealToUser();
+            });
+        }
+        m.addSubMenu("New from Template", fromTemplate);
         m.addSeparator();
         m.addCommandItem(c, cmdSave);
         m.addCommandItem(c, cmdSaveAs);
+        m.addItem("Save as Template...", !session_->templateFolder().empty(), false, [this] { saveAsTemplate(); });
         m.addSeparator();
         m.addCommandItem(c, cmdImport);
         m.addCommandItem(c, cmdFindMissing);
@@ -3065,6 +3214,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
     } else if (name == "Edit") {
         m.addCommandItem(c, cmdUndo);
         m.addCommandItem(c, cmdRedo);
+        m.addSubMenu("Undo History", historyMenu());
         m.addSeparator();
         m.addCommandItem(c, cmdSplit);
         m.addCommandItem(c, cmdJoin);
@@ -3120,6 +3270,8 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addSeparator();
         m.addItem("Sync (Link, MIDI clock)...", [this] { sync_->showMenu(syncButton_); });
     } else if (name == "View") {
+        m.addCommandItem(c, cmdCommandPalette);
+        m.addSeparator();
         m.addCommandItem(c, cmdViewMix);
         m.addCommandItem(c, cmdViewDevices);
         m.addCommandItem(c, cmdInstrumentEditor);

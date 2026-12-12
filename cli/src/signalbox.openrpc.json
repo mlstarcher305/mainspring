@@ -5935,6 +5935,186 @@
       "x-permission": "export"
     },
     {
+      "name": "project.history",
+      "summary": "List the undo history.",
+      "description": "Every edit made through the app, the API or a script is a named step. Opening or starting a project empties the history.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/History"
+        }
+      },
+      "x-osc": null,
+      "x-permission": "project",
+      "examples": [
+        {
+          "name": "One clip added",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "undo": [
+                "Add clip"
+              ],
+              "redo": []
+            }
+          },
+          "x-check": [
+            "/redo"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "project.undo",
+      "summary": "Undo the last step, or several.",
+      "description": "Takes back the newest steps of the history. Returns the history afterwards with `done`, the number of steps undone (0 when there was nothing to undo).",
+      "params": [
+        {
+          "name": "steps",
+          "description": "How many steps. More than there are does them all.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/History"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "project.changed",
+        "tracks.changed",
+        "clips.changed"
+      ],
+      "x-permission": "project",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Take back adding a clip",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "undo": [],
+              "redo": [
+                "Add clip"
+              ],
+              "done": 1
+            }
+          },
+          "x-check": [
+            "/redo",
+            "/done"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "project.redo",
+      "summary": "Redo what was undone, one step or several.",
+      "description": "Returns the history afterwards with `done`, the number of steps redone. A new edit after an undo empties the redo list.",
+      "params": [
+        {
+          "name": "steps",
+          "description": "How many steps. More than there are does them all.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/History"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "project.changed",
+        "tracks.changed",
+        "clips.changed"
+      ],
+      "x-permission": "project",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Bring back an undone clip",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            },
+            {
+              "method": "project.undo",
+              "params": {}
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "undo": [
+                "Add clip"
+              ],
+              "redo": [],
+              "done": 1
+            }
+          },
+          "x-check": [
+            "/redo",
+            "/done"
+          ]
+        }
+      ]
+    },
+    {
       "name": "project.get",
       "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
       "params": [
@@ -5975,9 +6155,20 @@
     },
     {
       "name": "project.new",
-      "summary": "Start a new, empty project: one clock, one audio track, one MIDI track.",
-      "description": "Unsaved changes in the current project are lost.",
-      "params": [],
+      "summary": "Start a new project: empty, or from a template.",
+      "description": "With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.",
+      "params": [
+        {
+          "name": "template",
+          "description": "A template's id from project.templates. Leave out for an empty project.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      ],
       "result": {
         "name": "result",
         "schema": {
@@ -6005,13 +6196,171 @@
             "/path",
             "/dirty"
           ]
+        },
+        {
+          "name": "From the song starter",
+          "params": [
+            {
+              "name": "template",
+              "value": "song-starter"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "path": "",
+              "dirty": false,
+              "sampleRate": 48000
+            }
+          },
+          "x-check": [
+            "/path",
+            "/dirty"
+          ]
+        },
+        {
+          "name": "An unknown template is not found",
+          "params": [
+            {
+              "name": "template",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
         }
       ],
       "x-permission": "project",
       "x-show-lock": true,
       "errors": [
         {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Failed"
+        },
+        {
           "$ref": "#/components/errors/ShowLocked"
+        }
+      ]
+    },
+    {
+      "name": "project.templates",
+      "summary": "List the project templates.",
+      "description": "The built-in templates first, then the person's own by name. A person's template with a built-in's id stands in for it.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "templates"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "templates": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Template"
+              }
+            }
+          }
+        }
+      },
+      "x-osc": null,
+      "x-permission": "project",
+      "examples": [
+        {
+          "name": "The built-in templates",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "templates": [
+                {
+                  "id": "recording-session",
+                  "name": "Recording session",
+                  "description": "Four audio tracks, the metronome on and a one-bar count-in.",
+                  "builtin": true
+                },
+                {
+                  "id": "song-starter",
+                  "name": "Song starter",
+                  "description": "Drums, bass, keys and two audio tracks at 120 BPM.",
+                  "builtin": true
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/templates/0/id",
+            "/templates/1/name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "project.saveTemplate",
+      "summary": "Save the open project as a template.",
+      "description": "Writes a copy of the project, audio included, into the templates folder (~/.signalbox/templates). The open project stays the project it was: its folder and its unsaved state do not change. Only from programs on this computer.",
+      "params": [
+        {
+          "name": "name",
+          "description": "The template's name. Letters, digits, spaces, - and _ are kept; anything else becomes _.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        {
+          "name": "replace",
+          "description": "Overwrite a template of the same name.",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Template"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/Failed"
+        },
+        {
+          "$ref": "#/components/errors/LocalOnly"
+        }
+      ],
+      "x-osc": null,
+      "x-local-only": true,
+      "x-permission": "project",
+      "examples": [
+        {
+          "name": "Keep this setup",
+          "params": [
+            {
+              "name": "name",
+              "value": "My band"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "My band",
+              "name": "My band",
+              "builtin": false
+            }
+          },
+          "x-check": [
+            "/id",
+            "/builtin"
+          ]
         }
       ]
     },
@@ -26540,6 +26889,62 @@
           }
         },
         "description": "A warp marker: pins a moment of an audio file to a content quarter of a tempo-following clip."
+      },
+      "History": {
+        "type": "object",
+        "required": [
+          "undo",
+          "redo"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "undo": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The steps that can be undone, oldest first. The last one is what project.undo takes back."
+          },
+          "redo": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What was undone, the next step to redo first."
+          },
+          "done": {
+            "type": "integer",
+            "description": "After project.undo or project.redo: how many steps were done."
+          }
+        },
+        "description": "The undo history: the name of each step (\"Move clip\", \"Quantize\" ...). Up to 200 steps are kept."
+      },
+      "Template": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "builtin"
+        ],
+        "additionalProperties": false,
+        "description": "A project template: a project to start a new one from.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What project.new takes."
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "description": "One line on what it holds. Built-in templates have one."
+          },
+          "builtin": {
+            "type": "boolean",
+            "description": "True for the ones that come with Signalbox; false for the person's own, which are project folders in the templates folder."
+          }
+        }
       }
     },
     "errors": {

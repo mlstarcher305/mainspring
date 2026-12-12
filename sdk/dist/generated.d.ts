@@ -1309,6 +1309,25 @@ export interface WarpMarker {
     /** The moment, in seconds into the audio file. */
     time: number;
 }
+/** The undo history: the name of each step ("Move clip", "Quantize" ...). Up to 200 steps are kept. */
+export interface History {
+    /** The steps that can be undone, oldest first. The last one is what project.undo takes back. */
+    undo: string[];
+    /** What was undone, the next step to redo first. */
+    redo: string[];
+    /** After project.undo or project.redo: how many steps were done. */
+    done?: number;
+}
+/** A project template: a project to start a new one from. */
+export interface Template {
+    /** What project.new takes. */
+    id: string;
+    name: string;
+    /** One line on what it holds. Built-in templates have one. */
+    description?: string;
+    /** True for the ones that come with Signalbox; false for the person's own, which are project folders in the templates folder. */
+    builtin: boolean;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -1871,6 +1890,22 @@ export type ExportStartResult = ExportStatus;
 export type ExportGetResult = ExportStatus;
 /** Result of export.cancel. */
 export type ExportCancelResult = ExportStatus;
+/** Result of project.history. */
+export type ProjectHistoryResult = History;
+/** Parameters of project.undo. */
+export interface ProjectUndoParams {
+    /** How many steps. More than there are does them all. */
+    steps?: number;
+}
+/** Result of project.undo. */
+export type ProjectUndoResult = History;
+/** Parameters of project.redo. */
+export interface ProjectRedoParams {
+    /** How many steps. More than there are does them all. */
+    steps?: number;
+}
+/** Result of project.redo. */
+export type ProjectRedoResult = History;
 /** Parameters of project.get. */
 export interface ProjectGetParams {
     /** True to include the full project document (the same JSON as project.json on disk). Default false. */
@@ -1878,8 +1913,26 @@ export interface ProjectGetParams {
 }
 /** Result of project.get. */
 export type ProjectGetResult = ProjectState;
+/** Parameters of project.new. */
+export interface ProjectNewParams {
+    /** A template's id from project.templates. Leave out for an empty project. */
+    template?: string;
+}
 /** Result of project.new. */
 export type ProjectNewResult = ProjectState;
+/** Result of project.templates. */
+export type ProjectTemplatesResult = {
+    templates: Template[];
+};
+/** Parameters of project.saveTemplate. */
+export interface ProjectSaveTemplateParams {
+    /** The template's name. Letters, digits, spaces, - and _ are kept; anything else becomes _. */
+    name: string;
+    /** Overwrite a template of the same name. */
+    replace?: boolean;
+}
+/** Result of project.saveTemplate. */
+export type ProjectSaveTemplateResult = Template;
 /** Parameters of project.save. */
 export interface ProjectSaveParams {
     /** The project folder; created if needed. Holds project.json and an audio folder. */
@@ -3561,13 +3614,33 @@ export interface Methods {
         params: Record<string, never>;
         result: ExportCancelResult;
     };
+    "project.history": {
+        params: Record<string, never>;
+        result: ProjectHistoryResult;
+    };
+    "project.undo": {
+        params: ProjectUndoParams;
+        result: ProjectUndoResult;
+    };
+    "project.redo": {
+        params: ProjectRedoParams;
+        result: ProjectRedoResult;
+    };
     "project.get": {
         params: ProjectGetParams;
         result: ProjectGetResult;
     };
     "project.new": {
-        params: Record<string, never>;
+        params: ProjectNewParams;
         result: ProjectNewResult;
+    };
+    "project.templates": {
+        params: Record<string, never>;
+        result: ProjectTemplatesResult;
+    };
+    "project.saveTemplate": {
+        params: ProjectSaveTemplateParams;
+        result: ProjectSaveTemplateResult;
     };
     "project.save": {
         params: ProjectSaveParams;
@@ -4825,15 +4898,43 @@ export declare class GeneratedApi {
     };
     readonly project: {
         /**
+         * List the undo history.
+         * Every edit made through the app, the API or a script is a named step. Opening or starting a project empties the history.
+         */
+        history: () => Promise<ProjectHistoryResult>;
+        /**
+         * Undo the last step, or several.
+         * Takes back the newest steps of the history. Returns the history afterwards with `done`, the number of steps undone (0 when there was nothing to undo).
+         * Errors: ShowLocked.
+         */
+        undo: (params?: ProjectUndoParams) => Promise<ProjectUndoResult>;
+        /**
+         * Redo what was undone, one step or several.
+         * Returns the history afterwards with `done`, the number of steps redone. A new edit after an undo empties the redo list.
+         * Errors: ShowLocked.
+         */
+        redo: (params?: ProjectRedoParams) => Promise<ProjectRedoResult>;
+        /**
          * Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
          */
         get: (params?: ProjectGetParams) => Promise<ProjectGetResult>;
         /**
-         * Start a new, empty project: one clock, one audio track, one MIDI track.
-         * Unsaved changes in the current project are lost.
-         * Errors: ShowLocked.
+         * Start a new project: empty, or from a template.
+         * With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.
+         * Errors: NotFound, Failed, ShowLocked.
          */
-        new: () => Promise<ProjectNewResult>;
+        new: (params?: ProjectNewParams) => Promise<ProjectNewResult>;
+        /**
+         * List the project templates.
+         * The built-in templates first, then the person's own by name. A person's template with a built-in's id stands in for it.
+         */
+        templates: () => Promise<ProjectTemplatesResult>;
+        /**
+         * Save the open project as a template.
+         * Writes a copy of the project, audio included, into the templates folder (~/.signalbox/templates). The open project stays the project it was: its folder and its unsaved state do not change. Only from programs on this computer.
+         * Errors: Failed, LocalOnly.
+         */
+        saveTemplate: (params: ProjectSaveTemplateParams) => Promise<ProjectSaveTemplateResult>;
         /**
          * Save the project to a folder on this computer.
          * Only from programs on this computer.

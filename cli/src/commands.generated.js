@@ -2170,6 +2170,69 @@ export const commands = [
   },
   {
     "namespace": "project",
+    "verb": "history",
+    "method": "project.history",
+    "summary": "List the undo history.",
+    "description": "Every edit made through the app, the API or a script is a named step. Opening or starting a project empties the history.",
+    "params": [],
+    "example": {
+      "name": "One clip added",
+      "argv": [
+        "project",
+        "history"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "undo",
+    "method": "project.undo",
+    "summary": "Undo the last step, or several.",
+    "description": "Takes back the newest steps of the history. Returns the history afterwards with `done`, the number of steps undone (0 when there was nothing to undo).",
+    "params": [
+      {
+        "name": "steps",
+        "flag": "steps",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many steps. More than there are does them all."
+      }
+    ],
+    "example": {
+      "name": "Take back adding a clip",
+      "argv": [
+        "project",
+        "undo"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "redo",
+    "method": "project.redo",
+    "summary": "Redo what was undone, one step or several.",
+    "description": "Returns the history afterwards with `done`, the number of steps redone. A new edit after an undo empties the redo list.",
+    "params": [
+      {
+        "name": "steps",
+        "flag": "steps",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many steps. More than there are does them all."
+      }
+    ],
+    "example": {
+      "name": "Bring back an undone clip",
+      "argv": [
+        "project",
+        "redo"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
     "verb": "get",
     "method": "project.get",
     "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
@@ -2195,14 +2258,72 @@ export const commands = [
     "namespace": "project",
     "verb": "new",
     "method": "project.new",
-    "summary": "Start a new, empty project: one clock, one audio track, one MIDI track.",
-    "description": "Unsaved changes in the current project are lost.",
-    "params": [],
+    "summary": "Start a new project: empty, or from a template.",
+    "description": "With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.",
+    "params": [
+      {
+        "name": "template",
+        "flag": "template",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A template's id from project.templates. Leave out for an empty project."
+      }
+    ],
     "example": {
       "name": "New project",
       "argv": [
         "project",
         "new"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "templates",
+    "method": "project.templates",
+    "summary": "List the project templates.",
+    "description": "The built-in templates first, then the person's own by name. A person's template with a built-in's id stands in for it.",
+    "params": [],
+    "example": {
+      "name": "The built-in templates",
+      "argv": [
+        "project",
+        "templates"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "save-template",
+    "method": "project.saveTemplate",
+    "summary": "Save the open project as a template.",
+    "description": "Writes a copy of the project, audio included, into the templates folder (~/.signalbox/templates). The open project stays the project it was: its folder and its unsaved state do not change. Only from programs on this computer.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "name",
+        "flag": "name",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The template's name. Letters, digits, spaces, - and _ are kept; anything else becomes _."
+      },
+      {
+        "name": "replace",
+        "flag": "replace",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Overwrite a template of the same name."
+      }
+    ],
+    "example": {
+      "name": "Keep this setup",
+      "argv": [
+        "project",
+        "save-template",
+        "My band"
       ]
     }
   },

@@ -14,6 +14,7 @@
 #include <random>
 #include <thread>
 
+#include "signalbox/Fuzzy.h"
 #include "signalbox/Instruments.h"
 #include "signalbox/Scene.h"
 #include "signalbox/Session.h"
@@ -1957,4 +1958,123 @@ TEST_CASE("quantize: notes move to the timeline's grid, by strength, with swing,
     CHECK(s.quantizeClip("t1", "nope", q) == -1);
     q.grid = 0.0;
     CHECK(s.quantizeClip("t2", clip, q) == -1);
+}
+
+TEST_CASE("undo history: steps are listed by name and several can be undone or redone at once") {
+    using namespace signalbox;
+    Session s;
+    CHECK(s.history().undo.empty());
+    const std::string a = s.addMidiClip("t2", 0.0, 4.0);
+    const std::string b = s.addMidiClip("t2", 4.0, 4.0);
+    REQUIRE(s.setClipNotes("t2", a, {{0.1, 0.5, 60, 0.8f}}));
+    QuantizeOptions q;
+    REQUIRE(s.quantizeClip("t2", a, q) == 1);
+    auto clips = [&] { return s.state().tracks[1].clips; };
+    CHECK(s.history().undo == std::vector<std::string>{"Add clip", "Add clip", "Edit notes", "Quantize"});
+    CHECK(s.history().redo.empty());
+
+    // Back three steps in one go: only the first clip is left, with no notes.
+    CHECK(s.undoSteps(3) == 3);
+    REQUIRE(clips().size() == 1);
+    CHECK(clips()[0].notes.empty());
+    CHECK(s.history().undo == std::vector<std::string>{"Add clip"});
+    CHECK(s.history().redo == std::vector<std::string>{"Add clip", "Edit notes", "Quantize"});  // the next to redo first
+
+    // Forward two: the second clip and the unquantized note.
+    CHECK(s.redoSteps(2) == 2);
+    REQUIRE(clips().size() == 2);
+    REQUIRE(clips()[0].notes.size() == 1);
+    CHECK(clips()[0].notes[0].start == doctest::Approx(0.1));
+    // One at a time lands on the same states as the jump did.
+    CHECK(s.redo());
+    CHECK(clips()[0].notes[0].start == doctest::Approx(0.0));
+    CHECK(s.undo());
+    CHECK(clips()[0].notes[0].start == doctest::Approx(0.1));
+    CHECK(s.history().redo == std::vector<std::string>{"Quantize"});
+
+    // Asking for more than there is does them all; a new edit empties redo.
+    CHECK(s.undoSteps(99) == 3);
+    CHECK(clips().empty());
+    CHECK(s.redoSteps(99) == 4);
+    CHECK(s.undoSteps(1) == 1);
+    s.addMidiClip("t2", 8.0, 4.0);
+    CHECK(s.history().redo.empty());
+    CHECK(s.undoSteps(0) == 0);
+    (void)b;
+}
+
+TEST_CASE("fuzzy matching: letters in order, word starts and runs score higher") {
+    using signalbox::fuzzyScore;
+    CHECK(fuzzyScore("", "Anything") == 20);
+    CHECK(fuzzyScore("xyz", "Bounce Selection") == -1);
+    CHECK(fuzzyScore("ecnuob", "Bounce") == -1);  // order matters
+    CHECK(fuzzyScore("BNC", "bounce selection in place") >= 0);  // case does not
+    CHECK(fuzzyScore("bnc sel", "Bounce Selection in Place") > 0);
+    // Initials beat letters scattered inside words.
+    CHECK(fuzzyScore("bs", "Bounce Selection") > fuzzyScore("bs", "Tab Stops"));
+    // A run at the start of the name beats the same letters later on.
+    CHECK(fuzzyScore("quan", "Quantize") > fuzzyScore("quan", "Launch Quantize"));
+    CHECK(fuzzyScore("metro", "Metronome") > fuzzyScore("metro", "Meter Options"));
+}
+
+TEST_CASE("templates: built-in and saved templates start a new unsaved project, saving one leaves the project as it was") {
+    using namespace signalbox;
+    const auto dir = tempDir("templates");
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    s.addBuiltinTemplate("starter", R"({"format":"signalbox-project","version":1,
+        "template":{"name":"Starter","description":"One MIDI track."},
+        "clocks":[{"id":"A","bpm":96,"meter":[3,4]}],
+        "tracks":[{"id":"t1","name":"Keys","kind":"midi","clock":"A"}]})");
+    // No folder: the built-in is listed, nothing can be saved.
+    std::string error;
+    REQUIRE(s.templates().size() == 1);
+    CHECK(s.templates()[0].name == "Starter");
+    CHECK(s.templates()[0].description == "One MIDI track.");
+    CHECK(s.templates()[0].builtin);
+    CHECK_FALSE(s.saveTemplate("Mine", false, error));
+
+    REQUIRE_MESSAGE(s.newFromTemplate("starter", error), error);
+    CHECK(s.state().tracks.size() == 1);
+    CHECK(s.state().tracks[0].name == "Keys");
+    CHECK(s.state().projectPath.empty());
+    CHECK_FALSE(s.state().dirty);
+    CHECK_FALSE(s.newFromTemplate("nothing", error));
+
+    // Save the project, change it, then save it as a template: the project
+    // keeps its folder and its unsaved change.
+    s.setTemplateFolder((dir / "templates").string());
+    REQUIRE_MESSAGE(s.save((dir / "Song.signalbox").string(), error), error);
+    const std::string t = s.addTrack(TrackKind::Midi, "Bass");
+    s.addMidiClip(t, 0.0, 4.0, {{0.0, 0.5, 40, 0.8f}});
+    const std::string path = s.state().projectPath;
+    std::string id;
+    REQUIRE_MESSAGE(s.saveTemplate("  My / band ", false, error, &id), error);
+    CHECK(id == "My _ band");
+    CHECK(s.state().projectPath == path);
+    CHECK(s.state().dirty);
+    CHECK(fs::exists(dir / "templates" / "My _ band.signalbox" / "project.json"));
+    CHECK_FALSE(s.saveTemplate("My _ band", false, error));
+    CHECK(error.find("already") != std::string::npos);
+    CHECK(s.saveTemplate("My _ band", true, error));
+    CHECK_FALSE(s.saveTemplate("  ", false, error));
+
+    const auto list = s.templates();
+    REQUIRE(list.size() == 2);
+    CHECK(list[0].id == "starter");
+    CHECK(list[1].id == "My _ band");
+    CHECK_FALSE(list[1].builtin);
+
+    Session o;
+    o.prepare(kRate, kBlock, 0, 2);
+    o.setTemplateFolder((dir / "templates").string());
+    REQUIRE_MESSAGE(o.newFromTemplate("My _ band", error), error);
+    REQUIRE(o.state().tracks.size() == 2);
+    CHECK(o.state().tracks[1].name == "Bass");
+    CHECK(o.state().tracks[1].clips.size() == 1);
+    CHECK(o.state().projectPath.empty());
+    CHECK_FALSE(o.state().dirty);
+    // A path is not a template id.
+    CHECK_FALSE(o.newFromTemplate("../Song", error));
+    fs::remove_all(dir);
 }

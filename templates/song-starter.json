@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-project", "version": 1,
+  "template": {"name": "Song starter", "description": "Drums, bass, keys and two audio tracks at 120 BPM."},
+  "clocks": [{"id": "A", "bpm": 120, "meter": [4, 4]}],
+  "tracks": [
+    {"id": "t1", "name": "Drums", "kind": "trigger", "clock": "A",
+     "slots": [{"slot": 0, "kind": "drums", "name": "Drum Machine", "code": "boom"}]},
+    {"id": "t2", "name": "Bass", "kind": "midi", "clock": "A", "instrument": "synth"},
+    {"id": "t3", "name": "Keys", "kind": "midi", "clock": "A", "instrument": "synth"},
+    {"id": "t4", "name": "Vocal", "kind": "audio", "clock": "A"},
+    {"id": "t5", "name": "Guitar", "kind": "audio", "clock": "A"}
+  ]
+}

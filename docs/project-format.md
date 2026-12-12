@@ -192,3 +192,8 @@ the effects (left out when empty). Each entry is a slot spec (`kind`, `name`,
 `path`, `code`, `plugin`, `sandbox`, `watch`, `state`) plus `bypass` (true
 when turned off) and `params` (values set, by parameter id; parameters left
 out use their defaults). See [MIDI-EFFECTS.md](MIDI-EFFECTS.md).
+
+## Templates
+
+A built-in template is a project document with one extra top-level key, `"template": {"name", "description"}`,
+which is ignored when the document is opened as a project. See [TEMPLATES.md](TEMPLATES.md).

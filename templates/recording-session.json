@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-project", "version": 1,
+  "template": {"name": "Recording session", "description": "Four audio tracks, the metronome on and a one-bar count-in."},
+  "clocks": [{"id": "A", "bpm": 100, "meter": [4, 4]}],
+  "transport": {"countInBars": 1, "metronome": true},
+  "tracks": [
+    {"id": "t1", "name": "Vocal", "kind": "audio", "clock": "A"},
+    {"id": "t2", "name": "Guitar", "kind": "audio", "clock": "A"},
+    {"id": "t3", "name": "Bass", "kind": "audio", "clock": "A"},
+    {"id": "t4", "name": "Room", "kind": "audio", "clock": "A"}
+  ]
+}

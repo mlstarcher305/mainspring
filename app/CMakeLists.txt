@@ -53,6 +53,7 @@ target_sources(SignalboxApp PRIVATE
   Source/CueListView.cpp
   Source/Importer.cpp
   Source/Snap.cpp
+  Source/CommandPalette.cpp
   Source/LibraryStore.cpp
   Source/LibraryItemList.cpp
   Source/LibraryView.cpp
