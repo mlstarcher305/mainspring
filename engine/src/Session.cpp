@@ -265,6 +265,7 @@ void Session::applySync() {
     engine_->setMidiClockIn(sync_.midiClockIn.empty() ? -1 : engineClock(sync_.midiClockIn));
     engine_->setTimecodeOut(sync_.timecodeFps, sync_.timecodeOffset);
     engine_->setTimecodeIn(sync_.timecodeIn);
+    engine_->setLtcIn(sync_.ltcInput);
     engine_->setExternalClock(externalSource_,
                               externalSource_ && !sync_.externalClock.empty() ? engineClock(sync_.externalClock) : -1);
 }
@@ -281,6 +282,14 @@ void Session::setTimecodeIn(bool on) {
     sync_.timecodeIn = on;
     applySync();
     notify(SessionEvent::Kind::Clocks);
+}
+
+bool Session::setLtcInput(int input) {
+    if (input < 0 || input > 64) return false;
+    sync_.ltcInput = input;
+    applySync();
+    notify(SessionEvent::Kind::Clocks);
+    return true;
 }
 
 bool Session::setTimecodeOut(int fps, double offsetSeconds) {
@@ -323,7 +332,7 @@ bool Session::setExternalClock(const std::string& clock) {
 Session::SyncInfo Session::syncInfo() const {
     SyncInfo s = sync_;
     s.midiClockInBpm = engine_->midiClockInBpm();
-    if (const int packed = engine_->timecodeInHeard(); packed >= 0 && sync_.timecodeIn) {
+    if (const int packed = engine_->timecodeInHeard(); packed >= 0 && (sync_.timecodeIn || sync_.ltcInput > 0)) {
         const int rate = (packed >> 24) & 0x03;
         char text[16];
         std::snprintf(text, sizeof text, "%02d:%02d:%02d%c%02d", (packed >> 18) & 0x1F, (packed >> 12) & 0x3F, (packed >> 6) & 0x3F,

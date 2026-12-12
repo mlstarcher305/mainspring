@@ -11,6 +11,7 @@
 #include <numeric>
 #include <vector>
 
+#include "signalbox/Engine.h"
 #include "signalbox/Looper.h"
 #include "signalbox/Ltc.h"
 
@@ -134,5 +135,109 @@ TEST_SUITE("ltc") {
         bool listed = false;
         for (const auto& e : builtinEffects()) listed = listed || std::string(e.name) == "ltc";
         CHECK(listed);
+    }
+    TEST_CASE("the reader finds each frame as the audio arrives, at any level, rate and polarity") {
+        struct Case {
+            int rateParam, rateCode, fps;
+            float gain;
+        };
+        for (const Case c : {Case{1, 1, 25, 1.0f}, Case{0, 0, 24, 0.02f}, Case{2, 3, 30, -1.0f}}) {
+            Rig rig;
+            rig.ltc.setParameter(LtcOut::kRate, static_cast<float>(c.rateParam));
+            rig.sample = static_cast<int64_t>(3600.0 * kRate);  // 01:00:00:00
+            rig.run(1.0);
+            for (float& v : rig.out) v *= c.gain;
+            LtcReader reader;
+            std::array<LtcReader::Frame, 8> found;
+            std::vector<std::pair<int64_t, LtcReader::Frame>> frames;  // with the sample each ended on
+            for (size_t at = 0; at + kBlock <= rig.out.size(); at += kBlock) {
+                const int n = reader.feed(rig.out.data() + at, kBlock, kRate, found);
+                for (int k = 0; k < n; ++k) frames.push_back({static_cast<int64_t>(at) + found[static_cast<size_t>(k)].offset, found[static_cast<size_t>(k)]});
+            }
+            REQUIRE(frames.size() >= static_cast<size_t>(c.fps - 3));
+            CHECK(frames[0].second.rate == -1);  // one frame alone does not tell the speed
+            const double perFrame = kRate / c.fps;
+            for (size_t k = 1; k < frames.size(); ++k) {
+                const auto& [end, f] = frames[k];
+                CHECK(f.rate == c.rateCode);
+                CHECK(f.time.hours == 1);
+                CHECK(f.time.frames == (frames[0].second.time.frames + static_cast<int>(k)) % c.fps);
+                // It ends where the next frame starts on the sender's timeline.
+                const double expected = (f.time.seconds * c.fps + f.time.frames + 1) * perFrame;
+                CHECK(std::abs(static_cast<double>(end) - expected) <= 3.0);
+            }
+        }
+        // Sound that is not timecode gives nothing.
+        LtcReader reader;
+        std::array<LtcReader::Frame, 8> found;
+        std::vector<float> tone(static_cast<size_t>(kRate));
+        for (size_t k = 0; k < tone.size(); ++k) tone[k] = 0.5f * static_cast<float>(std::sin(6.283185307 * 2000.0 * static_cast<double>(k) / kRate));
+        CHECK(reader.feed(tone.data(), static_cast<int>(tone.size()), kRate, found) == 0);
+        uint32_t seed = 7;
+        for (float& v : tone) v = static_cast<float>((seed = seed * 1664525u + 1013904223u) >> 8) / 8388608.0f - 1.0f;
+        CHECK(reader.feed(tone.data(), static_cast<int>(tone.size()), kRate, found) == 0);
+    }
+
+    TEST_CASE("LTC in: the transport plays, jumps and pauses with timecode on an audio input") {
+        Engine e;
+        e.addClock("A", Clock(kRate, 120.0, Meter{4, 4}));
+        e.prepare(kRate, kBlock, 2);
+        e.setTimecodeOut(0, 3600.0);  // the timeline starts at 01:00:00:00; nothing is sent
+        e.setLtcIn(2);                // the second input
+        Rig sender;                   // 25 frames a second
+        sender.ltc.setParameter(LtcOut::kStart, 1);  // its timeline starts at one hour too
+        std::vector<float> silence(kBlock, 0.0f), l(kBlock), r(kBlock);
+        auto step = [&](int blocks) {
+            for (int b = 0; b < blocks; ++b) {
+                sender.out.clear();
+                sender.run(static_cast<double>(kBlock) / kRate);
+                const float* in[2] = {silence.data(), sender.out.data()};
+                float* out[2] = {l.data(), r.data()};
+                e.process(in, 2, out, 2, kBlock, {});
+            }
+        };
+        const auto apart = [&] { return std::abs(static_cast<double>(e.position() - sender.sample)) / kRate; };
+        const int second = static_cast<int>(kRate / kBlock);
+
+        sender.playing = false;
+        step(second / 4);
+        CHECK_FALSE(e.isPlaying());
+        CHECK(e.timecodeInHeard() == -1);
+
+        // The sender plays from 12 s: the engine starts within a few frames and lands on the same sample, give or take the edge.
+        sender.sample = static_cast<int64_t>(12.0 * kRate);
+        sender.playing = true;
+        step(second / 2);
+        CHECK(e.isPlaying());
+        CHECK(apart() < 0.0002);
+        CHECK(((e.timecodeInHeard() >> 24) & 0x03) == 1);   // 25 frames a second
+        CHECK(((e.timecodeInHeard() >> 18) & 0x1F) == 1);   // 01:xx
+        CHECK(((e.timecodeInHeard() >> 6) & 0x3F) == 12);   // xx:xx:12
+        // And stays there without being moved again.
+        const int64_t gap = e.position() - sender.sample;
+        step(2 * second);
+        CHECK(e.position() - sender.sample == gap);
+
+        // The sender jumps: the engine follows.
+        sender.sample = static_cast<int64_t>(90.0 * kRate);
+        step(second / 2);
+        CHECK(e.isPlaying());
+        CHECK(apart() < 0.0002);
+
+        // The timecode stops: the engine pauses within a quarter of a second.
+        sender.playing = false;
+        step(second / 4);
+        CHECK_FALSE(e.isPlaying());
+
+        // Timecode on another input is not heard; MIDI clock would not run the transport either.
+        CHECK(e.followsTimecode());
+        e.setLtcIn(1);
+        sender.playing = true;
+        step(second / 2);
+        CHECK_FALSE(e.isPlaying());
+        e.setLtcIn(0);
+        step(4);
+        CHECK_FALSE(e.followsTimecode());
+        CHECK(e.timecodeInHeard() == -1);
     }
 }

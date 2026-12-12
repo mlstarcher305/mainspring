@@ -377,6 +377,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
                     {"timecodeFps", s.timecodeFps},
                     {"timecodeOffsetSeconds", s.timecodeOffset},
                     {"timecodeIn", s.timecodeIn},
+                    {"ltcInput", s.ltcInput},
                     {"timecodeInHeard", s.timecodeInHeard.empty() ? json(nullptr) : json(s.timecodeInHeard)},
                     {"timecodeInFps", s.timecodeInFps}};
     };
@@ -399,6 +400,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
                 throw ApiError(errc::InvalidValue, "Timecode runs at 24, 25 or 30 frames a second (0 turns it off), from a start time under 24 hours");
         }
         if (p.contains("timecodeIn")) session_.setTimecodeIn(p["timecodeIn"].get<bool>());
+        if (p.contains("ltcInput") && !session_.setLtcInput(p["ltcInput"].get<int>()))
+            throw ApiError(errc::InvalidValue, "ltcInput is a hardware input from 1 to 64, or 0 for off");
         return syncJson();
     });
     // ---- output ports, track types and signal tracks (M9)

@@ -3071,6 +3071,14 @@ export const commands = [
         "positional": false,
         "type": "boolean",
         "description": "Follow incoming MIDI timecode with the transport."
+      },
+      {
+        "name": "ltcInput",
+        "flag": "ltc-input",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "Follow timecode arriving as audio (LTC) on this hardware input, 1 for the first; 0 turns it off."
       }
     ],
     "example": {

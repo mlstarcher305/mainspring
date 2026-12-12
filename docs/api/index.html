@@ -8240,6 +8240,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;timecodeFps&quot;: 0,
   &quot;timecodeOffsetSeconds&quot;: 0,
   &quot;timecodeIn&quot;: false,
+  &quot;ltcInput&quot;: 0,
   &quot;timecodeInHeard&quot;: null,
   &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
@@ -8253,6 +8254,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>timecodeFps</code></td><td><code>0 | 24 | 25 | 30</code></td><td>Send MIDI timecode for the timeline at this many frames a second; 0 turns it off. <span style="color:var(--muted)">(one of 0, 24, 25, 30)</span></td></tr>
 <tr><td><code>timecodeOffsetSeconds</code></td><td><code>number</code></td><td>The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00). <span style="color:var(--muted)">(≥ 0, &lt; 86400)</span></td></tr>
 <tr><td><code>timecodeIn</code></td><td><code>boolean</code></td><td>Follow incoming MIDI timecode with the transport.</td></tr>
+<tr><td><code>ltcInput</code></td><td><code>number</code></td><td>Follow timecode arriving as audio (LTC) on this hardware input, 1 for the first; 0 turns it off. <span style="color:var(--muted)">(≥ 0, ≤ 64)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-SyncState">SyncState</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
@@ -8276,6 +8278,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;timecodeFps&quot;: 0,
   &quot;timecodeOffsetSeconds&quot;: 0,
   &quot;timecodeIn&quot;: false,
+  &quot;ltcInput&quot;: 0,
   &quot;timecodeInHeard&quot;: null,
   &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
@@ -8300,6 +8303,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;timecodeFps&quot;: 25,
   &quot;timecodeOffsetSeconds&quot;: 3600,
   &quot;timecodeIn&quot;: false,
+  &quot;ltcInput&quot;: 0,
   &quot;timecodeInHeard&quot;: null,
   &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
@@ -8323,6 +8327,31 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;timecodeFps&quot;: 0,
   &quot;timecodeOffsetSeconds&quot;: 0,
   &quot;timecodeIn&quot;: true,
+  &quot;ltcInput&quot;: 0,
+  &quot;timecodeInHeard&quot;: null,
+  &quot;timecodeInFps&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Follow timecode as audio (LTC) on the second input</div>
+<pre>await ms.sync.set({ ltcInput: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;sync.set&quot;,
+  &quot;params&quot;: {
+    &quot;ltcInput&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;midiClockOut&quot;: &quot;&quot;,
+  &quot;midiClockIn&quot;: &quot;&quot;,
+  &quot;link&quot;: &quot;&quot;,
+  &quot;linkAvailable&quot;: false,
+  &quot;linkPeers&quot;: 0,
+  &quot;midiClockInBpm&quot;: 0,
+  &quot;timecodeFps&quot;: 0,
+  &quot;timecodeOffsetSeconds&quot;: 0,
+  &quot;timecodeIn&quot;: false,
+  &quot;ltcInput&quot;: 2,
   &quot;timecodeInHeard&quot;: null,
   &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
@@ -12202,7 +12231,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   timecodeOffsetSeconds: number;
   /** The transport follows MIDI timecode arriving on any MIDI input: it plays from where the sender is, jumps when it is more than two frames away, pauses when the timecode stops and goes where a full-frame message says. timecodeOffsetSeconds is the time of day at the start of the timeline for both directions. */
   timecodeIn: boolean;
-  /** The timecode last heard while following, as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
+  /** The hardware audio input on which timecode as audio (LTC) is followed, 1 for the first; 0 when off. The transport follows it the way it follows MIDI timecode: it plays once two frames in a row agree, jumps when more than two frames away and pauses when the timecode stops. Any rate (24, 25, 29.97 drop, 30) is read from the signal. See docs/SYNC.md. */
+  ltcInput: number;
+  /** The timecode last heard while following (MIDI timecode or LTC), as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
   timecodeInHeard: string | null;
   /** The rate of the timecode heard: 24, 25, 29.97 (drop frame) or 30. 0 when none. */
   timecodeInFps: number;

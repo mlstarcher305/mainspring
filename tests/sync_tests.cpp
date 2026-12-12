@@ -306,8 +306,12 @@ TEST_SUITE("sync") {
         CHECK_FALSE(s.setTimecodeOut(29, 0.0));
         CHECK_FALSE(s.setTimecodeOut(25, 90000.0));
         s.setTimecodeIn(true);
+        CHECK(s.setLtcInput(3));
+        CHECK_FALSE(s.setLtcInput(65));
+        CHECK_FALSE(s.setLtcInput(-1));
         s.newProject();
         CHECK(s.syncInfo().timecodeIn);
+        CHECK(s.syncInfo().ltcInput == 3);
         CHECK(s.syncInfo().timecodeInHeard.empty());  // nothing has arrived
         CHECK(s.syncInfo().midiClockOut == clock);
         CHECK(s.syncInfo().timecodeFps == 30);

@@ -7,7 +7,10 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <chrono>
 #include <fstream>
+#include <functional>
+#include <thread>
 #include <vector>
 
 #include "signalbox/ClapModule.h"
@@ -192,12 +195,15 @@ TEST_SUITE("clap") {
             });
             s.prepare(kRate, kBlock, 0, 2);
         };
-        auto run = [](Session& s) {
+        // Loading happens on another thread: keep the session going until `done`.
+        auto runUntil = [](Session& s, const std::function<bool()>& done) {
             std::vector<float> a(kBlock), b(kBlock);
             float* out[2] = {a.data(), b.data()};
-            for (int i = 0; i < 40; ++i) {
+            for (int i = 0; i < 2000; ++i) {
                 s.process(nullptr, 0, out, 2, kBlock);
                 s.idle();
+                if (i >= 4 && done()) return;
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
             }
         };
         auto slotOf = [](Session& s, int index) {
@@ -208,20 +214,20 @@ TEST_SUITE("clap") {
         Session s;
         withClap(s);
         REQUIRE(s.setSlot("t2", 1, {"clap", "", kFile, "", "org.signalbox.test.gain"}));
-        run(s);
+        runUntil(s, [&] { return !slotOf(s, 1).loadedName.empty(); });
         CHECK(slotOf(s, 1).loadedName == "Test Gain");
         CHECK(slotOf(s, 1).error.empty());
         REQUIRE(s.setSlot("t2", 2, {"clap", "", "/nowhere/missing.clap", "", ""}));
-        run(s);
+        runUntil(s, [&] { return !slotOf(s, 2).error.empty(); });
         CHECK_FALSE(slotOf(s, 2).error.empty());
         REQUIRE(s.setSlot("t2", 2, {}));
-        run(s);
+        runUntil(s, [&] { return slotOf(s, 2).error.empty() && !slotOf(s, 2).loading; });
 
         Session again;
         withClap(again);
         std::string error;
         REQUIRE_MESSAGE(again.loadJson(s.toJson(), "", error), error);
-        run(again);
+        runUntil(again, [&] { return !slotOf(again, 1).loadedName.empty(); });
         CHECK(slotOf(again, 1).spec.kind == "clap");
         CHECK(slotOf(again, 1).spec.pluginId == "org.signalbox.test.gain");
         CHECK(slotOf(again, 1).loadedName == "Test Gain");

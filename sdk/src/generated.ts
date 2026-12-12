@@ -490,7 +490,9 @@ export interface SyncState {
   timecodeOffsetSeconds: number;
   /** The transport follows MIDI timecode arriving on any MIDI input: it plays from where the sender is, jumps when it is more than two frames away, pauses when the timecode stops and goes where a full-frame message says. timecodeOffsetSeconds is the time of day at the start of the timeline for both directions. */
   timecodeIn: boolean;
-  /** The timecode last heard while following, as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
+  /** The hardware audio input on which timecode as audio (LTC) is followed, 1 for the first; 0 when off. The transport follows it the way it follows MIDI timecode: it plays once two frames in a row agree, jumps when more than two frames away and pauses when the timecode stops. Any rate (24, 25, 29.97 drop, 30) is read from the signal. See docs/SYNC.md. */
+  ltcInput: number;
+  /** The timecode last heard while following (MIDI timecode or LTC), as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
   timecodeInHeard: string | null;
   /** The rate of the timecode heard: 24, 25, 29.97 (drop frame) or 30. 0 when none. */
   timecodeInFps: number;
@@ -2567,6 +2569,8 @@ export interface SyncSetParams {
   timecodeOffsetSeconds?: number;
   /** Follow incoming MIDI timecode with the transport. */
   timecodeIn?: boolean;
+  /** Follow timecode arriving as audio (LTC) on this hardware input, 1 for the first; 0 turns it off. */
+  ltcInput?: number;
 }
 
 /** Result of sync.set. */

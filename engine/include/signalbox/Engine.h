@@ -19,6 +19,7 @@
 #include "signalbox/Mixer.h"
 #include "signalbox/Processor.h"
 #include "signalbox/Retire.h"
+#include "signalbox/Ltc.h"
 #include "signalbox/Sync.h"
 #include "signalbox/Slot.h"
 #include "signalbox/SpscQueue.h"
@@ -453,6 +454,12 @@ public:
     // The timecode last heard, packed as rate code << 24 | hours << 18 |
     // minutes << 12 | seconds << 6 | frames; -1 when none arrives.
     int timecodeInHeard() const { return timecodeHeard_.load(); }
+    // Follow timecode that arrives as audio (LTC) on a hardware input:
+    // 1 is the first input, 0 turns it off. Same rules as MIDI timecode in.
+    void setLtcIn(int input) { ltcIn_.store(std::max(0, input)); }
+    int ltcIn() const { return ltcIn_.load(); }
+    // Timecode (MIDI or LTC) runs the transport; MIDI clock in then only sets the tempo.
+    bool followsTimecode() const { return timecodeIn_.load(std::memory_order_relaxed) || ltcIn_.load(std::memory_order_relaxed) > 0; }
     void setMidiClockIn(int clock) { midiClockIn_.store(clock); }
     int midiClockIn() const { return midiClockIn_.load(); }
     // Follow an external tempo and phase source (Ableton Link) on this
@@ -543,6 +550,9 @@ private:
     void publishClockViews();
     void followMidiClock(std::span<const MidiEvent> midiIn);
     void followMidiTimecode(std::span<const MidiEvent> midiIn, int numFrames);
+    void followLtc(const float* const* in, int numInputs, int numFrames);
+    // `at`: the sample in the block the action belongs to.
+    void applyTimecodeAction(const MidiTimecodeFollower::Action& a, int at);
     void followExternalClock(int numFrames);
     void pauseInPlace();
     // Cues (audio thread).
@@ -646,6 +656,10 @@ private:
     std::atomic<bool> timecodeIn_{false};
     std::atomic<int> timecodeHeard_{-1};
     bool timecodeInWas_ = false;
+    LtcReader ltcReader_;
+    LtcFollower ltcFollower_;
+    std::atomic<int> ltcIn_{0};
+    int ltcInWas_ = 0;
     int clockInFor_ = -1;
     bool externalPlaying_ = false;
     int64_t deviceSamples_ = 0;  // samples processed since prepare, playing or not

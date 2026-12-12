@@ -653,14 +653,15 @@ describe("events.unsubscribe", () => {
 });
 
 describe("sync.get", () => {
-  test("example: Read the sync settings", () => withServer([], (s) => expectResult(s, "sync.get", {}, {"midiClockOut":"","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0,"timecodeFps":0,"timecodeOffsetSeconds":0,"timecodeIn":false,"timecodeInHeard":null,"timecodeInFps":0}, ["/midiClockOut","/link"])));
+  test("example: Read the sync settings", () => withServer([], (s) => expectResult(s, "sync.get", {}, {"midiClockOut":"","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0,"timecodeFps":0,"timecodeOffsetSeconds":0,"timecodeIn":false,"ltcInput":0,"timecodeInHeard":null,"timecodeInFps":0}, ["/midiClockOut","/link"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "sync.get", { notAParam: 1 }, -32602)));
 });
 
 describe("sync.set", () => {
-  test("example: Send clock A as MIDI clock", () => withServer([], (s) => expectResult(s, "sync.set", {"midiClockOut":"a"}, {"midiClockOut":"a","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0,"timecodeFps":0,"timecodeOffsetSeconds":0,"timecodeIn":false,"timecodeInHeard":null,"timecodeInFps":0}, ["/midiClockOut"])));
-  test("example: Send timecode at 25 frames a second, with the timeline starting at one hour", () => withServer([], (s) => expectResult(s, "sync.set", {"timecodeFps":25,"timecodeOffsetSeconds":3600}, {"midiClockOut":"","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0,"timecodeFps":25,"timecodeOffsetSeconds":3600,"timecodeIn":false,"timecodeInHeard":null,"timecodeInFps":0}, ["/timecodeFps","/timecodeOffsetSeconds"])));
-  test("example: Follow incoming MIDI timecode", () => withServer([], (s) => expectResult(s, "sync.set", {"timecodeIn":true}, {"midiClockOut":"","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0,"timecodeFps":0,"timecodeOffsetSeconds":0,"timecodeIn":true,"timecodeInHeard":null,"timecodeInFps":0}, [])));
+  test("example: Send clock A as MIDI clock", () => withServer([], (s) => expectResult(s, "sync.set", {"midiClockOut":"a"}, {"midiClockOut":"a","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0,"timecodeFps":0,"timecodeOffsetSeconds":0,"timecodeIn":false,"ltcInput":0,"timecodeInHeard":null,"timecodeInFps":0}, ["/midiClockOut"])));
+  test("example: Send timecode at 25 frames a second, with the timeline starting at one hour", () => withServer([], (s) => expectResult(s, "sync.set", {"timecodeFps":25,"timecodeOffsetSeconds":3600}, {"midiClockOut":"","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0,"timecodeFps":25,"timecodeOffsetSeconds":3600,"timecodeIn":false,"ltcInput":0,"timecodeInHeard":null,"timecodeInFps":0}, ["/timecodeFps","/timecodeOffsetSeconds"])));
+  test("example: Follow incoming MIDI timecode", () => withServer([], (s) => expectResult(s, "sync.set", {"timecodeIn":true}, {"midiClockOut":"","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0,"timecodeFps":0,"timecodeOffsetSeconds":0,"timecodeIn":true,"ltcInput":0,"timecodeInHeard":null,"timecodeInFps":0}, [])));
+  test("example: Follow timecode as audio (LTC) on the second input", () => withServer([], (s) => expectResult(s, "sync.set", {"ltcInput":2}, {"midiClockOut":"","midiClockIn":"","link":"","linkAvailable":false,"linkPeers":0,"midiClockInBpm":0,"timecodeFps":0,"timecodeOffsetSeconds":0,"timecodeIn":false,"ltcInput":2,"timecodeInHeard":null,"timecodeInFps":0}, [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "sync.set", { notAParam: 1 }, -32602)));
 });
 
