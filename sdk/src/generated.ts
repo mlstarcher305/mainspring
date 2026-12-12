@@ -1823,6 +1823,31 @@ export interface ClipsSetNotesParams {
 /** Result of clips.setNotes. */
 export type ClipsSetNotesResult = Clip;
 
+/** Parameters of clips.quantize. */
+export interface ClipsQuantizeParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets. */
+  grid?: number;
+  /** How far each note moves toward its line: 1 lands on it, 0.5 goes halfway. */
+  strength?: number;
+  /** Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet. */
+  swing?: number;
+  /** Also move note ends to the grid. A note is never made shorter than one step. */
+  ends?: boolean;
+  /** Indices into the clip's notes to quantize. Leave out for every note. */
+  notes?: number[];
+}
+
+/** Result of clips.quantize. */
+export type ClipsQuantizeResult = {
+  /** How many notes moved or changed length. */
+  changed: number;
+  clip: Clip;
+};
+
 /** Parameters of clips.move. */
 export interface ClipsMoveParams {
   /** The track's id. */
@@ -3776,6 +3801,7 @@ export interface Methods {
   "clips.addMidi": { params: ClipsAddMidiParams; result: ClipsAddMidiResult };
   "clips.addAudio": { params: ClipsAddAudioParams; result: ClipsAddAudioResult };
   "clips.setNotes": { params: ClipsSetNotesParams; result: ClipsSetNotesResult };
+  "clips.quantize": { params: ClipsQuantizeParams; result: ClipsQuantizeResult };
   "clips.move": { params: ClipsMoveParams; result: ClipsMoveResult };
   "clips.setLength": { params: ClipsSetLengthParams; result: ClipsSetLengthResult };
   "clips.remove": { params: ClipsRemoveParams; result: ClipsRemoveResult };
@@ -4027,7 +4053,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.join","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.join","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
@@ -4240,6 +4266,12 @@ export class GeneratedApi {
      * Errors: NotFound, ShowLocked.
      */
     setNotes: (params: ClipsSetNotesParams): Promise<ClipsSetNotesResult> => this.caller.call("clips.setNotes", params ?? {}),
+    /**
+     * Pull a MIDI clip's notes toward the grid.
+     * Moves note starts (and ends, when asked) toward the nearest grid line. Grid lines count from quarter 0 of the track's clock, so a clip that starts off the grid still lands on the timeline's grid. One undo step ("Quantize"); nothing is recorded when no note moves. This edits the notes; a track's swing (tracks.update) only changes how they play.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    quantize: (params: ClipsQuantizeParams): Promise<ClipsQuantizeResult> => this.caller.call("clips.quantize", params ?? {}),
     /**
      * Move a clip.
      * A clip dropped inside an earlier clip on its lane lands at that clip's end. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.

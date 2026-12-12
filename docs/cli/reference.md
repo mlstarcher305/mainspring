@@ -600,6 +600,28 @@ Example, two notes:
 signalbox clips set-notes drums c1 '[{"start":0,"length":1,"pitch":62,"velocity":0.9},{"start":2,"length":1,"pitch":65,"velocity":0.7}]'
 ```
 
+### signalbox clips quantize
+
+Pull a MIDI clip's notes toward the grid.
+
+```
+signalbox clips quantize <track> <clip> [--grid <number>] [--strength <number>] [--swing <number>] [--ends] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--grid` (number): Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets.
+- `--strength` (number): How far each note moves toward its line: 1 lands on it, 0.5 goes halfway.
+- `--swing` (number): Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet.
+- `--ends` (boolean): Also move note ends to the grid. A note is never made shorter than one step.
+- `--notes` (json): Indices into the clip's notes to quantize. Leave out for every note.
+
+Example, sixteenths:
+
+```sh
+signalbox clips quantize drums c1 --grid 0.25
+```
+
 ### signalbox clips move
 
 Move a clip.

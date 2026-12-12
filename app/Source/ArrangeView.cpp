@@ -3094,6 +3094,41 @@ bool ArrangeView::editSelectedClip(ClipEdit edit) {
     return false;
 }
 
+bool ArrangeView::canQuantize() const {
+    if (locked_) return false;
+    for (const auto& ref : selectedClipRefs())
+        for (const auto& t : state_.tracks)
+            if (t.id == ref.track)
+                for (const auto& c : t.clips)
+                    if (c.id == ref.clip && c.type == Clip::Type::Midi) return true;
+    return false;
+}
+
+bool ArrangeView::quantizeSelection(double strength) {
+    if (!canQuantize()) return false;
+    Session& s = host_.session();
+    int changed = 0;
+    s.beginEdit("Quantize");
+    for (const auto& ref : selectedClipRefs())
+        for (const auto& t : state_.tracks) {
+            if (t.id != ref.track) continue;
+            for (const auto& c : t.clips) {
+                if (c.id != ref.clip || c.type != Clip::Type::Midi) continue;
+                QuantizeOptions o;
+                o.strength = strength;
+                o.grid = 0.25;
+                const ClockInfo* clock = findClock(state_, t.clock);
+                if (snap::grid() != snap::Grid::Adaptive && clock && clock->map) {
+                    const Meter m = clock->map->meterAt(c.start);
+                    o.grid = snap::step(snap::grid(), m.quartersPerBar(), m.quartersPerMeterBeat(), 0.0);
+                }
+                changed += std::max(0, s.quantizeClip(ref.track, ref.clip, o));
+            }
+        }
+    s.endEdit();
+    return changed > 0;
+}
+
 bool ArrangeView::canBounce() const {
     if (locked_) return false;
     if (hasTimeSelection()) return true;

@@ -80,6 +80,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.addMidi">clips.addMidi</a>
 <a href="#clips.addAudio">clips.addAudio</a>
 <a href="#clips.setNotes">clips.setNotes</a>
+<a href="#clips.quantize">clips.quantize</a>
 <a href="#clips.move">clips.move</a>
 <a href="#clips.setLength">clips.setLength</a>
 <a href="#clips.remove">clips.remove</a>
@@ -2128,6 +2129,57 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;velocity&quot;: 0.7
     }
   ]
+}</pre></div></div>
+</section>
+<section class="m" id="clips.quantize"><h3>clips.quantize</h3><p class="sum">Pull a MIDI clip's notes toward the grid.</p>
+<p class="desc">Moves note starts (and ends, when asked) toward the nearest grid line. Grid lines count from quarter 0 of the track's clock, so a clip that starts off the grid still lands on the timeline's grid. One undo step (&quot;Quantize&quot;); nothing is recorded when no note moves. This edits the notes; a track's swing (tracks.update) only changes how they play.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>grid</code></td><td><code>number</code></td><td>Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets. <span style="color:var(--muted)">(&gt; 0, ≤ 64)</span></td></tr>
+<tr><td><code>strength</code></td><td><code>number</code></td><td>How far each note moves toward its line: 1 lands on it, 0.5 goes halfway. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+<tr><td><code>swing</code></td><td><code>number</code></td><td>Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet. <span style="color:var(--muted)">(≥ 0, ≤ 0.75)</span></td></tr>
+<tr><td><code>ends</code></td><td><code>boolean</code></td><td>Also move note ends to the grid. A note is never made shorter than one step.</td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to quantize. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes moved or changed length. */ changed: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Sixteenths <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.quantize({ track: &quot;drums&quot;, clip: &quot;c1&quot;, grid: 0.25 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.quantize&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;grid&quot;: 0.25
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 2,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 36,
+        &quot;velocity&quot;: 0.9
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 38,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
 }</pre></div></div>
 </section>
 <section class="m" id="clips.move"><h3>clips.move</h3><p class="sum">Move a clip.</p>

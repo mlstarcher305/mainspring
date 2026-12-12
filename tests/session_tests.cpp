@@ -1722,3 +1722,70 @@ TEST_SUITE("session") {
         CHECK_FALSE(s.removeMarker("nope"));
     }
 }
+
+TEST_CASE("quantize: notes move to the timeline's grid, by strength, with swing, in one undo step") {
+    using namespace signalbox;
+    // The plain function.
+    std::vector<ClipNote> notes = {{0.06, 0.5, 60, 0.8f}, {0.27, 0.2, 62, 0.8f}, {0.99, 0.48, 64, 0.8f}, {1.5, 0.5, 65, 0.8f}};
+    QuantizeOptions o;
+    o.grid = 0.25;
+    auto a = notes;
+    CHECK(quantizeNotes(a, o) == 3);  // the last one was on the grid already
+    CHECK(a[0].start == doctest::Approx(0.0));
+    CHECK(a[1].start == doctest::Approx(0.25));
+    CHECK(a[2].start == doctest::Approx(1.0));
+    CHECK(a[0].length == doctest::Approx(0.5));  // lengths stay unless ends is set
+
+    auto half = notes;
+    o.strength = 0.5;
+    quantizeNotes(half, o);
+    CHECK(half[0].start == doctest::Approx(0.03));
+    CHECK(half[2].start == doctest::Approx(0.995));
+
+    auto ends = notes;
+    o.strength = 1.0;
+    o.ends = true;
+    quantizeNotes(ends, o);
+    CHECK(ends[1].length == doctest::Approx(0.25));  // 0.47 -> 0.5, from 0.25
+    CHECK(ends[2].length == doctest::Approx(0.5));
+
+    auto only = notes;
+    o.ends = false;
+    CHECK(quantizeNotes(only, o, {2, 2, 99}) == 1);
+    CHECK(only[0].start == doctest::Approx(0.06));
+    CHECK(only[2].start == doctest::Approx(1.0));
+
+    // Swing: every second eighth sits a third of a step late (the triplet).
+    QuantizeOptions sw;
+    sw.grid = 0.5;
+    sw.swing = 1.0 / 3.0;
+    CHECK(quantizeTarget(0.55, sw) == doctest::Approx(0.5 + 0.5 / 3.0));
+    CHECK(quantizeTarget(0.95, sw) == doctest::Approx(1.0));
+    CHECK(quantizeTarget(0.1, sw) == doctest::Approx(0.0));
+
+    // In a session: a clip that starts off the grid lands on the timeline's grid.
+    Session s;
+    const std::string clip = s.addMidiClip("t2", 0.1, 4.0, {{0.0, 0.5, 60, 0.8f}, {1.0, 0.5, 62, 0.8f}});
+    REQUIRE(!clip.empty());
+    QuantizeOptions q;
+    q.grid = 0.5;
+    CHECK(s.quantizeClip("t2", clip, q) == 1);
+    CHECK(s.undoLabel() == "Quantize");
+    auto notesOf = [&] {
+        for (const auto& t : s.state().tracks)
+            if (t.id == "t2")
+                for (const auto& c : t.clips)
+                    if (c.id == clip) return c.notes;
+        return std::vector<ClipNote>{};
+    };
+    // Timeline 0.1 -> 0 is before the clip, so the first note goes to the next line it can reach.
+    CHECK(notesOf()[1].start == doctest::Approx(0.9));   // timeline 1.0
+    CHECK(notesOf()[0].start == doctest::Approx(0.0));   // would be -0.1: held at the clip start
+    CHECK(s.quantizeClip("t2", clip, q) == 0);  // already there: no second undo step
+    s.undo();
+    CHECK(s.undoLabel() != "Quantize");
+    CHECK(notesOf()[1].start == doctest::Approx(1.0));
+    CHECK(s.quantizeClip("t1", "nope", q) == -1);
+    q.grid = 0.0;
+    CHECK(s.quantizeClip("t2", clip, q) == -1);
+}

@@ -3509,6 +3509,194 @@
       "x-show-lock": true
     },
     {
+      "name": "clips.quantize",
+      "summary": "Pull a MIDI clip's notes toward the grid.",
+      "description": "Moves note starts (and ends, when asked) toward the nearest grid line. Grid lines count from quarter 0 of the track's clock, so a clip that starts off the grid still lands on the timeline's grid. One undo step (\"Quantize\"); nothing is recorded when no note moves. This edits the notes; a track's swing (tracks.update) only changes how they play.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "grid",
+          "description": "Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 64,
+            "default": 0.25
+          }
+        },
+        {
+          "name": "strength",
+          "description": "How far each note moves toward its line: 1 lands on it, 0.5 goes halfway.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 1
+          }
+        },
+        {
+          "name": "swing",
+          "description": "Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.75,
+            "default": 0
+          }
+        },
+        {
+          "name": "ends",
+          "description": "Also move note ends to the grid. A note is never made shorter than one step.",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to quantize. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "changed",
+            "clip"
+          ],
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "description": "How many notes moved or changed length."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Sixteenths",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "grid",
+              "value": 0.25
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 2,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 36,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 38,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0.06,
+                    "length": 0.5,
+                    "pitch": 36,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 1.04,
+                    "length": 0.5,
+                    "pitch": 38,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true
+    },
+    {
       "name": "clips.move",
       "summary": "Move a clip.",
       "description": "A clip dropped inside an earlier clip on its lane lands at that clip's end. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.",

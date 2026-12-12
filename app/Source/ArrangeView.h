@@ -134,6 +134,10 @@ public:
     // track, or on the same track; the source is muted.
     bool canBounce() const;
     bool bounceSelection(bool sameTrack);
+    // Quantize the selected MIDI clips to the snap grid (sixteenths when the
+    // grid is Adaptive). One undo step.
+    bool canQuantize() const;
+    bool quantizeSelection(double strength = 1.0);
     // The split tool: clicking a clip cuts it there (snapped; Alt for free),
     // and every other selected clip at the same moment.
     void setSplitTool(bool on);

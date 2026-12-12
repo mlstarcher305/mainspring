@@ -19,6 +19,7 @@
 #include <thread>
 #include <vector>
 
+#include "signalbox/Quantize.h"
 #include "signalbox/Clip.h"
 #include "signalbox/DrumRack.h"
 #include "signalbox/TimeMap.h"
@@ -485,6 +486,13 @@ public:
                             const std::vector<ClipNote>& notes = {});
     std::string addAudioClip(const std::string& trackId, const std::string& file, double start, std::string& error);
     bool setClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<ClipNote>& notes);
+    // Pulls a MIDI clip's notes toward the grid (undoable, "Quantize"): all
+    // of them, or the note indices in `which`. Grid lines count from quarter
+    // 0 of the track's clock, wherever the clip starts (options.origin is
+    // filled in here). Returns how many notes changed, or -1 when there is no
+    // such MIDI clip or the grid is not above 0.
+    int quantizeClip(const std::string& trackId, const std::string& clipId, QuantizeOptions options,
+                     const std::vector<int>& which = {});
     // Moves a clip; the automation under it goes along when
     // automationFollowsClips() is on (and `withAutomation` is true: a drag
     // passes false while it moves and shifts the automation once at the end).

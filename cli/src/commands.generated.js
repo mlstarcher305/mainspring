@@ -1330,6 +1330,82 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "quantize",
+    "method": "clips.quantize",
+    "summary": "Pull a MIDI clip's notes toward the grid.",
+    "description": "Moves note starts (and ends, when asked) toward the nearest grid line. Grid lines count from quarter 0 of the track's clock, so a clip that starts off the grid still lands on the timeline's grid. One undo step (\"Quantize\"); nothing is recorded when no note moves. This edits the notes; a track's swing (tracks.update) only changes how they play.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "grid",
+        "flag": "grid",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets."
+      },
+      {
+        "name": "strength",
+        "flag": "strength",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "How far each note moves toward its line: 1 lands on it, 0.5 goes halfway."
+      },
+      {
+        "name": "swing",
+        "flag": "swing",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet."
+      },
+      {
+        "name": "ends",
+        "flag": "ends",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Also move note ends to the grid. A note is never made shorter than one step."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to quantize. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Sixteenths",
+      "argv": [
+        "clips",
+        "quantize",
+        "drums",
+        "c1",
+        "--grid",
+        "0.25"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "move",
     "method": "clips.move",
     "summary": "Move a clip.",

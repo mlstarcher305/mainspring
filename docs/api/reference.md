@@ -2230,6 +2230,74 @@ await ms.clips.setNotes({ track: "drums", clip: "c1", notes: [{start: 0, length:
 }
 ```
 
+### clips.quantize
+
+Pull a MIDI clip's notes toward the grid. Moves note starts (and ends, when asked) toward the nearest grid line. Grid lines count from quarter 0 of the track's clock, so a clip that starts off the grid still lands on the timeline's grid. One undo step ("Quantize"); nothing is recorded when no note moves. This edits the notes; a track's swing (tracks.update) only changes how they play.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `grid` | `number` | no | Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets. (> 0, ≤ 64) |
+| `strength` | `number` | no | How far each note moves toward its line: 1 lands on it, 0.5 goes halfway. (≥ 0, ≤ 1) |
+| `swing` | `number` | no | Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet. (≥ 0, ≤ 0.75) |
+| `ends` | `boolean` | no | Also move note ends to the grid. A note is never made shorter than one step. |
+| `notes` | `number[]` | no | Indices into the clip's notes to quantize. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes moved or changed length. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Sixteenths (after clips.addMidi):
+
+```ts
+await ms.clips.quantize({ track: "drums", clip: "c1", grid: 0.25 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.quantize",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "grid": 0.25
+  }
+}
+```
+
+```json
+{
+  "changed": 2,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 36,
+        "velocity": 0.9
+      },
+      {
+        "start": 1,
+        "length": 0.5,
+        "pitch": 38,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
 ### clips.move
 
 Move a clip. A clip dropped inside an earlier clip on its lane lands at that clip's end. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.

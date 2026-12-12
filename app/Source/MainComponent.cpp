@@ -2607,7 +2607,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues, cmdViewLoudness,
                   cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
-                  cmdMetronome, cmdPunch});
+                  cmdMetronome, cmdPunch, cmdQuantize});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -2843,6 +2843,13 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setTicked(arrange_.splitTool());
             info.setActive(editable);
             break;
+        case cmdQuantize: {
+            const bool roll = editor_ == pianoRoll_.get() && editor_ != nullptr && workbench_.isShowing("editor");
+            info.setInfo("Quantize", "Pull notes onto the grid: the selected notes in the piano roll, or the selected MIDI clips (snap grid; sixteenths when it is Adaptive)", "Edit", 0);
+            info.addDefaultKeypress('u', cmd);
+            info.setActive(editable && (roll || arrange_.canQuantize()));
+            break;
+        }
         case cmdBounceNew:
             info.setInfo("Bounce Selection to New Track", "Render the time selection or the selected clips to audio on a new track and mute the source", "Edit", 0);
             info.addDefaultKeypress('b', cmd | shift);
@@ -2972,6 +2979,16 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdDuplicate: arrange_.editSelectedClip(ArrangeView::ClipEdit::Duplicate); break;
         case cmdJoin: arrange_.editSelectedClip(ArrangeView::ClipEdit::Join); break;
         case cmdSplitTool: arrange_.setSplitTool(!arrange_.splitTool()); break;
+        case cmdQuantize: {
+            const bool roll = editor_ == pianoRoll_.get() && editor_ != nullptr && workbench_.isShowing("editor");
+            // The piano roll takes it when it holds the selection or the keyboard;
+            // otherwise the clips selected in the arrangement.
+            if (roll && (pianoRoll_->hasSelectedNotes() || pianoRoll_->hasKeyboardFocus(true) || !arrange_.canQuantize()))
+                pianoRoll_->quantize();
+            else
+                arrange_.quantizeSelection();
+            break;
+        }
         case cmdBounceNew: arrange_.bounceSelection(false); break;
         case cmdBounceSame: arrange_.bounceSelection(true); break;
         case cmdCopy: arrange_.copySelectedClip(); break;
@@ -3051,6 +3068,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdPaste);
         m.addCommandItem(c, cmdDuplicate);
         m.addCommandItem(c, cmdDelete);
+        m.addCommandItem(c, cmdQuantize);
         m.addSeparator();
         m.addCommandItem(c, cmdBounceNew);
         m.addCommandItem(c, cmdBounceSame);

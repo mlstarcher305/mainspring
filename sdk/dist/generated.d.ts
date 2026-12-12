@@ -1643,6 +1643,29 @@ export interface ClipsSetNotesParams {
 }
 /** Result of clips.setNotes. */
 export type ClipsSetNotesResult = Clip;
+/** Parameters of clips.quantize. */
+export interface ClipsQuantizeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Quarters between grid lines: 1 is quarter notes, 0.5 eighths, 0.25 sixteenths, 0.3333 eighth triplets. */
+    grid?: number;
+    /** How far each note moves toward its line: 1 lands on it, 0.5 goes halfway. */
+    strength?: number;
+    /** Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet. */
+    swing?: number;
+    /** Also move note ends to the grid. A note is never made shorter than one step. */
+    ends?: boolean;
+    /** Indices into the clip's notes to quantize. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.quantize. */
+export type ClipsQuantizeResult = {
+    /** How many notes moved or changed length. */
+    changed: number;
+    clip: Clip;
+};
 /** Parameters of clips.move. */
 export interface ClipsMoveParams {
     /** The track's id. */
@@ -3406,6 +3429,10 @@ export interface Methods {
         params: ClipsSetNotesParams;
         result: ClipsSetNotesResult;
     };
+    "clips.quantize": {
+        params: ClipsQuantizeParams;
+        result: ClipsQuantizeResult;
+    };
     "clips.move": {
         params: ClipsMoveParams;
         result: ClipsMoveResult;
@@ -4351,6 +4378,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         setNotes: (params: ClipsSetNotesParams) => Promise<ClipsSetNotesResult>;
+        /**
+         * Pull a MIDI clip's notes toward the grid.
+         * Moves note starts (and ends, when asked) toward the nearest grid line. Grid lines count from quarter 0 of the track's clock, so a clip that starts off the grid still lands on the timeline's grid. One undo step ("Quantize"); nothing is recorded when no note moves. This edits the notes; a track's swing (tracks.update) only changes how they play.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        quantize: (params: ClipsQuantizeParams) => Promise<ClipsQuantizeResult>;
         /**
          * Move a clip.
          * A clip dropped inside an earlier clip on its lane lands at that clip's end. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.

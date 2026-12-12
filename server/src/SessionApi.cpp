@@ -708,6 +708,24 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             return session_.setClipNotes(t, c, notesFrom(p["notes"]));
         });
     });
+    api_.on("clips.quantize", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);  // throws NotFound
+        QuantizeOptions o;
+        o.grid = p.value("grid", 0.25);
+        o.strength = p.value("strength", 1.0);
+        o.swing = p.value("swing", 0.0);
+        o.ends = p.value("ends", false);
+        if (!(o.grid > 0.0) || !(o.strength >= 0.0 && o.strength <= 1.0) || !(o.swing >= 0.0 && o.swing <= Groove::kMaxSwing))
+            throw ApiError(errc::InvalidValue, "grid is above 0 (quarters), strength 0 to 1, swing 0 to 0.75");
+        std::vector<int> which;
+        if (p.contains("notes"))
+            for (const auto& i : p["notes"]) which.push_back(i.get<int>());
+        if (p.contains("notes") && which.empty()) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const int changed = session_.quantizeClip(t, c, o, which);
+        if (changed < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
     api_.on("clips.setControls", [this, clipEdit](const json& p, CallContext&) {
         return clipEdit(p, [&](const std::string& t, const std::string& c) {
             std::vector<ClipControl> controls;

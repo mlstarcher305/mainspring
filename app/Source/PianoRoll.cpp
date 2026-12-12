@@ -1,6 +1,7 @@
 // Signalbox - a time-based platform for sending and receiving signals.
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "signalbox/Quantize.h"
 #include "PianoRoll.h"
 #include "Snap.h"
 #include "Theme.h"
@@ -1267,6 +1268,17 @@ int PianoRoll::ghostAt(juce::Point<float> p) const {
     return -1;
 }
 
+void PianoRoll::quantize(double strength, bool ends) {
+    if (!hasClip_) return;
+    QuantizeOptions o;
+    o.grid = gridStep();
+    o.strength = strength;
+    o.ends = ends;
+    o.origin = clip_.offset - clip_.start;  // lines of the timeline, wherever the clip starts
+    auto notes = clip_.notes;
+    if (quantizeNotes(notes, o, std::vector<int>(selected_.begin(), selected_.end())) > 0) commit(notes);
+}
+
 void PianoRoll::showTools() {
     if (!hasClip_) return;
     const bool hasScale = scale_.getSelectedId() > 1;
@@ -1300,13 +1312,8 @@ void PianoRoll::showTools() {
             return;
         }
         if (r == 1 || r == 2 || r == 3) {
-            const double strength = r == 2 ? 0.5 : 1.0;
-            for (size_t i : which) {
-                auto& n = notes[i];
-                const double end = n.start + n.length;
-                n.start = std::max(0.0, n.start + (q(n.start) - n.start) * strength);
-                if (r == 3) n.length = std::max(step, q(end) - n.start);
-            }
+            self.quantize(r == 2 ? 0.5 : 1.0, r == 3);
+            return;
         } else if (r == 4) {
             juce::Random rnd;
             for (size_t i : which) {

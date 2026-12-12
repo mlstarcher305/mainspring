@@ -1364,6 +1364,24 @@ bool Session::setClipNotes(const std::string& trackId, const std::string& clipId
     return true;
 }
 
+int Session::quantizeClip(const std::string& trackId, const std::string& clipId, QuantizeOptions options,
+                          const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi || !(options.grid > 0.0) || !std::isfinite(options.grid)) return -1;
+    // A note at content quarter n sounds at clip.start + n - clip.offset.
+    options.origin = c->offset - c->start;
+    auto notes = c->notes;
+    const int changed = quantizeNotes(notes, options, which);
+    if (changed == 0) return 0;  // nothing moved: no undo step
+    EditScope editScope(*this, "Quantize");
+    c->notes = std::move(notes);
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return changed;
+}
+
 bool Session::setClipControls(const std::string& trackId, const std::string& clipId,
                               std::vector<ClipControl> controls) {
     TrackModel* m = findModel(trackId);

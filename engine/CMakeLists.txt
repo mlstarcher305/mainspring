@@ -25,6 +25,7 @@ add_library(signalbox_engine STATIC
   src/DrumRack.cpp
   src/SessionDrums.cpp
   src/Scene.cpp
+  src/Quantize.cpp
   src/Session.cpp
   src/Rack.cpp
   src/Slot.cpp
