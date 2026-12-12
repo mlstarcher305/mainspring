@@ -11,6 +11,7 @@
 //   [c4,e4,g4] ~ c4'min7    a stacked chord, a rest, a named chord
 //   bd(3,8) hh?             a Euclidean rhythm; a hat that plays half the time
 //   bd^ hh^0.4 hh           an accented kick, a soft hat, a hat at the usual velocity
+//   hh [bd|sn]              a hat, then a kick or a snare, by chance
 //
 // The text is turned into notes when it is set (an edit, like drawing
 // them), never while audio runs. See docs/PATTERNS.md for the whole notation.

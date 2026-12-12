@@ -39,6 +39,7 @@ splitting and copying the clip keep the pattern. A linked copy follows the text.
 | `[a b]` | A group: its steps fit into one step. Groups nest. |
 | `a , b` | Together: `[c4,e4,g4]` is a chord; `bd bd, hh hh hh` runs two layers over the same cycle. |
 | `<a b c>` | Turns: one of them each cycle. |
+| `a \| b` | By chance: one of them each cycle. `hh [bd\|sn]` puts a kick or a snare after the hat; `bd bd \| sn sn sn` picks between two whole runs. The choice is fixed when the text is read: the clip holds eight cycles of it, then comes round. |
 | `a*3` | Three times in its step. |
 | `a/2` | Half as fast: its step spreads over two cycles. |
 | `a(3,8)` | A Euclidean rhythm: 3 hits spread over 8 steps. `a(3,8,2)` starts it two steps in. |
@@ -82,7 +83,7 @@ length you want, then call `clips.setPattern`.
 
 ## Not done yet
 
-- Random choice (`a|b`), polymeter (`{a b c}%4`) and the functions of full TidalCycles (`every`, `rev`,
-  `jux`). Only the mini-notation is here.
+- Polymeter (`{a b c}%4`) and the functions of full TidalCycles (`every`, `rev`, `jux`). Only the
+  mini-notation is here.
 - Note names that follow the clock's key or chords (scale degrees).
 - Patterns for controller lanes and for signal tracks.
