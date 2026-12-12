@@ -83,8 +83,23 @@ plays along.
 
 Pressing Stop here while timecode keeps running does not hold: Signalbox starts again with the next
 timecode. Turn following off to work on your own. Over the API this is `sync.set` with
-`timecodeIn: true`; `sync.get` reports `timecodeInHeard` and `timecodeInFps`. There is no LTC (timecode
-as audio) yet.
+`timecodeIn: true`; `sync.get` reports `timecodeInHeard` and `timecodeInFps`.
+
+## Timecode as audio (LTC)
+
+Some lighting desks, video players and recorders take timecode as an audio signal on a cable instead of
+MIDI. **Timecode (LTC)** is a built-in effect that makes that signal:
+
+1. Add an audio track, and in its effects choose **Built in > Timecode (LTC)**.
+2. Route the track (or a group holding only it) to the output the timecode cable is on, away from the
+   speakers: it is a loud buzz.
+3. Set **Frames** (24, 25 or 30), **Starts at** (00h, 01h or 10h: the time of day at the start of the
+   timeline) and **Level** (-12 dB to start with; readers like a strong signal).
+
+While the transport plays it sends the timeline's time, each frame starting on the exact sample the
+timeline reaches it, and it follows jumps and loops. Stopped, it is silent, which readers take as
+"stopped". Over the API it is a slot like any other: `slots.set` with `kind: "builtin"`,
+`name: "ltc"`. There is no drop-frame rate, and Signalbox does not read LTC yet (use MIDI timecode in).
 
 ## MIDI out per track
 

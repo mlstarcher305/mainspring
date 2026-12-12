@@ -1271,7 +1271,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module."
+        "description": "Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module."
       },
       {
         "name": "code",

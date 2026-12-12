@@ -1763,7 +1763,7 @@ export interface SlotsSetParams {
     slot: number;
     /** What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. */
     kind: SlotKind;
-    /** Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module. */
+    /** Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module. */
     name?: string;
     /** Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. */
     code?: string;

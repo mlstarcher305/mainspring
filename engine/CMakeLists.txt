@@ -20,6 +20,7 @@ add_library(signalbox_engine STATIC
   src/Engine.cpp
   src/Instruments.cpp
   src/Looper.cpp
+  src/Ltc.cpp
   src/MidiEffects.cpp
   src/Modulator.cpp
   src/Sampler.cpp

@@ -1204,7 +1204,7 @@ export const tools = [
         "name": {
           "type": "string",
           "maxLength": 200,
-          "description": "Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module."
+          "description": "Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module."
         },
         "code": {
           "type": "string",
