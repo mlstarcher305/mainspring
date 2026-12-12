@@ -799,6 +799,60 @@ TEST_SUITE("modules") {
         checkSpeed("tremolo", ref);
     }
 
+    TEST_CASE("amp: gain goes from clean to a roar without getting louder, the tone knobs and the cabinet shape it, the sides stay apart") {
+        auto through = [](std::map<std::string, float> p, const AudioData& in) {
+            return render(*load("effects/amp.dsp", std::move(p)).processor, in.numFrames() / kRate, &in).audio;
+        };
+        const auto note = sine(220.0, 1.0, 0.25);
+        // With the gain down a tone comes through nearly as it went in; up, it grows overtones, the octave among them.
+        const auto clean = through({{"gain", 0.f}, {"cabinet", 2.f}}, note);
+        const auto roar = through({{"gain", 1.f}, {"cabinet", 2.f}}, note);
+        CHECK(allFinite(roar));
+        CHECK(partialAt(clean, 660.0) < partialAt(clean, 220.0) * 0.05);
+        CHECK(partialAt(roar, 660.0) > partialAt(roar, 220.0) * 0.15);
+        CHECK(partialAt(roar, 440.0) > partialAt(roar, 220.0) * 0.02);
+        // More gain is more grit, not much more volume, and never far past full scale.
+        MESSAGE("level: clean " << rms(clean, 0.5, 1.0) << ", roar " << rms(roar, 0.5, 1.0) << ", in " << rms(note, 0.5, 1.0));
+        CHECK(rms(roar, 0.5, 1.0) < rms(clean, 0.5, 1.0) * 6.0);
+        CHECK(rms(clean, 0.5, 1.0) > rms(note, 0.5, 1.0) * 0.4);
+        CHECK(rms(clean, 0.5, 1.0) < rms(note, 0.5, 1.0) * 2.5);
+        const auto loud = sine(220.0, 1.0, 1.0);
+        CHECK(peak(through({{"gain", 1.f}, {"bass", 1.f}, {"treble", 1.f}, {"presence", 1.f}, {"cabinet", 2.f}}, loud)) < 2.5);
+        CHECK(peak(through({{"gain", 1.f}}, loud)) < 1.5);
+        // Each tone knob moves its own part of the range (measured clean, without a cabinet).
+        auto levelAt = [&](double hz, const char* knob, float value) {
+            std::map<std::string, float> p{{"gain", 0.f}, {"cabinet", 2.f}, {"presence", 0.f}};
+            p[knob] = value;
+            return rms(through(std::move(p), sine(hz, 1.0, 0.05)), 0.5, 1.0);
+        };
+        CHECK(levelAt(80.0, "bass", 1.f) > levelAt(80.0, "bass", 0.f) * 6.0);
+        CHECK(levelAt(650.0, "middle", 1.f) > levelAt(650.0, "middle", 0.f) * 6.0);
+        CHECK(levelAt(6000.0, "treble", 1.f) > levelAt(6000.0, "treble", 0.f) * 6.0);
+        CHECK(levelAt(6000.0, "bass", 1.f) == doctest::Approx(levelAt(6000.0, "bass", 0.f)).epsilon(0.1));
+        CHECK(levelAt(6000.0, "presence", 1.f) > levelAt(6000.0, "presence", 0.f) * 2.0);
+        // A cabinet has no top and no deep bottom; the big one reaches lower than the small one.
+        auto cab = [&](double hz, float which) {
+            return rms(through({{"gain", 0.f}, {"cabinet", which}}, sine(hz, 1.0, 0.05)), 0.5, 1.0);
+        };
+        CHECK(cab(10000.0, 0.f) < cab(10000.0, 2.f) * 0.1);
+        CHECK(cab(10000.0, 1.f) < cab(10000.0, 2.f) * 0.1);
+        CHECK(cab(40.0, 0.f) < cab(40.0, 2.f) * 0.5);
+        CHECK(cab(85.0, 1.f) > cab(85.0, 0.f) * 1.3);
+        // Level is in dB, and the two sides are amplified apart.
+        CHECK(rms(through({{"level", 6.f}}, note), 0.5, 1.0) == doctest::Approx(rms(through({}, note), 0.5, 1.0) * 1.995).epsilon(0.01));
+        AudioData left = note;
+        std::fill(left.channels[1].begin(), left.channels[1].end(), 0.0f);
+        const auto oneSide = through({{"gain", 0.8f}}, left);
+        CHECK(rms(oneSide, 0.5, 1.0, 0) > 0.01);
+        CHECK(rms(oneSide, 0.5, 1.0, 1) < 1e-6);
+
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/amp.dsp", {{"gain", 0.6f}}).processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("amp", ref.audio);
+        checkSpeed("amp", ref);
+    }
+
     TEST_CASE("overdrive: drive adds harmonics without adding level, bite adds the octave, tone darkens") {
         const auto in = sine(220.0, 1.0, 0.5);
         // The share of the sound that is not the tone itself, and the level of one harmonic.

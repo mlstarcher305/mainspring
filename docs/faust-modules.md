@@ -24,6 +24,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
 | Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
 | Grains | `modules/effects/grains.dsp` | Granular delay: the sound comes back as overlapping grains taken from different moments, pitched, reversed and spread |
+| Amp | `modules/effects/amp.dsp` | Guitar amplifier and speaker cabinet: clean to a roar, with bass, middle and treble and a choice of cabinet |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
@@ -425,6 +426,24 @@ spread each pull them apart in their own way, and feedback sends the result roun
 
 With `pitch` away from 0 and no scatter, a long steady tone can flutter or thin out at some sizes, because
 the grains line up against each other. A little scatter cures it.
+
+### Amp
+
+A guitar amplifier and its speaker cabinet. Two stages overdrive one after the other, the tone knobs work as
+on an amp, and the cabinet takes away the fizz a bare overdrive leaves. Plug a guitar or bass straight in, or
+put it on an organ, an electric piano, drums or a voice to make them sound as if they came out of a box in a
+room. More gain adds grit and not much volume. In a guitar chain it goes after Auto Wah and Overdrive and
+before Spring and Rotary.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| gain | 0 to 1 | 0.4 | How hard the amp is pushed: clean, crunch, then a full roar |
+| bass | 0 to 1 | 0.5 | Below 140 Hz; 0.5 leaves it alone, the ends are 12 dB down and up |
+| middle | 0 to 1 | 0.5 | Around 650 Hz, the same way: down for a scooped sound, up to cut through |
+| treble | 0 to 1 | 0.5 | Above 2.8 kHz, the same way |
+| presence | 0 to 1 | 0.3 | An edge at the very top of the speaker's range |
+| cabinet | Small, open back; Big, closed back; None | Small, open back | The speaker. None sends the amp out bare, for a cabinet of your own after it |
+| level | -24 to 12 dB | 0 | Output level |
 
 ### De-esser
 
