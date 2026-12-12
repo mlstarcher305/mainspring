@@ -8041,7 +8041,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <h2 class="sec">sync</h2>
-<section class="m" id="sync.get"><h3>sync.get</h3><p class="sum">Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.</p>
+<section class="m" id="sync.get"><h3>sync.get</h3><p class="sum">Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and whether MIDI timecode is sent.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <div>Result: <code><a href="#type-SyncState">SyncState</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Read the sync settings</div>
@@ -8058,18 +8058,22 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;link&quot;: &quot;&quot;,
   &quot;linkAvailable&quot;: false,
   &quot;linkPeers&quot;: 0,
-  &quot;midiClockInBpm&quot;: 0
+  &quot;midiClockInBpm&quot;: 0,
+  &quot;timecodeFps&quot;: 0,
+  &quot;timecodeOffsetSeconds&quot;: 0
 }</pre></div></div>
 </section>
-<section class="m" id="sync.set"><h3>sync.set</h3><p class="sum">Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.</p>
+<section class="m" id="sync.set"><h3>sync.set</h3><p class="sum">Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>midiClockOut</code></td><td><code>string</code></td><td>Clock to send as MIDI clock.</td></tr>
 <tr><td><code>midiClockIn</code></td><td><code>string</code></td><td>Clock to follow incoming MIDI clock.</td></tr>
 <tr><td><code>link</code></td><td><code>string</code></td><td>Clock to follow Ableton Link.</td></tr>
+<tr><td><code>timecodeFps</code></td><td><code>0 | 24 | 25 | 30</code></td><td>Send MIDI timecode for the timeline at this many frames a second; 0 turns it off. <span style="color:var(--muted)">(one of 0, 24, 25, 30)</span></td></tr>
+<tr><td><code>timecodeOffsetSeconds</code></td><td><code>number</code></td><td>The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00). <span style="color:var(--muted)">(≥ 0, &lt; 86400)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-SyncState">SyncState</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Send clock A as MIDI clock</div>
 <pre>await ms.sync.set({ midiClockOut: &quot;a&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -8086,7 +8090,30 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;link&quot;: &quot;&quot;,
   &quot;linkAvailable&quot;: false,
   &quot;linkPeers&quot;: 0,
-  &quot;midiClockInBpm&quot;: 0
+  &quot;midiClockInBpm&quot;: 0,
+  &quot;timecodeFps&quot;: 0,
+  &quot;timecodeOffsetSeconds&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Send timecode at 25 frames a second, with the timeline starting at one hour</div>
+<pre>await ms.sync.set({ timecodeFps: 25, timecodeOffsetSeconds: 3600 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;sync.set&quot;,
+  &quot;params&quot;: {
+    &quot;timecodeFps&quot;: 25,
+    &quot;timecodeOffsetSeconds&quot;: 3600
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;midiClockOut&quot;: &quot;&quot;,
+  &quot;midiClockIn&quot;: &quot;&quot;,
+  &quot;link&quot;: &quot;&quot;,
+  &quot;linkAvailable&quot;: false,
+  &quot;linkPeers&quot;: 0,
+  &quot;midiClockInBpm&quot;: 0,
+  &quot;timecodeFps&quot;: 25,
+  &quot;timecodeOffsetSeconds&quot;: 3600
 }</pre></div></div>
 </section>
 <h2 class="sec">ports</h2>
@@ -11941,7 +11968,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** Length of the audio being written. */
   seconds: number;
 };</pre></section>
-<section class="m" id="type-SyncState"><h3>SyncState</h3><p class="desc">Which clocks send and follow outside clocks. These are studio settings: they stay when another project opens and are not saved in projects.</p>
+<section class="m" id="type-SyncState"><h3>SyncState</h3><p class="desc">Which clocks send and follow outside clocks, and the timecode sent for the timeline. These are studio settings: they stay when another project opens and are not saved in projects.</p>
 <pre>type SyncState = {
   /** Clock whose MIDI clock (24 ticks per quarter, Start, Stop, Song Position) goes to the MIDI clock output device chosen in the app; &quot;&quot; for none. */
   midiClockOut: string;
@@ -11955,6 +11982,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   linkPeers: number;
   /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
   midiClockInBpm: number;
+  /** MIDI timecode (MTC) sent for the timeline to the same output device as MIDI clock: frames a second, or 0 when off. No drop frame. */
+  timecodeFps: 0 | 24 | 25 | 30;
+  /** The time of day at the start of the timeline, in seconds: 3600 makes the timeline start at 01:00:00:00. */
+  timecodeOffsetSeconds: number;
 };</pre></section>
 <section class="m" id="type-SignalPoint"><h3>SignalPoint</h3>
 <pre>type SignalPoint = {

@@ -262,6 +262,7 @@ void Session::adoptEngine(std::unique_ptr<Engine> next) {
 void Session::applySync() {
     engine_->setMidiClockOut(sync_.midiClockOut.empty() ? -1 : engineClock(sync_.midiClockOut));
     engine_->setMidiClockIn(sync_.midiClockIn.empty() ? -1 : engineClock(sync_.midiClockIn));
+    engine_->setTimecodeOut(sync_.timecodeFps, sync_.timecodeOffset);
     engine_->setExternalClock(externalSource_,
                               externalSource_ && !sync_.externalClock.empty() ? engineClock(sync_.externalClock) : -1);
 }
@@ -269,6 +270,16 @@ void Session::applySync() {
 bool Session::setMidiClockOut(const std::string& clock) {
     if (!clock.empty() && engineClock(clock) < 0) return false;
     sync_.midiClockOut = clock;
+    applySync();
+    notify(SessionEvent::Kind::Clocks);
+    return true;
+}
+
+bool Session::setTimecodeOut(int fps, double offsetSeconds) {
+    if (fps != 0 && fps != 24 && fps != 25 && fps != 30) return false;
+    if (!(offsetSeconds >= 0.0) || offsetSeconds >= 86400.0) return false;
+    sync_.timecodeFps = fps;
+    sync_.timecodeOffset = offsetSeconds;
     applySync();
     notify(SessionEvent::Kind::Clocks);
     return true;

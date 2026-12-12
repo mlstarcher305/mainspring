@@ -853,12 +853,12 @@ export class GeneratedApi {
     };
     sync = {
         /**
-         * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+         * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and whether MIDI timecode is sent.
          */
         get: () => this.caller.call("sync.get", {}),
         /**
-         * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
-         * Errors: NotFound.
+         * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.
+         * Errors: NotFound, InvalidValue.
          */
         set: (params) => this.caller.call("sync.set", params ?? {}),
     };

@@ -3,6 +3,8 @@
 // role), run offline through the engine.
 #include <doctest/doctest.h>
 
+#include <tuple>
+
 #include <cmath>
 #include <vector>
 
@@ -151,14 +153,79 @@ TEST_SUITE("sync") {
         rig.e.setExternalClock(nullptr, -1);
     }
 
+    TEST_CASE("MIDI timecode: quarter frames spell the time on the right samples, full frames mark starts and jumps") {
+        CHECK(timecodeOfFrame(0, 25) == Timecode{0, 0, 0, 0});
+        CHECK(timecodeOfFrame(25 * 3661 + 7, 25) == Timecode{1, 1, 1, 7});
+        CHECK(timecodeOfFrame(int64_t{30} * 86400 + 30, 30) == Timecode{0, 0, 1, 0});  // hours wrap at 24
+
+        Rig rig;
+        rig.e.setTimecodeOut(25, 3600.0);  // the timeline starts at 01:00:00:00
+        std::vector<std::pair<int64_t, MidiEvent>> out;
+        // Stopped: one full frame says where the playhead is, and nothing more while it stands.
+        rig.run(4, &out);
+        REQUIRE(out.size() == 2);
+        uint8_t bytes[10];
+        MidiTimecodeOut::fullFrameBytes(out[0].second, out[1].second, bytes);
+        const uint8_t atOneHour[10] = {0xF0, 0x7F, 0x7F, 0x01, 0x01, (1 << 5) | 1, 0, 0, 0, 0xF7};  // rate code 1 = 25 fps
+        CHECK(std::equal(bytes, bytes + 10, atOneHour));
+
+        out.clear();
+        rig.e.play();
+        rig.frames = 0;
+        const int blocks = static_cast<int>(2.0 * kRate / kBlock);  // two seconds
+        rig.run(blocks, &out);
+        // A full frame at the start, then 100 quarter frames a second, evenly spaced.
+        REQUIRE(out.size() > 10);
+        CHECK(out[0].second.status == 0xF0);
+        CHECK(out[1].second.status == 0xF7);
+        std::vector<std::pair<int64_t, uint8_t>> qf;
+        for (const auto& [at, m] : out)
+            if (m.status == 0xF1) qf.push_back({at, m.data1});
+        CHECK(static_cast<int>(qf.size()) >= 198);
+        CHECK(static_cast<int>(qf.size()) <= 200);
+        const double spacing = kRate / 100.0;
+        for (size_t i = 1; i < qf.size(); ++i) CHECK(std::abs(static_cast<double>(qf[i].first - qf[i - 1].first) - spacing) <= 1.0);
+        // Pieces count 0..7 round and round; eight of them spell the frame at which piece 0 was sent.
+        for (size_t i = 0; i < qf.size(); ++i) CHECK((qf[i].second >> 4) == static_cast<int>(i % 8));
+        auto spell = [&](size_t first) {
+            int n[8];
+            for (int k = 0; k < 8; ++k) n[k] = qf[first + static_cast<size_t>(k)].second & 0x0F;
+            return std::tuple{((n[7] & 1) << 4) | n[6], (n[5] << 4) | n[4], (n[3] << 4) | n[2], (n[1] << 4) | n[0], n[7] >> 1};
+        };
+        CHECK(spell(0) == std::tuple{1, 0, 0, 0, 1});     // 01:00:00:00 at 25 fps
+        CHECK(spell(8) == std::tuple{1, 0, 0, 2, 1});     // two frames on
+        CHECK(spell(104) == std::tuple{1, 0, 1, 1, 1});   // 104 quarter frames = 26 frames = 1 s and 1 frame
+        CHECK(qf[104].first == static_cast<int64_t>(std::llround(1.04 * kRate)));
+
+        // A jump while playing sends a full frame for the new place.
+        out.clear();
+        rig.e.locate(static_cast<int64_t>(10.0 * kRate));
+        rig.run(2, &out);
+        REQUIRE(out.size() >= 2);
+        size_t f = 0;
+        while (f + 1 < out.size() && out[f].second.status != 0xF0) ++f;
+        REQUIRE(out[f].second.status == 0xF0);
+        CHECK(out[f + 1].second.data1 == 10);  // seconds
+        // Off: nothing more is sent.
+        rig.e.setTimecodeOut(0, 0.0);
+        out.clear();
+        rig.run(4, &out);
+        CHECK(out.empty());
+    }
+
     TEST_CASE("sync settings survive opening another project") {
         Session s;
         s.prepare(kRate, kBlock, 0, 2);
         const std::string clock = s.state().clocks[0].id;
         REQUIRE(s.setMidiClockOut(clock));
         CHECK_FALSE(s.setMidiClockIn("nope"));
+        CHECK(s.setTimecodeOut(30, 3600.0));
+        CHECK_FALSE(s.setTimecodeOut(29, 0.0));
+        CHECK_FALSE(s.setTimecodeOut(25, 90000.0));
         s.newProject();
         CHECK(s.syncInfo().midiClockOut == clock);
+        CHECK(s.syncInfo().timecodeFps == 30);
+        CHECK(s.syncInfo().timecodeOffset == 3600.0);
         std::vector<float> l(kBlock), r(kBlock);
         float* o[2] = {l.data(), r.data()};
         s.play();

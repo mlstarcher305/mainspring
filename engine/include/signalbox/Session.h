@@ -935,7 +935,11 @@ public:
         std::string midiClockIn;    // clock following incoming MIDI clock
         std::string externalClock;  // clock following the external source (Ableton Link)
         double midiClockInBpm = 0;  // tempo heard on the input, 0 when none arrives
+        int timecodeFps = 0;        // MIDI timecode out: 24, 25 or 30 frames a second; 0 is off
+        double timecodeOffset = 0;  // the time of day at the timeline's start, in seconds
     };
+    // MIDI timecode goes to the same device as MIDI clock out.
+    bool setTimecodeOut(int fps, double offsetSeconds);
     bool setMidiClockOut(const std::string& clock);
     bool setMidiClockIn(const std::string& clock);
     // The host (app, signalboxd) registers its external clock source once,

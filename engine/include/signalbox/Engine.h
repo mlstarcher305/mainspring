@@ -437,6 +437,14 @@ public:
     // syncOutput() after process().
     void setMidiClockOut(int clock) { midiClockOut_.store(clock); }
     int midiClockOut() const { return midiClockOut_.load(); }
+    // MIDI timecode for the timeline, in the same output: fps 24, 25 or 30
+    // (0: off), and the time of day at the timeline's start, in seconds.
+    void setTimecodeOut(int fps, double offsetSeconds) {
+        timecodeOffset_.store(offsetSeconds);
+        timecodeFps_.store(fps);
+    }
+    int timecodeFps() const { return timecodeFps_.load(); }
+    double timecodeOffset() const { return timecodeOffset_.load(); }
     // Follow incoming MIDI clock (in process()'s MIDI input) on this clock.
     void setMidiClockIn(int clock) { midiClockIn_.store(clock); }
     int midiClockIn() const { return midiClockIn_.load(); }
@@ -619,6 +627,10 @@ private:
     std::atomic<ExternalClock*> external_{nullptr};
     std::atomic<double> midiInBpm_{0.0};
     MidiClockOut clockOut_;
+    MidiTimecodeOut timecodeOut_;
+    std::atomic<int> timecodeFps_{0};
+    std::atomic<double> timecodeOffset_{0.0};
+    int timecodeFor_ = 0;
     std::vector<OutgoingMidi> midiOut_;
     int clockOutFor_ = -1;
     MidiClockFollower clockIn_;

@@ -467,7 +467,7 @@ export interface ExportStatus {
   seconds: number;
 }
 
-/** Which clocks send and follow outside clocks. These are studio settings: they stay when another project opens and are not saved in projects. */
+/** Which clocks send and follow outside clocks, and the timecode sent for the timeline. These are studio settings: they stay when another project opens and are not saved in projects. */
 export interface SyncState {
   /** Clock whose MIDI clock (24 ticks per quarter, Start, Stop, Song Position) goes to the MIDI clock output device chosen in the app; "" for none. */
   midiClockOut: string;
@@ -481,6 +481,10 @@ export interface SyncState {
   linkPeers: number;
   /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
   midiClockInBpm: number;
+  /** MIDI timecode (MTC) sent for the timeline to the same output device as MIDI clock: frames a second, or 0 when off. No drop frame. */
+  timecodeFps: 0 | 24 | 25 | 30;
+  /** The time of day at the start of the timeline, in seconds: 3600 makes the timeline start at 01:00:00:00. */
+  timecodeOffsetSeconds: number;
 }
 
 export interface SignalPoint {
@@ -2535,6 +2539,10 @@ export interface SyncSetParams {
   midiClockIn?: string;
   /** Clock to follow Ableton Link. */
   link?: string;
+  /** Send MIDI timecode for the timeline at this many frames a second; 0 turns it off. */
+  timecodeFps?: 0 | 24 | 25 | 30;
+  /** The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00). */
+  timecodeOffsetSeconds?: number;
 }
 
 /** Result of sync.set. */
@@ -5368,12 +5376,12 @@ export class GeneratedApi {
   };
   readonly sync = {
     /**
-     * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+     * Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and whether MIDI timecode is sent.
      */
     get: (): Promise<SyncGetResult> => this.caller.call("sync.get", {}),
     /**
-     * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
-     * Errors: NotFound.
+     * Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.
+     * Errors: NotFound, InvalidValue.
      */
     set: (params?: SyncSetParams): Promise<SyncSetResult> => this.caller.call("sync.set", params ?? {}),
   };

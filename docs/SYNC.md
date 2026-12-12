@@ -1,4 +1,4 @@
-# Sync: Ableton Link, MIDI clock in and out
+# Sync: Ableton Link, MIDI clock in and out, MIDI timecode out
 
 Signalbox can line one of its clocks up with the outside world. Each kind of sync
 picks a clock; the other clocks keep their own tempo, or link to that clock at a
@@ -44,6 +44,23 @@ send it to.
   sends Stop. A jump (locate, loop) sends Stop, the new position and Continue.
 - Tempo changes and ramps on the clock are followed tick by tick.
 
+## MIDI timecode out
+
+**Sync > Send MIDI timecode** sends the timeline's position as MIDI timecode (MTC), so a lighting desk,
+a video player or another DAW can chase Signalbox. Timecode is about seconds, so it follows the
+transport and no clock in particular.
+
+- Choose 24, 25 or 30 frames a second to turn it on. There is no drop-frame (29.97) rate yet.
+- **Timeline starts at** sets the time of day at the start of the timeline: 00:00:00:00, 01:00:00:00
+  (the usual choice for shows, so a pre-roll never goes below zero) or 10:00:00:00. The API takes any
+  start under 24 hours.
+- It goes to the same device as MIDI clock out; the submenu lists the devices too.
+- While playing, a quarter-frame message goes out four times a frame, each on the sample it falls on.
+  When playback starts, when the playhead jumps (locate, loop, cue) and when it is moved while
+  stopped, a full-frame message says the new place at once, so receivers follow a locate without
+  waiting for playback.
+- It is left out of exports and bounces.
+
 ## MIDI out per track
 
 Any track can send the MIDI it plays to an outside synth or drum machine: `tracks.setMidiOutput` with a
@@ -63,7 +80,9 @@ await sb.tracks.setMidiOutput({ track: "bells", device: "IAC Driver Bus 1", chan
 
 ```js
 await sb.sync.set({ midiClockOut: "A", link: "" });
-const s = await sb.sync.get();  // { midiClockOut, midiClockIn, link, linkAvailable, linkPeers, midiClockInBpm }
+const s = await sb.sync.get();  // { midiClockOut, midiClockIn, link, linkAvailable, linkPeers, midiClockInBpm,
+                                //   timecodeFps, timecodeOffsetSeconds }
+await sb.sync.set({ timecodeFps: 25, timecodeOffsetSeconds: 3600 });  // MTC at 25 fps from 01:00:00:00
 ```
 
 The headless `signalboxd` has no Link (`linkAvailable` is false) and no MIDI
