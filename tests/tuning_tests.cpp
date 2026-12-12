@@ -3,7 +3,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <map>
+#include <set>
 
 #include "signalbox/Clip.h"
 #include "signalbox/Instruments.h"
@@ -19,19 +22,38 @@ struct Played {
     int channel = 0;
 };
 
-// The notes a clip plays, with the bend each starts at.
-std::vector<Played> played(const Clip& c, const Tuning* tuning) {
+std::array<float, 128> tableOf(const Tuning& t) {
+    std::array<float, 128> table{};
+    for (int k = 0; k < 128; ++k) table[static_cast<size_t>(k)] = static_cast<float>(t.pitch(k));
+    return table;
+}
+
+// What a clip's events become on their way to the instrument: in a tuning, through the Retuner.
+std::vector<MidiEvent> stream(const Clip& c, const Tuning* tuning) {
     std::vector<ClipSet::Event> ev;
-    ClipSet::midiEvents(c, ev, ClipSet::kMaxEvents, 48.0f, tuning);
+    ClipSet::midiEvents(c, ev, ClipSet::kMaxEvents, 48.0f);
+    std::stable_sort(ev.begin(), ev.end(), [](const ClipSet::Event& a, const ClipSet::Event& b) { return a.quarter < b.quarter; });
+    std::vector<MidiEvent> in, out;
+    for (const auto& e : ev) in.push_back({static_cast<int>(std::lround(e.quarter * 1000.0)), e.status, e.pitch, e.velocity});
+    if (!tuning || !tuning->active()) return in;
+    out.reserve(4096);
+    Retuner r;
+    r.process(in, out, tableOf(*tuning), 48.0f);
+    return out;
+}
+
+// The notes that start, with the bend each starts at.
+std::vector<Played> played(const std::vector<MidiEvent>& midi) {
     std::vector<Played> out;
     std::array<double, 16> bend{};
-    for (const auto& e : ev) {
+    for (const auto& e : midi) {
         const int ch = e.status & 0x0F;
-        if ((e.status & 0xF0) == 0xE0) bend[static_cast<size_t>(ch)] = ((e.pitch | (e.velocity << 7)) - 8192) / 8191.0 * 48.0;
-        if ((e.status & 0xF0) == 0x90) out.push_back({e.pitch, bend[static_cast<size_t>(ch)], ch});
+        if ((e.status & 0xF0) == 0xE0) bend[static_cast<size_t>(ch)] = ((e.data1 | (e.data2 << 7)) - 8192) / 8191.0 * 48.0;
+        if (e.isNoteOn()) out.push_back({e.data1, bend[static_cast<size_t>(ch)], ch});
     }
     return out;
 }
+std::vector<Played> played(const Clip& c, const Tuning* tuning) { return played(stream(c, tuning)); }
 }  // namespace
 
 TEST_SUITE("tuning") {
@@ -144,6 +166,107 @@ TEST_SUITE("tuning") {
         CHECK(played(c, &t)[1].bend == doctest::Approx(2.0 + 12.0 / 19.0 - 1.0).epsilon(0.01));
     }
 
+    TEST_CASE("the retuner: every note that starts also ends, on the same channel and key") {
+        Tuning t;
+        t.cents = equalSteps(19);
+        const auto table = tableOf(t);
+        Retuner r;
+        std::vector<MidiEvent> out;
+        out.reserve(4096);
+        // Twenty notes held at once (more than there are channels), a key struck twice, then all released.
+        std::vector<MidiEvent> in;
+        for (int k = 0; k < 20; ++k) in.push_back({k, 0x90, static_cast<uint8_t>(50 + k), 100});
+        in.push_back({30, 0x90, 55, 90});
+        for (int k = 0; k < 20; ++k) in.push_back({40 + k, 0x80, static_cast<uint8_t>(50 + k), 0});
+        r.process(in, out, table, 48.0f);
+        std::map<std::pair<int, int>, int> sounding;
+        std::set<int> channels;
+        for (const auto& e : out) {
+            const std::pair<int, int> at{e.status & 0x0F, e.data1};
+            if (e.isNoteOn()) {
+                CHECK((e.status & 0x0F) >= 1);
+                channels.insert(e.status & 0x0F);
+                ++sounding[at];
+            } else if (e.isNoteOff()) {
+                CHECK(sounding[at] > 0);
+                --sounding[at];
+            }
+        }
+        for (const auto& [at, n] : sounding) CHECK(n == 0);
+        CHECK(channels.size() == 15);  // all fifteen were used before any was shared
+
+        // Played one at a time, each note gets a channel with nothing on it.
+        r.reset();
+        out.clear();
+        r.process({{0, 0x90, 60, 100}, {1, 0x80, 60, 0}, {2, 0x90, 61, 100}, {3, 0x90, 62, 100}}, out, table, 48.0f);
+        const auto notes = played(out);
+        REQUIRE(notes.size() == 3);
+        CHECK(notes[1].channel != notes[2].channel);
+
+        // Notes on channels of their own stay there and keep their bends, moved by the tuning; the rest passes.
+        r.reset();
+        out.clear();
+        const int up2 = 8192 + static_cast<int>(std::lround(2.0 / 48.0 * 8191.0));
+        r.process({{0, 0xE3, static_cast<uint8_t>(up2 & 0x7F), static_cast<uint8_t>(up2 >> 7)}, {0, 0x93, 61, 100}, {5, 0xB0, 7, 99}, {6, 0xD3, 40, 0}},
+                  out, table, 48.0f);
+        const auto own = played(out);
+        REQUIRE(own.size() == 1);
+        CHECK(own[0].channel == 3);
+        CHECK(own[0].key == 61);
+        CHECK(own[0].bend == doctest::Approx(2.0 + 12.0 / 19.0 - 1.0).epsilon(0.01));
+        CHECK(std::count_if(out.begin(), out.end(), [](const MidiEvent& e) { return e.status == 0xB0 && e.data1 == 7 && e.data2 == 99; }) == 1);
+        CHECK(std::count_if(out.begin(), out.end(), [](const MidiEvent& e) { return e.status == 0xD3; }) == 1);
+
+        // Never past the room there is.
+        std::vector<MidiEvent> small;
+        small.reserve(3);
+        r.reset();
+        r.process(in, small, table, 48.0f);
+        CHECK(small.size() <= 3);
+    }
+
+    TEST_CASE("a track in a tuning retunes what it plays after its MIDI effects") {
+        // Rendered through a whole session: A (key 69) with a 24-step tuning from 69 stays 440 Hz, and
+        // key 71 is 100 cents up (a semitone), not a whole tone.
+        Session s;
+        s.prepare(48000.0, 256, 0, 2);
+        const auto st = s.state();
+        const std::string clock = st.clocks.at(0).id;
+        std::string track;
+        for (const auto& t : st.tracks)
+            if (t.kind == "midi") track = t.id;
+        REQUIRE(!track.empty());
+        REQUIRE(!s.addMidiClip(track, 0.0, 8.0, {{0.0, 8.0, 71, 1.0f}}).empty());
+        auto hz = [&] {
+            s.locateSeconds(0.0);
+            s.play();
+            std::vector<float> l(256), r(256), all;
+            float* out[2] = {l.data(), r.data()};
+            for (int block = 0; block < 300; ++block) {
+                std::fill(l.begin(), l.end(), 0.0f);
+                std::fill(r.begin(), r.end(), 0.0f);
+                s.process(nullptr, 0, out, 2, 256);
+                if (block >= 80) all.insert(all.end(), l.begin(), l.end());
+            }
+            s.stop();
+            s.process(nullptr, 0, out, 2, 256);
+            int crossings = 0;
+            for (size_t i = 1; i < all.size(); ++i)
+                if (all[i - 1] < 0.0f && all[i] >= 0.0f) ++crossings;
+            return crossings * 48000.0 / static_cast<double>(all.size());
+        };
+        const double plain = hz();
+        CHECK(plain == doctest::Approx(493.88).epsilon(0.01));  // B
+        Tuning quarter;
+        quarter.cents = equalSteps(24);
+        quarter.root = 69;
+        std::string error;
+        REQUIRE(s.setClockTuning(clock, quarter, error));
+        CHECK(hz() == doctest::Approx(466.16).epsilon(0.01));  // two quarter tones up: B flat
+        REQUIRE(s.setClockTuning(clock, {}, error));
+        CHECK(hz() == doctest::Approx(plain).epsilon(0.005));
+    }
+
     TEST_CASE("a clock's tuning retunes its tracks, undoes, and is saved") {
         Session s;
         s.prepare(48000.0, 256, 0, 2);
@@ -190,11 +313,9 @@ TEST_SUITE("tuning") {
         Tuning t;
         t.cents = equalSteps(24);
         t.root = 69;
-        std::vector<ClipSet::Event> ev;
-        ClipSet::midiEvents(c, ev, ClipSet::kMaxEvents, 48.0f, &t);
         std::vector<MidiEvent> midi;
-        for (const auto& e : ev)
-            if (e.quarter < 1e-9 && (e.status & 0xF0) != 0x80) midi.push_back({0, e.status, e.pitch, e.velocity});
+        for (const auto& e : stream(c, &t))
+            if (e.offset == 0 && !e.isNoteOff()) midi.push_back({0, e.status, e.data1, e.data2});
         SimpleSynth synth;
         synth.prepare(48000.0, 256);
         std::vector<float> l(256), r(256), all;

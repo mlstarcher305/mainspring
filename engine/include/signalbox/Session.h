@@ -432,9 +432,9 @@ public:
     // from Scales.h. An empty scale clears the key. Scale effects set to
     // follow the clock use it, and the piano roll shows it.
     bool setClockKey(const std::string& clock, int root, const std::string& scale, std::string& error);
-    // The tuning of everything on a clock (see Tuning.h): the notes of its tracks' clips play where the
-    // tuning puts them, each on a channel of its own with a bend, the way notes with expression do. A
-    // tuning that is not active goes back to twelve equal steps. Notes played live are not retuned.
+    // The tuning of everything on a clock (see Tuning.h): what its tracks play (clips, MIDI effects, live
+    // notes) sounds where the tuning puts it, each note on a channel of its own with a bend, the way notes
+    // with expression do. A tuning that is not active goes back to twelve equal steps.
     bool setClockTuning(const std::string& clock, Tuning tuning, std::string& error);
     // Key changes along a clock: from each one's quarter (more than 0) on,
     // that key holds; an empty scale is a stretch with no key. The key from

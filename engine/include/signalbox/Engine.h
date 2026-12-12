@@ -239,6 +239,11 @@ private:
     std::vector<float*> bufferPtrs_;
     KeyTap keyTap_;
     std::vector<MidiEvent> midi_;
+    // The clock's tuning, applied to everything the track plays (see Retuner).
+    Retuner retuner_;
+    std::vector<MidiEvent> retuned_;
+    bool tuned_ = false;
+    std::array<float, 128> tunedPitch_{};
     bool mpeUsed_ = false;  // a clip set with note expression has played since the last stop
 
     // Last fired pattern event as (absolute quarter, index) so nothing fires

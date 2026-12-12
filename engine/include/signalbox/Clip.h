@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <array>
 #include "signalbox/Tuning.h"
 #include <cstdint>
 #include <memory>
@@ -236,21 +237,24 @@ struct ClipSet {
 
     // `bendRange`: how many semitones a full bend is on the channels of notes
     // with their own expression (see Track::mpeBendRange).
-    // `tuning`: when it is active, every note plays on a channel of its own, at the nearest key to
-    // where the tuning puts it, bent the rest of the way (see Tuning.h).
+    // `tuning`: when it is active, the set carries where each key sounds, and the track retunes
+    // everything it plays from that (see Retuner in Tuning.h).
     static std::unique_ptr<ClipSet> build(const std::vector<Clip>& clips, const Groove& groove = {},
                                           float bendRange = NoteExpression::kBendRange, const Tuning* tuning = nullptr);
 
     // At most this many MIDI events on one track; past it, later notes are
     // dropped rather than let a tiny loop on a long clip eat all memory.
     static constexpr size_t kMaxEvents = size_t{1} << 21;
-    // True when a clip plays notes on channels of their own (note expression).
+    // True when a clip plays notes on channels of their own (note expression), or the track is in a tuning.
     bool mpe = false;
+    // The track's clock has a tuning: where each key sounds, as a MIDI pitch with a fraction.
+    bool tuned = false;
+    std::array<float, 128> tunedPitch{};
 
     // The note events one MIDI clip produces, in quarters from the clip start,
     // up to `maxEvents` of them.
     static void midiEvents(const Clip& clip, std::vector<Event>& out, size_t maxEvents = kMaxEvents,
-                           float bendRange = NoteExpression::kBendRange, const Tuning* tuning = nullptr);
+                           float bendRange = NoteExpression::kBendRange);
 };
 
 }  // namespace signalbox

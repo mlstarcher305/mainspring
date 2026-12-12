@@ -2,7 +2,8 @@
 
 A clock can have a **tuning**: where each key sounds when it is not the usual twelve equal steps to the
 octave. Just intonation, old keyboard temperaments, 19 or 31 steps to the octave, quarter tones,
-Bohlen-Pierce, or any scale from a Scala file. Every clip on the clock's tracks plays in it.
+Bohlen-Pierce, or any scale from a Scala file. Everything the clock's tracks play is in it: clips, what
+their MIDI effects make of them, and the notes you play on a keyboard.
 
 The tuning belongs to the clock, like the [key](KEYS.md), so two clocks can run side by side in two tunings.
 
@@ -30,7 +31,9 @@ so read it as "steps of the tuning".
 ## What plays it
 
 Signalbox plays a tuned note as the nearest ordinary key plus a small pitch bend, with each note on a MIDI
-channel of its own. That is MPE, the same way [notes with their own bends](MPE.md) play:
+channel of its own. That is MPE, the way [notes with their own bends](MPE.md) play. The tuning is applied
+last, just before the instrument, so clips and MIDI effects (arpeggiator, chord, scale) keep working with
+the notes as written.
 
 - The built-in synth plays it as written.
 - AU, VST3 and CLAP instruments need MPE turned on, with the same bend range as the track (48 semitones
@@ -64,8 +67,8 @@ signalbox clocks tunings
 
 ## Not yet
 
-- Notes played live from a keyboard are not retuned; record them and they play back in the tuning.
 - More than 15 notes at once share channels, so very thick chords can go out of tune for a moment.
+- A change of tuning ends the notes that are sounding.
 - The piano roll does not draw the steps of a tuning or name its notes.
 - Faust and WebAssembly instruments get the same MIDI, but the bundled ones do not follow per-channel bends.
 - Tunings that change along the clock, and Scala keyboard mappings (`.kbm`).

@@ -71,6 +71,7 @@ void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     spectrum.prepare(sampleRate);
     midi_.clear();
     midi_.reserve(1024);
+    retuned_.reserve(4096);
     instrument_.prepare(sampleRate, maxBlockSize, numChannels);
     midiFx_.prepare(sampleRate, maxBlockSize);
     inserts_.prepare(sampleRate, maxBlockSize, numChannels);
@@ -484,6 +485,25 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
     const TimeInfo time = TimeInfo::fromClock(clock, startSample, playing);
     // MIDI effects change the notes before anything plays them.
     midiFx_.process(midi_, numFrames, time, stopNotes);
+    // A tuning comes last, so the effects above work on the notes as written: each note then plays the
+    // key nearest to where the tuning puts it, on a channel of its own, bent the rest of the way.
+    {
+        const bool tuned = clips && clips->tuned;
+        const bool changed = tuned != tuned_ || (tuned && clips->tunedPitch != tunedPitch_);
+        if (changed) {
+            tuned_ = tuned;
+            if (tuned) tunedPitch_ = clips->tunedPitch;
+        }
+        if (stopNotes || changed) retuner_.reset();
+        if (tuned || changed) {
+            retuned_.clear();
+            // Another tuning (or none): what sounds was started in the old one, so it ends here.
+            if (changed) Retuner::allNotesOff(retuned_);
+            if (tuned) retuner_.process(midi_, retuned_, tunedPitch_, static_cast<float>(bendRange));
+            else retuned_.insert(retuned_.end(), midi_.begin(), midi_.end());
+            midi_.swap(retuned_);
+        }
+    }
     // For envelope modulators on this strip: how many notes started and ended.
     if (mix.modulation.load(std::memory_order_relaxed)) {
         uint32_t ons = 0, offs = 0;
@@ -548,16 +568,14 @@ void tidyExpression(std::vector<NoteExpression>& points) {
     if (points.size() > 4096) points.resize(4096);
 }
 
-void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvents, float bendRange, const Tuning* tuning) {
+void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvents, float bendRange) {
     if (!(bendRange >= 1.0f)) bendRange = NoteExpression::kBendRange;
     if (!(c.length > 0) || !std::isfinite(c.length)) return;
     auto full = [&] { return out.size() + 2 > maxEvents; };
     // Note expression (MPE): when any note of the clip has some, every note
     // plays on a member channel of its own (2 to 16) with its bend, pressure
     // and timbre sent on that channel. The channel free the longest is taken.
-    // A tuning works the same way: each note is bent to where the tuning puts it.
-    const bool tuned = tuning && tuning->active();
-    bool mpe = tuned;
+    bool mpe = false;
     for (const auto& n : c.notes) mpe = mpe || !n.expression.empty();
     std::array<double, 15> freeAt;
     freeAt.fill(-1e18);
@@ -567,12 +585,12 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvent
         lsb = static_cast<uint8_t>(v & 0x7F);
         msb = static_cast<uint8_t>(v >> 7);
     };
-    auto expression = [&](const ClipNote& n, uint8_t ch, int kind, double on, double off, float detune) {
+    auto expression = [&](const ClipNote& n, uint8_t ch, int kind, double on, double off) {
         auto send = [&](double at, float value) {
             if (full()) return;
             if (kind == NoteExpression::Bend) {
                 uint8_t lsb = 0, msb = 0;
-                bendBytes(value + detune, lsb, msb);
+                bendBytes(value, lsb, msb);
                 out.push_back({at, static_cast<uint8_t>(0xE0 | ch), lsb, msb});
             } else {
                 const auto v = static_cast<uint8_t>(std::lround(std::clamp(value, 0.0f, 1.0f) * 127.0f));
@@ -607,11 +625,7 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvent
         if (!(on >= 0 && on < c.length) || full()) return;
         const double off = std::min({on + std::max(n.length, 1e-6), limit, c.length});
         const auto vel = static_cast<uint8_t>(std::clamp(static_cast<int>(n.velocity * 127.0f + 0.5f), 1, 127));
-        // In a tuning the note plays the key nearest to its pitch, and its bend carries the rest.
-        const double sounds = tuned ? std::clamp(tuning->pitch(n.pitch), 0.0, 127.0) : static_cast<double>(n.pitch);
-        const int key = std::clamp(static_cast<int>(std::lround(sounds)), 0, 127);
-        const auto detune = static_cast<float>(sounds - key);
-        const auto pitch = static_cast<uint8_t>(key);
+        const auto pitch = static_cast<uint8_t>(std::clamp(n.pitch, 0, 127));
         const auto chance = static_cast<uint8_t>(std::clamp(static_cast<int>(n.chance * 255.0f + 0.5f), 0, 255));
         uint8_t ch = 0;
         if (mpe) {
@@ -620,7 +634,7 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvent
                 if (freeAt[i] < freeAt[pick]) pick = i;
             freeAt[pick] = off;
             ch = static_cast<uint8_t>(pick + 1);
-            for (int kind : {NoteExpression::Bend, NoteExpression::Pressure, NoteExpression::Timbre}) expression(n, ch, kind, on, off, detune);
+            for (int kind : {NoteExpression::Bend, NoteExpression::Pressure, NoteExpression::Timbre}) expression(n, ch, kind, on, off);
         }
         out.push_back({on, static_cast<uint8_t>(0x90 | ch), pitch, vel, chance});
         out.push_back({off, static_cast<uint8_t>(0x80 | ch), pitch, 0, 255});
@@ -700,14 +714,19 @@ double warpQuarterAt(const std::vector<WarpPoint>& warp, double sampleRate, doub
 
 std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Groove& groove, float bendRange, const Tuning* tuning) {
     auto set = std::make_unique<ClipSet>();
+    if (tuning && tuning->active()) {
+        // The track retunes what it plays (clips, MIDI effects and live notes alike) from this table.
+        set->tuned = true;
+        set->mpe = true;
+        for (int key = 0; key < 128; ++key) set->tunedPitch[static_cast<size_t>(key)] = static_cast<float>(tuning->pitch(key));
+    }
     std::vector<Event> local;
     for (const auto& c : clips) {
         if (c.muted) continue;
         if (c.type == Clip::Type::Midi) {
             local.clear();
             if (set->events.size() >= kMaxEvents) continue;
-            midiEvents(c, local, kMaxEvents - set->events.size(), bendRange, tuning);
-            if (tuning && tuning->active() && !c.notes.empty()) set->mpe = true;
+            midiEvents(c, local, kMaxEvents - set->events.size(), bendRange);
             for (const auto& n : c.notes) set->mpe = set->mpe || !n.expression.empty();
             for (auto e : local) {
                 e.quarter = groove.warp(e.quarter + c.start);

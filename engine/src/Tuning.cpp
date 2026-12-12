@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/Tuning.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <sstream>
@@ -88,6 +89,96 @@ const TuningPreset* findTuning(const std::string& id) {
     for (const auto& p : tuningPresets())
         if (id == p.id) return &p;
     return nullptr;
+}
+
+void Retuner::reset() {
+    heldOn_.fill(0);
+    sounding_.fill(0);
+    used_.fill(0);
+    rawBend_.fill(0.0f);
+    detune_.fill(0.0f);
+    counter_ = 0;
+}
+
+void Retuner::allNotesOff(std::vector<MidiEvent>& out) {
+    for (uint8_t ch = 0; ch < 16; ++ch) {
+        if (out.size() + 2 > out.capacity()) return;
+        out.push_back({0, static_cast<uint8_t>(0xB0 | ch), 123, 0});
+        out.push_back({0, static_cast<uint8_t>(0xE0 | ch), 0, 64});
+    }
+}
+
+void Retuner::process(const std::vector<MidiEvent>& in, std::vector<MidiEvent>& out, const std::array<float, 128>& pitch,
+                      float bendRange) {
+    if (!(bendRange >= 1.0f)) bendRange = 48.0f;
+    auto room = [&](size_t n) { return out.size() + n <= out.capacity(); };
+    auto bend = [&](int offset, uint8_t ch, float semitones) {
+        const float x = std::clamp(semitones / bendRange, -1.0f, 1.0f);
+        const int v = std::clamp(static_cast<int>(std::lround(8192.0f + x * 8191.0f)), 0, 16383);
+        out.push_back({offset, static_cast<uint8_t>(0xE0 | ch), static_cast<uint8_t>(v & 0x7F), static_cast<uint8_t>(v >> 7)});
+    };
+    auto keyOf = [&](uint8_t key, float& detune) {
+        const float sounds = std::clamp(pitch[key & 0x7F], 0.0f, 127.0f);
+        const int nearest = std::clamp(static_cast<int>(std::lround(sounds)), 0, 127);
+        detune = sounds - static_cast<float>(nearest);
+        return static_cast<uint8_t>(nearest);
+    };
+    for (const MidiEvent& e : in) {
+        const uint8_t kind = e.status & 0xF0;
+        const uint8_t ch = e.status & 0x0F;
+        if (e.status >= 0xF0 || kind < 0x80) {
+            if (room(1)) out.push_back(e);
+            continue;
+        }
+        if (e.isNoteOn()) {
+            float detune = 0.0f;
+            const uint8_t key = keyOf(e.data1, detune);
+            uint8_t to = ch;
+            if (ch == 0) {
+                // A channel of its own: one with nothing sounding if there is one, and of those (or of
+                // all) the one left alone the longest.
+                int pick = 1;
+                for (int c = 2; c < 16; ++c) {
+                    const bool freer = (sounding_[static_cast<size_t>(c)] == 0) != (sounding_[static_cast<size_t>(pick)] == 0)
+                                           ? sounding_[static_cast<size_t>(c)] == 0
+                                           : used_[static_cast<size_t>(c)] < used_[static_cast<size_t>(pick)];
+                    if (freer) pick = c;
+                }
+                to = static_cast<uint8_t>(pick);
+                // The same key again before its end: the first one ends.
+                if (const uint8_t was = heldOn_[e.data1 & 0x7F]; was != 0 && room(1)) {
+                    float ignored = 0.0f;
+                    out.push_back({e.offset, static_cast<uint8_t>(0x80 | was), keyOf(e.data1, ignored), 0});
+                    sounding_[was] = std::max(0, sounding_[was] - 1);
+                }
+                heldOn_[e.data1 & 0x7F] = to;
+                rawBend_[to] = 0.0f;
+            }
+            if (!room(2)) continue;
+            detune_[to] = detune;
+            used_[to] = ++counter_;
+            ++sounding_[to];
+            bend(e.offset, to, rawBend_[to] + detune);
+            out.push_back({e.offset, static_cast<uint8_t>(0x90 | to), key, e.data2});
+        } else if (e.isNoteOff() || kind == 0xA0) {
+            float ignored = 0.0f;
+            const uint8_t key = keyOf(e.data1, ignored);
+            uint8_t to = ch;
+            if (ch == 0) {
+                to = heldOn_[e.data1 & 0x7F];
+                if (kind != 0xA0) heldOn_[e.data1 & 0x7F] = 0;
+            }
+            if (kind != 0xA0 && sounding_[to] > 0 && (ch != 0 || to != 0)) --sounding_[to];
+            // A note-off for a key nothing holds (a "stop everything" sweep) goes out on channel 1 as it came.
+            if (room(1)) out.push_back({e.offset, static_cast<uint8_t>(kind | to), key, e.data2});
+        } else if (kind == 0xE0 && ch != 0) {
+            // A note's own bend: the tuning's share rides along.
+            rawBend_[ch] = static_cast<float>((e.data1 | (e.data2 << 7)) - 8192) / 8191.0f * bendRange;
+            if (room(1)) bend(e.offset, ch, rawBend_[ch] + detune_[ch]);
+        } else {
+            if (room(1)) out.push_back(e);
+        }
+    }
 }
 
 bool parseScala(const std::string& text, Tuning& out, std::string& error) {
