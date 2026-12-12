@@ -36,6 +36,9 @@ finds the one. A preset there is a thing of its own. Double-click it or drag it 
 group, and its sound loads with the preset already set, as one undo step. Presets can be starred and tagged
 like anything else in the Library. They only show while you are searching, because there are a lot of them.
 
+The search also looks at what each sound is, in the sentence its tip shows: "reverb" finds Plate, Spring and
+Reverb and their presets, "guitar" finds Amp and Rotary.
+
 ## What comes with Signalbox
 
 | Module | Presets |

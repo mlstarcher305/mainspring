@@ -295,6 +295,7 @@ json ApiHost::enabledModules() {
         if (m["enabled"].get<bool>())
             out.push_back({{"name", m["name"]},
                            {"path", m["path"]},
+                           {"description", m.value("description", std::string())},
                            {"kind", m["kind"]},
                            {"instrument", m["instrument"]},
                            {"role", m["role"]},

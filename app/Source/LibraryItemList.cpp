@@ -187,6 +187,7 @@ juce::String LibraryItemList::getTooltipForRow(int row) {
     const auto& i = rows_[static_cast<size_t>(row)].item;
     juce::String tip = i.name;
     if (i.detail.isNotEmpty()) tip << " (" << i.detail << ")";
+    if (i.about.isNotEmpty()) tip << "\n" << i.about;
     if (const auto tags = LibraryStore::get().tagsOf(i.key()); !tags.isEmpty()) tip << "\nTags: " << tags.joinIntoString(", ");
     tip << "\nDrag onto a track or slot. Double-click: the selected track.";
     return tip;

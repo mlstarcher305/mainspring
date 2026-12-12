@@ -394,6 +394,15 @@ void runLibraryTests(const juce::PluginDescription& delay) {
               std::abs(presetBack->presetValues.at("release") - 0.75f) < 1e-6f && presetBack->key() != synthItem.key() &&
               presetBack->key() == presetItem.key(),
           "a preset dragged from the library arrives with its values, under a key of its own");
+    // What a sound is, in a sentence, goes with it and is found by search, also for its presets.
+    auto plate = LibraryItem::module("Plate", juce::File("/sounds/plate.dsp"), "faust", false);
+    plate.about = "The dense, bright, even wash of a plate reverb.";
+    juce::DragAndDropTarget::SourceDetails plateDrag(plate.toDrag(), nullptr, {});
+    const auto plateBack = LibraryItem::fromDrag(plateDrag);
+    check(plateBack && plateBack->about == plate.about && LibraryStore::get().matches(plate, "reverb") &&
+              LibraryStore::get().matches(plate, "plate bright") && !LibraryStore::get().matches(plate, "guitar") &&
+              LibraryStore::get().matches(LibraryItem::presetOf(plate, "Vocal plate", {}), "reverb vocal"),
+          "a sound is found by what it is as well as by its name");
     const auto presetTrack = importer.importItem(*presetBack, synthTrack, 0.0);
     bool presetSet = false;
     for (const auto& p : session.parameters(presetTrack, 0))

@@ -641,6 +641,7 @@ MainComponent::MainComponent() {
                                             m.value("instrument", false));
             item.midiEffect = m.value("role", std::string()) == "midi-effect";
             if (item.midiEffect) item.instrument = false;
+            item.about = juce::String(m.value("description", std::string()));
             out.push_back(item);
         }
         return out;

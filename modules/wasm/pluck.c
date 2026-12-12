@@ -1,6 +1,6 @@
-// A plucked-string instrument (Karplus-Strong), polyphonic, MIDI driven. Each
-// string follows the pitch bend of the channel its note came on, so it plays
-// tunings and notes with their own bends (see signalbox-bends.h).
+// A plucked-string instrument (Karplus-Strong), polyphonic, MIDI driven.
+// Each string follows the pitch bend of the channel its note came on, so it
+// plays tunings and notes with their own bends (see signalbox-bends.h).
 // Build: clang --target=wasm32 -O2 -nostdlib -Wl,--no-entry -o pluck.wasm pluck.c
 // SPDX-License-Identifier: MIT
 #include "signalbox.h"

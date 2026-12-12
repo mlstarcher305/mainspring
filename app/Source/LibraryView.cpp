@@ -260,8 +260,10 @@ LibraryView::LibraryView(Host host) : host_(std::move(host)) {
                     return std::make_unique<ItemsSection>(
                         [pluginItems, moduleItems, midiEffectItems, presetItems] {
                             std::vector<LibraryItem> builtIn;
-                            for (const auto& b : builtinEffects())
+                            for (const auto& b : builtinEffects()) {
                                 builtIn.push_back(LibraryItem::builtinDevice("builtin", juce::String(b.name), juce::String(b.title), {}, false, false));
+                                builtIn.back().about = juce::String(b.description);
+                            }
                             return std::vector<LibraryItemList::Group>{{"Built in", builtIn},
                                                                        {"MIDI effects", midiEffectItems()},
                                                                        {"Signalbox sounds", moduleItems(false)},

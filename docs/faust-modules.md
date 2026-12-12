@@ -623,6 +623,10 @@ It compares how fast the level is rising and falling, so it treats quiet and lou
 Any `.dsp` file works with **Faust...**. Three Signalbox conventions turn a Faust program into an instrument
 or a clock-aware effect:
 
+- **Say what it is.** The first sentence of the comment at the top of the file (after a title line), or
+  `declare description "...";` if you would rather, is the module's description. The Library shows it when
+  the pointer rests on the module, and its search looks in it, so a module that calls itself "a spring
+  reverb" is found by typing "reverb". `library.list` returns it as `description`.
 - **Instruments.** Add `declare options "[midi:on][nvoices:8]";` and name three controls `freq` (Hz), `gain`
   (0 to 1, from velocity) and `gate` (a `button`, 1 while the key is held). Signalbox then plays one copy of
   `process` per note, mixes them, and runs `effect = ...;` (if you define one) once on the mix. If `effect` does not

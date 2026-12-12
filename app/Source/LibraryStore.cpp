@@ -165,7 +165,8 @@ bool LibraryStore::matches(const LibraryItem& item, const juce::String& search) 
     const auto words = juce::StringArray::fromTokens(search.trim(), true);
     if (words.isEmpty()) return true;
     const auto tags = tagsOf(item.key()).joinIntoString(" ");
-    const auto hay = item.name + " " + item.detail + " " + tags;
+    // Also by what it is: "reverb" finds a Plate, "guitar" an Amp.
+    const auto hay = item.name + " " + item.detail + " " + tags + " " + item.about;
     for (const auto& w : words)
         if (!hay.containsIgnoreCase(w)) return false;
     return true;
