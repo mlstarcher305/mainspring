@@ -533,6 +533,12 @@ json ApiHost::library() {
         j["status"] = !on ? std::string("off") : state.empty() ? std::string("on") : state;
         j["problem"] = e.value("error", "");
         j["permissions"] = e.value("permissions", json::array());
+        j["pendingPermissions"] = e.value("pendingPermissions", json::array());
+        if (!j["pendingPermissions"].empty() && j["problem"].get<std::string>().empty()) {
+            std::string names;
+            for (const auto& p : j["pendingPermissions"]) names += (names.empty() ? "" : ", ") + p.get<std::string>();
+            j["problem"] = "It now asks for more (" + names + ") and runs without until you allow it.";
+        }
         j["hardware"] = e.value("hardware", json::array());
         j["usage"] = e.value("usage", "");
         j["lastLine"] = e.contains("lastLine") ? e["lastLine"] : json(nullptr);

@@ -207,3 +207,47 @@ A strip's entry under `mixer` may hold `"modulators"`: see [MODULATION.md](MODUL
 
 A built-in template is a project document with one extra top-level key, `"template": {"name", "description"}`,
 which is ignored when the document is opened as a project. See [TEMPLATES.md](TEMPLATES.md).
+
+## Comparing and merging projects
+
+`project.json` is text, so a project folder can live in git. The command line reads two saved projects
+and says what changed in musical terms, matching clocks, tracks, clips and groups by their ids. It needs
+no running Signalbox, and each argument is a `.signalbox` folder or a `project.json`:
+
+```
+$ signalbox project diff Monday.signalbox Tuesday.signalbox --human
+clock A
+  bpm: 120 is now 100
+track "Piano"
+  name: "Keys" is now "Piano"
+  slot 1 (chorus) added (faust)
+track "Piano" > clip "Riff"
+  notes: 1 note added (2 before, 3 now)
+Project
+  track "Drums" added (trigger, 0 clips)
+```
+
+Without `--human` the same list comes as JSON: `{"same": false, "changes": [{"where": [...], "change":
+"added" | "removed" | "changed" | "moved", "text": "..."}]}`. A note that moved or changed length counts
+as one removed and one added. Key order inside the file is ignored.
+
+`signalbox project merge <base> <ours> <theirs> --out merged.json` combines two sets of changes made
+from the same starting point. Changes to different things are both kept: one person's new notes in a
+clip and another's new track, a tempo change and a renamed track, notes added by both to the same clip.
+When both changed the same value differently, ours is kept, the place is printed on standard error as
+`conflict: ...`, and the exit code is 1. Something removed on one side and changed on the other is kept
+and reported the same way. Audio files are not merged; copy both `audio/` folders together.
+
+To have git use it for every project, add to `.gitattributes`:
+
+```
+*.signalbox/project.json merge=signalbox
+```
+
+and to `.git/config` (or with `git config`):
+
+```
+[merge "signalbox"]
+    name = Signalbox project merge
+    driver = signalbox project merge %O %A %B --out %A
+```

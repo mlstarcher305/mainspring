@@ -3,12 +3,14 @@
 // daemon, render and mcp. Output is JSON by default so programs and agents
 // can read it; --human prints it for people.
 // SPDX-License-Identifier: MIT
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
-import { dirname, join, delimiter } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { Connection, SignalboxError } from '@signalbox/sdk';
+import { dirname, join, delimiter, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Connection, SignalboxError, connect } from '@signalbox/sdk';
 import { commands, events, API_VERSION } from './commands.generated.js';
+import { KINDS, writeStarter } from './scaffold.js';
+import { diffProjects, diffText, mergeProjects, readProject } from './projectdiff.js';
 
 export { commands, events, API_VERSION };
 
@@ -206,7 +208,12 @@ export function mainHelp() {
     '  call <method> [json]   call any method by its API name with JSON params',
     '  commands               every command as JSON (for agents and scripts)',
     '  schema                 the API schema (OpenRPC JSON)',
+    '  eval <code>            run JavaScript with `sb` connected and print the result: signalbox eval "sb.clocks.list()"',
+    '  run <script.mjs> [args]  run a script file; its default export gets (sb, args)',
     '  ext logs [id]          recent extension output, then follow it (--lines N)',
+    '  ext new <folder>       write a starter extension (--kind program|driver|panel, --name, --id, --install)',
+    '  project diff <a> <b>   what changed between two saved projects, in musical terms (no Signalbox needed)',
+    '  project merge <base> <ours> <theirs>   keep both sets of changes (--out FILE; exit 1 on conflicts)',
     '  daemon [args]          run the headless engine (signalboxd)',
     '  render <scene> <wav>   render a scene offline (signalbox-render)',
     '  mcp                    run the MCP server for AI agents on stdio',
@@ -289,6 +296,11 @@ export async function run(argv, io) {
     if (first === 'watch') return await watch([second, ...rest].filter(Boolean), flags, io);
     // `ext logs` follows output; `extensions logs` is the API method (recent lines, once).
     if (first === 'ext' && second === 'logs') return await extLogs(rest[0], flags, io);
+    if (first === 'ext' && second === 'new') return await extNew(rest[0], flags, io, print);
+    if (first === 'project' && second === 'diff' && !flags.help) return projectDiff(rest, flags, io, print);
+    if (first === 'project' && second === 'merge' && !flags.help) return projectMerge(rest, flags, io);
+    if (first === 'eval') return await evalCode(second, flags, io, print);
+    if (first === 'run') return await runScript(second, rest, flags, io, print);
     if (first === 'call') {
       if (!second) throw new UsageError('usage: signalbox call <method> [json params]');
       const params = rest[0] !== undefined ? JSON.parse(readValue(rest[0], io)) : {};
@@ -364,6 +376,151 @@ async function watch(names, flags, io) {
     process.once('SIGINT', resolve);
   });
   c.close();
+  return EXIT.ok;
+}
+
+async function connected(flags, client) {
+  try {
+    return await connect({ url: flags.url, token: flags.token, client, reconnect: false, timeoutMs: flags.timeout ? Number(flags.timeout) : undefined });
+  } catch (err) {
+    if (err instanceof SignalboxError && err.code !== -32000) throw err;
+    const url = flags.url ?? process.env.SIGNALBOX_URL ?? 'ws://127.0.0.1:7400/api';
+    const e = new Error(`Signalbox is not reachable at ${url}. Start the app, or run: signalbox daemon`);
+    e.exit = EXIT.unreachable;
+    throw e;
+  }
+}
+
+const AsyncFunction = (async () => {}).constructor;
+
+/** Compiles code as an expression when it is one, else as statements (which `return` a result). */
+export function compile(code) {
+  try {
+    return new AsyncFunction('sb', 'args', `return (${code}\n);`);
+  } catch (err) {
+    if (!(err instanceof SyntaxError)) throw err;
+    return new AsyncFunction('sb', 'args', code);
+  }
+}
+
+async function evalCode(code, flags, io, print) {
+  if (!code || flags.help) {
+    const text = [
+      'signalbox eval <code>   (code, @file.js or - for stdin)',
+      '',
+      'Runs JavaScript with `sb`, the connected SDK, and prints what it gives back as JSON.',
+      'An expression is awaited: signalbox eval "sb.clocks.list()"',
+      'Statements work too, with return: signalbox eval "const t = await sb.tracks.list(); return t.tracks.length"',
+    ].join('\n');
+    if (!flags.help) throw new UsageError(text);
+    io.out(text);
+    return EXIT.ok;
+  }
+  let fn;
+  try {
+    fn = compile(readValue(code, io));
+  } catch (err) {
+    throw new UsageError(`the code does not parse: ${err.message}`);
+  }
+  const sb = await connected(flags, 'signalbox eval');
+  try {
+    const result = await fn(sb, []);
+    if (result !== undefined && !flags.quiet) print(result);
+  } finally {
+    sb.close();
+  }
+  return EXIT.ok;
+}
+
+async function runScript(file, args, flags, io, print) {
+  if (!file || flags.help) {
+    const text = [
+      'signalbox run <script.mjs> [args ...]',
+      '',
+      'Runs a script. When it has a default export, that function is called with (sb, args): sb is the',
+      'connected SDK, and what it returns is printed as JSON. A script without one just runs; it can',
+      'connect by itself with: const { connect } = await import(process.env.SIGNALBOX_SDK)',
+    ].join('\n');
+    if (!flags.help) throw new UsageError(text);
+    io.out(text);
+    return EXIT.ok;
+  }
+  const path = resolve(file);
+  if (!existsSync(path)) throw new UsageError(`no such script: ${file}`);
+  process.env.SIGNALBOX_SDK ??= import.meta.resolve('@signalbox/sdk');
+  if (flags.url) process.env.SIGNALBOX_URL = flags.url;
+  if (flags.token) process.env.SIGNALBOX_TOKEN = flags.token;
+  const mod = await import(pathToFileURL(path).href);
+  if (typeof mod.default !== 'function') return EXIT.ok;
+  const sb = await connected(flags, `signalbox run ${file}`);
+  try {
+    const result = await mod.default(sb, args);
+    if (result !== undefined && !flags.quiet) print(result);
+  } finally {
+    sb.close();
+  }
+  return EXIT.ok;
+}
+
+const reading = (path) => {
+  try {
+    return readProject(path);
+  } catch (err) {
+    throw new UsageError(err.message);
+  }
+};
+
+function projectDiff(paths, flags, io, print) {
+  if (paths.length !== 2) throw new UsageError('usage: signalbox project diff <a> <b>   (each a .signalbox folder or a project.json)');
+  const changes = diffProjects(reading(paths[0]), reading(paths[1]));
+  if (flags.human) io.out(diffText(changes));
+  else print({ same: changes.length === 0, changes: changes.map(({ where, change, text }) => ({ where, change, text })) });
+  return EXIT.ok;
+}
+
+function projectMerge(paths, flags, io) {
+  if (paths.length !== 3 || flags.out === true)
+    throw new UsageError('usage: signalbox project merge <base> <ours> <theirs> [--out FILE]   (each a .signalbox folder or a project.json)');
+  const { project, conflicts } = mergeProjects(...paths.map(reading));
+  const text = JSON.stringify(project, null, 2);
+  if (flags.out) writeFileSync(flags.out, text + '\n');
+  else io.out(text);
+  for (const c of conflicts) io.err(`conflict: ${c.text}`);
+  return conflicts.length ? EXIT.apiError : EXIT.ok;
+}
+
+async function extNew(folder, flags, io, print) {
+  if (flags.help || !folder) {
+    const text = [
+      'signalbox ext new <folder> [--kind program|driver|panel] [--name "My thing"] [--id org.example.my-thing] [--install]',
+      '',
+      'Writes a starter extension that installs and runs as it is: manifest, main.js, README.md and an',
+      'AGENTS.md for coding agents. The folder must be new or empty. --install also installs it in the',
+      'running Signalbox.',
+      '',
+      'Kinds:',
+      ...Object.entries(KINDS).map(([k, v]) => `  ${k.padEnd(8)} ${v}`),
+    ].join('\n');
+    if (!flags.help) throw new UsageError(text);
+    io.out(text);
+    return EXIT.ok;
+  }
+  for (const f of ['kind', 'name', 'id']) if (flags[f] === true) throw new UsageError(`--${f} needs a value`);
+  let made;
+  try {
+    made = writeStarter(folder, { kind: flags.kind, name: flags.name, id: flags.id, apiVersion: API_VERSION });
+  } catch (err) {
+    throw new UsageError(err.message);
+  }
+  if (flags.install) {
+    const c = await open(flags);
+    try {
+      made.installed = await c.call('extensions.install', { path: made.folder });
+    } finally {
+      c.close();
+    }
+  } else made.next = `signalbox extensions install ${JSON.stringify(made.folder)}`;
+  print(made);
   return EXIT.ok;
 }
 

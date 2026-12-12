@@ -83,6 +83,20 @@ tools: run Claude Code in the repository, so it can read `extensions/` for
 examples, write the new folder, run its test with `node --test`, and install
 it with `extensions_install`.
 
+## Ask an agent to build an extension
+
+```sh
+signalbox ext new ~/signalbox-extensions/my-idea --install
+```
+
+Open that folder in your coding agent and say what it should do. The folder's `AGENTS.md` tells the
+agent the rules (an extension edits and follows; it never sits in the live note or audio path), how to
+read the API from the command line and how to watch its own log. Signalbox restarts the extension
+whenever a file changes, so the agent can try each step.
+
+For one-off jobs an agent does not need an extension at all: `signalbox eval "<code>"` runs a few
+lines with `sb` connected and prints the result.
+
 ## Without MCP
 
 Agents that can run commands can use the [`signalbox` command](command-line.md)

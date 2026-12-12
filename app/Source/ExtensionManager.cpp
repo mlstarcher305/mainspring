@@ -448,9 +448,20 @@ public:
             const json perms = m.value("permissions", json::array());
             juce::String text;
             if (perms.empty()) text = "Only listen: it asks for no permissions.";
+            const json waiting = example ? json::array() : item.value("pendingPermissions", json::array());
+            auto isWaiting = [&](const json& p) { return std::find(waiting.begin(), waiting.end(), p) != waiting.end(); };
             for (const auto& p : perms)
-                text << juce::String(juce::CharPointer_UTF8("\xe2\x80\xa2 ")) << ExtensionManager::describePermission(p.get<std::string>()) << "\n";
+                if (!isWaiting(p))
+                    text << juce::String(juce::CharPointer_UTF8("\xe2\x80\xa2 ")) << ExtensionManager::describePermission(p.get<std::string>()) << "\n";
+            if (text.isEmpty()) text = "Only listen, for now.";
             para(text.trimEnd(), T().text, T().smallFontSize + 1.0f);
+            if (!waiting.empty()) {
+                heading("It also asks to");
+                juce::String more;
+                for (const auto& p : waiting)
+                    more << juce::String(juce::CharPointer_UTF8("\xe2\x80\xa2 ")) << ExtensionManager::describePermission(p.get<std::string>()) << "\n";
+                para(more.trimEnd(), T().text, T().smallFontSize + 1.0f);
+            }
         }
         const juce::String path = example ? examplePath : str(item, "path");
         if (path.isNotEmpty()) {
@@ -493,6 +504,8 @@ public:
             lastLog_.clear();
             updateLog();
         };
+        allow_.onClick = [this] { owner_.allowPermissions(item_); };
+        allow_.setTooltip("Let it do what it has asked for since you installed it");
         reload_.onClick = [this] { owner_.reload(item_); };
         reveal_.onClick = [this] {
             if (example_) example_->folder.revealToUser();
@@ -506,7 +519,7 @@ public:
         from_.setTooltip("It comes with this extension; turn it off or remove it there");
     }
 
-    std::vector<juce::Button*> buttons() { return {&primary_, &panel_, &output_, &from_, &reload_, &reveal_, &remove_}; }
+    std::vector<juce::Button*> buttons() { return {&primary_, &allow_, &panel_, &output_, &from_, &reload_, &reveal_, &remove_}; }
 
     void show(const json* item, const ExtensionManager::Example* example) {
         const std::string before = item_.is_object() ? item_.value("id", "") : std::string();
@@ -541,6 +554,8 @@ public:
                 panel_.setEnabled(item_.value("enabled", false));
                 panel_.setVisible(hasPanel);
                 output_.setVisible(true);
+                allow_.setVisible(!item_.value("pendingPermissions", json::array()).empty());
+                allow_.setEnabled(!locked);
             }
             reload_.setVisible(can.value("reload", false));
             reveal_.setVisible(can.value("reveal", false) && !item_.value("path", "").empty());
@@ -588,6 +603,7 @@ public:
             row.removeFromLeft(6);
         };
         place(primary_, row1, 92);
+        place(allow_, row1, 72);
         place(panel_, row1, 96);
         place(output_, row1, 80);
         place(from_, row1, std::max(0, row1.getWidth()));
@@ -612,7 +628,7 @@ private:
     const ExtensionManager::Example* example_ = nullptr;
     InfoView info_;
     juce::Viewport viewport_;
-    juce::TextButton from_, primary_, panel_{"Open panel"}, output_{"Output"}, reload_{"Reload"},
+    juce::TextButton from_, primary_, allow_{"Allow"}, panel_{"Open panel"}, output_{"Output"}, reload_{"Reload"},
         reveal_{
 #if JUCE_MAC
             "Show in Finder"
@@ -872,6 +888,21 @@ juce::String ExtensionManager::logFor(const std::string& extensionId) {
 
 void ExtensionManager::setEnabled(const json& item, bool on) {
     tryCall("library.setEnabled", {{"item", item["id"]}, {"enabled", on}});
+}
+
+void ExtensionManager::allowPermissions(const json& item) {
+    const json waiting = item.value("pendingPermissions", json::array());
+    if (waiting.empty()) return;
+    juce::String message = str(item, "name") + " asks to also:\n";
+    for (const auto& p : waiting) message << "\n  - " << describePermission(p.get<std::string>());
+    const std::string id = item["id"].get<std::string>().substr(10);
+    juce::Component::SafePointer<ExtensionManager> safe(this);
+    juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, "Allow more?", message, "Allow", "Not now", this,
+                                       juce::ModalCallbackFunction::create([safe, id](int ok) {
+                                           if (!ok || !safe) return;
+                                           safe->tryCall("extensions.grant", {{"extension", id}});
+                                           safe->refresh(true);
+                                       }));
 }
 
 void ExtensionManager::reload(const json& item) {

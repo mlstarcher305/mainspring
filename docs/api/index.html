@@ -197,6 +197,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#extensions.uninstall">extensions.uninstall</a>
 <a href="#extensions.setEnabled">extensions.setEnabled</a>
 <a href="#extensions.restart">extensions.restart</a>
+<a href="#extensions.grant">extensions.grant</a>
 <a href="#extensions.logs">extensions.logs</a>
 <h2>events</h2>
 <a href="#events.subscribe">events.subscribe</a>
@@ -8074,6 +8075,68 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;error&quot;: &quot;&quot;
 }</pre></div></div>
 </section>
+<section class="m" id="extensions.grant"><h3>extensions.grant</h3><p class="sum">Allow the permissions an extension has asked for since it was installed.</p>
+<p class="desc">Installing an extension allows what its manifest asks for at that moment. When a later version of the manifest asks for more, the extra permissions wait in Extension.pendingPermissions and the extension keeps running with what it had; calls that need a waiting permission fail with 1009. This allows them (all that wait, or only the ones listed) and restarts the extension. A permission the manifest stops asking for is forgotten, so asking again later waits again. It is a person's decision: a call from an extension is refused with 1009, whatever permissions it has. Only from this computer.</p>
+<div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends extensions.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>extension</code> <span class="req">required</span></td><td><code>ExtensionId</code></td><td>The extension's id. <span style="color:var(--muted)">(3 to 128 characters)</span></td></tr>
+<tr><td><code>permissions</code></td><td><code>Permission[]</code></td><td>Which waiting permissions to allow. Left out: all of them. <span style="color:var(--muted)">(each one of &quot;transport&quot;, &quot;clocks&quot;, &quot;tracks&quot;, &quot;clips&quot;, &quot;slots&quot;, &quot;mixer&quot;, &quot;export&quot;, &quot;project&quot;, &quot;extensions&quot;, &quot;signals&quot;, &quot;show&quot;, &quot;theme&quot;, &quot;layout&quot;, &quot;samples&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Extension">Extension</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1009</code> Not permitted, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing waiting: the extension is returned as it is <span style="font-weight:400">(after extensions.install)</span></div>
+<pre>await ms.extensions.grant({ extension: &quot;org.signalbox.step-sequencer&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.grant&quot;,
+  &quot;params&quot;: {
+    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;org.signalbox.step-sequencer&quot;,
+  &quot;name&quot;: &quot;Step sequencer&quot;,
+  &quot;version&quot;: &quot;0.1.0&quot;,
+  &quot;description&quot;: &quot;A 16-step drum and note sequencer with its own panel.&quot;,
+  &quot;path&quot;: &quot;{repo}/extensions/step-sequencer&quot;,
+  &quot;enabled&quot;: true,
+  &quot;state&quot;: &quot;running&quot;,
+  &quot;restarts&quot;: 0,
+  &quot;permissions&quot;: [
+    &quot;transport&quot;,
+    &quot;clocks&quot;,
+    &quot;tracks&quot;,
+    &quot;clips&quot;,
+    &quot;slots&quot;
+  ],
+  &quot;panel&quot;: &quot;/extensions/org.signalbox.step-sequencer/&quot;,
+  &quot;views&quot;: [
+    {
+      &quot;id&quot;: &quot;org.signalbox.step-sequencer/pattern&quot;,
+      &quot;title&quot;: &quot;Step sequencer&quot;,
+      &quot;region&quot;: &quot;bottom&quot;,
+      &quot;url&quot;: &quot;/extensions/org.signalbox.step-sequencer/index.html&quot;
+    }
+  ],
+  &quot;error&quot;: &quot;&quot;,
+  &quot;pendingPermissions&quot;: []
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A permission it does not ask for <span style="font-weight:400">(after extensions.install)</span></div>
+<pre>await ms.extensions.grant({ extension: &quot;org.signalbox.step-sequencer&quot;, permissions: [&quot;mixer&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;extensions.grant&quot;,
+  &quot;params&quot;: {
+    &quot;extension&quot;: &quot;org.signalbox.step-sequencer&quot;,
+    &quot;permissions&quot;: [
+      &quot;mixer&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
 <section class="m" id="extensions.logs"><h3>extensions.logs</h3><p class="sum">Read the last lines an extension printed, and Signalbox's notes about it.</p>
 <p class="desc">Signalbox keeps the last 500 lines for each installed extension (stdout, stderr and host notes such as started, reloaded or exited), oldest first, so you can see why an extension failed without having been subscribed to extensions.log at the time. The lines are kept in memory only and start empty when Signalbox starts.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
@@ -11933,7 +11996,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   state: &quot;starting&quot; | &quot;running&quot; | &quot;stopped&quot; | &quot;crashed&quot; | &quot;waiting&quot;;
   /** Restarts since it was installed or enabled. */
   restarts: number;
+  /** What its manifest asks for. */
   permissions: Permission[];
+  /** Asked for by the manifest since the install and not allowed yet (see extensions.grant). The extension runs without them. */
+  pendingPermissions?: Permission[];
   /** URL path of its panel page, or empty if it has none. */
   panel: string;
   /** Pages of its panel that the app shows as views in its side rails, bottom dock or a floating panel (manifest &quot;views&quot;). */
@@ -12532,6 +12598,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   adds: LibraryAdd[];
   /** Extensions: what it may do. */
   permissions: Permission[];
+  /** Extensions: permissions asked for since the install and not allowed yet (see extensions.grant). */
+  pendingPermissions?: Permission[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
   /** Extensions: how to use it, from its manifest. */

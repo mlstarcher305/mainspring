@@ -2,7 +2,7 @@
 
 # signalbox command reference
 
-Every API method as a command (API 0.1.0). Required parameters are positional, in the order shown; optional ones are flags. Lists and objects are JSON (or `@file.json`, or `-` for stdin). Output is JSON unless you pass `--human`. See [the CLI guide](../guides/command-line.md) for options, exit codes and the extra commands (`watch`, `call`, `daemon`, `render`, `mcp`, `ext logs`).
+Every API method as a command (API 0.1.0). Required parameters are positional, in the order shown; optional ones are flags. Lists and objects are JSON (or `@file.json`, or `-` for stdin). Output is JSON unless you pass `--human`. See [the CLI guide](../guides/command-line.md) for options, exit codes and the extra commands (`watch`, `call`, `eval`, `run`, `ext new`, `ext logs`, `project diff`, `project merge`, `daemon`, `render`, `mcp`).
 
 ## session
 
@@ -1428,6 +1428,23 @@ Example, restart the step sequencer:
 
 ```sh
 signalbox extensions restart org.signalbox.step-sequencer
+```
+
+### signalbox extensions grant
+
+Allow the permissions an extension has asked for since it was installed. Only from this computer.
+
+```
+signalbox extensions grant <extension> [--permissions <json>]
+```
+
+- `<extension>` (string): The extension's id.
+- `--permissions` (json): Which waiting permissions to allow. Left out: all of them.
+
+Example, nothing waiting: the extension is returned as it is:
+
+```sh
+signalbox extensions grant org.signalbox.step-sequencer
 ```
 
 ### signalbox extensions logs

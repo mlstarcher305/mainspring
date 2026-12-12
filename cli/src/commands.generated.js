@@ -2929,6 +2929,40 @@ export const commands = [
   },
   {
     "namespace": "extensions",
+    "verb": "grant",
+    "method": "extensions.grant",
+    "summary": "Allow the permissions an extension has asked for since it was installed.",
+    "description": "Installing an extension allows what its manifest asks for at that moment. When a later version of the manifest asks for more, the extra permissions wait in Extension.pendingPermissions and the extension keeps running with what it had; calls that need a waiting permission fail with 1009. This allows them (all that wait, or only the ones listed) and restarts the extension. A permission the manifest stops asking for is forgotten, so asking again later waits again. It is a person's decision: a call from an extension is refused with 1009, whatever permissions it has. Only from this computer.",
+    "localOnly": true,
+    "params": [
+      {
+        "name": "extension",
+        "flag": "extension",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The extension's id."
+      },
+      {
+        "name": "permissions",
+        "flag": "permissions",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Which waiting permissions to allow. Left out: all of them."
+      }
+    ],
+    "example": {
+      "name": "Nothing waiting: the extension is returned as it is",
+      "argv": [
+        "extensions",
+        "grant",
+        "org.signalbox.step-sequencer"
+      ]
+    }
+  },
+  {
+    "namespace": "extensions",
     "verb": "logs",
     "method": "extensions.logs",
     "summary": "Read the last lines an extension printed, and Signalbox's notes about it.",

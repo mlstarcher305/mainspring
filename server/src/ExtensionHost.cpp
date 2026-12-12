@@ -273,6 +273,38 @@ struct ExtensionHost::Ext {
     bool restartAfterStop = false;
     int64_t nextScanMs = 0;
     int64_t stamp = 0;
+
+    // The permissions a person has agreed to. Installing agrees to what the
+    // manifest asks then; what a later manifest adds waits in pending() until
+    // extensions.grant, and the process runs with allowed() meanwhile.
+    std::set<std::string> granted;
+    std::vector<std::string> allowed() const {
+        std::vector<std::string> out;
+        for (const auto& p : m.permissions)
+            if (granted.count(p)) out.push_back(p);
+        return out;
+    }
+    std::vector<std::string> pending() const {
+        std::vector<std::string> out;
+        for (const auto& p : m.permissions)
+            if (!granted.count(p)) out.push_back(p);
+        return out;
+    }
+    TokenScope scope() const {
+        const auto a = allowed();
+        return {m.id, {a.begin(), a.end()}};
+    }
+    // After the manifest was read again: a permission it no longer asks for
+    // is forgotten, so asking for it again later needs a yes again.
+    // Returns what it newly asks for.
+    std::vector<std::string> reviewManifest(const std::vector<std::string>& pendingBefore) {
+        std::set<std::string> asked(m.permissions.begin(), m.permissions.end());
+        for (auto it = granted.begin(); it != granted.end();) it = asked.count(*it) ? std::next(it) : granted.erase(it);
+        std::vector<std::string> fresh;
+        for (const auto& p : pending())
+            if (std::find(pendingBefore.begin(), pendingBefore.end(), p) == pendingBefore.end()) fresh.push_back(p);
+        return fresh;
+    }
 };
 
 ExtensionHost::ExtensionHost(Options options) : options_(std::move(options)) {
@@ -323,6 +355,11 @@ json viewsJson(const std::string& extId, const ExtensionManifest& m) {
                        {"icon", v.icon}});
     return out;
 }
+std::string joined(const std::vector<std::string>& words) {
+    std::string out;
+    for (const auto& w : words) out += (out.empty() ? "" : ", ") + w;
+    return out;
+}
 }  // namespace
 
 json ExtensionHost::toJson(const Ext& e) const {
@@ -335,6 +372,7 @@ json ExtensionHost::toJson(const Ext& e) const {
             {"state", e.state},
             {"restarts", e.restarts},
             {"permissions", e.m.permissions},
+            {"pendingPermissions", e.pending()},
             {"panel", e.m.panel.empty() ? std::string() : "/extensions/" + e.m.id + "/"},
             {"views", viewsJson(e.m.id, e.m)},
             {"hardware", e.m.hardware},
@@ -449,6 +487,8 @@ void ExtensionHost::bind(Api& api) {
         }
         auto e = std::make_unique<Ext>();
         e->m = std::move(manifest);
+        // Installing is the yes to everything the manifest asks for now.
+        e->granted = {e->m.permissions.begin(), e->m.permissions.end()};
         e->path = folder;
         e->stamp = 0;
         Ext& ref = *e;
@@ -516,7 +556,7 @@ void ExtensionHost::bind(Api& api) {
         e.error.clear();
         // Pick up a changed manifest too.
         try {
-            e.m = ExtensionManifest::load(e.path, apiVersion_);
+            reloadManifest(e);
             updateMounts();
         } catch (const ApiError& err) {
             e.error = err.what();
@@ -531,13 +571,53 @@ void ExtensionHost::bind(Api& api) {
         changed(e);
         return toJson(e);
     });
+
+    api.on("extensions.grant", [this](const json& p, CallContext& ctx) {
+        // A person's decision: an extension cannot give permissions, to itself or to another.
+        if (!ctx.extension.empty())
+            throw ApiError(errc::Forbidden, "Extensions cannot grant permissions; that takes a person, in Settings > Extensions",
+                           json{{"permission", "extensions"}});
+        Ext& e = get(p.at("extension").get<std::string>());
+        const auto waiting = e.pending();
+        std::vector<std::string> wanted = waiting;
+        if (p.contains("permissions")) {
+            wanted = p["permissions"].get<std::vector<std::string>>();
+            for (const auto& w : wanted)
+                if (std::find(waiting.begin(), waiting.end(), w) == waiting.end() && !e.granted.count(w))
+                    throw ApiError(errc::InvalidValue, e.m.name + " does not ask for \"" + w + "\"", json{{"permission", w}});
+        }
+        bool any = false;
+        for (const auto& w : wanted) any = e.granted.insert(w).second || any;
+        if (any) {
+            hostLine(e, "allowed: " + joined(wanted));
+            save();
+            if (e.pid > 0) {
+                requestStop(e, true);
+                e.state = "starting";
+            } else if (e.enabled) {
+                spawn(e);
+            }
+        }
+        changed(e);
+        return toJson(e);
+    });
+}
+
+void ExtensionHost::reloadManifest(Ext& e) {
+    const auto before = e.pending();
+    e.m = ExtensionManifest::load(e.path, apiVersion_);
+    const auto fresh = e.reviewManifest(before);
+    if (!fresh.empty()) {
+        hostLine(e, "now asks for more: " + joined(fresh) + ". It runs without until allowed in Settings > Extensions.");
+        save();
+    }
 }
 
 void ExtensionHost::attach(Server* server) {
     server_ = server;
     if (!server_) return;
     for (auto& [id, e] : exts_)
-        if (!e->token.empty()) server_->addScopedToken(e->token, {e->m.id, {e->m.permissions.begin(), e->m.permissions.end()}});
+        if (!e->token.empty()) server_->addScopedToken(e->token, e->scope());
     updateMounts();
 }
 
@@ -591,7 +671,7 @@ void ExtensionHost::spawn(Ext& e) {
     }
     dropToken(e);
     e.token = randomToken(24);
-    server_->addScopedToken(e.token, {e.m.id, {e.m.permissions.begin(), e.m.permissions.end()}});
+    server_->addScopedToken(e.token, e.scope());
 
     int out[2], err[2], in[2];
     if (::pipe(out) != 0) return;
@@ -830,7 +910,7 @@ void ExtensionHost::poll() {
                 e.stamp = stamp;
                 if (!e.enabled) continue;
                 try {
-                    e.m = ExtensionManifest::load(e.path, apiVersion_);
+                    reloadManifest(e);
                 } catch (const ApiError& err) {
                     e.error = err.what();
                     hostLine(e, std::string("files changed, but the manifest is not valid: ") + err.what());
@@ -894,7 +974,7 @@ void ExtensionHost::stopAll() {
 void ExtensionHost::save() const {
     if (options_.registryFile.empty() || options_.registryFile == "-") return;
     json j = {{"extensions", json::array()}};
-    for (const auto& [id, e] : exts_) j["extensions"].push_back({{"path", e->path.string()}, {"enabled", e->enabled}});
+    for (const auto& [id, e] : exts_) j["extensions"].push_back({{"path", e->path.string()}, {"enabled", e->enabled}, {"granted", e->granted}});
     std::error_code ec;
     fs::create_directories(fs::path(options_.registryFile).parent_path(), ec);
     const std::string tmp = options_.registryFile + ".tmp";
@@ -922,6 +1002,14 @@ void ExtensionHost::load() {
             e->m = ExtensionManifest::load(folder, apiVersion_);
             e->path = folder;
             e->enabled = item.value("enabled", true);
+            // Lists written before permissions were reviewed have no "granted": what was installed stays allowed.
+            if (item.contains("granted") && item["granted"].is_array()) {
+                for (const auto& g : item["granted"])
+                    if (g.is_string()) e->granted.insert(g.get<std::string>());
+                e->reviewManifest({});
+            } else {
+                e->granted = {e->m.permissions.begin(), e->m.permissions.end()};
+            }
             e->stamp = folderStamp(*e);
             e->nextScanMs = nowMs() + 1000;
             const std::string id = e->m.id;
