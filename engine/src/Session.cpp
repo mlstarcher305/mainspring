@@ -534,7 +534,17 @@ void Session::ClockModel::rebuildMap() {
     std::vector<ChordSpan> spans;
     for (const auto& c : chords)
         if (findChord(c.type)) spans.push_back({c.quarter, c.root, chordTones(c)});
-    map = std::make_shared<const TimeMap>(std::move(t), std::move(m), std::move(spans));
+    // Keys go in the map only when the key changes along the clock.
+    std::vector<KeySpan> keys;
+    if (!keyChanges.empty()) {
+        auto maskOf = [](const std::string& scale) {
+            const ScaleDef* def = findScale(scale);
+            return def ? def->mask : uint16_t{0};
+        };
+        keys.push_back({0.0, keyRoot, maskOf(keyScale)});
+        for (const auto& k : keyChanges) keys.push_back({k.quarter, k.root, maskOf(k.scale)});
+    }
+    map = std::make_shared<const TimeMap>(std::move(t), std::move(m), std::move(spans), std::move(keys));
 }
 
 void Session::pushMap(ClockModel& c) {
@@ -558,6 +568,21 @@ void Session::clockKeyFromJson(const json& c, ClockModel& cm) {
     if (!findScale(scale)) return;
     cm.keyScale = scale;
     cm.keyRoot = ((c["key"].value("root", 0) % 12) + 12) % 12;
+}
+
+void Session::keyChangesFromJson(const json& c, ClockModel& cm) {
+    cm.keyChanges.clear();
+    if (!c.contains("keyChanges") || !c["keyChanges"].is_array()) return;
+    for (const auto& k : c["keyChanges"]) {
+        if (!k.is_object()) continue;
+        KeyChange change;
+        change.quarter = k.value("at", 0.0);
+        change.scale = k.value("scale", std::string());
+        change.root = change.scale.empty() ? 0 : ((k.value("root", 0) % 12) + 12) % 12;
+        if (change.quarter > 0.0 && (change.scale.empty() || findScale(change.scale))) cm.keyChanges.push_back(change);
+    }
+    std::stable_sort(cm.keyChanges.begin(), cm.keyChanges.end(),
+                     [](const KeyChange& a, const KeyChange& b) { return a.quarter < b.quarter; });
 }
 
 bool Session::writeChords(const std::string& clock, const std::string& text, double at, double& end, std::string& error) {
@@ -650,6 +675,54 @@ bool Session::setChords(const std::string& clock, std::vector<ChordPoint> chords
     return true;
 }
 
+bool Session::setKeyChanges(const std::string& clock, std::vector<KeyChange> changes, std::string& error) {
+    ClockModel* c = findClockModel(clock);
+    if (!c) {
+        error = "no clock '" + clock + "'";
+        return false;
+    }
+    if (static_cast<int>(changes.size()) > kMaxKeyChanges) {
+        error = "a clock holds at most " + std::to_string(kMaxKeyChanges) + " key changes";
+        return false;
+    }
+    for (auto& k : changes) {
+        if (!std::isfinite(k.quarter) || k.quarter <= 0.0) {
+            error = "a key change is at a quarter after 0 (the key at the start is the clock's key)";
+            return false;
+        }
+        if (!k.scale.empty() && !findScale(k.scale)) {
+            error = "'" + k.scale + "' is not a scale";
+            return false;
+        }
+        if (k.root < 0 || k.root > 11) {
+            error = "the root is a note from 0 (C) to 11 (B)";
+            return false;
+        }
+        if (k.scale.empty()) k.root = 0;
+    }
+    std::stable_sort(changes.begin(), changes.end(), [](const KeyChange& a, const KeyChange& b) { return a.quarter < b.quarter; });
+    // Two at one place keep the later one; one that repeats the key before it is dropped.
+    std::vector<KeyChange> tidy;
+    for (auto& k : changes) {
+        if (!tidy.empty() && std::abs(tidy.back().quarter - k.quarter) < 1e-9) tidy.pop_back();
+        tidy.push_back(std::move(k));
+    }
+    changes.clear();
+    for (auto& k : tidy) {
+        const int beforeRoot = changes.empty() ? c->keyRoot : changes.back().root;
+        const std::string& beforeScale = changes.empty() ? c->keyScale : changes.back().scale;
+        if (k.scale == beforeScale && (k.scale.empty() || k.root == beforeRoot)) continue;
+        changes.push_back(std::move(k));
+    }
+    if (changes == c->keyChanges) return true;
+    EditScope editScope(*this, "Key changes");
+    c->keyChanges = std::move(changes);
+    pushMap(*c);
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
+}
+
 bool Session::setClockKey(const std::string& clock, int root, const std::string& scale, std::string& error) {
     EditScope editScope(*this, "Key");
     ClockModel* c = findClockModel(clock);
@@ -669,6 +742,7 @@ bool Session::setClockKey(const std::string& clock, int root, const std::string&
     c->keyScale = scale;
     c->keyRoot = scale.empty() ? 0 : root;
     pushKey(*c);
+    if (!c->keyChanges.empty()) pushMap(*c);  // the first key is in the map too
     // Patterns written in steps of the key (s1 s3 s5) are read again in the new one.
     for (auto& t : tracks_)
         if (t.clock == c->id) renderPatterns(t, was);
@@ -788,6 +862,7 @@ SessionState Session::state() const {
         ci.baseMeter = c.meter;
         ci.keyRoot = c.keyRoot;
         ci.keyScale = c.keyScale;
+        ci.keyChanges = c.keyChanges;
         ci.chords = c.chords;
         ci.numerator = v.numerator;
         ci.denominator = v.denominator;
@@ -2487,6 +2562,11 @@ void Session::applyProjectJson(const std::string& text) {
             std::string ignored;
             setClockKey(id, wanted.keyRoot, wanted.keyScale, ignored);
         }
+        keyChangesFromJson(c, wanted);
+        if (wanted.keyChanges != cm->keyChanges) {
+            std::string ignored;
+            setKeyChanges(id, wanted.keyChanges, ignored);
+        }
         if (wanted.chords != cm->chords) {
             std::string ignored;
             setChords(id, wanted.chords, ignored);
@@ -2729,6 +2809,15 @@ std::string Session::toJson() const {
         json cj = {{"id", c.id}, {"bpm", c.bpm}, {"meter", {c.meter.numerator, c.meter.denominator}}};
         if (!c.linkedTo.empty()) cj["link"] = {{"to", c.linkedTo}, {"ratio", c.ratio}};
         if (!c.keyScale.empty()) cj["key"] = {{"root", c.keyRoot}, {"scale", c.keyScale}};
+        if (!c.keyChanges.empty()) {
+            json changes = json::array();
+            for (const auto& k : c.keyChanges) {
+                json one = {{"at", k.quarter}};
+                if (!k.scale.empty()) one["root"] = k.root, one["scale"] = k.scale;
+                changes.push_back(one);
+            }
+            cj["keyChanges"] = changes;
+        }
         if (!c.chords.empty()) {
             json chords = json::array();
             for (const auto& p : c.chords) {
@@ -3193,6 +3282,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
             }
             clockMapsFromJson(c, cm);
             clockKeyFromJson(c, cm);
+            keyChangesFromJson(c, cm);
             clocks.push_back(cm);
         }
         if (clocks.empty()) throw std::runtime_error("a project needs at least one clock");

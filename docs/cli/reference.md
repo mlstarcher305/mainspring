@@ -273,6 +273,23 @@ Example, put clock a in D minor:
 signalbox clocks set-key a --root 2 --scale minor
 ```
 
+### signalbox clocks set-key-changes
+
+Set the key changes along a clock.
+
+```
+signalbox clocks set-key-changes <clock> <changes>
+```
+
+- `<clock>` (string): The clock's id.
+- `<changes>` (json): The key changes, in any order.
+
+Example, go up a tone at bar 9 of clock a:
+
+```sh
+signalbox clocks set-key-changes a '[{"at":32,"root":2,"scale":"major"}]'
+```
+
 ### signalbox clocks set-chords
 
 Set the chords along a clock.

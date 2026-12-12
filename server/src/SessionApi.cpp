@@ -78,6 +78,19 @@ json SessionApi::clockJson(const ClockInfo& c) {
         j["key"] = {{"root", c.keyRoot},
                     {"scale", c.keyScale},
                     {"name", std::string(kNoteNames[static_cast<size_t>(c.keyRoot)]) + " " + def->name}};
+    if (!c.keyChanges.empty()) {
+        json changes = json::array();
+        for (const auto& k : c.keyChanges) {
+            json one = {{"at", k.quarter}};
+            if (const ScaleDef* scale = findScale(k.scale)) {
+                one["root"] = k.root;
+                one["scale"] = k.scale;
+                one["name"] = std::string(kNoteNames[static_cast<size_t>(k.root)]) + " " + scale->name;
+            }
+            changes.push_back(one);
+        }
+        j["keyChanges"] = changes;
+    }
     if (!c.chords.empty()) {
         json chords = json::array();
         for (const auto& p : c.chords) {
@@ -519,6 +532,16 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         std::string error;
         if (!session_.setClockKey(id, p.value("root", 0), scale, error))
             throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
+        return clockJson(clock(session_.state(), p["clock"]));
+    });
+    api_.on("clocks.setKeyChanges", [this](const json& p, CallContext&) {
+        const std::string id = clock(session_.state(), p["clock"]).id;
+        std::vector<KeyChange> changes;
+        for (const auto& k : p["changes"])
+            changes.push_back({k["at"].get<double>(), k.value("root", 0),
+                               k.contains("scale") && k["scale"].is_string() ? k["scale"].get<std::string>() : std::string()});
+        std::string error;
+        if (!session_.setKeyChanges(id, std::move(changes), error)) throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
         return clockJson(clock(session_.state(), p["clock"]));
     });
     api_.on("clocks.setChords", [this](const json& p, CallContext&) {

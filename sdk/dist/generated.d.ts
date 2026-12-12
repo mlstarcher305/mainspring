@@ -98,6 +98,8 @@ export interface ClockState {
     key?: ClockKey;
     /** Present when the clock has chords along it: every chord, in order. */
     chords?: ChordChange[];
+    /** Key changes after the start, in order. Present only when there are any. */
+    keyChanges?: KeyChange[];
 }
 export interface ClockPosition {
     id: ClockId;
@@ -1478,6 +1480,16 @@ export interface RefusedCall {
     /** How many times. */
     calls: number;
 }
+/** A change of key along a clock: from `at` on, this key holds until the next change. */
+export interface KeyChange {
+    /** Where it takes over, in quarters from the clock's start. */
+    at: number;
+    /** The root note: 0 is C up to 11 for B. Left out when there is no key from here. */
+    root?: number;
+    scale?: ScaleId;
+    /** The key as people say it, such as "D Major". In results only. */
+    name?: string;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -1602,6 +1614,15 @@ export interface ClocksSetKeyParams {
 }
 /** Result of clocks.setKey. */
 export type ClocksSetKeyResult = ClockState;
+/** Parameters of clocks.setKeyChanges. */
+export interface ClocksSetKeyChangesParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** The key changes, in any order. */
+    changes: KeyChange[];
+}
+/** Result of clocks.setKeyChanges. */
+export type ClocksSetKeyChangesResult = ClockState;
 /** Parameters of clocks.setChords. */
 export interface ClocksSetChordsParams {
     /** The clock's id. */
@@ -3893,6 +3914,10 @@ export interface Methods {
         params: ClocksSetKeyParams;
         result: ClocksSetKeyResult;
     };
+    "clocks.setKeyChanges": {
+        params: ClocksSetKeyChangesParams;
+        result: ClocksSetKeyChangesResult;
+    };
     "clocks.setChords": {
         params: ClocksSetChordsParams;
         result: ClocksSetChordsResult;
@@ -4915,6 +4940,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setKey: (params: ClocksSetKeyParams) => Promise<ClocksSetKeyResult>;
+        /**
+         * Set the key changes along a clock.
+         * The key from `clocks.setKey` holds from the clock's start. Each change here takes over from its place on: Scale MIDI effects whose Key is set to Clock follow the key in force at each note. A change with no scale is a stretch with no key. The list replaces the one before and an empty list clears it; two changes at one place keep the later one, and a change that repeats the key before it is dropped. It is one undo step and is saved with the project.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setKeyChanges: (params: ClocksSetKeyChangesParams) => Promise<ClocksSetKeyChangesResult>;
         /**
          * Set the chords along a clock.
          * A clock can carry a chord progression: each chord holds from its quarter until the next one. Scale MIDI effects whose Key is set to Chord move notes onto the tones of the chord playing at that moment, the arrangement shows the chords above the ruler, and programs read them from `state.get` to write parts that fit. The list replaces the one before; an empty list clears it. A chord of type `none` marks a stretch with no chord. It is one undo step and is saved with the project.

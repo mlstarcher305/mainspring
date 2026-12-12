@@ -292,12 +292,14 @@ bool PianoRoll::update(const SessionState& state) {
     for (const auto& c : state.clocks)
         if (c.id == clock_) {
             const Meter m = c.map ? c.map->meterAt(clip_.start) : Meter{c.numerator, c.denominator};
-            const ScaleDef* key = findScale(c.keyScale);
+            // The key in force where the clip starts (the key can change along the clock).
+            const auto [keyRoot, keyScale] = c.keyAt(clip_.start);
+            const ScaleDef* key = findScale(keyScale);
             const int mask = key ? key->mask : 0;
-            if (mask != clockMask_ || c.keyRoot != clockRoot_) {
+            if (mask != clockMask_ || keyRoot != clockRoot_) {
                 clockMask_ = mask;
-                clockRoot_ = c.keyRoot;
-                const juce::String text = key ? "Key: " + juce::String(kNoteNames[static_cast<size_t>(c.keyRoot)]) + " " + key->name
+                clockRoot_ = keyRoot;
+                const juce::String text = key ? "Key: " + juce::String(kNoteNames[static_cast<size_t>(keyRoot)]) + " " + key->name
                                               : juce::String("Clock key");
                 // (Asked first: a combo box whose shown text differs from its item's counts as nothing chosen.)
                 const bool chosen = scale_.getSelectedId() == kClockKey;

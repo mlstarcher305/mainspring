@@ -507,17 +507,14 @@ int ScaleEffect::quantize(int pitch) const {
 void ScaleEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int, const TimeInfo& time) {
     // Following the clock: the chord playing at the note (Chord), else the
     // clock's key, else this effect's own root and scale.
-    int baseRoot = root_;
-    uint16_t baseMask = kScales[static_cast<size_t>(scale_)].mask;
-    if (follow_ >= 1 && time.keyMask != 0) {
-        baseRoot = time.keyRoot;
-        baseMask = time.keyMask;
-    }
+    const int ownRoot = root_;
+    const uint16_t ownMask = kScales[static_cast<size_t>(scale_)].mask;
     for (const auto& e : in) {
         const uint8_t type = e.status & 0xF0;
         if (e.isNoteOn()) {
-            int root = baseRoot;
-            uint16_t mask = baseMask;
+            int root = ownRoot;
+            uint16_t mask = ownMask;
+            if (follow_ >= 1) time.keyAtOffset(e.offset, root, mask);
             if (follow_ == 2) time.chordAtOffset(e.offset, root, mask);
             const int q = toScale(e.data1, root, mask);
             mapped_[key(e.status, e.data1)] = static_cast<uint8_t>(q + 1);

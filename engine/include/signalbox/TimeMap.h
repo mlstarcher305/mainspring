@@ -52,13 +52,23 @@ struct ChordSpan {
     uint16_t mask = 0;
 };
 
+// A key in force from a quarter on: its root and its scale as bits above the
+// root (0 = no key over this stretch).
+struct KeySpan {
+    double quarter = 0.0;
+    int root = 0;
+    uint16_t mask = 0;
+};
+
 class TimeMap {
 public:
     TimeMap() : TimeMap(120.0, Meter{}) {}
     TimeMap(double bpm, Meter meter) : TimeMap(std::vector<TempoPoint>{{0.0, bpm, false}}, {{0, meter}}) {}
 
-    TimeMap(std::vector<TempoPoint> tempos, std::vector<MeterPoint> meters, std::vector<ChordSpan> chords = {})
-        : tempos_(std::move(tempos)), meters_(std::move(meters)), chords_(std::move(chords)) {
+    TimeMap(std::vector<TempoPoint> tempos, std::vector<MeterPoint> meters, std::vector<ChordSpan> chords = {},
+            std::vector<KeySpan> keys = {})
+        : tempos_(std::move(tempos)), meters_(std::move(meters)), chords_(std::move(chords)), keys_(std::move(keys)) {
+        std::stable_sort(keys_.begin(), keys_.end(), [](const KeySpan& a, const KeySpan& b) { return a.quarter < b.quarter; });
         std::stable_sort(chords_.begin(), chords_.end(),
                          [](const ChordSpan& a, const ChordSpan& b) { return a.quarter < b.quarter; });
         // Tempo: sorted, the first at 0, sane values, no two at one quarter.
@@ -120,6 +130,17 @@ public:
         return it == chords_.begin() ? nullptr : &*(it - 1);
     }
     const std::vector<ChordSpan>& chords() const { return chords_; }
+
+    // ---- keys
+
+    // The key in force at a quarter. A clock whose key never changes has no
+    // spans here (its one key is on the Clock), so this is nullptr.
+    const KeySpan* keyAt(double quarter) const {
+        const auto it = std::upper_bound(keys_.begin(), keys_.end(), quarter + 1e-9,
+                                         [](double q, const KeySpan& k) { return q < k.quarter; });
+        return it == keys_.begin() ? nullptr : &*(it - 1);
+    }
+    const std::vector<KeySpan>& keys() const { return keys_; }
 
     // ---- tempo
 
@@ -226,6 +247,7 @@ private:
     std::vector<double> seconds_;  // at each tempo point
     std::vector<MeterPoint> meters_;
     std::vector<ChordSpan> chords_;
+    std::vector<KeySpan> keys_;
     std::vector<double> meterQuarters_;  // where each meter point's bar starts
 };
 

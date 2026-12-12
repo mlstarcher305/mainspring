@@ -130,8 +130,17 @@ public:
             w->setEnabled(open);
         keyRoot_ = c.keyRoot;
         keyScale_ = c.keyScale;
-        const ScaleDef* def = findScale(c.keyScale);
-        key_.setButtonText(def ? juce::String(kNoteNames[static_cast<size_t>(c.keyRoot)]) + " " + def->name : juce::String("No key"));
+        keyChanges_ = c.keyChanges;
+        // Where a key change made here would go: the start of the bar the playhead is in.
+        barStart_ = c.map ? c.map->barStartAtOrBefore(std::max(0.0, c.quarter)) : 0.0;
+        // The button shows the key in force where the playhead is.
+        const auto [nowRoot, nowScale] = c.keyAt(std::max(0.0, c.quarter));
+        const ScaleDef* def = findScale(nowScale);
+        const juce::String keyText = def ? juce::String(kNoteNames[static_cast<size_t>(nowRoot)]) + " " + def->name : juce::String("No key");
+        if (key_.getButtonText() != keyText) key_.setButtonText(keyText);
+        key_.setTooltip(keyChanges_.empty() ? juce::String("The key of everything on this clock")
+                                            : "The key here. This clock has " + juce::String(static_cast<int>(keyChanges_.size())) +
+                                                  (keyChanges_.size() == 1 ? " key change" : " key changes"));
         num_.setSelectedId(c.baseMeter.numerator, juce::dontSendNotification);
         den_.setSelectedId(c.baseMeter.denominator, juce::dontSendNotification);
         const int changes = static_cast<int>(c.tempos.size() + c.meters.size()) - 2;
@@ -212,9 +221,51 @@ private:
         m.addSubMenu("Scale", scales);
         m.addSeparator();
         m.addItem(1, "No key", true, !has);
+        // A change of key from the bar the playhead is in (not at the very start: that is the key above).
+        for (const auto& c : owner_.session_->state().clocks)
+            if (c.id == id_) barStart_ = c.map ? c.map->barStartAtOrBefore(std::max(0.0, c.quarter)) : 0.0;
+        ClockInfo shape;
+        shape.keyRoot = keyRoot_;
+        shape.keyScale = keyScale_;
+        shape.keyChanges = keyChanges_;
+        const auto [hereRoot, hereScale] = shape.keyAt(barStart_);
+        juce::PopupMenu here, hereRoots, hereScales;
+        for (int i = 0; i < 12; ++i)
+            hereRoots.addItem(300 + i, kNoteNames[static_cast<size_t>(i)], true, !hereScale.empty() && hereRoot == i);
+        for (size_t i = 0; i < kScales.size(); ++i)
+            hereScales.addItem(400 + static_cast<int>(i), kScales[i].name, true, hereScale == kScales[i].id);
+        here.addSubMenu("Root", hereRoots);
+        here.addSubMenu("Scale", hereScales);
+        here.addSeparator();
+        here.addItem(3, "No key", true, hereScale.empty());
+        m.addSeparator();
+        m.addSubMenu("Change key from this bar", here, barStart_ > 0.0);
+        m.addItem(2, "Remove the key changes", !keyChanges_.empty());
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(key_),
                         [safe = juce::Component::SafePointer<ClockRow>(this)](int r) {
                             if (!safe || r <= 0) return;
+                            if (r == 2 || r == 3 || r >= 300) {
+                                std::vector<KeyChange> changes = safe->keyChanges_;
+                                if (r == 2) changes.clear();
+                                else {
+                                    ClockInfo now;
+                                    now.keyRoot = safe->keyRoot_;
+                                    now.keyScale = safe->keyScale_;
+                                    now.keyChanges = changes;
+                                    auto [kr, ks] = now.keyAt(safe->barStart_);
+                                    if (r == 3) ks.clear();
+                                    else if (r >= 400) ks = kScales[static_cast<size_t>(r - 400)].id;
+                                    else {
+                                        kr = r - 300;
+                                        if (ks.empty()) ks = "major";
+                                    }
+                                    changes.push_back({safe->barStart_, kr, ks});
+                                }
+                                std::string error;
+                                if (!safe->owner_.session_->setKeyChanges(safe->id_, std::move(changes), error))
+                                    safe->owner_.log(juce::String(error));
+                                return;
+                            }
                             int root = safe->keyRoot_;
                             // Picking a root first gives a major key.
                             std::string scale = safe->keyScale_.empty() ? "major" : safe->keyScale_;
@@ -232,6 +283,8 @@ private:
     std::vector<std::string> others_;
     int keyRoot_ = 0;
     std::string keyScale_;
+    std::vector<KeyChange> keyChanges_;
+    double barStart_ = 0.0;
     juce::TextButton key_{"No key"};
     juce::Label name_, slash_, position_;
     DragNumber bpm_;

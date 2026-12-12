@@ -36,11 +36,45 @@ clock and the piano roll.
 
 A clock with a key reports it as `{ "root": 2, "scale": "minor", "name": "D Minor" }`.
 
+## Changing key along the way
+
+The key above holds from the clock's start. A song that modulates adds **key changes**: from each one's
+place on, that key holds until the next.
+
+- In the app, put the playhead in the bar where the new key starts, open the clock's key button and use
+  "Change key from this bar" (Root, Scale or No key). The button always shows the key where the playhead is.
+  "Remove the key changes" clears them all.
+- Scale effects set to `Clock` follow the key in force at each note, so a note just before the change and
+  one on it are each kept in their own key.
+- The piano roll uses the key where the clip starts.
+
+```js
+await sb.clocks.setKeyChanges({
+  clock: 'A',
+  changes: [
+    { at: 32, root: 2, scale: 'major' }, // D major from bar 9 (in 4/4)
+    { at: 64 },                          // no key from bar 17
+  ],
+});
+```
+
+```sh
+signalbox clocks set-key-changes a '[{"at":32,"root":2,"scale":"major"}]'
+```
+
+- `at` is in quarters from the clock's start and must be more than 0. A change with no `scale` is a stretch
+  with no key, where a Scale effect uses its own root and scale.
+- The list replaces the one before, and an empty list clears it. Two changes at one place keep the later
+  one, and a change that repeats the key before it is dropped. It is one undo step.
+- A clock with key changes reports them as `keyChanges`, each with its `name`.
+
 ## In the project file
 
 ```json
 "clocks": [{ "id": "A", "bpm": 120, "meter": [4, 4], "key": { "root": 2, "scale": "minor" } }]
 ```
+
+Key changes are saved beside it as `"keyChanges": [{ "at": 32, "root": 2, "scale": "major" }, { "at": 64 }]`.
 
 A clock without a key has no `key` entry. A scale name this version does not know is ignored on load.
 
@@ -48,10 +82,13 @@ A clock without a key has no `key` entry. A scale name this version does not kno
 
 The key reaches processors in `TimeInfo` (`keyRoot`, `keyMask`: the scale's notes as bits above the root, 0
 for no key), so an instrument or effect built into the engine can follow it in real time. It changes on a
-block boundary.
+block boundary. When the clock has key changes, `TimeInfo::keyAtOffset(offset, root, mask)` gives the key
+at a sample inside the block (the spans live in the clock's `TimeMap`, `keyAt(quarter)`).
 
 ## Not yet
 
-- Key changes along the timeline (the key is one value for the whole clock). Chords do change along it: see [CHORDS.md](CHORDS.md).
+- Pattern clips in steps of the key read the clock's first key wherever they sit, and the piano roll shows
+  one key per clip.
+- Key changes are not drawn along the timeline yet; the key button shows the one at the playhead.
 - Tunings other than twelve-tone equal temperament.
 - Plugins and WebAssembly modules do not receive the key.

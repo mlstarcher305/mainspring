@@ -469,6 +469,82 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_setKeyChanges",
+    "method": "clocks.setKeyChanges",
+    "description": "Set the key changes along a clock.\n\nThe key from `clocks.setKey` holds from the clock's start. Each change here takes over from its place on: Scale MIDI effects whose Key is set to Clock follow the key in force at each note. A change with no scale is a stretch with no key. The list replaces the one before and an empty list clears it; two changes at one place keep the later one, and a change that repeats the key before it is dropped. It is one undo step and is saved with the project.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Go up a tone at bar 9 of clock a): {\"clock\":\"a\",\"changes\":[{\"at\":32,\"root\":2,\"scale\":\"major\"}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "changes": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "description": "A change of key along a clock: from `at` on, this key holds until the next change.",
+            "required": [
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Where it takes over, in quarters from the clock's start."
+              },
+              "root": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 11,
+                "description": "The root note: 0 is C up to 11 for B. Left out when there is no key from here."
+              },
+              "scale": {
+                "type": "string",
+                "enum": [
+                  "major",
+                  "minor",
+                  "dorian",
+                  "phrygian",
+                  "lydian",
+                  "mixolydian",
+                  "harmonicMinor",
+                  "majorPentatonic",
+                  "minorPentatonic",
+                  "blues",
+                  "wholeTone",
+                  "chromatic",
+                  "melodicMinor",
+                  "locrian"
+                ],
+                "description": "A scale Signalbox knows by name."
+              },
+              "name": {
+                "type": "string",
+                "description": "The key as people say it, such as \"D Major\". In results only."
+              }
+            }
+          },
+          "description": "The key changes, in any order."
+        }
+      },
+      "required": [
+        "clock",
+        "changes"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_setChords",
     "method": "clocks.setChords",
     "description": "Set the chords along a clock.\n\nA clock can carry a chord progression: each chord holds from its quarter until the next one. Scale MIDI effects whose Key is set to Chord move notes onto the tones of the chord playing at that moment, the arrangement shows the chords above the ruler, and programs read them from `state.get` to write parts that fit. The list replaces the one before; an empty list clears it. A chord of type `none` marks a stretch with no chord. It is one undo step and is saved with the project.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Four bars: C, A minor, F major seventh, G seventh): {\"clock\":\"a\",\"chords\":[{\"at\":0,\"root\":0,\"type\":\"maj\"},{\"at\":4,\"root\":9,\"type\":\"min\"},{\"at\":8,\"root\":5,\"type\":\"maj7\"},{\"at\":12,\"root\":7,\"type\":\"7\"}]}",
