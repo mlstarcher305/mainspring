@@ -213,6 +213,89 @@ TEST_SUITE("sync") {
         CHECK(out.empty());
     }
 
+    TEST_CASE("timecode seconds: plain rates and drop frame") {
+        CHECK(timecodeSeconds({1, 0, 0, 12}, 0) == doctest::Approx(3600.5));
+        CHECK(timecodeSeconds({0, 0, 1, 5}, 1) == doctest::Approx(1.2));
+        CHECK(timecodeSeconds({0, 0, 2, 15}, 3) == doctest::Approx(2.5));
+        // Drop frame keeps up with the clock: 00:10:00;00 is frame 17982, which is 599.9994 s,
+        // and one hour of timecode is one hour of time to within 4 ms.
+        CHECK(timecodeSeconds({0, 1, 0, 2}, 2) == doctest::Approx(1800 * 1001.0 / 30000.0));
+        CHECK(timecodeSeconds({0, 10, 0, 0}, 2) == doctest::Approx(17982 * 1001.0 / 30000.0));
+        CHECK(std::abs(timecodeSeconds({1, 0, 0, 0}, 2) - 3600.0) < 0.004);
+    }
+
+    TEST_CASE("MIDI timecode in: the transport plays, jumps, pauses and locates with the sender") {
+        // One engine sends timecode for its timeline; a second one follows it.
+        Rig sender, chaser;
+        sender.e.setTimecodeOut(25, 3600.0);
+        chaser.e.setTimecodeOut(0, 3600.0);  // the same start time; it sends nothing
+        chaser.e.setTimecodeIn(true);
+        auto step = [&](int blocks) {
+            for (int b = 0; b < blocks; ++b) {
+                std::vector<std::pair<int64_t, MidiEvent>> out;
+                sender.run(1, &out);
+                std::vector<MidiEvent> in;
+                for (const auto& [at, m] : out) in.push_back(m);
+                chaser.run(1, [&](int64_t) { return in; });
+            }
+        };
+        const auto apart = [&] { return std::abs(static_cast<double>(chaser.e.position() - sender.e.position())) / kRate; };
+        const int second = static_cast<int>(kRate / kBlock);
+
+        // Stopped: the sender's full frame puts the chaser at the same place.
+        sender.e.locate(static_cast<int64_t>(5.0 * kRate));
+        step(4);
+        CHECK_FALSE(chaser.e.isPlaying());
+        CHECK(chaser.e.position() == static_cast<int64_t>(5.0 * kRate));
+        CHECK(chaser.e.timecodeInHeard() == ((1 << 24) | (1 << 18) | (0 << 12) | (5 << 6) | 0));  // 01:00:05:00 at 25
+
+        // Play: the chaser starts once it has heard a whole timecode (two frames) and is then within a few samples.
+        sender.e.play();
+        step(second);
+        CHECK(chaser.e.isPlaying());
+        CHECK(apart() < 0.002);
+        // It stays there without being moved again: no drift between two engines on one clock.
+        const int64_t gap = chaser.e.position() - sender.e.position();
+        step(2 * second);
+        CHECK(chaser.e.position() - sender.e.position() == gap);
+
+        // The sender jumps while playing: the chaser follows.
+        sender.e.locate(static_cast<int64_t>(60.0 * kRate));
+        step(second / 2);
+        CHECK(chaser.e.isPlaying());
+        CHECK(apart() < 0.002);
+        CHECK(chaser.e.position() > static_cast<int64_t>(60.0 * kRate));
+
+        // The sender stops: the chaser pauses within a quarter of a second and ends on the sender's place.
+        sender.e.stop();
+        step(second / 4);
+        CHECK_FALSE(chaser.e.isPlaying());
+        step(4);
+        CHECK(chaser.e.position() == sender.e.position());
+
+        // Timecode before the start of the timeline is ignored.
+        Rig early;
+        early.e.setTimecodeOut(25, 0.0);  // sends 00:00:00:00 onwards; the chaser's timeline starts at one hour
+        early.e.play();
+        const int64_t before = chaser.e.position();
+        for (int b = 0; b < second / 2; ++b) {
+            std::vector<std::pair<int64_t, MidiEvent>> out;
+            early.run(1, &out);
+            std::vector<MidiEvent> in;
+            for (const auto& [at, m] : out) in.push_back(m);
+            chaser.run(1, [&](int64_t) { return in; });
+        }
+        CHECK_FALSE(chaser.e.isPlaying());
+        CHECK(chaser.e.position() == before);
+
+        // Off: timecode is not followed.
+        chaser.e.setTimecodeIn(false);
+        sender.e.play();
+        step(second / 2);
+        CHECK_FALSE(chaser.e.isPlaying());
+        CHECK(chaser.e.timecodeInHeard() == -1);
+    }
+
     TEST_CASE("sync settings survive opening another project") {
         Session s;
         s.prepare(kRate, kBlock, 0, 2);
@@ -222,7 +305,10 @@ TEST_SUITE("sync") {
         CHECK(s.setTimecodeOut(30, 3600.0));
         CHECK_FALSE(s.setTimecodeOut(29, 0.0));
         CHECK_FALSE(s.setTimecodeOut(25, 90000.0));
+        s.setTimecodeIn(true);
         s.newProject();
+        CHECK(s.syncInfo().timecodeIn);
+        CHECK(s.syncInfo().timecodeInHeard.empty());  // nothing has arrived
         CHECK(s.syncInfo().midiClockOut == clock);
         CHECK(s.syncInfo().timecodeFps == 30);
         CHECK(s.syncInfo().timecodeOffset == 3600.0);

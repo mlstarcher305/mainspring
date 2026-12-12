@@ -2162,7 +2162,7 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. (≥ 0, ≤ 127) |
 | `kind` | `SlotKind` | yes | What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "drums", "rack") |
-| `name` | `string` | no | Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
+| `name` | `string` | no | Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. (up to 1000000 characters) |
 | `path` | `string` | no | A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. (up to 4096 characters) |
 | `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
@@ -5772,7 +5772,10 @@ await ms.sync.get();
   "linkPeers": 0,
   "midiClockInBpm": 0,
   "timecodeFps": 0,
-  "timecodeOffsetSeconds": 0
+  "timecodeOffsetSeconds": 0,
+  "timecodeIn": false,
+  "timecodeInHeard": null,
+  "timecodeInFps": 0
 }
 ```
 
@@ -5787,6 +5790,7 @@ Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, 
 | `link` | `string` | no | Clock to follow Ableton Link. |
 | `timecodeFps` | `0 \| 24 \| 25 \| 30` | no | Send MIDI timecode for the timeline at this many frames a second; 0 turns it off. (one of 0, 24, 25, 30) |
 | `timecodeOffsetSeconds` | `number` | no | The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00). (≥ 0, < 86400) |
+| `timecodeIn` | `boolean` | no | Follow incoming MIDI timecode with the transport. |
 
 Result: `SyncState`
 
@@ -5820,7 +5824,10 @@ await ms.sync.set({ midiClockOut: "a" });
   "linkPeers": 0,
   "midiClockInBpm": 0,
   "timecodeFps": 0,
-  "timecodeOffsetSeconds": 0
+  "timecodeOffsetSeconds": 0,
+  "timecodeIn": false,
+  "timecodeInHeard": null,
+  "timecodeInFps": 0
 }
 ```
 
@@ -5851,7 +5858,43 @@ await ms.sync.set({ timecodeFps: 25, timecodeOffsetSeconds: 3600 });
   "linkPeers": 0,
   "midiClockInBpm": 0,
   "timecodeFps": 25,
-  "timecodeOffsetSeconds": 3600
+  "timecodeOffsetSeconds": 3600,
+  "timecodeIn": false,
+  "timecodeInHeard": null,
+  "timecodeInFps": 0
+}
+```
+
+Example, Follow incoming MIDI timecode:
+
+```ts
+await ms.sync.set({ timecodeIn: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "sync.set",
+  "params": {
+    "timecodeIn": true
+  }
+}
+```
+
+```json
+{
+  "midiClockOut": "",
+  "midiClockIn": "",
+  "link": "",
+  "linkAvailable": false,
+  "linkPeers": 0,
+  "midiClockInBpm": 0,
+  "timecodeFps": 0,
+  "timecodeOffsetSeconds": 0,
+  "timecodeIn": true,
+  "timecodeInHeard": null,
+  "timecodeInFps": 0
 }
 ```
 
@@ -16651,6 +16694,12 @@ type SyncState = {
   timecodeFps: 0 | 24 | 25 | 30;
   /** The time of day at the start of the timeline, in seconds: 3600 makes the timeline start at 01:00:00:00. */
   timecodeOffsetSeconds: number;
+  /** The transport follows MIDI timecode arriving on any MIDI input: it plays from where the sender is, jumps when it is more than two frames away, pauses when the timecode stops and goes where a full-frame message says. timecodeOffsetSeconds is the time of day at the start of the timeline for both directions. */
+  timecodeIn: boolean;
+  /** The timecode last heard while following, as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
+  timecodeInHeard: string | null;
+  /** The rate of the timecode heard: 24, 25, 29.97 (drop frame) or 30. 0 when none. */
+  timecodeInFps: number;
 };
 ```
 

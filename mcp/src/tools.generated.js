@@ -1204,7 +1204,7 @@ export const tools = [
         "name": {
           "type": "string",
           "maxLength": 200,
-          "description": "Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module."
+          "description": "Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module."
         },
         "code": {
           "type": "string",
@@ -3054,6 +3054,10 @@ export const tools = [
           "minimum": 0,
           "exclusiveMaximum": 86400,
           "description": "The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00)."
+        },
+        "timecodeIn": {
+          "type": "boolean",
+          "description": "Follow incoming MIDI timecode with the transport."
         }
       },
       "required": [],

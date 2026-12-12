@@ -1130,6 +1130,14 @@ void MainComponent::audioDeviceIOCallbackWithContext(const float* const* inputs,
     midiEvents_.clear();
     for (const auto meta : midiBlock_) {
         const auto* d = meta.data;
+        // A MIDI timecode full frame (F0 7F id 01 01 hh mm ss ff F7) goes in as the pair of events the engine reads.
+        if (meta.numBytes == 10 && d[0] == 0xF0 && d[1] == 0x7F && d[3] == 0x01 && d[4] == 0x01 && d[9] == 0xF7 &&
+            midiEvents_.size() + 2 <= midiEvents_.capacity()) {
+            const int at = juce::jlimit(0, numSamples - 1, meta.samplePosition);
+            midiEvents_.push_back({at, 0xF0, d[5], d[6]});
+            midiEvents_.push_back({at, 0xF7, d[7], d[8]});
+            continue;
+        }
         if (meta.numBytes < 1 || meta.numBytes > 3 || midiEvents_.size() >= midiEvents_.capacity()) continue;
         midiEvents_.push_back({juce::jlimit(0, numSamples - 1, meta.samplePosition), d[0],
                                meta.numBytes > 1 ? d[1] : uint8_t{0}, meta.numBytes > 2 ? d[2] : uint8_t{0}});

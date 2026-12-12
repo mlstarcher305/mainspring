@@ -575,7 +575,7 @@ signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [-
 - `<track>` (string): The track's id.
 - `<slot>` (integer): 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between.
 - `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack"): What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot.
-- `--name` (string): Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module.
+- `--name` (string): Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module.
 - `--code` (string): Faust source code, for kind faust; or the module's bytes in base64, for kind wasm.
 - `--path` (string): A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer.
 - `--plugin-id` (string): The plugin's identifier, for kind plugin.
@@ -1485,7 +1485,7 @@ signalbox sync get
 Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.
 
 ```
-signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--link <string>] [--timecode-fps <integer>] [--timecode-offset-seconds <number>]
+signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--link <string>] [--timecode-fps <integer>] [--timecode-offset-seconds <number>] [--timecode-in]
 ```
 
 - `--midi-clock-out` (string): Clock to send as MIDI clock.
@@ -1493,6 +1493,7 @@ signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--lin
 - `--link` (string): Clock to follow Ableton Link.
 - `--timecode-fps` (0 | 24 | 25 | 30): Send MIDI timecode for the timeline at this many frames a second; 0 turns it off.
 - `--timecode-offset-seconds` (number): The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00).
+- `--timecode-in` (boolean): Follow incoming MIDI timecode with the transport.
 
 Example, send clock A as MIDI clock:
 

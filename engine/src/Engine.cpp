@@ -1553,6 +1553,7 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
     clockOut_.beginBlock();
     midiOut_.clear();
     followMidiClock(midiIn);
+    followMidiTimecode(midiIn, numFrames);
     followExternalClock(numFrames);
 
     // A new cue plan: forget what was queued for the old one and find where
@@ -1854,6 +1855,7 @@ void Engine::followMidiClock(std::span<const MidiEvent> midiIn) {
                 }
                 break;
             case K::Locate: {
+                if (timecodeIn_.load(std::memory_order_relaxed)) break;  // timecode says where
                 // The timeline sample where this clock reaches the quarter.
                 const TimeMap* map = clock.map();
                 const double secs = map ? map->secondsAt(a.value) : a.value * 60.0 / clock.bpm();
@@ -1863,16 +1865,55 @@ void Engine::followMidiClock(std::span<const MidiEvent> midiIn) {
                 break;
             }
             case K::Play:
-                applyCommand(Command{CommandType::Play}, pos);
+                if (!timecodeIn_.load(std::memory_order_relaxed)) applyCommand(Command{CommandType::Play}, pos);
                 break;
             case K::Pause:
-                pauseInPlace();
+                if (!timecodeIn_.load(std::memory_order_relaxed)) pauseInPlace();
                 break;
             case K::None:
                 break;
         }
     }
     midiInBpm_.store(clockIn_.receiving() ? clockIn_.estimatedBpm() : 0.0, std::memory_order_relaxed);
+}
+
+void Engine::followMidiTimecode(std::span<const MidiEvent> midiIn, int numFrames) {
+    const bool on = timecodeIn_.load(std::memory_order_relaxed);
+    if (on != timecodeInWas_) {
+        timecodeFollower_.reset();
+        timecodeInWas_ = on;
+        timecodeHeard_.store(-1, std::memory_order_relaxed);
+    }
+    if (!on) return;
+    const double offset = timecodeOffset_.load(std::memory_order_relaxed);
+    using K = MidiTimecodeFollower::Action::Kind;
+    auto act = [&](const MidiTimecodeFollower::Action& a, int at) {
+        if (a.kind == K::None) return;
+        const int64_t pos = position_.load(std::memory_order_relaxed);
+        if (a.kind == K::Pause || a.kind == K::PauseAt) pauseInPlace();
+        if (a.kind != K::Pause) {
+            // The block starts `at` samples before the message, so it starts that much earlier on the timeline.
+            const bool moving = a.kind == K::PlayFrom || (a.kind == K::Locate && playing_.load(std::memory_order_relaxed));
+            Command c{CommandType::Locate};
+            c.s0 = std::max<int64_t>(0, static_cast<int64_t>(std::llround(a.seconds * sampleRate_)) - (moving ? at : 0));
+            applyCommand(c, pos);
+        }
+        if (a.kind == K::PlayFrom) applyCommand(Command{CommandType::Play}, position_.load(std::memory_order_relaxed));
+    };
+    for (const auto& m : midiIn) {
+        if (m.status != 0xF1 && m.status != 0xF0 && m.status != 0xF7) continue;
+        const bool playing = playing_.load(std::memory_order_relaxed);
+        const int64_t pos = position_.load(std::memory_order_relaxed);
+        const double seconds = static_cast<double>(playing ? pos + m.offset : pos) / sampleRate_;
+        act(timecodeFollower_.feed(m.status, m.data1, m.data2, deviceSamples_ + m.offset, sampleRate_, offset, seconds, playing),
+            m.offset);
+    }
+    act(timecodeFollower_.idle(deviceSamples_ + numFrames, sampleRate_, playing_.load(std::memory_order_relaxed)), 0);
+    if (timecodeFollower_.receiving()) {
+        const Timecode t = timecodeFollower_.heard();
+        timecodeHeard_.store((timecodeFollower_.rateCode() << 24) | (t.hours << 18) | (t.minutes << 12) | (t.seconds << 6) | t.frames,
+                             std::memory_order_relaxed);
+    }
 }
 
 void Engine::followExternalClock(int numFrames) {

@@ -1,4 +1,4 @@
-# Sync: Ableton Link, MIDI clock in and out, MIDI timecode out
+# Sync: Ableton Link, MIDI clock in and out, MIDI timecode in and out
 
 Signalbox can line one of its clocks up with the outside world. Each kind of sync
 picks a clock; the other clocks keep their own tempo, or link to that clock at a
@@ -60,6 +60,46 @@ transport and no clock in particular.
   stopped, a full-frame message says the new place at once, so receivers follow a locate without
   waiting for playback.
 - It is left out of exports and bounces.
+
+## MIDI timecode in
+
+**Sync > Follow MIDI timecode in > Follow with the transport** makes Signalbox chase timecode arriving
+on any MIDI input, so a lighting desk, a video player or another DAW can run the show and Signalbox
+plays along.
+
+- When timecode starts running, Signalbox plays from the sender's place. It needs one whole timecode
+  first, which takes two frames (about 80 ms).
+- While both play, Signalbox leaves its own playback alone as long as it is within two frames of the
+  sender. Further away than that (the sender jumped, or the two have drifted over a long run) it jumps
+  to the sender's place.
+- When the timecode stops, Signalbox pauses within a tenth of a second. A full-frame message (the
+  sender was moved while stopped) moves the playhead there.
+- **Timeline starts at** is the same setting as for sending: the time of day at the start of the
+  timeline. Timecode from before that is ignored.
+- 24, 25, 30 and 29.97 drop-frame timecode are all read; the rate comes with the timecode.
+- The Sync menu shows the timecode arriving and its rate.
+- With MIDI clock in on as well, timecode decides where the playhead is and whether it plays, and MIDI
+  clock only sets the tempo of its clock.
+
+Pressing Stop here while timecode keeps running does not hold: Signalbox starts again with the next
+timecode. Turn following off to work on your own. Over the API this is `sync.set` with
+`timecodeIn: true`; `sync.get` reports `timecodeInHeard` and `timecodeInFps`.
+
+## Timecode as audio (LTC)
+
+Some lighting desks, video players and recorders take timecode as an audio signal on a cable instead of
+MIDI. **Timecode (LTC)** is a built-in effect that makes that signal:
+
+1. Add an audio track, and in its effects choose **Built in > Timecode (LTC)**.
+2. Route the track (or a group holding only it) to the output the timecode cable is on, away from the
+   speakers: it is a loud buzz.
+3. Set **Frames** (24, 25 or 30), **Starts at** (00h, 01h or 10h: the time of day at the start of the
+   timeline) and **Level** (-12 dB to start with; readers like a strong signal).
+
+While the transport plays it sends the timeline's time, each frame starting on the exact sample the
+timeline reaches it, and it follows jumps and loops. Stopped, it is silent, which readers take as
+"stopped". Over the API it is a slot like any other: `slots.set` with `kind: "builtin"`,
+`name: "ltc"`. There is no drop-frame rate, and Signalbox does not read LTC yet (use MIDI timecode in).
 
 ## MIDI out per track
 

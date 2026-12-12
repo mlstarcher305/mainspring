@@ -2178,7 +2178,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
 <tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), &quot;rack&quot; (chains of devices side by side; name &quot;audio&quot; or &quot;instrument&quot; for a new one, code for a saved one, see racks.get), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;drums&quot;, &quot;rack&quot;)</span></td></tr>
-<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
 <tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as &quot;38 snare&quot; or &quot;D2 snare&quot; picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
 <tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
@@ -8238,7 +8238,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;linkPeers&quot;: 0,
   &quot;midiClockInBpm&quot;: 0,
   &quot;timecodeFps&quot;: 0,
-  &quot;timecodeOffsetSeconds&quot;: 0
+  &quot;timecodeOffsetSeconds&quot;: 0,
+  &quot;timecodeIn&quot;: false,
+  &quot;timecodeInHeard&quot;: null,
+  &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
 </section>
 <section class="m" id="sync.set"><h3>sync.set</h3><p class="sum">Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.</p>
@@ -8249,6 +8252,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>link</code></td><td><code>string</code></td><td>Clock to follow Ableton Link.</td></tr>
 <tr><td><code>timecodeFps</code></td><td><code>0 | 24 | 25 | 30</code></td><td>Send MIDI timecode for the timeline at this many frames a second; 0 turns it off. <span style="color:var(--muted)">(one of 0, 24, 25, 30)</span></td></tr>
 <tr><td><code>timecodeOffsetSeconds</code></td><td><code>number</code></td><td>The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00). <span style="color:var(--muted)">(≥ 0, &lt; 86400)</span></td></tr>
+<tr><td><code>timecodeIn</code></td><td><code>boolean</code></td><td>Follow incoming MIDI timecode with the transport.</td></tr>
 </table>
 <div>Result: <code><a href="#type-SyncState">SyncState</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
@@ -8270,7 +8274,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;linkPeers&quot;: 0,
   &quot;midiClockInBpm&quot;: 0,
   &quot;timecodeFps&quot;: 0,
-  &quot;timecodeOffsetSeconds&quot;: 0
+  &quot;timecodeOffsetSeconds&quot;: 0,
+  &quot;timecodeIn&quot;: false,
+  &quot;timecodeInHeard&quot;: null,
+  &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Send timecode at 25 frames a second, with the timeline starting at one hour</div>
 <pre>await ms.sync.set({ timecodeFps: 25, timecodeOffsetSeconds: 3600 });</pre>
@@ -8291,7 +8298,33 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;linkPeers&quot;: 0,
   &quot;midiClockInBpm&quot;: 0,
   &quot;timecodeFps&quot;: 25,
-  &quot;timecodeOffsetSeconds&quot;: 3600
+  &quot;timecodeOffsetSeconds&quot;: 3600,
+  &quot;timecodeIn&quot;: false,
+  &quot;timecodeInHeard&quot;: null,
+  &quot;timecodeInFps&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Follow incoming MIDI timecode</div>
+<pre>await ms.sync.set({ timecodeIn: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;sync.set&quot;,
+  &quot;params&quot;: {
+    &quot;timecodeIn&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;midiClockOut&quot;: &quot;&quot;,
+  &quot;midiClockIn&quot;: &quot;&quot;,
+  &quot;link&quot;: &quot;&quot;,
+  &quot;linkAvailable&quot;: false,
+  &quot;linkPeers&quot;: 0,
+  &quot;midiClockInBpm&quot;: 0,
+  &quot;timecodeFps&quot;: 0,
+  &quot;timecodeOffsetSeconds&quot;: 0,
+  &quot;timecodeIn&quot;: true,
+  &quot;timecodeInHeard&quot;: null,
+  &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
 </section>
 <h2 class="sec">ports</h2>
@@ -12167,6 +12200,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   timecodeFps: 0 | 24 | 25 | 30;
   /** The time of day at the start of the timeline, in seconds: 3600 makes the timeline start at 01:00:00:00. */
   timecodeOffsetSeconds: number;
+  /** The transport follows MIDI timecode arriving on any MIDI input: it plays from where the sender is, jumps when it is more than two frames away, pauses when the timecode stops and goes where a full-frame message says. timecodeOffsetSeconds is the time of day at the start of the timeline for both directions. */
+  timecodeIn: boolean;
+  /** The timecode last heard while following, as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
+  timecodeInHeard: string | null;
+  /** The rate of the timecode heard: 24, 25, 29.97 (drop frame) or 30. 0 when none. */
+  timecodeInFps: number;
 };</pre></section>
 <section class="m" id="type-SignalPoint"><h3>SignalPoint</h3>
 <pre>type SignalPoint = {

@@ -3305,7 +3305,7 @@
         },
         {
           "name": "name",
-          "description": "Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module.",
+          "description": "Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module.",
           "required": false,
           "schema": {
             "type": "string",
@@ -8631,7 +8631,10 @@
               "linkPeers": 0,
               "midiClockInBpm": 0,
               "timecodeFps": 0,
-              "timecodeOffsetSeconds": 0
+              "timecodeOffsetSeconds": 0,
+              "timecodeIn": false,
+              "timecodeInHeard": null,
+              "timecodeInFps": 0
             }
           },
           "x-check": [
@@ -8696,6 +8699,14 @@
             "exclusiveMaximum": 86400
           },
           "description": "The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00)."
+        },
+        {
+          "name": "timecodeIn",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          },
+          "description": "Follow incoming MIDI timecode with the transport."
         }
       ],
       "result": {
@@ -8732,7 +8743,10 @@
               "linkPeers": 0,
               "midiClockInBpm": 0,
               "timecodeFps": 0,
-              "timecodeOffsetSeconds": 0
+              "timecodeOffsetSeconds": 0,
+              "timecodeIn": false,
+              "timecodeInHeard": null,
+              "timecodeInFps": 0
             }
           },
           "x-check": [
@@ -8761,13 +8775,41 @@
               "linkPeers": 0,
               "midiClockInBpm": 0,
               "timecodeFps": 25,
-              "timecodeOffsetSeconds": 3600
+              "timecodeOffsetSeconds": 3600,
+              "timecodeIn": false,
+              "timecodeInHeard": null,
+              "timecodeInFps": 0
             }
           },
           "x-check": [
             "/timecodeFps",
             "/timecodeOffsetSeconds"
           ]
+        },
+        {
+          "name": "Follow incoming MIDI timecode",
+          "params": [
+            {
+              "name": "timecodeIn",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "sync",
+            "value": {
+              "midiClockOut": "",
+              "midiClockIn": "",
+              "link": "",
+              "linkAvailable": false,
+              "linkPeers": 0,
+              "midiClockInBpm": 0,
+              "timecodeFps": 0,
+              "timecodeOffsetSeconds": 0,
+              "timecodeIn": true,
+              "timecodeInHeard": null,
+              "timecodeInFps": 0
+            }
+          }
         }
       ],
       "x-permission": "clocks"
@@ -26233,7 +26275,10 @@
           "linkPeers",
           "midiClockInBpm",
           "timecodeFps",
-          "timecodeOffsetSeconds"
+          "timecodeOffsetSeconds",
+          "timecodeIn",
+          "timecodeInHeard",
+          "timecodeInFps"
         ],
         "properties": {
           "midiClockOut": {
@@ -26277,6 +26322,21 @@
             "minimum": 0,
             "exclusiveMaximum": 86400,
             "description": "The time of day at the start of the timeline, in seconds: 3600 makes the timeline start at 01:00:00:00."
+          },
+          "timecodeIn": {
+            "type": "boolean",
+            "description": "The transport follows MIDI timecode arriving on any MIDI input: it plays from where the sender is, jumps when it is more than two frames away, pauses when the timecode stops and goes where a full-frame message says. timecodeOffsetSeconds is the time of day at the start of the timeline for both directions."
+          },
+          "timecodeInHeard": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The timecode last heard while following, as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off."
+          },
+          "timecodeInFps": {
+            "type": "number",
+            "description": "The rate of the timecode heard: 24, 25, 29.97 (drop frame) or 30. 0 when none."
           }
         }
       },

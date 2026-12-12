@@ -91,6 +91,52 @@ private:
     int64_t lastFull_ = -1;  // the frame last sent whole while stopped
 };
 
+// Seconds since midnight of a timecode. rateCode as MIDI timecode carries it:
+// 0 = 24, 1 = 25, 2 = 29.97 drop frame, 3 = 30 frames a second.
+double timecodeSeconds(const Timecode& tc, int rateCode);
+// How long one frame lasts at that rate.
+double timecodeFrameSeconds(int rateCode);
+
+// Follows incoming MIDI timecode with the transport: plays from where the
+// sender is when quarter frames arrive, jumps when it is more than two frames
+// away, pauses when they stop, and goes where a full-frame message says.
+// Timecode is a time of day; `offsetSeconds` is the time of day at the start
+// of the timeline, and times before it are ignored. Plain state machine, fed
+// one message at a time with its absolute device sample time. A full frame
+// arrives as the pair of events MidiTimecodeOut describes.
+class MidiTimecodeFollower {
+public:
+    struct Action {
+        // Locate: go there, transport unchanged. PlayFrom: go there and play.
+        // PauseAt: pause and go there. Pause: pause in place.
+        enum class Kind { None, Locate, PlayFrom, PauseAt, Pause } kind = Kind::None;
+        double seconds = 0.0;  // on the timeline
+    };
+
+    void reset();
+    // `positionSeconds` is where the timeline is at `deviceSample`.
+    Action feed(uint8_t status, uint8_t d1, uint8_t d2, int64_t deviceSample, double sampleRate, double offsetSeconds,
+                double positionSeconds, bool playing);
+    // Once a block, after its messages: notices that the sender stopped.
+    Action idle(int64_t deviceSample, double sampleRate, bool playing);
+    bool receiving() const { return heard_; }
+    // The last whole timecode heard and its rate code.
+    Timecode heard() const { return last_; }
+    int rateCode() const { return rate_; }
+
+private:
+    std::array<uint8_t, 8> nibbles_{};
+    int expected_ = 0;       // the next quarter-frame piece, when in step
+    bool inStep_ = false;    // pieces 0..expected_-1 of this timecode are in
+    bool running_ = false;   // the sender is playing
+    bool heard_ = false;
+    int64_t lastPiece_ = -1; // device sample of the last quarter frame
+    bool fullPending_ = false;
+    uint8_t fullHours_ = 0, fullMinutes_ = 0;
+    Timecode last_;
+    int rate_ = 0;
+};
+
 // Follows incoming MIDI clock on one clock: tempo from the tick spacing,
 // phase locked to the tick count, and transport from Start, Continue, Stop
 // and Song Position Pointer. Plain state machine, fed one message at a time
