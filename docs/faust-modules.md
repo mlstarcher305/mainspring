@@ -1,6 +1,6 @@
 # Starter instruments and effects
 
-Signalbox ships with eight sound modules so the free core can make music on its own. They are plain
+Signalbox ships with a set of sound modules so the free core can make music on its own. They are plain
 [Faust](https://faust.grame.fr) files in the `modules/` folder: open one in a text editor, change it, save,
 and Signalbox reloads it while it plays. They are meant to be read and taken apart.
 
@@ -9,6 +9,10 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Simple Synth | `modules/instruments/synth.dsp` | Two-oscillator subtractive synth, 8 voices |
 | Simple Sampler | `modules/instruments/sampler.dsp` | Plays a WAV file at the pitch of each note, 8 voices |
 | Drums | `modules/instruments/drums.dsp` | Eight synthesized drums on the General MIDI drum notes (36 kick, 38 snare, 42 hat ...); Track > New Drum Track uses it |
+| Electric Piano | `modules/instruments/keys.dsp` | FM electric piano: round when played softly, barking when played hard, with a bell at the start of each note and a sway between the sides, 12 voices |
+| Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
+| Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
+| Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -18,6 +22,14 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
 | Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
+| Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
+| Overdrive | `modules/effects/overdrive.dsp` | Warmth to fuzz: drive into a soft ceiling, `bite` for a buzzier, lopsided edge, tone, level, mix |
+| Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
+| Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
+| Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
+| Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
+| Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
+| Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 
 Want to hear them before opening the app? The Mac download has short renders of each one in
 `modules/renders/` (the same files the automated tests compare against).
@@ -69,6 +81,70 @@ The default sample is `modules/samples/bell-c4.wav`, a short bell synthesized fo
 put a WAV (mono or stereo; 16-bit, 24-bit or 32-bit float) in `modules/samples` or next to `sampler.dsp`, change
 `'bell-c4.wav'` in the `soundfile(...)` line to its name (or a full path), save, and set `root note`.
 
+### Electric Piano
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| bark | 0 to 1 | 0.5 | How much the sound brightens, most of all on hard notes |
+| bell | 0 to 1 | 0.4 | The chime at the start of each note |
+| decay | 0.2 to 12 s | 6 | How long a held middle C takes to fade away; notes two octaves up take half as long |
+| release | 0.01 to 2 s | 0.15 | How fast a note stops when the key comes up |
+| tremolo | 0 to 1 | 0.3 | How far the sound sways between left and right |
+| speed | 0.1 to 12 Hz | 4.5 | How fast it sways |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Each note's own pressure and timbre (from an MPE controller or a clip's note lanes) brighten that note.
+
+### Organ
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| drawbar 16, 5 1-3, 8, 4, 2 2-3, 2, 1 3-5, 1 1-3, 1 | 0 to 8 | 8, 8, 8, then 0 | How loud each of the nine tones is. 8 is the note itself, 16 an octave below, 4 an octave above, 2 2-3 an octave and a fifth above, and so on up |
+| percussion | 0 to 1 | 0 | A short ping at the start of each note |
+| perc pitch | 0 or 1 | 0 | 0 = the ping is an octave up, 1 = an octave and a fifth |
+| click | 0 to 1 | 0.2 | The click of the key contact |
+| vibrato | 0 to 1 | 0 | Wobble in pitch |
+| chorus | 0 or 1 | 0 | 1 = the plain sound is mixed back in beside the wobble |
+| rotary | 0 to 2 | 0 | 0 = still, 1 = a speaker turning slowly, 2 = fast. It takes a moment to speed up and slow down |
+| drive | 0 to 1 | 0.2 | Pushes the organ into its amplifier |
+| volume | -60 to 6 dB | -9 | Output level |
+
+An organ note holds its level for as long as the key is down, and velocity only sets how loud the click and
+the percussion are. Automate `rotary` between 1 and 2 for the classic speed change.
+
+### Bass
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| shape | 0 to 1 | 0 | 0 = sawtooth, 1 = square |
+| sub | 0 to 1 | 0.4 | A sine an octave below, for weight |
+| glide | 0 to 1 s | 0.06 | How long the pitch takes to slide to the next note |
+| cutoff | 30 to 8000 Hz | 180 | Where the filter rests |
+| resonance | 0 to 1 | 0.5 | A peak at the cutoff; high values squelch |
+| envelope | 0 to 7 octaves | 3.5 | How far each note opens the filter |
+| decay | 0.02 to 4 s | 0.25 | How fast the filter closes again |
+| accent | 0 to 1 | 0.5 | How much harder notes open the filter further and play louder; at 0 velocity changes nothing |
+| release | 0.005 to 2 s | 0.05 | How fast a note stops when the key comes up |
+| drive | 0 to 1 | 0.3 | Pushes the sound into a soft ceiling |
+| volume | -60 to 6 dB | -9 | Output level |
+
+The Bass plays one note at a time. Write notes that overlap in the piano roll and the pitch slides from one
+to the next; leave a gap and each note starts on its own pitch.
+
+### Strings
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| attack | 0.005 to 4 s | 0.25 | How slowly a note swells in |
+| release | 0.01 to 8 s | 0.8 | How long it lingers after the key comes up |
+| brightness | 0 to 1 | 0.5 | 0 = dark and soft, 1 = bright and buzzy |
+| octave | 0 to 1 | 0.3 | How much of the octave above is mixed in |
+| detune | 0 to 40 cents | 8 | How far apart the two waves of a note are |
+| ensemble | 0 to 1 | 0.8 | 0 = the plain waves, 1 = the full section |
+| volume | -60 to 6 dB | -12 | Output level |
+
+Each note's own pressure swells and brightens that note; timbre brightens or darkens it.
+
 ### EQ
 
 | Parameter | Range | Start | What it does |
@@ -118,6 +194,97 @@ that one plays ([Mixing: Sidechain](MIXING.md#sidechain)).
 | predelay | 20 to 100 ms | 20 | Gap before the reverb starts |
 | mix | 0 to 1 | 0.25 | Wet level; the dry level drops as it rises |
 
+### Tremolo
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| depth | 0 to 1 | 0.6 | How far the level drops at the bottom of each cycle; 1 reaches silence |
+| shape | 0 to 1 | 0 | 0 = smooth, 1 = hard on and off (a chopper) |
+| pan | 0 to 1 | 0 | 0 = both sides move together, 1 = the sides take turns, so the sound moves left and right |
+| sync | 0 or 1 | 1 | 1 = the cycle follows the track's clock, 0 = use `rate` |
+| division | 0 to 5 | 3 | One cycle every: 0 = bar of 4/4, 1 = half, 2 = quarter, 3 = eighth, 4 = eighth triplet, 5 = sixteenth |
+| rate | 0.05 to 20 Hz | 5 | Cycles a second when sync is 0 |
+
+Each cycle starts open, so a synced tremolo lets the beat itself through and dips between beats.
+
+### Overdrive
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| drive | 0 to 48 dB | 18 | How hard the sound is pushed into the ceiling. The level is brought back down, so more drive is more grit and about the same volume |
+| bite | 0 to 1 | 0.2 | 0 = round and even, 1 = lopsided and buzzy (adds the octave above each note) |
+| tone | 0 to 1 | 0.6 | A low-pass after the ceiling: 0 = dark (700 Hz), 1 = bright (16 kHz) |
+| level | -24 to 12 dB | 0 | Output level |
+| mix | 0 to 1 | 1 | 0 = the original only, 1 = the driven sound only |
+
+Lows under 120 Hz are trimmed before the ceiling so bass notes stay clear. For a bass that keeps its bottom,
+turn `mix` down so the original comes through beside the driven sound.
+
+### Gate
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| threshold | -80 to 0 dB | -40 | The gate opens when the sound is louder than this, and closes 3 dB lower |
+| range | -80 to 0 dB | -80 | How far a shut gate turns the sound down; -80 is silence |
+| attack | 0.1 to 50 ms | 1 | How fast it opens |
+| hold | 0 to 500 ms | 50 | How long it stays open after the sound drops under the threshold |
+| release | 5 to 2000 ms | 120 | How fast it closes after that |
+
+Both sides open and close together, from the louder of the two.
+
+### Flanger
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| rate | 0.02 to 8 Hz | 0.25 | How fast the comb sweeps |
+| depth | 0 to 1 | 0.7 | How far the delay swings: up to 6 ms more than `delay` |
+| delay | 0.1 to 5 ms | 0.5 | The shortest delay; shorter sweeps higher |
+| feedback | -0.95 to 0.95 | 0.5 | Sends the result back in for a ringing, metallic sweep; negative values ring on the pitches in between |
+| spread | 0 to 1 | 0.5 | How far the right side trails the left; 0 = mono |
+| mix | 0 to 1 | 1 | 0 = the original only, 1 = the deepest comb |
+
+### Crush
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| bits | 1 to 16 | 8 | How many bits each sample keeps: 16 is clean, 8 is gritty, 2 is a buzz |
+| rate | 200 to 48000 Hz | 12000 | Samples a second; lower gives the ringing tones of an old sampler |
+| mix | 0 to 1 | 1 | 0 = the original only, 1 = the crushed sound only |
+
+### Auto Wah
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| sensitivity | -12 to 36 dB | 12 | How easily the filter opens; turn up for quiet sounds |
+| low | 80 to 2000 Hz | 300 | Where the peak rests while it is quiet |
+| range | 0 to 5 octaves | 3 | How far it can open |
+| resonance | 0 to 1 | 0.6 | How sharp the peak is |
+| attack | 1 to 200 ms | 10 | How fast it opens |
+| release | 10 to 2000 ms | 150 | How fast it falls back |
+| direction | 0 or 1 | 0 | 0 = opens when louder, 1 = closes when louder |
+| mix | 0 to 1 | 1 | 0 = the original only, 1 = the filtered sound only |
+
+### Transient Shaper
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| attack | -15 to 15 dB | 0 | How much louder or quieter the start of each hit is |
+| sustain | -15 to 15 dB | 0 | How much louder or quieter the tail of each hit is |
+| gain | -24 to 12 dB | 0 | Output level |
+
+It compares how fast the level is rising and falling, so it treats quiet and loud hits the same.
+
+### Utility
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| gain | -60 to 24 dB | 0 | Level |
+| balance | -1 to 1 | 0 | -1 = only the left side, 1 = only the right. Turning towards one side only turns the other down |
+| width | 0 to 2 | 1 | 0 = mono, 1 = as it came, 2 = twice as wide |
+| mono below | 0 to 500 Hz | 0 | The lows under this pitch are made mono; 0 = off |
+| flip left, flip right | 0 or 1 | 0 | Turns that side upside down, for a recording whose sides cancel in mono |
+| swap | 0 or 1 | 0 | Left and right change places |
+
 ## Writing your own
 
 Any `.dsp` file works with **Faust...**. Three Signalbox conventions turn a Faust program into an instrument
@@ -125,7 +292,8 @@ or a clock-aware effect:
 
 - **Instruments.** Add `declare options "[midi:on][nvoices:8]";` and name three controls `freq` (Hz), `gain`
   (0 to 1, from velocity) and `gate` (a `button`, 1 while the key is held). Signalbox then plays one copy of
-  `process` per note, mixes them, and runs `effect = ...;` (if you define one) once on the mix. An instrument
+  `process` per note, mixes them, and runs `effect = ...;` (if you define one) once on the mix. If `effect` does not
+  compile, the instrument loads without it and says so in its warnings. An instrument
   must have no audio inputs. Notes start on the exact sample they are scheduled for. Each voice's `freq`
   follows the pitch bend of its note's channel, so [tunings](TUNING.md) and [note bends](MPE.md) work with
   no code in the module.

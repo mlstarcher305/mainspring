@@ -518,8 +518,25 @@ private:
 // The code Faust's own architectures use to run `effect` after the voices.
 std::string effectCode(const std::string& code) {
     return "adaptor(F,G) = adapt(outputs(F),inputs(G));\n"
+           "adapt(1,2) = _ <: _,_;\n"
+           "adapt(2,1) = _,_ :> _;\n"
+           "adapt(a,b) = par(i, a, _);\n"
            "dsp_code = environment{\n" + code + "\n};\n"
            "process = adaptor(dsp_code.process, dsp_code.effect) : dsp_code.effect;\n";
+}
+
+// True when a line of the code starts a definition of `effect`.
+bool definesEffect(const std::string& code) {
+    size_t at = 0;
+    while ((at = code.find("effect", at)) != std::string::npos) {
+        size_t before = at;
+        while (before > 0 && (code[before - 1] == ' ' || code[before - 1] == '\t')) --before;
+        size_t after = at + 6;
+        while (after < code.size() && (code[after] == ' ' || code[after] == '\t')) ++after;
+        if ((before == 0 || code[before - 1] == '\n') && after < code.size() && code[after] == '=') return true;
+        at += 6;
+    }
+    return false;
 }
 
 }  // namespace
@@ -584,6 +601,10 @@ FaustCompileResult compileFaust(const std::string& code, const std::string& name
                 factories.push_back(ef);
                 effect = ef->createDSPInstance();
                 if (effect) top.reset(new dsp_sequencer(top.release(), effect));
+            } else if (definesEffect(code)) {
+                // The word alone may be in a comment; a module that defines `effect` and
+                // loses it would play without its last stage and nobody would know why.
+                r.warnings.push_back("the instrument's `effect` did not compile and is left out: " + effectError);
             }
         }
     } else {
