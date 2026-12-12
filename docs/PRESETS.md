@@ -17,6 +17,8 @@ can be undone by moving it back.
 A preset sets every parameter of the module: the ones it names get its values, and the rest go back to where
 the module starts. The same preset therefore always gives the same sound, whatever the knobs were before.
 
+**Back to how it starts** puts every knob of the module back to its default, also one undo step.
+
 ### Finding a preset in the Library
 
 Type in the Library's search box, in **Instruments** or **Effects**, and a **Presets** group lists every
@@ -100,6 +102,7 @@ cannot hold `/ \ : * ? " < > |`.
 | `mixer.applyPreset {strip, slot, name}` | Sets the parameters, one undo step; answers how many values the module took |
 | `mixer.savePreset {strip, slot, name}` | Writes the current values to the presets folder |
 | `mixer.removePreset {strip, slot, name}` | Moves one of your own presets to `~/.signalbox/removed` |
+| `mixer.resetParameters {strip, slot}` | Puts every parameter back to its default, one undo step. Works for any device with parameters, plugins and built-ins included |
 
 ```sh
 signalbox mixer presets t2 0

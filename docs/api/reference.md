@@ -4591,6 +4591,68 @@ await ms.mixer.setParameter({ strip: "bells", slot: 0, id: "nope", value: 1 });
 // error 1001
 ```
 
+### mixer.resetParameters
+
+Put every parameter of the instrument or effect in a slot back to its default. All of the device's parameters return to the values it starts with, as one undo step. Automation lanes and pinned controls stay; a lane still overrides its parameter while automation is on. Returns the parameters as they now stand.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | The slot: 0 (instrument) and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
+
+Result: `{ parameters: Parameter[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/resetParameters` with arguments `strip`, `slot`
+
+Sends: `mixer.changed`
+
+Example, Start the bells' synth over (after mixer.setParameter):
+
+```ts
+await ms.mixer.resetParameters({ strip: "bells", slot: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.resetParameters",
+  "params": {
+    "strip": "bells",
+    "slot": 0
+  }
+}
+```
+
+```json
+{
+  "parameters": [
+    {
+      "slot": 0,
+      "id": "tone",
+      "name": "Tone",
+      "min": 0,
+      "max": 1,
+      "default": 0.25,
+      "value": 0.25
+    },
+    {
+      "slot": 0,
+      "id": "release",
+      "name": "Release",
+      "min": 0.01,
+      "max": 2,
+      "default": 0.12,
+      "value": 0.12,
+      "unit": "s",
+      "mid": 0.15
+    }
+  ]
+}
+```
+
 ### mixer.presets
 
 List the presets of the sound module in a slot. Presets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.

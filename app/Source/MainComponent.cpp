@@ -1848,6 +1848,7 @@ void MainComponent::addModulePresetItems(juce::PopupMenu& menu, const std::strin
             });
     }
     if (presets.getNumItems() > 0) presets.addSeparator();
+    presets.addItem("Back to how it starts", [call] { call("mixer.resetParameters", {}); });
     presets.addItem("Save preset...", [safe, call] {
         if (!safe) return;
         auto* aw = new juce::AlertWindow("Save preset", "A name for this preset:", juce::MessageBoxIconType::NoIcon);

@@ -1116,6 +1116,23 @@ Example, brighten the bells:
 signalbox mixer set-parameter bells 0 tone 0.8
 ```
 
+### signalbox mixer reset-parameters
+
+Put every parameter of the instrument or effect in a slot back to its default.
+
+```
+signalbox mixer reset-parameters <strip> <slot>
+```
+
+- `<strip>` (string): A track id, a bus id or "master".
+- `<slot>` (integer): The slot: 0 (instrument) and up on tracks, 0 and up on buses.
+
+Example, start the bells' synth over:
+
+```sh
+signalbox mixer reset-parameters bells 0
+```
+
 ### signalbox mixer presets
 
 List the presets of the sound module in a slot.

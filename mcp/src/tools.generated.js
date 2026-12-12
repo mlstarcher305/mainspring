@@ -2662,6 +2662,38 @@ export const tools = [
     }
   },
   {
+    "name": "mixer_resetParameters",
+    "method": "mixer.resetParameters",
+    "description": "Put every parameter of the instrument or effect in a slot back to its default.\n\nAll of the device's parameters return to the values it starts with, as one undo step. Automation lanes and pinned controls stay; a lane still overrides its parameter while automation is on. Returns the parameters as they now stand.\n\nCan fail with: 1001 Not found.\n\nExample (Start the bells' synth over): {\"strip\":\"bells\",\"slot\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a bus id or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+        }
+      },
+      "required": [
+        "strip",
+        "slot"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "mixer_presets",
     "method": "mixer.presets",
     "description": "List the presets of the sound module in a slot.\n\nPresets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.\n\nCan fail with: 1001 Not found.\n\nExample (A built-in synth has no presets): {\"strip\":\"bells\",\"slot\":0}",

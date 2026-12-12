@@ -475,6 +475,14 @@ describe("mixer.setParameter", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setParameter", { notAParam: 1 }, -32602)));
 });
 
+describe("mixer.resetParameters", () => {
+  test("example: Start the bells' synth over", () => withServer([{"method":"mixer.setParameter","params":{"strip":"bells","slot":0,"id":"tone","value":0.8}}], (s) => expectResult(s, "mixer.resetParameters", {"strip":"bells","slot":0}, {"parameters":[{"slot":0,"id":"tone","name":"Tone","min":0,"max":1,"default":0.25,"value":0.25},{"slot":0,"id":"release","name":"Release","min":0.01,"max":2,"default":0.12,"value":0.12,"unit":"s","mid":0.15}]}, ["/parameters/0/id","/parameters/0/value"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.setParameter","params":{"strip":"bells","slot":0,"id":"tone","value":0.8}}], (s) => expectEvent(s, "mixer.resetParameters", {"strip":"bells","slot":0}, "mixer.changed")));
+  test("over OSC: Start the bells' synth over", () => withServer([{"method":"mixer.setParameter","params":{"strip":"bells","slot":0,"id":"tone","value":0.8}}], (s) => expectOscAccepted(s, "mixer.resetParameters", ["bells",0])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.resetParameters", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.resetParameters", { notAParam: 1 }, -32602)));
+});
+
 describe("mixer.presets", () => {
   test("example: A built-in synth has no presets", () => withServer([], (s) => expectResult(s, "mixer.presets", {"strip":"bells","slot":0}, {"presets":[],"canSave":false}, [])));
   test("example: No such slot", () => withServer([], (s) => expectError(s, "mixer.presets", {"strip":"bells","slot":99}, 1001)));

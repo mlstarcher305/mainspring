@@ -58,6 +58,12 @@ test('a module brings presets, people save their own, and applying one is one un
     // One undo brings the last preset's sound back.
     await ok(s, 'project.undo', {});
     assert.ok(Math.abs((await value()) - quiet) < 1e-4);
+    // mixer.resetParameters does the same without a preset, for any device with parameters.
+    const reset = await ok(s, 'mixer.resetParameters', { strip: 'bells', slot: 1 });
+    assert.ok(Math.abs(reset.parameters[0].value - first.default) < 1e-4);
+    assert.ok(Math.abs((await value()) - first.default) < 1e-4);
+    await ok(s, 'project.undo', {});
+    assert.ok(Math.abs((await value()) - quiet) < 1e-4);
 
     // Saving writes the values to the presets folder beside the modules folder.
     const mine = first.min + (first.max - first.min) * 0.75;

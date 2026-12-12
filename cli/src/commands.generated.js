@@ -2631,6 +2631,40 @@ export const commands = [
   },
   {
     "namespace": "mixer",
+    "verb": "reset-parameters",
+    "method": "mixer.resetParameters",
+    "summary": "Put every parameter of the instrument or effect in a slot back to its default.",
+    "description": "All of the device's parameters return to the values it starts with, as one undo step. Automation lanes and pinned controls stay; a lane still overrides its parameter while automation is on. Returns the parameters as they now stand.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track id, a bus id or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+      }
+    ],
+    "example": {
+      "name": "Start the bells' synth over",
+      "argv": [
+        "mixer",
+        "reset-parameters",
+        "bells",
+        "0"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
     "verb": "presets",
     "method": "mixer.presets",
     "summary": "List the presets of the sound module in a slot.",

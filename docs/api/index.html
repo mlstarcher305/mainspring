@@ -139,6 +139,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.parameters">mixer.parameters</a>
 <a href="#mixer.readouts">mixer.readouts</a>
 <a href="#mixer.setParameter">mixer.setParameter</a>
+<a href="#mixer.resetParameters">mixer.resetParameters</a>
 <a href="#mixer.presets">mixer.presets</a>
 <a href="#mixer.applyPreset">mixer.applyPreset</a>
 <a href="#mixer.savePreset">mixer.savePreset</a>
@@ -5547,6 +5548,52 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/setParameter &quot;bells&quot; 0 &quot;nope&quot; 1</pre>
+</section>
+<section class="m" id="mixer.resetParameters"><h3>mixer.resetParameters</h3><p class="sum">Put every parameter of the instrument or effect in a slot back to its default.</p>
+<p class="desc">All of the device's parameters return to the values it starts with, as one undo step. Automation lanes and pinned controls stay; a lane still overrides its parameter while automation is on. Returns the parameters as they now stand.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/resetParameters strip slot</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 (instrument) and up on tracks, 0 and up on buses. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+</table>
+<div>Result: <code>{ parameters: Parameter[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Start the bells' synth over <span style="font-weight:400">(after mixer.setParameter)</span></div>
+<pre>await ms.mixer.resetParameters({ strip: &quot;bells&quot;, slot: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.resetParameters&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;parameters&quot;: [
+    {
+      &quot;slot&quot;: 0,
+      &quot;id&quot;: &quot;tone&quot;,
+      &quot;name&quot;: &quot;Tone&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 1,
+      &quot;default&quot;: 0.25,
+      &quot;value&quot;: 0.25
+    },
+    {
+      &quot;slot&quot;: 0,
+      &quot;id&quot;: &quot;release&quot;,
+      &quot;name&quot;: &quot;Release&quot;,
+      &quot;min&quot;: 0.01,
+      &quot;max&quot;: 2,
+      &quot;default&quot;: 0.12,
+      &quot;value&quot;: 0.12,
+      &quot;unit&quot;: &quot;s&quot;,
+      &quot;mid&quot;: 0.15
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/resetParameters &quot;bells&quot; 0</pre>
 </section>
 <section class="m" id="mixer.presets"><h3>mixer.presets</h3><p class="sum">List the presets of the sound module in a slot.</p>
 <p class="desc">Presets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.</p>

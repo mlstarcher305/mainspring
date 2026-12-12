@@ -1209,6 +1209,17 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         }
         return json{{"readouts", list}};
     });
+    api_.on("mixer.resetParameters", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        const int slot = p["slot"].get<int>();
+        std::string error;
+        if (session_.setParameters(strip, slot, {}, true, error) < 0)
+            throw ApiError(errc::NotFound, error, json{{"strip", strip}, {"slot", slot}});
+        json list = json::array();
+        for (const auto& v : session_.parameters(strip, slot)) list.push_back(parameterJson(v));
+        return json{{"parameters", list}};
+    });
     api_.on("mixer.setParameter", [this](const json& p, CallContext&) {
         const std::string strip = p["strip"].get<std::string>();
         stripJson(strip);

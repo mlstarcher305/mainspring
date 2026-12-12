@@ -7388,6 +7388,121 @@
       "x-permission": "mixer"
     },
     {
+      "name": "mixer.resetParameters",
+      "summary": "Put every parameter of the instrument or effect in a slot back to its default.",
+      "description": "All of the device's parameters return to the values it starts with, as one undo step. Automation lanes and pinned controls stay; a lane still overrides its parameter while automation is on. Returns the parameters as they now stand.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "parameters"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "parameters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Parameter"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Start the bells' synth over",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "parameters": [
+                {
+                  "slot": 0,
+                  "id": "tone",
+                  "name": "Tone",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.25,
+                  "value": 0.25
+                },
+                {
+                  "slot": 0,
+                  "id": "release",
+                  "name": "Release",
+                  "min": 0.01,
+                  "max": 2,
+                  "default": 0.12,
+                  "value": 0.12,
+                  "unit": "s",
+                  "mid": 0.15
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/parameters/0/id",
+            "/parameters/0/value"
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.setParameter",
+              "params": {
+                "strip": "bells",
+                "slot": 0,
+                "id": "tone",
+                "value": 0.8
+              }
+            }
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
       "name": "mixer.presets",
       "summary": "List the presets of the sound module in a slot.",
       "description": "Presets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.",
