@@ -17,12 +17,16 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Mallets | `modules/instruments/mallet.dsp` | Struck bars and tines: marimba, vibraphone (with its motor), glockenspiel and kalimba, from a soft mallet to a hard one, 12 voices |
 | FM | `modules/instruments/fm.dsp` | Two-sine FM synth: glassy bells, basses, clavs and brass, brighter the harder it is played, 8 voices |
 | Supersaw | `modules/instruments/super.dsp` | Seven sawtooth waves a note, apart in pitch and spread left to right, through a filter that can pluck or swell: trance leads and big chords, 8 voices |
+| Waves | `modules/instruments/waves.dsp` | One oscillator whose wave moves between sine, triangle, sawtooth, square and pulse while a note sounds: glassy pads, snarling basses, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
 | Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
+| Grains | `modules/effects/grains.dsp` | Granular delay: the sound comes back as overlapping grains taken from different moments, pitched, reversed and spread |
+| Amp | `modules/effects/amp.dsp` | Guitar amplifier and speaker cabinet: clean to a roar, with bass, middle and treble and a choice of cabinet |
+| Stutter | `modules/effects/stutter.dsp` | Beat repeat: while switched on, the last slice of sound repeats on the track's clock |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
@@ -139,6 +143,26 @@ leaves it where `cutoff` is, more opens it at the start of the note and lets it 
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressure and timbre on a note (MPE) open that note's filter.
+
+### Waves
+
+One oscillator whose wave can sit anywhere on a line from a sine through a triangle, a sawtooth and a square
+to a thin pulse, and can move along it while a note sounds. `motion` pushes each note up (or, below zero,
+down) the line at its start and lets it settle; `wobble` sways it slowly for as long as it is held.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| shape | 0 to 1 | 0.3 | Where on the line the wave is: 0 sine, 0.25 triangle, 0.5 sawtooth, 0.75 square, 1 thin pulse |
+| motion | -1 to 1 | 0.3 | How far along the line each note starts from there before it settles |
+| settle | 0.01 to 12 s | 1.5 | How long the settling takes |
+| wobble | 0 to 1 | 0.1 | How far a slow sway moves the wave |
+| rate | 0.02 to 12 Hz | 0.3 | How fast the sway is |
+| sub | 0 to 1 | 0 | A sine an octave below |
+| attack, decay, release | seconds | 0.01, 1, 0.4 | The loudness of each note |
+| sustain | 0 to 1 | 0.8 | The level a held note settles at |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressure and timbre on a note (MPE) move that note along the line.
 
 ### Mallets
 
@@ -404,6 +428,61 @@ For a smooth tail use Plate or Reverb.
 | size | 0 to 1 | 0.5 | How long the springs are: the gap before the first splash and between one and the next |
 | tone | 1000 to 8000 Hz | 4000 | How bright the springs are; a real tank has little above 4 kHz |
 | mix | 0 to 1 | 0.25 | 0 is the sound as it came, 1 only the springs (for use on a group fed by sends) |
+
+### Grains
+
+A granular delay. The last few seconds are kept and played back as six overlapping grains, short slices that
+fade in and out. With everything at zero the grains join up into a clean echo; scatter, pitch, reverse and
+spread each pull them apart in their own way, and feedback sends the result round again.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| size | 20 to 500 ms | 120 | How long each grain is: short ones buzz and stutter, long ones keep words and notes whole |
+| delay | 0 to 2000 ms | 250 | How far back the grains are taken from |
+| scatter | 0 to 1 | 0 | How much further back, at random, each grain may reach (up to a second) |
+| pitch | -12 to 12 semitones | 0 | Grains play this much higher or lower |
+| reverse | 0 to 1 | 0 | The chance that a grain plays backwards |
+| feedback | 0 to 0.95 | 0 | How much of the grains goes back in, to be cut up again; with pitch, each round climbs or sinks |
+| spread | 0 to 1 | 0.5 | How far from the centre each grain may land |
+| mix | 0 to 1 | 0.35 | 0 is the sound as it came, 1 only the grains |
+
+With `pitch` away from 0 and no scatter, a long steady tone can flutter or thin out at some sizes, because
+the grains line up against each other. A little scatter cures it.
+
+### Amp
+
+A guitar amplifier and its speaker cabinet. Two stages overdrive one after the other, the tone knobs work as
+on an amp, and the cabinet takes away the fizz a bare overdrive leaves. Plug a guitar or bass straight in, or
+put it on an organ, an electric piano, drums or a voice to make them sound as if they came out of a box in a
+room. More gain adds grit and not much volume. In a guitar chain it goes after Auto Wah and Overdrive and
+before Spring and Rotary.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| gain | 0 to 1 | 0.4 | How hard the amp is pushed: clean, crunch, then a full roar |
+| bass | 0 to 1 | 0.5 | Below 140 Hz; 0.5 leaves it alone, the ends are 12 dB down and up |
+| middle | 0 to 1 | 0.5 | Around 650 Hz, the same way: down for a scooped sound, up to cut through |
+| treble | 0 to 1 | 0.5 | Above 2.8 kHz, the same way |
+| presence | 0 to 1 | 0.3 | An edge at the very top of the speaker's range |
+| cabinet | Small, open back; Big, closed back; None | Small, open back | The speaker. None sends the amp out bare, for a cabinet of your own after it |
+| level | -24 to 12 dB | 0 | Output level |
+
+### Stutter
+
+Beat repeat. Switch `repeat` on and the slice of sound that just played, one note length on the track's own
+clock, plays again and again; switch it off and the sound carries on. Change `length` while it runs for a
+build-up (eighths, sixteenths, thirty-seconds). It is made to be switched while playing: right-click
+`repeat` on the device card and pick MIDI learn to put it on a pad or a foot switch, or draw it as an
+automation lane.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| repeat | Off, On | Off | On while the slice should repeat |
+| length | Quarter, Eighth, Eighth triplet, Sixteenth, Thirty-second, Sixty-fourth | Sixteenth | How long the slice is; a sixty-fourth is a buzz with a pitch of its own |
+| direction | Forward, Backward | Forward | Which way the slice plays |
+| gate | 0.05 to 1 | 1 | How much of each slice sounds; less than 1 leaves gaps |
+| decay | 0 to 1 | 0 | Each repeat is this much quieter than the one before, so a held repeat fades like an echo |
+| mix | 0 to 1 | 1 | 1 is only the repeats while on; less lets the sound through under them |
 
 ### De-esser
 

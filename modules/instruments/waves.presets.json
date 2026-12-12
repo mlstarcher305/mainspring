@@ -1,0 +1,105 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Start",
+      "values": {}
+    },
+    {
+      "name": "Glass pad",
+      "values": {
+        "shape": 0.1,
+        "motion": 0.35,
+        "settle": 4,
+        "wobble": 0.15,
+        "rate": 0.2,
+        "attack": 0.6,
+        "sustain": 1,
+        "release": 2
+      }
+    },
+    {
+      "name": "Opening pad",
+      "values": {
+        "shape": 0.55,
+        "motion": -0.5,
+        "settle": 3,
+        "wobble": 0.1,
+        "rate": 0.15,
+        "attack": 0.8,
+        "sustain": 1,
+        "release": 2.5
+      }
+    },
+    {
+      "name": "Snarl bass",
+      "values": {
+        "shape": 0.5,
+        "motion": 0.5,
+        "settle": 0.5,
+        "wobble": 0,
+        "sub": 0.6,
+        "decay": 0.6,
+        "sustain": 0.6,
+        "release": 0.15
+      }
+    },
+    {
+      "name": "Hollow lead",
+      "values": {
+        "shape": 0.75,
+        "motion": 0.15,
+        "settle": 0.6,
+        "wobble": 0.08,
+        "rate": 5,
+        "release": 0.25
+      }
+    },
+    {
+      "name": "Reedy",
+      "values": {
+        "shape": 0.95,
+        "motion": -0.2,
+        "settle": 0.3,
+        "wobble": 0.05,
+        "rate": 4.5,
+        "attack": 0.03,
+        "release": 0.2
+      }
+    },
+    {
+      "name": "Pluck",
+      "values": {
+        "shape": 0.2,
+        "motion": 0.6,
+        "settle": 0.35,
+        "wobble": 0,
+        "decay": 0.5,
+        "sustain": 0,
+        "release": 0.4
+      }
+    },
+    {
+      "name": "Slow sweep",
+      "values": {
+        "shape": 0.5,
+        "motion": 0,
+        "wobble": 1,
+        "rate": 0.08,
+        "attack": 1,
+        "sustain": 1,
+        "release": 3
+      }
+    },
+    {
+      "name": "Pure with a floor",
+      "values": {
+        "shape": 0,
+        "motion": 0,
+        "wobble": 0,
+        "sub": 0.5,
+        "sustain": 1
+      }
+    }
+  ]
+}

@@ -146,7 +146,10 @@ void ApiHost::bindPresets() {
         const fs::path module = slotOf(p, strip, slot);
         const Preset preset = find(module, p["name"].get<std::string>());
         std::string error;
-        const int set = session_.setParameters(strip, slot, preset.values, true, error);
+        // Part of the way: every knob moves that much of its travel towards the preset.
+        const float amount = p.value("amount", 1.0f);
+        const int set = amount < 1.0f ? session_.setParameters(strip, slot, blendedParameters(session_.parameters(strip, slot), preset.values, amount), false, error)
+                                      : session_.setParameters(strip, slot, preset.values, true, error);
         if (set < 0) throw ApiError(errc::NotFound, error);
         json out = presetJson(preset);
         out["set"] = set;

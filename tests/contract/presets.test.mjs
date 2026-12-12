@@ -58,6 +58,12 @@ test('a module brings presets, people save their own, and applying one is one un
     // One undo brings the last preset's sound back.
     await ok(s, 'project.undo', {});
     assert.ok(Math.abs((await value()) - quiet) < 1e-4);
+    // Part of the way to a preset: the gain lands between where it is and the preset's value, one undo step.
+    const part = await ok(s, 'mixer.applyPreset', { strip: 'bells', slot: 1, name: 'As it starts', amount: 0.5 });
+    assert.equal(part.set, 2);
+    assert.ok(Math.abs((await value()) - (quiet + first.default) / 2) < 1e-4);
+    await ok(s, 'project.undo', {});
+    assert.ok(Math.abs((await value()) - quiet) < 1e-4);
     // mixer.resetParameters does the same without a preset, for any device with parameters.
     const reset = await ok(s, 'mixer.resetParameters', { strip: 'bells', slot: 1 });
     assert.ok(Math.abs(reset.parameters[0].value - first.default) < 1e-4);

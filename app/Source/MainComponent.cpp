@@ -1838,15 +1838,26 @@ void MainComponent::addModulePresetItems(juce::PopupMenu& menu, const std::strin
     };
     const api::json list = call("mixer.presets", {});
     if (!list.is_object() || !list.value("canSave", false)) return;
-    juce::PopupMenu presets, remove;
+    juce::PopupMenu presets, remove, halfway;
     for (const auto& one : list["presets"]) {
         const juce::String name(one.value("name", std::string()));
         presets.addItem(name, [call, name] { call("mixer.applyPreset", name); });
+        // A sound between the one there is and the preset: every knob goes half of the way.
+        halfway.addItem(name, [safe, strip, slot, name] {
+            if (!safe || !safe->api_) return;
+            try {
+                api::CallContext ctx;
+                safe->api_->api().call("mixer.applyPreset", api::json{{"strip", strip}, {"slot", slot}, {"name", name.toStdString()}, {"amount", 0.5}}, ctx);
+            } catch (const std::exception& e) {
+                safe->log("Presets: " + juce::String(e.what()));
+            }
+        });
         if (one.value("source", std::string()) == "user")
             remove.addItem(name, [safe, call, name] {
                 if (call("mixer.removePreset", name).is_object() && safe) safe->log("Removed the preset \"" + name + "\".");
             });
     }
+    if (halfway.getNumItems() > 0) presets.addSubMenu("Halfway to", halfway);
     if (presets.getNumItems() > 0) presets.addSeparator();
     presets.addItem("Back to how it starts", [call] { call("mixer.resetParameters", {}); });
     // A roll of the dice: a variation of the sound as it is, or a new one. Undo brings the old one back.

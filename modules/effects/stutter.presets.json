@@ -1,0 +1,57 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Sixteenths",
+      "values": {}
+    },
+    {
+      "name": "Eighths",
+      "values": {
+        "length": 1
+      }
+    },
+    {
+      "name": "Buzz",
+      "values": {
+        "length": 5
+      }
+    },
+    {
+      "name": "Triplets, fading",
+      "values": {
+        "length": 2,
+        "decay": 0.15
+      }
+    },
+    {
+      "name": "Chopped",
+      "values": {
+        "length": 3,
+        "gate": 0.5
+      }
+    },
+    {
+      "name": "Backward eighths",
+      "values": {
+        "length": 1,
+        "direction": 1
+      }
+    },
+    {
+      "name": "Echo out",
+      "values": {
+        "length": 1,
+        "decay": 0.35
+      }
+    },
+    {
+      "name": "Under the band",
+      "values": {
+        "length": 3,
+        "mix": 0.6,
+        "gate": 0.7
+      }
+    }
+  ]
+}

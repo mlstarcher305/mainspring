@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its eight MIDI effects show up and load into a MIDI track', async () => {
+test('its nine MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Key range', 'Note echo', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Hold', 'Key range', 'Note echo', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -179,4 +179,42 @@ test('Key range: only notes between two keys and two velocities pass, and their 
   // After all notes off nothing is owed an end.
   fx.block([[0xb0, 123, 0, 0]]);
   assert.deepEqual(fx.block([[0x80, 64, 0, 0], [0x80, 72, 0, 1]]), [], 'the held keys 64 and 72 were forgotten');
+});
+
+test('Hold: keys keep sounding after they are let go, until the next chord or the same key again', async () => {
+  const fx = await load('hold');
+  assert.deepEqual(fx.params.map((p) => p.id), ['hold', 'mode']);
+  assert.deepEqual(fx.params[1].choices, ['The next chord takes over', 'Keys add up, a key again ends it']);
+  // A chord is played and let go: the notes start, and no note-off follows.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x90, 64, 90, 1], [0x80, 60, 0, 50], [0x80, 64, 0, 51]]), [[0x90, 60, 100, 0], [0x90, 64, 90, 1]]);
+  // A key added while the others are down... there are none down now, so the next key is a new chord:
+  // the old notes end at that moment, before the new one starts.
+  assert.deepEqual(fx.block([[0x90, 67, 100, 7]]), [[0x80, 60, 0, 7], [0x80, 64, 0, 7], [0x90, 67, 100, 7]]);
+  // With a finger still down, more keys join the chord.
+  assert.deepEqual(fx.block([[0x90, 71, 100, 3], [0x80, 67, 0, 9], [0x80, 71, 0, 9]]), [[0x90, 71, 100, 3]]);
+  // A held note played again starts afresh, with the rest of the old chord gone.
+  assert.deepEqual(fx.block([[0x90, 71, 80, 0], [0x80, 71, 0, 5]]), [[0x80, 67, 0, 0], [0x80, 71, 0, 0], [0x90, 71, 80, 0]]);
+  // Pressure goes with a sounding note only; controllers and bends pass.
+  assert.deepEqual(fx.block([[0xa0, 71, 40, 0], [0xa0, 50, 40, 1], [0xb0, 1, 64, 2], [0xe0, 0, 70, 3]]), [[0xa0, 71, 40, 0], [0xb0, 1, 64, 2], [0xe0, 0, 70, 3]]);
+  // Switching Hold off lets go of what no finger is on, and keys then behave as usual.
+  fx.block([[0x90, 72, 100, 0]]);  // a new chord with a finger kept on it
+  fx.set('hold', 0);
+  assert.deepEqual(fx.block([]), [], '72 is still under a finger');
+  assert.deepEqual(fx.block([[0x80, 72, 0, 4], [0x90, 74, 100, 5], [0x80, 74, 0, 9]]), [[0x80, 72, 0, 4], [0x90, 74, 100, 5], [0x80, 74, 0, 9]]);
+  fx.set('hold', 1);
+  fx.block([[0x90, 60, 100, 0], [0x80, 60, 0, 1]]);
+  fx.set('hold', 0);
+  assert.deepEqual(fx.block([]), [[0x80, 60, 0, 0]], 'the held note ends when Hold goes off');
+
+  // Adding up: every key stays, on its own channel, and the same key again ends that note without playing.
+  fx.set('hold', 1);
+  fx.set('mode', 1);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x80, 60, 0, 1], [0x91, 60, 100, 2], [0x81, 60, 0, 3], [0x90, 64, 100, 4], [0x80, 64, 0, 5]]),
+    [[0x90, 60, 100, 0], [0x91, 60, 100, 2], [0x90, 64, 100, 4]]);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x80, 60, 0, 9]]), [[0x80, 60, 0, 0]]);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x80, 60, 0, 9]]), [[0x90, 60, 100, 0]], 'and once more starts it again');
+  // After all notes off on a channel nothing there is owed an end.
+  fx.block([[0xb0, 123, 0, 0]]);
+  fx.set('hold', 0);
+  assert.deepEqual(fx.block([]), [[0x81, 60, 0, 0]], 'only the note on the other channel was still held');
 });

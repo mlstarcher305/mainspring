@@ -399,6 +399,28 @@ TEST_CASE("varied parameters move within the amount, along the knob's curve, and
     CHECK(variedParameters(now, 0.5f, 1) != variedParameters(now, 0.5f, 2));
     CHECK(variedParameters(now, 0.0f, 1).empty());
 
+    // Part of the way to a preset: halfway along each knob's travel, a list changes over at a half,
+    // and what the preset does not name heads for its default.
+    now[1].info.defaultValue = 0.0f;
+    now[1].value = 6.0f;
+    now[3].info.defaultValue = 0.8f;
+    const std::map<std::string, float> preset{{"cutoff", 20000.0f}, {"wave", 3.0f}, {"edge", 0.0f}, {"gone", 1.0f}};
+    const auto half = blendedParameters(now, preset, 0.5f);
+    CHECK(half.size() == now.size());
+    CHECK(half.at("cutoff") == doctest::Approx(4721.0f).epsilon(0.02));  // three quarters of the way round the knob
+    CHECK(half.at("tune") == doctest::Approx(3.0f));
+    CHECK(half.at("wave") == 3.0f);
+    CHECK(half.at("volume") == doctest::Approx(0.65f));
+    CHECK(half.at("edge") == doctest::Approx(0.49f));
+    const auto quarter = blendedParameters(now, preset, 0.25f);
+    CHECK(quarter.at("wave") == 1.0f);
+    CHECK(quarter.at("tune") == doctest::Approx(4.5f));
+    CHECK(blendedParameters(now, preset, 0.0f).at("cutoff") == doctest::Approx(632.4555f).epsilon(0.001));
+    const auto all = blendedParameters(now, preset, 1.0f);
+    CHECK(all.at("cutoff") == 20000.0f);
+    CHECK(all.at("tune") == 0.0f);
+    CHECK(all.at("edge") == 0.0f);
+
     // On a device: one undo step, and an error for a slot that is not there.
     Session s;
     s.prepare(48000.0, 256, 0, 2);

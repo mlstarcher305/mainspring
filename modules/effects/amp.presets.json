@@ -1,0 +1,96 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Clean",
+      "values": {
+        "gain": 0.12,
+        "presence": 0.3
+      }
+    },
+    {
+      "name": "Edge of breakup",
+      "values": {
+        "gain": 0.3,
+        "bass": 0.45,
+        "middle": 0.55,
+        "treble": 0.6,
+        "presence": 0.4
+      }
+    },
+    {
+      "name": "Crunch",
+      "values": {
+        "gain": 0.55,
+        "bass": 0.5,
+        "middle": 0.65,
+        "treble": 0.55,
+        "presence": 0.4
+      }
+    },
+    {
+      "name": "Roar",
+      "values": {
+        "gain": 0.85,
+        "bass": 0.55,
+        "middle": 0.6,
+        "treble": 0.5,
+        "presence": 0.5,
+        "cabinet": 1
+      }
+    },
+    {
+      "name": "Scooped metal",
+      "values": {
+        "gain": 1,
+        "bass": 0.7,
+        "middle": 0.2,
+        "treble": 0.65,
+        "presence": 0.6,
+        "cabinet": 1
+      }
+    },
+    {
+      "name": "Jazz box",
+      "values": {
+        "gain": 0.15,
+        "bass": 0.6,
+        "middle": 0.5,
+        "treble": 0.3,
+        "presence": 0,
+        "cabinet": 0
+      }
+    },
+    {
+      "name": "Bass amp",
+      "values": {
+        "gain": 0.3,
+        "bass": 0.7,
+        "middle": 0.45,
+        "treble": 0.35,
+        "presence": 0.1,
+        "cabinet": 1
+      }
+    },
+    {
+      "name": "Dirty organ",
+      "values": {
+        "gain": 0.6,
+        "bass": 0.5,
+        "middle": 0.7,
+        "treble": 0.4,
+        "presence": 0.2,
+        "cabinet": 0
+      }
+    },
+    {
+      "name": "Straight to the desk",
+      "values": {
+        "gain": 0.5,
+        "cabinet": 2,
+        "treble": 0.4,
+        "presence": 0
+      }
+    }
+  ]
+}

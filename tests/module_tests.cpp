@@ -799,6 +799,60 @@ TEST_SUITE("modules") {
         checkSpeed("tremolo", ref);
     }
 
+    TEST_CASE("amp: gain goes from clean to a roar without getting louder, the tone knobs and the cabinet shape it, the sides stay apart") {
+        auto through = [](std::map<std::string, float> p, const AudioData& in) {
+            return render(*load("effects/amp.dsp", std::move(p)).processor, in.numFrames() / kRate, &in).audio;
+        };
+        const auto note = sine(220.0, 1.0, 0.25);
+        // With the gain down a tone comes through nearly as it went in; up, it grows overtones, the octave among them.
+        const auto clean = through({{"gain", 0.f}, {"cabinet", 2.f}}, note);
+        const auto roar = through({{"gain", 1.f}, {"cabinet", 2.f}}, note);
+        CHECK(allFinite(roar));
+        CHECK(partialAt(clean, 660.0) < partialAt(clean, 220.0) * 0.05);
+        CHECK(partialAt(roar, 660.0) > partialAt(roar, 220.0) * 0.15);
+        CHECK(partialAt(roar, 440.0) > partialAt(roar, 220.0) * 0.02);
+        // More gain is more grit, not much more volume, and never far past full scale.
+        MESSAGE("level: clean " << rms(clean, 0.5, 1.0) << ", roar " << rms(roar, 0.5, 1.0) << ", in " << rms(note, 0.5, 1.0));
+        CHECK(rms(roar, 0.5, 1.0) < rms(clean, 0.5, 1.0) * 6.0);
+        CHECK(rms(clean, 0.5, 1.0) > rms(note, 0.5, 1.0) * 0.4);
+        CHECK(rms(clean, 0.5, 1.0) < rms(note, 0.5, 1.0) * 2.5);
+        const auto loud = sine(220.0, 1.0, 1.0);
+        CHECK(peak(through({{"gain", 1.f}, {"bass", 1.f}, {"treble", 1.f}, {"presence", 1.f}, {"cabinet", 2.f}}, loud)) < 2.5);
+        CHECK(peak(through({{"gain", 1.f}}, loud)) < 1.5);
+        // Each tone knob moves its own part of the range (measured clean, without a cabinet).
+        auto levelAt = [&](double hz, const char* knob, float value) {
+            std::map<std::string, float> p{{"gain", 0.f}, {"cabinet", 2.f}, {"presence", 0.f}};
+            p[knob] = value;
+            return rms(through(std::move(p), sine(hz, 1.0, 0.05)), 0.5, 1.0);
+        };
+        CHECK(levelAt(80.0, "bass", 1.f) > levelAt(80.0, "bass", 0.f) * 6.0);
+        CHECK(levelAt(650.0, "middle", 1.f) > levelAt(650.0, "middle", 0.f) * 6.0);
+        CHECK(levelAt(6000.0, "treble", 1.f) > levelAt(6000.0, "treble", 0.f) * 6.0);
+        CHECK(levelAt(6000.0, "bass", 1.f) == doctest::Approx(levelAt(6000.0, "bass", 0.f)).epsilon(0.1));
+        CHECK(levelAt(6000.0, "presence", 1.f) > levelAt(6000.0, "presence", 0.f) * 2.0);
+        // A cabinet has no top and no deep bottom; the big one reaches lower than the small one.
+        auto cab = [&](double hz, float which) {
+            return rms(through({{"gain", 0.f}, {"cabinet", which}}, sine(hz, 1.0, 0.05)), 0.5, 1.0);
+        };
+        CHECK(cab(10000.0, 0.f) < cab(10000.0, 2.f) * 0.1);
+        CHECK(cab(10000.0, 1.f) < cab(10000.0, 2.f) * 0.1);
+        CHECK(cab(40.0, 0.f) < cab(40.0, 2.f) * 0.5);
+        CHECK(cab(85.0, 1.f) > cab(85.0, 0.f) * 1.3);
+        // Level is in dB, and the two sides are amplified apart.
+        CHECK(rms(through({{"level", 6.f}}, note), 0.5, 1.0) == doctest::Approx(rms(through({}, note), 0.5, 1.0) * 1.995).epsilon(0.01));
+        AudioData left = note;
+        std::fill(left.channels[1].begin(), left.channels[1].end(), 0.0f);
+        const auto oneSide = through({{"gain", 0.8f}}, left);
+        CHECK(rms(oneSide, 0.5, 1.0, 0) > 0.01);
+        CHECK(rms(oneSide, 0.5, 1.0, 1) < 1e-6);
+
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/amp.dsp", {{"gain", 0.6f}}).processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("amp", ref.audio);
+        checkSpeed("amp", ref);
+    }
+
     TEST_CASE("overdrive: drive adds harmonics without adding level, bite adds the octave, tone darkens") {
         const auto in = sine(220.0, 1.0, 0.5);
         // The share of the sound that is not the tone itself, and the level of one harmonic.
@@ -1207,6 +1261,106 @@ TEST_SUITE("modules") {
         checkSpeed("vocoder", ref);
     }
 
+    TEST_CASE("stutter: the last slice repeats on the clock while it is on, then the sound carries on") {
+        // At 120 beats a minute an eighth is 0.25 s. A click at 0.9 s, and a tone from 2.5 s on.
+        AudioData in = sine(440.0, 4.0, 0.25);
+        for (auto& ch : in.channels) {
+            for (size_t i = 0; i < static_cast<size_t>(2.5 * kRate); ++i) ch[i] = 0.0f;
+            for (size_t i = static_cast<size_t>(0.9 * kRate); i < static_cast<size_t>(0.9 * kRate) + 48; ++i) ch[i] = 0.8f;
+        }
+        // Sets `repeat` to 1 from `on` seconds to `off` seconds.
+        auto run = [&](std::map<std::string, float> set, double on, double off) {
+            if (!set.count("length")) set["length"] = 1.f;
+            auto m = load("effects/stutter.dsp", std::move(set));
+            int index = -1;
+            const auto params = m.processor->parameters();
+            for (size_t i = 0; i < params.size(); ++i)
+                if (params[i].id == "repeat") index = static_cast<int>(i);
+            REQUIRE(index >= 0);
+            auto* p = m.processor.get();
+            return render(*p, 4.0, &in, {}, 120.0, nullptr, [p, index, on, off](double t) {
+                p->setParameter(index, t >= on && t < off ? 1.0f : 0.0f);
+            }).audio;
+        };
+        // When the loudest moment between two times comes, in seconds; -1 for silence.
+        auto clickAt = [](const AudioData& a, double from, double to) {
+            size_t best = 0;
+            float top = 0.0f;
+            for (size_t i = static_cast<size_t>(from * kRate); i < static_cast<size_t>(to * kRate); ++i)
+                if (std::abs(a.channels[0][i]) > top) {
+                    top = std::abs(a.channels[0][i]);
+                    best = i;
+                }
+            return top > 0.01f ? double(best) / kRate : -1.0;
+        };
+
+        // Off, it changes nothing.
+        const auto idle = run({}, 9.0, 9.0);
+        double diff = 0.0;
+        for (size_t i = 0; i < idle.numFrames(); ++i) diff = std::max(diff, double(std::abs(idle.channels[0][i] - in.channels[0][i])));
+        CHECK(diff < 1e-6);
+
+        // On from 1.0 s to 2.0 s: the eighth before it (0.75 to 1.0 s, the click 0.15 s in) plays four more times.
+        const auto on = run({}, 1.0, 2.0);
+        CHECK(allFinite(on));
+        const double first = clickAt(on, 1.0, 1.25);
+        MESSAGE("the click comes back at " << first << " s");
+        REQUIRE(first > 0.0);
+        CHECK(first == doctest::Approx(1.15).epsilon(0.02));  // the switch is heard at the next block
+        for (int k = 1; k < 4; ++k) CHECK(clickAt(on, 1.0 + 0.25 * k, 1.25 + 0.25 * k) == doctest::Approx(first + 0.25 * k).epsilon(0.0005));
+        CHECK(peak(on) == doctest::Approx(0.8).epsilon(0.01));
+        // Switched off, the repeats stop and what is coming in is heard again.
+        CHECK(clickAt(on, 2.05, 2.45) < 0.0);
+        CHECK(rms(on, 2.6, 4.0) == doctest::Approx(rms(in, 2.6, 4.0)).epsilon(0.001));
+        // While on, what comes in is not heard: here the tone, with the switch on over its start.
+        const auto over = run({}, 2.3, 3.0);
+        CHECK(rms(over, 2.55, 2.95) < 1e-4);
+        CHECK(rms(over, 3.1, 4.0) == doctest::Approx(rms(in, 3.1, 4.0)).epsilon(0.001));
+        // ... unless mix lets it through under the repeats.
+        CHECK(rms(run({{"mix", 0.5f}}, 2.3, 3.0), 2.55, 2.95) == doctest::Approx(rms(in, 2.55, 2.95) * 0.5).epsilon(0.02));
+
+        // A sixteenth is half as long: the slice from 0.875 s, the click 0.025 s in, eight times.
+        const auto fast = run({{"length", 3.f}}, 1.0, 2.0);
+        const double f0 = clickAt(fast, 1.0, 1.125);
+        REQUIRE(f0 > 0.0);
+        CHECK(f0 == doctest::Approx(1.025).epsilon(0.02));
+        CHECK(clickAt(fast, 1.125, 1.25) == doctest::Approx(f0 + 0.125).epsilon(0.0005));
+        // Backward, the click is as far from the start of each repeat as it was from the end of the slice:
+        // 0.1 s, give or take the block the switch waited for. The repeats are still an eighth apart.
+        const auto back = run({{"direction", 1.f}}, 1.0, 2.0);
+        const double b0 = clickAt(back, 1.0, 1.25);
+        CHECK(b0 > 1.098);
+        CHECK(b0 < 1.115);
+        CHECK(clickAt(back, b0 + 0.2, b0 + 0.3) == doctest::Approx(b0 + 0.25).epsilon(0.0005));
+        // A short gate cuts the later part of each slice, where the click is.
+        CHECK(clickAt(run({{"gate", 0.5f}}, 1.0, 2.0), 1.0, 2.0) < 0.0);
+        // Decay: each repeat is that much quieter.
+        const auto fading = run({{"decay", 0.5f}}, 1.0, 2.0);
+        auto top = [](const AudioData& a, double from, double to) {
+            float t = 0.0f;
+            for (size_t i = static_cast<size_t>(from * kRate); i < static_cast<size_t>(to * kRate); ++i) t = std::max(t, std::abs(a.channels[0][i]));
+            return double(t);
+        };
+        CHECK(top(fading, 1.0, 1.25) == doctest::Approx(0.8).epsilon(0.01));
+        CHECK(top(fading, 1.25, 1.5) == doctest::Approx(0.4).epsilon(0.01));
+        CHECK(top(fading, 1.5, 1.75) == doctest::Approx(0.2).epsilon(0.01));
+
+        // The reference: a phrase with the last sixteenth of every other beat repeated for a beat.
+        const auto ph = phrase(3.0);
+        auto m = load("effects/stutter.dsp");
+        int index = -1;
+        const auto params = m.processor->parameters();
+        for (size_t i = 0; i < params.size(); ++i)
+            if (params[i].id == "repeat") index = static_cast<int>(i);
+        auto* p = m.processor.get();
+        auto ref = render(*p, 3.0, &ph, {}, 120.0, nullptr, [p, index](double t) {
+            p->setParameter(index, std::fmod(t, 1.0) >= 0.5 ? 1.0f : 0.0f);
+        });
+        CHECK(allFinite(ref.audio));
+        checkReference("stutter", ref.audio);
+        checkSpeed("stutter", ref);
+    }
+
     TEST_CASE("freeze: holds the last moment of sound until it is let go") {
         // A note for a second, then nothing.
         AudioData in = sine(440.0, 4.0, 0.5);
@@ -1522,6 +1676,89 @@ TEST_SUITE("modules") {
         CHECK(peak(d.audio) < 1.0);
         checkReference("super", d.audio);
         checkSpeed("supersaw (3 voices)", d);
+    }
+
+    TEST_CASE("waves: the wave goes from a sine to a pulse along the shape, and moves with each note and with the wobble") {
+        auto m = load("instruments/waves.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        // One held A at 440 Hz with a steady level and, unless asked for, a wave that stays put.
+        auto hold = [](std::map<std::string, float> p) {
+            p["sustain"] = 1.f;
+            if (!p.count("motion")) p["motion"] = 0.f;
+            if (!p.count("wobble")) p["wobble"] = 0.f;
+            return render(*load("instruments/waves.dsp", std::move(p)).processor, 3.0, nullptr, {{0.1, 2.9, 69, 100}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // The second and third overtones beside the note itself.
+        auto overtones = [&](const AudioData& a, double from = 1.0, double to = 2.8) {
+            const auto x = part(a, from, to);
+            const double f = partialAt(x, 440.0);
+            return std::pair<double, double>{partialAt(x, 880.0) / f, partialAt(x, 1320.0) / f};
+        };
+        // 0: a sine, nothing above the note.
+        const auto sineWave = hold({{"shape", 0.f}});
+        CHECK(allFinite(sineWave));
+        CHECK(rms(sineWave, 0.0, 0.09) < 1e-6);
+        CHECK(pitchOf(sineWave, 0.5, 1.0) == doctest::Approx(440.0).epsilon(0.01));
+        CHECK(overtones(sineWave).first < 0.01);
+        CHECK(overtones(sineWave).second < 0.01);
+        // 0.25: a triangle, odd overtones only and weak (a ninth for the third).
+        const auto tri = overtones(hold({{"shape", 0.25f}}));
+        CHECK(tri.first < 0.02);
+        CHECK(tri.second == doctest::Approx(1.0 / 9).epsilon(0.15));
+        // 0.5: a sawtooth, every overtone (a half, a third).
+        const auto sawWave = overtones(hold({{"shape", 0.5f}}));
+        CHECK(sawWave.first == doctest::Approx(0.5).epsilon(0.1));
+        CHECK(sawWave.second == doctest::Approx(1.0 / 3).epsilon(0.1));
+        // 0.75: a square, odd overtones only and strong (a third).
+        const auto sq = overtones(hold({{"shape", 0.75f}}));
+        CHECK(sq.first < 0.02);
+        CHECK(sq.second == doctest::Approx(1.0 / 3).epsilon(0.1));
+        // 1: a thin pulse, where the overtones are nearly as loud as the note.
+        const auto thin = overtones(hold({{"shape", 1.f}}));
+        CHECK(thin.first > 0.8);
+        CHECK(thin.second > 0.6);
+        // In between, a mix of its neighbours: halfway from sine to triangle the third overtone is half the triangle's.
+        CHECK(overtones(hold({{"shape", 0.125f}})).second == doctest::Approx(tri.second * 0.6 / 1.1).epsilon(0.2));
+        // All of them come out about as loud.
+        for (float s : {0.25f, 0.5f, 0.75f, 1.f}) {
+            const double ratio = rms(hold({{"shape", s}}), 1.0, 2.8) / rms(sineWave, 1.0, 2.8);
+            CHECK(ratio > 0.6);
+            CHECK(ratio < 1.6);
+        }
+        // Motion: the note starts further along the line and settles back to the shape.
+        // (From the triangle a quarter of the line up is the sawtooth, with its octave.)
+        const auto moved = hold({{"shape", 0.25f}, {"motion", 0.3f}, {"settle", 2.f}});
+        CHECK(overtones(moved, 0.1, 0.16).first > 0.2);
+        CHECK(overtones(moved, 2.4, 2.8).first < 0.02);
+        // Wobble sways the wave: the overtones come and go.
+        const auto swaying = hold({{"shape", 0.25f}, {"wobble", 1.f}, {"rate", 1.f}});
+        double lo = 1e9, hi = 0.0;
+        for (double t = 1.0; t < 2.0; t += 0.1) {
+            const double v = overtones(swaying, t, t + 0.1).first;
+            lo = std::min(lo, v);
+            hi = std::max(hi, v);
+        }
+        CHECK(hi > 0.3);
+        CHECK(lo < 0.05);
+        // Sub adds the octave below.
+        const auto low = part(hold({{"shape", 0.f}, {"sub", 1.f}}), 1.0, 2.8);
+        CHECK(partialAt(low, 220.0) == doctest::Approx(partialAt(low, 440.0)).epsilon(0.05));
+        // Letting go ends the note.
+        auto let = render(*load("instruments/waves.dsp", {{"release", 0.05f}}).processor, 2.0, nullptr, {{0.1, 0.5, 69, 100}});
+        CHECK(rms(let.audio, 1.0, 2.0) < 1e-4);
+
+        auto d = render(*m.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("waves", d.audio);
+        checkSpeed("waves (3 voices)", d);
     }
 
     TEST_CASE("organ: each drawbar is its own pure tone, notes hold steady, and the speaker moves the sound") {
@@ -2250,6 +2487,76 @@ TEST_SUITE("modules") {
         CHECK(allFinite(ref.audio));
         checkReference("delay", ref.audio);
         checkSpeed("delay", ref);
+    }
+
+    TEST_CASE("grains: a clean echo with nothing turned up; scatter, pitch, reverse, spread and feedback each change it") {
+        const auto click = impulse(3.0);
+        auto wet = [&](std::map<std::string, float> p, const AudioData& in) {
+            p["mix"] = 1.f;
+            if (!p.count("spread")) p["spread"] = 0.f;
+            return render(*load("effects/grains.dsp", std::move(p)).processor, in.numFrames() / kRate, &in).audio;
+        };
+        // The part of the energy between two times.
+        auto share = [](const AudioData& a, double from, double to) {
+            double in = 0.0, all = 0.0;
+            for (size_t i = 0; i < a.numFrames(); ++i) {
+                const double v = static_cast<double>(a.channels[0][i]) * a.channels[0][i];
+                all += v;
+                if (i >= static_cast<size_t>(from * kRate) && i < static_cast<size_t>(to * kRate)) in += v;
+            }
+            return in / std::max(all, 1e-18);
+        };
+        // Nothing turned up: the click comes back once, 250 ms later, as loud as it went in, the same on both sides.
+        const auto echo = wet({}, click);
+        CHECK(allFinite(echo));
+        CHECK(share(echo, 0.249, 0.252) > 0.999);
+        CHECK(peak(echo) == doctest::Approx(peak(click)).epsilon(0.02));
+        CHECK(rms(echo, 0.0, 3.0, 0) == doctest::Approx(rms(echo, 0.0, 3.0, 1)).epsilon(0.001));
+        // A steady tone comes through whole: the fades add up, with no flutter at the grain rate.
+        const auto tone = sine(440.0, 3.0, 0.5f);
+        const auto through = wet({}, tone);
+        CHECK(rms(through, 1.0, 1.02) == doctest::Approx(rms(tone, 1.0, 1.02)).epsilon(0.02));
+        CHECK(rms(through, 1.07, 1.09) == doctest::Approx(rms(tone, 1.0, 1.02)).epsilon(0.02));
+        CHECK(pitchOf(through, 1.0, 2.0) == doctest::Approx(440.0).epsilon(0.01));
+        // Scatter takes grains from other moments: the click comes back several times, later.
+        const auto cloud = wet({{"scatter", 1.f}}, click);
+        CHECK(share(cloud, 0.249, 0.252) < 0.6);
+        CHECK(share(cloud, 0.26, 1.3) > 0.4);
+        CHECK(rms(cloud, 0.0, 0.24) < 1e-6);
+        // Pitch: an octave up doubles the tone, an octave down halves it. (Grains of
+        // this size hold a whole number of cycles and start a whole number apart, so they add up instead of cancelling.)
+        CHECK(pitchOf(wet({{"pitch", 12.f}, {"size", 109.0909f}}, tone), 1.0, 2.0) == doctest::Approx(880.0).epsilon(0.02));
+        const auto down = wet({{"pitch", -12.f}, {"size", 109.0909f}}, tone);
+        CHECK(partialAt(down, 220.0) > 0.1);
+        CHECK(partialAt(down, 440.0) < partialAt(down, 220.0) * 0.1);
+        // Backwards: a click no longer comes back at one moment only, and a tone keeps its pitch.
+        const auto backwards = wet({{"reverse", 1.f}}, click);
+        CHECK(share(backwards, 0.249, 0.252) < 0.5);
+        const auto toneBack = wet({{"reverse", 1.f}, {"size", 109.0909f}}, tone);
+        CHECK(partialAt(toneBack, 440.0) > 0.1);
+        CHECK(partialAt(toneBack, 880.0) < partialAt(toneBack, 440.0) * 0.1);
+        // Spread lands grains on different sides.
+        const auto wide = wet({{"spread", 1.f}}, tone);
+        double diff = 0.0;
+        for (size_t i = static_cast<size_t>(kRate); i < static_cast<size_t>(2 * kRate); ++i) diff = std::max(diff, double(std::abs(wide.channels[0][i] - wide.channels[1][i])));
+        CHECK(diff > 0.05);
+        // Feedback brings the click back again and again, quieter each time, and never runs away.
+        const auto again = wet({{"feedback", 0.7f}}, click);
+        CHECK(share(again, 0.49, 0.51) > 0.1);
+        CHECK(rms(again, 0.74, 0.76) > 1e-4);
+        CHECK(rms(again, 0.74, 0.76) < rms(again, 0.49, 0.51));
+        const auto ph = phrase(3.0);
+        const auto wild = wet({{"feedback", 0.95f}, {"pitch", 12.f}, {"scatter", 0.5f}, {"spread", 1.f}}, ph);
+        CHECK(allFinite(wild));
+        CHECK(peak(wild) < 2.0);
+        // Mix 0 is the sound as it came.
+        auto dry = render(*load("effects/grains.dsp", {{"mix", 0.f}}).processor, 3.0, &ph);
+        CHECK(rms(dry.audio, 0.5, 3.0) == doctest::Approx(rms(ph, 0.5, 3.0)).epsilon(0.001));
+
+        auto ref = render(*load("effects/grains.dsp", {{"scatter", 0.3f}, {"feedback", 0.4f}}).processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("grains", ref.audio);
+        checkSpeed("grains", ref);
     }
 
     TEST_CASE("plate: a tail that starts after the predelay, rings for its length, darkens with damping and differs between the sides") {
