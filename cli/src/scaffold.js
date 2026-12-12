@@ -15,10 +15,13 @@ const ID_PATTERN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 
 /** "My Thing!" -> "my-thing" */
 export function slug(text) {
+  // Split on anything that is not a letter or digit and join what is left,
+  // so there is never a dash at either end or two in a row.
   return text
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .split(/[^a-z0-9]/)
+    .filter(Boolean)
+    .join('-');
 }
 
 const titled = (s) => s.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
