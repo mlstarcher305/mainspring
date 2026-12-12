@@ -1949,6 +1949,19 @@ Example, turn a bell sample into its note on a new track:
 signalbox clips to-midi bells c1
 ```
 
+### signalbox clips from-looper
+
+Keep a Looper's loop as an audio clip.
+
+```
+signalbox clips from-looper <track> <slot> [--to-track <string>] [--start <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<slot>` (integer): The slot the Looper is in (1 and up).
+- `--to-track` (string): An audio track to put the clip on. Left out: the looper's track if it is an audio track, else a new audio track.
+- `--start` (number): Where the clip starts, in quarters on the track's clock. Left out: the bar line at or before the playhead.
+
 ### signalbox clips slice
 
 Cut a clip into pieces.

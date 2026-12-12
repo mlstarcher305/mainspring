@@ -39,6 +39,10 @@ public:
     int64_t loopLength() const { return length_; }
     int64_t loopPosition() const { return position_; }
 
+    // A copy of the loop, for keeping it as a clip. Message thread. False
+    // when there is no loop, or while its first pass is still being recorded.
+    bool copyLoop(std::vector<float>& left, std::vector<float>& right) const;
+
 private:
     void enter(Mode next, const TimeInfo& time);
     void run(float* const* audio, int channels, int from, int to);

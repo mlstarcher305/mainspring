@@ -4174,6 +4174,47 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "from-looper",
+    "method": "clips.fromLooper",
+    "summary": "Keep a Looper's loop as an audio clip.",
+    "description": "Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot the Looper is in (1 and up)."
+      },
+      {
+        "name": "toTrack",
+        "flag": "to-track",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "An audio track to put the clip on. Left out: the looper's track if it is an audio track, else a new audio track."
+      },
+      {
+        "name": "start",
+        "flag": "start",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Where the clip starts, in quarters on the track's clock. Left out: the bar line at or before the playhead."
+      }
+    ]
+  },
+  {
+    "namespace": "clips",
     "verb": "slice",
     "method": "clips.slice",
     "summary": "Cut a clip into pieces.",

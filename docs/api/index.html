@@ -112,6 +112,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.normalize">clips.normalize</a>
 <a href="#clips.transients">clips.transients</a>
 <a href="#clips.toMidi">clips.toMidi</a>
+<a href="#clips.fromLooper">clips.fromLooper</a>
 <a href="#clips.slice">clips.slice</a>
 <a href="#clips.peaks">clips.peaks</a>
 <a href="#clips.setControls">clips.setControls</a>
@@ -3785,6 +3786,30 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {
     &quot;track&quot;: &quot;bells&quot;,
     &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.fromLooper"><h3>clips.fromLooper</h3><p class="sum">Keep a Looper's loop as an audio clip.</p>
+<p class="desc">Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot the Looper is in (1 and up). <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>toTrack</code></td><td><code>TrackId</code></td><td>An audio track to put the clip on. Left out: the looper's track if it is an audio track, else a new audio track. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>start</code></td><td><code>number</code></td><td>Where the clip starts, in quarters on the track's clock. Left out: the bar line at or before the playhead. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The track the clip is on. */ track: TrackId; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A slot without a Looper has no loop to keep</div>
+<pre>await ms.clips.fromLooper({ track: &quot;bells&quot;, slot: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.fromLooper&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 1
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

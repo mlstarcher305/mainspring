@@ -10,7 +10,10 @@
 #include <cmath>
 #include <vector>
 
+#include <filesystem>
+
 #include "signalbox/Looper.h"
+#include "signalbox/Session.h"
 
 using namespace signalbox;
 
@@ -147,5 +150,67 @@ TEST_SUITE("looper") {
         CHECK(rig.out[1000] == 0.0f);
         CHECK(makeBuiltinEffect("looper") != nullptr);
         CHECK(makeBuiltinEffect("nope") == nullptr);
+    }
+    TEST_CASE("a loop is kept as an audio clip on a new track, one undo step") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        Session::ClipRef made;
+        CHECK_FALSE(s.looperToClip("t2", 1, "", -1, made, error));  // nothing in the slot
+        REQUIRE(s.setSlot("t2", 1, {"builtin", "looper", "", "", ""}));
+        std::vector<float> l(kBlock), r(kBlock);
+        float* out[2] = {l.data(), r.data()};
+        auto run = [&](int blocks) {
+            for (int b = 0; b < blocks; ++b) {
+                s.process(nullptr, 0, out, 2, kBlock);
+                s.idle();
+            }
+        };
+        for (int i = 0; i < 400 && !dynamic_cast<Looper*>(s.slotProcessor("t2", 1)); ++i) run(1);
+        auto* looper = dynamic_cast<Looper*>(s.slotProcessor("t2", 1));
+        REQUIRE(looper);
+        CHECK_FALSE(s.looperToClip("t2", 1, "", -1, made, error));
+        CHECK(error.find("no loop yet") != std::string::npos);
+
+        // Loop one second of the track's synth, free of the bar lines.
+        REQUIRE(s.setParameter("t2", 1, "sync", 0.0f, error));
+        REQUIRE(s.playMidi("t2", 0x90, 57, 110));
+        run(10);
+        REQUIRE(s.setParameter("t2", 1, "mode", static_cast<float>(Looper::Record), error));
+        run(4);
+        CHECK(looper->mode() == Looper::Record);
+        CHECK_FALSE(s.looperToClip("t2", 1, "", -1, made, error));  // still recording
+        run(96);
+        REQUIRE(s.setParameter("t2", 1, "mode", static_cast<float>(Looper::Play), error));
+        run(4);
+        REQUIRE(looper->loopLength() > static_cast<int64_t>(0.9 * kRate));
+        s.playMidi("t2", 0x80, 57, 0);
+
+        const size_t tracksBefore = s.state().tracks.size();
+        CHECK_FALSE(s.looperToClip("t2", 1, "t2", -1, made, error));  // a MIDI track cannot hold it
+        REQUIRE_MESSAGE(s.looperToClip("t2", 1, "", 8.0, made, error), error);
+        const auto state = s.state();
+        REQUIRE(state.tracks.size() == tracksBefore + 1);
+        const auto& track = state.tracks.back();
+        CHECK(track.id == made.track);
+        CHECK(track.kind == "audio");
+        REQUIRE(track.clips.size() == 1);
+        const auto& clip = track.clips[0];
+        CHECK(clip.id == made.clip);
+        CHECK(clip.start == doctest::Approx(8.0));
+        // As long as the loop: at 120 BPM a second is two quarters.
+        CHECK(clip.length == doctest::Approx(static_cast<double>(looper->loopLength()) / kRate * 2.0).epsilon(0.001));
+        CHECK(clip.stretch);  // it follows the tempo from here on
+        REQUIRE(std::filesystem::exists(clip.file));
+        CHECK(std::filesystem::file_size(clip.file) > 40000);
+        CHECK(looper->loopLength() > 0);  // the looper keeps its loop
+
+        // On an audio track of its own choosing, at the playhead's bar.
+        REQUIRE_MESSAGE(s.looperToClip("t2", 1, "t1", -1, made, error), error);
+        CHECK(made.track == "t1");
+        // One undo takes the clip away again; a second the new track and its clip.
+        s.undo();
+        s.undo();
+        CHECK(s.state().tracks.size() == tracksBefore);
     }
 }

@@ -1,0 +1,49 @@
+// A Looper's loop is kept as an audio clip through the API.
+// SPDX-License-Identifier: MIT
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { connect } from '../../sdk/dist/index.js';
+import { withDaemon } from '../harness/daemon.mjs';
+import { waitFor } from '../harness/extension.mjs';
+
+test('clips.fromLooper turns what was looped into a clip on a new audio track', () =>
+  withDaemon(async ({ url }) => {
+    const ms = await connect({ url, client: 'looper test' });
+    try {
+      const { id: track } = await ms.tracks.add({ kind: 'midi', name: 'Keys' });
+      await ms.slots.set({ track, slot: 0, kind: 'builtin', name: 'synth' });
+      await ms.slots.set({ track, slot: 1, kind: 'builtin', name: 'looper' });
+      await waitFor(async () => (await ms.tracks.get({ track })).slots.find((s) => s.index === 1)?.loaded, 5000, 'the looper');
+      await assert.rejects(ms.clips.fromLooper({ track, slot: 1 }), (e) => e.code === 1004 && /no loop yet/.test(e.message));
+      await assert.rejects(ms.clips.fromLooper({ track, slot: 0 }), (e) => e.code === 1004);
+
+      const set = (param, value) => ms.mixer.setParameter({ strip: track, slot: 1, id: param, value });
+      await set('sync', 0);
+      await ms.tracks.playNote({ track, note: 60, velocity: 0.9 });
+      await set('mode', 1); // Rec
+      await sleep(600);
+      await set('mode', 2); // Play
+      await sleep(100);
+      await ms.tracks.playNote({ track, note: 60, velocity: 0 });
+
+      const before = (await ms.tracks.list()).tracks.length;
+      const made = await ms.clips.fromLooper({ track, slot: 1, start: 4 });
+      assert.notEqual(made.track, track);
+      assert.equal(made.clip.type, 'audio');
+      assert.equal(made.clip.start, 4);
+      assert.ok(made.clip.length > 0.8 && made.clip.length < 2, `about 0.6 s at 120 BPM, got ${made.clip.length} quarters`);
+      assert.ok(existsSync(made.clip.file), made.clip.file);
+      const tracks = (await ms.tracks.list()).tracks;
+      assert.equal(tracks.length, before + 1);
+      assert.equal(tracks.find((t) => t.id === made.track).kind, 'audio');
+
+      // Onto an audio track that is already there; a MIDI track is refused.
+      const again = await ms.clips.fromLooper({ track, slot: 1, toTrack: made.track, start: 16 });
+      assert.equal(again.track, made.track);
+      await assert.rejects(ms.clips.fromLooper({ track, slot: 1, toTrack: track }), (e) => e.code === 1004);
+    } finally {
+      ms.close();
+    }
+  }));

@@ -2064,11 +2064,22 @@ void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce
         m.addItem(2, "Clear", filled);
         if (filled) m.addItem(3, "Open editor");
         m.addItem(4, "Remove this slot");
+        if (const auto* looper = dynamic_cast<const Looper*>(session_->slotProcessor(trackId, slot)))
+            m.addItem(5, "Keep the loop as a clip", looper->loopLength() > 0 && looper->mode() != Looper::Record);
         addPresetItems(m, trackId, slot);
     }
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
                     [safe = juce::Component::SafePointer<MainComponent>(this), trackId, slot, specs](int r) {
                         if (!safe || r <= 0) return;
+                        if (r == 5) {
+                            Session::ClipRef made;
+                            std::string error;
+                            if (safe->session_->looperToClip(trackId, slot, "", -1.0, made, error))
+                                safe->log("The loop is now a clip at the bar the playhead is in");
+                            else
+                                safe->log("Keep the loop: " + juce::String(error));
+                            return;
+                        }
                         if (r == 1) safe->chooseFaustFile(trackId, slot);
                         else if (r == 2) safe->setSlot(trackId, slot, {});
                         else if (r == 3) safe->openEditors(trackId);

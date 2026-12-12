@@ -2613,6 +2613,23 @@ export type ClipsToMidiResult = {
     /** How many notes were written. */
     notes: number;
 };
+/** Parameters of clips.fromLooper. */
+export interface ClipsFromLooperParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The slot the Looper is in (1 and up). */
+    slot: number;
+    /** An audio track to put the clip on. Left out: the looper's track if it is an audio track, else a new audio track. */
+    toTrack?: TrackId;
+    /** Where the clip starts, in quarters on the track's clock. Left out: the bar line at or before the playhead. */
+    start?: number;
+}
+/** Result of clips.fromLooper. */
+export type ClipsFromLooperResult = {
+    /** The track the clip is on. */
+    track: TrackId;
+    clip: Clip;
+};
 /** Parameters of clips.slice. */
 export interface ClipsSliceParams {
     /** The track's id. */
@@ -4208,6 +4225,10 @@ export interface Methods {
         params: ClipsToMidiParams;
         result: ClipsToMidiResult;
     };
+    "clips.fromLooper": {
+        params: ClipsFromLooperParams;
+        result: ClipsFromLooperResult;
+    };
     "clips.slice": {
         params: ClipsSliceParams;
         result: ClipsSliceResult;
@@ -5129,6 +5150,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         toMidi: (params: ClipsToMidiParams) => Promise<ClipsToMidiResult>;
+        /**
+         * Keep a Looper's loop as an audio clip.
+         * Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        fromLooper: (params: ClipsFromLooperParams) => Promise<ClipsFromLooperResult>;
         /**
          * Cut a clip into pieces.
          * Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.

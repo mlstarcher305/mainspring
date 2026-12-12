@@ -12263,6 +12263,102 @@
       "x-show-lock": true
     },
     {
+      "name": "clips.fromLooper",
+      "summary": "Keep a Looper's loop as an audio clip.",
+      "description": "Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot the Looper is in (1 and up).",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "toTrack",
+          "description": "An audio track to put the clip on. Left out: the looper's track if it is an audio track, else a new audio track.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "start",
+          "description": "Where the clip starts, in quarters on the track's clock. Left out: the bar line at or before the playhead.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "track",
+            "clip"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId",
+              "description": "The track the clip is on."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed",
+        "tracks.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "A slot without a Looper has no loop to keep",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
       "name": "clips.slice",
       "summary": "Cut a clip into pieces.",
       "description": "Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.",

@@ -7848,6 +7848,47 @@ await ms.clips.toMidi({ track: "bells", clip: "c1" });
 // error 1004
 ```
 
+### clips.fromLooper
+
+Keep a Looper's loop as an audio clip. Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `slot` | `number` | yes | The slot the Looper is in (1 and up). (≥ 0, ≤ 127) |
+| `toTrack` | `TrackId` | no | An audio track to put the clip on. Left out: the looper's track if it is an audio track, else a new audio track. (1 to 64 characters) |
+| `start` | `number` | no | Where the clip starts, in quarters on the track's clock. Left out: the bar line at or before the playhead. (≥ 0) |
+
+Result: `{ /** The track the clip is on. */ track: TrackId; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `tracks.changed`
+
+Example, A slot without a Looper has no loop to keep:
+
+```ts
+await ms.clips.fromLooper({ track: "bells", slot: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.fromLooper",
+  "params": {
+    "track": "bells",
+    "slot": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.slice
 
 Cut a clip into pieces. Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.

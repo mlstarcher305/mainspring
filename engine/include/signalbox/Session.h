@@ -638,6 +638,14 @@ public:
     struct ClipRef {
         std::string track, clip;
     };
+    // Keeps what a Looper in a track's slot holds as an audio clip (and a
+    // WAV file in the project's audio folder): on `toTrack`, or on the
+    // looper's own track when that is an audio track, or else on a new audio
+    // track. The clip starts at `start` (quarters; negative: the bar line at
+    // or before the playhead) and follows the tempo from the tempo it was
+    // looped at. The looper keeps its loop. One undo step.
+    bool looperToClip(const std::string& trackId, int slot, const std::string& toTrack, double start, ClipRef& out,
+                      std::string& error);
     // Linked clips: MIDI clips that share one set of notes, controller points
     // and loop length, so an edit to one is an edit to all (a chorus written
     // once). Each keeps its own place, length, offset, name and mute.

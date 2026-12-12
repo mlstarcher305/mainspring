@@ -862,6 +862,12 @@ describe("clips.toMidi", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.toMidi", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.fromLooper", () => {
+  test("example: A slot without a Looper has no loop to keep", () => withServer([], (s) => expectError(s, "clips.fromLooper", {"track":"bells","slot":1}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.fromLooper", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.fromLooper", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.slice", () => {
   test("example: Cut a clip into quarters", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.slice", {"track":"bells","clip":"c1","at":[3,1,2,7]}, {"clips":[{"id":"c1","type":"midi","name":"","start":0,"length":1,"notes":[]},{"id":"c2","type":"midi","name":"","start":1,"length":1,"notes":[],"offset":1},{"id":"c3","type":"midi","name":"","start":2,"length":1,"notes":[],"offset":2},{"id":"c4","type":"midi","name":"","start":3,"length":1,"notes":[],"offset":3}]}, ["/clips/3/start","/clips/3/offset"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.slice", {"track":"bells","clip":"c1","at":[3,1,2,7]}, "clips.changed")));
