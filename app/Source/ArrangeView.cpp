@@ -1756,6 +1756,7 @@ private:
             m.addItem(60, "Duplicate after, linked");
             m.addItem(61, "Link selected clips", selectedMidi >= 2);
             m.addItem(62, "Unlink", !c.link.empty());
+            m.addItem(63, "Select every linked clip", !c.link.empty());
         } else {
             m.addItem(11, "Edit audio...");
             m.addItem(9, "Follow the track's tempo", true, c.stretch);
@@ -1865,6 +1866,14 @@ private:
                 if (!s.linkClips(refs, error)) safe->owner_.host_.log("Couldn't link: " + juce::String(error));
             }
             if (r == 62) s.unlinkClips({{t, clip.id}});
+            if (r == 63) {
+                // Every clip that shares this one's notes, on any track; the clicked one leads.
+                safe->owner_.selectOnly(clip.id);
+                for (const auto& track : safe->owner_.state_.tracks)
+                    for (const auto& o : track.clips)
+                        if (o.link == clip.link && o.id != clip.id) safe->owner_.moreClips_.insert(o.id);
+                safe->owner_.repaint();
+            }
             if (r == 5) {
                 double bar = 4.0;
                 if (const ClockInfo* ci = findClock(safe->owner_.state_, safe->info_.clock); ci && ci->map)

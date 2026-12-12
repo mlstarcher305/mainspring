@@ -14,6 +14,8 @@ Right-click a MIDI clip in the arrangement:
 - **Duplicate after, linked** puts a linked copy right after the clip.
 - **Link selected clips** links every selected MIDI clip. The clip you clicked gives its notes to the others.
 - **Unlink** lets this clip go its own way with the notes it has now.
+- **Select every linked clip** selects all the clips that share this one's notes, on any track, so they can
+  be moved, muted or deleted together.
 
 A linked clip shows ∞ before its name. Copies and split pieces of a linked clip are linked too. Editing in the
 piano roll, quantizing, recording into the clip or any API call that changes its notes all count as edits to
@@ -46,5 +48,4 @@ version that does not know about links. A link id found on a single clip is drop
 
 ## Not yet
 
-- A menu to select every clip in a link.
 - Linked audio clips (shared fades, gain envelope and warp markers).
