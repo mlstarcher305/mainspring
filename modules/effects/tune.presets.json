@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "In key, gently", "values": {} },
+    { "name": "Robot", "values": { "speed": 0, "amount": 1 } },
+    { "name": "Just a helping hand", "values": { "amount": 0.5, "speed": 120 } },
+    { "name": "Follow the chords", "values": { "notes": 1, "speed": 20 } },
+    { "name": "Every semitone", "values": { "notes": 2, "speed": 60 } },
+    { "name": "Harmony a third up", "values": { "shift": 4, "mix": 0.5, "speed": 20 } },
+    { "name": "Octave below, in tune", "values": { "shift": -12, "mix": 0.5 } }
+  ]
+}

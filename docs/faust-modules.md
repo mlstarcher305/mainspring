@@ -36,6 +36,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
 | Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock and starts on its beats |
 | Vowel | `modules/effects/vowel.dsp` | Filter shaped like a mouth: the sound says ah, eh, ee, oh or oo, and talks when the vowel moves with the clock or the playing |
+| Tune | `modules/effects/tune.dsp` | Pitch correction: pulls a voice or any one-note sound onto the notes of the clock's key or chord, gently or as a hard robot step |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
@@ -380,6 +381,25 @@ the sound talks.
 
 It works best on sounds with plenty of overtones: a sawtooth, a distorted guitar, a full chord. For a voice
 made from scratch use the Choir instrument.
+
+### Tune
+
+Pitch correction. It listens for the pitch of what comes in, finds the nearest note that is allowed and moves
+the sound there. The allowed notes come from the track's own clock: its key, or the chord of the moment from
+the chord lane. A clock with no key, or a moment with no chord, allows every semitone. The clock's concert
+pitch is followed too.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| notes | Key, Chord, Every semitone | Key | Which notes the sound may land on |
+| amount | 0 to 1 | 1 | How much of the way to the note the sound is moved |
+| speed | 0 to 400 ms | 40 | How long it takes to get there: 0 jumps (the robot voice), longer glides |
+| shift | -12 to 12 st | 0 | Moves everything by semitones on top, for a harmony when mixed with the original |
+| mix | 0 to 1 | 1 | 0 is the sound as it came, 1 only the tuned sound |
+
+It follows one note at a time, so a voice, a bass or a lead works and a chord does not. While the sound is too
+quiet to have a pitch it keeps its last answer, so tails are not thrown about. The pitch is read from the
+`[signalbox:key]`, `[signalbox:chord]` and `[signalbox:a4]` controls described under the clock tags.
 
 ### Tremolo
 

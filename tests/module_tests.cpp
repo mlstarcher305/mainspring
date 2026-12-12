@@ -2682,6 +2682,74 @@ TEST_SUITE("modules") {
         checkSpeed("limiter", ref);
     }
 
+    TEST_CASE("tune: a sound off the note is moved to the nearest note of the clock's key, chord or semitone") {
+        // A steady tone through the effect with a clock in a key; returns the pitch that comes out,
+        // counted from how often the sound crosses zero in its last second.
+        struct Clock {
+            int keyRoot = 0;
+            uint16_t keyMask = 0;
+            int chordRoot = 0;
+            uint16_t chordMask = 0;
+            float a4 = 440.0f;
+        };
+        auto through = [](double hz, std::map<std::string, float> p, Clock clock = {}) {
+            auto m = load("effects/tune.dsp", std::move(p));
+            m.processor->prepare(kRate, kBlock);
+            std::vector<float> l(kBlock), r(kBlock), out;
+            float* audio[2] = {l.data(), r.data()};
+            for (int pos = 0; pos < static_cast<int>(3.0 * kRate); pos += kBlock) {
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.3f * static_cast<float>(std::sin(2.0 * M_PI * hz * (pos + i) / kRate));
+                TimeInfo t;
+                t.sampleRate = kRate;
+                t.keyRoot = clock.keyRoot;
+                t.keyMask = clock.keyMask;
+                t.chordRoot = clock.chordRoot;
+                t.chordMask = clock.chordMask;
+                t.a4 = clock.a4;
+                m.processor->process(audio, 2, kBlock, {}, t);
+                out.insert(out.end(), l.begin(), l.end());
+            }
+            int crossings = 0;
+            const size_t from = static_cast<size_t>(2.0 * kRate), to = static_cast<size_t>(3.0 * kRate);
+            for (size_t i = from + 1; i < to; ++i) {
+                CHECK(std::isfinite(out[i]));
+                if (out[i - 1] <= 0.0f && out[i] > 0.0f) ++crossings;
+            }
+            return static_cast<double>(crossings);
+        };
+        const uint16_t major = 0b101010110101;
+        // 450 Hz is a sharp A: every semitone allowed, it comes down to 440.
+        CHECK(through(450.0, {{"notes", 2.f}}) == doctest::Approx(440.0).epsilon(0.004));
+        // A clock with no key allows every semitone too.
+        CHECK(through(450.0, {}) == doctest::Approx(440.0).epsilon(0.004));
+        // In C major there is no B flat: a slightly sharp B flat (469 Hz) goes up to B, a flat one (463 Hz) down to A.
+        CHECK(through(469.0, {}, {0, major}) == doctest::Approx(493.88).epsilon(0.004));
+        CHECK(through(463.0, {}, {0, major}) == doctest::Approx(440.0).epsilon(0.004));
+        // In F major there is one, and it stays.
+        CHECK(through(469.0, {}, {5, major}) == doctest::Approx(466.16).epsilon(0.004));
+        // By the chord: over C major (C E G) the same sound goes to the nearest of those, G below it would be
+        // further than C above (523.25 Hz).
+        CHECK(through(469.0, {{"notes", 1.f}}, {0, major, 0, 0b000010010001}) == doctest::Approx(523.25).epsilon(0.004));
+        // No chord at the moment: every semitone.
+        CHECK(through(450.0, {{"notes", 1.f}}, {0, major}) == doctest::Approx(440.0).epsilon(0.004));
+        // Half the amount goes half the way (in pitch: about 445 Hz); none leaves it alone.
+        CHECK(through(450.0, {{"notes", 2.f}, {"amount", 0.5f}}) == doctest::Approx(445.0).epsilon(0.003));
+        CHECK(through(450.0, {{"notes", 2.f}, {"amount", 0.f}}) == doctest::Approx(450.0).epsilon(0.002));
+        // A clock tuned to 432 puts the notes somewhere else: 440 is then a sharp A and comes down.
+        CHECK(through(440.0, {{"notes", 2.f}}, {0, 0, 0, 0, 432.0f}) == doctest::Approx(432.0).epsilon(0.004));
+        // Shift moves the tuned sound by semitones: an octave down.
+        CHECK(through(450.0, {{"notes", 2.f}, {"shift", -12.f}}) == doctest::Approx(220.0).epsilon(0.006));
+        // Mix 0 is the sound as it came.
+        const auto ph = phrase(3.0);
+        auto dry = render(*load("effects/tune.dsp", {{"mix", 0.f}}).processor, 3.0, &ph);
+        CHECK(rms(dry.audio, 0.5, 3.0) == doctest::Approx(rms(ph, 0.5, 3.0)).epsilon(0.001));
+
+        auto ref = render(*load("effects/tune.dsp", {{"notes", 2.f}}).processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("tune", ref.audio);
+        checkSpeed("tune", ref);
+    }
+
     TEST_CASE("vowel: each vowel lets through what a mouth would, and it moves with the clock, the playing and the size") {
         // How much of a steady tone comes through.
         auto through = [](double hz, std::map<std::string, float> p, float level = 0.1f, double from = 1.0, double to = 1.9) {
