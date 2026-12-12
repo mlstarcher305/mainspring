@@ -1313,6 +1313,7 @@ private:
     const TrackModel* findModel(const std::string& id) const;
     int engineTrack(const std::string& id) const;
     int engineClock(const std::string& id) const;
+    void midiEffectsMoved(const std::string& trackId, const std::function<int(int)>& newIndexOf);
     ClockModel* findClockModel(const std::string& id);
     const ClockModel* findClockModel(const std::string& id) const;
     std::string newId(const std::string& prefix, int& counter, const std::function<bool(const std::string&)>& taken);

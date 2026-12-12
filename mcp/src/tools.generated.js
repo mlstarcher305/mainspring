@@ -5292,7 +5292,7 @@ export const tools = [
               "type": "string",
               "minLength": 1,
               "maxLength": 300,
-              "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout."
+              "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, midifx:INDEX:ID (a parameter of the MIDI effect at that place in the track's chain; it follows the effect when the chain changes), bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout."
             },
             "main": {
               "type": "boolean",
@@ -5409,7 +5409,7 @@ export const tools = [
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 300,
-                "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout."
+                "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, midifx:INDEX:ID (a parameter of the MIDI effect at that place in the track's chain; it follows the effect when the chain changes), bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout."
               },
               "main": {
                 "type": "boolean",

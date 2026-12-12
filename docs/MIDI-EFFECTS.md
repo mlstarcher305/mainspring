@@ -68,6 +68,26 @@ Choosing a MIDI effect for an audio slot puts it at the end of the MIDI chain
 instead; something that is not a MIDI effect stays in its MIDI-chain place
 with an error and passes notes through.
 
+## Knobs on a controller and on the mix strip
+
+Right-click a knob on a MIDI effect's card in the Devices view:
+
+- **MIDI learn**: move a knob or fader on your controller and it moves this parameter from then on (an
+  arpeggiator's gate under your hand while you play). **Forget MIDI** takes the link away.
+- **Put on the mix strip** shows the knob on the track's strip in the mix view, next to pan and the sends.
+
+Both are the strip controls described in [MIXING.md](MIXING.md), with the target `midifx:INDEX:ID`: the
+effect's place in the chain and the parameter's id.
+
+```js
+await sb.mixer.pinControl({ strip: 't2', control: { target: 'midifx:0:gate' } });
+await sb.mixer.setControl({ strip: 't2', control: 'midifx:0:gate', value: 0.3 });
+await sb.mixer.learn({ strip: 't2', control: 'midifx:0:gate' });
+```
+
+The control follows its effect when the chain changes (an effect added in front, a move), keeping its
+controller, and goes away when the effect is removed or replaced by a different one.
+
 ## Track kinds
 
 A MIDI effect is never a reason for a new track kind: it loads on any track
@@ -77,6 +97,5 @@ See [TRACK-KINDS.md](TRACK-KINDS.md).
 
 ## Not yet
 
-- Automation lanes and MIDI learn for MIDI-effect parameters (set them from
-  the Devices view or the API for now).
+- Automation lanes for MIDI-effect parameters.
 - MIDI-effect plugins inside the crash-safe sandbox.

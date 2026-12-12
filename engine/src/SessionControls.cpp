@@ -230,6 +230,17 @@ struct SessionControls {
                 if (p.info.id == t.substr(colon + 1)) return p.value;
             return c.defaultValue;
         }
+        if (startsWith(t, "midifx:")) {
+            // A parameter of an effect in the track's MIDI-effect chain.
+            const auto colon = t.find(':', 7);
+            if (colon == std::string::npos) return c.defaultValue;
+            const int index = std::atoi(t.substr(7, colon - 7).c_str());
+            const auto chain = s.midiEffects(strip);
+            if (index < 0 || index >= static_cast<int>(chain.size())) return c.defaultValue;
+            for (const auto& p : chain[static_cast<size_t>(index)].params)
+                if (p.info.id == t.substr(colon + 1)) return p.value;
+            return c.defaultValue;
+        }
         if (startsWith(t, "readout:")) {
             // What a device shows (a meter): read from the device, never set.
             const auto colon = t.find(':', 8);
@@ -300,6 +311,11 @@ struct SessionControls {
             const auto colon = t.find(':', 6);
             if (colon == std::string::npos) return fail(error, "bad target " + t);
             return s.setParameter(strip, std::atoi(t.substr(6, colon - 6).c_str()), t.substr(colon + 1), v, error);
+        }
+        if (startsWith(t, "midifx:")) {
+            const auto colon = t.find(':', 7);
+            if (colon == std::string::npos) return fail(error, "bad target " + t);
+            return s.setMidiEffectParameter(strip, std::atoi(t.substr(7, colon - 7).c_str()), t.substr(colon + 1), v, error);
         }
         if (startsWith(t, "bypass:")) return s.setSlotBypass(strip, std::atoi(t.c_str() + 7), v >= 0.5f, error);
         if (startsWith(t, "mix:")) return s.setSlotMix(strip, std::atoi(t.c_str() + 4), v, error);
@@ -380,7 +396,7 @@ bool Session::setControl(const std::string& stripIn, const std::string& control,
     if (c.kind == "toggle") v = v >= (c.min + c.max) * 0.5f ? c.max : c.min;
     const std::string& t = c.target;
     const char* label = t == "gain" ? "Volume" : t == "pan" ? "Pan" : startsWith(t, "send:") ? "Send"
-                      : startsWith(t, "param:") ? "Parameter" : t == "mute" ? "Mute" : t == "solo" ? "Solo"
+                      : startsWith(t, "param:") || startsWith(t, "midifx:") ? "Parameter" : t == "mute" ? "Mute" : t == "solo" ? "Solo"
                       : startsWith(t, "bypass:") ? "Bypass" : startsWith(t, "mix:") ? "Mix" : "Control";
     if (startsWith(t, "port:") || startsWith(t, "value:")) {
         // Ask the owner first, so a refused value leaves no undo step behind.
@@ -453,6 +469,28 @@ bool Session::pinControl(const std::string& stripIn, ControlSpec c, std::string&
             error = "no parameter " + c.target + " on " + strip + " (see mixer.parameters)";
             return false;
         }
+    } else if (startsWith(c.target, "midifx:")) {
+        // A parameter of a MIDI effect (an arpeggiator's rate), by the effect's place in the chain.
+        const auto colon = c.target.find(':', 7);
+        const auto chain = midiEffects(strip);
+        const std::string n = colon == std::string::npos ? std::string() : c.target.substr(7, colon - 7);
+        const int index = n.empty() || n.find_first_not_of("0123456789") != std::string::npos ? -1 : std::atoi(n.c_str());
+        bool found = false;
+        if (index >= 0 && index < static_cast<int>(chain.size()))
+            for (const auto& p : chain[static_cast<size_t>(index)].params)
+                if (p.info.id == c.target.substr(colon + 1)) {
+                    found = true;
+                    if (c.label.empty()) c.label = p.info.name;
+                    if (c.min == 0.0f && c.max == 1.0f) {
+                        c.min = p.info.min;
+                        c.max = p.info.max > p.info.min ? p.info.max : p.info.min + 1.0f;
+                        c.defaultValue = p.info.defaultValue;
+                    }
+                }
+        if (!found) {
+            error = "no MIDI-effect parameter " + c.target + " on " + strip + " (see midifx.list)";
+            return false;
+        }
     } else if (startsWith(c.target, "readout:")) {
         // A meter: one of the readouts of the device in that slot.
         const auto colon = c.target.find(':', 8);
@@ -489,7 +527,7 @@ bool Session::pinControl(const std::string& stripIn, ControlSpec c, std::string&
                !(c.target == "gain" || c.target == "pan" || c.target == "mute" || c.target == "solo" ||
                  c.target == "intensity" || startsWith(c.target, "send:"))) {
         error = "unknown target " + c.target +
-                " (param:SLOT:ID, readout:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME, value:NAME, gain, pan, mute, solo, intensity, send:N)";
+                " (param:SLOT:ID, midifx:INDEX:ID, readout:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME, value:NAME, gain, pan, mute, solo, intensity, send:N)";
         return false;
     }
     if (c.id.empty()) c.id = c.target;

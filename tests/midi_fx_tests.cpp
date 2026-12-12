@@ -5,6 +5,7 @@
 // MIDI effects: the chain in front of a track's instrument, and the built-in
 // arpeggiator, chord, scale and note length effects.
 
+#include <optional>
 #include <doctest/doctest.h>
 
 #include <filesystem>
@@ -363,6 +364,68 @@ TEST_SUITE("midifx") {
             CHECK_FALSE(s.copyMidiEffect("keys", 5, copy));
         }
         fs::remove_all(dir);
+    }
+
+    TEST_CASE("a MIDI effect's parameter is a control: pinned, learned, and it follows the chain") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        REQUIRE(s.loadJson(kProject, {}, error));
+        REQUIRE(s.addMidiEffect("keys", -1, builtin("arpeggiator"), error));
+        const auto find = [&](const std::string& id) -> std::optional<ControlInfo> {
+            for (const auto& c : s.controls("keys"))
+                if (c.spec.id == id) return c;
+            return std::nullopt;
+        };
+        ControlSpec spec;
+        spec.target = "midifx:0:gate";
+        REQUIRE_MESSAGE(s.pinControl("keys", spec, error), error);
+        auto gate = find("midifx:0:gate");
+        REQUIRE(gate);
+        CHECK(gate->spec.label == "Gate");
+        const float low = gate->spec.min, high = gate->spec.max;
+        CHECK(high > low);
+
+        // Moving the control moves the effect's parameter.
+        REQUIRE_MESSAGE(s.setControl("keys", "midifx:0:gate", high, error), error);
+        float now = -1.0f;
+        for (const auto& p : s.midiEffects("keys")[0].params)
+            if (p.info.id == "gate") now = p.value;
+        CHECK(now == doctest::Approx(high));
+        CHECK(find("midifx:0:gate")->value == doctest::Approx(high));
+
+        // A controller learns it.
+        s.learnControl("keys", "midifx:0:gate");
+        CHECK(s.handleMidiControl(1, 21, 0));
+        CHECK(s.handleMidiControl(1, 21, 0));
+        CHECK(find("midifx:0:gate")->value == doctest::Approx(low));
+        CHECK(find("midifx:0:gate")->learned == "ch1 cc21");
+
+        // An effect put in front moves it along, and the knob and the controller follow.
+        REQUIRE(s.addMidiEffect("keys", 0, builtin("scale"), error));
+        CHECK_FALSE(find("midifx:0:gate"));
+        REQUIRE(find("midifx:1:gate"));
+        CHECK(s.handleMidiControl(1, 21, 127));
+        CHECK(find("midifx:1:gate")->value == doctest::Approx(high));
+        REQUIRE(s.moveMidiEffect("keys", 1, 0, error));
+        REQUIRE(find("midifx:0:gate"));
+        CHECK(find("midifx:0:gate")->learned == "ch1 cc21");
+
+        // Saved with the project; gone with its effect.
+        Session s2;
+        s2.prepare(kRate, kBlock, 0, 2);
+        REQUIRE(s2.loadJson(s.toJson(), "", error));
+        bool kept = false;
+        for (const auto& c : s2.controls("keys")) kept = kept || c.spec.id == "midifx:0:gate";
+        CHECK(kept);
+        REQUIRE(s.removeMidiEffect("keys", 0, error));
+        CHECK_FALSE(find("midifx:0:gate"));
+        CHECK_FALSE(s.handleMidiControl(1, 21, 64));
+
+        spec.target = "midifx:0:nope";
+        CHECK_FALSE(s.pinControl("keys", spec, error));
+        spec.target = "midifx:7:gate";
+        CHECK_FALSE(s.pinControl("keys", spec, error));
     }
 
     TEST_CASE("a MIDI effect chosen for an audio slot joins the MIDI effect chain") {

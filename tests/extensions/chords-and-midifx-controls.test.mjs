@@ -1,4 +1,4 @@
-// Chords written by name over the API and from the command line.
+// Chords written by name, and MIDI-effect parameters as strip controls, over the API.
 // SPDX-License-Identifier: MIT
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,6 +27,27 @@ test('clocks.writeChords reads a line of chords into bars', () =>
       // One undo step for each call.
       await ms.project.undo();
       assert.equal((await ms.clocks.list()).clocks[0].chords.length, 4);
+    } finally {
+      ms.close();
+    }
+  }, { scene: 'examples/api-demo.json' }));
+
+test('a MIDI effect parameter is a strip control over the API', () =>
+  withDaemon(async ({ url }) => {
+    const ms = await connect({ url, client: 'midifx control test' });
+    try {
+      const track = (await ms.tracks.list()).tracks.find((t) => t.kind === 'midi').id;
+      await ms.midifx.add({ track, kind: 'builtin', name: 'arpeggiator' });
+      await ms.mixer.pinControl({ strip: track, control: { target: 'midifx:0:gate' } });
+      const read = async () => (await ms.mixer.controls({ strip: track })).controls.find((c) => c.id === 'midifx:0:gate');
+      assert.equal((await read()).label, 'Gate');
+      await ms.mixer.setControl({ strip: track, control: 'midifx:0:gate', value: 0.3 });
+      assert.ok(Math.abs((await read()).value - 0.3) < 1e-6);
+      const fx = (await ms.midifx.list({ track })).effects[0];
+      assert.ok(Math.abs(fx.params.find((p) => p.id === 'gate').value - 0.3) < 1e-6);
+      await assert.rejects(ms.mixer.pinControl({ strip: track, control: { target: 'midifx:3:gate' } }), (e) => e.code === 1004);
+      await ms.midifx.remove({ track, index: 0 });
+      assert.equal(await read(), undefined);
     } finally {
       ms.close();
     }

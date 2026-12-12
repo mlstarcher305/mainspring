@@ -1016,12 +1016,48 @@ public:
                 auto* s = c.slider.get();
                 s->onValueChange = [s, set] { set(static_cast<float>(s->getValue())); };
                 const float def = p.info.defaultValue;
-                s->onMenu = [this, s, def, name = juce::String(p.info.name)] {
+                s->onMenu = [this, s, def, target = spec.target, name = juce::String(p.info.name)] {
+                    // Learning needs a control on the strip, so the knob is put there first.
+                    bool pinned = false;
+                    std::string learned;
+                    for (const auto& c : view_.session_.controls(track_))
+                        if (c.spec.target == target) {
+                            pinned = true;
+                            learned = c.learned;
+                        }
+                    const bool open = !view_.locked_;
+                    auto safe = juce::Component::SafePointer<FxCard>(this);
+                    auto pin = [safe, target, pinned] {
+                        if (pinned) return true;
+                        ControlSpec c;
+                        c.target = target;
+                        std::string error;
+                        const bool ok = safe->view_.session_.pinControl(safe->track_, c, error);
+                        if (!ok) safe->log(error);
+                        return ok;
+                    };
                     juce::PopupMenu m;
                     m.addSectionHeader(name);
+                    m.addItem(learned.empty() ? juce::String("MIDI learn") : "MIDI learn again (now " + juce::String(learned) + ")", open, false,
+                              [safe, pin, target] {
+                                  if (!safe || !pin()) return;
+                                  safe->view_.session_.learnControl(safe->track_, target);
+                                  if (safe->view_.host_.log) safe->view_.host_.log("MIDI learn: move a knob or fader on your controller.");
+                              });
+                    if (!learned.empty())
+                        m.addItem("Forget MIDI (" + juce::String(learned) + ")", open, false, [safe, target] {
+                            if (safe) safe->view_.session_.unlearnControl(safe->track_, target);
+                        });
+                    m.addItem(pinned ? "Take off the mix strip" : "Put on the mix strip", open, false, [safe, pin, pinned, target] {
+                        if (!safe) return;
+                        if (pinned) safe->view_.session_.unpinControl(safe->track_, target);
+                        else pin();
+                    });
+                    m.addSeparator();
                     m.addItem("Reset", [s, def] { s->setValue(def, juce::sendNotificationSync); });
                     m.showMenuAsync(juce::PopupMenu::Options());
                 };
+                s->setTooltip(juce::String(p.info.name) + ". Right-click for MIDI learn.");
                 addChildComponent(*c.slider);
             }
             controls_.push_back(std::move(c));
@@ -1049,11 +1085,19 @@ public:
             setAlpha(bypassed_ ? 0.6f : 1.0f);
         }
         updating_ = true;
+        const auto learning = view_.session_.learning();
         for (auto& c : controls_) {
             if (c.index < 0 || static_cast<size_t>(c.index) >= fx.params.size()) continue;
             const float v = fx.params[static_cast<size_t>(c.index)].value;
             if (c.slider && !c.slider->isMouseButtonDown()) c.slider->setValue(v, juce::dontSendNotification);
             if (c.box) c.box->setSelectedId(juce::roundToInt(v) + 1, juce::dontSendNotification);
+            if (c.slider) {
+                const bool waiting = learning.first == track_ && learning.second == "midifx:" + std::to_string(index_) + ":" + c.paramId;
+                if (c.slider->highlighted != waiting) {
+                    c.slider->highlighted = waiting;
+                    c.slider->repaint();
+                }
+            }
         }
         updating_ = false;
         if (error_ != fx.error) {
