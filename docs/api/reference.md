@@ -921,9 +921,11 @@ Set or clear the tuning of a clock. A clock's tuning says where each key sounds 
 | `scala` | `string` | no | The text of a Scala scale file (.scl). (up to 65536 characters) |
 | `root` | `number` | no | The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz. (≥ 0, ≤ 127) |
 | `a4` | `number` | no | Concert pitch: what the A above middle C sounds at, in Hz. Every key moves with it. (≥ 380, ≤ 480) |
-| `kbm` | `string` | no | The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root`, its reference key and frequency set `a4`, and a map that skips or reorders keys becomes `keys` and `keysOctave`. The first and last key of the mapping are not used: every key plays. (up to 65536 characters) |
+| `kbm` | `string` | no | The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root`, its reference key and frequency set `a4`, its first and last key become `firstKey` and `lastKey`, and a map that skips or reorders keys becomes `keys` and `keysOctave`. (up to 65536 characters) |
 | `keys` | `number[]` | no | A keyboard map: for each key of a round starting at `root`, the note of the scale it plays (0 is the root's own note), or -1 for a key that stays silent. After the last entry the map starts again `keysOctave` notes higher. Not together with `kbm`. (at least 1 item, each ≥ -1, ≤ 511) |
 | `keysOctave` | `number` | no | How many notes of the scale higher each round of `keys` starts. Left out, one period of the scale (12 without a scale). (≥ 1, ≤ 512) |
+| `firstKey` | `number` | no | The lowest key that plays; the keys below it stay silent. (≥ 0, ≤ 127) |
+| `lastKey` | `number` | no | The highest key that plays; the keys above it stay silent. (≥ 0, ≤ 127) |
 | `name` | `string` | no | A name to show for `cents`. A preset is shown by its own name and a Scala file by its description. (up to 100 characters) |
 
 Result: `ClockState`
@@ -19126,6 +19128,10 @@ type ClockTuning = {
   keys?: number[];
   /** How many notes of the scale higher each round of `keys` starts. Present with `keys`. */
   keysOctave?: number;
+  /** The lowest key that plays. Present with `lastKey` when the tuning leaves keys at either end silent. */
+  firstKey?: number;
+  /** The highest key that plays. */
+  lastKey?: number;
 };
 ```
 

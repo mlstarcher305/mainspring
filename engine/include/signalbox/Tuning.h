@@ -39,11 +39,13 @@ struct Tuning {
     // is what a Scala keyboard mapping (.kbm) holds; applyKeyboardMapping() reads one.
     std::vector<int> keys;
     int keysOctave = 0;
+    // The keys that play at all: those below `firstKey` or above `lastKey` stay silent.
+    int firstKey = 0, lastKey = 127;
 
     static constexpr double kMinA4 = 380.0, kMaxA4 = 480.0;
     static constexpr int kMaxKeys = 128;
 
-    bool active() const { return !cents.empty() || a4 != 440.0 || !keys.empty(); }
+    bool active() const { return !cents.empty() || a4 != 440.0 || !keys.empty() || firstKey > 0 || lastKey < 127; }
     // False for a key the keyboard map leaves silent.
     bool sounds(int key) const;
     // Where `key` sounds, as a MIDI pitch with a fraction (60.0 = middle C in
@@ -55,7 +57,8 @@ struct Tuning {
     // How far concert pitch moves every key, in semitones.
     double shift() const;
     bool operator==(const Tuning& o) const {
-        return name == o.name && cents == o.cents && root == o.root && a4 == o.a4 && keys == o.keys && keysOctave == o.keysOctave;
+        return name == o.name && cents == o.cents && root == o.root && a4 == o.a4 && keys == o.keys && keysOctave == o.keysOctave &&
+               firstKey == o.firstKey && lastKey == o.lastKey;
     }
     bool operator!=(const Tuning& o) const { return !(*this == o); }
 

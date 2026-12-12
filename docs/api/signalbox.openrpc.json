@@ -1361,7 +1361,7 @@
         },
         {
           "name": "kbm",
-          "description": "The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root`, its reference key and frequency set `a4`, and a map that skips or reorders keys becomes `keys` and `keysOctave`. The first and last key of the mapping are not used: every key plays.",
+          "description": "The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root`, its reference key and frequency set `a4`, its first and last key become `firstKey` and `lastKey`, and a map that skips or reorders keys becomes `keys` and `keysOctave`.",
           "required": false,
           "schema": {
             "type": "string",
@@ -1391,6 +1391,28 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 512
+          }
+        },
+        {
+          "name": "firstKey",
+          "description": "The lowest key that plays; the keys below it stay silent.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127,
+            "default": 0
+          }
+        },
+        {
+          "name": "lastKey",
+          "description": "The highest key that plays; the keys above it stay silent.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127,
+            "default": 127
           }
         },
         {
@@ -31705,6 +31727,14 @@
           "keysOctave": {
             "type": "integer",
             "description": "How many notes of the scale higher each round of `keys` starts. Present with `keys`."
+          },
+          "firstKey": {
+            "type": "integer",
+            "description": "The lowest key that plays. Present with `lastKey` when the tuning leaves keys at either end silent."
+          },
+          "lastKey": {
+            "type": "integer",
+            "description": "The highest key that plays."
           }
         }
       },

@@ -89,6 +89,12 @@ test('a keyboard map says which keys play which notes', () =>
     const clock = await ok(s, 'clocks.setTuning', { clock: 'a', cents, keys });
     assert.deepEqual(clock.tuning.keys, keys);
     assert.equal(clock.tuning.keysOctave, 7, 'one period of the scale when left out');
+    // A range of keys that play, with or without a map.
+    const ranged = await ok(s, 'clocks.setTuning', { clock: 'a', firstKey: 36, lastKey: 84 });
+    assert.equal(ranged.tuning.firstKey, 36);
+    assert.equal(ranged.tuning.lastKey, 84);
+    assert.ok((await s.rpc('clocks.setTuning', { clock: 'a', firstKey: 90, lastKey: 80 })).error);
+    await ok(s, 'clocks.setTuning', { clock: 'a', cents, keys });
     // A map alone spreads twelve equal steps.
     const alone = await ok(s, 'clocks.setTuning', { clock: 'a', keys: [0, 2, 4, 6, 8, 10], keysOctave: 12 });
     assert.deepEqual(alone.tuning.cents, []);
