@@ -634,7 +634,7 @@ TEST_SUITE("session") {
         }
         auto st = s.state();
         CHECK(st.tracks[1].slots[0].spec.kind == "slow-instrument");
-        CHECK(st.tracks[1].slots[0].loadedName == "click");
+        CHECK(st.tracks[1].slots[0].loadedName == "Click");
         CHECK(st.tracks[1].slots[2].spec.empty());
 
         std::vector<std::string> errors;
@@ -755,7 +755,7 @@ TEST_SUITE("session") {
         const auto st = s.state();
         REQUIRE(st.tracks.size() == 3);
         CHECK(st.tracks[2].id == t);
-        CHECK(st.tracks[2].slots[0].loadedName == "click");
+        CHECK(st.tracks[2].slots[0].loadedName == "Click");
         OfflineDevice dev{s};
         s.play();
         dev.run(kRate);

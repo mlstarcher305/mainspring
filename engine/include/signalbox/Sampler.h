@@ -45,7 +45,7 @@ public:
                  const TimeInfo& time) override;
     void reset() override;
     bool isInstrument() const override { return true; }
-    const char* name() const override { return "sampler"; }
+    const char* name() const override { return "Sampler"; }
     // root, tune (cents), attack (s), release (s), one shot (0/1), start
     // (fraction of the file), volume (dB), velocity (how much it counts, 0..1),
     // pressure (how many dB a full press adds), timbre (how far a note's

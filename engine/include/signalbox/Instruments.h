@@ -23,7 +23,7 @@ public:
                  const TimeInfo& time) override;
     void reset() override { remaining_ = 0; }
     bool isInstrument() const override { return true; }
-    const char* name() const override { return "click"; }
+    const char* name() const override { return "Click"; }
 
 private:
     double sampleRate_ = 48000.0;
@@ -48,7 +48,7 @@ public:
                  const TimeInfo& time) override;
     void reset() override;
     bool isInstrument() const override { return true; }
-    const char* name() const override { return "synth"; }
+    const char* name() const override { return "Basic synth"; }
     // "tone" (0 dark .. 1 bright) and "release" (seconds).
     std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;

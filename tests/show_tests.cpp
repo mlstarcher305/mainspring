@@ -55,7 +55,7 @@ fs::path saveSong(const std::string& name) {
 
 bool slotReady(Session& s) {
     const auto st = s.state();
-    return !st.tracks[1].slots[0].loading && st.tracks[1].slots[0].loadedName == "click";
+    return !st.tracks[1].slots[0].loading && st.tracks[1].slots[0].loadedName == "Click";
 }
 
 }  // namespace
