@@ -85,7 +85,15 @@ password: only open it on a network you trust.
 
 ## USB serial
 
-An extension can use any npm package; put it in the extension's
+Two bundled extensions cover the usual cases without writing code:
+
+- **Serial in** (`extensions/serial-in`): the device prints lines such as `knob 512` or `button 1`, and
+  `config.json` maps each name to an API call (a level, a parameter, play, stop). See its
+  [README](../../extensions/serial-in/README.md).
+- **Serial out** (`extensions/serial-out`): signal tracks drawn in Signalbox go to the device as lines
+  of text, on time. See [SIGNALS.md](../SIGNALS.md).
+
+For anything they do not cover, write your own. An extension can use any npm package; put it in the extension's
 `node_modules`. With [serialport](https://serialport.io):
 
 ```

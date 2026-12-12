@@ -1,0 +1,13 @@
+{
+  "id": "org.signalbox.serial-in",
+  "name": "Serial in",
+  "version": "0.1.0",
+  "description": "Knobs, buttons and sensors on an Arduino or any USB serial device move things in Signalbox.",
+  "usage": "Have the device print one line per reading, such as \"knob 512\" or \"button 1\". In config.json (press Show in Finder) name the device and say what each name does, for example {\"devices\": [{\"path\": \"/dev/cu.usbmodem1101\"}], \"map\": {\"knob\": {\"call\": \"tracks.update\", \"params\": {\"track\": \"t1\"}, \"set\": \"gain\", \"from\": [0, 1023], \"to\": [0, 1]}, \"button\": {\"call\": \"transport.play\", \"when\": \"rise\"}}}. The log shows every name it hears until it is mapped.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["transport", "clocks", "tracks", "mixer", "slots"],
+  "hardware": ["USB serial devices (Arduino, Teensy, ESP32, Pico ...)", "Knobs, buttons, pedals and sensors wired to one"],
+  "signature": null
+}
