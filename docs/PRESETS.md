@@ -17,6 +17,14 @@ can be undone by moving it back.
 A preset sets every parameter of the module: the ones it names get its values, and the rest go back to where
 the module starts. The same preset therefore always gives the same sound, whatever the knobs were before.
 
+### Finding a preset in the Library
+
+Type in the Library's search box, in **Instruments** or **Effects**, and a **Presets** group lists every
+preset whose own name or whose sound's name matches: "organ" shows the Organ and all its presets, "jazz"
+finds the one. A preset there is a thing of its own. Double-click it or drag it onto a track, a slot or a
+group, and its sound loads with the preset already set, as one undo step. Presets can be starred and tagged
+like anything else in the Library. They only show while you are searching, because there are a lot of them.
+
 ## What comes with Signalbox
 
 | Module | Presets |

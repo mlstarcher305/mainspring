@@ -645,6 +645,13 @@ MainComponent::MainComponent() {
         }
         return out;
     };
+    libraryHost.presets = [this](const LibraryItem& module) {
+        std::vector<LibraryItem> out;
+        if (!api_ || module.kind != LibraryItem::Kind::Module) return out;
+        for (auto& p : api::modulePresets(api_->modulesFolder(), std::filesystem::path(module.file.getFullPathName().toStdString())))
+            out.push_back(LibraryItem::presetOf(module, juce::String(p.name), std::move(p.values)));
+        return out;
+    };
     libraryHost.activate = [this](const LibraryItem& item) {
         dropItem(arrange_.selectedTrack(), -1, item, state_.transport.positionSeconds);
     };
@@ -942,7 +949,17 @@ void MainComponent::dropItem(const std::string& strip, int slot, const LibraryIt
             return;
         }
         std::string error;
-        if (!session_->setBusSlot(b.id, target, item.spec, error)) log("Group effect: " + juce::String(error));
+        bool ok = false;
+        if (item.preset.isEmpty()) {
+            ok = session_->setBusSlot(b.id, target, item.spec, error);
+        } else {
+            // A preset: the effect and its values go in together.
+            DeviceCopy copy;
+            copy.spec = item.spec;
+            copy.params = item.presetValues;
+            ok = session_->pasteDevice(b.id, target, copy, error);
+        }
+        if (!ok) log("Group effect: " + juce::String(error));
         else LibraryStore::get().noteUsed(item);
         return;
     }
