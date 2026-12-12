@@ -17,6 +17,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Mallets | `modules/instruments/mallet.dsp` | Struck bars and tines: marimba, vibraphone (with its motor), glockenspiel and kalimba, from a soft mallet to a hard one, 12 voices |
 | FM | `modules/instruments/fm.dsp` | Two-sine FM synth: glassy bells, basses, clavs and brass, brighter the harder it is played, 8 voices |
 | Supersaw | `modules/instruments/super.dsp` | Seven sawtooth waves a note, apart in pitch and spread left to right, through a filter that can pluck or swell: trance leads and big chords, 8 voices |
+| Waves | `modules/instruments/waves.dsp` | One oscillator whose wave moves between sine, triangle, sawtooth, square and pulse while a note sounds: glassy pads, snarling basses, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -142,6 +143,26 @@ leaves it where `cutoff` is, more opens it at the start of the note and lets it 
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressure and timbre on a note (MPE) open that note's filter.
+
+### Waves
+
+One oscillator whose wave can sit anywhere on a line from a sine through a triangle, a sawtooth and a square
+to a thin pulse, and can move along it while a note sounds. `motion` pushes each note up (or, below zero,
+down) the line at its start and lets it settle; `wobble` sways it slowly for as long as it is held.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| shape | 0 to 1 | 0.3 | Where on the line the wave is: 0 sine, 0.25 triangle, 0.5 sawtooth, 0.75 square, 1 thin pulse |
+| motion | -1 to 1 | 0.3 | How far along the line each note starts from there before it settles |
+| settle | 0.01 to 12 s | 1.5 | How long the settling takes |
+| wobble | 0 to 1 | 0.1 | How far a slow sway moves the wave |
+| rate | 0.02 to 12 Hz | 0.3 | How fast the sway is |
+| sub | 0 to 1 | 0 | A sine an octave below |
+| attack, decay, release | seconds | 0.01, 1, 0.4 | The loudness of each note |
+| sustain | 0 to 1 | 0.8 | The level a held note settles at |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressure and timbre on a note (MPE) move that note along the line.
 
 ### Mallets
 

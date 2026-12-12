@@ -1678,6 +1678,89 @@ TEST_SUITE("modules") {
         checkSpeed("supersaw (3 voices)", d);
     }
 
+    TEST_CASE("waves: the wave goes from a sine to a pulse along the shape, and moves with each note and with the wobble") {
+        auto m = load("instruments/waves.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        // One held A at 440 Hz with a steady level and, unless asked for, a wave that stays put.
+        auto hold = [](std::map<std::string, float> p) {
+            p["sustain"] = 1.f;
+            if (!p.count("motion")) p["motion"] = 0.f;
+            if (!p.count("wobble")) p["wobble"] = 0.f;
+            return render(*load("instruments/waves.dsp", std::move(p)).processor, 3.0, nullptr, {{0.1, 2.9, 69, 100}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // The second and third overtones beside the note itself.
+        auto overtones = [&](const AudioData& a, double from = 1.0, double to = 2.8) {
+            const auto x = part(a, from, to);
+            const double f = partialAt(x, 440.0);
+            return std::pair<double, double>{partialAt(x, 880.0) / f, partialAt(x, 1320.0) / f};
+        };
+        // 0: a sine, nothing above the note.
+        const auto sineWave = hold({{"shape", 0.f}});
+        CHECK(allFinite(sineWave));
+        CHECK(rms(sineWave, 0.0, 0.09) < 1e-6);
+        CHECK(pitchOf(sineWave, 0.5, 1.0) == doctest::Approx(440.0).epsilon(0.01));
+        CHECK(overtones(sineWave).first < 0.01);
+        CHECK(overtones(sineWave).second < 0.01);
+        // 0.25: a triangle, odd overtones only and weak (a ninth for the third).
+        const auto tri = overtones(hold({{"shape", 0.25f}}));
+        CHECK(tri.first < 0.02);
+        CHECK(tri.second == doctest::Approx(1.0 / 9).epsilon(0.15));
+        // 0.5: a sawtooth, every overtone (a half, a third).
+        const auto sawWave = overtones(hold({{"shape", 0.5f}}));
+        CHECK(sawWave.first == doctest::Approx(0.5).epsilon(0.1));
+        CHECK(sawWave.second == doctest::Approx(1.0 / 3).epsilon(0.1));
+        // 0.75: a square, odd overtones only and strong (a third).
+        const auto sq = overtones(hold({{"shape", 0.75f}}));
+        CHECK(sq.first < 0.02);
+        CHECK(sq.second == doctest::Approx(1.0 / 3).epsilon(0.1));
+        // 1: a thin pulse, where the overtones are nearly as loud as the note.
+        const auto thin = overtones(hold({{"shape", 1.f}}));
+        CHECK(thin.first > 0.8);
+        CHECK(thin.second > 0.6);
+        // In between, a mix of its neighbours: halfway from sine to triangle the third overtone is half the triangle's.
+        CHECK(overtones(hold({{"shape", 0.125f}})).second == doctest::Approx(tri.second * 0.6 / 1.1).epsilon(0.2));
+        // All of them come out about as loud.
+        for (float s : {0.25f, 0.5f, 0.75f, 1.f}) {
+            const double ratio = rms(hold({{"shape", s}}), 1.0, 2.8) / rms(sineWave, 1.0, 2.8);
+            CHECK(ratio > 0.6);
+            CHECK(ratio < 1.6);
+        }
+        // Motion: the note starts further along the line and settles back to the shape.
+        // (From the triangle a quarter of the line up is the sawtooth, with its octave.)
+        const auto moved = hold({{"shape", 0.25f}, {"motion", 0.3f}, {"settle", 2.f}});
+        CHECK(overtones(moved, 0.1, 0.16).first > 0.2);
+        CHECK(overtones(moved, 2.4, 2.8).first < 0.02);
+        // Wobble sways the wave: the overtones come and go.
+        const auto swaying = hold({{"shape", 0.25f}, {"wobble", 1.f}, {"rate", 1.f}});
+        double lo = 1e9, hi = 0.0;
+        for (double t = 1.0; t < 2.0; t += 0.1) {
+            const double v = overtones(swaying, t, t + 0.1).first;
+            lo = std::min(lo, v);
+            hi = std::max(hi, v);
+        }
+        CHECK(hi > 0.3);
+        CHECK(lo < 0.05);
+        // Sub adds the octave below.
+        const auto low = part(hold({{"shape", 0.f}, {"sub", 1.f}}), 1.0, 2.8);
+        CHECK(partialAt(low, 220.0) == doctest::Approx(partialAt(low, 440.0)).epsilon(0.05));
+        // Letting go ends the note.
+        auto let = render(*load("instruments/waves.dsp", {{"release", 0.05f}}).processor, 2.0, nullptr, {{0.1, 0.5, 69, 100}});
+        CHECK(rms(let.audio, 1.0, 2.0) < 1e-4);
+
+        auto d = render(*m.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("waves", d.audio);
+        checkSpeed("waves (3 voices)", d);
+    }
+
     TEST_CASE("organ: each drawbar is its own pure tone, notes hold steady, and the speaker moves the sound") {
         // The level of one pure tone in a stretch of the left side.
         auto partial = [](const AudioData& a, double hz, double from, double to) {
