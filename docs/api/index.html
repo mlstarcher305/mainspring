@@ -89,6 +89,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.setNotes">clips.setNotes</a>
 <a href="#clips.quantize">clips.quantize</a>
 <a href="#clips.glide">clips.glide</a>
+<a href="#clips.strum">clips.strum</a>
 <a href="#clips.move">clips.move</a>
 <a href="#clips.setLength">clips.setLength</a>
 <a href="#clips.remove">clips.remove</a>
@@ -2722,7 +2723,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>glide</code></td><td><code>number</code></td><td>How long the slide takes, in quarters, at the end of each note. <span style="color:var(--muted)">(≥ 0, ≤ 64)</span></td></tr>
-<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to glide. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to strum; only these count as chords. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
 </table>
 <div>Result: <code>{ /** How many notes got a new bend. */ changed: number; clip: Clip; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
@@ -2786,6 +2787,60 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
         &quot;start&quot;: 2,
         &quot;length&quot;: 2,
         &quot;pitch&quot;: 62,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="clips.strum"><h3>clips.strum</h3><p class="sum">Strum the chords of a MIDI clip.</p>
+<p class="desc">Where two or more notes start together, each starts `step` quarters after the one below it (above it with `down`), the way a hand crosses the strings. The notes still end where they ended, and none is made shorter than `step`. Single notes are left alone. One undo step (&quot;Strum&quot;); nothing is recorded when there are no chords.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>step</code></td><td><code>number</code></td><td>Quarters between one note of a chord and the next: 0.0625 is a sixty-fourth note. <span style="color:var(--muted)">(&gt; 0, ≤ 4)</span></td></tr>
+<tr><td><code>down</code></td><td><code>boolean</code></td><td>Strum from the highest note down.</td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to strum; only these count as chords. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes now start later. */ changed: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Strum a C major chord <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.strum({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.strum&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 2,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 0.0625,
+        &quot;length&quot;: 1.9375,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 0.125,
+        &quot;length&quot;: 1.875,
+        &quot;pitch&quot;: 67,
         &quot;velocity&quot;: 0.8
       }
     ]

@@ -1835,7 +1835,60 @@ export const tools = [
             "minimum": 0
           },
           "maxItems": 100000,
-          "description": "Indices into the clip's notes to glide. Leave out for every note."
+          "description": "Indices into the clip's notes to strum; only these count as chords. Leave out for every note."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_strum",
+    "method": "clips.strum",
+    "description": "Strum the chords of a MIDI clip.\n\nWhere two or more notes start together, each starts `step` quarters after the one below it (above it with `down`), the way a hand crosses the strings. The notes still end where they ended, and none is made shorter than `step`. Single notes are left alone. One undo step (\"Strum\"); nothing is recorded when there are no chords.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Strum a C major chord): {\"track\":\"drums\",\"clip\":\"c1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 4,
+          "default": 0.0625,
+          "description": "Quarters between one note of a chord and the next: 0.0625 is a sixty-fourth note."
+        },
+        "down": {
+          "type": "boolean",
+          "default": false,
+          "description": "Strum from the highest note down."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxItems": 100000,
+          "description": "Indices into the clip's notes to strum; only these count as chords. Leave out for every note."
         }
       },
       "required": [

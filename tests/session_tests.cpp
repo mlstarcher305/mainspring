@@ -2112,6 +2112,29 @@ TEST_SUITE("session") {
     }
 }
 
+TEST_CASE("strum: the notes of a chord start one after another and end together") {
+    // A C major chord (written out of order), a single note, and a very short chord.
+    std::vector<ClipNote> notes = {{0.0, 2.0, 64, 0.8f}, {0.0, 2.0, 60, 0.8f}, {0.0, 2.0, 67, 0.8f}, {2.0, 1.0, 72, 0.8f},
+                                   {3.0, 0.1, 60, 0.8f}, {3.0, 0.1, 64, 0.8f}, {3.0, 0.1, 67, 0.8f}};
+    CHECK(strumNotes(notes) == 4);
+    CHECK(notes[1].start == 0.0);  // the lowest leads
+    CHECK(notes[0].start == doctest::Approx(0.0625));
+    CHECK(notes[2].start == doctest::Approx(0.125));
+    for (int i : {0, 1, 2}) CHECK(notes[static_cast<size_t>(i)].start + notes[static_cast<size_t>(i)].length == doctest::Approx(2.0));
+    CHECK(notes[3].start == 2.0);  // not a chord
+    // The short chord is strummed as far as it has room: every note keeps a step's worth... or all it had.
+    CHECK(notes[5].start == doctest::Approx(3.0375));
+    CHECK(notes[6].start == doctest::Approx(3.0375));
+    CHECK(notes[6].length == doctest::Approx(0.0625));
+    // Downward the highest leads; only the chosen notes are a chord.
+    std::vector<ClipNote> down = {{0.0, 1.0, 60, 0.8f}, {0.0, 1.0, 64, 0.8f}, {0.0, 1.0, 67, 0.8f}};
+    CHECK(strumNotes(down, {0, 2}, 0.25, true) == 1);
+    CHECK(down[2].start == 0.0);
+    CHECK(down[0].start == 0.25);
+    CHECK(down[1].start == 0.0);
+    CHECK(strumNotes(down, {}, 0.0) == 0);
+}
+
 TEST_CASE("glide: each note bends into the pitch of the note that follows it") {
     // A line: C for a beat, E for a beat, then G a whole bar later; and a chord tone under the E.
     std::vector<ClipNote> notes = {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 64, 0.8f}, {1.0, 1.0, 55, 0.8f}, {6.0, 1.0, 67, 0.8f}};

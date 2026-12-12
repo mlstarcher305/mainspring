@@ -1601,6 +1601,8 @@ void PianoRoll::showTools() {
     m.addItem(5, "Legato: each note lasts until the next");
     m.addItem(6, "Fit to the scale", hasScale);
     m.addItem(9, "Glide: slide each note into the next");
+    m.addItem(10, "Strum chords upward");
+    m.addItem(11, "Strum chords downward");
     for (size_t i = 0; i < chords().size(); ++i)
         chordMenu.addItem(100 + static_cast<int>(i), chords()[i].name, i > 0 || hasScale);
     m.addSubMenu("Add a chord on each note", chordMenu);
@@ -1641,6 +1643,10 @@ void PianoRoll::showTools() {
         if (r == 9) {
             // Each note bends to the next one's pitch over its last sixteenth (MPE note bends).
             self.session_.glideClip(self.trackId_, self.clipId_, 0.25, std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r == 10 || r == 11) {
+            self.session_.strumClip(self.trackId_, self.clipId_, 0.0625, r == 11, std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
         if (r == 1 || r == 2 || r == 3) {

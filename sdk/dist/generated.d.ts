@@ -1977,12 +1977,31 @@ export interface ClipsGlideParams {
     clip: ClipId;
     /** How long the slide takes, in quarters, at the end of each note. */
     glide?: number;
-    /** Indices into the clip's notes to glide. Leave out for every note. */
+    /** Indices into the clip's notes to strum; only these count as chords. Leave out for every note. */
     notes?: number[];
 }
 /** Result of clips.glide. */
 export type ClipsGlideResult = {
     /** How many notes got a new bend. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.strum. */
+export interface ClipsStrumParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Quarters between one note of a chord and the next: 0.0625 is a sixty-fourth note. */
+    step?: number;
+    /** Strum from the highest note down. */
+    down?: boolean;
+    /** Indices into the clip's notes to strum; only these count as chords. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.strum. */
+export type ClipsStrumResult = {
+    /** How many notes now start later. */
     changed: number;
     clip: Clip;
 };
@@ -4113,6 +4132,10 @@ export interface Methods {
         params: ClipsGlideParams;
         result: ClipsGlideResult;
     };
+    "clips.strum": {
+        params: ClipsStrumParams;
+        result: ClipsStrumResult;
+    };
     "clips.move": {
         params: ClipsMoveParams;
         result: ClipsMoveResult;
@@ -5216,6 +5239,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         glide: (params: ClipsGlideParams) => Promise<ClipsGlideResult>;
+        /**
+         * Strum the chords of a MIDI clip.
+         * Where two or more notes start together, each starts `step` quarters after the one below it (above it with `down`), the way a hand crosses the strings. The notes still end where they ended, and none is made shorter than `step`. Single notes are left alone. One undo step ("Strum"); nothing is recorded when there are no chords.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        strum: (params: ClipsStrumParams) => Promise<ClipsStrumResult>;
         /**
          * Move a clip.
          * A clip dropped inside an earlier clip on its lane lands at that clip's end. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.

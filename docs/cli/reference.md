@@ -744,12 +744,32 @@ signalbox clips glide <track> <clip> [--glide <number>] [--notes <json>]
 - `<track>` (string): The track's id.
 - `<clip>` (string): The clip's id.
 - `--glide` (number): How long the slide takes, in quarters, at the end of each note.
-- `--notes` (json): Indices into the clip's notes to glide. Leave out for every note.
+- `--notes` (json): Indices into the clip's notes to strum; only these count as chords. Leave out for every note.
 
 Example, join a three-note line:
 
 ```sh
 signalbox clips glide drums c1
+```
+
+### signalbox clips strum
+
+Strum the chords of a MIDI clip.
+
+```
+signalbox clips strum <track> <clip> [--step <number>] [--down] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--step` (number): Quarters between one note of a chord and the next: 0.0625 is a sixty-fourth note.
+- `--down` (boolean): Strum from the highest note down.
+- `--notes` (json): Indices into the clip's notes to strum; only these count as chords. Leave out for every note.
+
+Example, strum a C major chord:
+
+```sh
+signalbox clips strum drums c1
 ```
 
 ### signalbox clips move

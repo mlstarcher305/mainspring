@@ -1745,7 +1745,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "json",
-        "description": "Indices into the clip's notes to glide. Leave out for every note."
+        "description": "Indices into the clip's notes to strum; only these count as chords. Leave out for every note."
       }
     ],
     "example": {
@@ -1753,6 +1753,64 @@ export const commands = [
       "argv": [
         "clips",
         "glide",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "strum",
+    "method": "clips.strum",
+    "summary": "Strum the chords of a MIDI clip.",
+    "description": "Where two or more notes start together, each starts `step` quarters after the one below it (above it with `down`), the way a hand crosses the strings. The notes still end where they ended, and none is made shorter than `step`. Single notes are left alone. One undo step (\"Strum\"); nothing is recorded when there are no chords.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "step",
+        "flag": "step",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Quarters between one note of a chord and the next: 0.0625 is a sixty-fourth note."
+      },
+      {
+        "name": "down",
+        "flag": "down",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Strum from the highest note down."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to strum; only these count as chords. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Strum a C major chord",
+      "argv": [
+        "clips",
+        "strum",
         "drums",
         "c1"
       ]

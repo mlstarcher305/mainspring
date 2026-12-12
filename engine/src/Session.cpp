@@ -1795,6 +1795,21 @@ int Session::quantizeClip(const std::string& trackId, const std::string& clipId,
     return changed;
 }
 
+int Session::strumClip(const std::string& trackId, const std::string& clipId, double step, bool down, const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi || !(step > 0.0) || !std::isfinite(step)) return -1;
+    auto notes = c->notes;
+    const int changed = strumNotes(notes, which, step, down);
+    if (changed == 0) return 0;  // no chords: no undo step
+    EditScope editScope(*this, "Strum");
+    c->notes = std::move(notes);
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return changed;
+}
+
 int Session::glideClip(const std::string& trackId, const std::string& clipId, double glide, const std::vector<int>& which) {
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;

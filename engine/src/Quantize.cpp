@@ -91,4 +91,40 @@ int glideNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, doub
     return changed;
 }
 
+int strumNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double step, bool down) {
+    if (!(step > 0.0) || !std::isfinite(step)) return 0;
+    std::vector<size_t> chosen;
+    if (which.empty()) {
+        for (size_t i = 0; i < notes.size(); ++i) chosen.push_back(i);
+    } else {
+        for (int i : which)
+            if (i >= 0 && static_cast<size_t>(i) < notes.size()) chosen.push_back(static_cast<size_t>(i));
+    }
+    // By start, then in the order the hand crosses them.
+    std::sort(chosen.begin(), chosen.end(), [&](size_t a, size_t b) {
+        if (std::abs(notes[a].start - notes[b].start) > 1e-6) return notes[a].start < notes[b].start;
+        if (notes[a].pitch != notes[b].pitch) return down ? notes[a].pitch > notes[b].pitch : notes[a].pitch < notes[b].pitch;
+        return a < b;
+    });
+    chosen.erase(std::unique(chosen.begin(), chosen.end()), chosen.end());
+    int changed = 0;
+    for (size_t g = 0; g < chosen.size();) {
+        size_t end = g + 1;
+        while (end < chosen.size() && std::abs(notes[chosen[end]].start - notes[chosen[g]].start) <= 1e-6) ++end;
+        for (size_t k = g + 1; k < end; ++k) {
+            auto& n = notes[chosen[k]];
+            // As late as its place in the chord asks, while a step of it is left to sound.
+            const double late = std::min(static_cast<double>(k - g) * step, n.length - step);
+            if (!(late > 1e-9)) continue;
+            n.start += late;
+            n.length -= late;
+            // What the note carries over its length starts with it.
+            for (auto& p : n.expression) p.at = std::max(0.0, p.at - late);
+            ++changed;
+        }
+        g = end;
+    }
+    return changed;
+}
+
 }  // namespace signalbox

@@ -13,6 +13,14 @@ play.
 - **Piano roll > Tools.** Quantize starts to the grid, quantize halfway (50%), and quantize starts and
   ends.
 
+The same menu has two tools that go the other way, off the grid on purpose:
+
+- **Strum chords upward / downward.** Where notes start together, each starts a sixty-fourth note after the
+  one below it (or above it), the way a hand crosses the strings. The notes still end together. From the API:
+  `clips.strum {track, clip, step?, down?, notes?}`, with `step` in quarters.
+- **Glide: slide each note into the next.** Each note bends into the pitch of the one after it over its last
+  sixteenth. See [MPE.md](MPE.md); from the API it is `clips.glide`.
+
 Grid lines are the timeline's. A clip that starts between lines still has its notes land on the bar
 grid you see in the arrangement.
 

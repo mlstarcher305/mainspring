@@ -2881,7 +2881,7 @@ Slide each note of a MIDI clip into the note after it. Gives each note a bend of
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
 | `glide` | `number` | no | How long the slide takes, in quarters, at the end of each note. (≥ 0, ≤ 64) |
-| `notes` | `number[]` | no | Indices into the clip's notes to glide. Leave out for every note. (each ≥ 0) |
+| `notes` | `number[]` | no | Indices into the clip's notes to strum; only these count as chords. Leave out for every note. (each ≥ 0) |
 
 Result: `{ /** How many notes got a new bend. */ changed: number; clip: Clip; }`
 
@@ -2959,6 +2959,77 @@ await ms.clips.glide({ track: "drums", clip: "c1" });
         "start": 2,
         "length": 2,
         "pitch": 62,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+### clips.strum
+
+Strum the chords of a MIDI clip. Where two or more notes start together, each starts `step` quarters after the one below it (above it with `down`), the way a hand crosses the strings. The notes still end where they ended, and none is made shorter than `step`. Single notes are left alone. One undo step ("Strum"); nothing is recorded when there are no chords.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `step` | `number` | no | Quarters between one note of a chord and the next: 0.0625 is a sixty-fourth note. (> 0, ≤ 4) |
+| `down` | `boolean` | no | Strum from the highest note down. |
+| `notes` | `number[]` | no | Indices into the clip's notes to strum; only these count as chords. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes now start later. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Strum a C major chord (after clips.addMidi):
+
+```ts
+await ms.clips.strum({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.strum",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "changed": 2,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 2,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 0.0625,
+        "length": 1.9375,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 0.125,
+        "length": 1.875,
+        "pitch": 67,
         "velocity": 0.8
       }
     ]

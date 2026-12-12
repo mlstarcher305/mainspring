@@ -42,4 +42,11 @@ int quantizeNotes(std::vector<ClipNote>& notes, const QuantizeOptions& options, 
 // semitones) away, are left alone. Returns how many notes changed.
 int glideNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double glide = 0.25);
 
+// Strums: where two or more of the notes start together (a chord), each
+// starts `step` quarters after the one below it (above it when `down`), the
+// way a hand crosses the strings. The notes still end where they ended, and
+// none is made shorter than `step`, so a very short chord is strummed as far
+// as it has room. Returns how many notes changed.
+int strumNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double step = 0.0625, bool down = false);
+
 }  // namespace signalbox

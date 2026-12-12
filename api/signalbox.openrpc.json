@@ -4598,7 +4598,7 @@
         },
         {
           "name": "notes",
-          "description": "Indices into the clip's notes to glide. Leave out for every note.",
+          "description": "Indices into the clip's notes to strum; only these count as chords. Leave out for every note.",
           "required": false,
           "schema": {
             "type": "array",
@@ -4742,6 +4742,180 @@
                     "start": 2,
                     "length": 2,
                     "pitch": 62,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.strum",
+      "summary": "Strum the chords of a MIDI clip.",
+      "description": "Where two or more notes start together, each starts `step` quarters after the one below it (above it with `down`), the way a hand crosses the strings. The notes still end where they ended, and none is made shorter than `step`. Single notes are left alone. One undo step (\"Strum\"); nothing is recorded when there are no chords.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "step",
+          "description": "Quarters between one note of a chord and the next: 0.0625 is a sixty-fourth note.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 4,
+            "default": 0.0625
+          }
+        },
+        {
+          "name": "down",
+          "description": "Strum from the highest note down.",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to strum; only these count as chords. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "changed",
+            "clip"
+          ],
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "description": "How many notes now start later."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Strum a C major chord",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 2,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0.0625,
+                    "length": 1.9375,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0.125,
+                    "length": 1.875,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 67,
                     "velocity": 0.8
                   }
                 ]

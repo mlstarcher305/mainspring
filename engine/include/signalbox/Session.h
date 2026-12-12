@@ -595,6 +595,11 @@ public:
     // "Glide"). Returns how many notes changed, or -1 when there is no such
     // MIDI clip.
     int glideClip(const std::string& trackId, const std::string& clipId, double glide = 0.25, const std::vector<int>& which = {});
+    // Strums the chords of a MIDI clip (see strumNotes; undoable, "Strum").
+    // Returns how many notes changed, or -1 when there is no such MIDI clip
+    // or the step is not above 0.
+    int strumClip(const std::string& trackId, const std::string& clipId, double step = 0.0625, bool down = false,
+                  const std::vector<int>& which = {});
     // Moves a clip; the automation under it goes along when
     // automationFollowsClips() is on (and `withAutomation` is true: a drag
     // passes false while it moves and shifts the automation once at the end).
