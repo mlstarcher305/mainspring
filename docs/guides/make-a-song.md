@@ -41,6 +41,9 @@ WAV file at the end. Keys are for macOS (Ctrl instead of Cmd elsewhere).
    Hold Alt (Option) while dragging to place something freely just once.
 7. **Loop while you work.** Drag across the top half of the ruler to set a
    loop, or select a clip and press Cmd-L. Space plays and stops.
+   Right-click the ruler for **Add marker here**, the loop's start and end,
+   and more; right-click a clip or an empty lane for what you can do there
+   (see [Right-click menus](../CONTEXT-MENUS.md)).
 8. **Mix.** The mixer button (top right) opens the faders. Click an empty slot
    on a strip (or **FX** on the track) and choose **Reverb**, **Tempo Delay**,
    **EQ** or **Compressor** under Built-in.
