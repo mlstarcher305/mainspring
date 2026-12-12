@@ -55,6 +55,7 @@ add_library(signalbox_engine STATIC
   src/SessionTakes.cpp
   src/SessionMidiFx.cpp
   src/Transients.cpp
+  src/AudioToMidi.cpp
   src/Sync.cpp
   src/SessionSignals.cpp
   src/TrackKinds.cpp

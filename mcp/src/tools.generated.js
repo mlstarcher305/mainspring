@@ -4042,6 +4042,60 @@ export const tools = [
     }
   },
   {
+    "name": "clips_toMidi",
+    "method": "clips.toMidi",
+    "description": "Write the notes heard in an audio clip as a MIDI clip.\n\nListens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody, a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Turn a bell sample into its note on a new track): {\"track\":\"bells\",\"clip\":\"c1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "melody",
+            "drums"
+          ],
+          "default": "melody",
+          "description": "melody (one note at a time) or drums."
+        },
+        "toTrack": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track that holds notes, to put the clip on. Left out: a new track."
+        },
+        "sensitivity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5,
+          "description": "0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_slice",
     "method": "clips.slice",
     "description": "Cut a clip into pieces.\n\nSplits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a clip into quarters): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":[3,1,2,7]}",

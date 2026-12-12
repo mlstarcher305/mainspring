@@ -1910,6 +1910,26 @@ Example, a single bell has no cut points after its start:
 signalbox clips transients bells c1
 ```
 
+### signalbox clips to-midi
+
+Write the notes heard in an audio clip as a MIDI clip.
+
+```
+signalbox clips to-midi <track> <clip> [--mode <string>] [--to-track <string>] [--sensitivity <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--mode` ("melody" | "drums"): melody (one note at a time) or drums.
+- `--to-track` (string): A track that holds notes, to put the clip on. Left out: a new track.
+- `--sensitivity` (number): 0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too.
+
+Example, turn a bell sample into its note on a new track:
+
+```sh
+signalbox clips to-midi bells c1
+```
+
 ### signalbox clips slice
 
 Cut a clip into pieces.

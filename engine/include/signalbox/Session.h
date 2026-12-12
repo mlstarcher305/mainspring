@@ -618,6 +618,18 @@ public:
     // clock, in order. Sensitivity 0 (strong hits only) .. 1.
     std::vector<double> clipTransients(const std::string& trackId, const std::string& clipId,
                                        double sensitivity = 0.5) const;
+    // Audio to MIDI (AudioToMidi.h): listens to an audio clip and writes what
+    // it hears as a MIDI clip at the same place, on `toTrack` (a track that
+    // holds notes) or, when that is empty, on a new track beside it: a MIDI
+    // track for mode "melody" (one note at a time), a trigger track with the
+    // Drum Machine for "drums" (kick 36, snare 38, hat 42). The audio clip
+    // stays. One undo step.
+    struct ClipToMidi {
+        std::string track, clip;
+        int notes = 0;
+    };
+    bool clipToMidi(const std::string& trackId, const std::string& clipId, const std::string& mode,
+                    const std::string& toTrack, double sensitivity, ClipToMidi& out, std::string& error);
     // Splits a clip at each position (quarters on the track's clock) that
     // falls inside it. Returns the ids of every piece, left to right.
     std::vector<std::string> sliceClip(const std::string& trackId, const std::string& clipId, std::vector<double> at,

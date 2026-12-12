@@ -2566,6 +2566,27 @@ export type ClipsTransientsResult = {
     /** Quarters on the track's clock, in order. */
     transients: number[];
 };
+/** Parameters of clips.toMidi. */
+export interface ClipsToMidiParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** melody (one note at a time) or drums. */
+    mode?: "melody" | "drums";
+    /** A track that holds notes, to put the clip on. Left out: a new track. */
+    toTrack?: TrackId;
+    /** 0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too. */
+    sensitivity?: number;
+}
+/** Result of clips.toMidi. */
+export type ClipsToMidiResult = {
+    /** The track the MIDI clip is on. */
+    track: TrackId;
+    clip: Clip;
+    /** How many notes were written. */
+    notes: number;
+};
 /** Parameters of clips.slice. */
 export interface ClipsSliceParams {
     /** The track's id. */
@@ -4135,6 +4156,10 @@ export interface Methods {
         params: ClipsTransientsParams;
         result: ClipsTransientsResult;
     };
+    "clips.toMidi": {
+        params: ClipsToMidiParams;
+        result: ClipsToMidiResult;
+    };
     "clips.slice": {
         params: ClipsSliceParams;
         result: ClipsSliceResult;
@@ -5046,6 +5071,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue.
          */
         transients: (params: ClipsTransientsParams) => Promise<ClipsTransientsResult>;
+        /**
+         * Write the notes heard in an audio clip as a MIDI clip.
+         * Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody, a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        toMidi: (params: ClipsToMidiParams) => Promise<ClipsToMidiResult>;
         /**
          * Cut a clip into pieces.
          * Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.

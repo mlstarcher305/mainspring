@@ -11875,6 +11875,182 @@
       ]
     },
     {
+      "name": "clips.toMidi",
+      "summary": "Write the notes heard in an audio clip as a MIDI clip.",
+      "description": "Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody, a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "mode",
+          "description": "melody (one note at a time) or drums.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "melody",
+              "drums"
+            ],
+            "default": "melody"
+          }
+        },
+        {
+          "name": "toTrack",
+          "description": "A track that holds notes, to put the clip on. Left out: a new track.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "sensitivity",
+          "description": "0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.5
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "track",
+            "clip",
+            "notes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId",
+              "description": "The track the MIDI clip is on."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            },
+            "notes": {
+              "type": "integer",
+              "description": "How many notes were written."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed",
+        "tracks.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Turn a bell sample into its note on a new track",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addAudio",
+              "params": {
+                "track": "bells",
+                "file": "{repo}/modules/samples/bell-c4.wav",
+                "start": 0
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "track": "t3",
+              "clip": {
+                "id": "c2",
+                "type": "midi",
+                "name": "bell-c4",
+                "start": 0,
+                "length": 2.4,
+                "lane": 0,
+                "muted": false,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 2.34375,
+                    "pitch": 60,
+                    "velocity": 1
+                  }
+                ]
+              },
+              "notes": 1
+            }
+          },
+          "x-check": [
+            "/track",
+            "/notes",
+            "/clip/notes/0/pitch"
+          ]
+        },
+        {
+          "name": "A MIDI clip has no audio to listen to",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
       "name": "clips.slice",
       "summary": "Cut a clip into pieces.",
       "description": "Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.",
