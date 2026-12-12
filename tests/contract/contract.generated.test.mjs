@@ -120,6 +120,13 @@ describe("clocks.setKey", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setKey", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.setKeyChanges", () => {
+  test("example: Go up a tone at bar 9 of clock a", () => withServer([], (s) => expectResult(s, "clocks.setKeyChanges", {"clock":"a","changes":[{"at":32,"root":2,"scale":"major"}]}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"keyChanges":[{"at":32,"root":2,"scale":"major","name":"D Major"}]}, [])));
+  test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setKeyChanges", {"clock":"a","changes":[{"at":32,"root":2,"scale":"major"}]}, "clocks.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.setKeyChanges", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setKeyChanges", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.setChords", () => {
   test("example: Four bars: C, A minor, F major seventh, G seventh", () => withServer([], (s) => expectResult(s, "clocks.setChords", {"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,"type":"min"},{"at":8,"root":5,"type":"maj7"},{"at":12,"root":7,"type":"7"}]}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"chords":[{"at":0,"root":0,"type":"maj","name":"C"},{"at":4,"root":9,"type":"min","name":"Am"},{"at":8,"root":5,"type":"maj7","name":"Fmaj7"},{"at":12,"root":7,"type":"7","name":"G7"}]}, [])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setChords", {"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,"type":"min"},{"at":8,"root":5,"type":"maj7"},{"at":12,"root":7,"type":"7"}]}, "clocks.changed")));

@@ -176,6 +176,15 @@ struct PerformanceInfo {
     std::vector<TrackLoad> tracks;
 };
 
+// A change of key along a clock: from `quarter` on, this root (0-11) and
+// scale id hold. An empty scale means no key from there.
+struct KeyChange {
+    double quarter = 0.0;
+    int root = 0;
+    std::string scale;
+    bool operator==(const KeyChange&) const = default;
+};
+
 struct ClockInfo {
     std::string id;
     double bpm = 120.0;      // tempo now (follows tempo changes and links)
@@ -195,8 +204,17 @@ struct ClockInfo {
     // from Scales.h. An empty scale means the clock has no key.
     int keyRoot = 0;
     std::string keyScale;
+    // Key changes after the start, by quarter; each holds until the next.
+    std::vector<KeyChange> keyChanges;
     // The chords along the clock, by quarter; each lasts until the next.
     std::vector<ChordPoint> chords;
+    // The key in force at a quarter: root, and the scale id ("" = none).
+    std::pair<int, std::string> keyAt(double q) const {
+        std::pair<int, std::string> key{keyRoot, keyScale};
+        for (const auto& k : keyChanges)
+            if (k.quarter <= q + 1e-9) key = {k.root, k.scale};
+        return key;
+    }
 };
 
 struct TransportInfo {
@@ -412,6 +430,12 @@ public:
     // from Scales.h. An empty scale clears the key. Scale effects set to
     // follow the clock use it, and the piano roll shows it.
     bool setClockKey(const std::string& clock, int root, const std::string& scale, std::string& error);
+    // Key changes along a clock: from each one's quarter (more than 0) on,
+    // that key holds; an empty scale is a stretch with no key. The key from
+    // setClockKey holds from the start. The whole list is replaced; an empty
+    // one clears it. Scale effects that follow the clock change with it.
+    bool setKeyChanges(const std::string& clock, std::vector<KeyChange> changes, std::string& error);
+    static constexpr int kMaxKeyChanges = 1024;
     // The chords along a clock: each holds from its quarter until the next
     // (type "none" is a stretch with no chord). The whole list is replaced;
     // an empty one clears it. Scale effects set to Chord follow them and
@@ -1250,12 +1274,14 @@ private:
         std::shared_ptr<const TimeMap> map;
         int keyRoot = 0;
         std::string keyScale;  // a scale id; empty = no key
+        std::vector<KeyChange> keyChanges;  // sorted, quarter > 0
         std::vector<ChordPoint> chords;  // sorted by quarter
         void rebuildMap();
     };
     void pushMap(ClockModel& c);
     void pushKey(const ClockModel& c);
     static void clockKeyFromJson(const nlohmann::json& c, ClockModel& cm);
+    static void keyChangesFromJson(const nlohmann::json& c, ClockModel& cm);
     static void clockMapsFromJson(const nlohmann::json& c, ClockModel& cm);
     struct TrackSettings {
         float gain = 0.8f, pan = 0.0f;

@@ -63,6 +63,21 @@ struct TimeInfo {
     // chordAtOffset(). May be null.
     const TimeMap* map = nullptr;
 
+    // The key at a sample offset into the block (the key can change along
+    // the clock); false when there is none there.
+    bool keyAtOffset(int offset, int& root, uint16_t& mask) const {
+        if (map && !map->keys().empty()) {
+            const KeySpan* k = map->keyAt(quarterPosition + offset * bpm / (60.0 * sampleRate));
+            if (!k || k->mask == 0) return false;
+            root = k->root;
+            mask = k->mask;
+            return true;
+        }
+        if (keyMask == 0) return false;
+        root = keyRoot;
+        mask = keyMask;
+        return true;
+    }
     // The chord at a sample offset into the block; false when there is none.
     bool chordAtOffset(int offset, int& root, uint16_t& mask) const {
         if (map) {
@@ -91,6 +106,11 @@ struct TimeInfo {
         t.keyRoot = clock.keyRoot();
         t.keyMask = clock.keyMask();
         t.map = clock.map();
+        if (t.map)
+            if (const KeySpan* key = t.map->keyAt(t.quarterPosition)) {
+                t.keyRoot = key->root;
+                t.keyMask = key->mask;
+            }
         if (t.map)
             if (const ChordSpan* chord = t.map->chordAt(t.quarterPosition)) {
                 t.chordRoot = chord->root;

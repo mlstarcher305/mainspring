@@ -538,6 +538,40 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "set-key-changes",
+    "method": "clocks.setKeyChanges",
+    "summary": "Set the key changes along a clock.",
+    "description": "The key from `clocks.setKey` holds from the clock's start. Each change here takes over from its place on: Scale MIDI effects whose Key is set to Clock follow the key in force at each note. A change with no scale is a stretch with no key. The list replaces the one before and an empty list clears it; two changes at one place keep the later one, and a change that repeats the key before it is dropped. It is one undo step and is saved with the project.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "changes",
+        "flag": "changes",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The key changes, in any order."
+      }
+    ],
+    "example": {
+      "name": "Go up a tone at bar 9 of clock a",
+      "argv": [
+        "clocks",
+        "set-key-changes",
+        "a",
+        "[{\"at\":32,\"root\":2,\"scale\":\"major\"}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-chords",
     "method": "clocks.setChords",
     "summary": "Set the chords along a clock.",

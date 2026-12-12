@@ -909,6 +909,70 @@ await ms.clocks.setKey({ clock: "a", root: 2, scale: "minor" });
 }
 ```
 
+### clocks.setKeyChanges
+
+Set the key changes along a clock. The key from `clocks.setKey` holds from the clock's start. Each change here takes over from its place on: Scale MIDI effects whose Key is set to Clock follow the key in force at each note. A change with no scale is a stretch with no key. The list replaces the one before and an empty list clears it; two changes at one place keep the later one, and a change that repeats the key before it is dropped. It is one undo step and is saved with the project.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `changes` | `KeyChange[]` | yes | The key changes, in any order. |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Go up a tone at bar 9 of clock a:
+
+```ts
+await ms.clocks.setKeyChanges({ clock: "a", changes: [{at: 32, root: 2, scale: "major"}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.setKeyChanges",
+  "params": {
+    "clock": "a",
+    "changes": [
+      {
+        "at": 32,
+        "root": 2,
+        "scale": "major"
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "keyChanges": [
+    {
+      "at": 32,
+      "root": 2,
+      "scale": "major",
+      "name": "D Major"
+    }
+  ]
+}
+```
+
 ### clocks.setChords
 
 Set the chords along a clock. A clock can carry a chord progression: each chord holds from its quarter until the next one. Scale MIDI effects whose Key is set to Chord move notes onto the tones of the chord playing at that moment, the arrangement shows the chords above the ruler, and programs read them from `state.get` to write parts that fit. The list replaces the one before; an empty list clears it. A chord of type `none` marks a stretch with no chord. It is one undo step and is saved with the project.
@@ -16372,6 +16436,8 @@ type ClockState = {
   key?: ClockKey;
   /** Present when the clock has chords along it: every chord, in order. */
   chords?: ChordChange[];
+  /** Key changes after the start, in order. Present only when there are any. */
+  keyChanges?: KeyChange[];
 };
 ```
 
@@ -18310,7 +18376,7 @@ type ClockKey = {
 A chord by name. `none` is a stretch with no chord.
 
 ```ts
-type ChordType = "maj" | "min" | "dim" | "aug" | "sus2" | "sus4" | "6" | "m6" | "7" | "maj7" | "m7" | "m7b5" | "dim7" | "9" | "maj9" | "m9" | "add9" | "7sus4" | "11" | "m11" | "13" | "none";
+type ChordType = "maj" | "min" | "dim" | "aug" | "sus2" | "sus4" | "6" | "m6" | "7" | "maj7" | "m7" | "m7b5" | "dim7" | "9" | "maj9" | "m9" | "add9" | "7sus4" | "11" | "m11" | "13" | "69" | "7b9" | "7#9" | "7#11" | "7b13" | "7b5" | "7#5" | "none";
 ```
 
 ### ChordChange
@@ -18385,6 +18451,22 @@ type RefusedCall = {
   method: string;
   /** How many times. */
   calls: number;
+};
+```
+
+### KeyChange
+
+A change of key along a clock: from `at` on, this key holds until the next change.
+
+```ts
+type KeyChange = {
+  /** Where it takes over, in quarters from the clock's start. */
+  at: number;
+  /** The root note: 0 is C up to 11 for B. Left out when there is no key from here. */
+  root?: number;
+  scale?: ScaleId;
+  /** The key as people say it, such as "D Major". In results only. */
+  name?: string;
 };
 ```
 

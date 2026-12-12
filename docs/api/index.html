@@ -58,6 +58,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setTempo">clocks.setTempo</a>
 <a href="#clocks.setMeter">clocks.setMeter</a>
 <a href="#clocks.setKey">clocks.setKey</a>
+<a href="#clocks.setKeyChanges">clocks.setKeyChanges</a>
 <a href="#clocks.setChords">clocks.setChords</a>
 <a href="#clocks.writeChords">clocks.writeChords</a>
 <a href="#clocks.setTempoChanges">clocks.setTempoChanges</a>
@@ -440,6 +441,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-ClipPattern">ClipPattern</a>
 <a href="#type-Readout">Readout</a>
 <a href="#type-RefusedCall">RefusedCall</a>
+<a href="#type-KeyChange">KeyChange</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -1080,6 +1082,53 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;scale&quot;: &quot;minor&quot;,
     &quot;name&quot;: &quot;D Minor&quot;
   }
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.setKeyChanges"><h3>clocks.setKeyChanges</h3><p class="sum">Set the key changes along a clock.</p>
+<p class="desc">The key from `clocks.setKey` holds from the clock's start. Each change here takes over from its place on: Scale MIDI effects whose Key is set to Clock follow the key in force at each note. A change with no scale is a stretch with no key. The list replaces the one before and an empty list clears it; two changes at one place keep the later one, and a change that repeats the key before it is dropped. It is one undo step and is saved with the project.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>changes</code> <span class="req">required</span></td><td><code>KeyChange[]</code></td><td>The key changes, in any order.</td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Go up a tone at bar 9 of clock a</div>
+<pre>await ms.clocks.setKeyChanges({ clock: &quot;a&quot;, changes: [{at: 32, root: 2, scale: &quot;major&quot;}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.setKeyChanges&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;changes&quot;: [
+      {
+        &quot;at&quot;: 32,
+        &quot;root&quot;: 2,
+        &quot;scale&quot;: &quot;major&quot;
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;keyChanges&quot;: [
+    {
+      &quot;at&quot;: 32,
+      &quot;root&quot;: 2,
+      &quot;scale&quot;: &quot;major&quot;,
+      &quot;name&quot;: &quot;D Major&quot;
+    }
+  ]
 }</pre></div></div>
 </section>
 <section class="m" id="clocks.setChords"><h3>clocks.setChords</h3><p class="sum">Set the chords along a clock.</p>
@@ -11980,6 +12029,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   key?: ClockKey;
   /** Present when the clock has chords along it: every chord, in order. */
   chords?: ChordChange[];
+  /** Key changes after the start, in order. Present only when there are any. */
+  keyChanges?: KeyChange[];
 };</pre></section>
 <section class="m" id="type-ClockPosition"><h3>ClockPosition</h3>
 <pre>type ClockPosition = {
@@ -13358,7 +13409,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   name: string;
 };</pre></section>
 <section class="m" id="type-ChordType"><h3>ChordType</h3><p class="desc">A chord by name. `none` is a stretch with no chord.</p>
-<pre>type ChordType = &quot;maj&quot; | &quot;min&quot; | &quot;dim&quot; | &quot;aug&quot; | &quot;sus2&quot; | &quot;sus4&quot; | &quot;6&quot; | &quot;m6&quot; | &quot;7&quot; | &quot;maj7&quot; | &quot;m7&quot; | &quot;m7b5&quot; | &quot;dim7&quot; | &quot;9&quot; | &quot;maj9&quot; | &quot;m9&quot; | &quot;add9&quot; | &quot;7sus4&quot; | &quot;11&quot; | &quot;m11&quot; | &quot;13&quot; | &quot;none&quot;;</pre></section>
+<pre>type ChordType = &quot;maj&quot; | &quot;min&quot; | &quot;dim&quot; | &quot;aug&quot; | &quot;sus2&quot; | &quot;sus4&quot; | &quot;6&quot; | &quot;m6&quot; | &quot;7&quot; | &quot;maj7&quot; | &quot;m7&quot; | &quot;m7b5&quot; | &quot;dim7&quot; | &quot;9&quot; | &quot;maj9&quot; | &quot;m9&quot; | &quot;add9&quot; | &quot;7sus4&quot; | &quot;11&quot; | &quot;m11&quot; | &quot;13&quot; | &quot;69&quot; | &quot;7b9&quot; | &quot;7#9&quot; | &quot;7#11&quot; | &quot;7b13&quot; | &quot;7b5&quot; | &quot;7#5&quot; | &quot;none&quot;;</pre></section>
 <section class="m" id="type-ChordChange"><h3>ChordChange</h3>
 <pre>type ChordChange = {
   /** Where the chord starts, in quarters from the clock's start. It lasts until the next one. */
@@ -13409,6 +13460,16 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   method: string;
   /** How many times. */
   calls: number;
+};</pre></section>
+<section class="m" id="type-KeyChange"><h3>KeyChange</h3><p class="desc">A change of key along a clock: from `at` on, this key holds until the next change.</p>
+<pre>type KeyChange = {
+  /** Where it takes over, in quarters from the clock's start. */
+  at: number;
+  /** The root note: 0 is C up to 11 for B. Left out when there is no key from here. */
+  root?: number;
+  scale?: ScaleId;
+  /** The key as people say it, such as &quot;D Major&quot;. In results only. */
+  name?: string;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

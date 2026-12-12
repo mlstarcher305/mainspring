@@ -1292,6 +1292,99 @@
       "x-permission": "clocks"
     },
     {
+      "name": "clocks.setKeyChanges",
+      "summary": "Set the key changes along a clock.",
+      "description": "The key from `clocks.setKey` holds from the clock's start. Each change here takes over from its place on: Scale MIDI effects whose Key is set to Clock follow the key in force at each note. A change with no scale is a stretch with no key. The list replaces the one before and an empty list clears it; two changes at one place keep the later one, and a change that repeats the key before it is dropped. It is one undo step and is saved with the project.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "changes",
+          "description": "The key changes, in any order.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "maxItems": 1024,
+            "items": {
+              "$ref": "#/components/schemas/KeyChange"
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Go up a tone at bar 9 of clock a",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            },
+            {
+              "name": "changes",
+              "value": [
+                {
+                  "at": 32,
+                  "root": 2,
+                  "scale": "major"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "a",
+              "bpm": 120,
+              "meter": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1,
+              "keyChanges": [
+                {
+                  "at": 32,
+                  "root": 2,
+                  "scale": "major",
+                  "name": "D Major"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
       "name": "clocks.setChords",
       "summary": "Set the chords along a clock.",
       "description": "A clock can carry a chord progression: each chord holds from its quarter until the next one. Scale MIDI effects whose Key is set to Chord move notes onto the tones of the chord playing at that moment, the arrangement shows the chords above the ruler, and programs read them from `state.get` to write parts that fit. The list replaces the one before; an empty list clears it. A chord of type `none` marks a stretch with no chord. It is one undo step and is saved with the project.",
@@ -25436,6 +25529,13 @@
               "$ref": "#/components/schemas/ChordChange"
             },
             "description": "Present when the clock has chords along it: every chord, in order."
+          },
+          "keyChanges": {
+            "type": "array",
+            "description": "Key changes after the start, in order. Present only when there are any.",
+            "items": {
+              "$ref": "#/components/schemas/KeyChange"
+            }
           }
         }
       },
@@ -30126,6 +30226,13 @@
           "11",
           "m11",
           "13",
+          "69",
+          "7b9",
+          "7#9",
+          "7#11",
+          "7b13",
+          "7b5",
+          "7#5",
           "none"
         ],
         "description": "A chord by name. `none` is a stretch with no chord."
@@ -30279,6 +30386,34 @@
             "type": "integer",
             "minimum": 1,
             "description": "How many times."
+          }
+        }
+      },
+      "KeyChange": {
+        "type": "object",
+        "description": "A change of key along a clock: from `at` on, this key holds until the next change.",
+        "required": [
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Where it takes over, in quarters from the clock's start."
+          },
+          "root": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 11,
+            "description": "The root note: 0 is C up to 11 for B. Left out when there is no key from here."
+          },
+          "scale": {
+            "$ref": "#/components/schemas/ScaleId"
+          },
+          "name": {
+            "type": "string",
+            "description": "The key as people say it, such as \"D Major\". In results only."
           }
         }
       }

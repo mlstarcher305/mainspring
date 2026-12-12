@@ -534,6 +534,84 @@ TEST_SUITE("midifx") {
     }
 
 
+    TEST_CASE("the key changes along a clock: followed note by note, saved and undone") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        // E just before quarter 4 and C E G on it.
+        REQUIRE_MESSAGE(s.loadJson(R"({
+          "format": "signalbox-project", "version": 1,
+          "clocks": [{"id": "A", "bpm": 120, "meter": [4, 4]}],
+          "tracks": [
+            {"id": "keys", "name": "Keys", "kind": "midi", "clock": "A",
+             "clips": [{"id": "k1", "type": "midi", "start": 0, "length": 8,
+                        "notes": [{"at": 3.9, "pitch": 64, "length": 0.05, "velocity": 0.8},
+                                  {"at": 4, "pitch": 60, "length": 1, "velocity": 0.8},
+                                  {"at": 4, "pitch": 64, "length": 1, "velocity": 0.8},
+                                  {"at": 4, "pitch": 67, "length": 1, "velocity": 0.8}]}]}
+          ]})", {}, error), error);
+        REQUIRE(s.setMidiOutput("keys", "Synth", 0));
+        REQUIRE_MESSAGE(s.addMidiEffect("keys", -1, builtin("scale"), error), error);
+        REQUIRE_MESSAGE(s.setMidiEffectParameter("keys", 0, "key", 1, error), error);  // Clock
+        auto pitches = [&] {
+            s.play();
+            std::vector<int> p;
+            for (const auto& n : ons(runSession(s, 2.25))) p.push_back(n.pitch);
+            s.stop();
+            s.stop();
+            runSession(s, 0.02);
+            std::sort(p.begin() + 1, p.end());
+            return p;
+        };
+        CHECK(pitches() == std::vector<int>{64, 60, 64, 67});
+
+        // What is not a key change is refused.
+        CHECK_FALSE(s.setKeyChanges("A", {{0.0, 0, "minor"}}, error));  // the start is the clock's own key
+        CHECK_FALSE(s.setKeyChanges("A", {{4.0, 0, "wobbly"}}, error));
+        CHECK_FALSE(s.setKeyChanges("A", {{4.0, 12, "minor"}}, error));
+        CHECK_FALSE(s.setKeyChanges("Z", {{4.0, 0, "minor"}}, error));
+        CHECK(s.state().clocks[0].keyChanges.empty());
+
+        // C minor from quarter 4: the E before it stays, the E on it moves to E flat.
+        REQUIRE_MESSAGE(s.setKeyChanges("A", {{4.0, 0, "minor"}}, error), error);
+        CHECK(pitches() == std::vector<int>{64, 60, 63, 67});
+        CHECK(s.state().clocks[0].keyAt(3.9).second.empty());
+        CHECK(s.state().clocks[0].keyAt(4.0) == std::pair<int, std::string>{0, "minor"});
+
+        // With a key at the start, both stretches are kept in their own key.
+        REQUIRE(s.setClockKey("A", 9, "major", error));  // A major: E stays
+        CHECK(pitches() == std::vector<int>{64, 60, 63, 67});
+        REQUIRE(s.setClockKey("A", 0, "minor", error));  // the change repeats it now, and still reads the same
+        CHECK(pitches() == std::vector<int>{63, 60, 63, 67});
+        REQUIRE(s.undo());
+
+        // Tidied: sorted, the later of two at one place, repeats dropped; "" is a stretch with no key.
+        REQUIRE(s.setKeyChanges("A", {{8.0, 0, ""}, {4.0, 2, "minor"}, {4.0, 0, "minor"}, {6.0, 0, "minor"}}, error));
+        const auto changes = s.state().clocks[0].keyChanges;
+        REQUIRE(changes.size() == 2);
+        CHECK(changes[0] == KeyChange{4.0, 0, "minor"});
+        CHECK(changes[1] == KeyChange{8.0, 0, ""});
+
+        // Saved with the project and there again in a fresh session.
+        const std::string saved = s.toJson();
+        CHECK(nlohmann::json::parse(saved)["clocks"][0]["keyChanges"] ==
+              nlohmann::json::array({{{"at", 4.0}, {"root", 0}, {"scale", "minor"}}, {{"at", 8.0}}}));
+        {
+            Session again;
+            again.prepare(kRate, kBlock, 0, 2);
+            REQUIRE_MESSAGE(again.loadJson(saved, {}, error), error);
+            CHECK(again.state().clocks[0].keyChanges == changes);
+            CHECK(again.toJson() == saved);
+        }
+
+        // Undo and clearing.
+        REQUIRE(s.undo());
+        CHECK(s.state().clocks[0].keyChanges.size() == 1);
+        REQUIRE(s.setKeyChanges("A", {}, error));
+        CHECK(s.state().clocks[0].keyChanges.empty());
+        CHECK(pitches() == std::vector<int>{64, 59, 64, 66});  // A major throughout: C to B, G to F sharp
+    }
+
     TEST_CASE("chords are read by name, one at a time and as a line of bars") {
         int root = -1;
         std::string type;
@@ -709,6 +787,24 @@ TEST_SUITE("midifx") {
         CHECK_FALSE(parseChordName("C/E", root, type));  // the form with no bass refuses it
         for (const char* name : {"Cmaj9", "Cm9", "Cadd9", "C7sus4", "C11", "Cm11", "C13", "C-9", "CM9", "C7sus"})
             CHECK_MESSAGE(parseChordName(name, root, type, bass), name);
+        // Altered chords, and 6/9, whose slash is part of the type.
+        for (const char* name : {"C7b9", "C7#9", "C7#11", "C7b13", "C7b5", "C7#5", "Caug7", "C7-9", "C6/9", "C69"})
+            CHECK_MESSAGE(parseChordName(name, root, type, bass), name);
+        REQUIRE(parseChordName("Bb6/9", root, type, bass));
+        CHECK(root == 10);
+        CHECK(type == "69");
+        CHECK(bass == -1);
+        REQUIRE(parseChordName("C6/9/E", root, type, bass));
+        CHECK(type == "69");
+        CHECK(bass == 4);
+        REQUIRE(parseChordName("F#7b9/A#", root, type, bass));
+        CHECK(root == 6);
+        CHECK(type == "7b9");
+        CHECK(bass == 10);
+        CHECK(chordName(0, "69") == "C6/9");
+        CHECK(chordName(0, "69", 4) == "C6/9/E");
+        CHECK(parseChordName("C6/9", root, type));  // no bass, so the short form takes it
+        CHECK(findChord("7#9")->mask == ((1u << 0) | (1u << 3) | (1u << 4) | (1u << 7) | (1u << 10)));
         CHECK(chordName(0, "maj", 4) == "C/E");
         CHECK(chordName(2, "m7", 7) == "Dm7/G");
         CHECK(chordName(0, "maj", 0) == "C");

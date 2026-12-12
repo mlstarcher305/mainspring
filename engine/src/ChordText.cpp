@@ -48,14 +48,18 @@ bool parseChordName(std::string_view text, int& root, std::string& type, int& ba
     };
     int r = 0;
     if (!note(text, r)) return false;
-    // A slash chord: the bass note after the last "/" ("6/9" is not written here).
+    // "6/9" is a type, not a slash chord: read it as "69" from here on.
+    std::string plain(text);
+    if (const auto sixNine = plain.find("6/9"); sixNine != std::string::npos) plain.erase(sixNine + 1, 1);
+    text = plain;
+    // A slash chord: the bass note after the last "/".
     int under = -1;
     if (const auto slash = text.rfind('/'); slash != std::string_view::npos) {
         std::string_view low = text.substr(slash + 1);
         if (!note(low, under) || !low.empty()) return false;
         text = text.substr(0, slash);
     }
-    static const std::array<std::pair<std::string_view, const char*>, 49> kSpellings = {{
+    static const std::array<std::pair<std::string_view, const char*>, 65> kSpellings = {{
         {"", "maj"},        {"M", "maj"},       {"maj", "maj"},     {"major", "maj"},
         {"m", "min"},       {"min", "min"},     {"minor", "min"},   {"-", "min"},
         {"dim", "dim"},     {"o", "dim"},       {"\xc2\xb0", "dim"},
@@ -75,6 +79,13 @@ bool parseChordName(std::string_view text, int& root, std::string& type, int& ba
         {"11", "11"},
         {"m11", "m11"},     {"min11", "m11"},   {"-11", "m11"},
         {"13", "13"},
+        {"69", "69"},       {"6add9", "69"},
+        {"7b9", "7b9"},     {"7-9", "7b9"},
+        {"7#9", "7#9"},     {"7+9", "7#9"},
+        {"7#11", "7#11"},   {"7+11", "7#11"},
+        {"7b13", "7b13"},   {"7-13", "7b13"},
+        {"7b5", "7b5"},     {"7-5", "7b5"},
+        {"7#5", "7#5"},     {"7+5", "7#5"},     {"aug7", "7#5"},    {"+7", "7#5"},
     }};
     for (const auto& [spelling, id] : kSpellings)
         if (text == spelling) {
