@@ -6,6 +6,7 @@
 // Track::midiEffects() in the engine. Effects load through the same slot
 // loaders as instruments and inserts (built-in, wasm, plugin), so anything
 // that can load a slot can load a MIDI effect once it says it is one.
+#include <functional>
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -171,6 +172,7 @@ bool Session::addMidiEffect(const std::string& trackId, int index, const SlotSpe
     fx.uid = ++midiFxCounter_;
     fx.spec = spec;
     m->midiFx.insert(m->midiFx.begin() + index, fx);
+    midiEffectsMoved(trackId, [index](int i) { return i >= index ? i + 1 : i; });
     engine_->track(ti).midiEffects().insert(index, nullptr);
     markDirty();
     loadMidiFx(*m, static_cast<size_t>(index), error);
@@ -193,12 +195,48 @@ bool Session::setMidiEffect(const std::string& trackId, int index, const SlotSpe
     if (!same) {
         fx.params.clear();
         fx.paramInfos.clear();
+        // Knobs pinned or learned for the effect that was here go with it.
+        midiEffectsMoved(trackId, [index](int i) { return i == index ? -1 : i; });
     }
     markDirty();
     loadMidiFx(*m, static_cast<size_t>(index), error);
     error.clear();
     notify(SessionEvent::Kind::Track, trackId);
     return true;
+}
+
+// Pinned controls and learned MIDI controls name a MIDI effect by its place
+// in the chain ("midifx:INDEX:ID"), so they follow when places change.
+// `newIndexOf` gives the new place, or -1 for an effect that is gone.
+static std::string renumberMidiFx(const std::string& t, const std::function<int(int)>& newIndexOf) {
+    if (t.rfind("midifx:", 0) != 0) return t;
+    const auto colon = t.find(':', 7);
+    if (colon == std::string::npos) return t;
+    const int now = newIndexOf(std::atoi(t.substr(7, colon - 7).c_str()));
+    return now < 0 ? std::string() : "midifx:" + std::to_string(now) + t.substr(colon);
+}
+
+void Session::midiEffectsMoved(const std::string& trackId, const std::function<int(int)>& newIndexOf) {
+    if (auto it = mixer_->pinned.find(trackId); it != mixer_->pinned.end()) {
+        std::vector<ControlSpec> kept;
+        for (auto c : it->second) {
+            const std::string target = renumberMidiFx(c.target, newIndexOf);
+            if (target.empty()) continue;
+            if (c.id == c.target) c.id = target;
+            c.target = target;
+            kept.push_back(std::move(c));
+        }
+        it->second = std::move(kept);
+    }
+    std::vector<SessionMixer::Learned> learned;
+    for (auto l : mixer_->learned) {
+        if (l.strip == trackId) {
+            l.control = renumberMidiFx(l.control, newIndexOf);
+            if (l.control.empty()) continue;
+        }
+        learned.push_back(std::move(l));
+    }
+    mixer_->learned = std::move(learned);
 }
 
 bool Session::removeMidiEffect(const std::string& trackId, int index, std::string& error) {
@@ -209,6 +247,7 @@ bool Session::removeMidiEffect(const std::string& trackId, int index, std::strin
     }
     EditScope editScope(*this, "Remove MIDI effect");
     m->midiFx.erase(m->midiFx.begin() + index);
+    midiEffectsMoved(trackId, [index](int i) { return i == index ? -1 : i > index ? i - 1 : i; });
     const int ti = engineTrack(trackId);
     if (ti >= 0) engine_->track(ti).midiEffects().remove(index);
     markDirty();
@@ -228,6 +267,11 @@ bool Session::moveMidiEffect(const std::string& trackId, int from, int to, std::
     auto fx = std::move(m->midiFx[static_cast<size_t>(from)]);
     m->midiFx.erase(m->midiFx.begin() + from);
     m->midiFx.insert(m->midiFx.begin() + to, std::move(fx));
+    midiEffectsMoved(trackId, [from, to](int i) {
+        if (i == from) return to;
+        if (from < to) return i > from && i <= to ? i - 1 : i;
+        return i >= to && i < from ? i + 1 : i;
+    });
     const int ti = engineTrack(trackId);
     if (ti >= 0) engine_->track(ti).midiEffects().move(from, to);
     markDirty();

@@ -22,6 +22,8 @@ The chord lane appears once a clock has chords; to show it empty, right-click th
 - Double-click an empty stretch to add a chord on that beat (hold Alt for the exact spot).
 - Click a chord for its menu: pick a root and a type, **No chord**, **Delete**, or **New chord here** to start
   another chord at the beat you clicked.
+- Drag a chord to move where it starts. It snaps to beats (hold Alt for the exact spot); a chord it is
+  dropped onto gives way.
 - **Type chords...** in the same menu writes a run of chords by name from that chord's place on: `C Am F G7`
   is four bars, and `C Am | F G7` is two bars of two chords each (see "By name" below).
 - **The piano roll** tints the tones of each chord over the stretch it holds, so you can see which notes of a
@@ -88,6 +90,5 @@ A chord type this version does not know is left out on load.
 
 ## Not yet
 
-- Dragging chords along the lane.
 - Slash chords and extensions past the ninth.
 - Plugins and WebAssembly modules do not receive the chords.

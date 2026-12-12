@@ -21,7 +21,7 @@ struct Fail {
 };
 
 struct Node {
-    enum Kind { Rest, Notes, Seq, Stack, Alt, Fast, Slow, Euclid, Chance, Velocity };
+    enum Kind { Rest, Notes, Seq, Stack, Alt, Pick, Fast, Slow, Euclid, Chance, Velocity };
     Kind kind = Rest;
     std::vector<int> pitches;                    // Notes
     std::vector<std::unique_ptr<Node>> children;
@@ -30,6 +30,7 @@ struct Node {
     int k = 0, rotate = 0;                       // Euclid: hits, rotation
     float chance = 1.0f;                         // Chance
     float velocity = 1.0f;                       // Velocity
+    uint64_t seed = 0;                           // Pick: tells one a|b from another, so they do not move together
 };
 using NodePtr = std::unique_ptr<Node>;
 
@@ -164,6 +165,8 @@ private:
     NodePtr sequence(char close) {
         if (++depth_ > 24) throw Fail{"Brackets are nested too deep", static_cast<int>(pos_)};
         std::vector<NodePtr> layers;
+        std::vector<NodePtr> choices;  // a | b: one of them each cycle, by chance
+        const size_t groupFrom = pos_;
         size_t lastStepFrom = pos_;
         auto seq = std::make_unique<Node>();
         seq->kind = Node::Seq;
@@ -173,6 +176,19 @@ private:
             seq = std::make_unique<Node>();
             seq->kind = Node::Seq;
         };
+        // The layers gathered so far, as one node.
+        auto closeChoice = [&]() -> NodePtr {
+            NodePtr made;
+            if (layers.size() == 1) {
+                made = std::move(layers[0]);
+            } else {
+                made = std::make_unique<Node>();
+                made->kind = Node::Stack;
+                made->children = std::move(layers);
+            }
+            layers.clear();
+            return made;
+        };
         for (;;) {
             space();
             if (pos_ >= s_.size() || (close != '\0' && at(close))) break;
@@ -180,6 +196,13 @@ private:
             if (at(',')) {
                 ++pos_;
                 closeLayer();
+                continue;
+            }
+            if (at('|')) {
+                ++pos_;
+                closeLayer();
+                choices.push_back(closeChoice());
+                if (choices.size() > 64) throw Fail{"Too many choices in one group", static_cast<int>(pos_)};
                 continue;
             }
             if (at('_')) {  // the step before lasts one step longer
@@ -218,11 +241,13 @@ private:
         }
         closeLayer();
         --depth_;
-        if (layers.size() == 1) return std::move(layers[0]);
-        auto stack = std::make_unique<Node>();
-        stack->kind = Node::Stack;
-        stack->children = std::move(layers);
-        return stack;
+        if (choices.empty()) return closeChoice();
+        choices.push_back(closeChoice());
+        auto pick = std::make_unique<Node>();
+        pick->kind = Node::Pick;
+        pick->seed = static_cast<uint64_t>(groupFrom) + 1;
+        pick->children = std::move(choices);
+        return pick;
     }
 
     // One step with what is written after it. `weight` (@) and `copies` (!n) belong to the group it sits in.
@@ -356,6 +381,20 @@ private:
 
 int64_t lcm(int64_t a, int64_t b) { return a / std::gcd(a, b) * b; }
 
+// How many cycles a random choice (a|b) runs before the clip repeats.
+constexpr int64_t kPickCycles = 8;
+
+// Which of `count` choices cycle `cycle` takes: the same every time the text is read.
+size_t pickOf(uint64_t seed, int64_t cycle, size_t count) {
+    uint64_t x = seed * 0x9E3779B97F4A7C15ull + static_cast<uint64_t>(cycle) * 0xBF58476D1CE4E5B9ull;
+    x ^= x >> 30;
+    x *= 0xBF58476D1CE4E5B9ull;
+    x ^= x >> 27;
+    x *= 0x94D049BB133111EBull;
+    x ^= x >> 31;
+    return static_cast<size_t>(x % count);
+}
+
 // Cycles until a node comes round again.
 int64_t period(const Node& n) {
     constexpr int64_t kCap = 1 << 20;
@@ -363,6 +402,7 @@ int64_t period(const Node& n) {
     for (const auto& c : n.children) p = std::min(kCap, lcm(p, period(*c)));
     switch (n.kind) {
         case Node::Alt: return std::min(kCap, p * static_cast<int64_t>(std::max<size_t>(1, n.children.size())));
+        case Node::Pick: return std::min(kCap, p * kPickCycles);  // chance, but the clip is notes: it comes round after this many
         case Node::Fast: return p / std::gcd<int64_t>(p, n.n);
         case Node::Slow: return std::min(kCap, p * n.n);
         default: return p;
@@ -439,6 +479,9 @@ struct Render {
                 run(*n.children[static_cast<size_t>(cycle % count)], cycle / count, t0, t1, w0, w1, chance, velocity);
                 return;
             }
+            case Node::Pick:
+                if (!n.children.empty()) run(*n.children[pickOf(n.seed, cycle, n.children.size())], cycle, t0, t1, w0, w1, chance, velocity);
+                return;
             case Node::Fast:
                 for (int i = 0; i < n.n; ++i)
                     run(*n.children[0], cycle * n.n + i, t0 + d * i / n.n, t0 + d * (i + 1) / n.n, w0, w1, chance, velocity);

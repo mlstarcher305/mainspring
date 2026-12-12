@@ -5,6 +5,7 @@
 // Pattern clips: the mini-notation becomes the notes it describes, and a
 // clip keeps its text only while its notes are the ones the text makes.
 
+#include <set>
 #include <doctest/doctest.h>
 
 #include <cmath>
@@ -105,6 +106,59 @@ TEST_CASE("pattern text: ? gives a note a chance, as drum steps have") {
     CHECK(p.notes[2].chance == doctest::Approx(0.25f));
     CHECK(p.notes[3].chance == doctest::Approx(0.5f));
     CHECK(p.notes[4].chance == doctest::Approx(0.5f));
+}
+
+TEST_CASE("pattern text: a|b takes one of them each cycle, by chance but the same every time") {
+    // One step that is a kick or a snare: eight cycles, one note in each, and both turn up.
+    const auto p = patternNotes("hh [bd|sn]", 4.0);
+    REQUIRE(p.ok);
+    CHECK(p.cycles == 8);
+    REQUIRE(p.notes.size() == 16);
+    int kicks = 0, snares = 0;
+    for (size_t c = 0; c < 8; ++c) {
+        CHECK(p.notes[c * 2].pitch == 42);
+        CHECK(p.notes[c * 2].start == doctest::Approx(4.0 * static_cast<double>(c)));
+        const int hit = p.notes[c * 2 + 1].pitch;
+        CHECK((hit == 36 || hit == 38));
+        (hit == 36 ? kicks : snares) += 1;
+    }
+    CHECK(kicks > 0);
+    CHECK(snares > 0);
+    // The same text gives the same notes.
+    const auto again = patternNotes("hh [bd|sn]", 4.0);
+    REQUIRE(again.notes.size() == p.notes.size());
+    for (size_t i = 0; i < p.notes.size(); ++i) CHECK(again.notes[i].pitch == p.notes[i].pitch);
+
+    // A choice can be a whole run of steps, at the top level too, and can stack layers.
+    const auto runs = patternNotes("bd bd | sn sn sn | hh, cp", 4.0);
+    REQUIRE(runs.ok);
+    CHECK(runs.cycles == 8);
+    for (int c = 0; c < 8; ++c) {
+        std::vector<int> pitches;
+        for (const auto& n : runs.notes)
+            if (n.start >= 4.0 * c - 1e-9 && n.start < 4.0 * (c + 1) - 1e-9) pitches.push_back(n.pitch);
+        const bool kicksOnly = pitches == std::vector<int>{36, 36};
+        const bool snaresOnly = pitches == std::vector<int>{38, 38, 38};
+        const bool both = pitches.size() == 2 && ((pitches[0] == 42 && pitches[1] == 39) || (pitches[0] == 39 && pitches[1] == 42));
+        CHECK((kicksOnly || snaresOnly || both));
+    }
+
+    // Repeated in its step, it chooses again each time; two choices in one text do not move together.
+    const auto fast = patternNotes("[36|38|40|41]*8", 4.0);
+    REQUIRE(fast.ok);
+    std::set<int> heard;
+    for (const auto& n : fast.notes) heard.insert(n.pitch);
+    CHECK(heard.size() >= 3);
+    const auto two = patternNotes("[36|38] [36|38]", 4.0);
+    bool differ = false;
+    for (size_t i = 0; i + 1 < two.notes.size(); i += 2) differ = differ || two.notes[i].pitch != two.notes[i + 1].pitch;
+    CHECK(differ);
+
+    // An empty side is a rest some of the time.
+    const auto gaps = patternNotes("[bd|]", 4.0);
+    REQUIRE(gaps.ok);
+    CHECK(gaps.notes.size() > 0);
+    CHECK(gaps.notes.size() < 8);
 }
 
 TEST_CASE("pattern text: ^ accents a step or sets its velocity") {
