@@ -166,6 +166,7 @@ public:
 
     static constexpr int kRulerHeight = 34;
     static constexpr int kMarkerHeight = 20;
+    static constexpr int kChordHeight = 20;
 
     // Markers (the Transport menu and shortcuts).
     void addMarkerAtPlayhead();
@@ -197,6 +198,8 @@ private:
     class Rows;
     class GroupRow;
     class MarkerLane;
+    class ChordLane;
+    friend class ChordLane;
     class AutoLane;
     friend class AutoLane;
     friend class MarkerLane;
@@ -335,6 +338,9 @@ private:
 
     std::unique_ptr<Ruler> ruler_;
     std::unique_ptr<MarkerLane> markerLane_;
+    std::unique_ptr<ChordLane> chordLane_;
+    bool chordsWanted_ = false, chordsHidden_ = false;
+    void showChordLane();
     std::unique_ptr<Rows> rows_;
     juce::Viewport viewport_;
     juce::ScrollBar hScroll_{false};

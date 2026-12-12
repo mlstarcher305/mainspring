@@ -41,7 +41,57 @@ inline constexpr std::array<ScaleDef, 14> kScales = {{
     {"locrian", "Locrian", scale_detail::bits({0, 1, 3, 5, 6, 8, 10})},
 }};
 
+
 inline constexpr std::array<const char*, 12> kNoteNames = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+
+// Chords by name, for the chords along a clock.
+struct ChordDef {
+    const char* id;      // in files and the API, e.g. "m7"
+    const char* name;    // in menus
+    const char* suffix;  // after the root when written: "Cm7"
+    uint16_t mask;       // bit n: n semitones above the root is a chord tone
+};
+
+inline constexpr std::array<ChordDef, 15> kChords = {{
+    {"maj", "Major", "", scale_detail::bits({0, 4, 7})},
+    {"min", "Minor", "m", scale_detail::bits({0, 3, 7})},
+    {"dim", "Diminished", "dim", scale_detail::bits({0, 3, 6})},
+    {"aug", "Augmented", "aug", scale_detail::bits({0, 4, 8})},
+    {"sus2", "Sus 2", "sus2", scale_detail::bits({0, 2, 7})},
+    {"sus4", "Sus 4", "sus4", scale_detail::bits({0, 5, 7})},
+    {"6", "Sixth", "6", scale_detail::bits({0, 4, 7, 9})},
+    {"m6", "Minor sixth", "m6", scale_detail::bits({0, 3, 7, 9})},
+    {"7", "Seventh", "7", scale_detail::bits({0, 4, 7, 10})},
+    {"maj7", "Major seventh", "maj7", scale_detail::bits({0, 4, 7, 11})},
+    {"m7", "Minor seventh", "m7", scale_detail::bits({0, 3, 7, 10})},
+    {"m7b5", "Half diminished", "m7b5", scale_detail::bits({0, 3, 6, 10})},
+    {"dim7", "Diminished seventh", "dim7", scale_detail::bits({0, 3, 6, 9})},
+    {"9", "Ninth", "9", scale_detail::bits({0, 2, 4, 7, 10})},
+    // No chord from here on, until the next one.
+    {"none", "No chord", "N.C.", 0},
+}};
+
+inline const ChordDef* findChord(std::string_view id) {
+    for (const auto& c : kChords)
+        if (id == c.id) return &c;
+    return nullptr;
+}
+
+// A chord on a clock: from `quarter` until the next one.
+struct ChordPoint {
+    double quarter = 0.0;
+    int root = 0;  // 0-11, C = 0
+    std::string type = "maj";  // a ChordDef id
+    bool operator==(const ChordPoint&) const = default;
+};
+
+// As written on a chart: "F#m7", "N.C.".
+inline std::string chordName(int root, std::string_view type) {
+    const ChordDef* def = findChord(type);
+    if (!def) return {};
+    if (def->mask == 0) return def->suffix;
+    return std::string(kNoteNames[static_cast<size_t>(((root % 12) + 12) % 12)]) + def->suffix;
+}
 
 // nullptr for an id that is not a scale.
 inline const ScaleDef* findScale(std::string_view id) {

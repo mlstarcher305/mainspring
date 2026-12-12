@@ -514,6 +514,40 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "set-chords",
+    "method": "clocks.setChords",
+    "summary": "Set the chords along a clock.",
+    "description": "A clock can carry a chord progression: each chord holds from its quarter until the next one. Scale MIDI effects whose Key is set to Chord move notes onto the tones of the chord playing at that moment, the arrangement shows the chords above the ruler, and programs read them from `state.get` to write parts that fit. The list replaces the one before; an empty list clears it. A chord of type `none` marks a stretch with no chord. It is one undo step and is saved with the project.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "chords",
+        "flag": "chords",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "Every chord along the clock."
+      }
+    ],
+    "example": {
+      "name": "Four bars: C, A minor, F major seventh, G seventh",
+      "argv": [
+        "clocks",
+        "set-chords",
+        "a",
+        "[{\"at\":0,\"root\":0,\"type\":\"maj\"},{\"at\":4,\"root\":9,\"type\":\"min\"},{\"at\":8,\"root\":5,\"type\":\"maj7\"},{\"at\":12,\"root\":7,\"type\":\"7\"}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tempo-changes",
     "method": "clocks.setTempoChanges",
     "summary": "Set every tempo along a clock: speed-ups, slow-downs and ramps.",

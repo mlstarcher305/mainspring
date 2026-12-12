@@ -490,7 +490,10 @@ void Session::ClockModel::rebuildMap() {
     std::vector<MeterPoint> m{{0, meter}};
     for (const auto& p : meterChanges)
         if (p.bar > 0) m.push_back(p);
-    map = std::make_shared<const TimeMap>(std::move(t), std::move(m));
+    std::vector<ChordSpan> spans;
+    for (const auto& c : chords)
+        if (const ChordDef* def = findChord(c.type)) spans.push_back({c.quarter, c.root, def->mask});
+    map = std::make_shared<const TimeMap>(std::move(t), std::move(m), std::move(spans));
 }
 
 void Session::pushMap(ClockModel& c) {
@@ -514,6 +517,53 @@ void Session::clockKeyFromJson(const json& c, ClockModel& cm) {
     if (!findScale(scale)) return;
     cm.keyScale = scale;
     cm.keyRoot = ((c["key"].value("root", 0) % 12) + 12) % 12;
+}
+
+bool Session::setChords(const std::string& clock, std::vector<ChordPoint> chords, std::string& error) {
+    ClockModel* c = findClockModel(clock);
+    if (!c) {
+        error = "no clock '" + clock + "'";
+        return false;
+    }
+    if (static_cast<int>(chords.size()) > kMaxChords) {
+        error = "a clock holds at most " + std::to_string(kMaxChords) + " chords";
+        return false;
+    }
+    for (const auto& p : chords) {
+        if (!std::isfinite(p.quarter) || p.quarter < 0.0) {
+            error = "a chord starts at a quarter of 0 or more";
+            return false;
+        }
+        if (p.root < 0 || p.root > 11) {
+            error = "a chord's root is a note from 0 (C) to 11 (B)";
+            return false;
+        }
+        if (!findChord(p.type)) {
+            error = "'" + p.type + "' is not a chord type";
+            return false;
+        }
+    }
+    std::stable_sort(chords.begin(), chords.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
+    // Two at one place: the later one in the list stays. A chord that repeats the one before it says nothing new.
+    std::vector<ChordPoint> tidy;
+    for (auto& p : chords) {
+        if (findChord(p.type)->mask == 0) p.root = 0;
+        if (!tidy.empty() && p.quarter - tidy.back().quarter < 1e-9) tidy.back() = p;
+        else tidy.push_back(p);
+    }
+    chords.clear();
+    for (const auto& p : tidy) {
+        const bool rest = findChord(p.type)->mask == 0;
+        if (chords.empty() ? rest : (chords.back().root == p.root && chords.back().type == p.type)) continue;
+        chords.push_back(p);
+    }
+    if (chords == c->chords) return true;
+    EditScope editScope(*this, "Chords");
+    c->chords = std::move(chords);
+    pushMap(*c);
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
 }
 
 bool Session::setClockKey(const std::string& clock, int root, const std::string& scale, std::string& error) {
@@ -578,6 +628,15 @@ void Session::clockMapsFromJson(const json& c, ClockModel& cm) {
     cm.tempoChanges.clear();
     cm.meterChanges.clear();
     cm.baseRamp = false;
+    cm.chords.clear();
+    if (c.contains("chords") && c["chords"].is_array())
+        for (const auto& p : c["chords"]) {
+            if (!p.is_object()) continue;
+            ChordPoint cp{p.value("at", 0.0), ((p.value("root", 0) % 12) + 12) % 12, p.value("type", std::string("maj"))};
+            // A chord type this version does not know is left out, so a newer file opens.
+            if (findChord(cp.type) && cp.quarter >= 0.0) cm.chords.push_back(cp);
+        }
+    std::stable_sort(cm.chords.begin(), cm.chords.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
     for (const auto& p : c.value("tempo", json::array())) {
         const TempoPoint tp{p.value("at", 0.0), p.value("bpm", cm.bpm), p.value("ramp", false)};
         if (tp.bpm <= 0) throw std::runtime_error("clock '" + cm.id + "' has a bad tempo change");
@@ -637,6 +696,7 @@ SessionState Session::state() const {
         ci.baseMeter = c.meter;
         ci.keyRoot = c.keyRoot;
         ci.keyScale = c.keyScale;
+        ci.chords = c.chords;
         ci.numerator = v.numerator;
         ci.denominator = v.denominator;
         if (c.map) {
@@ -2209,6 +2269,10 @@ void Session::applyProjectJson(const std::string& text) {
             std::string ignored;
             setClockKey(id, wanted.keyRoot, wanted.keyScale, ignored);
         }
+        if (wanted.chords != cm->chords) {
+            std::string ignored;
+            setChords(id, wanted.chords, ignored);
+        }
         if (wanted.map->meters() != cm->map->meters()) setMeterMap(id, wanted.map->meters());
         if (c.contains("link")) {
             cm->tempoChanges = wanted.tempoChanges;  // kept for when it is unlinked
@@ -2433,6 +2497,11 @@ std::string Session::toJson() const {
         json cj = {{"id", c.id}, {"bpm", c.bpm}, {"meter", {c.meter.numerator, c.meter.denominator}}};
         if (!c.linkedTo.empty()) cj["link"] = {{"to", c.linkedTo}, {"ratio", c.ratio}};
         if (!c.keyScale.empty()) cj["key"] = {{"root", c.keyRoot}, {"scale", c.keyScale}};
+        if (!c.chords.empty()) {
+            json chords = json::array();
+            for (const auto& p : c.chords) chords.push_back({{"at", p.quarter}, {"root", p.root}, {"type", p.type}});
+            cj["chords"] = chords;
+        }
         if (!c.tempoChanges.empty() || c.baseRamp) {
             json t = json::array();
             t.push_back({{"at", 0.0}, {"bpm", c.bpm}, {"ramp", c.baseRamp}});

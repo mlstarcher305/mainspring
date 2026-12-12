@@ -841,6 +841,103 @@ await ms.clocks.setKey({ clock: "a", root: 2, scale: "minor" });
 }
 ```
 
+### clocks.setChords
+
+Set the chords along a clock. A clock can carry a chord progression: each chord holds from its quarter until the next one. Scale MIDI effects whose Key is set to Chord move notes onto the tones of the chord playing at that moment, the arrangement shows the chords above the ruler, and programs read them from `state.get` to write parts that fit. The list replaces the one before; an empty list clears it. A chord of type `none` marks a stretch with no chord. It is one undo step and is saved with the project.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `chords` | `ChordChange[]` | yes | Every chord along the clock. |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Four bars: C, A minor, F major seventh, G seventh:
+
+```ts
+await ms.clocks.setChords({ clock: "a", chords: [{at: 0, root: 0, type: "maj"}, {at: 4, root: 9, type: "min"}, {at: 8, root: 5, type: "maj7"}, {at: 12, root: 7, type: "7"}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.setChords",
+  "params": {
+    "clock": "a",
+    "chords": [
+      {
+        "at": 0,
+        "root": 0,
+        "type": "maj"
+      },
+      {
+        "at": 4,
+        "root": 9,
+        "type": "min"
+      },
+      {
+        "at": 8,
+        "root": 5,
+        "type": "maj7"
+      },
+      {
+        "at": 12,
+        "root": 7,
+        "type": "7"
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 4,
+      "root": 9,
+      "type": "min",
+      "name": "Am"
+    },
+    {
+      "at": 8,
+      "root": 5,
+      "type": "maj7",
+      "name": "Fmaj7"
+    },
+    {
+      "at": 12,
+      "root": 7,
+      "type": "7",
+      "name": "G7"
+    }
+  ]
+}
+```
+
 ### clocks.setTempoChanges
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps. The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.
@@ -15398,6 +15495,8 @@ type ClockState = {
   meters?: MeterChange[];
   /** Present when the clock has a key. */
   key?: ClockKey;
+  /** Present when the clock has chords along it: every chord, in order. */
+  chords?: ChordChange[];
 };
 ```
 
@@ -17296,6 +17395,28 @@ type ClockKey = {
   scale: ScaleId;
   /** The key as people say it, for example "D Minor". */
   name: string;
+};
+```
+
+### ChordType
+
+A chord by name. `none` is a stretch with no chord.
+
+```ts
+type ChordType = "maj" | "min" | "dim" | "aug" | "sus2" | "sus4" | "6" | "m6" | "7" | "maj7" | "m7" | "m7b5" | "dim7" | "9" | "none";
+```
+
+### ChordChange
+
+```ts
+type ChordChange = {
+  /** Where the chord starts, in quarters from the clock's start. It lasts until the next one. */
+  at: number;
+  /** The root note: 0 is C, 11 is B. */
+  root: number;
+  type: ChordType;
+  /** The chord as written on a chart, for example "F#m7". Given in results; ignored in requests. */
+  name?: string;
 };
 ```
 

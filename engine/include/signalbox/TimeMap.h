@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 namespace signalbox {
@@ -43,13 +44,23 @@ struct MeterPoint {
 //
 // Immutable once built, so the audio thread can read it without locks; a
 // change builds a new map. Every method is const and never allocates.
+// A chord in force from a quarter on: its root and its tones as bits above
+// the root (0 = no chord).
+struct ChordSpan {
+    double quarter = 0.0;
+    int root = 0;
+    uint16_t mask = 0;
+};
+
 class TimeMap {
 public:
     TimeMap() : TimeMap(120.0, Meter{}) {}
     TimeMap(double bpm, Meter meter) : TimeMap(std::vector<TempoPoint>{{0.0, bpm, false}}, {{0, meter}}) {}
 
-    TimeMap(std::vector<TempoPoint> tempos, std::vector<MeterPoint> meters)
-        : tempos_(std::move(tempos)), meters_(std::move(meters)) {
+    TimeMap(std::vector<TempoPoint> tempos, std::vector<MeterPoint> meters, std::vector<ChordSpan> chords = {})
+        : tempos_(std::move(tempos)), meters_(std::move(meters)), chords_(std::move(chords)) {
+        std::stable_sort(chords_.begin(), chords_.end(),
+                         [](const ChordSpan& a, const ChordSpan& b) { return a.quarter < b.quarter; });
         // Tempo: sorted, the first at 0, sane values, no two at one quarter.
         if (tempos_.empty()) tempos_.push_back({});
         for (auto& t : tempos_) t.bpm = std::clamp(t.bpm, kMinBpm, kMaxBpm);
@@ -99,6 +110,16 @@ public:
     double baseBpm() const { return tempos_.front().bpm; }
     Meter baseMeter() const { return meters_.front().meter; }
     bool constantTempo() const { return tempos_.size() == 1; }
+
+    // ---- chords
+
+    // The chord in force at a quarter; nullptr before the first one.
+    const ChordSpan* chordAt(double quarter) const {
+        const auto it = std::upper_bound(chords_.begin(), chords_.end(), quarter + 1e-9,
+                                         [](double q, const ChordSpan& c) { return q < c.quarter; });
+        return it == chords_.begin() ? nullptr : &*(it - 1);
+    }
+    const std::vector<ChordSpan>& chords() const { return chords_; }
 
     // ---- tempo
 
@@ -204,6 +225,7 @@ private:
     std::vector<TempoPoint> tempos_;
     std::vector<double> seconds_;  // at each tempo point
     std::vector<MeterPoint> meters_;
+    std::vector<ChordSpan> chords_;
     std::vector<double> meterQuarters_;  // where each meter point's bar starts
 };
 

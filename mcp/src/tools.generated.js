@@ -451,6 +451,84 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_setChords",
+    "method": "clocks.setChords",
+    "description": "Set the chords along a clock.\n\nA clock can carry a chord progression: each chord holds from its quarter until the next one. Scale MIDI effects whose Key is set to Chord move notes onto the tones of the chord playing at that moment, the arrangement shows the chords above the ruler, and programs read them from `state.get` to write parts that fit. The list replaces the one before; an empty list clears it. A chord of type `none` marks a stretch with no chord. It is one undo step and is saved with the project.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Four bars: C, A minor, F major seventh, G seventh): {\"clock\":\"a\",\"chords\":[{\"at\":0,\"root\":0,\"type\":\"maj\"},{\"at\":4,\"root\":9,\"type\":\"min\"},{\"at\":8,\"root\":5,\"type\":\"maj7\"},{\"at\":12,\"root\":7,\"type\":\"7\"}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "chords": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "at",
+              "root",
+              "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Where the chord starts, in quarters from the clock's start. It lasts until the next one."
+              },
+              "root": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 11,
+                "description": "The root note: 0 is C, 11 is B."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "maj",
+                  "min",
+                  "dim",
+                  "aug",
+                  "sus2",
+                  "sus4",
+                  "6",
+                  "m6",
+                  "7",
+                  "maj7",
+                  "m7",
+                  "m7b5",
+                  "dim7",
+                  "9",
+                  "none"
+                ],
+                "description": "A chord by name. `none` is a stretch with no chord."
+              },
+              "name": {
+                "type": "string",
+                "description": "The chord as written on a chart, for example \"F#m7\". Given in results; ignored in requests."
+              }
+            }
+          },
+          "maxItems": 4096,
+          "description": "Every chord along the clock."
+        }
+      },
+      "required": [
+        "clock",
+        "chords"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_setTempoChanges",
     "method": "clocks.setTempoChanges",
     "description": "Set every tempo along a clock: speed-ups, slow-downs and ramps.\n\nThe list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Ramp clock a from 120 to 140 over eight bars): {\"clock\":\"a\",\"tempos\":[{\"at\":0,\"bpm\":120,\"ramp\":true},{\"at\":32,\"bpm\":140}]}",

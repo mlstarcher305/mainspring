@@ -1,0 +1,67 @@
+# Chords along a clock
+
+A clock can carry a chord progression next to its tempo, meter and [key](KEYS.md): a list of chords, each
+holding from its quarter until the next one. Like the key, the chords change no notes by themselves. They are
+a fact about the music that other things read:
+
+- **Scale MIDI effects** set to Key: `Chord` move each note to the nearest tone of the chord playing at that
+  moment (looked up at the note's own time, not once per block). Where there is no chord they fall back to the
+  clock's key, then to their own root and scale. Put one before an arpeggiator and held notes follow the
+  progression.
+- **The arrangement** shows the chords in a lane under the markers.
+- **Programs and agents** read `clocks[].chords` from `state.get` to write bass lines, voicings and parts that
+  fit, and can write the progression with one call.
+- **Processors in the engine** get the chord at the start of each block in `TimeInfo` (`chordRoot`,
+  `chordMask`) and can ask for the chord at any sample of the block with `TimeInfo::chordAtOffset`.
+
+## In the app
+
+The chord lane appears once a clock has chords; to show it empty, right-click the markers lane and tick
+**Chord lane**. It shows the chords of the selected track's clock (the first clock when nothing is selected).
+
+- Double-click an empty stretch to add a chord on that beat (hold Alt for the exact spot).
+- Click a chord for its menu: pick a root and a type, **No chord**, **Delete**, or **New chord here** to start
+  another chord at the beat you clicked.
+
+Every change is one undo step.
+
+## From the API
+
+```js
+await sb.clocks.setChords({
+  clock: 'A',
+  chords: [
+    { at: 0, root: 0, type: 'maj' },   // C
+    { at: 4, root: 9, type: 'min' },   // Am
+    { at: 8, root: 5, type: 'maj7' },  // Fmaj7
+    { at: 12, root: 7, type: '7' },    // G7
+  ],
+});
+```
+
+```sh
+signalbox clocks set-chords A '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,"type":"min"}]'
+```
+
+- `at` is in quarters from the clock's start. `root` is 0 for C up to 11 for B.
+- Types: `maj`, `min`, `dim`, `aug`, `sus2`, `sus4`, `6`, `m6`, `7`, `maj7`, `m7`, `m7b5`, `dim7`, `9`, and
+  `none` for a stretch with no chord. The list lives in `engine/include/signalbox/Scales.h`.
+- The list replaces the one before; an empty list clears it. Two chords at one place keep the later one, and a
+  chord that repeats the one before it is dropped.
+- Results and `state.get` add each chord's `name` as written on a chart ("F#m7").
+
+## In the project file
+
+```json
+"clocks": [{ "id": "A", "bpm": 120, "meter": [4, 4],
+             "chords": [{ "at": 0, "root": 0, "type": "maj" }, { "at": 4, "root": 9, "type": "min" }] }]
+```
+
+A chord type this version does not know is left out on load.
+
+## Not yet
+
+- Dragging chords along the lane, and typing a chord by name.
+- Chord tones shaded in the piano roll.
+- Slash chords and extensions past the ninth.
+- Plugins and WebAssembly modules do not receive the chords.

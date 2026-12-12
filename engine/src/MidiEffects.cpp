@@ -486,13 +486,13 @@ std::vector<ParameterInfo> ScaleEffect::parameters() const {
     for (const auto& s : kScales) names.emplace_back(s.name);
     return {choiceParam("root", "Root", {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}, 0),
             choiceParam("scale", "Scale", std::move(names), 0),
-            choiceParam("key", "Key", {"Own", "Clock"}, 0)};
+            choiceParam("key", "Key", {"Own", "Clock", "Chord"}, 0)};
 }
 
 void ScaleEffect::setParameter(int index, float value) {
     if (index == 0) root_ = toChoice(value, 12);
     if (index == 1) scale_ = toChoice(value, kNumScales);
-    if (index == 2) followClock_ = toChoice(value, 2) == 1;
+    if (index == 2) follow_ = toChoice(value, 3);
 }
 
 void ScaleEffect::reset() {
@@ -505,13 +505,20 @@ int ScaleEffect::quantize(int pitch) const {
 }
 
 void ScaleEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int, const TimeInfo& time) {
-    // Following the clock: its key when it has one, this effect's own otherwise.
-    const bool clockKey = followClock_ && time.keyMask != 0;
-    const int root = clockKey ? time.keyRoot : root_;
-    const uint16_t mask = clockKey ? time.keyMask : kScales[static_cast<size_t>(scale_)].mask;
+    // Following the clock: the chord playing at the note (Chord), else the
+    // clock's key, else this effect's own root and scale.
+    int baseRoot = root_;
+    uint16_t baseMask = kScales[static_cast<size_t>(scale_)].mask;
+    if (follow_ >= 1 && time.keyMask != 0) {
+        baseRoot = time.keyRoot;
+        baseMask = time.keyMask;
+    }
     for (const auto& e : in) {
         const uint8_t type = e.status & 0xF0;
         if (e.isNoteOn()) {
+            int root = baseRoot;
+            uint16_t mask = baseMask;
+            if (follow_ == 2) time.chordAtOffset(e.offset, root, mask);
             const int q = toScale(e.data1, root, mask);
             mapped_[key(e.status, e.data1)] = static_cast<uint8_t>(q + 1);
             uint8_t& count = sounding_[key(e.status, static_cast<uint8_t>(q))];

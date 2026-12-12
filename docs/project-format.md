@@ -73,7 +73,7 @@ next entry's tempo, otherwise it holds until then. A meter entry starts at the b
 counted from 1 as people count bars. A linked clock takes its tempo from the other clock, so its own `tempo`
 list only matters once it is unlinked; its `meters` always apply.
 
-A clock with a key also has `"key": {"root": 2, "scale": "minor"}` (root 0 is C): see [KEYS.md](KEYS.md).
+A clock with a key also has `"key": {"root": 2, "scale": "minor"}` (root 0 is C): see [KEYS.md](KEYS.md). A clock with a chord progression has `"chords": [{"at": 0, "root": 0, "type": "maj"}]`: see [CHORDS.md](CHORDS.md).
 
 MIDI clips that share their notes carry the same `"link"` id: see [LINKED-CLIPS.md](LINKED-CLIPS.md).
 

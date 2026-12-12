@@ -54,6 +54,29 @@ struct TimeInfo {
     // the root. A mask of 0 means the clock has no key.
     int keyRoot = 0;
     uint16_t keyMask = 0;
+    // The chord at the start of the block, from the chords along the clock:
+    // root and chord tones as bits above it. A mask of 0 means no chord.
+    int chordRoot = 0;
+    uint16_t chordMask = 0;
+    // The clock's map for this block (tempo, meter and chord changes), for a
+    // processor that needs the chord at an event inside the block: see
+    // chordAtOffset(). May be null.
+    const TimeMap* map = nullptr;
+
+    // The chord at a sample offset into the block; false when there is none.
+    bool chordAtOffset(int offset, int& root, uint16_t& mask) const {
+        if (map) {
+            const ChordSpan* c = map->chordAt(quarterPosition + offset * bpm / (60.0 * sampleRate));
+            if (!c || c->mask == 0) return false;
+            root = c->root;
+            mask = c->mask;
+            return true;
+        }
+        if (chordMask == 0) return false;
+        root = chordRoot;
+        mask = chordMask;
+        return true;
+    }
 
     static TimeInfo fromClock(const Clock& clock, int64_t sample, bool playing) {
         TimeInfo t;
@@ -67,6 +90,12 @@ struct TimeInfo {
         t.offline = offlineRenderThread;
         t.keyRoot = clock.keyRoot();
         t.keyMask = clock.keyMask();
+        t.map = clock.map();
+        if (t.map)
+            if (const ChordSpan* chord = t.map->chordAt(t.quarterPosition)) {
+                t.chordRoot = chord->root;
+                t.chordMask = chord->mask;
+            }
         if (clock.loopQuarters() > 0) t.loopEndQuarter = clock.loopQuarters();
         return t;
     }

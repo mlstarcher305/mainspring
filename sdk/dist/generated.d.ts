@@ -87,6 +87,8 @@ export interface ClockState {
     meters?: MeterChange[];
     /** Present when the clock has a key. */
     key?: ClockKey;
+    /** Present when the clock has chords along it: every chord, in order. */
+    chords?: ChordChange[];
 }
 export interface ClockPosition {
     id: ClockId;
@@ -1385,6 +1387,17 @@ export interface ClockKey {
     /** The key as people say it, for example "D Minor". */
     name: string;
 }
+/** A chord by name. `none` is a stretch with no chord. */
+export type ChordType = "maj" | "min" | "dim" | "aug" | "sus2" | "sus4" | "6" | "m6" | "7" | "maj7" | "m7" | "m7b5" | "dim7" | "9" | "none";
+export interface ChordChange {
+    /** Where the chord starts, in quarters from the clock's start. It lasts until the next one. */
+    at: number;
+    /** The root note: 0 is C, 11 is B. */
+    root: number;
+    type: ChordType;
+    /** The chord as written on a chart, for example "F#m7". Given in results; ignored in requests. */
+    name?: string;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -1503,6 +1516,15 @@ export interface ClocksSetKeyParams {
 }
 /** Result of clocks.setKey. */
 export type ClocksSetKeyResult = ClockState;
+/** Parameters of clocks.setChords. */
+export interface ClocksSetChordsParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** Every chord along the clock. */
+    chords: ChordChange[];
+}
+/** Result of clocks.setChords. */
+export type ClocksSetChordsResult = ClockState;
 /** Parameters of clocks.setTempoChanges. */
 export interface ClocksSetTempoChangesParams {
     /** The clock's id. */
@@ -3644,6 +3666,10 @@ export interface Methods {
         params: ClocksSetKeyParams;
         result: ClocksSetKeyResult;
     };
+    "clocks.setChords": {
+        params: ClocksSetChordsParams;
+        result: ClocksSetChordsResult;
+    };
     "clocks.setTempoChanges": {
         params: ClocksSetTempoChangesParams;
         result: ClocksSetTempoChangesResult;
@@ -4625,6 +4651,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setKey: (params: ClocksSetKeyParams) => Promise<ClocksSetKeyResult>;
+        /**
+         * Set the chords along a clock.
+         * A clock can carry a chord progression: each chord holds from its quarter until the next one. Scale MIDI effects whose Key is set to Chord move notes onto the tones of the chord playing at that moment, the arrangement shows the chords above the ruler, and programs read them from `state.get` to write parts that fit. The list replaces the one before; an empty list clears it. A chord of type `none` marks a stretch with no chord. It is one undo step and is saved with the project.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setChords: (params: ClocksSetChordsParams) => Promise<ClocksSetChordsResult>;
         /**
          * Set every tempo along a clock: speed-ups, slow-downs and ramps.
          * The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.

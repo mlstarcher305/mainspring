@@ -50,6 +50,6 @@ block boundary.
 
 ## Not yet
 
-- Key changes along the timeline (the key is one value for the whole clock).
+- Key changes along the timeline (the key is one value for the whole clock). Chords do change along it: see [CHORDS.md](CHORDS.md).
 - Tunings other than twelve-tone equal temperament.
 - Plugins and WebAssembly modules do not receive the key.
