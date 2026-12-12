@@ -2295,7 +2295,7 @@ TEST_SUITE("modules") {
             for (size_t i = static_cast<size_t>(from * kRate); i < static_cast<size_t>(to * kRate); ++i) {
                 sum += ch[i] - (i >= span ? ch[i - span] : 0.0f);
                 low += (sum / span) * (sum / span);
-                all += ch[i] * ch[i];
+                all += static_cast<double>(ch[i]) * ch[i];
             }
             return low / std::max(all, 1e-18);
         };
