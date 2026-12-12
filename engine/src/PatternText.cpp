@@ -223,7 +223,27 @@ private:
         size_t lastStepFrom = pos_;
         auto seq = std::make_unique<Node>();
         seq->kind = Node::Seq;
+        // "a b . c d e": a dot on its own splits a layer into feet, each a group of its own.
+        std::vector<NodePtr> feet;
+        auto closeFoot = [&](size_t where) {
+            if (seq->children.empty()) throw Fail{"A '.' needs steps on both sides of it", static_cast<int>(where)};
+            if (seq->children.size() == 1 && seq->weights[0] == 1.0) {
+                feet.push_back(std::move(seq->children[0]));
+            } else {
+                seq->bracketed = true;
+                feet.push_back(std::move(seq));
+            }
+            if (feet.size() > 512) throw Fail{"Too many steps in one group", static_cast<int>(where)};
+            seq = std::make_unique<Node>();
+            seq->kind = Node::Seq;
+        };
         auto closeLayer = [&] {
+            if (!feet.empty()) {
+                closeFoot(pos_ > 0 ? pos_ - 1 : 0);
+                seq->children = std::move(feet);
+                seq->weights.assign(seq->children.size(), 1.0);
+                feet.clear();
+            }
             if (seq->children.size() == 1 && seq->weights[0] == 1.0) layers.push_back(std::move(seq->children[0]));
             else layers.push_back(std::move(seq));
             seq = std::make_unique<Node>();
@@ -256,6 +276,12 @@ private:
                 closeLayer();
                 choices.push_back(closeChoice());
                 if (choices.size() > 64) throw Fail{"Too many choices in one group", static_cast<int>(pos_)};
+                continue;
+            }
+            if (at('.') && (pos_ + 1 >= s_.size() || std::isspace(static_cast<unsigned char>(s_[pos_ + 1])) != 0 ||
+                            (close != '\0' && s_[pos_ + 1] == close) || s_[pos_ + 1] == ',' || s_[pos_ + 1] == '|')) {
+                closeFoot(pos_);
+                ++pos_;
                 continue;
             }
             if (at('_')) {  // the step before lasts one step longer

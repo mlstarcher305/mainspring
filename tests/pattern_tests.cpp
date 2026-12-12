@@ -98,6 +98,24 @@ TEST_CASE("pattern text: faster, slower, turns, holds, repeats and Euclidean rhy
     CHECK(slow.notes[0].length == doctest::Approx(1.5));
 }
 
+TEST_CASE("pattern text: a dot on its own splits the steps into groups") {
+    // "bd sn . hh hh hh hh" is "[bd sn] [hh hh hh hh]": two halves of the cycle.
+    CHECK(shape("bd sn . hh hh hh hh") == shape("[bd sn] [hh hh hh hh]"));
+    CHECK(shape("bd sn . hh hh hh hh") == "0:36 4:38 8:42 10:42 12:42 14:42");
+    // A foot of one step is that step; three feet share the cycle; layers and choices each have their own.
+    CHECK(shape("bd . sn sn", 3.0) == shape("bd [sn sn]", 3.0));
+    CHECK(shape("bd . sn . hh hh", 3.0) == shape("bd sn [hh hh]", 3.0));
+    CHECK(shape("bd bd . sn, hh hh hh") == shape("[bd bd] sn, hh hh hh"));
+    CHECK(shape("[bd . sn sn] hh") == shape("[bd [sn sn]] hh"));
+    // Weights inside a foot stay inside it, and numbers with a point are still numbers.
+    CHECK(shape("bd@3 sn . hh") == shape("[bd@3 sn] hh"));
+    CHECK(shape("bd?0.5 . sn") == shape("bd?0.5 sn"));
+    // A dot with nothing on one side says so.
+    CHECK(shape(". bd").rfind("error at 0", 0) == 0);
+    CHECK(shape("bd . . sn").rfind("error at 5", 0) == 0);
+    CHECK(shape("bd .").rfind("error", 0) == 0);
+}
+
 TEST_CASE("pattern text: {a b c}%4 is a polymeter, steps that go round at their own length") {
     // Four steps a cycle from three: each cycle starts one step further on, round again after three.
     const auto poly = patternNotes("{bd sn hh}%4", 4.0);
