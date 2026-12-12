@@ -313,6 +313,36 @@ public:
     // recording while playback continues.
     void record(bool on);
 
+    // ---- punch, count-in and metronome (message thread, any time)
+    // Punch: with it on, Record only records between `in` and `out` on the
+    // timeline. Pressing Record before `in` plays up to it and drops into
+    // record there, on the exact sample; at `out` recording ends and playback
+    // carries on. Pressing Record past `out` records as if punch were off.
+    void setPunch(bool on, int64_t inSample, int64_t outSample) {
+        punchIn_.store(inSample);
+        punchOut_.store(outSample);
+        punchOn_.store(on && outSample > inSample);
+    }
+    bool punchEnabled() const { return punchOn_.load(); }
+    int64_t punchIn() const { return punchIn_.load(); }
+    int64_t punchOut() const { return punchOut_.load(); }
+    // Count-in: pressing Record while stopped first clicks this many bars of
+    // the first clock (at the playhead's tempo and meter) with the playhead
+    // standing still, then starts on the sample the last bar ends. 0 is off.
+    void setCountInBars(int bars) { countInBars_.store(std::clamp(bars, 0, 8)); }
+    int countInBars() const { return countInBars_.load(); }
+    // Metronome: a click on every beat of the first clock while playing,
+    // the bar line higher. It goes to outputs 1-2 and is never part of an
+    // export or a freeze. The count-in clicks whether or not it is on.
+    void setMetronome(bool on) { metronome_.store(on); }
+    bool metronome() const { return metronome_.load(); }
+    // Record was pressed and has not started yet: counting in, or playing up
+    // to the punch-in point.
+    bool recordWaiting() const { return recordWaiting_.load(); }
+    // Samples of count-in left (0 when not counting in), and its length.
+    int64_t countInLeft() const { return countInLeftOut_.load(); }
+    int64_t countInLength() const { return countInTotalOut_.load(); }
+
     // ---- launch quantize. While playing, a locate (a click in the ruler),
     // Stop and a cue jump "now" wait for the next boundary of the first
     // clock: 1 = a quarter note, 2 = a half note, 3..6 = 1, 2, 4, 8 bars,
@@ -476,6 +506,11 @@ private:
     int64_t snapToQuantum(int64_t sample) const;
     void doStop();
     void requantize();
+    // Record, punch and count-in (audio thread).
+    void beginRecording(int64_t at);
+    void endRecording(int64_t at);
+    void cancelRecordWait();
+    void renderClicks(float* const* out, int numChannels, int numFrames, int64_t start, bool playing);
 
     std::array<Clock, kMaxClocks> clocks_;
     std::vector<std::string> clockIds_;
@@ -518,6 +553,23 @@ private:
     std::atomic<int64_t> loopStart_{0};
     std::atomic<int64_t> loopEnd_{0};
     bool stopNotes_ = false;
+
+    // Punch, count-in and metronome.
+    std::atomic<bool> punchOn_{false};
+    std::atomic<int64_t> punchIn_{0};
+    std::atomic<int64_t> punchOut_{0};
+    std::atomic<int> countInBars_{0};
+    std::atomic<bool> metronome_{false};
+    std::atomic<bool> recordWaiting_{false};
+    std::atomic<int64_t> countInLeftOut_{0}, countInTotalOut_{0};
+    // Audio thread only.
+    bool punchActive_ = false;      // the recording running now ends at punch-out
+    int64_t countInLeft_ = 0;       // device samples of count-in still to click
+    int64_t countInTotal_ = 0;
+    double countInBeat_ = 0.0;      // samples per count-in beat
+    int countInBeatsPerBar_ = 4;
+    double clickPhase_ = 0.0, clickStep_ = 0.0;
+    float clickEnv_ = 0.0f, clickGain_ = 0.0f;
 
     std::unique_ptr<Processor> tone_;
     std::vector<std::vector<float>> toneBuf_;

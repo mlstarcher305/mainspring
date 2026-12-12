@@ -445,6 +445,248 @@
       "x-permission": "transport"
     },
     {
+      "name": "transport.setPunch",
+      "summary": "Turn punch in/out on or off and set its range.",
+      "description": "With punch on, transport.record only records between inSeconds and outSeconds. Pressed before the punch-in point, Record plays and drops into record there on the exact sample (TransportState.recordWaiting is true until then); at the punch-out point recording ends and playback carries on. Pressed past the punch-out point, Record records as if punch were off. Saved with the project. Undoable.",
+      "params": [
+        {
+          "name": "enabled",
+          "description": "True to punch.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "inSeconds",
+          "description": "Where recording starts, in seconds. Defaults to the current punch-in point.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "outSeconds",
+          "description": "Where recording ends, in seconds; must be after inSeconds. Defaults to the current punch-out point.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "enabled",
+          "inSeconds",
+          "outSeconds"
+        ]
+      },
+      "x-emits": [
+        "transport.changed"
+      ],
+      "examples": [
+        {
+          "name": "Record only bars 3 and 4 (at 120 BPM)",
+          "params": [
+            {
+              "name": "enabled",
+              "value": true
+            },
+            {
+              "name": "inSeconds",
+              "value": 4
+            },
+            {
+              "name": "outSeconds",
+              "value": 8
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "recording": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              },
+              "punch": {
+                "enabled": true,
+                "inSeconds": 4,
+                "outSeconds": 8
+              }
+            }
+          },
+          "x-check": [
+            "/punch"
+          ]
+        },
+        {
+          "name": "Punch out must come after punch in",
+          "params": [
+            {
+              "name": "enabled",
+              "value": true
+            },
+            {
+              "name": "inSeconds",
+              "value": 8
+            },
+            {
+              "name": "outSeconds",
+              "value": 4
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "transport"
+    },
+    {
+      "name": "transport.setCountIn",
+      "summary": "Set how many bars are counted in before recording.",
+      "description": "When Record is pressed while stopped, the engine first clicks this many bars of the first clock, at the tempo and meter under the playhead, while the playhead stands still; recording then starts on the sample the last bar ends. TransportState.recordWaiting is true and countInLeftSeconds counts down meanwhile. Play, Stop or record off during the count cancels it. No count-in happens when Record is pressed while already playing. Saved with the project.",
+      "params": [
+        {
+          "name": "bars",
+          "description": "Bars to count, 0 to 8; 0 turns the count-in off.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "bars"
+        ]
+      },
+      "x-emits": [
+        "transport.changed"
+      ],
+      "examples": [
+        {
+          "name": "Count one bar in",
+          "params": [
+            {
+              "name": "bars",
+              "value": 1
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "recording": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              },
+              "countInBars": 1
+            }
+          },
+          "x-check": [
+            "/countInBars"
+          ]
+        }
+      ],
+      "x-permission": "transport"
+    },
+    {
+      "name": "transport.setMetronome",
+      "summary": "Turn the metronome on or off.",
+      "description": "A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.",
+      "params": [
+        {
+          "name": "on",
+          "description": "True to click.",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/TransportState"
+        }
+      },
+      "x-osc": {
+        "args": [
+          "on"
+        ]
+      },
+      "x-emits": [
+        "transport.changed"
+      ],
+      "examples": [
+        {
+          "name": "Metronome on",
+          "params": [
+            {
+              "name": "on",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "recording": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              },
+              "metronome": true
+            }
+          },
+          "x-check": [
+            "/metronome"
+          ]
+        }
+      ],
+      "x-permission": "transport"
+    },
+    {
       "name": "clocks.list",
       "summary": "List every clock with its tempo, meter, link and position.",
       "params": [],
@@ -21245,6 +21487,48 @@
                 "description": "Where a locate goes."
               }
             }
+          },
+          "punch": {
+            "type": "object",
+            "required": [
+              "enabled",
+              "inSeconds",
+              "outSeconds"
+            ],
+            "additionalProperties": false,
+            "description": "Punch in and out: with it on, Record only records between the two points.",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "inSeconds": {
+                "type": "number",
+                "minimum": 0
+              },
+              "outSeconds": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "countInBars": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8,
+            "description": "Bars clicked before a recording that starts from stopped; 0 for none."
+          },
+          "metronome": {
+            "type": "boolean",
+            "description": "A click on every beat of the first clock while playing (outputs 1-2, never exported)."
+          },
+          "recordWaiting": {
+            "type": "boolean",
+            "description": "Record was pressed and has not started yet: it is counting in, or playing up to the punch-in point."
+          },
+          "countInLeftSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds of count-in left; 0 when not counting in."
           }
         }
       },

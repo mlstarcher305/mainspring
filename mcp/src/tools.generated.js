@@ -155,6 +155,87 @@ export const tools = [
     }
   },
   {
+    "name": "transport_setPunch",
+    "method": "transport.setPunch",
+    "description": "Turn punch in/out on or off and set its range.\n\nWith punch on, transport.record only records between inSeconds and outSeconds. Pressed before the punch-in point, Record plays and drops into record there on the exact sample (TransportState.recordWaiting is true until then); at the punch-out point recording ends and playback carries on. Pressed past the punch-out point, Record records as if punch were off. Saved with the project. Undoable.\n\nCan fail with: 1004 Invalid value.\n\nExample (Record only bars 3 and 4 (at 120 BPM)): {\"enabled\":true,\"inSeconds\":4,\"outSeconds\":8}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "True to punch."
+        },
+        "inSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where recording starts, in seconds. Defaults to the current punch-in point."
+        },
+        "outSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where recording ends, in seconds; must be after inSeconds. Defaults to the current punch-out point."
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "transport_setCountIn",
+    "method": "transport.setCountIn",
+    "description": "Set how many bars are counted in before recording.\n\nWhen Record is pressed while stopped, the engine first clicks this many bars of the first clock, at the tempo and meter under the playhead, while the playhead stands still; recording then starts on the sample the last bar ends. TransportState.recordWaiting is true and countInLeftSeconds counts down meanwhile. Play, Stop or record off during the count cancels it. No count-in happens when Record is pressed while already playing. Saved with the project.\n\nCan fail with: 1004 Invalid value.\n\nExample (Count one bar in): {\"bars\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "bars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Bars to count, 0 to 8; 0 turns the count-in off."
+        }
+      },
+      "required": [
+        "bars"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "transport_setMetronome",
+    "method": "transport.setMetronome",
+    "description": "Turn the metronome on or off.\n\nA click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.\n\nExample (Metronome on): {\"on\":true}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean",
+          "description": "True to click."
+        }
+      },
+      "required": [
+        "on"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_list",
     "method": "clocks.list",
     "description": "List every clock with its tempo, meter, link and position.",

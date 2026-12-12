@@ -198,6 +198,16 @@ struct TransportInfo {
     bool loopEnabled = false;
     double loopStartSeconds = 0.0;
     double loopEndSeconds = 0.0;
+    // Punch: Record only records inside this range (see Engine::setPunch).
+    bool punchEnabled = false;
+    double punchInSeconds = 0.0;
+    double punchOutSeconds = 0.0;
+    int countInBars = 0;     // bars clicked before a recording starts from stopped
+    bool metronome = false;  // a click on each beat of the first clock while playing
+    // Record was pressed and has not started: counting in, or playing up to
+    // the punch-in point. `countInLeftSeconds` is above 0 while counting in.
+    bool recordWaiting = false;
+    double countInLeftSeconds = 0.0;
 };
 
 struct SessionState {
@@ -340,6 +350,14 @@ public:
     void play();
     void stop();
     void record(bool on);
+    // Punch in and out: with it on, Record only records between the two
+    // points; before the first it plays and waits, after the second it plays
+    // on. Saved with the project and undoable, like the loop.
+    bool setPunch(bool enabled, double inSeconds, double outSeconds);
+    // Bars counted in before a recording that starts from stopped (0 to 8,
+    // 0 for none), and the metronome. Both are saved with the project.
+    bool setCountIn(int bars);
+    void setMetronome(bool on);
     // The takes being recorded right now (empty when not recording).
     std::vector<LiveTake> liveTakes() const;
     void locateSeconds(double seconds);

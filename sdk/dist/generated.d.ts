@@ -45,6 +45,20 @@ export interface TransportState {
         /** Where a locate goes. */
         targetSeconds: number | null;
     } | null;
+    /** Punch in and out: with it on, Record only records between the two points. */
+    punch?: {
+        enabled: boolean;
+        inSeconds: number;
+        outSeconds: number;
+    };
+    /** Bars clicked before a recording that starts from stopped; 0 for none. */
+    countInBars?: number;
+    /** A click on every beat of the first clock while playing (outputs 1-2, never exported). */
+    metronome?: boolean;
+    /** Record was pressed and has not started yet: it is counting in, or playing up to the punch-in point. */
+    recordWaiting?: boolean;
+    /** Seconds of count-in left; 0 when not counting in. */
+    countInLeftSeconds?: number;
 }
 export interface Meter {
     numerator: number;
@@ -1322,6 +1336,31 @@ export interface TransportSetLoopParams {
 }
 /** Result of transport.setLoop. */
 export type TransportSetLoopResult = TransportState;
+/** Parameters of transport.setPunch. */
+export interface TransportSetPunchParams {
+    /** True to punch. */
+    enabled: boolean;
+    /** Where recording starts, in seconds. Defaults to the current punch-in point. */
+    inSeconds?: number;
+    /** Where recording ends, in seconds; must be after inSeconds. Defaults to the current punch-out point. */
+    outSeconds?: number;
+}
+/** Result of transport.setPunch. */
+export type TransportSetPunchResult = TransportState;
+/** Parameters of transport.setCountIn. */
+export interface TransportSetCountInParams {
+    /** Bars to count, 0 to 8; 0 turns the count-in off. */
+    bars: number;
+}
+/** Result of transport.setCountIn. */
+export type TransportSetCountInResult = TransportState;
+/** Parameters of transport.setMetronome. */
+export interface TransportSetMetronomeParams {
+    /** True to click. */
+    on: boolean;
+}
+/** Result of transport.setMetronome. */
+export type TransportSetMetronomeResult = TransportState;
 /** Result of clocks.list. */
 export type ClocksListResult = {
     clocks: ClockState[];
@@ -3259,6 +3298,18 @@ export interface Methods {
         params: TransportSetLoopParams;
         result: TransportSetLoopResult;
     };
+    "transport.setPunch": {
+        params: TransportSetPunchParams;
+        result: TransportSetPunchResult;
+    };
+    "transport.setCountIn": {
+        params: TransportSetCountInParams;
+        result: TransportSetCountInResult;
+    };
+    "transport.setMetronome": {
+        params: TransportSetMetronomeParams;
+        result: TransportSetMetronomeResult;
+    };
     "clocks.list": {
         params: Record<string, never>;
         result: ClocksListResult;
@@ -4131,6 +4182,23 @@ export declare class GeneratedApi {
          * Errors: InvalidValue.
          */
         setLoop: (params: TransportSetLoopParams) => Promise<TransportSetLoopResult>;
+        /**
+         * Turn punch in/out on or off and set its range.
+         * With punch on, transport.record only records between inSeconds and outSeconds. Pressed before the punch-in point, Record plays and drops into record there on the exact sample (TransportState.recordWaiting is true until then); at the punch-out point recording ends and playback carries on. Pressed past the punch-out point, Record records as if punch were off. Saved with the project. Undoable.
+         * Errors: InvalidValue.
+         */
+        setPunch: (params: TransportSetPunchParams) => Promise<TransportSetPunchResult>;
+        /**
+         * Set how many bars are counted in before recording.
+         * When Record is pressed while stopped, the engine first clicks this many bars of the first clock, at the tempo and meter under the playhead, while the playhead stands still; recording then starts on the sample the last bar ends. TransportState.recordWaiting is true and countInLeftSeconds counts down meanwhile. Play, Stop or record off during the count cancels it. No count-in happens when Record is pressed while already playing. Saved with the project.
+         * Errors: InvalidValue.
+         */
+        setCountIn: (params: TransportSetCountInParams) => Promise<TransportSetCountInResult>;
+        /**
+         * Turn the metronome on or off.
+         * A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.
+         */
+        setMetronome: (params: TransportSetMetronomeParams) => Promise<TransportSetMetronomeResult>;
         /**
          * Set launch quantize: when locates, Stop and cue jumps happen while playing.
          * Saved with the project. See LaunchQuantize.

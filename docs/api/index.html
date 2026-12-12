@@ -47,6 +47,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#transport.record">transport.record</a>
 <a href="#transport.locate">transport.locate</a>
 <a href="#transport.setLoop">transport.setLoop</a>
+<a href="#transport.setPunch">transport.setPunch</a>
+<a href="#transport.setCountIn">transport.setCountIn</a>
+<a href="#transport.setMetronome">transport.setMetronome</a>
 <a href="#transport.setQuantize">transport.setQuantize</a>
 <h2>clocks</h2>
 <a href="#clocks.list">clocks.list</a>
@@ -614,6 +617,126 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/transport/setLoop true 0 4</pre>
+</section>
+<section class="m" id="transport.setPunch"><h3>transport.setPunch</h3><p class="sum">Turn punch in/out on or off and set its range.</p>
+<p class="desc">With punch on, transport.record only records between inSeconds and outSeconds. Pressed before the punch-in point, Record plays and drops into record there on the exact sample (TransportState.recordWaiting is true until then); at the punch-out point recording ends and playback carries on. Pressed past the punch-out point, Record records as if punch were off. Saved with the project. Undoable.</p>
+<div class="tags"><span class="tag">OSC /signalbox/transport/setPunch enabled inSeconds outSeconds</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>enabled</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to punch.</td></tr>
+<tr><td><code>inSeconds</code></td><td><code>number</code></td><td>Where recording starts, in seconds. Defaults to the current punch-in point. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>outSeconds</code></td><td><code>number</code></td><td>Where recording ends, in seconds; must be after inSeconds. Defaults to the current punch-out point. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Record only bars 3 and 4 (at 120 BPM)</div>
+<pre>await ms.transport.setPunch({ enabled: true, inSeconds: 4, outSeconds: 8 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setPunch&quot;,
+  &quot;params&quot;: {
+    &quot;enabled&quot;: true,
+    &quot;inSeconds&quot;: 4,
+    &quot;outSeconds&quot;: 8
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  },
+  &quot;punch&quot;: {
+    &quot;enabled&quot;: true,
+    &quot;inSeconds&quot;: 4,
+    &quot;outSeconds&quot;: 8
+  }
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setPunch true 4 8</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Punch out must come after punch in</div>
+<pre>await ms.transport.setPunch({ enabled: true, inSeconds: 8, outSeconds: 4 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setPunch&quot;,
+  &quot;params&quot;: {
+    &quot;enabled&quot;: true,
+    &quot;inSeconds&quot;: 8,
+    &quot;outSeconds&quot;: 4
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setPunch true 8 4</pre>
+</section>
+<section class="m" id="transport.setCountIn"><h3>transport.setCountIn</h3><p class="sum">Set how many bars are counted in before recording.</p>
+<p class="desc">When Record is pressed while stopped, the engine first clicks this many bars of the first clock, at the tempo and meter under the playhead, while the playhead stands still; recording then starts on the sample the last bar ends. TransportState.recordWaiting is true and countInLeftSeconds counts down meanwhile. Play, Stop or record off during the count cancels it. No count-in happens when Record is pressed while already playing. Saved with the project.</p>
+<div class="tags"><span class="tag">OSC /signalbox/transport/setCountIn bars</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>bars</code> <span class="req">required</span></td><td><code>number</code></td><td>Bars to count, 0 to 8; 0 turns the count-in off. <span style="color:var(--muted)">(≥ 0, ≤ 8)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Count one bar in</div>
+<pre>await ms.transport.setCountIn({ bars: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setCountIn&quot;,
+  &quot;params&quot;: {
+    &quot;bars&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  },
+  &quot;countInBars&quot;: 1
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setCountIn 1</pre>
+</section>
+<section class="m" id="transport.setMetronome"><h3>transport.setMetronome</h3><p class="sum">Turn the metronome on or off.</p>
+<p class="desc">A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.</p>
+<div class="tags"><span class="tag">OSC /signalbox/transport/setMetronome on</span><span class="tag">sends transport.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>on</code> <span class="req">required</span></td><td><code>boolean</code></td><td>True to click.</td></tr>
+</table>
+<div>Result: <code><a href="#type-TransportState">TransportState</a></code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Metronome on</div>
+<pre>await ms.transport.setMetronome({ on: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;transport.setMetronome&quot;,
+  &quot;params&quot;: {
+    &quot;on&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;playing&quot;: false,
+  &quot;recording&quot;: false,
+  &quot;sampleRate&quot;: 48000,
+  &quot;positionSamples&quot;: 0,
+  &quot;positionSeconds&quot;: 0,
+  &quot;loop&quot;: {
+    &quot;enabled&quot;: false,
+    &quot;startSeconds&quot;: 0,
+    &quot;endSeconds&quot;: 0
+  },
+  &quot;metronome&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/transport/setMetronome true</pre>
 </section>
 <section class="m" id="transport.setQuantize"><h3>transport.setQuantize</h3><p class="sum">Set launch quantize: when locates, Stop and cue jumps happen while playing.</p>
 <p class="desc">Saved with the project. See LaunchQuantize.</p>
@@ -10190,6 +10313,20 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     /** Where a locate goes. */
     targetSeconds: number | null;
   } | null;
+  /** Punch in and out: with it on, Record only records between the two points. */
+  punch?: {
+    enabled: boolean;
+    inSeconds: number;
+    outSeconds: number;
+  };
+  /** Bars clicked before a recording that starts from stopped; 0 for none. */
+  countInBars?: number;
+  /** A click on every beat of the first clock while playing (outputs 1-2, never exported). */
+  metronome?: boolean;
+  /** Record was pressed and has not started yet: it is counting in, or playing up to the punch-in point. */
+  recordWaiting?: boolean;
+  /** Seconds of count-in left; 0 when not counting in. */
+  countInLeftSeconds?: number;
 };</pre></section>
 <section class="m" id="type-Meter"><h3>Meter</h3>
 <pre>type Meter = {

@@ -57,6 +57,20 @@ export interface TransportState {
     /** Where a locate goes. */
     targetSeconds: number | null;
   } | null;
+  /** Punch in and out: with it on, Record only records between the two points. */
+  punch?: {
+    enabled: boolean;
+    inSeconds: number;
+    outSeconds: number;
+  };
+  /** Bars clicked before a recording that starts from stopped; 0 for none. */
+  countInBars?: number;
+  /** A click on every beat of the first clock while playing (outputs 1-2, never exported). */
+  metronome?: boolean;
+  /** Record was pressed and has not started yet: it is counting in, or playing up to the punch-in point. */
+  recordWaiting?: boolean;
+  /** Seconds of count-in left; 0 when not counting in. */
+  countInLeftSeconds?: number;
 }
 
 export interface Meter {
@@ -1449,6 +1463,37 @@ export interface TransportSetLoopParams {
 
 /** Result of transport.setLoop. */
 export type TransportSetLoopResult = TransportState;
+
+/** Parameters of transport.setPunch. */
+export interface TransportSetPunchParams {
+  /** True to punch. */
+  enabled: boolean;
+  /** Where recording starts, in seconds. Defaults to the current punch-in point. */
+  inSeconds?: number;
+  /** Where recording ends, in seconds; must be after inSeconds. Defaults to the current punch-out point. */
+  outSeconds?: number;
+}
+
+/** Result of transport.setPunch. */
+export type TransportSetPunchResult = TransportState;
+
+/** Parameters of transport.setCountIn. */
+export interface TransportSetCountInParams {
+  /** Bars to count, 0 to 8; 0 turns the count-in off. */
+  bars: number;
+}
+
+/** Result of transport.setCountIn. */
+export type TransportSetCountInResult = TransportState;
+
+/** Parameters of transport.setMetronome. */
+export interface TransportSetMetronomeParams {
+  /** True to click. */
+  on: boolean;
+}
+
+/** Result of transport.setMetronome. */
+export type TransportSetMetronomeResult = TransportState;
 
 /** Result of clocks.list. */
 export type ClocksListResult = {
@@ -3704,6 +3749,9 @@ export interface Methods {
   "transport.record": { params: TransportRecordParams; result: TransportRecordResult };
   "transport.locate": { params: TransportLocateParams; result: TransportLocateResult };
   "transport.setLoop": { params: TransportSetLoopParams; result: TransportSetLoopResult };
+  "transport.setPunch": { params: TransportSetPunchParams; result: TransportSetPunchResult };
+  "transport.setCountIn": { params: TransportSetCountInParams; result: TransportSetCountInResult };
+  "transport.setMetronome": { params: TransportSetMetronomeParams; result: TransportSetMetronomeResult };
   "clocks.list": { params: Record<string, never>; result: ClocksListResult };
   "clocks.get": { params: ClocksGetParams; result: ClocksGetResult };
   "clocks.add": { params: ClocksAddParams; result: ClocksAddResult };
@@ -3979,7 +4027,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.join","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.join","clips.duplicate","clips.setLoop","clips.setFades","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
@@ -4023,6 +4071,23 @@ export class GeneratedApi {
      * Errors: InvalidValue.
      */
     setLoop: (params: TransportSetLoopParams): Promise<TransportSetLoopResult> => this.caller.call("transport.setLoop", params ?? {}),
+    /**
+     * Turn punch in/out on or off and set its range.
+     * With punch on, transport.record only records between inSeconds and outSeconds. Pressed before the punch-in point, Record plays and drops into record there on the exact sample (TransportState.recordWaiting is true until then); at the punch-out point recording ends and playback carries on. Pressed past the punch-out point, Record records as if punch were off. Saved with the project. Undoable.
+     * Errors: InvalidValue.
+     */
+    setPunch: (params: TransportSetPunchParams): Promise<TransportSetPunchResult> => this.caller.call("transport.setPunch", params ?? {}),
+    /**
+     * Set how many bars are counted in before recording.
+     * When Record is pressed while stopped, the engine first clicks this many bars of the first clock, at the tempo and meter under the playhead, while the playhead stands still; recording then starts on the sample the last bar ends. TransportState.recordWaiting is true and countInLeftSeconds counts down meanwhile. Play, Stop or record off during the count cancels it. No count-in happens when Record is pressed while already playing. Saved with the project.
+     * Errors: InvalidValue.
+     */
+    setCountIn: (params: TransportSetCountInParams): Promise<TransportSetCountInResult> => this.caller.call("transport.setCountIn", params ?? {}),
+    /**
+     * Turn the metronome on or off.
+     * A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.
+     */
+    setMetronome: (params: TransportSetMetronomeParams): Promise<TransportSetMetronomeResult> => this.caller.call("transport.setMetronome", params ?? {}),
     /**
      * Set launch quantize: when locates, Stop and cue jumps happen while playing.
      * Saved with the project. See LaunchQuantize.

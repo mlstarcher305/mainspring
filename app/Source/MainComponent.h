@@ -122,7 +122,7 @@ public:
         cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
         cmdCueGo, cmdViewCues, cmdViewStage, cmdViewLoudness,
         cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
-        cmdFindMissing,
+        cmdFindMissing, cmdMetronome, cmdPunch,
         cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
@@ -178,6 +178,9 @@ private:
     void showAddMenu();
     void openDemo();
     void toggleLoop();
+    // Punch on or off; switching it on takes the range dragged across the
+    // lanes (or the selected clip), else the loop, else keeps its own.
+    void togglePunch();
     void layoutToolbar(juce::Rectangle<int> bar);
     juce::PopupMenu menuNamed(const juce::String& name);
     juce::String commandStatus() const;  // changes whenever a menu tick or enable changes
@@ -253,6 +256,7 @@ private:
     IconButton recordButton_{"record", "Record armed tracks (R)"};
     IconButton loopButton_{"loop", "Loop on or off (Cmd-L). Drag in the top of the ruler to set the loop; drag across "
                                    "the lanes and press Cmd-L to loop that range."};
+    IconButton metronomeButton_{"metronome", "Metronome (Shift-K). Count-in and punch are in the Transport menu."};
     IconButton syncButton_{"sync", "Ableton Link, MIDI clock in and MIDI clock out"};
     IconButton quantizeButton_{"quantize", "Launch quantize: while playing, clicks in the ruler, Stop and cue jumps wait for the "
                                        "next beat or bar of the first clock, so playback stays in time"};

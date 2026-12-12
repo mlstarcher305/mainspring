@@ -116,6 +116,56 @@ Example, loop the first 4 seconds:
 signalbox transport set-loop true --start-seconds 0 --end-seconds 4
 ```
 
+### signalbox transport set-punch
+
+Turn punch in/out on or off and set its range.
+
+```
+signalbox transport set-punch <enabled> [--in-seconds <number>] [--out-seconds <number>]
+```
+
+- `<enabled>` (boolean): True to punch.
+- `--in-seconds` (number): Where recording starts, in seconds. Defaults to the current punch-in point.
+- `--out-seconds` (number): Where recording ends, in seconds; must be after inSeconds. Defaults to the current punch-out point.
+
+Example, record only bars 3 and 4 (at 120 BPM):
+
+```sh
+signalbox transport set-punch true --in-seconds 4 --out-seconds 8
+```
+
+### signalbox transport set-count-in
+
+Set how many bars are counted in before recording.
+
+```
+signalbox transport set-count-in <bars>
+```
+
+- `<bars>` (integer): Bars to count, 0 to 8; 0 turns the count-in off.
+
+Example, count one bar in:
+
+```sh
+signalbox transport set-count-in 1
+```
+
+### signalbox transport set-metronome
+
+Turn the metronome on or off.
+
+```
+signalbox transport set-metronome <on>
+```
+
+- `<on>` (boolean): True to click.
+
+Example, metronome on:
+
+```sh
+signalbox transport set-metronome true
+```
+
 ## clocks
 
 ### signalbox clocks list

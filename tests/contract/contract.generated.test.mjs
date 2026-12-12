@@ -52,6 +52,31 @@ describe("transport.setLoop", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setLoop", { notAParam: 1 }, -32602)));
 });
 
+describe("transport.setPunch", () => {
+  test("example: Record only bars 3 and 4 (at 120 BPM)", () => withServer([], (s) => expectResult(s, "transport.setPunch", {"enabled":true,"inSeconds":4,"outSeconds":8}, {"playing":false,"recording":false,"sampleRate":48000,"positionSamples":0,"positionSeconds":0,"loop":{"enabled":false,"startSeconds":0,"endSeconds":0},"punch":{"enabled":true,"inSeconds":4,"outSeconds":8}}, ["/punch"])));
+  test("emits transport.changed", () => withServer([], (s) => expectEvent(s, "transport.setPunch", {"enabled":true,"inSeconds":4,"outSeconds":8}, "transport.changed")));
+  test("over OSC: Record only bars 3 and 4 (at 120 BPM)", () => withServer([], (s) => expectOscAccepted(s, "transport.setPunch", [true,4,8])));
+  test("example: Punch out must come after punch in", () => withServer([], (s) => expectError(s, "transport.setPunch", {"enabled":true,"inSeconds":8,"outSeconds":4}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "transport.setPunch", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setPunch", { notAParam: 1 }, -32602)));
+});
+
+describe("transport.setCountIn", () => {
+  test("example: Count one bar in", () => withServer([], (s) => expectResult(s, "transport.setCountIn", {"bars":1}, {"playing":false,"recording":false,"sampleRate":48000,"positionSamples":0,"positionSeconds":0,"loop":{"enabled":false,"startSeconds":0,"endSeconds":0},"countInBars":1}, ["/countInBars"])));
+  test("emits transport.changed", () => withServer([], (s) => expectEvent(s, "transport.setCountIn", {"bars":1}, "transport.changed")));
+  test("over OSC: Count one bar in", () => withServer([], (s) => expectOscAccepted(s, "transport.setCountIn", [1])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "transport.setCountIn", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setCountIn", { notAParam: 1 }, -32602)));
+});
+
+describe("transport.setMetronome", () => {
+  test("example: Metronome on", () => withServer([], (s) => expectResult(s, "transport.setMetronome", {"on":true}, {"playing":false,"recording":false,"sampleRate":48000,"positionSamples":0,"positionSeconds":0,"loop":{"enabled":false,"startSeconds":0,"endSeconds":0},"metronome":true}, ["/metronome"])));
+  test("emits transport.changed", () => withServer([], (s) => expectEvent(s, "transport.setMetronome", {"on":true}, "transport.changed")));
+  test("over OSC: Metronome on", () => withServer([], (s) => expectOscAccepted(s, "transport.setMetronome", [true])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "transport.setMetronome", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "transport.setMetronome", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.list", () => {
   test("example: List clocks", () => withServer([], (s) => expectResult(s, "clocks.list", {}, {"clocks":[{"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1},{"id":"b","bpm":90,"meter":{"numerator":7,"denominator":8},"link":null,"quarter":0,"bar":1,"beat":1}]}, [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.list", { notAParam: 1 }, -32602)));

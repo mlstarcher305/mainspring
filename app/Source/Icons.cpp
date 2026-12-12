@@ -288,6 +288,19 @@ std::vector<Path> parts(const juce::String& name) {
         Path hub;
         hub.addEllipse(10.2f, 13.2f, 3.6f, 3.6f);
         add(hub);
+    } else if (name == "metronome") {
+        // A metronome: a tapered body with its arm swung to one side.
+        Path body;
+        body.startNewSubPath(9.0f, 4.0f);
+        body.lineTo(15.0f, 4.0f);
+        body.lineTo(18.5f, 20.0f);
+        body.lineTo(5.5f, 20.0f);
+        body.closeSubPath();
+        add(stroked(body, 1.8f));
+        Path arm;
+        arm.startNewSubPath(12.0f, 17.0f);
+        arm.lineTo(18.5f, 5.5f);
+        add(stroked(arm, 2.0f));
     } else if (name == "sidechain") {
         // An arrow coming into a box from the side: the key input.
         Path box;

@@ -111,6 +111,22 @@ public:
             g.fillRect(brace.withLeft(brace.getRight() - 3.0f));
         }
 
+        // Punch in and out: two flags on the time scale, joined when punch is on.
+        if (st.transport.punchOutSeconds > st.transport.punchInSeconds) {
+            const float a = owner_.secondsToX(st.transport.punchInSeconds);
+            const float b = owner_.secondsToX(st.transport.punchOutSeconds);
+            const bool on = st.transport.punchEnabled;
+            g.setColour(on ? T().record : T().record.withAlpha(0.35f));
+            if (on) g.fillRect(juce::Rectangle<float>(a, h - 3.0f, b - a, 3.0f));
+            g.fillRect(juce::Rectangle<float>(a, lane, 2.0f, h - lane));
+            g.fillRect(juce::Rectangle<float>(b - 2.0f, lane, 2.0f, h - lane));
+            juce::Path in, out;
+            in.addTriangle(a, lane, a + 7.0f, lane + 4.5f, a, lane + 9.0f);
+            out.addTriangle(b, lane, b - 7.0f, lane + 4.5f, b, lane + 9.0f);
+            g.fillPath(in);
+            g.fillPath(out);
+        }
+
         // Seconds along the bottom.
         g.setFont(T().font(T().smallFontSize));
         const double step = owner_.pixelsPerSecond_ >= 40 ? 1.0 : owner_.pixelsPerSecond_ >= 8 ? 5.0 : 30.0;

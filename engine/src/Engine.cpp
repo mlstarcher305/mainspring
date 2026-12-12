@@ -875,13 +875,93 @@ void Engine::cueArrive(int64_t at, int frameOffset) {
     }
 }
 
+// Record was pressed with the playhead at `at` (playing): record from here,
+// or wait for the punch-in point when it is still ahead.
+void Engine::beginRecording(int64_t at) {
+    const bool punch = punchOn_.load(std::memory_order_relaxed);
+    if (punch && at < punchIn_.load(std::memory_order_relaxed)) {
+        recordWaiting_.store(true, std::memory_order_release);
+        return;
+    }
+    recordWaiting_.store(false, std::memory_order_release);
+    punchActive_ = punch && at < punchOut_.load(std::memory_order_relaxed);
+    recordStart_.store(at);
+    recordWraps_.store(0, std::memory_order_relaxed);
+    recording_.store(true, std::memory_order_release);
+}
+
+void Engine::endRecording(int64_t at) {
+    recordEnd_.store(at);
+    recording_.store(false, std::memory_order_release);
+    recordPasses_.fetch_add(1);
+    punchActive_ = false;
+}
+
+void Engine::cancelRecordWait() {
+    recordWaiting_.store(false, std::memory_order_release);
+    countInLeft_ = 0;
+    countInLeftOut_.store(0, std::memory_order_relaxed);
+}
+
+// The count-in and the metronome: short sine clicks added to outputs 1-2.
+void Engine::renderClicks(float* const* out, int numChannels, int numFrames, int64_t start, bool playing) {
+    // Where in this span a click starts (-1: none), and whether it is a bar line.
+    int hits[8];
+    bool accents[8];
+    int numHits = 0;
+    auto hit = [&](int64_t offset, bool accent) {
+        if (offset >= 0 && offset < numFrames && numHits < 8) {
+            hits[numHits] = static_cast<int>(offset);
+            accents[numHits++] = accent;
+        }
+    };
+    if (!playing && countInLeft_ > 0 && countInBeat_ > 0) {
+        const int64_t done = countInTotal_ - countInLeft_;
+        auto beat = static_cast<int64_t>(std::ceil(static_cast<double>(done) / countInBeat_ - 1e-9));
+        for (;; ++beat) {
+            const auto at = static_cast<int64_t>(std::llround(static_cast<double>(beat) * countInBeat_));
+            if (at >= countInTotal_ || at - done >= numFrames) break;
+            hit(at - done, beat % countInBeatsPerBar_ == 0);
+        }
+    } else if (playing && metronome_.load(std::memory_order_relaxed) && !offlineRenderThread &&
+               activeClocks_.load(std::memory_order_relaxed) > 0) {
+        const Clock& clk = clocks_[0];
+        // Every beat of the first clock that starts in this span (meter changes included).
+        // A beat belongs to the span its sample falls in, so none is lost or
+        // played twice where a beat sits on a span boundary.
+        double q = clk.quarterAt(start) - 1e-6;
+        for (int guard = 0; guard < 8; ++guard) {
+            bool barLine = false;
+            const double beat = clk.nextBeat(q, barLine);
+            const int64_t at = clk.sampleAt(beat) - start;
+            if (at >= numFrames) break;
+            hit(at, barLine);
+            q = beat + 1e-6;
+        }
+    }
+    if (numHits == 0 && clickEnv_ < 1e-4f) return;
+    const float decay = std::exp(-1.0f / static_cast<float>(0.012 * sampleRate_));
+    int next = 0;
+    for (int i = 0; i < numFrames; ++i) {
+        if (next < numHits && hits[next] == i) {
+            clickStep_ = 2.0 * 3.14159265358979323846 * (accents[next] ? 1760.0 : 1175.0) / sampleRate_;
+            clickGain_ = accents[next] ? 0.5f : 0.35f;
+            clickPhase_ = 0.0;
+            clickEnv_ = 1.0f;
+            ++next;
+        }
+        if (clickEnv_ < 1e-4f) continue;
+        const float v = static_cast<float>(std::cos(clickPhase_)) * clickEnv_ * clickGain_;
+        clickPhase_ += clickStep_;
+        clickEnv_ *= decay;
+        for (int c = 0; c < std::min(numChannels, 2); ++c) out[c][i] += v;
+    }
+}
+
 void Engine::doStop() {
     pendStopAt_ = -1;
-    if (recording_.load()) {
-        recordEnd_.store(position_.load(std::memory_order_relaxed));
-        recording_.store(false, std::memory_order_release);
-        recordPasses_.fetch_add(1);
-    }
+    cancelRecordWait();
+    if (recording_.load()) endRecording(position_.load(std::memory_order_relaxed));
     if (playing_.load()) {
         playing_.store(false);
         relocate(playStart_);
@@ -1062,6 +1142,7 @@ void Engine::applyCommand(const Command& c, int64_t at) {
     const bool validClock = c.clock >= 0 && c.clock < activeClocks_.load(std::memory_order_relaxed);
     switch (c.type) {
         case CommandType::Play:
+            if (countInLeft_ > 0) cancelRecordWait();  // Play during a count-in: just play
             if (!playing_.load()) {
                 playStart_ = position_.load(std::memory_order_relaxed);
                 playing_.store(true);
@@ -1140,18 +1221,31 @@ void Engine::applyCommand(const Command& c, int64_t at) {
             loopOn_.store(c.a != 0 && c.s1 > c.s0);
             break;
         case CommandType::Record:
-            if (c.a && !recording_.load()) {
-                if (!playing_.load()) {
-                    playStart_ = position_.load(std::memory_order_relaxed);
-                    playing_.store(true);
+            if (c.a && !recording_.load() && !recordWaiting_.load(std::memory_order_relaxed)) {
+                const int bars = countInBars_.load(std::memory_order_relaxed);
+                if (!playing_.load() && bars > 0 && activeClocks_.load(std::memory_order_relaxed) > 0) {
+                    // Count in first: the playhead waits while the bars click by.
+                    const Clock& clk = clocks_[0];
+                    const int64_t pos = position_.load(std::memory_order_relaxed);
+                    const Meter meter = clk.meterAt(clk.quarterAt(pos));
+                    const double beatQuarters = 4.0 / std::max(1, meter.denominator);
+                    countInBeat_ = sampleRate_ * 60.0 / std::max(1.0, clk.bpmAt(pos)) * beatQuarters;
+                    countInBeatsPerBar_ = std::max(1, meter.numerator);
+                    countInTotal_ = static_cast<int64_t>(std::llround(countInBeat_ * countInBeatsPerBar_ * bars));
+                    countInLeft_ = countInTotal_;
+                    countInTotalOut_.store(countInTotal_, std::memory_order_relaxed);
+                    countInLeftOut_.store(countInLeft_, std::memory_order_relaxed);
+                    recordWaiting_.store(true, std::memory_order_release);
+                } else {
+                    if (!playing_.load()) {
+                        playStart_ = position_.load(std::memory_order_relaxed);
+                        playing_.store(true);
+                    }
+                    beginRecording(position_.load(std::memory_order_relaxed));
                 }
-                recordStart_.store(position_.load(std::memory_order_relaxed));
-                recordWraps_.store(0, std::memory_order_relaxed);
-                recording_.store(true, std::memory_order_release);
-            } else if (!c.a && recording_.load()) {
-                recordEnd_.store(at);
-                recording_.store(false, std::memory_order_release);
-                recordPasses_.fetch_add(1);
+            } else if (!c.a) {
+                cancelRecordWait();
+                if (recording_.load()) endRecording(at);
             }
             break;
         case CommandType::ActivateClock:
@@ -1260,6 +1354,7 @@ void Engine::renderSpan(const TrackList& list, float* const* out, int numChannel
     const int nOut = std::min(numChannels, 32);
     for (int c = 0; c < nOut; ++c) outAt[c] = out[c] + offset;
     mixer_.mix(list.tracks, clocks_.data(), activeClocks, outAt, nOut, numFrames, start, playing);
+    renderClicks(outAt, nOut, numFrames, start, playing);
     if (testTone.load(std::memory_order_relaxed)) {
         for (auto& b : toneBuf_) std::fill_n(b.data(), numFrames, 0.0f);
         tone_->process(tonePtrs_.data(), static_cast<int>(tonePtrs_.size()), numFrames, {}, TimeInfo{});
@@ -1401,6 +1496,30 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
                     loopHit = false;
                 }
             }
+            // Punch: drop into record at the punch-in point, out of it at punch-out.
+            bool punchInHit = false, punchOutHit = false;
+            if (playing && punchOn_.load(std::memory_order_relaxed)) {
+                int64_t pb = -1;
+                if (recordWaiting_.load(std::memory_order_relaxed)) {
+                    pb = punchIn_.load(std::memory_order_relaxed);
+                    punchInHit = pb >= t && pb <= nextAt;
+                } else if (punchActive_ && recording_.load(std::memory_order_relaxed)) {
+                    pb = punchOut_.load(std::memory_order_relaxed);
+                    punchOutHit = pb >= t && pb <= nextAt;
+                }
+                if ((punchInHit || punchOutHit) && pb < nextAt) {
+                    nextIdx = pending_.size();
+                    nextAt = pb;
+                    loopHit = cueHit = quantHit = false;
+                }
+            }
+            // The end of a count-in, while the playhead still stands.
+            bool countHit = false;
+            if (!playing && countInLeft_ > 0 && t + countInLeft_ <= nextAt) {
+                if (t + countInLeft_ < nextAt) nextIdx = pending_.size();
+                nextAt = t + countInLeft_;
+                countHit = true;
+            }
             const int n = static_cast<int>(nextAt - t);
             renderSpan(*list, out, numOutputs, off, n, playing ? t : position_.load(std::memory_order_relaxed), in,
                        numInputs, midiIn, chunkStart);
@@ -1408,10 +1527,29 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
             remaining -= n;
             t = nextAt;
             if (playing) position_.store(t, std::memory_order_relaxed);
+            if (!playing && countInLeft_ > 0) {
+                countInLeft_ = std::max<int64_t>(0, countInLeft_ - n);
+                countInLeftOut_.store(countInLeft_, std::memory_order_relaxed);
+            }
             if (nextIdx != pending_.size()) {
                 const Command cmd = pending_[nextIdx];
                 pending_.erase(pending_.begin() + static_cast<long>(nextIdx));
                 applyCommand(cmd, t);
+            }
+            if (punchInHit && playing_.load(std::memory_order_relaxed) && recordWaiting_.load(std::memory_order_relaxed))
+                beginRecording(t);
+            if (punchOutHit && recording_.load(std::memory_order_relaxed)) endRecording(t);
+            if (countHit && countInLeft_ == 0 && recordWaiting_.load(std::memory_order_relaxed) &&
+                !playing_.load(std::memory_order_relaxed)) {
+                // The count-in is over: play from the playhead, recording (or
+                // waiting for the punch-in point when that is still ahead).
+                t = position_.load(std::memory_order_relaxed);
+                playStart_ = t;
+                playing_.store(true);
+                cueWaitUntil_ = -1;
+                cueCur_ = cueFind(t);
+                beginRecording(t);
+                playing = true;
             }
             if (loopHit && playing_.load(std::memory_order_relaxed)) {
                 const int64_t ls = loopStart_.load(std::memory_order_relaxed);
@@ -1501,11 +1639,8 @@ Engine::Timing Engine::timing() const {
 }
 
 void Engine::pauseInPlace() {
-    if (recording_.load()) {
-        recordEnd_.store(position_.load(std::memory_order_relaxed));
-        recording_.store(false, std::memory_order_release);
-        recordPasses_.fetch_add(1);
-    }
+    cancelRecordWait();
+    if (recording_.load()) endRecording(position_.load(std::memory_order_relaxed));
     if (playing_.load()) {
         playing_.store(false);
         playStart_ = position_.load(std::memory_order_relaxed);
