@@ -124,17 +124,20 @@ struct EffectBeat {
 // it is stopped, the first key starts the pattern at once.
 class Arpeggiator final : public Processor {
 public:
-    enum Pattern { Up = 0, Down, UpDown, Random, AsPlayed };
+    // Converge goes from the outside in (lowest, highest, next lowest...), Diverge from the middle out, and
+    // Thumb comes back to the lowest note between each of the others. New patterns go at the end.
+    enum Pattern { Up = 0, Down, UpDown, Random, AsPlayed, Converge, Diverge, Thumb, kNumPatterns };
     void prepare(double, int) override {}
     void process(float* const*, int, int, std::span<const MidiEvent>, const TimeInfo&) override {}
     void processMidi(std::span<const MidiEvent> in, MidiSink& out, int numFrames, const TimeInfo& time) override;
     void reset() override;
     bool isMidiEffect() const override { return true; }
     const char* name() const override { return "Arpeggiator"; }
-    // pattern, rate, octaves, gate, latch
+    // pattern, rate, octaves, gate, latch, swing (how late every second step comes, 0 to 0.75 of the way to the next)
     std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;
 
+    static constexpr int kNumRates = 10;
     static double rateQuarters(int rateIndex);
 
 private:
@@ -147,6 +150,8 @@ private:
     void noteOn(const MidiEvent& e);
     void noteOff(const MidiEvent& e);
     void fireStep(MidiSink& out, int offset, double quarter, double stepQ);
+    // When the step whose place on the grid is `q` plays: every second one is late by the swing.
+    double due(double q, double stepQ, bool playing) const;
     static void add(HeldList& list, int& count, const Held& h);
     static void erase(HeldList& list, int& count, uint8_t pitch, uint8_t channel);
 
@@ -155,6 +160,7 @@ private:
     int octaves_ = 1;
     float gate_ = 0.5f;
     bool latch_ = false;
+    float swing_ = 0.0f;
 
     HeldList down_{};  // keys held now, in the order pressed
     int downCount_ = 0;

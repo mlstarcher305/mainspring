@@ -16,6 +16,8 @@ namespace signalbox {
 // note it hears and how far off it is, as readouts on its device card. The
 // audio goes through untouched, or is silenced with Mute for tuning on stage.
 // One note at a time, from about 30 Hz (a five-string bass's low B) to 1500 Hz.
+// On a clock whose concert pitch is not 440 Hz it measures against that; its
+// own A4 setting counts on a clock at 440.
 class Tuner final : public Processor {
 public:
     enum Param { kReference = 0, kMute, kNumParams };
@@ -50,6 +52,7 @@ private:
     std::array<float, 3> recent_{};  // the last estimates as MIDI pitch (0: none), for a median
     int quiet_ = 0;               // analyses in a row with no pitch
     float reference_ = 440.0f;
+    float a4_ = 440.0f;           // the reference in use: the clock's concert pitch, or reference_
     bool mute_ = false;
     std::atomic<float> note_{-1.0f}, cents_{0.0f}, hz_{0.0f};
 };

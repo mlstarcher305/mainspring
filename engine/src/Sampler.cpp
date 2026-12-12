@@ -183,6 +183,12 @@ std::vector<ParameterInfo> Sampler::parameters() const {
         {"start", "Start", 0.0f, 0.99f, 0.0f},
         {"volume", "Volume (dB)", -60.0f, 6.0f, 0.0f},
         {"velocity", "Velocity", 0.0f, 1.0f, 1.0f},
+        {"pressure", "Pressure (dB)", 0.0f, 12.0f, 6.0f},
+        {"timbre", "Timbre", 0.0f, 1.0f, 1.0f},
+        {"loop", "Loop", 0.0f, 1.0f, 0.0f},
+        {"loopStart", "Loop start", 0.0f, 0.99f, 0.0f},
+        {"loopEnd", "Loop end", 0.01f, 1.0f, 1.0f},
+        {"reverse", "Reverse", 0.0f, 1.0f, 0.0f},
     };
 }
 
@@ -196,6 +202,20 @@ void Sampler::setParameter(int index, float value) {
         case 5: start_ = std::clamp(value, 0.0f, 0.99f); break;
         case 6: volume_ = std::pow(10.0f, std::clamp(value, -60.0f, 6.0f) / 20.0f); break;
         case 7: velocityAmount_ = std::clamp(value, 0.0f, 1.0f); break;
+        case 8:
+            pressureDb_ = std::clamp(value, 0.0f, 12.0f);
+            for (auto& v : voices_)
+                if (v.stage != 0) express(v, false);
+            break;
+        case 9:
+            timbreAmount_ = std::clamp(value, 0.0f, 1.0f);
+            for (auto& v : voices_)
+                if (v.stage != 0) express(v, false);
+            break;
+        case 10: loop_ = value >= 0.5f; break;
+        case 11: loopStart_ = std::clamp(value, 0.0f, 0.99f); break;
+        case 12: loopEnd_ = std::clamp(value, 0.01f, 1.0f); break;
+        case 13: reverse_ = value >= 0.5f; break;
         default: break;
     }
 }
@@ -207,6 +227,25 @@ void Sampler::prepare(double sampleRate, int) {
 
 void Sampler::reset() {
     for (auto& v : voices_) v = Voice{};
+    pressure_.fill(0.0f);
+    timbre_.fill(0.5f);
+}
+
+void Sampler::express(Voice& v, bool now) {
+    // A kit plays each sound as it is. Channel 1 speaks for every note; channels 2 to 16 for their own.
+    if (kit_) return;
+    const auto ch = static_cast<size_t>(v.channel & 0x0F);
+    const float pressure = std::max({pressure_[0], pressure_[ch], v.press});
+    const float timbre = std::min(timbre_[0], timbre_[ch]);
+    v.swellTarget = std::pow(10.0f, pressureDb_ * pressure / 20.0f);
+    // From the middle down, timbre closes the filter: six octaves below 18 kHz at the bottom.
+    const float closed = std::clamp((0.5f - timbre) * 2.0f, 0.0f, 1.0f) * timbreAmount_;
+    v.openTarget = closed <= 0.0f ? 1.0f
+                                  : 1.0f - std::exp(-6.2831853f * 18000.0f * std::pow(2.0f, -6.0f * closed) / static_cast<float>(sampleRate_));
+    if (now) {
+        v.swell = v.swellTarget;
+        v.open = v.openTarget;
+    }
 }
 
 int Sampler::zoneFor(int note) const {
@@ -238,6 +277,9 @@ void Sampler::noteOn(int note, float velocity, int channel) {
     v->env = 0.0f;
     v->stage = 1;
     v->age = ++ageCounter_;
+    v->press = 0.0f;
+    v->low[0] = v->low[1] = 0.0f;
+    express(*v, true);
 }
 
 void Sampler::bendVoices(int channel) {
@@ -257,13 +299,26 @@ void Sampler::render(float* const* audio, int numChannels, int start, int end) {
     if (start >= end) return;
     const float attackStep = 1.0f / std::max(1.0f, attack_ * static_cast<float>(sampleRate_));
     const float releaseStep = 1.0f / std::max(1.0f, release_ * static_cast<float>(sampleRate_));
+    const float glide = 1.0f - std::exp(-1.0f / (0.005f * static_cast<float>(sampleRate_)));
     for (auto& v : voices_) {
         if (v.stage == 0) continue;
         const AudioData& a = *zones_[static_cast<size_t>(v.zone)].audio;
         const auto frames = static_cast<double>(a.numFrames());
         const auto& left = a.channels[0];
         const auto& right = a.channels.size() > 1 ? a.channels[1] : a.channels[0];
+        // Backwards: the same walk through the file, read from its other end, so start and the loop points
+        // count from the end too. A kit plays its files forwards.
+        const bool back = reverse_ && !kit_;
+        const double last = frames - 1.0;
+        // A loop: a note that is held (and its release) goes round between two points of the file. The last
+        // stretch before the end fades into what comes before the start, so the seam does not click; with
+        // nothing before the start to fade from, it is a plain jump.
+        const double loopFrom = static_cast<double>(loopStart_) * frames;
+        const double loopTo = std::min(frames, static_cast<double>(loopEnd_) * frames);
+        const bool looping = loop_ && !oneShot_ && !kit_ && loopTo - loopFrom >= 8.0;
+        const double seam = looping ? std::min({(loopTo - loopFrom) * 0.25, 0.02 * a.sampleRate, loopFrom}) : 0.0;
         for (int i = start; i < end; ++i) {
+            if (looping && v.position >= loopTo) v.position = loopFrom + std::fmod(v.position - loopTo, loopTo - loopFrom);
             if (v.position >= frames) {
                 v.stage = 0;
                 break;
@@ -281,13 +336,32 @@ void Sampler::render(float* const* audio, int numChannels, int start, int end) {
                     break;
                 }
             }
-            const float g = v.env * v.gain * volume_;
-            const float l = readAt(left, v.position) * g;
+            // Pressure and timbre glide to where they were last sent (about 5 ms).
+            v.swell += (v.swellTarget - v.swell) * glide;
+            v.open += (v.openTarget - v.open) * glide;
+            const float g = v.env * v.gain * volume_ * v.swell;
+            float l = readAt(left, back ? last - v.position : v.position);
+            float r = numChannels > 1 ? readAt(right, back ? last - v.position : v.position) : 0.0f;
+            if (looping && seam >= 1.0 && v.position > loopTo - seam) {
+                const double before = v.position - (loopTo - loopFrom);
+                const auto mix = static_cast<float>((v.position - (loopTo - seam)) / seam);
+                l += (readAt(left, back ? last - before : before) - l) * mix;
+                if (numChannels > 1) r += (readAt(right, back ? last - before : before) - r) * mix;
+            }
+            if (v.open < 0.999f || v.openTarget < 1.0f) {
+                v.low[0] += (l - v.low[0]) * v.open;
+                v.low[1] += (r - v.low[1]) * v.open;
+                l = v.low[0];
+                r = v.low[1];
+            } else {
+                v.low[0] = l;
+                v.low[1] = r;
+            }
             if (numChannels > 1) {
-                audio[0][i] += l;
-                audio[1][i] += readAt(right, v.position) * g;
+                audio[0][i] += l * g;
+                audio[1][i] += r * g;
             } else if (numChannels == 1) {
-                audio[0][i] += l;
+                audio[0][i] += l * g;
             }
             v.position += v.increment;
         }
@@ -306,6 +380,21 @@ void Sampler::process(float* const* audio, int numChannels, int numFrames, std::
         else if ((e.status & 0xF0) == 0xB0 && (e.data1 == 120 || e.data1 == 123)) {
             for (auto& v : voices_)
                 if (v.stage == 1 || v.stage == 2) v.stage = 3;  // all sound / notes off
+        } else if (const int kind = e.status & 0xF0; kind == 0xD0 || kind == 0xA0 || (kind == 0xB0 && e.data1 == 74)) {
+            // Pressure (a channel's or one note's) and timbre: the level and brightness of notes as they sound.
+            const int ch = e.status & 0x0F;
+            if (kind == 0xD0) pressure_[static_cast<size_t>(ch)] = static_cast<float>(e.data1) / 127.0f;
+            else if (kind == 0xB0) timbre_[static_cast<size_t>(ch)] = static_cast<float>(e.data2) / 127.0f;
+            for (auto& v : voices_) {
+                if (v.stage == 0) continue;
+                if (kind == 0xA0) {
+                    if (v.note != e.data1 || v.channel != ch) continue;
+                    v.press = static_cast<float>(e.data2) / 127.0f;
+                } else if (ch != 0 && v.channel != ch) {
+                    continue;
+                }
+                express(v, false);
+            }
         } else if (const int bent = bends_.handle(e); bent >= 0) {
             bendVoices(bent);
         }

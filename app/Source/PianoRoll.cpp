@@ -801,11 +801,16 @@ void PianoRoll::paint(juce::Graphics& g) {
             g.setColour(T().gridBar.withAlpha(0.5f));
             g.drawHorizontalLine(static_cast<int>(y + rowHeight_), static_cast<float>(area.getX()),
                                  static_cast<float>(area.getRight()));
-        } else if (!tuning_.cents.empty() && rowHeight_ >= 9.0f) {
+        } else if ((!tuning_.cents.empty() || !tuning_.keys.empty()) && rowHeight_ >= 9.0f) {
             // In a tuning, how many cents the key sits from the nearest of the twelve usual notes.
             const double sounds = tuning_.scalePitch(p);
             const int cents = static_cast<int>(std::lround((sounds - std::round(sounds)) * 100.0));
-            if (cents != 0) {
+            if (!tuning_.sounds(p)) {
+                // A key the keyboard map leaves silent.
+                g.setColour(darkKey(p) ? T().keyWhite.withAlpha(0.6f) : T().keyBlack.withAlpha(0.6f));
+                g.setFont(juce::FontOptions(std::min(9.5f, rowHeight_)));
+                g.drawText("x", juce::Rectangle<float>(2.0f, y, kKeysWidth - 6.0f, rowHeight_ - 1.0f), juce::Justification::right);
+            } else if (cents != 0) {
                 g.setColour(darkKey(p) ? T().keyWhite.withAlpha(0.75f) : T().keyBlack.withAlpha(0.75f));
                 g.setFont(juce::FontOptions(std::min(9.5f, rowHeight_)));
                 g.drawText((cents > 0 ? "+" : "") + juce::String(cents), juce::Rectangle<float>(2.0f, y, kKeysWidth - 6.0f, rowHeight_ - 1.0f),
@@ -1436,20 +1441,21 @@ int PianoRoll::laneController() const {
 }
 
 bool PianoRoll::darkKey(int pitch) const {
-    if (tuning_.cents.empty() || tuning_.cents.size() == 12) return isBlack(pitch);
+    if (tuning_.keys.empty() && (tuning_.cents.empty() || tuning_.cents.size() == 12)) return isBlack(pitch);
     // The first key of each period is always light, so it can carry its name.
     if (namedKey(pitch)) return false;
     return isBlack(static_cast<int>(std::lround(tuning_.scalePitch(pitch))));
 }
 
 bool PianoRoll::namedKey(int pitch) const {
-    if (tuning_.cents.empty() || tuning_.cents.size() == 12) return pitch % 12 == 0;
-    const int n = static_cast<int>(tuning_.cents.size());
+    if (tuning_.keys.empty() && (tuning_.cents.empty() || tuning_.cents.size() == 12)) return pitch % 12 == 0;
+    // With a keyboard map, the first key of each round of the map.
+    const int n = static_cast<int>(tuning_.keys.empty() ? tuning_.cents.size() : tuning_.keys.size());
     return (((pitch - tuning_.root) % n) + n) % n == 0;
 }
 
 juce::String PianoRoll::keyName(int pitch) const {
-    if (tuning_.cents.empty() || tuning_.cents.size() == 12) return pitchName(pitch);
+    if (tuning_.keys.empty() && (tuning_.cents.empty() || tuning_.cents.size() == 12)) return pitchName(pitch);
     // Named for the note it sounds nearest to.
     return pitchName(static_cast<int>(std::lround(tuning_.scalePitch(pitch))));
 }

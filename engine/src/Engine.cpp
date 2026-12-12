@@ -718,7 +718,7 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Gr
         // The track retunes what it plays (clips, MIDI effects and live notes alike) from this table.
         set->tuned = true;
         set->mpe = true;
-        for (int key = 0; key < 128; ++key) set->tunedPitch[static_cast<size_t>(key)] = static_cast<float>(tuning->pitch(key));
+        for (int key = 0; key < 128; ++key) set->tunedPitch[static_cast<size_t>(key)] = tuning->sounds(key) ? static_cast<float>(tuning->pitch(key)) : -1.0f;  // under 0: silent
     }
     std::vector<Event> local;
     for (const auto& c : clips) {
@@ -974,6 +974,14 @@ void Engine::setKey(int clock, int root, int mask) {
     c.clock = clock;
     c.a = root;
     c.b = mask;
+    send(c);
+}
+
+void Engine::setConcertPitch(int clock, double hz) {
+    Command c;
+    c.type = CommandType::SetConcertPitch;
+    c.clock = clock;
+    c.value = hz;
     send(c);
 }
 
@@ -1509,6 +1517,9 @@ void Engine::applyCommand(const Command& c, int64_t at) {
             break;
         case CommandType::SetKey:
             if (validClock) clocks_[static_cast<size_t>(c.clock)].setKey(c.a, static_cast<uint16_t>(c.b));
+            break;
+        case CommandType::SetConcertPitch:
+            if (validClock) clocks_[static_cast<size_t>(c.clock)].setA4(c.value);
             break;
         case CommandType::SetMap:
             if (validClock) {

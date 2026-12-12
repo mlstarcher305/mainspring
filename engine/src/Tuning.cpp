@@ -12,14 +12,47 @@ namespace signalbox {
 
 double Tuning::shift() const { return a4 == 440.0 ? 0.0 : 12.0 * std::log2(a4 / 440.0); }
 
-double Tuning::scalePitch(int key) const {
-    if (cents.empty()) return key;
-    const int n = static_cast<int>(cents.size());
+namespace {
+int floorDiv(int a, int n) { return a >= 0 ? a / n : -((-a + n - 1) / n); }
+}  // namespace
+
+bool Tuning::sounds(int key) const {
+    if (keys.empty()) return true;
+    const int m = static_cast<int>(keys.size());
     const int d = key - root;
-    const int period = d >= 0 ? d / n : -((-d + n - 1) / n);  // floor
-    const int degree = d - period * n;
+    return keys[static_cast<size_t>(d - floorDiv(d, m) * m)] >= 0;
+}
+
+double Tuning::scalePitch(int key) const {
+    if (cents.empty() && keys.empty()) return key;
+    // Which note of the scale the key plays, counted from the root's.
+    int note = key - root;
+    if (!keys.empty()) {
+        const int m = static_cast<int>(keys.size());
+        const int round = floorDiv(note, m);
+        int at = note - round * m;
+        while (at > 0 && keys[static_cast<size_t>(at)] < 0) --at;
+        const int span = keysOctave > 0 ? keysOctave : (cents.empty() ? 12 : static_cast<int>(cents.size()));
+        note = round * span + std::max(0, keys[static_cast<size_t>(at)]);
+    }
+    if (cents.empty()) return root + note;
+    const int n = static_cast<int>(cents.size());
+    const int period = floorDiv(note, n);
+    const int degree = note - period * n;
     const double c = period * cents.back() + (degree == 0 ? 0.0 : cents[static_cast<size_t>(degree - 1)]);
     return root + c / 100.0;
+}
+
+std::string Tuning::keysProblem(const std::vector<int>& keys, int keysOctave) {
+    if (keys.size() > static_cast<size_t>(kMaxKeys)) return "a keyboard map has at most " + std::to_string(kMaxKeys) + " keys";
+    if (keysOctave < 0 || keysOctave > kMaxSteps) return "a keyboard map repeats from 1 to " + std::to_string(kMaxSteps) + " notes higher";
+    bool any = keys.empty();
+    for (int k : keys) {
+        if (k < -1 || k >= kMaxSteps) return "each key of a keyboard map plays a note from 0 to " + std::to_string(kMaxSteps - 1) + ", or -1 for none";
+        any = any || k >= 0;
+    }
+    if (!any) return "a keyboard map needs at least one key that plays";
+    return {};
 }
 
 std::string Tuning::problem(const std::vector<double>& cents) {
@@ -132,6 +165,8 @@ void Retuner::process(const std::vector<MidiEvent>& in, std::vector<MidiEvent>& 
             if (room(1)) out.push_back(e);
             continue;
         }
+        // A key the keyboard map leaves silent plays nothing: its note-on, note-off and pressure are dropped.
+        if (kind <= 0xA0 && pitch[e.data1 & 0x7F] < 0.0f) continue;
         if (e.isNoteOn()) {
             float detune = 0.0f;
             const uint8_t key = keyOf(e.data1, detune);
@@ -267,20 +302,43 @@ bool applyKeyboardMapping(const std::string& text, Tuning& tuning, std::string& 
         error = "not a keyboard mapping: the map size, the middle and reference keys (0 to 127) and the frequency must be numbers";
         return false;
     }
+    std::vector<int> keys;
+    long octave = 0;
     if (size != 0) {
         const long steps = tuning.cents.empty() ? 12 : static_cast<long>(tuning.cents.size());
-        bool straight = size == steps && words.size() >= 7 + static_cast<size_t>(size);
-        for (long i = 0; straight && i < size; ++i) {
-            long degree = -1;
-            straight = whole(7 + static_cast<size_t>(i), degree) && degree == i;
-        }
-        if (!straight) {
-            error = "this keyboard mapping skips or reorders keys, which is not supported: only mappings that give every key the next note of the scale are";
+        if (size > Tuning::kMaxKeys || words.size() < 7 + static_cast<size_t>(size)) {
+            error = "this keyboard mapping says " + std::to_string(size) + " keys but lists " + std::to_string(words.size() - 7) +
+                    "; a map has at most " + std::to_string(Tuning::kMaxKeys);
             return false;
         }
+        if (!whole(6, octave) || octave < 1 || octave > Tuning::kMaxSteps) {
+            error = "not a keyboard mapping: the octave's step must be a number from 1 to " + std::to_string(Tuning::kMaxSteps);
+            return false;
+        }
+        bool straight = size == steps && octave == steps;
+        for (long i = 0; i < size; ++i) {
+            const std::string& word = words[7 + static_cast<size_t>(i)];
+            long degree = -1;
+            // An "x" is a key that plays nothing.
+            if (word != "x" && word != "X" && (!whole(7 + static_cast<size_t>(i), degree) || degree < 0 || degree >= Tuning::kMaxSteps)) {
+                error = "key " + std::to_string(i + 1) + " of the keyboard mapping (\"" + word + "\") is not a note of the scale or an x";
+                return false;
+            }
+            straight = straight && degree == i;
+            keys.push_back(static_cast<int>(degree));
+        }
+        if (straight) keys.clear();
+        error = Tuning::keysProblem(keys, static_cast<int>(octave));
+        if (!error.empty()) return false;
     }
     Tuning t = tuning;
     t.root = static_cast<int>(middle);
+    t.keys = std::move(keys);
+    t.keysOctave = t.keys.empty() ? 0 : static_cast<int>(octave);
+    if (!t.sounds(static_cast<int>(reference))) {
+        error = "the keyboard mapping's reference key plays no note, so it cannot set the pitch";
+        return false;
+    }
     // Where the reference key sits at 440, and where its frequency says it should.
     const double wanted = 69.0 + 12.0 * std::log2(frequency / 440.0);
     const double a4 = 440.0 * std::pow(2.0, (wanted - t.scalePitch(static_cast<int>(reference))) / 12.0);

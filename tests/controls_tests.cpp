@@ -1109,6 +1109,47 @@ TEST_CASE("the built-in synth bends each expressive note by itself") {
     CHECK(pitchOf({{0, 0xE0, 0x7F, 0x7F}, {0, 0x90, 57, 100}}) == doctest::Approx(220.0 * std::pow(2.0, 2.0 / 12.0)).epsilon(0.02));
 }
 
+TEST_CASE("the built-in synth swells one note by its own pressure, and a new bend range moves held notes") {
+    auto render = [](SimpleSynth& synth, std::vector<MidiEvent> events, int blocks = 48) {
+        std::vector<float> l(256), r(256), all;
+        float* out[2] = {l.data(), r.data()};
+        TimeInfo time;
+        for (int block = 0; block < blocks; ++block) {
+            std::fill(l.begin(), l.end(), 0.0f);
+            std::fill(r.begin(), r.end(), 0.0f);
+            synth.process(out, 2, 256, block == 0 ? std::span<const MidiEvent>(events) : std::span<const MidiEvent>(), time);
+            if (block >= blocks / 2) all.insert(all.end(), l.begin(), l.end());
+        }
+        return all;
+    };
+    auto peak = [](const std::vector<float>& a) {
+        float p = 0.0f;
+        for (float v : a) p = std::max(p, std::abs(v));
+        return p;
+    };
+    auto pitch = [](const std::vector<float>& a) {
+        int crossings = 0;
+        for (size_t i = 1; i < a.size(); ++i)
+            if (a[i - 1] < 0.0f && a[i] >= 0.0f) ++crossings;
+        return crossings * 48000.0 / static_cast<double>(a.size());
+    };
+    SimpleSynth plain, pressed, other;
+    for (SimpleSynth* s : {&plain, &pressed, &other}) s->prepare(48000.0, 256);
+    const float quiet = peak(render(plain, {{0, 0x90, 57, 100}}));
+    // Polyphonic aftertouch on the sounding key adds half again; on another key it does nothing.
+    CHECK(peak(render(pressed, {{0, 0x90, 57, 100}, {0, 0xA0, 57, 127}})) == doctest::Approx(quiet * 1.5f).epsilon(0.02));
+    CHECK(peak(render(other, {{0, 0x90, 57, 100}, {0, 0xA0, 58, 127}})) == doctest::Approx(quiet).epsilon(0.02));
+
+    // A held note bent a quarter of the way up at range 48 is an octave up; told the range is 24, half an octave.
+    SimpleSynth synth;
+    synth.prepare(48000.0, 256);
+    const int quarterUp = 8192 + 8191 / 4;
+    const double octave = pitch(render(synth, {{0, 0xE1, static_cast<uint8_t>(quarterUp & 0x7F), static_cast<uint8_t>(quarterUp >> 7)}, {0, 0x91, 57, 100}}));
+    CHECK(octave == doctest::Approx(440.0).epsilon(0.03));
+    const double half = pitch(render(synth, {{0, 0xB1, 101, 0}, {0, 0xB1, 100, 0}, {0, 0xB1, 6, 24}}));
+    CHECK(half == doctest::Approx(220.0 * std::sqrt(2.0)).epsilon(0.03));
+}
+
 TEST_CASE("MPE bend range: a track's setting scales the bends, is told to the instrument and is saved") {
     // The bytes of a bend follow the range: 12 semitones is a quarter of 48 and half of 24.
     Clip c;

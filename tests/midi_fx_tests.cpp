@@ -182,6 +182,53 @@ TEST_SUITE("midifx") {
         }
     }
 
+    TEST_CASE("arpeggiator: converge, diverge and thumb patterns, and swing") {
+        auto pitches = [](int pattern, int n) {
+            Arpeggiator arp;
+            arp.setParameter(0, static_cast<float>(pattern));
+            const auto o = ons(runEffect(arp, {{0, on(60)}, {0, on(64)}, {0, on(67)}, {0, on(72)}}, 200));
+            std::vector<int> p;
+            for (int i = 0; i < n && i < static_cast<int>(o.size()); ++i) p.push_back(o[static_cast<size_t>(i)].pitch);
+            return p;
+        };
+        CHECK(pitches(Arpeggiator::Converge, 5) == std::vector<int>{60, 72, 64, 67, 60});
+        CHECK(pitches(Arpeggiator::Diverge, 5) == std::vector<int>{67, 64, 72, 60, 67});
+        CHECK(pitches(Arpeggiator::Thumb, 7) == std::vector<int>{60, 64, 60, 67, 60, 72, 60});
+        CHECK(Arpeggiator().parameters()[0].choices.size() == Arpeggiator::kNumPatterns);
+        // The rates added later: a half note, dotted eighths and sixteenths, thirty-second triplets.
+        CHECK(Arpeggiator().parameters()[1].choices.size() == Arpeggiator::kNumRates);
+        for (const auto& [rate, samples] : std::vector<std::pair<int, int>>{{6, 48000}, {7, 18000}, {8, 9000}, {9, 2000}}) {
+            Arpeggiator arp;
+            arp.setParameter(1, static_cast<float>(rate));
+            const auto o = ons(runEffect(arp, {{0, on(60)}, {0, on(64)}}, 400));
+            REQUIRE(o.size() >= 2);
+            CHECK(o[1].at == samples);
+        }
+        {
+            // One held key in every pattern still plays.
+            for (int p = 0; p < Arpeggiator::kNumPatterns; ++p) {
+                Arpeggiator arp;
+                arp.setParameter(0, static_cast<float>(p));
+                const auto o = ons(runEffect(arp, {{0, on(60)}}, 60));
+                REQUIRE(o.size() >= 2);
+                CHECK(o[1].pitch == 60);
+            }
+        }
+        // Sixteenths are 6000 samples apart; with swing 0.5 every second one is a quarter of a step late,
+        // playing or stopped, and the ones on the beat stay put.
+        for (const bool playing : {true, false}) {
+            Arpeggiator arp;
+            arp.setParameter(5, 0.5f);
+            const auto o = ons(runEffect(arp, {{0, on(60)}, {0, on(64)}}, 200, playing));
+            REQUIRE(o.size() >= 5);
+            CHECK(o[0].at == 0);
+            CHECK(std::abs(o[1].at - 7500) <= 1);
+            CHECK(std::abs(o[2].at - 12000) <= 1);
+            CHECK(std::abs(o[3].at - 19500) <= 1);
+            CHECK(std::abs(o[4].at - 24000) <= 1);
+        }
+    }
+
     TEST_CASE("while the transport plays, a late key waits for the grid; while stopped, it starts at once") {
         {
             Arpeggiator arp;
@@ -270,8 +317,8 @@ TEST_SUITE("midifx") {
         auto fx = s.midiEffects("keys");
         REQUIRE(fx.size() == 1);
         CHECK(fx[0].loadedName == "Arpeggiator");
-        REQUIRE(fx[0].params.size() == 5);
-        CHECK(fx[0].params[0].info.choices.size() == 5);
+        REQUIRE(fx[0].params.size() == 6);
+        CHECK(fx[0].params[0].info.choices.size() == 8);
         REQUIRE_MESSAGE(s.setMidiEffectParameter("keys", 0, "rate", 1, error), error);  // eighths: 12000 samples
 
         s.play();

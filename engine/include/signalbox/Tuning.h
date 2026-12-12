@@ -32,22 +32,38 @@ struct Tuning {
     // with or without a scale in `cents`.
     double a4 = 440.0;
 
-    static constexpr double kMinA4 = 380.0, kMaxA4 = 480.0;
+    // A keyboard map, when the keys do not simply take the notes of the scale one after another: one entry
+    // for each key of a round starting at `root`, each the note of the scale that key plays (0 = the root's
+    // own note) or -1 for a key that stays silent. After the last entry the map starts again, `keysOctave`
+    // notes of the scale higher (0 = one period of the scale). Empty = every key plays the next note. This
+    // is what a Scala keyboard mapping (.kbm) holds; applyKeyboardMapping() reads one.
+    std::vector<int> keys;
+    int keysOctave = 0;
 
-    bool active() const { return !cents.empty() || a4 != 440.0; }
+    static constexpr double kMinA4 = 380.0, kMaxA4 = 480.0;
+    static constexpr int kMaxKeys = 128;
+
+    bool active() const { return !cents.empty() || a4 != 440.0 || !keys.empty(); }
+    // False for a key the keyboard map leaves silent.
+    bool sounds(int key) const;
     // Where `key` sounds, as a MIDI pitch with a fraction (60.0 = middle C in
     // twelve equal steps at 440). Without a tuning, the key itself.
     double pitch(int key) const { return scalePitch(key) + shift(); }
-    // The same before concert pitch moves it: where the scale alone puts the key.
+    // The same before concert pitch moves it: where the scale alone puts the key. A silent key gets the
+    // pitch of the nearest key below it that sounds in its round of the map (the root's, if none does).
     double scalePitch(int key) const;
     // How far concert pitch moves every key, in semitones.
     double shift() const;
-    bool operator==(const Tuning& o) const { return name == o.name && cents == o.cents && root == o.root && a4 == o.a4; }
+    bool operator==(const Tuning& o) const {
+        return name == o.name && cents == o.cents && root == o.root && a4 == o.a4 && keys == o.keys && keysOctave == o.keysOctave;
+    }
     bool operator!=(const Tuning& o) const { return !(*this == o); }
 
     static constexpr int kMaxSteps = 512;
     // Says what is wrong with `cents` ("" when they make a tuning).
     static std::string problem(const std::vector<double>& cents);
+    // The same for a keyboard map.
+    static std::string keysProblem(const std::vector<int>& keys, int keysOctave);
 };
 
 struct TuningPreset {
@@ -69,7 +85,7 @@ std::vector<double> equalSteps(int steps, double period = 1200.0);
 class Retuner {
 public:
     void reset();
-    // `pitch[key]` is where the key sounds (a MIDI pitch with a fraction); `bendRange` is how many
+    // `pitch[key]` is where the key sounds (a MIDI pitch with a fraction; under 0 for a key that stays silent); `bendRange` is how many
     // semitones a full bend is on channels 2 to 16. `out` is appended to and never grown past its capacity.
     void process(const std::vector<MidiEvent>& in, std::vector<MidiEvent>& out, const std::array<float, 128>& pitch, float bendRange);
     // Ends every note on every channel and straightens the bends.

@@ -30,7 +30,8 @@ A clip without any expression plays exactly as before, on channel 1.
 
 What follows it:
 
-- The built-in synth bends each note by itself, swells with pressure and opens its filter with timbre.
+- The built-in synth bends each note by itself, swells with pressure and opens its filter with timbre. It
+  also follows polyphonic aftertouch, the pressure some keyboards send for each key on one channel.
 - A track with expressive notes announces the layout first, with the MPE Configuration Message (RPN 6 on
   channel 1 saying 15 member channels): when such notes first appear on the track and each time play starts
   on them. Instruments and hardware that switch to MPE on that message need no setting by hand; others
@@ -38,7 +39,11 @@ What follows it:
 - AU and VST3 instruments receive the channels as sent. Turn MPE on in the instrument and set its bend range
   to 48 semitones, or set the track's bend range to the instrument's.
 - MIDI effects keep each note's channel.
-- The sampler and drum racks play the notes and ignore the expression.
+- The sampler, when it plays one file across the keys, follows each note's bend, pressure and timbre:
+  pressure makes the note louder (up to 6 dB at a full press; the Pressure parameter sets how much, 0 to 12)
+  and timbre below its middle closes a low-pass filter over the note (the Timbre parameter sets how far).
+  Aftertouch from an ordinary keyboard does the same for every note. Sampler kits and drum racks play the
+  notes and ignore the expression.
 - A track whose MIDI output is set to one channel sends everything on that channel, which flattens the
   expression. Leave the output on "Channel: as played" for an MPE synth.
 
@@ -116,6 +121,5 @@ In the project file a note stores it by type, as pairs of time and value:
 
 - Editing a bend on the note itself in the grid: the grid shows it, the lane edits it.
 - MPE zones other than the lower zone.
-- Pressure and timbre into the sampler (it follows each note's bend), and any expression into the bundled
-  WebAssembly instruments. Faust instruments follow bends by themselves and take pressure and timbre through
-  tagged controls ([faust-modules.md](faust-modules.md)); the bundled Simple Synth opens its filter with both.
+- Pressure and timbre into the bundled WebAssembly pluck (it follows each note's bend). Faust instruments
+  follow bends by themselves and take pressure and timbre through tagged controls ([faust-modules.md](faust-modules.md)); the bundled Simple Synth opens its filter with both.

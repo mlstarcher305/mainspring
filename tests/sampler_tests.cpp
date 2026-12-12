@@ -219,4 +219,158 @@ TEST_CASE("a pitch bend on a note's channel changes the pitch it plays at, as a 
     fs::remove_all(dir);
 }
 
+TEST_CASE("pressure swells a note and timbre below its middle darkens it") {
+    const fs::path dir = tempDir();
+    // A steady level tells of loudness; a second file that flips sign every sample is all brightness.
+    writeFlat(dir / "tone-c4.wav", 40000, 0.25f);
+    {
+        AudioData a;
+        a.sampleRate = kRate;
+        a.channels = {std::vector<float>(40000)};
+        for (size_t i = 0; i < a.channels[0].size(); ++i) a.channels[0][i] = i % 2 ? -0.25f : 0.25f;
+        REQUIRE(writeWav((dir / "bright-c4.wav").string(), a));
+    }
+    std::string error;
+    const int frames = 4096;
+    auto level = [&](Sampler& s, std::vector<MidiEvent> events) {
+        std::vector<float> l(static_cast<size_t>(frames)), r(static_cast<size_t>(frames));
+        float* out[2] = {l.data(), r.data()};
+        s.process(out, 2, frames, events, TimeInfo{});
+        float peak = 0.0f;
+        for (int i = frames - 256; i < frames; ++i) peak = std::max(peak, std::abs(l[static_cast<size_t>(i)]));
+        return peak;
+    };
+    auto tone = Sampler::load((dir / "tone-c4.wav").string(), error);
+    REQUIRE_MESSAGE(tone, error);
+    tone->prepare(kRate, frames);
+    const MidiEvent on{0, 0x91, 60, 127}, other{0, 0x92, 62, 127};
+    CHECK(level(*tone, {on}) == doctest::Approx(0.25f).epsilon(0.01));
+    // Full pressure on the note's channel adds 6 dB; the amount is a parameter.
+    CHECK(level(*tone, {{0, 0xD1, 127, 0}}) == doctest::Approx(0.25f * 1.9953f).epsilon(0.01));
+    CHECK(level(*tone, {{0, 0xD1, 0, 0}}) == doctest::Approx(0.25f).epsilon(0.01));
+    // One note's own pressure (polyphonic aftertouch) reaches that note only.
+    tone->reset();
+    CHECK(level(*tone, {other, {0, 0xA2, 62, 127}}) == doctest::Approx(0.25f * 1.9953f).epsilon(0.01));
+    tone->reset();
+    CHECK(level(*tone, {other, {0, 0xA1, 62, 127}, {0, 0xD3, 127, 0}}) == doctest::Approx(0.25f).epsilon(0.01));
+    // Channel 1 speaks for every note.
+    CHECK(level(*tone, {{0, 0xD0, 127, 0}}) == doctest::Approx(0.25f * 1.9953f).epsilon(0.01));
+    tone->reset();
+    int pressureParam = -1, timbreParam = -1;
+    const auto params = tone->parameters();
+    for (size_t i = 0; i < params.size(); ++i) {
+        if (params[i].id == "pressure") pressureParam = static_cast<int>(i);
+        if (params[i].id == "timbre") timbreParam = static_cast<int>(i);
+    }
+    REQUIRE(pressureParam >= 0);
+    REQUIRE(timbreParam >= 0);
+    tone->setParameter(pressureParam, 0.0f);
+    CHECK(level(*tone, {on, {0, 0xD1, 127, 0}}) == doctest::Approx(0.25f).epsilon(0.01));
+
+    auto bright = Sampler::load((dir / "bright-c4.wav").string(), error);
+    REQUIRE_MESSAGE(bright, error);
+    bright->prepare(kRate, frames);
+    const float open = level(*bright, {on});
+    CHECK(open > 0.05f);
+    // Timbre above the middle leaves the sound as it is; at the bottom the top is gone.
+    CHECK(level(*bright, {{0, 0xB1, 74, 127}}) == doctest::Approx(open).epsilon(0.02));
+    CHECK(level(*bright, {{0, 0xB1, 74, 0}}) < open * 0.05f);
+    CHECK(level(*bright, {{0, 0xB1, 74, 64}}) == doctest::Approx(open).epsilon(0.02));
+    bright->setParameter(timbreParam, 0.0f);
+    CHECK(level(*bright, {{0, 0xB1, 74, 0}}) == doctest::Approx(open).epsilon(0.02));
+    fs::remove_all(dir);
+}
+
+TEST_CASE("a loop keeps a held note going between two points of the file, without a click at the seam") {
+    const fs::path dir = tempDir();
+    {
+        // A ramp, so the place in the file can be read off the level.
+        AudioData a;
+        a.sampleRate = kRate;
+        a.channels = {std::vector<float>(1000)};
+        for (size_t i = 0; i < 1000; ++i) a.channels[0][i] = static_cast<float>(i) / 1000.0f;
+        REQUIRE(writeWav((dir / "ramp-c4.wav").string(), a));
+    }
+    std::string error;
+    auto s = Sampler::load((dir / "ramp-c4.wav").string(), error);
+    REQUIRE_MESSAGE(s, error);
+    const int frames = 4096;
+    s->prepare(kRate, frames);
+    int loop = -1, from = -1, to = -1, oneShot = -1;
+    const auto params = s->parameters();
+    for (size_t i = 0; i < params.size(); ++i) {
+        if (params[i].id == "loop") loop = static_cast<int>(i);
+        if (params[i].id == "loopStart") from = static_cast<int>(i);
+        if (params[i].id == "loopEnd") to = static_cast<int>(i);
+        if (params[i].id == "oneShot") oneShot = static_cast<int>(i);
+    }
+    REQUIRE(loop >= 0);
+    REQUIRE(from >= 0);
+    REQUIRE(to >= 0);
+    std::vector<float> l(static_cast<size_t>(frames)), r(static_cast<size_t>(frames));
+    float* out[2] = {l.data(), r.data()};
+    auto play = [&](std::vector<MidiEvent> events) {
+        std::fill(l.begin(), l.end(), 0.0f);
+        std::fill(r.begin(), r.end(), 0.0f);
+        s->reset();
+        s->process(out, 2, frames, events, TimeInfo{});
+    };
+    const MidiEvent on{0, 0x90, 60, 127};
+    // Without a loop the note ends with the file.
+    play({on});
+    CHECK(l[900] > 0.8f);
+    CHECK(l[1500] == 0.0f);
+    // Looping from half way to three quarters: the note stays between those levels for as long as it is held.
+    s->setParameter(loop, 1.0f);
+    s->setParameter(from, 0.5f);
+    s->setParameter(to, 0.75f);
+    play({on});
+    float low = 1.0f, high = 0.0f, jump = 0.0f;
+    for (int i = 1000; i < frames; ++i) {
+        low = std::min(low, l[static_cast<size_t>(i)]);
+        high = std::max(high, l[static_cast<size_t>(i)]);
+        jump = std::max(jump, std::abs(l[static_cast<size_t>(i)] - l[static_cast<size_t>(i - 1)]));
+    }
+    CHECK(low > 0.45f);
+    CHECK(high < 0.76f);
+    CHECK(high > 0.65f);
+    // The seam is faded: no step anywhere near the quarter of the file that a plain jump would make.
+    CHECK(jump < 0.02f);
+    // Let go, it fades out as any note does.
+    s->setParameter(3, 0.01f);
+    play({on, {2000, 0x80, 60, 0}});
+    CHECK(l[1900] > 0.4f);
+    CHECK(l[3000] == 0.0f);
+    // Backwards the ramp falls, and the loop counts from the end: it goes round between a half and a quarter.
+    {
+        int reverse = -1;
+        for (size_t i = 0; i < params.size(); ++i)
+            if (params[i].id == "reverse") reverse = static_cast<int>(i);
+        REQUIRE(reverse >= 0);
+        s->setParameter(reverse, 1.0f);
+        s->setParameter(loop, 0.0f);
+        play({on});
+        CHECK(l[100] > 0.85f);
+        CHECK(l[900] < 0.15f);
+        CHECK(l[100] > l[200]);
+        CHECK(l[1500] == 0.0f);
+        s->setParameter(loop, 1.0f);
+        play({on});
+        float lo = 1.0f, hi = 0.0f;
+        for (int i = 1000; i < frames; ++i) {
+            lo = std::min(lo, l[static_cast<size_t>(i)]);
+            hi = std::max(hi, l[static_cast<size_t>(i)]);
+        }
+        CHECK(lo > 0.24f);
+        CHECK(hi < 0.55f);
+        s->setParameter(reverse, 0.0f);
+    }
+    // A one-shot plays the file through once, loop or no loop.
+    s->setParameter(oneShot, 1.0f);
+    play({on});
+    CHECK(l[900] > 0.8f);
+    CHECK(l[1500] == 0.0f);
+    fs::remove_all(dir);
+}
+
 }  // TEST_SUITE

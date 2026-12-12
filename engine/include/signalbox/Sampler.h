@@ -47,7 +47,12 @@ public:
     bool isInstrument() const override { return true; }
     const char* name() const override { return "sampler"; }
     // root, tune (cents), attack (s), release (s), one shot (0/1), start
-    // (fraction of the file), volume (dB), velocity (how much it counts, 0..1).
+    // (fraction of the file), volume (dB), velocity (how much it counts, 0..1),
+    // pressure (how many dB a full press adds), timbre (how far a note's
+    // timbre, controller 74, closes a low-pass filter below its middle, 0..1),
+    // loop (0/1: a held note goes round between loop start and loop end, both
+    // fractions of the file, with a short crossfade at the seam), reverse
+    // (0/1: the file plays backwards; start and the loop count from its end).
     std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;
 
@@ -66,6 +71,12 @@ private:
         double increment = 1.0;
         double baseIncrement = 1.0;  // before any bend
         int channel = 0;
+        float press = 0.0f;        // the note's own pressure (polyphonic aftertouch), 0..1
+        float swell = 1.0f;        // what pressure multiplies the level by, smoothed
+        float swellTarget = 1.0f;
+        float open = 1.0f;         // the low-pass filter's coefficient (1 = open), smoothed
+        float openTarget = 1.0f;
+        float low[2] = {0.0f, 0.0f};
         float gain = 0.0f;
         float env = 0.0f;
         int stage = 0;  // 0 idle, 1 attack, 2 held, 3 release
@@ -74,11 +85,20 @@ private:
 
     void noteOn(int note, float velocity, int channel);
     void bendVoices(int channel);
+    // Sets where pressure and timbre put a voice's level and filter; `now` skips the smoothing (a new note).
+    void express(Voice& v, bool now);
     void noteOff(int note);
     void render(float* const* audio, int numChannels, int start, int end);
     int zoneFor(int note) const;
 
     ChannelBends bends_;
+    std::array<float, 16> pressure_{};  // per channel, 0..1
+    std::array<float, 16> timbre_ = centred();  // per channel, 0..1, 0.5 at rest
+    static std::array<float, 16> centred() {
+        std::array<float, 16> a;
+        a.fill(0.5f);
+        return a;
+    }
     std::vector<Zone> zones_;
     bool kit_ = false;
     std::array<int, 128> zoneByNote_{};
@@ -94,6 +114,11 @@ private:
     float start_ = 0.0f;
     float volume_ = 1.0f;
     float velocityAmount_ = 1.0f;
+    bool reverse_ = false;
+    bool loop_ = false;
+    float loopStart_ = 0.0f, loopEnd_ = 1.0f;
+    float pressureDb_ = 6.0f;
+    float timbreAmount_ = 1.0f;
 };
 
 }  // namespace signalbox

@@ -76,6 +76,30 @@ test('a keyboard mapping sets the root and concert pitch of a scale', () =>
     const clock = await ok(s, 'clocks.setTuning', { clock: 'a', scala, kbm: '0\n0\n127\n57\n57\n216\n3\n' });
     assert.equal(clock.tuning.root, 57);
     assert.ok(Math.abs(clock.tuning.a4 - 432) < 1e-6, `a4 ${clock.tuning.a4}`);
-    const reply = await s.rpc('clocks.setTuning', { clock: 'a', scala, kbm: '3\n0\n127\n60\n60\n261.63\n3\n0\nx\n1\n' });
-    assert.match(reply.error.message, /skips or reorders/);
+    // A mapping that skips a key becomes a keyboard map.
+    const mapped = await ok(s, 'clocks.setTuning', { clock: 'a', scala, kbm: '3\n0\n127\n60\n60\n261.6255653\n2\n0\nx\n1\n' });
+    assert.deepEqual(mapped.tuning.keys, [0, -1, 1]);
+    assert.equal(mapped.tuning.keysOctave, 2);
+  }));
+
+test('a keyboard map says which keys play which notes', () =>
+  withServer([], async (s) => {
+    const keys = [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6];
+    const cents = [200, 400, 500, 700, 900, 1100, 1200];
+    const clock = await ok(s, 'clocks.setTuning', { clock: 'a', cents, keys });
+    assert.deepEqual(clock.tuning.keys, keys);
+    assert.equal(clock.tuning.keysOctave, 7, 'one period of the scale when left out');
+    // A map alone spreads twelve equal steps.
+    const alone = await ok(s, 'clocks.setTuning', { clock: 'a', keys: [0, 2, 4, 6, 8, 10], keysOctave: 12 });
+    assert.deepEqual(alone.tuning.cents, []);
+    assert.equal(alone.tuning.keysOctave, 12);
+    // It is saved with the project and comes back.
+    const saved = (await ok(s, 'project.get', { document: true })).document;
+    assert.deepEqual(saved.clocks.find((c) => c.id === 'a').tuning.keys, [0, 2, 4, 6, 8, 10]);
+    await ok(s, 'project.undo', {});
+    assert.deepEqual((await ok(s, 'clocks.get', { clock: 'a' })).tuning.keys, keys);
+    for (const bad of [{ keys: [-1, -1] }, { keys: [0, 1], kbm: '0\n0\n127\n60\n69\n440\n12\n' }]) {
+      const reply = await s.rpc('clocks.setTuning', { clock: 'a', ...bad });
+      assert.ok(reply.error, JSON.stringify(bad));
+    }
   }));

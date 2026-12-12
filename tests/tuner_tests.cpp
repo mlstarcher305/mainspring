@@ -18,6 +18,7 @@ constexpr int kBlock = 256;
 
 struct Rig {
     Tuner tuner;
+    TimeInfo time;
     double phase = 0.0;
     float lastOut = 0.0f;
 
@@ -38,7 +39,7 @@ struct Rig {
                 phase += hz / kRate;
             }
             float* chans[2] = {l.data(), r.data()};
-            tuner.process(chans, 2, kBlock, {}, TimeInfo{});
+            tuner.process(chans, 2, kBlock, {}, time);
             lastOut = l[kBlock / 2];
         }
     }
@@ -87,6 +88,22 @@ TEST_SUITE("tuner") {
         CHECK(std::abs(rig.tuner.readout(Tuner::kCents)) < 2.0f);
         rig.play(440.0, 0.5);  // 31.8 cents above A at 432
         CHECK(rig.tuner.readout(Tuner::kCents) == doctest::Approx(31.8f).epsilon(0.1));
+    }
+
+    TEST_CASE("a clock tuned away from 440 sets the reference; at 440 the tuner's own setting counts") {
+        Rig rig;
+        rig.time.a4 = 432.0f;
+        rig.play(432.0, 0.5);
+        CHECK(rig.note() == "A4");
+        CHECK(std::abs(rig.tuner.readout(Tuner::kCents)) < 2.0f);
+        // The clock wins over the tuner's own A4.
+        rig.tuner.setParameter(Tuner::kReference, 445.0f);
+        rig.play(432.0, 0.5);
+        CHECK(std::abs(rig.tuner.readout(Tuner::kCents)) < 2.0f);
+        rig.time.a4 = 440.0f;
+        rig.play(445.0, 0.5);
+        CHECK(rig.note() == "A4");
+        CHECK(std::abs(rig.tuner.readout(Tuner::kCents)) < 2.0f);
     }
 
     TEST_CASE("mute silences the track while it listens, and it loads as a built-in effect") {

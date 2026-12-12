@@ -580,6 +580,16 @@ void Session::clockKeyFromJson(const json& c, ClockModel& cm) {
                 const double a4 = c["tuning"]["a4"].get<double>();
                 if (std::isfinite(a4) && a4 >= Tuning::kMinA4 && a4 <= Tuning::kMaxA4) t.a4 = a4;
             }
+            if (c["tuning"].contains("keys") && c["tuning"]["keys"].is_array()) {
+                std::vector<int> keys;
+                for (const auto& v : c["tuning"]["keys"])
+                    if (v.is_number_integer()) keys.push_back(v.get<int>());
+                const int octave = c["tuning"].value("keysOctave", 0);
+                if (Tuning::keysProblem(keys, octave).empty()) {
+                    t.keys = std::move(keys);
+                    t.keysOctave = t.keys.empty() ? 0 : octave;
+                }
+            }
             if (t.active()) cm.tuning = std::move(t);
         }
     }
@@ -786,6 +796,9 @@ bool Session::setClockTuning(const std::string& clock, Tuning tuning, std::strin
     }
     error = Tuning::problem(tuning.cents);
     if (!error.empty()) return false;
+    error = Tuning::keysProblem(tuning.keys, tuning.keysOctave);
+    if (!error.empty()) return false;
+    if (tuning.keys.empty()) tuning.keysOctave = 0;
     if (!std::isfinite(tuning.a4) || tuning.a4 < Tuning::kMinA4 || tuning.a4 > Tuning::kMaxA4) {
         error = "concert pitch (a4) is from 380 to 480 Hz";
         return false;
@@ -799,6 +812,7 @@ bool Session::setClockTuning(const std::string& clock, Tuning tuning, std::strin
     if (tuning == c->tuning) return true;
     EditScope editScope(*this, tuning.active() ? "Tuning" : "Twelve equal steps");
     c->tuning = std::move(tuning);
+    if (const int idx = engineClock(c->id); idx >= 0) engine_->setConcertPitch(idx, c->tuning.a4);
     // Every track on the clock plays its clips in the new tuning.
     for (auto& t : tracks_)
         if (t.clock == c->id) pushClips(t);
@@ -2935,6 +2949,10 @@ std::string Session::toJson() const {
         if (c.tuning.active()) {
             cj["tuning"] = {{"name", c.tuning.name}, {"root", c.tuning.root}, {"cents", c.tuning.cents}};
             if (c.tuning.a4 != 440.0) cj["tuning"]["a4"] = c.tuning.a4;
+            if (!c.tuning.keys.empty()) {
+                cj["tuning"]["keys"] = c.tuning.keys;
+                if (c.tuning.keysOctave > 0) cj["tuning"]["keysOctave"] = c.tuning.keysOctave;
+            }
         }
         if (!c.keyChanges.empty()) {
             json changes = json::array();
@@ -3448,6 +3466,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
     for (const auto& c : clocks) {
         Clock clock(sampleRate_, c.bpm, c.meter);
         if (const ScaleDef* def = findScale(c.keyScale)) clock.setKey(c.keyRoot, def->mask);
+        clock.setA4(c.tuning.a4);
         next->addClock(c.id, clock);
         next->setClockMap(next->findClock(c.id), std::make_unique<TimeMap>(*c.map));
     }
