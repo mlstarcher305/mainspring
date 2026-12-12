@@ -31,6 +31,7 @@ its settings.
 | [MIDI effects pack](midi-effects-pack/) | Pack of MIDI effects | An extension with no program: it brings three WebAssembly MIDI effects (Transpose, Velocity, Note echo) for the MIDI-effect chain. The old arpeggiator extension is now the built-in Arpeggiator MIDI effect | none |
 | [Polymeter starter](polymeter/) | Program (runs once) | Several clocks in different meters, one track on each | clocks, tracks, clips |
 | [MIDI file import](midi-import/) | Program (runs once) | Reading a file from disk and turning it into tracks; a dependency-free MIDI file parser | tracks, clips |
+| [DAWproject import and export](dawproject/) | Program (runs once) | Reading and writing another program's project file: a zip reader and writer, a small XML reader, audio clips from files, and writing into its own folder without restarting for ever ([docs](../docs/DAWPROJECT.md)) | clocks, tracks, clips |
 | [Song end](song-end/) | Program | Following `clocks.tick` and acting on the transport at a bar | transport, clocks |
 | [Fader swell](fader-swell/) | Program (runs once) | Writing mixer automation (fades, swells, tremolo) | tracks, mixer |
 | [Faust drone](faust-drone/) | Program that loads an instrument | Loading a Faust instrument from a `.dsp` file, with a fallback when the build has no Faust | tracks, clips, slots |
