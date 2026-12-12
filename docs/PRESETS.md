@@ -90,6 +90,7 @@ The bundled effects have them too:
 | Tape | Light, Warm, Worn cassette, Hot, Wobble only |
 | Transient | Punch, Tight, Punch and tight, Soften, Bring up the room |
 | Tremolo | Eighths, Slow swell, Chopper, Triplet throb, Auto-pan, Fast pan, Amp tremolo |
+| Vowel | Ah, Talk box, Wow on the bar, Yoy yoy, every quarter, Small radio voice, Giant, Gentle colour, Slow drift, free |
 | Vocoder | Robot, Clear words, Smooth choir, Small and bright, Giant, Whisper, Under the track |
 
 ## Where they are kept

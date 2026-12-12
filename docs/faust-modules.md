@@ -34,6 +34,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
 | Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock and starts on its beats |
+| Vowel | `modules/effects/vowel.dsp` | Filter shaped like a mouth: the sound says ah, eh, ee, oh or oo, and talks when the vowel moves with the clock or the playing |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
@@ -357,6 +358,27 @@ hit into a build.
 | damping | 1500 to 20000 Hz | 6000 | Above this the tail dies fast; lower is a softer room |
 | predelay | 20 to 100 ms | 20 | Gap before the reverb starts |
 | mix | 0 to 1 | 0.25 | Wet level; the dry level drops as it rises |
+
+### Vowel
+
+A filter shaped like a mouth: three resonances placed where a mouth puts them for a vowel, so a synth or a
+guitar seems to say it. Move the vowel by hand, with the track's clock or with how loud the playing is, and
+the sound talks.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| vowel | 0 to 1 | 0 | Which vowel: 0 ah, 0.25 eh, 0.5 ee, 0.75 oh, 1 oo, or anywhere between two |
+| move | 0 to 1 | 0 | How far a cycle carries the vowel to either side; 1 is half the line each way |
+| sync | Off, On | On | On: a cycle is a note length on the track's own clock and sits on its beats. Off: it is `rate` |
+| division | 4 bars, 2 bars, Bar, Half, Quarter, Eighth | Bar | The length of a cycle when `sync` is on |
+| rate | 0.02 to 10 Hz | 0.5 | Cycles a second when `sync` is off |
+| follow | -1 to 1 | 0 | Louder playing moves the vowel: over 0 towards oo, under 0 towards ah |
+| size | -1 to 1 | 0 | How big the mouth is: under 0 larger and darker, over 0 smaller and brighter |
+| sharpness | 0 to 1 | 0.5 | How narrow the resonances are: low is a gentle colour, high a clear voice |
+| mix | 0 to 1 | 1 | 0 is the sound as it came, 1 only the vowel |
+
+It works best on sounds with plenty of overtones: a sawtooth, a distorted guitar, a full chord. For a voice
+made from scratch use the Choir instrument.
 
 ### Tremolo
 

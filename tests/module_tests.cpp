@@ -2602,6 +2602,49 @@ TEST_SUITE("modules") {
         checkSpeed("limiter", ref);
     }
 
+    TEST_CASE("vowel: each vowel lets through what a mouth would, and it moves with the clock, the playing and the size") {
+        // How much of a steady tone comes through.
+        auto through = [](double hz, std::map<std::string, float> p, float level = 0.1f, double from = 1.0, double to = 1.9) {
+            const auto in = sine(hz, 2.0, level);
+            auto r = render(*load("effects/vowel.dsp", std::move(p)).processor, 2.0, &in, {}, 120.0);
+            CHECK(allFinite(r.audio));
+            return rms(r.audio, from, to) / rms(in, from, to);
+        };
+        // "Ah" passes 700 and 1150 Hz; "ee" and "oo" do not.
+        CHECK(through(700.0, {{"vowel", 0.f}}) > through(700.0, {{"vowel", 0.5f}}) * 3);
+        CHECK(through(1150.0, {{"vowel", 0.f}}) > through(1150.0, {{"vowel", 0.5f}}) * 3);
+        CHECK(through(1150.0, {{"vowel", 0.f}}) > through(1150.0, {{"vowel", 1.f}}) * 1.5);
+        // "Ee" passes 280 and 2250 Hz, where "ah" passes little.
+        CHECK(through(2250.0, {{"vowel", 0.5f}}) > through(2250.0, {{"vowel", 0.f}}) * 3);
+        CHECK(through(280.0, {{"vowel", 0.5f}}) > through(280.0, {{"vowel", 0.f}}) * 2);
+        // A vowel's own strongest place comes through about as loud as it went in.
+        CHECK(through(700.0, {{"vowel", 0.f}}) > 0.7);
+        CHECK(through(700.0, {{"vowel", 0.f}}) < 2.0);
+        // A smaller mouth moves everything up: 860 Hz now passes where 700 did.
+        CHECK(through(860.0, {{"vowel", 0.f}, {"size", 1.f}}) > through(860.0, {{"vowel", 0.f}}) * 1.5);
+        // Sharper resonances let less through beside them.
+        CHECK(through(900.0, {{"vowel", 0.f}, {"sharpness", 1.f}}) < through(900.0, {{"vowel", 0.f}, {"sharpness", 0.f}}) * 0.7);
+        // Move: over a cycle of a quarter at 120 BPM the vowel goes to one side and back, so a tone at
+        // "ah"'s place is loud at one point of each half second and quiet at another, in the same places every beat.
+        std::map<std::string, float> moving{{"vowel", 0.25f}, {"move", 1.f}, {"division", 4.f}};
+        const double towardsOh = through(700.0, moving, 0.1f, 1.10, 1.15), towardsAh = through(700.0, moving, 0.1f, 1.35, 1.40);
+        CHECK(towardsAh > towardsOh * 3);
+        CHECK(through(700.0, moving, 0.1f, 1.60, 1.65) == doctest::Approx(towardsOh).epsilon(0.1));
+        // Follow: loud playing moves the vowel, here from "ee" back towards "ah"; quiet playing leaves it.
+        CHECK(through(700.0, {{"vowel", 0.5f}, {"follow", -1.f}}, 0.5f) > through(700.0, {{"vowel", 0.5f}}, 0.5f) * 3);
+        CHECK(through(700.0, {{"vowel", 0.5f}, {"follow", -1.f}}, 0.003f) < through(700.0, {{"vowel", 0.5f}}, 0.003f) * 1.5);
+        // Mix 0 is the sound as it came.
+        const auto ph = phrase(3.0);
+        auto dry = render(*load("effects/vowel.dsp", {{"mix", 0.f}}).processor, 3.0, &ph);
+        CHECK(rms(dry.audio, 0.5, 3.0) == doctest::Approx(rms(ph, 0.5, 3.0)).epsilon(0.001));
+
+        auto ref = render(*load("effects/vowel.dsp", {{"vowel", 0.5f}, {"move", 1.f}, {"division", 4.f}}).processor, 3.0, &ph, {}, 100.0);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) <= 1.0);
+        checkReference("vowel", ref.audio);
+        checkSpeed("vowel", ref);
+    }
+
     TEST_CASE("filter: each mode keeps its side of the cutoff, and the sweep follows the track's tempo") {
         const auto low = sine(100.0, 1.0, 0.25), high = sine(8000.0, 1.0, 0.25);
         auto level = [&](float mode, const AudioData& in) {
