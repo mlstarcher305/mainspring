@@ -193,6 +193,59 @@ json TrackKinds::toJson(const TrackKindDef& d) {
     return j;
 }
 
+namespace {
+
+// The editor a kind's tracks open when the package names none.
+std::string editorOf(const TrackKindDef& d) {
+    if (!d.editor.empty()) return d.editor;
+    if (d.holdsSignal()) return "signal-lanes";
+    if (d.holdsMidi()) return "piano-roll";
+    if (d.holdsAudio()) return "audio";
+    return "none";
+}
+
+std::vector<std::string> sortedHolds(const TrackKindDef& d) {
+    auto h = d.holds;
+    std::sort(h.begin(), h.end());
+    return h;
+}
+
+}  // namespace
+
+std::string TrackKinds::misfit(const TrackKindDef& def) const {
+    if (def.owner == "bundled") return "";
+    // A package with a bundled kind's own id replaces it: allowed.
+    if (auto own = layers_.find(def.id); own != layers_.end() && !own->second.empty() && own->second.front().owner == "bundled")
+        return "";
+    for (const auto& [id, stack] : layers_) {
+        if (stack.empty() || stack.front().owner != "bundled") continue;
+        const TrackKindDef& b = stack.front();
+        if (sortedHolds(b) != sortedHolds(def) || editorOf(b) != editorOf(def)) continue;
+        // Signal kinds differ by their lanes: "RGB light" and "Stepper axis"
+        // are different things to draw and send.
+        if (def.holdsSignal() && !def.signal.lanes.empty()) return "";
+
+        std::string parts;
+        auto part = [&](const std::string& text) { parts += " " + text; };
+        bool instrument = false, effect = false;
+        for (const auto& s : def.slots) (s.slot == 0 ? instrument : effect) = true;
+        if (instrument)
+            part("Ship what is in slot 0 as an instrument (a Faust or WebAssembly file in modules/instruments, or in an "
+                 "extension's \"modules\").");
+        if (effect)
+            part("Ship what is in its insert slots as an audio effect (a Faust or WebAssembly file in modules/effects, or in "
+                 "an extension's \"modules\").");
+        if (!def.midiEffects.empty()) part("Ship its MIDI effects as MIDI-effect modules (modules/midi-effects).");
+        if (!def.controls.empty()) part("A strip for one track is mixer.declareControls; a module's own knobs show on any track that loads it.");
+        if (def.player != b.player) part("The clip player is a setting of any track (tracks.update with player).");
+        if (def.holdsSignal()) part("Give a signal kind its own lanes, or offer a preset with signals.registerType.");
+        return "kind " + def.id + ": this is the " + b.name + " track type with a different starting setup, not a new type of track. " +
+               "A track type is only for a new sort of content or a new editor." + parts +
+               " Instruments and effects load on any track. See docs/EXTENDING.md.";
+    }
+    return "";
+}
+
 TrackKinds::TrackKinds() {
     for (const char* text : bundledKinds) {
         TrackKindDef d;
@@ -210,6 +263,10 @@ bool TrackKinds::add(TrackKindDef def, std::string& error) {
         return false;
     }
     if (def.name.empty()) def.name = def.id;
+    if (std::string why = misfit(def); !why.empty()) {
+        error = std::move(why);
+        return false;
+    }
     auto& stack = layers_[def.id];
     if (stack.empty()) order_.push_back(def.id);
     auto same = std::find_if(stack.begin(), stack.end(), [&](const TrackKindDef& d) {
@@ -271,6 +328,7 @@ int TrackKinds::loadFolder(const std::string& dir, std::vector<std::string>& err
         }
     }
     ++revision_;
+    refused_.clear();
     std::error_code ec;
     if (!fs::is_directory(dir, ec)) return 0;
     std::vector<fs::path> folders;
@@ -279,6 +337,10 @@ int TrackKinds::loadFolder(const std::string& dir, std::vector<std::string>& err
     std::sort(folders.begin(), folders.end());
     int n = 0;
     for (const auto& f : folders) {
+        auto refuse = [&](const std::string& id, const std::string& name, const std::string& why) {
+            errors.push_back((f / "signalbox-kind.json").string() + ": " + why);
+            refused_.push_back({f.string(), id.empty() ? f.filename().string() : id, name.empty() ? f.filename().string() : name, why});
+        };
         std::ifstream in(f / "signalbox-kind.json");
         std::stringstream ss;
         ss << in.rdbuf();
@@ -286,16 +348,20 @@ int TrackKinds::loadFolder(const std::string& dir, std::vector<std::string>& err
         TrackKindDef d;
         std::string error;
         if (j.is_discarded()) {
-            errors.push_back((f / "signalbox-kind.json").string() + ": not valid JSON");
+            refuse("", "", "not valid JSON");
             continue;
         }
         if (!parse(j, d, error)) {
-            errors.push_back((f / "signalbox-kind.json").string() + ": " + error);
+            refuse("", j.is_object() && j.contains("name") && j["name"].is_string() ? j["name"].get<std::string>() : "", error);
             continue;
         }
         d.owner = "folder";
         d.folder = f.string();
-        if (add(std::move(d), error)) ++n;
+        const std::string id = d.id, name = d.name;
+        if (add(std::move(d), error))
+            ++n;
+        else
+            refuse(id, name, error);
     }
     return n;
 }

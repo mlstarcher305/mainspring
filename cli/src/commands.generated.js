@@ -1016,7 +1016,7 @@ export const commands = [
     "verb": "set",
     "method": "slots.set",
     "summary": "Put an instrument or effect in a track's slot, or empty it.",
-    "description": "Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello).",
+    "description": "Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello). This is how every instrument (slot 0) and audio effect (slot 1 and up) is used, on any track: a new sound is a module for a slot, never a new track kind.",
     "params": [
       {
         "name": "track",
@@ -4706,8 +4706,8 @@ export const commands = [
     "namespace": "kinds",
     "verb": "list",
     "method": "kinds.list",
-    "summary": "List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.",
-    "description": "A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.",
+    "summary": "List the track kinds: bundled ones (audio, midi, signal, trigger), packages from the kinds folder and ones registered by extensions.",
+    "description": "A kind says what a track holds and how it is edited; it is not the place for a sound (see kinds.register). Turned-off kinds are listed with enabled false.",
     "params": [],
     "example": {
       "name": "The bundled kinds",
@@ -4746,7 +4746,7 @@ export const commands = [
     "verb": "register",
     "method": "kinds.register",
     "summary": "Offer a track kind, or replace one with the same id while this connection is open.",
-    "description": "Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.",
+    "description": "Only for a new sort of content or a new way to edit it (a motor axis, a lighting fixture, clips with their own editor). A kind that holds what a bundled kind holds and opens the same editor is refused with error 1004 and a message saying what it is instead: a sound that shapes audio is an audio effect, a sound played by notes is an instrument and something that changes notes is a MIDI effect; each is a Faust or WebAssembly module that loads on any track (slots.set, midifx.add). docs/EXTENDING.md has the whole decision guide. Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.",
     "params": [
       {
         "name": "kind",
@@ -4758,11 +4758,11 @@ export const commands = [
       }
     ],
     "example": {
-      "name": "Offer a tape track",
+      "name": "Offer a motor axis track",
       "argv": [
         "kinds",
         "register",
-        "{\"id\":\"org.example.tape\",\"name\":\"Tape\",\"holds\":[\"audio\"],\"inputs\":{\"audio\":true},\"slots\":[{\"slot\":1,\"kind\":\"builtin\",\"name\":\"test-tone\"}],\"colour\":\"#c2410c\",\"editor\":\"audio\",\"lane\":\"waveform\",\"controls\":[{\"id\":\"level\",\"label\":\"Level\",\"kind\":\"fader\",\"unit\":\"dB\",\"min\":0,\"max\":4,\"default\":0.8,\"target\":\"gain\"}]}"
+        "{\"id\":\"org.example.axis\",\"name\":\"Motor axis\",\"holds\":[\"signal\"],\"signal\":{\"type\":\"\",\"port\":\"\",\"loop\":0,\"lanes\":[{\"id\":\"position\",\"name\":\"Position\",\"max\":1,\"address\":\"/axis/position\"}]},\"colour\":\"#0d9488\"}"
       ]
     }
   },
@@ -4782,11 +4782,11 @@ export const commands = [
       }
     ],
     "example": {
-      "name": "Take back the tape kind",
+      "name": "Take back the motor axis kind",
       "argv": [
         "kinds",
         "unregister",
-        "org.example.tape"
+        "org.example.axis"
       ]
     }
   },
@@ -4829,6 +4829,7 @@ export const commands = [
     "verb": "reload",
     "method": "kinds.reload",
     "summary": "Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package.",
+    "description": "Packages that could not be read, and packages that are not a track kind at all (a bundled kind with an effect or instrument loaded), are listed in errors with what to do instead.",
     "localOnly": true,
     "params": [],
     "example": {

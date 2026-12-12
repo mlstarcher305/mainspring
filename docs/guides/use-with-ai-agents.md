@@ -52,8 +52,13 @@ so, and the next call connects.
 - **`docs_read`**: returns any page of these docs, including this guide, the
   extension rules and the full reference. The same pages are also MCP
   resources at `signalbox://docs/<page>.md`.
-- **A `new_extension` prompt** that sets the agent up to write an
-  extension from a one-line idea.
+- **`extending_guide`**: the decision guide that says which kind of thing an
+  idea is (instrument, audio effect, MIDI effect, program, view, driver, track
+  kind). The server's instructions tell the agent to call it before building,
+  and the short form of the rule is in the tool's description, so it is in
+  front of the agent even if it never opens a doc.
+- **A `new_extension` prompt** that sets the agent up to add something from a
+  one-line idea. It has the agent name the kind it chose before writing code.
 
 The MCP server runs on your computer, so it has full access, including the
 file methods (`project_save`, `clips_addAudio`, `extensions_install`). The
@@ -67,6 +72,12 @@ agent can change your open project. Save first if that matters.
 - "Write an extension that turns the chords on my Chords track into a strummed guitar pattern on a new track. Test it and install it."
 - "Watch the extension log for org.example.chord-stabs and fix whatever it complains about."
 
+Agents tend to reach for the biggest container: asked for "tape", one built a
+whole track type where an audio effect was wanted. If an agent proposes a track
+type, a new tab or a new window for something that is a sound, point it at
+[EXTENDING.md](../EXTENDING.md). Signalbox also refuses a track kind that is an
+ordinary track with a sound loaded, and the error tells the agent what to build.
+
 For extensions, an agent does best with the files open as well as the MCP
 tools: run Claude Code in the repository, so it can read `extensions/` for
 examples, write the new folder, run its test with `node --test`, and install
@@ -77,7 +88,7 @@ it with `extensions_install`.
 Agents that can run commands can use the [`signalbox` command](command-line.md)
 instead: JSON output, clear exit codes, `--help` from the schema. Agents that
 write code do well with the SDK and the docs alone. Point
-them at [first-script.md](first-script.md), [EXTENSIONS.md](../EXTENSIONS.md)
+them at [EXTENDING.md](../EXTENDING.md), [first-script.md](first-script.md), [EXTENSIONS.md](../EXTENSIONS.md)
 and [api/reference.md](../api/reference.md). The schema itself is at
 `api/signalbox.openrpc.json`.
 

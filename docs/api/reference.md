@@ -1757,7 +1757,7 @@ await ms.tracks.setInput({ track: "drums", left: 0 });
 
 ### slots.set
 
-Put an instrument or effect in a track's slot, or empty it. Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the "faust" capability, plugins the "plugins" capability (see session.hello).
+Put an instrument or effect in a track's slot, or empty it. Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the "faust" capability, plugins the "plugins" capability (see session.hello). This is how every instrument (slot 0) and audio effect (slot 1 and up) is used, on any track: a new sound is a module for a slot, never a new track kind.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -8979,7 +8979,7 @@ await ms.mixer.removeSlot({ strip: "bells", slot: 1 });
 
 ### kinds.list
 
-List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions. A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.
+List the track kinds: bundled ones (audio, midi, signal, trigger), packages from the kinds folder and ones registered by extensions. A kind says what a track holds and how it is edited; it is not the place for a sound (see kinds.register). Turned-off kinds are listed with enabled false.
 
 No parameters.
 
@@ -9095,7 +9095,7 @@ await ms.kinds.get({ kind: "audio" });
 
 ### kinds.register
 
-Offer a track kind, or replace one with the same id while this connection is open. Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.
+Offer a track kind, or replace one with the same id while this connection is open. Only for a new sort of content or a new way to edit it (a motor axis, a lighting fixture, clips with their own editor). A kind that holds what a bundled kind holds and opens the same editor is refused with error 1004 and a message saying what it is instead: a sound that shapes audio is an audio effect, a sound played by notes is an instrument and something that changes notes is a MIDI effect; each is a Faust or WebAssembly module that loads on any track (slots.set, midifx.add). docs/EXTENDING.md has the whole decision guide. Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -9109,10 +9109,10 @@ OSC: not available.
 
 Sends: `tracks.changed`
 
-Example, Offer a tape track:
+Example, Offer a motor axis track:
 
 ```ts
-await ms.kinds.register({ kind: {id: "org.example.tape", name: "Tape", holds: ["audio"], inputs: {audio: true}, slots: [{slot: 1, kind: "builtin", name: "test-tone"}], colour: "#c2410c", editor: "audio", lane: "waveform", controls: [{id: "level", label: "Level", kind: "fader", unit: "dB", min: 0, max: 4, default: 0.8, target: "gain"}]} });
+await ms.kinds.register({ kind: {id: "org.example.axis", name: "Motor axis", holds: ["signal"], signal: {type: "", port: "", loop: 0, lanes: [{id: "position", name: "Position", max: 1, address: "/axis/position"}]}, colour: "#0d9488"} });
 ```
 
 ```json
@@ -9122,36 +9122,25 @@ await ms.kinds.register({ kind: {id: "org.example.tape", name: "Tape", holds: ["
   "method": "kinds.register",
   "params": {
     "kind": {
-      "id": "org.example.tape",
-      "name": "Tape",
+      "id": "org.example.axis",
+      "name": "Motor axis",
       "holds": [
-        "audio"
+        "signal"
       ],
-      "inputs": {
-        "audio": true
+      "signal": {
+        "type": "",
+        "port": "",
+        "loop": 0,
+        "lanes": [
+          {
+            "id": "position",
+            "name": "Position",
+            "max": 1,
+            "address": "/axis/position"
+          }
+        ]
       },
-      "slots": [
-        {
-          "slot": 1,
-          "kind": "builtin",
-          "name": "test-tone"
-        }
-      ],
-      "colour": "#c2410c",
-      "editor": "audio",
-      "lane": "waveform",
-      "controls": [
-        {
-          "id": "level",
-          "label": "Level",
-          "kind": "fader",
-          "unit": "dB",
-          "min": 0,
-          "max": 4,
-          "default": 0.8,
-          "target": "gain"
-        }
-      ]
+      "colour": "#0d9488"
     }
   }
 }
@@ -9159,46 +9148,47 @@ await ms.kinds.register({ kind: {id: "org.example.tape", name: "Tape", holds: ["
 
 ```json
 {
-  "id": "org.example.tape",
-  "name": "Tape",
+  "colour": "#0d9488",
+  "controls": [],
   "description": "",
+  "editor": "",
+  "enabled": true,
+  "folder": "",
+  "gain": 0.8,
   "holds": [
-    "audio"
+    "signal"
   ],
+  "id": "org.example.axis",
   "inputs": {
-    "audio": true,
+    "audio": false,
     "midi": false
   },
+  "lane": "",
+  "midiEffects": false,
   "monitor": "auto",
-  "gain": 0.8,
-  "player": "stretch",
-  "slots": [
-    {
-      "slot": 1,
-      "kind": "builtin",
-      "name": "test-tone"
-    }
-  ],
-  "signal": null,
-  "editor": "audio",
-  "lane": "waveform",
-  "colour": "#c2410c",
-  "controls": [
-    {
-      "id": "level",
-      "label": "Level",
-      "kind": "fader",
-      "unit": "dB",
-      "min": 0,
-      "max": 4,
-      "default": 0.8,
-      "target": "gain"
-    }
-  ],
+  "name": "Motor axis",
   "owner": "client",
-  "folder": "",
-  "enabled": true,
-  "replaces": false
+  "player": "stretch",
+  "replaces": false,
+  "signal": {
+    "lanes": [
+      {
+        "address": "/axis/position",
+        "cues": [],
+        "default": 0,
+        "id": "position",
+        "kind": "curve",
+        "max": 1,
+        "min": 0,
+        "name": "Position",
+        "points": []
+      }
+    ],
+    "loop": 0,
+    "port": "",
+    "type": ""
+  },
+  "slots": []
 }
 ```
 
@@ -9218,10 +9208,10 @@ OSC: not available.
 
 Sends: `tracks.changed`
 
-Example, Take back the tape kind (after kinds.register):
+Example, Take back the motor axis kind (after kinds.register):
 
 ```ts
-await ms.kinds.unregister({ kind: "org.example.tape" });
+await ms.kinds.unregister({ kind: "org.example.axis" });
 ```
 
 ```json
@@ -9230,14 +9220,14 @@ await ms.kinds.unregister({ kind: "org.example.tape" });
   "id": 1,
   "method": "kinds.unregister",
   "params": {
-    "kind": "org.example.tape"
+    "kind": "org.example.axis"
   }
 }
 ```
 
 ```json
 {
-  "removed": "org.example.tape"
+  "removed": "org.example.axis"
 }
 ```
 
@@ -9306,7 +9296,7 @@ await ms.kinds.setEnabled({ kind: "signal", enabled: false });
 
 ### kinds.reload
 
-Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package.
+Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package. Packages that could not be read, and packages that are not a track kind at all (a bundled kind with an effect or instrument loaded), are listed in errors with what to do instead.
 
 No parameters.
 
@@ -14655,12 +14645,12 @@ type TrackKindSlot = {
 
 ### TrackKindPackage
 
-A track kind as written in a package's signalbox-kind.json. Unknown keys are ignored.
+A track kind as written in a package's signalbox-kind.json. Unknown keys are ignored. A kind is for a new sort of content or a new editor; an instrument, an effect or a MIDI effect is a module that loads on any track, and a kind that only adds one to a bundled kind is refused (docs/EXTENDING.md).
 
 ```ts
 type TrackKindPackage = {
   id: TrackKind;
-  /** Display name, also the base of new tracks' names ("Tape 1"). */
+  /** Display name, also the base of new tracks' names ("Motor axis 1"). */
   name?: string;
   /** One sentence for menus. */
   description?: string;
@@ -14676,7 +14666,7 @@ type TrackKindPackage = {
   /** Starting fader, linear (default 0.8). */
   gain?: number;
   player?: ClipPlayer;
-  /** What new tracks start with in their slots. */
+  /** What new tracks start with in their slots. Starting slots alone do not make a kind: the instrument or effect itself is a module. */
   slots?: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
   signal?: SignalTrack | null;

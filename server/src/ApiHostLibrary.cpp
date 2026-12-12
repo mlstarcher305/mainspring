@@ -419,6 +419,22 @@ json ApiHost::library() {
         items.push_back(std::move(j));
     }
 
+    // Packages in the kinds folder that were not taken: unreadable, or not a
+    // track kind at all (an audio or MIDI track with a sound loaded). Listed
+    // with the reason so they can be seen and removed.
+    for (const auto& r : session_.kinds().refused()) {
+        json j = item("kind", r.id, r.name);
+        j["description"] = "A package in the track types folder that Signalbox did not load.";
+        j["enabled"] = false;
+        j["status"] = "error";
+        j["problem"] = r.error;
+        j["inUse"] = kindUse[r.id];
+        j["source"] = "user";
+        j["path"] = r.folder;
+        j["can"] = can(false, true, true, true);
+        items.push_back(std::move(j));
+    }
+
     // ---- signal track types (presets of the signal kind, offered by extensions)
     for (const auto& t : session_.trackTypes()) {
         json j = item("signal-type", t.id, t.name);

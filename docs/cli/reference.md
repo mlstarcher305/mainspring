@@ -2252,7 +2252,7 @@ signalbox mixer remove-slot bells 1
 
 ### signalbox kinds list
 
-List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.
+List the track kinds: bundled ones (audio, midi, signal, trigger), packages from the kinds folder and ones registered by extensions.
 
 ```
 signalbox kinds list
@@ -2290,10 +2290,10 @@ signalbox kinds register <kind>
 
 - `<kind>` (json): The kind, as in a package's signalbox-kind.json.
 
-Example, offer a tape track:
+Example, offer a motor axis track:
 
 ```sh
-signalbox kinds register '{"id":"org.example.tape","name":"Tape","holds":["audio"],"inputs":{"audio":true},"slots":[{"slot":1,"kind":"builtin","name":"test-tone"}],"colour":"#c2410c","editor":"audio","lane":"waveform","controls":[{"id":"level","label":"Level","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain"}]}'
+signalbox kinds register '{"id":"org.example.axis","name":"Motor axis","holds":["signal"],"signal":{"type":"","port":"","loop":0,"lanes":[{"id":"position","name":"Position","max":1,"address":"/axis/position"}]},"colour":"#0d9488"}'
 ```
 
 ### signalbox kinds unregister
@@ -2306,10 +2306,10 @@ signalbox kinds unregister <kind>
 
 - `<kind>` (string): The kind's id.
 
-Example, take back the tape kind:
+Example, take back the motor axis kind:
 
 ```sh
-signalbox kinds unregister org.example.tape
+signalbox kinds unregister org.example.axis
 ```
 
 ### signalbox kinds set-enabled

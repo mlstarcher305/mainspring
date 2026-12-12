@@ -1794,7 +1794,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </section>
 <h2 class="sec">slots</h2>
 <section class="m" id="slots.set"><h3>slots.set</h3><p class="sum">Put an instrument or effect in a track's slot, or empty it.</p>
-<p class="desc">Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the &quot;faust&quot; capability, plugins the &quot;plugins&quot; capability (see session.hello).</p>
+<p class="desc">Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the &quot;faust&quot; capability, plugins the &quot;plugins&quot; capability (see session.hello). This is how every instrument (slot 0) and audio effect (slot 1 and up) is used, on any track: a new sound is a module for a slot, never a new track kind.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/slots/set track slot kind name</span><span class="tag">sends slot.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -7081,8 +7081,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <h2 class="sec">kinds</h2>
-<section class="m" id="kinds.list"><h3>kinds.list</h3><p class="sum">List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.</p>
-<p class="desc">A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.</p>
+<section class="m" id="kinds.list"><h3>kinds.list</h3><p class="sum">List the track kinds: bundled ones (audio, midi, signal, trigger), packages from the kinds folder and ones registered by extensions.</p>
+<p class="desc">A kind says what a track holds and how it is edited; it is not the place for a sound (see kinds.register). Turned-off kinds are listed with enabled false.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <div>Result: <code>{ kinds: TrackKindInfo[]; }</code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">The bundled kinds</div>
@@ -7167,15 +7167,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="kinds.register"><h3>kinds.register</h3><p class="sum">Offer a track kind, or replace one with the same id while this connection is open.</p>
-<p class="desc">Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.</p>
+<p class="desc">Only for a new sort of content or a new way to edit it (a motor axis, a lighting fixture, clips with their own editor). A kind that holds what a bundled kind holds and opens the same editor is refused with error 1004 and a message saying what it is instead: a sound that shapes audio is an audio effect, a sound played by notes is an instrument and something that changes notes is a MIDI effect; each is a Faust or WebAssembly module that loads on any track (slots.set, midifx.add). docs/EXTENDING.md has the whole decision guide. Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>kind</code> <span class="req">required</span></td><td><code>TrackKindPackage</code></td><td>The kind, as in a package's signalbox-kind.json.</td></tr>
 </table>
 <div>Result: <code><a href="#type-TrackKindInfo">TrackKindInfo</a></code></div>
 <div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Offer a tape track</div>
-<pre>await ms.kinds.register({ kind: {id: &quot;org.example.tape&quot;, name: &quot;Tape&quot;, holds: [&quot;audio&quot;], inputs: {audio: true}, slots: [{slot: 1, kind: &quot;builtin&quot;, name: &quot;test-tone&quot;}], colour: &quot;#c2410c&quot;, editor: &quot;audio&quot;, lane: &quot;waveform&quot;, controls: [{id: &quot;level&quot;, label: &quot;Level&quot;, kind: &quot;fader&quot;, unit: &quot;dB&quot;, min: 0, max: 4, default: 0.8, target: &quot;gain&quot;}]} });</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Offer a motor axis track</div>
+<pre>await ms.kinds.register({ kind: {id: &quot;org.example.axis&quot;, name: &quot;Motor axis&quot;, holds: [&quot;signal&quot;], signal: {type: &quot;&quot;, port: &quot;&quot;, loop: 0, lanes: [{id: &quot;position&quot;, name: &quot;Position&quot;, max: 1, address: &quot;/axis/position&quot;}]}, colour: &quot;#0d9488&quot;} });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
@@ -7183,79 +7183,69 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;kinds.register&quot;,
   &quot;params&quot;: {
     &quot;kind&quot;: {
-      &quot;id&quot;: &quot;org.example.tape&quot;,
-      &quot;name&quot;: &quot;Tape&quot;,
+      &quot;id&quot;: &quot;org.example.axis&quot;,
+      &quot;name&quot;: &quot;Motor axis&quot;,
       &quot;holds&quot;: [
-        &quot;audio&quot;
+        &quot;signal&quot;
       ],
-      &quot;inputs&quot;: {
-        &quot;audio&quot;: true
+      &quot;signal&quot;: {
+        &quot;type&quot;: &quot;&quot;,
+        &quot;port&quot;: &quot;&quot;,
+        &quot;loop&quot;: 0,
+        &quot;lanes&quot;: [
+          {
+            &quot;id&quot;: &quot;position&quot;,
+            &quot;name&quot;: &quot;Position&quot;,
+            &quot;max&quot;: 1,
+            &quot;address&quot;: &quot;/axis/position&quot;
+          }
+        ]
       },
-      &quot;slots&quot;: [
-        {
-          &quot;slot&quot;: 1,
-          &quot;kind&quot;: &quot;builtin&quot;,
-          &quot;name&quot;: &quot;test-tone&quot;
-        }
-      ],
-      &quot;colour&quot;: &quot;#c2410c&quot;,
-      &quot;editor&quot;: &quot;audio&quot;,
-      &quot;lane&quot;: &quot;waveform&quot;,
-      &quot;controls&quot;: [
-        {
-          &quot;id&quot;: &quot;level&quot;,
-          &quot;label&quot;: &quot;Level&quot;,
-          &quot;kind&quot;: &quot;fader&quot;,
-          &quot;unit&quot;: &quot;dB&quot;,
-          &quot;min&quot;: 0,
-          &quot;max&quot;: 4,
-          &quot;default&quot;: 0.8,
-          &quot;target&quot;: &quot;gain&quot;
-        }
-      ]
+      &quot;colour&quot;: &quot;#0d9488&quot;
     }
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;id&quot;: &quot;org.example.tape&quot;,
-  &quot;name&quot;: &quot;Tape&quot;,
+  &quot;colour&quot;: &quot;#0d9488&quot;,
+  &quot;controls&quot;: [],
   &quot;description&quot;: &quot;&quot;,
+  &quot;editor&quot;: &quot;&quot;,
+  &quot;enabled&quot;: true,
+  &quot;folder&quot;: &quot;&quot;,
+  &quot;gain&quot;: 0.8,
   &quot;holds&quot;: [
-    &quot;audio&quot;
+    &quot;signal&quot;
   ],
+  &quot;id&quot;: &quot;org.example.axis&quot;,
   &quot;inputs&quot;: {
-    &quot;audio&quot;: true,
+    &quot;audio&quot;: false,
     &quot;midi&quot;: false
   },
+  &quot;lane&quot;: &quot;&quot;,
+  &quot;midiEffects&quot;: false,
   &quot;monitor&quot;: &quot;auto&quot;,
-  &quot;gain&quot;: 0.8,
-  &quot;player&quot;: &quot;stretch&quot;,
-  &quot;slots&quot;: [
-    {
-      &quot;slot&quot;: 1,
-      &quot;kind&quot;: &quot;builtin&quot;,
-      &quot;name&quot;: &quot;test-tone&quot;
-    }
-  ],
-  &quot;signal&quot;: null,
-  &quot;editor&quot;: &quot;audio&quot;,
-  &quot;lane&quot;: &quot;waveform&quot;,
-  &quot;colour&quot;: &quot;#c2410c&quot;,
-  &quot;controls&quot;: [
-    {
-      &quot;id&quot;: &quot;level&quot;,
-      &quot;label&quot;: &quot;Level&quot;,
-      &quot;kind&quot;: &quot;fader&quot;,
-      &quot;unit&quot;: &quot;dB&quot;,
-      &quot;min&quot;: 0,
-      &quot;max&quot;: 4,
-      &quot;default&quot;: 0.8,
-      &quot;target&quot;: &quot;gain&quot;
-    }
-  ],
+  &quot;name&quot;: &quot;Motor axis&quot;,
   &quot;owner&quot;: &quot;client&quot;,
-  &quot;folder&quot;: &quot;&quot;,
-  &quot;enabled&quot;: true,
-  &quot;replaces&quot;: false
+  &quot;player&quot;: &quot;stretch&quot;,
+  &quot;replaces&quot;: false,
+  &quot;signal&quot;: {
+    &quot;lanes&quot;: [
+      {
+        &quot;address&quot;: &quot;/axis/position&quot;,
+        &quot;cues&quot;: [],
+        &quot;default&quot;: 0,
+        &quot;id&quot;: &quot;position&quot;,
+        &quot;kind&quot;: &quot;curve&quot;,
+        &quot;max&quot;: 1,
+        &quot;min&quot;: 0,
+        &quot;name&quot;: &quot;Position&quot;,
+        &quot;points&quot;: []
+      }
+    ],
+    &quot;loop&quot;: 0,
+    &quot;port&quot;: &quot;&quot;,
+    &quot;type&quot;: &quot;&quot;
+  },
+  &quot;slots&quot;: []
 }</pre></div></div>
 </section>
 <section class="m" id="kinds.unregister"><h3>kinds.unregister</h3><p class="sum">Take back a track kind this connection registered.</p>
@@ -7265,18 +7255,18 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 </table>
 <div>Result: <code>{ removed: string; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
-<div class="lbl" style="margin-top:14px;font-weight:600">Take back the tape kind <span style="font-weight:400">(after kinds.register)</span></div>
-<pre>await ms.kinds.unregister({ kind: &quot;org.example.tape&quot; });</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Take back the motor axis kind <span style="font-weight:400">(after kinds.register)</span></div>
+<pre>await ms.kinds.unregister({ kind: &quot;org.example.axis&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;kinds.unregister&quot;,
   &quot;params&quot;: {
-    &quot;kind&quot;: &quot;org.example.tape&quot;
+    &quot;kind&quot;: &quot;org.example.axis&quot;
   }
 }</pre></div><div><div class="lbl">Result</div><pre>{
-  &quot;removed&quot;: &quot;org.example.tape&quot;
+  &quot;removed&quot;: &quot;org.example.axis&quot;
 }</pre></div></div>
 </section>
 <section class="m" id="kinds.setEnabled"><h3>kinds.setEnabled</h3><p class="sum">Turn a track kind on or off, and remember the choice.</p>
@@ -7326,6 +7316,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="kinds.reload"><h3>kinds.reload</h3><p class="sum">Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package.</p>
+<p class="desc">Packages that could not be read, and packages that are not a track kind at all (a bundled kind with an effect or instrument loaded), are listed in errors with what to do instead.</p>
 <div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span></div>
 <div>Result: <code>{ /** The folder read, empty when there is none. */ folder: string; kinds: TrackKindInfo[]; /** Packages that could not be read, and why. */ errors: string[]; }</code></div>
 <div style="margin-top:6px">Errors: <code>1007</code> Only from this computer</div>
@@ -10737,10 +10728,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   code?: string;
   pluginId?: string;
 };</pre></section>
-<section class="m" id="type-TrackKindPackage"><h3>TrackKindPackage</h3><p class="desc">A track kind as written in a package's signalbox-kind.json. Unknown keys are ignored.</p>
+<section class="m" id="type-TrackKindPackage"><h3>TrackKindPackage</h3><p class="desc">A track kind as written in a package's signalbox-kind.json. Unknown keys are ignored. A kind is for a new sort of content or a new editor; an instrument, an effect or a MIDI effect is a module that loads on any track, and a kind that only adds one to a bundled kind is refused (docs/EXTENDING.md).</p>
 <pre>type TrackKindPackage = {
   id: TrackKind;
-  /** Display name, also the base of new tracks' names (&quot;Tape 1&quot;). */
+  /** Display name, also the base of new tracks' names (&quot;Motor axis 1&quot;). */
   name?: string;
   /** One sentence for menus. */
   description?: string;
@@ -10756,7 +10747,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** Starting fader, linear (default 0.8). */
   gain?: number;
   player?: ClipPlayer;
-  /** What new tracks start with in their slots. */
+  /** What new tracks start with in their slots. Starting slots alone do not make a kind: the instrument or effect itself is a module. */
   slots?: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
   signal?: SignalTrack | null;

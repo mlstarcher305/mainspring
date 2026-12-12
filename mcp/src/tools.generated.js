@@ -943,7 +943,7 @@ export const tools = [
   {
     "name": "slots_set",
     "method": "slots.set",
-    "description": "Put an instrument or effect in a track's slot, or empty it.\n\nLoading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Put the synth on the drums): {\"track\":\"drums\",\"slot\":0,\"kind\":\"builtin\",\"name\":\"synth\"}",
+    "description": "Put an instrument or effect in a track's slot, or empty it.\n\nLoading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello). This is how every instrument (slot 0) and audio effect (slot 1 and up) is used, on any track: a new sound is a module for a slot, never a new track kind.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1003 Capability unavailable; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Put the synth on the drums): {\"track\":\"drums\",\"slot\":0,\"kind\":\"builtin\",\"name\":\"synth\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4836,7 +4836,7 @@ export const tools = [
   {
     "name": "kinds_list",
     "method": "kinds.list",
-    "description": "List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.\n\nA kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.",
+    "description": "List the track kinds: bundled ones (audio, midi, signal, trigger), packages from the kinds folder and ones registered by extensions.\n\nA kind says what a track holds and how it is edited; it is not the place for a sound (see kinds.register). Turned-off kinds are listed with enabled false.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -4875,7 +4875,7 @@ export const tools = [
   {
     "name": "kinds_register",
     "method": "kinds.register",
-    "description": "Offer a track kind, or replace one with the same id while this connection is open.\n\nGoes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Offer a tape track): {\"kind\":{\"id\":\"org.example.tape\",\"name\":\"Tape\",\"holds\":[\"audio\"],\"inputs\":{\"audio\":true},\"slots\":[{\"slot\":1,\"kind\":\"builtin\",\"name\":\"test-tone\"}],\"colour\":\"#c2410c\",\"editor\":\"audio\",\"lane\":\"waveform\",\"controls\":[{\"id\":\"level\",\"label\":\"Level\",\"kind\":\"fader\",\"unit\":\"dB\",\"min\":0,\"max\":4,\"default\":0.8,\"target\":\"gain\"}]}}",
+    "description": "Offer a track kind, or replace one with the same id while this connection is open.\n\nOnly for a new sort of content or a new way to edit it (a motor axis, a lighting fixture, clips with their own editor). A kind that holds what a bundled kind holds and opens the same editor is refused with error 1004 and a message saying what it is instead: a sound that shapes audio is an audio effect, a sound played by notes is an instrument and something that changes notes is a MIDI effect; each is a Faust or WebAssembly module that loads on any track (slots.set, midifx.add). docs/EXTENDING.md has the whole decision guide. Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Offer a motor axis track): {\"kind\":{\"id\":\"org.example.axis\",\"name\":\"Motor axis\",\"holds\":[\"signal\"],\"signal\":{\"type\":\"\",\"port\":\"\",\"loop\":0,\"lanes\":[{\"id\":\"position\",\"name\":\"Position\",\"max\":1,\"address\":\"/axis/position\"}]},\"colour\":\"#0d9488\"}}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4894,7 +4894,7 @@ export const tools = [
             "name": {
               "type": "string",
               "maxLength": 200,
-              "description": "Display name, also the base of new tracks' names (\"Tape 1\")."
+              "description": "Display name, also the base of new tracks' names (\"Motor axis 1\")."
             },
             "description": {
               "type": "string",
@@ -4984,7 +4984,7 @@ export const tools = [
                   }
                 }
               },
-              "description": "What new tracks start with in their slots."
+              "description": "What new tracks start with in their slots. Starting slots alone do not make a kind: the instrument or effect itself is a module."
             },
             "signal": {
               "description": "For kinds that hold signal: the lanes, port and loop new tracks start with.",
@@ -5190,7 +5190,7 @@ export const tools = [
   {
     "name": "kinds_unregister",
     "method": "kinds.unregister",
-    "description": "Take back a track kind this connection registered.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Take back the tape kind): {\"kind\":\"org.example.tape\"}",
+    "description": "Take back a track kind this connection registered.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Take back the motor axis kind): {\"kind\":\"org.example.axis\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5245,7 +5245,7 @@ export const tools = [
   {
     "name": "kinds_reload",
     "method": "kinds.reload",
-    "description": "Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1007 Only from this computer.",
+    "description": "Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package.\n\nPackages that could not be read, and packages that are not a track kind at all (a bundled kind with an effect or instrument loaded), are listed in errors with what to do instead.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1007 Only from this computer.",
     "inputSchema": {
       "type": "object",
       "properties": {},

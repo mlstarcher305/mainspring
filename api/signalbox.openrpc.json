@@ -2716,7 +2716,7 @@
     {
       "name": "slots.set",
       "summary": "Put an instrument or effect in a track's slot, or empty it.",
-      "description": "Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello).",
+      "description": "Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the \"faust\" capability, plugins the \"plugins\" capability (see session.hello). This is how every instrument (slot 0) and audio effect (slot 1 and up) is used, on any track: a new sound is a module for a slot, never a new track kind.",
       "params": [
         {
           "name": "track",
@@ -13665,8 +13665,8 @@
     },
     {
       "name": "kinds.list",
-      "summary": "List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.",
-      "description": "A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.",
+      "summary": "List the track kinds: bundled ones (audio, midi, signal, trigger), packages from the kinds folder and ones registered by extensions.",
+      "description": "A kind says what a track holds and how it is edited; it is not the place for a sound (see kinds.register). Turned-off kinds are listed with enabled false.",
       "params": [],
       "result": {
         "name": "result",
@@ -13806,7 +13806,7 @@
     {
       "name": "kinds.register",
       "summary": "Offer a track kind, or replace one with the same id while this connection is open.",
-      "description": "Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.",
+      "description": "Only for a new sort of content or a new way to edit it (a motor axis, a lighting fixture, clips with their own editor). A kind that holds what a bundled kind holds and opens the same editor is refused with error 1004 and a message saying what it is instead: a sound that shapes audio is an audio effect, a sound played by notes is an instrument and something that changes notes is a MIDI effect; each is a Faust or WebAssembly module that loads on any track (slots.set, midifx.add). docs/EXTENDING.md has the whole decision guide. Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.",
       "params": [
         {
           "name": "kind",
@@ -13843,95 +13843,85 @@
       "x-connection-scoped": true,
       "examples": [
         {
-          "name": "Offer a tape track",
+          "name": "Offer a motor axis track",
           "params": [
             {
               "name": "kind",
               "value": {
-                "id": "org.example.tape",
-                "name": "Tape",
+                "id": "org.example.axis",
+                "name": "Motor axis",
                 "holds": [
-                  "audio"
+                  "signal"
                 ],
-                "inputs": {
-                  "audio": true
+                "signal": {
+                  "type": "",
+                  "port": "",
+                  "loop": 0,
+                  "lanes": [
+                    {
+                      "id": "position",
+                      "name": "Position",
+                      "max": 1,
+                      "address": "/axis/position"
+                    }
+                  ]
                 },
-                "slots": [
-                  {
-                    "slot": 1,
-                    "kind": "builtin",
-                    "name": "test-tone"
-                  }
-                ],
-                "colour": "#c2410c",
-                "editor": "audio",
-                "lane": "waveform",
-                "controls": [
-                  {
-                    "id": "level",
-                    "label": "Level",
-                    "kind": "fader",
-                    "unit": "dB",
-                    "min": 0,
-                    "max": 4,
-                    "default": 0.8,
-                    "target": "gain"
-                  }
-                ]
+                "colour": "#0d9488"
               }
             }
           ],
           "result": {
             "name": "result",
             "value": {
-              "id": "org.example.tape",
-              "name": "Tape",
+              "colour": "#0d9488",
+              "controls": [],
               "description": "",
+              "editor": "",
+              "enabled": true,
+              "folder": "",
+              "gain": 0.8,
               "holds": [
-                "audio"
+                "signal"
               ],
+              "id": "org.example.axis",
               "inputs": {
-                "audio": true,
+                "audio": false,
                 "midi": false
               },
+              "lane": "",
+              "midiEffects": false,
               "monitor": "auto",
-              "gain": 0.8,
-              "player": "stretch",
-              "slots": [
-                {
-                  "slot": 1,
-                  "kind": "builtin",
-                  "name": "test-tone"
-                }
-              ],
-              "signal": null,
-              "editor": "audio",
-              "lane": "waveform",
-              "colour": "#c2410c",
-              "controls": [
-                {
-                  "id": "level",
-                  "label": "Level",
-                  "kind": "fader",
-                  "unit": "dB",
-                  "min": 0,
-                  "max": 4,
-                  "default": 0.8,
-                  "target": "gain"
-                }
-              ],
+              "name": "Motor axis",
               "owner": "client",
-              "folder": "",
-              "enabled": true,
-              "replaces": false
+              "player": "stretch",
+              "replaces": false,
+              "signal": {
+                "lanes": [
+                  {
+                    "address": "/axis/position",
+                    "cues": [],
+                    "default": 0,
+                    "id": "position",
+                    "kind": "curve",
+                    "max": 1,
+                    "min": 0,
+                    "name": "Position",
+                    "points": []
+                  }
+                ],
+                "loop": 0,
+                "port": "",
+                "type": ""
+              },
+              "slots": []
             }
           },
           "x-check": [
             "/id",
-            "/slots",
+            "/holds",
             "/colour",
             "/owner",
-            "/controls/0/target"
+            "/signal/lanes/0/id"
           ]
         }
       ]
@@ -13981,11 +13971,11 @@
       "x-connection-scoped": true,
       "examples": [
         {
-          "name": "Take back the tape kind",
+          "name": "Take back the motor axis kind",
           "params": [
             {
               "name": "kind",
-              "value": "org.example.tape"
+              "value": "org.example.axis"
             }
           ],
           "x-setup": [
@@ -13993,10 +13983,20 @@
               "method": "kinds.register",
               "params": {
                 "kind": {
-                  "id": "org.example.tape",
+                  "id": "org.example.axis",
                   "holds": [
-                    "audio"
-                  ]
+                    "signal"
+                  ],
+                  "signal": {
+                    "type": "",
+                    "port": "",
+                    "loop": 0,
+                    "lanes": [
+                      {
+                        "id": "position"
+                      }
+                    ]
+                  }
                 }
               }
             }
@@ -14004,7 +14004,7 @@
           "result": {
             "name": "result",
             "value": {
-              "removed": "org.example.tape"
+              "removed": "org.example.axis"
             }
           },
           "x-check": [
@@ -14193,7 +14193,8 @@
             "/kinds/0/id"
           ]
         }
-      ]
+      ],
+      "description": "Packages that could not be read, and packages that are not a track kind at all (a bundled kind with an effect or instrument loaded), are listed in errors with what to do instead."
     },
     {
       "name": "library.list",
@@ -23280,7 +23281,7 @@
           "name": {
             "type": "string",
             "maxLength": 200,
-            "description": "Display name, also the base of new tracks' names (\"Tape 1\")."
+            "description": "Display name, also the base of new tracks' names (\"Motor axis 1\")."
           },
           "description": {
             "type": "string",
@@ -23329,7 +23330,7 @@
             "items": {
               "$ref": "#/components/schemas/TrackKindSlot"
             },
-            "description": "What new tracks start with in their slots."
+            "description": "What new tracks start with in their slots. Starting slots alone do not make a kind: the instrument or effect itself is a module."
           },
           "signal": {
             "description": "For kinds that hold signal: the lanes, port and loop new tracks start with.",
@@ -23373,7 +23374,7 @@
             ]
           }
         },
-        "description": "A track kind as written in a package's signalbox-kind.json. Unknown keys are ignored."
+        "description": "A track kind as written in a package's signalbox-kind.json. Unknown keys are ignored. A kind is for a new sort of content or a new editor; an instrument, an effect or a MIDI effect is a module that loads on any track, and a kind that only adds one to a bundled kind is refused (docs/EXTENDING.md)."
       },
       "TrackKindInfo": {
         "type": "object",

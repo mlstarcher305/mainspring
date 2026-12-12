@@ -6,6 +6,13 @@ It is a folder with a manifest and a JavaScript file. Signalbox runs it in
 its own Node.js process and talks to it over the public API, the same API the
 phone remote and any other program use.
 
+**First check that an extension is the right kind of thing.** A sound (an
+instrument, an audio effect, a MIDI effect) is a module that runs inside the
+engine and loads on any track; it is not a program like the ones on this page,
+and it is not a track kind. [EXTENDING.md](EXTENDING.md) has the decision table.
+An extension program edits the project, follows the clocks, drives a device or
+shows a view, and never sits in the path of live notes or audio.
+
 This page is written so that a person, or a coding agent such as Claude Code,
 can build a working extension from it alone. The full list of methods and
 events is in the [API reference](api/reference.md) (also served at

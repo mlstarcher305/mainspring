@@ -13,7 +13,9 @@ A few ideas set it apart:
 - **Every track can follow its own clock.** One track at 120 BPM in 4/4, the next at 90 BPM in 7/8, a third
   locked to the first at a 3:4 ratio. Plugins on each track are told their own track's tempo.
 - **Extensions only through a public API.** The free core is a complete tool on its own; everything else
-  plugs in through the same documented API that anyone can use.
+  plugs in through the same documented API that anyone can use. [docs/EXTENDING.md](docs/EXTENDING.md) says
+  which kind of thing to build for an idea: an instrument, an effect, a program, a view, a driver or a track
+  kind.
 - **Documentation written for people and for coding agents**, so that someone can ask an agent such as
   Claude Code to build an extension from the docs alone.
 - **Live-coded audio.** Audio modules can be edited and swapped in while the music keeps playing.

@@ -736,10 +736,10 @@ export interface TrackKindSlot {
   pluginId?: string;
 }
 
-/** A track kind as written in a package's signalbox-kind.json. Unknown keys are ignored. */
+/** A track kind as written in a package's signalbox-kind.json. Unknown keys are ignored. A kind is for a new sort of content or a new editor; an instrument, an effect or a MIDI effect is a module that loads on any track, and a kind that only adds one to a bundled kind is refused (docs/EXTENDING.md). */
 export interface TrackKindPackage {
   id: TrackKind;
-  /** Display name, also the base of new tracks' names ("Tape 1"). */
+  /** Display name, also the base of new tracks' names ("Motor axis 1"). */
   name?: string;
   /** One sentence for menus. */
   description?: string;
@@ -755,7 +755,7 @@ export interface TrackKindPackage {
   /** Starting fader, linear (default 0.8). */
   gain?: number;
   player?: ClipPlayer;
-  /** What new tracks start with in their slots. */
+  /** What new tracks start with in their slots. Starting slots alone do not make a kind: the instrument or effect itself is a module. */
   slots?: TrackKindSlot[];
   /** For kinds that hold signal: the lanes, port and loop new tracks start with. */
   signal?: SignalTrack | null;
@@ -4135,7 +4135,7 @@ export class GeneratedApi {
   readonly slots = {
     /**
      * Put an instrument or effect in a track's slot, or empty it.
-     * Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the "faust" capability, plugins the "plugins" capability (see session.hello).
+     * Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the "faust" capability, plugins the "plugins" capability (see session.hello). This is how every instrument (slot 0) and audio effect (slot 1 and up) is used, on any track: a new sound is a module for a slot, never a new track kind.
      * Errors: NotFound, Unavailable, LocalOnly, ShowLocked.
      */
     set: (params: SlotsSetParams): Promise<SlotsSetResult> => this.caller.call("slots.set", params ?? {}),
@@ -4751,8 +4751,8 @@ export class GeneratedApi {
   };
   readonly kinds = {
     /**
-     * List the track kinds: bundled ones (audio, midi, signal), packages from the kinds folder and ones registered by extensions.
-     * A kind says what a track holds, what it starts with, and how it is shown and mixed. Turned-off kinds are listed with enabled false.
+     * List the track kinds: bundled ones (audio, midi, signal, trigger), packages from the kinds folder and ones registered by extensions.
+     * A kind says what a track holds and how it is edited; it is not the place for a sound (see kinds.register). Turned-off kinds are listed with enabled false.
      */
     list: (): Promise<KindsListResult> => this.caller.call("kinds.list", {}),
     /**
@@ -4762,7 +4762,7 @@ export class GeneratedApi {
     get: (params: KindsGetParams): Promise<KindsGetResult> => this.caller.call("kinds.get", params ?? {}),
     /**
      * Offer a track kind, or replace one with the same id while this connection is open.
-     * Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.
+     * Only for a new sort of content or a new way to edit it (a motor axis, a lighting fixture, clips with their own editor). A kind that holds what a bundled kind holds and opens the same editor is refused with error 1004 and a message saying what it is instead: a sound that shapes audio is an audio effect, a sound played by notes is an instrument and something that changes notes is a MIDI effect; each is a Faust or WebAssembly module that loads on any track (slots.set, midifx.add). docs/EXTENDING.md has the whole decision guide. Goes away when this connection closes; tracks already made from it stay, with everything they hold. A kind with an id that is taken (even audio or midi) covers it until then. Slot files must be absolute paths and follow slots.set's rules; a kind folder (~/.signalbox/kinds) is the way to ship files with a kind.
      * Errors: InvalidValue, LocalOnly, ShowLocked.
      */
     register: (params: KindsRegisterParams): Promise<KindsRegisterResult> => this.caller.call("kinds.register", params ?? {}),
@@ -4779,6 +4779,7 @@ export class GeneratedApi {
     setEnabled: (params: KindsSetEnabledParams): Promise<KindsSetEnabledResult> => this.caller.call("kinds.setEnabled", params ?? {}),
     /**
      * Read the kinds folder again (~/.signalbox/kinds), after adding, changing or removing a package.
+     * Packages that could not be read, and packages that are not a track kind at all (a bundled kind with an effect or instrument loaded), are listed in errors with what to do instead.
      * Errors: LocalOnly.
      */
     reload: (): Promise<KindsReloadResult> => this.caller.call("kinds.reload", {}),

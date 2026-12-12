@@ -277,23 +277,8 @@ TEST_SUITE("modules") {
         CHECK(count >= 2);
     }
 
-    TEST_CASE("every Faust file in the example kind packages compiles without warnings") {
-        int count = 0;
-        for (const auto& entry : fs::recursive_directory_iterator(std::string(SIGNALBOX_EXAMPLES_DIR) + "/kinds")) {
-            if (entry.path().extension() != ".dsp") continue;
-            ++count;
-            const auto rel = fs::relative(entry.path(), SIGNALBOX_MODULES_DIR).string();
-            auto r = load(rel);
-            INFO(rel);
-            CHECK(r.warnings.empty());
-        }
-        CHECK(count >= 2);
-    }
-
-    TEST_CASE("drum machine kind: each GM drum note plays its own drum, which rings out by itself") {
-        const std::string rel = fs::relative(std::string(SIGNALBOX_EXAMPLES_DIR) + "/kinds/drums/drums.dsp",
-                                             SIGNALBOX_MODULES_DIR).string();
-        auto m = load(rel);
+    TEST_CASE("drums: each GM drum note plays its own drum, which rings out by itself") {
+        auto m = load("instruments/drums.dsp");
         CHECK(m.processor->isInstrument());
         // One short note (10 ms) per drum, half a second apart.
         const int drums[] = {36, 37, 38, 39, 42, 46, 45, 48};
@@ -482,6 +467,30 @@ TEST_SUITE("modules") {
         CHECK(allFinite(ref.audio));
         checkReference("compressor", ref.audio);
         checkSpeed("compressor", ref);
+    }
+
+    TEST_CASE("tape: drive saturates without getting louder than full scale, tone darkens") {
+        // Quiet signals come up with drive (the curve is steepest near zero);
+        // a full-scale one still peaks at full scale.
+        const auto quiet = sine(220.0, 1.0, 0.05);
+        auto clean = render(*load("effects/tape.dsp", {{"drive", 0.f}, {"wow", 0.f}, {"tone", 1.f}}).processor, 1.0, &quiet);
+        auto driven = render(*load("effects/tape.dsp", {{"drive", 1.f}, {"wow", 0.f}, {"tone", 1.f}}).processor, 1.0, &quiet);
+        CHECK(rms(driven.audio, 0.5, 1.0) > rms(clean.audio, 0.5, 1.0) * 2);
+        const auto loud = sine(220.0, 1.0, 1.0);
+        auto hot = render(*load("effects/tape.dsp", {{"drive", 1.f}, {"wow", 0.f}, {"tone", 1.f}}).processor, 1.0, &loud);
+        CHECK(allFinite(hot.audio));
+        CHECK(peak(hot.audio) < 1.05);
+
+        const auto high = sine(8000.0, 1.0, 0.25);
+        auto open = render(*load("effects/tape.dsp", {{"drive", 0.f}, {"wow", 0.f}, {"tone", 1.f}}).processor, 1.0, &high);
+        auto dark = render(*load("effects/tape.dsp", {{"drive", 0.f}, {"wow", 0.f}, {"tone", 0.f}}).processor, 1.0, &high);
+        CHECK(rms(dark.audio, 0.5, 1.0) < rms(open.audio, 0.5, 1.0) * 0.3);
+
+        const auto in = phrase(2.0);
+        auto ref = render(*load("effects/tape.dsp").processor, 2.0, &in);
+        CHECK(allFinite(ref.audio));
+        checkReference("tape", ref.audio);
+        checkSpeed("tape", ref);
     }
 
     TEST_CASE("delay: echoes land one synced note later at the track's own tempo") {

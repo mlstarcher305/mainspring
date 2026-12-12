@@ -24,9 +24,10 @@ test('a kind package in the kinds folder: reload, add a track, its look and stri
       writeKind(join(tmp, 'kinds', 'drone'), {
         id: 'org.example.drone',
         name: 'Drone',
-        description: 'A held note with its own strip.',
+        description: 'Held notes drawn as blocks, with no note editor and its own strip.',
         holds: ['midi'],
         slots: [{ slot: 0, kind: 'builtin', name: 'synth' }],
+        editor: 'none',
         lane: 'blocks',
         colour: '#7c3aed',
         controls: [
@@ -47,7 +48,7 @@ test('a kind package in the kinds folder: reload, add a track, its look and stri
       assert.equal(track.kind, 'org.example.drone');
       assert.equal(track.name, 'Drone 1');
       assert.equal(track.slots[0].name, 'synth');
-      assert.deepEqual(track.look, { kindName: 'Drone', holds: ['midi'], editor: 'piano-roll', lane: 'blocks', colour: '#7c3aed' });
+      assert.deepEqual(track.look, { kindName: 'Drone', holds: ['midi'], editor: 'none', lane: 'blocks', colour: '#7c3aed' });
       const { controls } = await ms.mixer.controls({ strip: track.id });
       assert.deepEqual(controls.map((c) => [c.id, c.source]), [['level', 'kind'], ['tone', 'kind']]);
 
@@ -88,25 +89,67 @@ test('turning a kind off is remembered; a registered kind covers a bundled one u
     }
   }));
 
-test('the Tape example kind: a different audio track from a folder, with its own strip', () =>
+test('the Motor axis example kind: a new sort of content from a folder', () =>
   withDaemon(async ({ url, tmp }) => {
-    cpSync(join(repoRoot, 'examples', 'kinds', 'tape'), join(tmp, 'kinds', 'tape'), { recursive: true });
+    cpSync(join(repoRoot, 'examples', 'kinds', 'motor-axis'), join(tmp, 'kinds', 'motor-axis'), { recursive: true });
     const ms = await connect({ url, client: 'kinds test' });
     try {
-      const faust = (await ms.session.hello({})).capabilities.includes('faust');
       const { errors } = await ms.kinds.reload();
       assert.deepEqual(errors, []);
-      const track = await ms.tracks.add({ kind: 'org.signalbox.examples.tape' });
-      assert.equal(track.name, 'Tape 1');
-      assert.equal(track.look.colour, '#c2410c');
-      assert.equal(track.slots[1].kind, 'faust');
-      const { controls } = await ms.mixer.controls({ strip: track.id });
-      assert.deepEqual(controls.map((c) => c.id), ['level', 'drive', 'wow', 'tone', 'pan', 'mute']);
-      if (!faust) return; // a build without Faust can't load the insert
-      await waitFor(async () => (await ms.tracks.get({ track: track.id })).slots[1].loaded, 15000, 'the tape insert');
-      await ms.mixer.setControl({ strip: track.id, control: 'drive', value: 0.9 });
-      const drive = (await ms.mixer.controls({ strip: track.id })).controls.find((c) => c.id === 'drive');
-      assert.ok(Math.abs(drive.value - 0.9) < 1e-6);
+      const track = await ms.tracks.add({ kind: 'org.signalbox.examples.motor-axis' });
+      assert.equal(track.name, 'Motor axis 1');
+      assert.equal(track.look.colour, '#0d9488');
+      assert.deepEqual(track.look.holds, ['signal']);
+      const { lanes } = await ms.signals.get({ track: track.id });
+      assert.deepEqual(lanes.map((l) => [l.id, l.kind]), [['position', 'curve'], ['speed', 'curve'], ['cues', 'cues']]);
+    } finally {
+      ms.close();
+    }
+  }));
+
+// Tape was once an example kind: an audio track with a tape insert and its own
+// strip. That is an audio effect, so Signalbox refuses it as a kind and says so.
+const tapeKind = (insert) => ({
+  id: 'org.example.tape',
+  name: 'Tape',
+  holds: ['audio'],
+  inputs: { audio: true },
+  player: 'varispeed',
+  slots: [{ slot: 1, ...insert }],
+  controls: [{ id: 'drive', label: 'Drive', kind: 'knob', min: 0, max: 1, target: 'param:1:drive' }],
+});
+
+test('a bundled kind with a sound loaded is refused as a kind, from a folder and from kinds.register', () =>
+  withDaemon(async ({ url, tmp }) => {
+    const ms = await connect({ url, client: 'kinds test' });
+    try {
+      writeKind(join(tmp, 'kinds', 'tape'), tapeKind({ kind: 'faust', path: 'tape.dsp' }));
+      const reloaded = await ms.kinds.reload();
+      assert.equal(reloaded.errors.length, 1);
+      assert.match(reloaded.errors[0], /Audio track type with a different starting setup/);
+      assert.match(reloaded.errors[0], /audio effect/);
+      assert.match(reloaded.errors[0], /docs\/EXTENDING\.md/);
+      assert.equal(reloaded.kinds.some((k) => k.id === 'org.example.tape'), false);
+
+      await assert.rejects(
+        ms.kinds.register({ kind: tapeKind({ kind: 'builtin', name: 'test-tone' }) }),
+        (e) => e.code === 1004 && /audio effect/.test(e.message),
+      );
+    } finally {
+      ms.close();
+    }
+  }));
+
+test('Tape is an audio effect: the bundled module loads on any track', () =>
+  withDaemon(async ({ url }) => {
+    const ms = await connect({ url, client: 'kinds test' });
+    try {
+      if (!(await ms.session.hello({})).capabilities.includes('faust')) return;
+      const track = await ms.tracks.add({ kind: 'midi' });
+      await ms.slots.set({ track: track.id, slot: 1, kind: 'faust', path: join(repoRoot, 'modules', 'effects', 'tape.dsp') });
+      await waitFor(async () => (await ms.tracks.get({ track: track.id })).slots[1].loaded, 15000, 'the tape effect');
+      const { parameters } = await ms.mixer.parameters({ strip: track.id, slot: 1 });
+      assert.deepEqual(parameters.map((p) => p.id).sort(), ['drive', 'tone', 'wow']);
     } finally {
       ms.close();
     }

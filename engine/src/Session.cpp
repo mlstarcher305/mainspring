@@ -2350,6 +2350,11 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
     m.kind = t.value("kind", std::string("midi"));
     if (m.kind.empty()) m.kind = "midi";
     if (m.kind == "drums") m.kind = "trigger";  // the drum track kind became the trigger track
+    // Two example "kinds" were a bundled kind with a sound loaded: tape is an
+    // audio effect now and the drums an instrument. Their tracks are plain
+    // audio and MIDI tracks that keep everything they hold.
+    if (m.kind == "org.signalbox.examples.tape") m.kind = "audio";
+    if (m.kind == "org.signalbox.examples.drums") m.kind = "midi";
     const TrackKindDef* kind = kinds_.find(m.kind);
     m.holdsSignal = t.contains("signal") || m.kind == "signal" || (kind && kind->holdsSignal());
     if (t.contains("signal")) m.signal = signalTrackFromJson(t["signal"]);

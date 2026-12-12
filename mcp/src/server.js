@@ -4,8 +4,9 @@
 //
 // The tools come from api/signalbox.openrpc.json (see tools.generated.js), so
 // they stay in step with the API. Besides one tool per API method there are
-// two of our own: events_wait (collect events for a while) and docs_read
-// (the guides and reference, for agents that do not read MCP resources).
+// three of our own: events_wait (collect events for a while), docs_read
+// (the guides and reference, for agents that do not read MCP resources) and
+// extending_guide (which kind of thing to build, read before building).
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join, basename } from 'node:path';
@@ -19,10 +20,28 @@ export { tools, events, API_VERSION };
 const here = dirname(fileURLToPath(import.meta.url));
 export const VERSION = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8')).version;
 
+// The decision an agent must make before building, short enough to sit in
+// the server instructions and a tool description. docs/EXTENDING.md is the
+// full version.
+export const KINDS_IN_BRIEF =
+  'Ask in this order and stop at the first yes: makes sound from notes = an instrument (a Faust or WebAssembly module for slot 0, slots_set); ' +
+  'changes audio passing through = an audio effect (a module for an insert slot, slots_set); ' +
+  'changes notes before the instrument = a MIDI effect (a module for the MIDI-effect chain, midifx_add); ' +
+  'a kit, rack, preset or samples = content, no code; ' +
+  'sends timed values to a device = an output driver extension (ports_register); ' +
+  'a ready-made signal track for a device = a signal track type (signals_registerType); ' +
+  'edits the project, follows clocks or bridges to another program = a program extension; ' +
+  'something to look at or click = a view (an extension panel); colours or panel positions = a theme or layout; ' +
+  'a one-off job = a script of API calls, nothing installed. ' +
+  'A track kind (kinds_register, a signalbox-kind.json package) is ONLY for a new sort of content to hold on a timeline or a new way to edit it. ' +
+  'A sound is never a track kind: tape is an audio effect and a drum machine is an instrument, and both load on any track. ' +
+  'Signalbox refuses a kind that is an audio, MIDI, trigger or signal track with something loaded.';
+
 const INSTRUCTIONS = `Signalbox is a desktop audio workstation built around multiple independent clocks.
 These tools call its public API on this computer (ws://127.0.0.1:7400/api by default).
 Start with session_hello and project_get to see what is loaded. Positions of clips and notes are in quarter notes on the track's own clock.
-For anything beyond a few calls (generators, sequencers, bridges to hardware), write a Signalbox extension: docs_read({page: "EXTENSIONS"}) explains how, and docs_read({page: "guides/README"}) lists tutorials.`;
+Before you build anything that adds to Signalbox, call extending_guide (or docs_read({page: "EXTENDING"})) and pick the kind of thing it is. ${KINDS_IN_BRIEF}
+For programs, views and drivers, docs_read({page: "EXTENSIONS"}) explains how, and docs_read({page: "guides/README"}) lists tutorials.`;
 
 /** Finds the docs folder: $SIGNALBOX_DOCS, then the repository's docs/ beside this package. */
 export function docsDir() {
@@ -178,13 +197,25 @@ export function createServer(link, { docs = docsDir() } = {}) {
 
   const pages = docPages(docs);
   const pageNames = [...pages.keys()];
+  server.registerTool(
+    'extending_guide',
+    {
+      description:
+        'Call this BEFORE building anything that adds to Signalbox (an instrument, effect, MIDI effect, extension, track kind, view, theme, driver). ' +
+        'Returns the decision guide that says which kind of thing an idea is, with worked examples and the mistakes to avoid. ' +
+        KINDS_IN_BRIEF,
+      inputSchema: fromJsonSchema({ type: 'object', properties: {}, additionalProperties: false }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async () => textResult(pages.has('EXTENDING') ? readFileSync(pages.get('EXTENDING'), 'utf8') : KINDS_IN_BRIEF),
+  );
   if (pageNames.length) {
     server.registerTool(
       'docs_read',
       {
         description:
           'Reads a page of the Signalbox documentation (Markdown). Pages: ' + pageNames.join(', ') +
-          '. Start with guides/README for tutorials, EXTENSIONS for writing extensions, api/reference for every method.',
+          '. Start with EXTENDING to pick which kind of thing to build, then guides/README for tutorials, EXTENSIONS for writing extensions, api/reference for every method.',
         inputSchema: fromJsonSchema({
           type: 'object',
           properties: { page: { type: 'string', enum: pageNames, description: 'The page to read.' } },
@@ -208,11 +239,11 @@ export function createServer(link, { docs = docsDir() } = {}) {
   server.registerPrompt(
     'new_extension',
     {
-      title: 'Build a Signalbox extension',
-      description: 'Starts an agent on writing a Signalbox extension from a plain description.',
+      title: 'Add something to Signalbox',
+      description: 'Starts an agent on adding to Signalbox from a plain description: it first works out which kind of thing the idea is.',
       argsSchema: fromJsonSchema({
         type: 'object',
-        properties: { idea: { type: 'string', description: 'What the extension should do.' } },
+        properties: { idea: { type: 'string', description: 'What it should do.' } },
         required: ['idea'],
       }),
     },
@@ -223,10 +254,15 @@ export function createServer(link, { docs = docsDir() } = {}) {
           content: {
             type: 'text',
             text:
-              `Build a Signalbox extension that does this: ${idea}\n\n` +
-              'First read the docs with docs_read: EXTENSIONS, then guides/build-an-extension. Look at one or two folders under extensions/ that are close to the idea. ' +
-              'Write the extension as a folder with signalbox-extension.json and main.js, ask only for the permissions it uses, keep pure logic in its own module ' +
-              'with a test, install it with extensions_install, and check extensions_list and events_wait for extensions.log until it runs cleanly.',
+              `Add this to Signalbox: ${idea}\n\n` +
+              'First decide which kind of thing it is. Call extending_guide and find the idea in its table. ' + KINDS_IN_BRIEF + '\n\n' +
+              'Tell me the kind you chose and why in one line before you write anything. Then read that kind\'s page with docs_read ' +
+              '(faust-modules or WASM for instruments and effects, MIDI-EFFECTS for MIDI effects, EXTENSIONS and guides/build-an-extension for programs, views and drivers, ' +
+              'SIGNALS for output drivers, TRACK-KINDS only if it really is a track kind) and copy the nearest example. ' +
+              'For a module: write the .dsp or .wasm file into the modules folder library_list reports, load it with slots_set or midifx_add and check slot.changed with events_wait. ' +
+              'For an extension: write a folder with signalbox-extension.json and main.js, ask only for the permissions it uses, keep pure logic in its own module ' +
+              'with a test, install it with extensions_install, and check extensions_list and events_wait for extensions.log until it runs cleanly. ' +
+              'If the idea needs a change to Signalbox itself (a new editor, clip player or API method), stop and tell me.',
           },
         },
       ],
