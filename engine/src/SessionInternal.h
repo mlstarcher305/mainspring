@@ -154,6 +154,8 @@ struct SessionMixer {
     struct Learned {
         std::string strip, control;
         int channel = 1, cc = 0;
+        // An OSC address instead of a MIDI controller ("/1/fader1"); empty for MIDI.
+        std::string osc;
     };
     std::vector<Learned> learned;
 

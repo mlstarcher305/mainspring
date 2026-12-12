@@ -5711,7 +5711,7 @@ export const tools = [
   {
     "name": "mixer_learn",
     "method": "mixer.learn",
-    "description": "MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Learn the bells' fader): {\"strip\":\"bells\",\"control\":\"gain\"}",
+    "description": "Learn: the next MIDI control change or OSC message Signalbox receives will move this control. No strip cancels.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Learn the bells' fader): {\"strip\":\"bells\",\"control\":\"gain\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5729,6 +5729,38 @@ export const tools = [
         }
       },
       "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_oscControl",
+    "method": "mixer.oscControl",
+    "description": "Move the control that has learned an OSC address, or teach the address to the control that is waiting to learn.\n\nOSC learn. Any OSC message Signalbox receives at an address that is not one of its own (so not under `/signalbox/`) arrives here with its first number as the value: a fader on a phone or tablet layout sends `/1/fader1 0.5`, say. While a control is waiting to learn (`mixer.learn`, or MIDI learn in the app) the address becomes its source, in place of any MIDI controller it had. After that a value from 0 to 1 moves the control over its whole range, and a toggle is on from 0.5 up. Learned addresses are saved with the project, show as `osc /1/fader1` in `mixer.controls`, and `mixer.unlearn` forgets them. Call this method directly to move learned controls from an extension.\n\nExample (A fader nothing has learned yet): {\"address\":\"/1/fader1\",\"value\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "The OSC address, starting with a slash."
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1,
+          "description": "Where the fader is, from 0 to 1. A button sends 1 for down and 0 for up."
+        }
+      },
+      "required": [
+        "address"
+      ],
       "additionalProperties": false
     },
     "annotations": {

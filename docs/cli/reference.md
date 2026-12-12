@@ -2518,7 +2518,7 @@ signalbox mixer remove-group g1
 
 ### signalbox mixer learn
 
-MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.
+Learn: the next MIDI control change or OSC message Signalbox receives will move this control. No strip cancels.
 
 ```
 signalbox mixer learn [--strip <string>] [--control <string>]
@@ -2531,6 +2531,23 @@ Example, learn the bells' fader:
 
 ```sh
 signalbox mixer learn --strip bells --control gain
+```
+
+### signalbox mixer osc-control
+
+Move the control that has learned an OSC address, or teach the address to the control that is waiting to learn.
+
+```
+signalbox mixer osc-control <address> [--value <number>]
+```
+
+- `<address>` (string): The OSC address, starting with a slash.
+- `--value` (number): Where the fader is, from 0 to 1. A button sends 1 for down and 0 for up.
+
+Example, a fader nothing has learned yet:
+
+```sh
+signalbox mixer osc-control /1/fader1 --value 0.5
 ```
 
 ### signalbox mixer unlearn

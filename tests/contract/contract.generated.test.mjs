@@ -1097,6 +1097,12 @@ describe("mixer.learn", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.learn", { notAParam: 1 }, -32602)));
 });
 
+describe("mixer.oscControl", () => {
+  test("example: A fader nothing has learned yet", () => withServer([], (s) => expectResult(s, "mixer.oscControl", {"address":"/1/fader1","value":0.5}, {"address":"/1/fader1","learned":false,"moved":false}, [])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.oscControl", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.oscControl", { notAParam: 1 }, -32602)));
+});
+
 describe("mixer.unlearn", () => {
   test("example: Nothing learned", () => withServer([], (s) => expectError(s, "mixer.unlearn", {"strip":"bells","control":"gain"}, 1001)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.unlearn", {}, -32602)));

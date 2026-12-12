@@ -1109,6 +1109,10 @@ public:
     // A MIDI control change from any input (channel 1..16, value 0..127).
     // Returns true when it moved a control or was learned.
     bool handleMidiControl(int channel, int cc, int value);
+    // The same for OSC: a message at an address that is not one of the API's
+    // own, with a value from 0 to 1. While learning it becomes the control's
+    // source; after that it moves the control over its whole range.
+    bool handleOscControl(const std::string& address, float value);
     std::vector<StripMeter> meters() const;
     LoudnessInfo loudness() const;  // the mix outputs
     // Loudness of the mix outputs (strip "", "mix") or of a sum group (by id;
@@ -1184,6 +1188,7 @@ private:
     void controlsFromJson(const nlohmann::json& mixer);
     std::function<bool(const std::string&, const std::string&, float)> controlHook_;
     std::pair<std::string, std::string> learning_;
+    bool handleLearnedSource(int channel, int cc, const std::string& osc, float pos);
     std::string uiJson_ = "{}";
     std::vector<MarkerInfo> markers_;
     int markerCounter_ = 0;

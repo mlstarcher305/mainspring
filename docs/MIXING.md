@@ -142,6 +142,14 @@ Every control change goes through undo, can be automated by its target, and is t
 knob, fader or button for **MIDI learn**: move a knob on a MIDI controller and it moves that control from
 then on (`mixer.learn` does the same from the API). Learned controls are saved with the project.
 
+The same menu item learns from **OSC**. While a control waits, the first OSC message that arrives on
+Signalbox's OSC port at an address Signalbox does not know (anything outside `/signalbox/...`, for example
+`/1/fader1` from TouchOSC or a hardware desk) is learned instead of a MIDI knob. From then on that address
+moves the control: its first number is read as 0 to 1 across the control's range, and a button switches on
+from 0.5. The menu then shows `osc /1/fader1` as what the control follows. An address nothing has learned
+is ignored. Programs that are not sending real OSC can pass the same thing with
+`mixer.oscControl {address, value}`, which answers whether the address was just learned or moved a control.
+
 ## Groups
 
 A group has one of two modes, and can link what is inside it:
@@ -323,4 +331,4 @@ for `mixer.*` and `export` for `export.*` (exports also need to run on the same 
 
 ## Not yet
 
-OSC learn, and per-bus delay compensation display in the arrange view.
+Per-bus delay compensation display in the arrange view, and sending a learned control's value back to the OSC controller.

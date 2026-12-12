@@ -740,6 +740,54 @@ TEST_CASE("MIDI learn binds the next controller to a control") {
     CHECK_FALSE(s.handleMidiControl(1, 7, 0));
 }
 
+TEST_CASE("OSC learn binds the next OSC address to a control") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    CHECK_FALSE(s.handleOscControl("/1/fader1", 0.5f));  // nothing follows it yet
+    s.learnControl("t2", "gain");
+    CHECK_FALSE(s.handleOscControl("fader", 0.5f));  // not an address
+    CHECK(s.learning().first == "t2");
+    CHECK(s.handleOscControl("/1/fader1", 0.2f));  // learned, not moved
+    CHECK(s.learning().first.empty());
+    CHECK(find(s.controls("t2"), "gain")->learned == "osc /1/fader1");
+    CHECK(s.handleOscControl("/1/fader1", 1.0f));
+    CHECK(s.state().tracks[1].gain == doctest::Approx(4.0f));
+    CHECK(s.handleOscControl("/1/fader1", 0.5f));  // the middle of the travel is unity gain
+    CHECK(s.state().tracks[1].gain == doctest::Approx(1.0f).epsilon(0.03));
+    CHECK(s.handleOscControl("/1/fader1", 7.0f));  // out of range is the end of the travel
+    CHECK(s.state().tracks[1].gain == doctest::Approx(4.0f));
+    CHECK_FALSE(s.handleOscControl("/1/fader2", 0.5f));  // another address
+    CHECK_FALSE(s.handleMidiControl(1, 0, 64));  // and no MIDI controller came with it
+
+    // A toggle is on from the middle up.
+    s.learnControl("t2", "mute");
+    CHECK(s.handleOscControl("/1/toggle1", 1.0f));
+    CHECK(s.handleOscControl("/1/toggle1", 1.0f));
+    CHECK(s.state().tracks[1].muted);
+    CHECK(s.handleOscControl("/1/toggle1", 0.0f));
+    CHECK_FALSE(s.state().tracks[1].muted);
+
+    // Learning a MIDI controller for the same control replaces the address, and the other way round.
+    s.learnControl("t2", "gain");
+    CHECK(s.handleMidiControl(1, 7, 10));
+    CHECK(find(s.controls("t2"), "gain")->learned == "ch1 cc7");
+    CHECK_FALSE(s.handleOscControl("/1/fader1", 0.5f));
+    s.learnControl("t2", "gain");
+    CHECK(s.handleOscControl("/1/fader1", 0.5f));
+    CHECK_FALSE(s.handleMidiControl(1, 7, 64));
+
+    // Saved with the project.
+    std::string error;
+    Session again;
+    again.prepare(48000.0, 256, 0, 2);
+    REQUIRE(again.loadJson(s.toJson(), "", error));
+    CHECK(find(again.controls("t2"), "gain")->learned == "osc /1/fader1");
+    CHECK(again.handleOscControl("/1/fader1", 1.0f));
+    CHECK(again.state().tracks[1].gain == doctest::Approx(4.0f));
+    CHECK(again.unlearnControl("t2", "gain"));
+    CHECK_FALSE(again.handleOscControl("/1/fader1", 0.0f));
+}
+
 TEST_CASE("meters show peak, RMS and clipping; loudness is measured on the mix outputs") {
     Session s;
     s.prepare(48000.0, 256, 0, 2);

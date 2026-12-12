@@ -328,6 +328,12 @@ void SessionApi::bindControls() {
         session_.learnControl(strip, control);
         return json{{"learning", true}, {"strip", strip}, {"control", control}};
     });
+    api_.on("mixer.oscControl", [this](const json& p, CallContext&) {
+        const std::string address = p["address"].get<std::string>();
+        const bool learning = !session_.learning().first.empty();
+        const bool took = session_.handleOscControl(address, p.value("value", 1.0f));
+        return json{{"address", address}, {"learned", learning && took}, {"moved", !learning && took}};
+    });
     api_.on("mixer.unlearn", [this](const json& p, CallContext&) {
         const std::string strip = p["strip"].get<std::string>();
         if (!session_.unlearnControl(strip, p["control"].get<std::string>()))

@@ -143,6 +143,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.updateGroup">mixer.updateGroup</a>
 <a href="#mixer.removeGroup">mixer.removeGroup</a>
 <a href="#mixer.learn">mixer.learn</a>
+<a href="#mixer.oscControl">mixer.oscControl</a>
 <a href="#mixer.unlearn">mixer.unlearn</a>
 <a href="#mixer.meters">mixer.meters</a>
 <a href="#mixer.resetMeters">mixer.resetMeters</a>
@@ -5837,7 +5838,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/removeGroup &quot;g1&quot;</pre>
 </section>
-<section class="m" id="mixer.learn"><h3>mixer.learn</h3><p class="sum">MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.</p>
+<section class="m" id="mixer.learn"><h3>mixer.learn</h3><p class="sum">Learn: the next MIDI control change or OSC message Signalbox receives will move this control. No strip cancels.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/learn strip control</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code></td><td><code>StripId</code></td><td>The strip; leave out to cancel learning. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -5862,6 +5863,31 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;control&quot;: &quot;gain&quot;
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/learn &quot;bells&quot; &quot;gain&quot;</pre>
+</section>
+<section class="m" id="mixer.oscControl"><h3>mixer.oscControl</h3><p class="sum">Move the control that has learned an OSC address, or teach the address to the control that is waiting to learn.</p>
+<p class="desc">OSC learn. Any OSC message Signalbox receives at an address that is not one of its own (so not under `/signalbox/`) arrives here with its first number as the value: a fader on a phone or tablet layout sends `/1/fader1 0.5`, say. While a control is waiting to learn (`mixer.learn`, or MIDI learn in the app) the address becomes its source, in place of any MIDI controller it had. After that a value from 0 to 1 moves the control over its whole range, and a toggle is on from 0.5 up. Learned addresses are saved with the project, show as `osc /1/fader1` in `mixer.controls`, and `mixer.unlearn` forgets them. Call this method directly to move learned controls from an extension.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>address</code> <span class="req">required</span></td><td><code>string</code></td><td>The OSC address, starting with a slash. <span style="color:var(--muted)">(2 to 200 characters)</span></td></tr>
+<tr><td><code>value</code></td><td><code>number</code></td><td>Where the fader is, from 0 to 1. A button sends 1 for down and 0 for up. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+</table>
+<div>Result: <code>{ address: string; /** A control was waiting and now follows this address. */ learned: boolean; /** A control that follows this address moved. */ moved: boolean; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A fader nothing has learned yet</div>
+<pre>await ms.mixer.oscControl({ address: &quot;/1/fader1&quot;, value: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.oscControl&quot;,
+  &quot;params&quot;: {
+    &quot;address&quot;: &quot;/1/fader1&quot;,
+    &quot;value&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;address&quot;: &quot;/1/fader1&quot;,
+  &quot;learned&quot;: false,
+  &quot;moved&quot;: false
+}</pre></div></div>
 </section>
 <section class="m" id="mixer.unlearn"><h3>mixer.unlearn</h3><p class="sum">Forget the MIDI control learned for a control.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/unlearn strip control</span><span class="tag">sends mixer.changed</span></div>

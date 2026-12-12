@@ -610,13 +610,26 @@ void Server::readOsc() {
                 continue;
             }
             const MethodInfo* method = api_.schema().methodForOscAddress(m.address);
-            if (!method) {
-                log("Unknown OSC address " + m.address + " from " + peer);
-                continue;
-            }
             json params;
             std::string err;
-            if (!oscToParams(*method, m, params, err)) {
+            if (!method) {
+                // Not one of the API's own addresses: a controller's fader or button, for OSC learn.
+                // Its first number is the value (a button with no argument counts as pressed).
+                float value = 1.0f;
+                bool usable = m.address.rfind("/signalbox/", 0) != 0;
+                if (!m.args.empty()) {
+                    if (const auto* f = std::get_if<float>(&m.args[0])) value = *f;
+                    else if (const auto* i = std::get_if<int32_t>(&m.args[0])) value = static_cast<float>(*i);
+                    else if (const auto* b = std::get_if<bool>(&m.args[0])) value = *b ? 1.0f : 0.0f;
+                    else usable = false;
+                }
+                method = usable ? api_.schema().method("mixer.oscControl") : nullptr;
+                if (!method) {
+                    log("Unknown OSC address " + m.address + " from " + peer);
+                    continue;
+                }
+                params = {{"address", m.address}, {"value", value}};
+            } else if (!oscToParams(*method, m, params, err)) {
                 if (!err.empty()) log("OSC " + m.address + " " + err);
                 continue;
             }
