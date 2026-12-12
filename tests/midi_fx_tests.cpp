@@ -745,4 +745,89 @@ TEST_SUITE("midifx") {
         CHECK(again.state().clocks[0].chords == chords);
     }
 
+    TEST_CASE("a MIDI effect's parameter has an automation lane that follows the chain") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        REQUIRE(s.loadJson(R"({
+          "format": "signalbox-project", "version": 1,
+          "clocks": [{"id": "A", "bpm": 120, "meter": [4, 4]}],
+          "tracks": [
+            {"id": "keys", "name": "Keys", "kind": "midi", "clock": "A",
+             "clips": [{"id": "k1", "type": "midi", "start": 0, "length": 4,
+                        "notes": [{"at": 0, "pitch": 64, "length": 1, "velocity": 0.8},
+                                  {"at": 2, "pitch": 64, "length": 1, "velocity": 0.8}]}]}
+          ]})", {}, error));
+        REQUIRE(s.setMidiOutput("keys", "Synth", 0));
+        REQUIRE(s.addMidiEffect("keys", -1, builtin("scale"), error));  // C major: E stays E
+
+        auto pitches = [&] {
+            s.play();
+            std::vector<int> p;
+            for (const auto& n : ons(runSession(s, 1.5))) p.push_back(n.pitch);
+            s.stop();
+            s.stop();
+            runSession(s, 0.02);  // back at the start, the lanes are read there
+            return p;
+        };
+        auto root = [&](int index = 0) {
+            const auto fx = s.midiEffects("keys");
+            for (const auto& p : fx[static_cast<size_t>(index)].params)
+                if (p.info.id == "root") return p.value;
+            return -1.0f;
+        };
+        CHECK(pitches() == std::vector<int>{64, 64});
+
+        // The root steps from C to C sharp after the first note: the second E has to move.
+        REQUIRE_MESSAGE(s.setAutomation("keys", "midifx:0:root", {{0.0, 0.0f, true, 0.0f}, {1.0, 1.0f, true, 0.0f}}, error), error);
+        auto got = pitches();
+        REQUIRE(got.size() == 2);
+        CHECK(got[0] == 64);
+        CHECK(got[1] != 64);
+        // Back at the start the lane says C again, and the card shows what the lane plays.
+        got = pitches();
+        REQUIRE(got.size() == 2);
+        CHECK(got[0] == 64);
+        s.play();
+        runSession(s, 1.0);
+        CHECK(root() == doctest::Approx(1.0f));
+        s.stop();
+        s.stop();
+
+        // What is not a parameter of an effect on the track is refused.
+        CHECK_FALSE(s.setAutomation("keys", "midifx:0:wobble", {{0.0, 0.0f, false, 0.0f}}, error));
+        CHECK_FALSE(s.setAutomation("keys", "midifx:3:root", {{0.0, 0.0f, false, 0.0f}}, error));
+        CHECK_FALSE(s.setAutomation("keys", "midifx:0:root", {{0.0, 99.0f, false, 0.0f}}, error));
+
+        // An effect put in front: the lane moves along with its effect.
+        REQUIRE(s.addMidiEffect("keys", 0, builtin("note-length"), error));
+        StripInfo info;
+        REQUIRE(s.stripInfo("keys", info));
+        REQUIRE(info.automation.size() == 1);
+        CHECK(info.automation[0].target == "midifx:1:root");
+        got = pitches();
+        REQUIRE(got.size() == 2);
+        CHECK(got[1] != 64);
+
+        // Moving the knob by hand takes over from the lane until automation is switched back on.
+        REQUIRE(s.setMidiEffectParameter("keys", 1, "root", 0.0f, error));
+        CHECK(pitches() == std::vector<int>{64, 64});
+        REQUIRE(s.stripInfo("keys", info));
+        CHECK(info.overridden == std::vector<std::string>{"midifx:1:root"});
+
+        // Saved with the project.
+        Session again;
+        again.prepare(kRate, kBlock, 0, 2);
+        REQUIRE_MESSAGE(again.loadJson(s.toJson(), "", error), error);
+        REQUIRE(again.stripInfo("keys", info));
+        REQUIRE(info.automation.size() == 1);
+        CHECK(info.automation[0].target == "midifx:1:root");
+
+        // The lane goes with its effect.
+        REQUIRE(s.removeMidiEffect("keys", 1, error));
+        REQUIRE(s.stripInfo("keys", info));
+        CHECK(info.automation.empty());
+        CHECK(pitches() == std::vector<int>{64, 64});
+    }
+
 }

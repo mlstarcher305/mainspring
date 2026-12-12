@@ -61,3 +61,27 @@ test('a MIDI effect parameter is a strip control over the API', () =>
       ms.close();
     }
   }, { scene: 'examples/api-demo.json' }));
+
+test('a MIDI effect parameter takes an automation lane over the API', () =>
+  withDaemon(async ({ url }) => {
+    const ms = await connect({ url, client: 'midifx lane test' });
+    try {
+      await ms.midifx.add({ track: 'bells', kind: 'builtin', name: 'arpeggiator' });
+      const points = [{ quarter: 0, value: 1, step: true }, { quarter: 8, value: 2, step: true }];
+      let strip = await ms.mixer.setAutomation({ strip: 'bells', target: 'midifx:0:rate', points });
+      assert.deepEqual(strip.automation.map((l) => [l.target, l.points.length]), [['midifx:0:rate', 2]]);
+      await assert.rejects(ms.mixer.setAutomation({ strip: 'bells', target: 'midifx:0:nothing', points }), (e) => e.code === 1004);
+      await assert.rejects(ms.mixer.setAutomation({ strip: 'bells', target: 'midifx:4:rate', points }), (e) => e.code === 1004);
+      await assert.rejects(ms.mixer.setAutomation({ strip: 'main', target: 'midifx:0:rate', points }), (e) => e.code === 1004);
+      // The lane follows its effect and goes with it.
+      await ms.midifx.add({ track: 'bells', kind: 'builtin', name: 'scale', index: 0 });
+      strip = await ms.mixer.strip({ strip: 'bells' });
+      assert.equal(strip.automation[0].target, 'midifx:1:rate');
+      await ms.midifx.remove({ track: 'bells', index: 1 });
+      assert.equal((await ms.mixer.strip({ strip: 'bells' })).automation.length, 0);
+      await ms.project.undo();
+      assert.equal((await ms.mixer.strip({ strip: 'bells' })).automation[0].target, 'midifx:1:rate');
+    } finally {
+      ms.close();
+    }
+  }, { scene: 'examples/api-demo.json' }));

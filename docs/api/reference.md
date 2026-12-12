@@ -16786,7 +16786,7 @@ type AutomationPoint = {
 
 ### AutomationTarget
 
-What a lane moves: gain, pan, mute, send:N (a send's level), param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters), played with the audio; or intensity (groups), mix:SLOT, bypass:SLOT, port:PORT:NAME or value:NAME (any control a strip shows, see mixer.controls), set as the playhead moves (about 50 times a second).
+What a lane moves: gain, pan, mute, send:N (a send's level), param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters), played with the audio; or intensity (groups), mix:SLOT, bypass:SLOT, midifx:INDEX:ID (a parameter of a MIDI effect in a track's chain, by its place and the parameter's id; see midifx.list), port:PORT:NAME or value:NAME (any control a strip shows, see mixer.controls), set as the playhead moves (about 50 times a second).
 
 ```ts
 type AutomationTarget = string;

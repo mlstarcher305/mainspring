@@ -88,6 +88,25 @@ await sb.mixer.learn({ strip: 't2', control: 'midifx:0:gate' });
 The control follows its effect when the chain changes (an effect added in front, a move), keeping its
 controller, and goes away when the effect is removed or replaced by a different one.
 
+## Automation
+
+A MIDI effect's parameter can have an automation lane, like any device parameter: the arpeggiator's rate
+that doubles in the last bar, a Scale root that changes with the section. In the arrange view, open a
+track's automation lane and pick the parameter under the effect's name. From the API the target is the
+same `midifx:INDEX:ID`:
+
+```js
+await sb.mixer.setAutomation({ strip: 't2', target: 'midifx:0:rate',
+                               points: [{ quarter: 0, value: 1, step: true }, { quarter: 12, value: 2, step: true }] });
+```
+
+- Values are in the parameter's own range; a parameter with choices takes the nearest one.
+- The lane is read as the playhead moves, about 50 times a second, so a change lands within a few
+  milliseconds of its place and not on the exact sample. Put a step a little before the note it is for.
+- Moving the knob while the lane plays takes over from it (or records the move in touch, latch and write
+  modes), as with other automation. The card shows the value the lane is playing.
+- The lane follows its effect when the chain changes and goes away with it.
+
 ## Track kinds
 
 A MIDI effect is never a reason for a new track kind: it loads on any track
@@ -97,5 +116,4 @@ See [TRACK-KINDS.md](TRACK-KINDS.md).
 
 ## Not yet
 
-- Automation lanes for MIDI-effect parameters.
 - MIDI-effect plugins inside the crash-safe sandbox.

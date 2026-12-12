@@ -48,6 +48,10 @@ ParsedTarget parseTarget(const std::string& t, int numSlots) {
             p = {AutomationTarget::Param, s, t.substr(colon + 1), true};
     } else if (t == "intensity") {
         p.ok = p.message = true;
+    } else if (t.rfind("midifx:", 0) == 0) {
+        // A MIDI effect's parameter; the caller checks that the effect has it.
+        const auto colon = t.find(':', 7);
+        p.ok = p.message = colon != std::string::npos && colon > 7 && colon + 1 < t.size();
     } else if (t.rfind("mix:", 0) == 0 && slotNumber(t.substr(4), numSlots, s)) {
         p.ok = p.message = true;
         p.index = s;
@@ -1439,7 +1443,7 @@ bool Session::setAutomation(const std::string& strip, const std::string& target,
     const ParsedTarget t = parseTarget(target, static_cast<int>(r.slots.size()));
     if (!t.ok) {
         error = "unknown automation target " + target +
-                " (gain, pan, mute, send:N, param:SLOT:ID, intensity, mix:SLOT, bypass:SLOT, port:..., value:...)";
+                " (gain, pan, mute, send:N, param:SLOT:ID, midifx:INDEX:ID, intensity, mix:SLOT, bypass:SLOT, port:..., value:...)";
         return false;
     }
     if (!t.message && t.target == AutomationTarget::Send && !r.isTrack) {
@@ -1451,6 +1455,17 @@ bool Session::setAutomation(const std::string& strip, const std::string& target,
         return false;
     }
     float lo = -1e9f, hi = 1e9f;
+    const bool midiFx = target.rfind("midifx:", 0) == 0;
+    if (midiFx && !points.empty()) {
+        int index = 0, param = 0;
+        if (!r.isTrack || !midiFxTarget(strip, target, index, param)) {
+            error = "no MIDI effect parameter " + target + " on " + strip + " (midifx:INDEX:ID, as midifx.list gives them)";
+            return false;
+        }
+        const auto& info = findModel(strip)->midiFx[static_cast<size_t>(index)].paramInfos[static_cast<size_t>(param)];
+        lo = std::min(info.min, info.max);
+        hi = std::max(info.min, info.max);
+    }
     if (t.message) {
         if (target == "intensity" || target.rfind("mix:", 0) == 0 || target.rfind("bypass:", 0) == 0) {
             lo = 0.0f;
@@ -1482,6 +1497,7 @@ bool Session::setAutomation(const std::string& strip, const std::string& target,
         r.model->overridden.erase(target);
         const std::string id = r.bus ? r.bus->id : strip;
         if (auto now = mixer_->autoNow.find(id); now != mixer_->autoNow.end()) now->second.erase(target);
+        if (midiFx) playMidiFx(id, target, nullptr);  // the knob's own value again
     } else if (at != lanes.end()) {
         at->points = std::move(points);
     } else {

@@ -216,7 +216,57 @@ static std::string renumberMidiFx(const std::string& t, const std::function<int(
     return now < 0 ? std::string() : "midifx:" + std::to_string(now) + t.substr(colon);
 }
 
+bool Session::midiFxTarget(const std::string& trackId, const std::string& target, int& index, int& param) const {
+    if (target.rfind("midifx:", 0) != 0) return false;
+    const auto colon = target.find(':', 7);
+    if (colon == std::string::npos || colon == 7 || colon + 1 >= target.size()) return false;
+    for (size_t i = 7; i < colon; ++i)
+        if (target[i] < '0' || target[i] > '9') return false;
+    const TrackModel* m = findModel(trackId);
+    index = std::atoi(target.substr(7, colon - 7).c_str());
+    if (!m || index >= static_cast<int>(m->midiFx.size())) return false;
+    const auto& infos = m->midiFx[static_cast<size_t>(index)].paramInfos;
+    const std::string id = target.substr(colon + 1);
+    const auto it = std::find_if(infos.begin(), infos.end(), [&](const auto& i) { return i.id == id; });
+    if (it == infos.end()) return false;
+    param = static_cast<int>(it - infos.begin());
+    return true;
+}
+
+float Session::midiFxHand(const std::string& trackId, const std::string& target) const {
+    int index = 0, param = 0;
+    if (!midiFxTarget(trackId, target, index, param)) return 0.0f;
+    const auto& fx = findModel(trackId)->midiFx[static_cast<size_t>(index)];
+    const auto& info = fx.paramInfos[static_cast<size_t>(param)];
+    const auto v = fx.params.find(info.id);
+    return v != fx.params.end() ? v->second : info.defaultValue;
+}
+
+void Session::playMidiFx(const std::string& trackId, const std::string& target, const float* lane) {
+    int index = 0, param = 0;
+    if (!midiFxTarget(trackId, target, index, param)) return;
+    const auto& info = findModel(trackId)->midiFx[static_cast<size_t>(index)].paramInfos[static_cast<size_t>(param)];
+    float v = lane ? *lane : midiFxHand(trackId, target);
+    v = std::clamp(v, std::min(info.min, info.max), std::max(info.min, info.max));
+    if (!info.choices.empty()) v = std::round(v);
+    if (const int ti = engineTrack(trackId); ti >= 0) engine_->track(ti).midiEffects().setParameter(index, param, v);
+    notify(SessionEvent::Kind::Track, trackId);
+}
+
 void Session::midiEffectsMoved(const std::string& trackId, const std::function<int(int)>& newIndexOf) {
+    // Automation lanes follow too; the lanes of an effect that is gone go with it.
+    if (auto strip = mixer_->tracks.find(trackId); strip != mixer_->tracks.end()) {
+        auto& lanes = strip->second.lanes;
+        for (auto& l : lanes) l.target = renumberMidiFx(l.target, newIndexOf);
+        std::erase_if(lanes, [](const auto& l) { return l.target.empty(); });
+        std::set<std::string> overridden;
+        for (const auto& t : strip->second.overridden)
+            if (const std::string now = renumberMidiFx(t, newIndexOf); !now.empty()) overridden.insert(now);
+        strip->second.overridden = std::move(overridden);
+        // What the lanes last sent is sent again from the new places.
+        if (auto now = mixer_->autoNow.find(trackId); now != mixer_->autoNow.end())
+            std::erase_if(now->second, [](const auto& v) { return v.first.rfind("midifx:", 0) == 0; });
+    }
     if (auto it = mixer_->pinned.find(trackId); it != mixer_->pinned.end()) {
         std::vector<ControlSpec> kept;
         for (auto c : it->second) {
@@ -366,10 +416,14 @@ bool Session::setMidiEffectParameter(const std::string& trackId, int index, cons
     EditScope editScope(*this, "Parameter");
     value = std::clamp(value, std::min(it->min, it->max), std::max(it->min, it->max));
     if (!it->choices.empty()) value = std::round(value);
+    const auto had = fx.params.find(paramId);
+    const float was = had != fx.params.end() ? had->second : it->defaultValue;
     fx.params[paramId] = value;
     const int ti = engineTrack(trackId);
     if (ti >= 0)
         engine_->track(ti).midiEffects().setParameter(index, static_cast<int>(it - fx.paramInfos.begin()), value);
+    // A lane on this parameter: the move is recorded, or takes over from the lane.
+    handMoved(trackId, "midifx:" + std::to_string(index) + ":" + paramId, value, was);
     markDirty();
     notify(SessionEvent::Kind::Track, trackId);
     return true;
@@ -388,9 +442,15 @@ std::vector<MidiEffectInfo> Session::midiEffects(const std::string& trackId) con
         info.loadedName = fx.loadedName;
         info.error = fx.error;
         info.loading = fx.loading > 0;
+        const auto playing = mixer_->autoNow.find(trackId);
         for (const auto& p : fx.paramInfos) {
             auto v = fx.params.find(p.id);
-            info.params.push_back({p, v != fx.params.end() ? v->second : p.defaultValue});
+            float value = v != fx.params.end() ? v->second : p.defaultValue;
+            // While a lane plays the parameter, its value is the one to show.
+            if (playing != mixer_->autoNow.end())
+                if (auto lane = playing->second.find("midifx:" + std::to_string(i) + ":" + p.id); lane != playing->second.end())
+                    value = p.choices.empty() ? lane->second : std::round(lane->second);
+            info.params.push_back({p, value});
         }
         out.push_back(std::move(info));
     }
