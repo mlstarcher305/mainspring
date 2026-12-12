@@ -38,6 +38,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Vowel | `modules/effects/vowel.dsp` | Filter shaped like a mouth: the sound says ah, eh, ee, oh or oo, and talks when the vowel moves with the clock or the playing |
 | Tune | `modules/effects/tune.dsp` | Pitch correction: pulls a voice or any one-note sound onto the notes of the clock's key or chord, gently or as a hard robot step |
 | Harmony | `modules/effects/harmony.dsp` | Adds one or two voices that sing along a third, a fifth or any number of notes away, staying in the clock's key |
+| Sub | `modules/effects/sub.dsp` | Octaver: adds a round tone one and two octaves below the note being played, for weight under a bass, a guitar or a kick |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
@@ -419,6 +420,22 @@ key even when the singer is a little off. A clock with no key makes a voice move
 
 In a seven-note key, 2 is a third, 4 a fifth and 7 an octave. Like Tune it follows one note at a time. Put Tune
 before it to tidy the lead as well.
+
+### Sub
+
+An octaver. It follows the lowest note of what comes in and adds a round tone one octave below it, and if asked
+another two octaves below, each as loud as the playing.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| sub | 0 to 1 | 0.7 | How loud the tone one octave below is |
+| deep | 0 to 1 | 0 | How loud the tone two octaves below is |
+| tone | 40 to 800 Hz | 150 | How round the added tones are: low is a pure hum, high has an edge |
+| range | 60 to 1000 Hz | 300 | The highest note that is followed; what is above is left alone |
+| dry | 0 to 1 | 1 | How loud the sound as it came is |
+
+It follows one note at a time. Under a chord it follows the lowest note it can find below `range`, so lower
+`range` when it jumps about.
 
 ### Tremolo
 

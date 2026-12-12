@@ -2819,6 +2819,50 @@ TEST_SUITE("modules") {
         checkSpeed("harmony", ref);
     }
 
+    TEST_CASE("sub: a tone one and two octaves below the note is added, as loud as the playing") {
+        auto through = [](double hz, std::map<std::string, float> p, float level = 0.3f) {
+            const auto in = sine(hz, 2.0, level);
+            auto r = render(*load("effects/sub.dsp", std::move(p)).processor, 2.0, &in);
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        // Under a low A (110 Hz) there is now the A below (55 Hz), and the note itself is still there.
+        auto one = through(110.0, {});
+        CHECK(partialAt(one, 55.0) > 0.1);
+        CHECK(partialAt(one, 110.0) == doctest::Approx(0.3).epsilon(0.1));
+        CHECK(partialAt(one, 27.5) < 0.01);
+        // Deep adds the one two octaves down.
+        auto two = through(110.0, {{"deep", 1.f}});
+        CHECK(partialAt(two, 27.5) > 0.1);
+        // Both off and it is the sound as it came.
+        auto none = through(110.0, {{"sub", 0.f}});
+        CHECK(partialAt(none, 55.0) < 0.001);
+        CHECK(rms(none, 0.5, 2.0) == doctest::Approx(0.3 / std::sqrt(2.0)).epsilon(0.01));
+        // The added tone is as loud as the playing: a quarter of the level in, about a quarter out.
+        auto quiet = through(110.0, {}, 0.075f);
+        CHECK(partialAt(quiet, 55.0) == doctest::Approx(partialAt(one, 55.0) / 4).epsilon(0.1));
+        // A note above the range is not followed.
+        auto high = through(1760.0, {{"range", 200.f}});
+        CHECK(partialAt(high, 880.0) < 0.003);
+        // A lower tone setting leaves a purer hum: less of the square's third partial (165 Hz).
+        auto round = through(110.0, {{"tone", 60.f}, {"dry", 0.f}}), edgy = through(110.0, {{"tone", 800.f}, {"dry", 0.f}});
+        CHECK(partialAt(round, 165.0) < partialAt(edgy, 165.0) * 0.3);
+        // Dry 0 leaves only the added tone.
+        CHECK(partialAt(round, 110.0) < 0.01);
+        // Nothing in, nothing out.
+        AudioData quietIn;
+        quietIn.sampleRate = kRate;
+        quietIn.channels.assign(2, std::vector<float>(static_cast<size_t>(kRate), 0.0f));
+        auto silent = render(*load("effects/sub.dsp").processor, 1.0, &quietIn);
+        CHECK(peak(silent.audio) < 1e-6);
+
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/sub.dsp", {{"deep", 0.5f}}).processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("sub", ref.audio);
+        checkSpeed("sub", ref);
+    }
+
     TEST_CASE("vowel: each vowel lets through what a mouth would, and it moves with the clock, the playing and the size") {
         // How much of a steady tone comes through.
         auto through = [](double hz, std::map<std::string, float> p, float level = 0.1f, double from = 1.0, double to = 1.9) {

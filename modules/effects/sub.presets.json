@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Octave below", "values": {} },
+    { "name": "Weight under a bass", "values": { "sub": 0.5, "tone": 90, "range": 200 } },
+    { "name": "Bass player for a guitar", "values": { "sub": 1, "tone": 220, "range": 400 } },
+    { "name": "Floor under a kick", "values": { "sub": 0.6, "tone": 70, "range": 150 } },
+    { "name": "Two octaves down", "values": { "sub": 0.4, "deep": 0.8, "tone": 120 } },
+    { "name": "Organ pedal", "values": { "sub": 0.8, "deep": 0.5, "tone": 60, "range": 500 } },
+    { "name": "Buzzing octaver", "values": { "sub": 1, "deep": 0.3, "tone": 800, "range": 600 } },
+    { "name": "Only the sub", "values": { "sub": 1, "dry": 0 } }
+  ]
+}
