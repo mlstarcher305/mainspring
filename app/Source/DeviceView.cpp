@@ -191,8 +191,17 @@ public:
                 if (!view_.session_.setParameter(strip_, slot_, pid, v, error)) logError(error);
             });
             knobs_.back().index = static_cast<int>(i);
-            if (!p.info.unit.empty())
-                knobs_.back().slider->textFromValueFunction = [info = p.info](double v) { return formatParameter(info, v); };
+            {
+                // The device's own words for a value when it has them (a plugin's
+                // "-6.0 dB"), else the number with its unit.
+                auto* slider = knobs_.back().slider.get();
+                const auto plain = slider->textFromValueFunction;
+                slider->textFromValueFunction = [this, info = p.info, plain](double v) {
+                    const std::string own = view_.session_.parameterText(strip_, slot_, info.id, static_cast<float>(v));
+                    if (!own.empty()) return juce::String(own);
+                    return info.unit.empty() ? plain(v) : formatParameter(info, v);
+                };
+            }
             if (!p.info.choices.empty() && !rack_) {
                 auto& k = knobs_.back();
                 k.box = std::make_unique<juce::ComboBox>();
@@ -763,7 +772,11 @@ private:
                                        if (knob.spec.target == target) knob.slider->setValue(v, juce::sendNotificationSync);
                                }
                                if (!error.empty()) safe->log(juce::String(error));
-                           });
+                           },
+                           // A plugin's own words do not read back as a number: start from the number.
+                           !k.paramId.empty() && !view_.session_.parameterText(strip_, slot_, k.paramId, static_cast<float>(k.slider->getValue())).empty()
+                               ? juce::String(k.slider->getValue(), 3)
+                               : juce::String());
             return;
         }
     }

@@ -1546,6 +1546,15 @@ std::vector<ParameterValueInfo> Session::parameters(const std::string& strip, in
     return out;
 }
 
+std::string Session::parameterText(const std::string& strip, int slot, const std::string& paramId, float value) const {
+    const Processor* p = stripSlotProcessor(strip, slot);
+    if (!p || !std::isfinite(value)) return {};
+    const auto infos = p->parameters();
+    for (size_t i = 0; i < infos.size(); ++i)
+        if (infos[i].id == paramId) return p->parameterText(static_cast<int>(i), std::clamp(value, infos[i].min, infos[i].max));
+    return {};
+}
+
 std::vector<ReadoutValueInfo> Session::readouts(const std::string& strip, int slot) const {
     std::vector<ReadoutValueInfo> out;
     const Processor* p = stripSlotProcessor(strip, slot);

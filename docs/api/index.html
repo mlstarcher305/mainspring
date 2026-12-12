@@ -12996,6 +12996,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   unit?: string;
   /** The value to put at the middle of a knob, for a range heard as ratios (a frequency from 20 to 20000 Hz has 632 here). Left out when steps are even. */
   mid?: number;
+  /** The value in the device's own words, when it has them: a hosted plugin's own text for the value (&quot;-6.0 dB&quot;, &quot;1/8 dotted&quot;). Only from mixer.parameters. */
+  text?: string;
 };</pre></section>
 <section class="m" id="type-ExportFormat"><h3>ExportFormat</h3><p class="desc">WAV at 16 or 24 bit or 32-bit float, or FLAC at 16 or 24 bit. 16-bit output is dithered.</p>
 <pre>type ExportFormat = &quot;wav16&quot; | &quot;wav24&quot; | &quot;wav32f&quot; | &quot;flac16&quot; | &quot;flac24&quot;;</pre></section>

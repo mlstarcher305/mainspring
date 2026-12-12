@@ -55,6 +55,8 @@ strip's chain: a card per slot, in the order the audio flows (a track's instrume
   code. Right-click a knob to put it on the mix strip or to MIDI-learn it, or pick **Type a value...** to
   set it exactly: the box opens with the value as the knob shows it (`1.20 kHz`, `-18.0 dB`, `35% wet`) and
   takes a number with or without its unit. A value outside the knob's range stops at the end of the range.
+  A hosted plugin's knobs show values in the plugin's own words (`-6.0 dB`, `1/8 dotted`), which
+  `mixer.parameters` returns as `text`; plugins run in the sandbox do not say, and show the plain number.
 
 - **Readouts**: what the device shows but nobody sets, drawn as a small bar in a knob's place after the
   knobs: the Compressor's gain reduction in dB, the Looper's place in its loop and the loop's length. See

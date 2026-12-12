@@ -1182,7 +1182,11 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const std::string strip = p["strip"].get<std::string>();
         stripJson(strip);
         json list = json::array();
-        for (const auto& v : session_.parameters(strip, p["slot"].get<int>())) list.push_back(parameterJson(v));
+        for (const auto& v : session_.parameters(strip, p["slot"].get<int>())) {
+            json j = parameterJson(v);
+            if (const std::string text = session_.parameterText(strip, v.slot, v.info.id, v.value); !text.empty()) j["text"] = text;
+            list.push_back(std::move(j));
+        }
         return json{{"parameters", list}};
     });
     api_.on("mixer.readouts", [this](const json& p, CallContext&) {

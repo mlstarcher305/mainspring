@@ -48,9 +48,9 @@ juce::String formatParameter(const ParameterInfo& p, double v) {
     return s;
 }
 
-void askSliderValue(juce::Slider& slider, const juce::String& title, std::function<void(double)> set) {
+void askSliderValue(juce::Slider& slider, const juce::String& title, std::function<void(double)> set, const juce::String& start) {
     auto* w = new juce::AlertWindow(title, "", juce::MessageBoxIconType::NoIcon);
-    w->addTextEditor("value", slider.getTextFromValue(slider.getValue()));
+    w->addTextEditor("value", start.isNotEmpty() ? start : slider.getTextFromValue(slider.getValue()));
     w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
     w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
     juce::Component::SafePointer<juce::Slider> safe(&slider);

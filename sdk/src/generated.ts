@@ -466,6 +466,8 @@ export interface Parameter {
   unit?: string;
   /** The value to put at the middle of a knob, for a range heard as ratios (a frequency from 20 to 20000 Hz has 632 here). Left out when steps are even. */
   mid?: number;
+  /** The value in the device's own words, when it has them: a hosted plugin's own text for the value ("-6.0 dB", "1/8 dotted"). Only from mixer.parameters. */
+  text?: string;
 }
 
 /** WAV at 16 or 24 bit or 32-bit float, or FLAC at 16 or 24 bit. 16-bit output is dithered. */

@@ -233,6 +233,15 @@ public:
         (void)index;
         (void)value;
     }
+    // How the device itself would write a value of one of its parameters
+    // ("-6.0 dB", "1/8 dotted", "Hall 2"), or empty when it has nothing to
+    // say and the number with its unit will do. Hosted plugins answer in the
+    // plugin's own words. Called on the message thread.
+    virtual std::string parameterText(int index, float value) const {
+        (void)index;
+        (void)value;
+        return {};
+    }
     // Readouts: values to look at (see ReadoutInfo). readouts() is called on
     // the message thread before the processor goes live; readout() on any
     // thread while audio runs, so it must only read a number the audio thread

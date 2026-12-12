@@ -96,6 +96,10 @@ TEST_SUITE("clap") {
         CHECK(params[1].name == "Mode");
         REQUIRE(params[1].choices.size() == 3);
         CHECK(params[1].choices[1] == "Invert");
+        // A value in the plugin's own words.
+        CHECK(p.parameterText(0, 1.5f) == "1.50");
+        CHECK(p.parameterText(1, 1.0f) == "Invert");
+        CHECK(p.parameterText(7, 0.0f).empty());
 
         Block b;
         TimeInfo t;
