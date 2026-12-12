@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "signalbox/ChannelBends.h"
 #include "signalbox/Processor.h"
 
 namespace signalbox {
@@ -37,8 +38,9 @@ private:
 // one-pole low-pass and an ADSR envelope. Enough to hear parts against each
 // other in the spikes; not meant to be a real instrument. It follows note
 // expression: each MIDI channel's pitch bend moves the notes on it (channel
-// 1 bends every note, by two semitones), pressure swells them and timbre
-// (CC 74) opens the filter.
+// 1 bends every note, by two semitones), pressure (a channel's, or one
+// note's own from polyphonic aftertouch) swells them and timbre (CC 74)
+// opens the filter.
 class SimpleSynth final : public Processor {
 public:
     void prepare(double sampleRate, int maxBlockSize) override;
@@ -63,17 +65,16 @@ private:
         uint32_t age = 0;
         int channel = 0;
         double baseIncrement = 0.0;  // without any bend
+        float press = 0.0f;          // the note's own pressure (polyphonic aftertouch)
     };
 
     void noteOn(int note, float velocity, int channel);
     void noteOff(int note, int channel);
     void bendChanged(int channel);
-    // Per MIDI channel, for notes with their own expression (MPE): bend in
-    // semitones (channel 1 bends two, the others 48 unless RPN 0 on one of
+    // Per MIDI channel, for notes with their own expression (MPE): the bend
+    // (channel 1 bends two semitones, the others 48 unless RPN 0 on one of
     // them says otherwise), pressure and timbre.
-    float memberBendRange_ = 48.0f;
-    std::array<uint8_t, 16> rpnMsb_{}, rpnLsb_{};
-    std::array<float, 16> bend_{};
+    ChannelBends bends_;
     std::array<float, 16> pressure_{};
     std::array<float, 16> timbre_{};
     void renderVoices(float* const* audio, int numChannels, int start, int end);

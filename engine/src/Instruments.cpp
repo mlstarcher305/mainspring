@@ -75,18 +75,15 @@ void SimpleSynth::setParameter(int index, float value) {
 
 void SimpleSynth::reset() {
     for (auto& v : voices_) v = Voice{};
-    bend_.fill(0.0f);
+    bends_.reset();
     pressure_.fill(0.0f);
     timbre_.fill(0.5f);
-    rpnMsb_.fill(127);  // no parameter chosen
-    rpnLsb_.fill(127);
 }
 
 void SimpleSynth::bendChanged(int channel) {
     for (auto& v : voices_) {
         if (v.stage == 0 || (channel != 0 && v.channel != channel)) continue;
-        const float semis = bend_[0] + (v.channel != 0 ? bend_[static_cast<size_t>(v.channel)] : 0.0f);
-        v.increment = v.baseIncrement * std::pow(2.0, semis / 12.0);
+        v.increment = v.baseIncrement * std::pow(2.0, bends_.semitones(v.channel) / 12.0);
     }
 }
 
@@ -104,8 +101,7 @@ void SimpleSynth::noteOn(int note, float velocity, int channel) {
     target->note = note;
     target->channel = channel;
     target->baseIncrement = freq / sampleRate_;
-    const float semis = bend_[0] + (channel != 0 ? bend_[static_cast<size_t>(channel)] : 0.0f);
-    target->increment = target->baseIncrement * std::pow(2.0, semis / 12.0);
+    target->increment = target->baseIncrement * std::pow(2.0, bends_.semitones(channel) / 12.0);
     target->velocity = velocity;
     target->stage = 1;
     target->age = ++ageCounter_;
@@ -136,7 +132,7 @@ void SimpleSynth::renderVoices(float* const* audio, int numChannels, int start, 
             // Timbre opens or closes the filter around the Tone setting; pressure swells the note by up to half again.
             const float tone = std::clamp(tone_ * (1.0f + 3.0f * (timbre_[ch] - 0.5f)), 0.005f, 1.0f);
             v.lp += tone * (raw - v.lp);
-            const float s = v.lp * v.env * v.velocity * 0.25f * (1.0f + 0.5f * pressure_[ch]);
+            const float s = v.lp * v.env * v.velocity * 0.25f * (1.0f + 0.5f * std::max(pressure_[ch], v.press));
             for (int c = 0; c < numChannels; ++c) audio[c][i] += s;
             v.phase += v.increment;
             if (v.phase >= 1.0) v.phase -= 1.0;
@@ -155,22 +151,16 @@ void SimpleSynth::process(float* const* audio, int numChannels, int numFrames, s
         const int type = e.status & 0xF0;
         if (e.isNoteOn()) noteOn(e.data1, static_cast<float>(e.data2) / 127.0f, ch);
         else if (e.isNoteOff()) noteOff(e.data1, ch);
-        else if (type == 0xE0) {
-            const int v = e.data1 | (e.data2 << 7);
-            bend_[static_cast<size_t>(ch)] = static_cast<float>(v - 8192) / 8192.0f * (ch == 0 ? 2.0f : memberBendRange_);
-            bendChanged(ch);
-        } else if (type == 0xD0) {
+        else if (type == 0xD0) {
             pressure_[static_cast<size_t>(ch)] = static_cast<float>(e.data1) / 127.0f;
+        } else if (type == 0xA0) {
+            // One note's own pressure.
+            for (auto& v : voices_)
+                if (v.stage != 0 && v.note == e.data1 && v.channel == ch) v.press = static_cast<float>(e.data2) / 127.0f;
         } else if (type == 0xB0 && e.data1 == 74) {
             timbre_[static_cast<size_t>(ch)] = static_cast<float>(e.data2) / 127.0f;
-        } else if (type == 0xB0 && e.data1 == 101) {
-            rpnMsb_[static_cast<size_t>(ch)] = e.data2;
-        } else if (type == 0xB0 && e.data1 == 100) {
-            rpnLsb_[static_cast<size_t>(ch)] = e.data2;
-        } else if (type == 0xB0 && e.data1 == 6) {
-            // Pitch bend sensitivity (RPN 0) on any member channel sets the range of them all.
-            if (ch != 0 && rpnMsb_[static_cast<size_t>(ch)] == 0 && rpnLsb_[static_cast<size_t>(ch)] == 0 && e.data2 >= 1 && e.data2 <= 96)
-                memberBendRange_ = static_cast<float>(e.data2);
+        } else if (const int bent = bends_.handle(e); bent >= 0) {
+            bendChanged(bent);
         } else if (type == 0xB0 && e.data1 == 123) {
             for (auto& v : voices_)
                 if (v.stage != 0 && v.stage != 4 && (ch == 0 || v.channel == ch)) v.stage = 4;

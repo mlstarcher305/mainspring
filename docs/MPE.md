@@ -30,7 +30,8 @@ A clip without any expression plays exactly as before, on channel 1.
 
 What follows it:
 
-- The built-in synth bends each note by itself, swells with pressure and opens its filter with timbre.
+- The built-in synth bends each note by itself, swells with pressure and opens its filter with timbre. It
+  also follows polyphonic aftertouch, the pressure some keyboards send for each key on one channel.
 - A track with expressive notes announces the layout first, with the MPE Configuration Message (RPN 6 on
   channel 1 saying 15 member channels): when such notes first appear on the track and each time play starts
   on them. Instruments and hardware that switch to MPE on that message need no setting by hand; others
