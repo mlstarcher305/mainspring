@@ -188,6 +188,7 @@ std::vector<ParameterInfo> Sampler::parameters() const {
         {"loop", "Loop", 0.0f, 1.0f, 0.0f},
         {"loopStart", "Loop start", 0.0f, 0.99f, 0.0f},
         {"loopEnd", "Loop end", 0.01f, 1.0f, 1.0f},
+        {"reverse", "Reverse", 0.0f, 1.0f, 0.0f},
     };
 }
 
@@ -214,6 +215,7 @@ void Sampler::setParameter(int index, float value) {
         case 10: loop_ = value >= 0.5f; break;
         case 11: loopStart_ = std::clamp(value, 0.0f, 0.99f); break;
         case 12: loopEnd_ = std::clamp(value, 0.01f, 1.0f); break;
+        case 13: reverse_ = value >= 0.5f; break;
         default: break;
     }
 }
@@ -304,6 +306,10 @@ void Sampler::render(float* const* audio, int numChannels, int start, int end) {
         const auto frames = static_cast<double>(a.numFrames());
         const auto& left = a.channels[0];
         const auto& right = a.channels.size() > 1 ? a.channels[1] : a.channels[0];
+        // Backwards: the same walk through the file, read from its other end, so start and the loop points
+        // count from the end too. A kit plays its files forwards.
+        const bool back = reverse_ && !kit_;
+        const double last = frames - 1.0;
         // A loop: a note that is held (and its release) goes round between two points of the file. The last
         // stretch before the end fades into what comes before the start, so the seam does not click; with
         // nothing before the start to fade from, it is a plain jump.
@@ -334,13 +340,13 @@ void Sampler::render(float* const* audio, int numChannels, int start, int end) {
             v.swell += (v.swellTarget - v.swell) * glide;
             v.open += (v.openTarget - v.open) * glide;
             const float g = v.env * v.gain * volume_ * v.swell;
-            float l = readAt(left, v.position);
-            float r = numChannels > 1 ? readAt(right, v.position) : 0.0f;
+            float l = readAt(left, back ? last - v.position : v.position);
+            float r = numChannels > 1 ? readAt(right, back ? last - v.position : v.position) : 0.0f;
             if (looping && seam >= 1.0 && v.position > loopTo - seam) {
                 const double before = v.position - (loopTo - loopFrom);
                 const auto mix = static_cast<float>((v.position - (loopTo - seam)) / seam);
-                l += (readAt(left, before) - l) * mix;
-                if (numChannels > 1) r += (readAt(right, before) - r) * mix;
+                l += (readAt(left, back ? last - before : before) - l) * mix;
+                if (numChannels > 1) r += (readAt(right, back ? last - before : before) - r) * mix;
             }
             if (v.open < 0.999f || v.openTarget < 1.0f) {
                 v.low[0] += (l - v.low[0]) * v.open;

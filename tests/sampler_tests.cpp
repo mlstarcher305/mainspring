@@ -341,6 +341,30 @@ TEST_CASE("a loop keeps a held note going between two points of the file, withou
     play({on, {2000, 0x80, 60, 0}});
     CHECK(l[1900] > 0.4f);
     CHECK(l[3000] == 0.0f);
+    // Backwards the ramp falls, and the loop counts from the end: it goes round between a half and a quarter.
+    {
+        int reverse = -1;
+        for (size_t i = 0; i < params.size(); ++i)
+            if (params[i].id == "reverse") reverse = static_cast<int>(i);
+        REQUIRE(reverse >= 0);
+        s->setParameter(reverse, 1.0f);
+        s->setParameter(loop, 0.0f);
+        play({on});
+        CHECK(l[100] > 0.85f);
+        CHECK(l[900] < 0.15f);
+        CHECK(l[100] > l[200]);
+        CHECK(l[1500] == 0.0f);
+        s->setParameter(loop, 1.0f);
+        play({on});
+        float lo = 1.0f, hi = 0.0f;
+        for (int i = 1000; i < frames; ++i) {
+            lo = std::min(lo, l[static_cast<size_t>(i)]);
+            hi = std::max(hi, l[static_cast<size_t>(i)]);
+        }
+        CHECK(lo > 0.24f);
+        CHECK(hi < 0.55f);
+        s->setParameter(reverse, 0.0f);
+    }
     // A one-shot plays the file through once, loop or no loop.
     s->setParameter(oneShot, 1.0f);
     play({on});
