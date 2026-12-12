@@ -170,6 +170,9 @@ public:
                 if (!view_.session_.setSlotMix(strip_, slot_, v, error)) logError(error);
             });
             knobs_.back().slider->textFromValueFunction = [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "% wet"; };
+            knobs_.back().slider->valueFromTextFunction = [](const juce::String& t) {
+                return t.retainCharacters("0123456789.").getDoubleValue() / 100.0;
+            };
         }
         if (rack_) view_.session_.rack(strip_, slot_, rackSpec_);
         for (size_t i = 0; i < sv.params.size() && i < static_cast<size_t>(kMaxParams); ++i) {
@@ -745,6 +748,36 @@ private:
         if (view_.host_.openSlotEditor) view_.host_.openSlotEditor(strip_, slot_);
     }
 
+    // "Type a value...": the knob's value as text, with its unit, to type over.
+    void askValue(const std::string& target, bool pinned) {
+        const Knob* knob = nullptr;
+        for (const auto& k : knobs_)
+            if (k.spec.target == target) knob = &k;
+        if (!knob) return;
+        auto* w = new juce::AlertWindow(juce::String(knob->spec.label), "", juce::MessageBoxIconType::NoIcon);
+        w->addTextEditor("value", knob->slider->getTextFromValue(knob->slider->getValue()));
+        w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        juce::Component::SafePointer<Card> safe(this);
+        w->enterModalState(true, juce::ModalCallbackFunction::create([safe, w, target, pinned](int result) {
+            if (!safe || result != 1) return;
+            const auto text = w->getTextEditorContents("value").trim();
+            if (!text.containsAnyOf("0123456789")) return;
+            for (auto& k : safe->knobs_) {
+                if (k.spec.target != target) continue;
+                const double v = juce::jlimit(k.slider->getMinimum(), k.slider->getMaximum(), k.slider->getValueFromText(text));
+                std::string error;
+                if (pinned) safe->view_.session_.setControl(safe->strip_, target, static_cast<float>(v), error);
+                else k.slider->setValue(v, juce::sendNotificationSync);
+                if (!error.empty()) safe->log(juce::String(error));
+            }
+        }), true);        // Ready to type over, without a click first.
+        if (auto* editor = w->getTextEditor("value")) {
+            editor->grabKeyboardFocus();
+            editor->selectAll();
+        }
+    }
+
     void addKnob(const ControlSpec& spec, std::string paramId, std::function<void(float)> set) {
         Knob k;
         k.spec = spec;
@@ -796,7 +829,8 @@ private:
         if (!learned.empty()) m.addItem(2, "Forget MIDI (" + juce::String(learned) + ")", open);
         m.addItem(3, pinned ? "Take off the mix strip" : "Put on the mix strip", open);
         m.addSeparator();
-        m.addItem(4, "Reset to " + formatControl(knob->spec, knob->spec.defaultValue));
+        m.addItem(6, "Type a value...", knob->box == nullptr);
+        m.addItem(4, "Reset to " + knob->slider->getTextFromValue(knob->spec.defaultValue));
         auto handle = [safe = juce::Component::SafePointer<Card>(this), target, pinned, paramId = knob->paramId,
                        def = knob->spec.defaultValue](int r) {
             if (!safe || r <= 0) return;
@@ -828,6 +862,8 @@ private:
                 }
             } else if (r == 5) {
                 safe->toggleKey(paramId);
+            } else if (r == 6) {
+                safe->askValue(target, pinned);
             }
             if (!error.empty()) safe->log(juce::String(error));
         };
