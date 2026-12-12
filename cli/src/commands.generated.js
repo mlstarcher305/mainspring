@@ -4627,6 +4627,49 @@ export const commands = [
   },
   {
     "namespace": "mixer",
+    "verb": "set-slot-sidechain",
+    "method": "mixer.setSlotSidechain",
+    "summary": "Make a slot's effect listen to another track (sidechain).",
+    "description": "Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track, bus or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "Track slots 0 (instrument) and up, bus slots 0 and up."
+      },
+      {
+        "name": "source",
+        "flag": "source",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The id of the track to listen to, or \"\" for none."
+      }
+    ],
+    "example": {
+      "name": "The bells' first insert listens to the drums",
+      "argv": [
+        "mixer",
+        "set-slot-sidechain",
+        "bells",
+        "1",
+        "drums"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
     "verb": "move-slot",
     "method": "mixer.moveSlot",
     "summary": "Move an effect to another position in a strip's chain.",

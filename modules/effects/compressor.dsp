@@ -6,6 +6,12 @@
 // and `release` set how fast it reacts. Both channels share one detector
 // so the stereo image stays put.
 //
+// Sidechain: the detector listens to inputs 3 and 4, the key. With no key
+// connected Signalbox feeds the track's own audio there, so it is an
+// ordinary compressor. Pick another track as the key (the key menu on the
+// device) and this track is turned down whenever that one plays: a bass that
+// ducks under the kick, music that ducks under a voice.
+//
 // Written out step by step (rather than using a library compressor) so
 // it is easy to read and change.
 
@@ -55,7 +61,7 @@ with {
 gainDb(l, r) = levelDb(l, r) : reductionDb : smooth : *(-1)
              : hbargraph("[8]gain reduction [unit:dB]", -40, 0);
 
-process(l, r) = l * wet + l * (1 - mix), r * wet + r * (1 - mix)
+process(l, r, keyL, keyR) = l * wet + l * (1 - mix), r * wet + r * (1 - mix)
 with {
-    wet = gainDb(l, r) + makeup : ba.db2linear : *(mix);
+    wet = gainDb(keyL, keyR) + makeup : ba.db2linear : *(mix);
 };

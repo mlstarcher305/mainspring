@@ -54,6 +54,10 @@ struct StripInfo {
     float panNow = 0.0f;
     std::vector<bool> slotBypass;  // per slot (tracks: 0 is the instrument)
     std::vector<float> slotMix;    // per slot, 0 dry .. 1 wet
+    // Sidechain, per slot: the track whose signal the device listens to ("" for
+    // none), and whether what is loaded there listens to one at all.
+    std::vector<std::string> slotSidechain;
+    std::vector<bool> slotTakesSidechain;
 };
 
 struct BusSlotInfo {

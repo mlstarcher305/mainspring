@@ -55,17 +55,20 @@ struct StripModel {
     std::vector<std::vector<ParameterInfo>> paramInfos;  // what each slot's processor offers
     std::vector<char> bypass;                            // 1 when bypassed
     std::vector<float> wet;                              // 0 dry .. 1 wet
+    std::vector<std::string> key;                        // sidechain: the track whose signal it hears, "" for none
     // Makes the per-slot lists `n` long (new slots: not bypassed, fully wet).
     void fit(size_t n) {
         paramInfos.resize(n);
         bypass.resize(n, 0);
         wet.resize(n, 1.0f);
+        key.resize(n);
     }
     // Takes slot `i` out of the per-slot lists.
     void eraseSlot(size_t i) {
         if (i < paramInfos.size()) paramInfos.erase(paramInfos.begin() + static_cast<long>(i));
         if (i < bypass.size()) bypass.erase(bypass.begin() + static_cast<long>(i));
         if (i < wet.size()) wet.erase(wet.begin() + static_cast<long>(i));
+        if (i < key.size()) key.erase(key.begin() + static_cast<long>(i));
     }
 };
 
@@ -161,6 +164,11 @@ struct SessionMixer {
     float intensityOf(const BusModel& b) const;
     static void push(Session& s, const std::string& id);
     static void pushAll(Session& s);
+    // Sidechain: the order tracks render in, so each key renders before the
+    // tracks that listen to it.
+    static void pushRenderOrder(Session& s);
+    // Would `listener` hearing `source` make a loop (through other keys)?
+    bool keyLoop(const std::string& listener, const std::string& source) const;
     // Outputs, VCA gains and the mix pair of every strip.
     static void pushRouting(Session& s);
     // Where a strip's audio really goes: past vca groups (which have no audio

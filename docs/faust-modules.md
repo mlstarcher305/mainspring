@@ -89,6 +89,9 @@ At its starting values the EQ leaves levels unchanged at every frequency.
 | mix | 0 to 1 | 1 | Below 1 blends in the uncompressed sound (parallel compression) |
 | gain reduction | meter | | How much it is turning down right now (shown once there is a panel) |
 
+The compressor takes a **sidechain**: pick another track on its card and it turns this track down whenever
+that one plays ([Mixing: Sidechain](MIXING.md#sidechain)).
+
 ### Tempo Delay
 
 | Parameter | Range | Start | What it does |
@@ -120,6 +123,9 @@ or a clock-aware effect:
   (0 to 1, from velocity) and `gate` (a `button`, 1 while the key is held). Signalbox then plays one copy of
   `process` per note, mixes them, and runs `effect = ...;` (if you define one) once on the mix. An instrument
   must have no audio inputs. Notes start on the exact sample they are scheduled for.
+- **Sidechain.** An effect whose `process` has more than two inputs takes a key on inputs 3 and 4:
+  `process(l, r, keyL, keyR) = ...`. The device card then shows a sidechain button to pick the track it
+  listens to. Until one is picked, the key inputs carry the track's own audio. See `compressor.dsp`.
 - **The track's clock.** Put a tag in a control's label and Signalbox sets it before every block from the
   track's own clock: `[signalbox:bpm]` (tempo), `[signalbox:playing]` (0 or 1), `[signalbox:beat]` (position
   in quarter notes) and `[signalbox:barbeat]` (quarter notes since the last bar line). See `bpm` in

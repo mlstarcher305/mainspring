@@ -2213,6 +2213,24 @@ Example, half wet on the first insert:
 signalbox mixer set-slot-mix bells 1 0.5
 ```
 
+### signalbox mixer set-slot-sidechain
+
+Make a slot's effect listen to another track (sidechain).
+
+```
+signalbox mixer set-slot-sidechain <strip> <slot> <source>
+```
+
+- `<strip>` (string): The track, bus or "master".
+- `<slot>` (integer): Track slots 0 (instrument) and up, bus slots 0 and up.
+- `<source>` (string): The id of the track to listen to, or "" for none.
+
+Example, the bells' first insert listens to the drums:
+
+```sh
+signalbox mixer set-slot-sidechain bells 1 drums
+```
+
 ### signalbox mixer move-slot
 
 Move an effect to another position in a strip's chain.

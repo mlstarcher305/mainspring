@@ -13,6 +13,9 @@ HostedPlugin::HostedPlugin(std::unique_ptr<juce::AudioPluginInstance> instance) 
     instrument_ = !midiEffect_ &&
                   (desc.isInstrument || (plugin_->getTotalNumInputChannels() == 0 && plugin_->acceptsMidi()));
     plugin_->enableAllBuses();
+    // Input channels after the main input bus are the plugin's sidechain.
+    mainInputs_ = plugin_->getMainBusNumInputChannels();
+    keyInputs_ = instrument_ || midiEffect_ ? 0 : juce::jmax(0, plugin_->getTotalNumInputChannels() - mainInputs_);
     plugin_->setPlayHead(this);
 }
 
@@ -60,11 +63,15 @@ void HostedPlugin::process(float* const* audio, int numChannels, int numFrames, 
     const int n = juce::jmin(numFrames, scratch_.getNumSamples());
     const int ch = scratch_.getNumChannels();
     for (int c = 0; c < ch; ++c) {
-        if (!instrument_ && c < numChannels)
+        const int k = c - mainInputs_;
+        if (keyInputs_ > 0 && k >= 0 && k < keyInputs_ && key_)
+            scratch_.copyFrom(c, 0, key_[juce::jmin(k, keyChannels_ - 1)], n);
+        else if (!instrument_ && c < numChannels && (keyInputs_ == 0 || c < mainInputs_))
             scratch_.copyFrom(c, 0, audio[c], n);
         else
             scratch_.clear(c, 0, n);
     }
+    key_ = nullptr;  // good for this block only
     midi_.clear();
     for (const auto& e : midi) {
         const juce::uint8 bytes[3] = {e.status, e.data1, e.data2};

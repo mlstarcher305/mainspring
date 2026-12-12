@@ -8782,6 +8782,153 @@ await ms.mixer.setSlotMix({ strip: "nope", slot: 1, mix: 0.5 });
 // error 1001
 ```
 
+### mixer.setSlotSidechain
+
+Make a slot's effect listen to another track (sidechain). Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track, bus or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | Track slots 0 (instrument) and up, bus slots 0 and up. (≥ 0, ≤ 127) |
+| `source` | `string` | yes | The id of the track to listen to, or "" for none. |
+
+Result: `Strip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/mixer/setSlotSidechain` with arguments `strip`, `slot`, `source`
+
+Sends: `mixer.changed`
+
+Example, The bells' first insert listens to the drums:
+
+```ts
+await ms.mixer.setSlotSidechain({ strip: "bells", slot: 1, source: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setSlotSidechain",
+  "params": {
+    "strip": "bells",
+    "slot": 1,
+    "source": "drums"
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "output": "main",
+  "sends": [
+    {
+      "index": 0,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 1,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 2,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    },
+    {
+      "index": 3,
+      "bus": "",
+      "level": 0,
+      "preFader": false
+    }
+  ],
+  "automationEnabled": true,
+  "automation": [],
+  "latency": 0,
+  "slotBypass": [
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "slotMix": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "slotSidechain": [
+    "",
+    "drums",
+    "",
+    "",
+    ""
+  ],
+  "slotTakesSidechain": [
+    false,
+    false,
+    false,
+    false,
+    false
+  ]
+}
+```
+
+Example, An unknown strip is not found:
+
+```ts
+await ms.mixer.setSlotSidechain({ strip: "nope", slot: 1, source: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setSlotSidechain",
+  "params": {
+    "strip": "nope",
+    "slot": 1,
+    "source": "drums"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+Example, A track cannot listen to itself:
+
+```ts
+await ms.mixer.setSlotSidechain({ strip: "bells", slot: 1, source: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setSlotSidechain",
+  "params": {
+    "strip": "bells",
+    "slot": 1,
+    "source": "bells"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### mixer.moveSlot
 
 Move an effect to another position in a strip's chain. Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.
@@ -14168,6 +14315,10 @@ type Strip = {
   slotBypass?: boolean[];
   /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
   slotMix?: number[];
+  /** Per slot: the id of the track whose signal the device listens to (its sidechain key), "" for none. See mixer.setSlotSidechain. */
+  slotSidechain?: string[];
+  /** Per slot: true when the device loaded there listens to a sidechain key (a Faust effect with more than two inputs, a plugin with a sidechain bus, a rack holding one). */
+  slotTakesSidechain?: boolean[];
   automationMode?: AutomationMode;
   /** Targets whose lane was overridden by moving the control by hand; they hold the hand-set value until mixer.reenableAutomation. */
   overridden?: string[];

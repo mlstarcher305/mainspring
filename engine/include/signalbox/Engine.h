@@ -122,6 +122,13 @@ public:
     std::atomic<int> midiOut{-1};
     std::atomic<int> midiOutChannel{0};
     std::atomic<int> player{static_cast<int>(ClipPlayer::Stretch)};
+    // Sidechain: tracks render in passes, lowest first, so a track whose
+    // effects listen to another track's signal (its key) renders after it
+    // and hears the same block. 0 for a track that listens to nobody.
+    std::atomic<int> renderPass{0};
+    // This track's signal after its inserts, before the fader: what it
+    // offers as a key. Good from prepare() for as long as the track lives.
+    const KeyTap* keyTap() const { return &keyTap_; }
 
     // Peak level of the last block after inserts and gain (for meters).
     std::atomic<float> peak{0.0f};
@@ -201,6 +208,7 @@ private:
 
     std::vector<std::vector<float>> buffers_;
     std::vector<float*> bufferPtrs_;
+    KeyTap keyTap_;
     std::vector<MidiEvent> midi_;
 
     // Last fired pattern event as (absolute quarter, index) so nothing fires
@@ -239,6 +247,8 @@ private:
 class Engine {
 public:
     static constexpr int kMaxClocks = 64;
+    // How deep a chain of sidechains can go (A keys B, B keys C, ...).
+    static constexpr int kMaxRenderPasses = 16;
 
     Engine();
     ~Engine();

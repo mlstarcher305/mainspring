@@ -13367,6 +13367,186 @@
       "x-permission": "mixer"
     },
     {
+      "name": "mixer.setSlotSidechain",
+      "summary": "Make a slot's effect listen to another track (sidechain).",
+      "description": "Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track, bus or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "Track slots 0 (instrument) and up, bus slots 0 and up.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "source",
+          "description": "The id of the track to listen to, or \"\" for none.",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Strip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot",
+          "source"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "The bells' first insert listens to the drums",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            },
+            {
+              "name": "source",
+              "value": "drums"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "output": "main",
+              "sends": [
+                {
+                  "index": 0,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 1,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 2,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                },
+                {
+                  "index": 3,
+                  "bus": "",
+                  "level": 0,
+                  "preFader": false
+                }
+              ],
+              "automationEnabled": true,
+              "automation": [],
+              "latency": 0,
+              "slotBypass": [
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "slotMix": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ],
+              "slotSidechain": [
+                "",
+                "drums",
+                "",
+                "",
+                ""
+              ],
+              "slotTakesSidechain": [
+                false,
+                false,
+                false,
+                false,
+                false
+              ]
+            }
+          },
+          "x-check": [
+            "/slotSidechain/1"
+          ]
+        },
+        {
+          "name": "An unknown strip is not found",
+          "params": [
+            {
+              "name": "strip",
+              "value": "nope"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            },
+            {
+              "name": "source",
+              "value": "drums"
+            }
+          ],
+          "x-error": 1001
+        },
+        {
+          "name": "A track cannot listen to itself",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            },
+            {
+              "name": "source",
+              "value": "bells"
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
       "name": "mixer.moveSlot",
       "summary": "Move an effect to another position in a strip's chain.",
       "description": "Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.",
@@ -22163,6 +22343,20 @@
               "maximum": 1
             },
             "description": "Per slot: wet/dry mix, 0 dry to 1 wet (the default)."
+          },
+          "slotSidechain": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Per slot: the id of the track whose signal the device listens to (its sidechain key), \"\" for none. See mixer.setSlotSidechain."
+          },
+          "slotTakesSidechain": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            },
+            "description": "Per slot: true when the device loaded there listens to a sidechain key (a Faust effect with more than two inputs, a plugin with a sidechain bus, a rack holding one)."
           },
           "automationMode": {
             "$ref": "#/components/schemas/AutomationMode"

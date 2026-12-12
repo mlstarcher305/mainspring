@@ -346,6 +346,10 @@ export interface Strip {
     slotBypass?: boolean[];
     /** Per slot: wet/dry mix, 0 dry to 1 wet (the default). */
     slotMix?: number[];
+    /** Per slot: the id of the track whose signal the device listens to (its sidechain key), "" for none. See mixer.setSlotSidechain. */
+    slotSidechain?: string[];
+    /** Per slot: true when the device loaded there listens to a sidechain key (a Faust effect with more than two inputs, a plugin with a sidechain bus, a rack holding one). */
+    slotTakesSidechain?: boolean[];
     automationMode?: AutomationMode;
     /** Targets whose lane was overridden by moving the control by hand; they hold the hand-set value until mixer.reenableAutomation. */
     overridden?: string[];
@@ -2561,6 +2565,17 @@ export interface MixerSetSlotMixParams {
 }
 /** Result of mixer.setSlotMix. */
 export type MixerSetSlotMixResult = Strip;
+/** Parameters of mixer.setSlotSidechain. */
+export interface MixerSetSlotSidechainParams {
+    /** The track, bus or "master". */
+    strip: StripId;
+    /** Track slots 0 (instrument) and up, bus slots 0 and up. */
+    slot: number;
+    /** The id of the track to listen to, or "" for none. */
+    source: string;
+}
+/** Result of mixer.setSlotSidechain. */
+export type MixerSetSlotSidechainResult = Strip;
 /** Parameters of mixer.moveSlot. */
 export interface MixerMoveSlotParams {
     /** The track, bus or "master". */
@@ -3732,6 +3747,10 @@ export interface Methods {
         params: MixerSetSlotMixParams;
         result: MixerSetSlotMixResult;
     };
+    "mixer.setSlotSidechain": {
+        params: MixerSetSlotSidechainParams;
+        result: MixerSetSlotSidechainResult;
+    };
     "mixer.moveSlot": {
         params: MixerMoveSlotParams;
         result: MixerMoveSlotResult;
@@ -4557,6 +4576,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue.
          */
         setSlotMix: (params: MixerSetSlotMixParams) => Promise<MixerSetSlotMixResult>;
+        /**
+         * Make a slot's effect listen to another track (sidechain).
+         * Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setSlotSidechain: (params: MixerSetSlotSidechainParams) => Promise<MixerSetSlotSidechainResult>;
         /**
          * Move an effect to another position in a strip's chain.
          * Track inserts are slots 1 and up (the instrument in slot 0 stays put); bus and master slots are 0 and up. Bypass, mix, parameter values, automation and pinned controls move with their effect. The effects that move are reloaded. Undoable.

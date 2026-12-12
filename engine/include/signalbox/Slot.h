@@ -56,6 +56,12 @@ public:
     bool bypassed() const { return bypass_.load(std::memory_order_relaxed); }
     float mix() const { return mix_.load(std::memory_order_relaxed); }
 
+    // Message thread. The key (sidechain) signal handed to the processor
+    // before each block, nullptr for none. The tap must outlive its use: clear
+    // it here before the track it belongs to is removed.
+    void setKey(const KeyTap* tap) { key_.store(tap, std::memory_order_release); }
+    const KeyTap* key() const { return key_.load(std::memory_order_acquire); }
+
     bool bypassedForCpu() const { return cpuBypassed_.load(); }
     int cpuBypassCount() const { return cpuBypassCount_.load(); }
     int swapsCompleted() const { return swapsCompleted_.load(); }
@@ -104,6 +110,7 @@ private:
     std::vector<std::vector<float>> scratchDry_;  // the input, for bypass and mix
     std::atomic<bool> bypass_{false};
     std::atomic<float> mix_{1.0f};
+    std::atomic<const KeyTap*> key_{nullptr};
     float wet_ = 1.0f;  // audio thread: how wet the output is now, gliding to the target
 
     SpscQueue<Request> incoming_{32};

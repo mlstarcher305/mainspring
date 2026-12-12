@@ -67,6 +67,7 @@ void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     buffers_.assign(numChannels, std::vector<float>(maxBlockSize, 0.0f));
     bufferPtrs_.resize(numChannels);
     for (int c = 0; c < numChannels; ++c) bufferPtrs_[c] = buffers_[c].data();
+    keyTap_ = {bufferPtrs_.data(), numChannels};
     midi_.clear();
     midi_.reserve(1024);
     instrument_.prepare(sampleRate, maxBlockSize, numChannels);
@@ -1237,14 +1238,22 @@ void Engine::renderSpan(const TrackList& list, float* const* out, int numChannel
     if (outClock >= 0 && outClock < activeClocks)
         clockOut_.span(clocks_[static_cast<size_t>(outClock)], start, numFrames, playing, offset);
     mixer_.beforeRender(list.tracks, clocks_.data(), activeClocks, start, numFrames);
-    for (Track* t : list.tracks) {
-        const int ci = t->clockIndex();
-        if (ci < 0 || ci >= activeClocks) continue;
-        const Clock& clk = clocks_[static_cast<size_t>(ci)];
-        const auto began = std::chrono::steady_clock::now();
-        t->render(clk, start, numFrames, playing, stopNotes, input, recording && t->armed.load(std::memory_order_relaxed));
-        t->addRenderSeconds(std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
-        t->collectOutgoing(offset, midiOut_);
+    // Tracks that are a sidechain key for others render first (see
+    // Track::renderPass), so every listener hears this same span.
+    int lastPass = 0;
+    for (Track* t : list.tracks) lastPass = std::max(lastPass, t->renderPass.load(std::memory_order_relaxed));
+    lastPass = std::min(lastPass, kMaxRenderPasses - 1);
+    for (int pass = 0; pass <= lastPass; ++pass) {
+        for (Track* t : list.tracks) {
+            if (std::clamp(t->renderPass.load(std::memory_order_relaxed), 0, lastPass) != pass) continue;
+            const int ci = t->clockIndex();
+            if (ci < 0 || ci >= activeClocks) continue;
+            const Clock& clk = clocks_[static_cast<size_t>(ci)];
+            const auto began = std::chrono::steady_clock::now();
+            t->render(clk, start, numFrames, playing, stopNotes, input, recording && t->armed.load(std::memory_order_relaxed));
+            t->addRenderSeconds(std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
+            t->collectOutgoing(offset, midiOut_);
+        }
     }
     // Gain, pan, mute and solo, sends, buses, automation and delay compensation.
     float* outAt[32];

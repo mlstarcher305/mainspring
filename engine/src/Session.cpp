@@ -931,6 +931,19 @@ bool Session::removeTrack(const std::string& id) {
     EditScope editScope(*this, "Remove track");
     const int idx = engineTrack(id);
     if (idx < 0) return false;
+    // Nothing may keep listening to a track that is going away.
+    auto dropKeys = [&](const std::string& strip, StripModel& m) {
+        bool any = false;
+        for (auto& k : m.key)
+            if (k == id) {
+                k.clear();
+                any = true;
+            }
+        if (any) SessionMixer::push(*this, strip);
+    };
+    for (auto& [tid, m] : mixer_->tracks)
+        if (tid != id) dropKeys(tid, m);
+    for (auto& b : mixer_->buses) dropKeys(b.id, b.strip);
     engine_->removeTrack(idx);
     tracks_.erase(std::remove_if(tracks_.begin(), tracks_.end(), [&](const TrackModel& m) { return m.id == id; }),
                   tracks_.end());
@@ -2032,6 +2045,7 @@ void Session::applyProjectJson(const std::string& text) {
                 strip.paramInfos.insert(strip.paramInfos.begin() + at, std::vector<ParameterInfo>{});
                 strip.bypass.insert(strip.bypass.begin() + at, 0);
                 strip.wet.insert(strip.wet.begin() + at, 1.0f);
+                strip.key.insert(strip.key.begin() + at, std::string());
             } else {
                 tr.inserts().erase(k - 1);
                 m->slots.erase(m->slots.begin() + at);

@@ -1096,7 +1096,8 @@ json SessionApi::stripJson(const std::string& id) const {
     return {{"strip", info.id},     {"output", info.output},     {"sends", sends},
             {"automationEnabled", info.automationOn}, {"automationMode", automationModeName(info.automationMode)},
             {"overridden", info.overridden}, {"recording", info.recording}, {"automation", lanes},
-            {"latency", std::max(0, info.latency)}, {"slotBypass", info.slotBypass}, {"slotMix", mix}};
+            {"latency", std::max(0, info.latency)}, {"slotBypass", info.slotBypass}, {"slotMix", mix},
+            {"slotSidechain", info.slotSidechain}, {"slotTakesSidechain", info.slotTakesSidechain}};
 }
 
 json SessionApi::parameterJson(const ParameterValueInfo& v) {

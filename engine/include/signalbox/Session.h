@@ -738,6 +738,13 @@ public:
     // shifting the slots between. Moving reloads the processors that move.
     bool setSlotBypass(const std::string& strip, int slot, bool bypass, std::string& error);
     bool setSlotMix(const std::string& strip, int slot, float mix, std::string& error);
+    // Sidechain: the device in this slot (a compressor, a gate, any effect
+    // that takes a key) listens to track `source`, after that track's own
+    // effects and before its fader, so a muted track can still be a key.
+    // "" disconnects it. Refused when it would make a loop of tracks
+    // listening to each other. The setting stays with the slot whether or
+    // not what is loaded there uses it (StripInfo::slotTakesSidechain).
+    bool setSlotSidechain(const std::string& strip, int slot, const std::string& source, std::string& error);
     bool moveSlot(const std::string& strip, int from, int to, std::string& error);
     // Puts every slot in a new order in one step: order[newIndex] = oldIndex,
     // listing each slot once (a track's instrument slot stays first).

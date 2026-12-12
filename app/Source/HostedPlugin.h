@@ -35,6 +35,13 @@ public:
     std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;
     int latencySamples() const override { return plugin_->getLatencySamples(); }
+    // A plugin with a sidechain input bus hears the key there (silence when
+    // none is connected, as in any host).
+    bool takesSidechain() const override { return keyInputs_ > 0; }
+    void setSidechain(const float* const* key, int channels) override {
+        key_ = channels > 0 ? key : nullptr;
+        keyChannels_ = channels;
+    }
     // The plugin's own state blob (getStateInformation), base64 encoded.
     std::string saveState() const override;
     void loadState(const std::string& state) override;
@@ -54,6 +61,10 @@ private:
     juce::String name_;
     bool instrument_ = false;
     bool midiEffect_ = false;
+    int mainInputs_ = 0;
+    int keyInputs_ = 0;
+    const float* const* key_ = nullptr;  // audio thread, for the next process()
+    int keyChannels_ = 0;
     juce::AudioBuffer<float> scratch_;
     juce::MidiBuffer midi_;
     TimeInfo time_{};

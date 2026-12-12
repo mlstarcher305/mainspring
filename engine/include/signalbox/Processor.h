@@ -78,6 +78,14 @@ struct ParameterInfo {
     std::vector<std::string> choices;
 };
 
+// The audio another strip offers as a sidechain key: a track's signal after
+// its effects and before its fader (so a muted or silent-in-the-mix track can
+// still key something). Filled by the owner; valid while the owner lives.
+struct KeyTap {
+    const float* const* audio = nullptr;
+    int channels = 0;
+};
+
 // Where a MIDI effect writes what it plays. Room is reserved before audio
 // starts; push() refuses (returns false) once it is full, never allocates.
 class MidiSink {
@@ -134,6 +142,18 @@ public:
     virtual void setParameter(int index, float value) {
         (void)index;
         (void)value;
+    }
+    // Sidechain: an effect that listens to a second signal (the "key"), such
+    // as a compressor that ducks a bass whenever the kick plays, returns true
+    // from takesSidechain(). Before each process() the slot then calls
+    // setSidechain() on the audio thread with the key for exactly that block
+    // (same frames as `audio`), or with nullptr when no key is connected; a
+    // processor with no key should listen to its own input instead. The
+    // pointers are only good for that one process() call.
+    virtual bool takesSidechain() const { return false; }
+    virtual void setSidechain(const float* const* key, int channels) {
+        (void)key;
+        (void)channels;
     }
     // Samples of delay this processor adds (lookahead, FFT blocks).
     virtual int latencySamples() const { return 0; }

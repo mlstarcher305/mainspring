@@ -955,6 +955,16 @@ describe("mixer.setSlotMix", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setSlotMix", { notAParam: 1 }, -32602)));
 });
 
+describe("mixer.setSlotSidechain", () => {
+  test("example: The bells' first insert listens to the drums", () => withServer([], (s) => expectResult(s, "mixer.setSlotSidechain", {"strip":"bells","slot":1,"source":"drums"}, {"strip":"bells","output":"main","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0,"slotBypass":[false,false,false,false,false],"slotMix":[1,1,1,1,1],"slotSidechain":["","drums","","",""],"slotTakesSidechain":[false,false,false,false,false]}, ["/slotSidechain/1"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setSlotSidechain", {"strip":"bells","slot":1,"source":"drums"}, "mixer.changed")));
+  test("over OSC: The bells' first insert listens to the drums", () => withServer([], (s) => expectOscAccepted(s, "mixer.setSlotSidechain", ["bells",1,"drums"])));
+  test("example: An unknown strip is not found", () => withServer([], (s) => expectError(s, "mixer.setSlotSidechain", {"strip":"nope","slot":1,"source":"drums"}, 1001)));
+  test("example: A track cannot listen to itself", () => withServer([], (s) => expectError(s, "mixer.setSlotSidechain", {"strip":"bells","slot":1,"source":"bells"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setSlotSidechain", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setSlotSidechain", { notAParam: 1 }, -32602)));
+});
+
 describe("mixer.moveSlot", () => {
   test("example: Move the first insert to the end", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":1,"bypass":true}}], (s) => expectResult(s, "mixer.moveSlot", {"strip":"bells","from":1,"to":4}, {"strip":"bells","output":"main","sends":[{"index":0,"bus":"","level":0,"preFader":false},{"index":1,"bus":"","level":0,"preFader":false},{"index":2,"bus":"","level":0,"preFader":false},{"index":3,"bus":"","level":0,"preFader":false}],"automationEnabled":true,"automation":[],"latency":0,"slotBypass":[false,false,false,false,true],"slotMix":[1,1,1,1,1]}, ["/slotBypass/1","/slotBypass/4"])));
   test("emits mixer.changed", () => withServer([{"method":"mixer.setSlotBypass","params":{"strip":"bells","slot":1,"bypass":true}}], (s) => expectEvent(s, "mixer.moveSlot", {"strip":"bells","from":1,"to":4}, "mixer.changed")));

@@ -288,6 +288,16 @@ std::vector<Path> parts(const juce::String& name) {
         Path hub;
         hub.addEllipse(10.2f, 13.2f, 3.6f, 3.6f);
         add(hub);
+    } else if (name == "sidechain") {
+        // An arrow coming into a box from the side: the key input.
+        Path box;
+        box.addRoundedRectangle(12.5f, 5.5f, 8.0f, 13.0f, 2.0f);
+        add(stroked(box, 1.8f));
+        Path arrow;
+        arrow.startNewSubPath(2.5f, 12.0f);
+        arrow.lineTo(9.0f, 12.0f);
+        add(stroked(arrow, 2.0f));
+        add(triangle(7.5f, 8.5f, 12.0f, 12.0f, 7.5f, 15.5f));
     } else if (name == "close") {
         Path p;
         p.startNewSubPath(6.5f, 6.5f);
