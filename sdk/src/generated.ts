@@ -115,7 +115,7 @@ export interface ClockState {
   chords?: ChordChange[];
   /** Key changes after the start, in order. Present only when there are any. */
   keyChanges?: KeyChange[];
-  /** Present when the clock has a tuning other than twelve equal steps. */
+  /** Present when the clock has a tuning other than twelve equal steps at A = 440 Hz. */
   tuning?: ClockTuning;
 }
 
@@ -1635,8 +1635,10 @@ export interface ClockTuning {
   name: string;
   /** The key that keeps its usual pitch. */
   root: number;
-  /** The steps of one period above the root; the last is the period. */
+  /** The steps of one period above the root; the last is the period. Empty when only concert pitch is changed. */
   cents: number[];
+  /** Concert pitch: what the A above middle C sounds at, in Hz (440 unless changed). */
+  a4: number;
 }
 
 /** An audio effect on one drum pad: what slots.set would load into an insert slot. */
@@ -1821,6 +1823,10 @@ export interface ClocksSetTuningParams {
   scala?: string;
   /** The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz. */
   root?: number;
+  /** Concert pitch: what the A above middle C sounds at, in Hz. Every key moves with it. */
+  a4?: number;
+  /** The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root` and its reference key and frequency set `a4`. Mappings that skip or reorder keys are refused. */
+  kbm?: string;
   /** A name to show for `cents`. A preset is shown by its own name and a Scala file by its description. */
   name?: string;
 }
@@ -4897,7 +4903,7 @@ export class GeneratedApi {
     setKey: (params: ClocksSetKeyParams): Promise<ClocksSetKeyResult> => this.caller.call("clocks.setKey", params ?? {}),
     /**
      * Set or clear the tuning of a clock.
-     * A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. It is one undo step and is saved with the project.
+     * A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. It is one undo step and is saved with the project.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     setTuning: (params: ClocksSetTuningParams): Promise<ClocksSetTuningResult> => this.caller.call("clocks.setTuning", params ?? {}),

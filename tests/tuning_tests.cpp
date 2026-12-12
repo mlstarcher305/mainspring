@@ -85,6 +85,17 @@ TEST_SUITE("tuning") {
         CHECK(just.pitch(61) == doctest::Approx(57.0 + 3.86314));
         CHECK(just.pitch(45) == doctest::Approx(45.0));
         CHECK(just.pitch(52) == doctest::Approx(45.0 + 7.01955));
+
+        // Concert pitch moves every key alike, with a scale or without one.
+        Tuning low;
+        low.a4 = 220.0;
+        CHECK(low.active());
+        CHECK(low.pitch(69) == doctest::Approx(57.0));
+        low.a4 = 432.0;
+        CHECK(low.pitch(60) == doctest::Approx(60.0 - 0.317667));
+        just.a4 = 432.0;
+        CHECK(just.pitch(64) == doctest::Approx(57.0 + 7.01955 - 0.317667));
+        CHECK(just.scalePitch(64) == doctest::Approx(57.0 + 7.01955));
     }
 
     TEST_CASE("every preset is a tuning, and the names are unique") {
@@ -101,6 +112,33 @@ TEST_SUITE("tuning") {
         CHECK_FALSE(Tuning::problem({100.0, 90.0}).empty());
         CHECK_FALSE(Tuning::problem({0.0, 100.0}).empty());
         CHECK_FALSE(Tuning::problem({100.0, 20000.0}).empty());
+    }
+
+    TEST_CASE("Scala keyboard mappings set the root and the concert pitch") {
+        Tuning t;
+        std::string error;
+        t.cents = findTuning("just")->cents;
+        // The usual header, linear: the scale starts on D (62), and A (69) is 432 Hz.
+        REQUIRE_MESSAGE(applyKeyboardMapping("! d-432.kbm\n0\n0\n127\n62\n69\n432.0\n12\n", t, error), error);
+        CHECK(t.root == 62);
+        CHECK(440.0 * std::pow(2.0, (t.pitch(69) - 69.0) / 12.0) == doctest::Approx(432.0));
+        // A full map that counts straight through the scale is the same thing; middle C at 261.63 is A 440.
+        std::string map = "12\n0\n127\n60\n60\n261.6255653\n12\n";
+        for (int i = 0; i < 12; ++i) map += std::to_string(i) + "\n";
+        REQUIRE_MESSAGE(applyKeyboardMapping(map, t, error), error);
+        CHECK(t.root == 60);
+        CHECK(t.a4 == 440.0);
+        // Without a scale it tunes twelve equal steps.
+        Tuning plain;
+        REQUIRE(applyKeyboardMapping("0\n0\n127\n60\n69\n415\n12\n", plain, error));
+        CHECK(plain.a4 == doctest::Approx(415.0));
+        // Refused: keys left out, a reference far from concert pitch, and not a mapping at all.
+        const Tuning before = t;
+        CHECK_FALSE(applyKeyboardMapping("12\n0\n127\n60\n60\n261.63\n12\n0\nx\n1\nx\n2\n3\nx\n4\nx\n5\nx\n6\n", t, error));
+        CHECK(error.find("skips") != std::string::npos);
+        CHECK_FALSE(applyKeyboardMapping("0\n0\n127\n60\n69\n220\n12\n", t, error));
+        CHECK_FALSE(applyKeyboardMapping("hello\n", t, error));
+        CHECK(t == before);
     }
 
     TEST_CASE("Scala files") {
@@ -303,6 +341,18 @@ TEST_SUITE("tuning") {
         REQUIRE(s.setClockTuning(clock, {}, error));
         CHECK_FALSE(s.state().clocks.at(0).tuning.active());
         CHECK(s.toJson().find("\"tuning\"") == std::string::npos);
+
+        // Concert pitch alone is a tuning too: checked, saved and opened again.
+        Tuning concert;
+        concert.a4 = 500.0;
+        CHECK_FALSE(s.setClockTuning(clock, concert, error));
+        concert.a4 = 432.0;
+        REQUIRE_MESSAGE(s.setClockTuning(clock, concert, error), error);
+        Session third;
+        third.prepare(48000.0, 256, 0, 2);
+        REQUIRE(third.loadJson(s.toJson(), "", error));
+        CHECK(third.state().clocks.at(0).tuning.a4 == 432.0);
+        CHECK(third.state().clocks.at(0).tuning.cents.empty());
     }
 
     TEST_CASE("the built-in synth sounds the tuned pitch") {

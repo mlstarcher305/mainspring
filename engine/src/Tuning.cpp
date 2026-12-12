@@ -10,7 +10,9 @@
 
 namespace signalbox {
 
-double Tuning::pitch(int key) const {
+double Tuning::shift() const { return a4 == 440.0 ? 0.0 : 12.0 * std::log2(a4 / 440.0); }
+
+double Tuning::scalePitch(int key) const {
     if (cents.empty()) return key;
     const int n = static_cast<int>(cents.size());
     const int d = key - root;
@@ -235,6 +237,60 @@ bool parseScala(const std::string& text, Tuning& out, std::string& error) {
     }
     out.cents = std::move(cents);
     out.name = lines[0].substr(0, 100);
+    return true;
+}
+
+bool applyKeyboardMapping(const std::string& text, Tuning& tuning, std::string& error) {
+    std::istringstream in(text);
+    std::string line;
+    std::vector<std::string> words;
+    while (std::getline(in, line) && words.size() < 7 + static_cast<size_t>(Tuning::kMaxSteps)) {
+        const auto first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos || line[first] == '!') continue;
+        const auto last = line.find_first_of(" \t\r", first);
+        words.push_back(line.substr(first, last == std::string::npos ? last : last - first));
+    }
+    if (words.size() < 7) {
+        error = "not a keyboard mapping: it needs seven numbers (map size, first and last key, middle key, reference key, its frequency, the octave's step)";
+        return false;
+    }
+    auto whole = [&](size_t i, long& out) {
+        char* end = nullptr;
+        out = std::strtol(words[i].c_str(), &end, 10);
+        return end != words[i].c_str() && *end == 0;
+    };
+    long size = 0, middle = 0, reference = 0;
+    char* end = nullptr;
+    const double frequency = std::strtod(words[5].c_str(), &end);
+    if (!whole(0, size) || !whole(3, middle) || !whole(4, reference) || end == words[5].c_str() || size < 0 || middle < 0 || middle > 127 ||
+        reference < 0 || reference > 127 || !std::isfinite(frequency) || frequency <= 0.0) {
+        error = "not a keyboard mapping: the map size, the middle and reference keys (0 to 127) and the frequency must be numbers";
+        return false;
+    }
+    if (size != 0) {
+        const long steps = tuning.cents.empty() ? 12 : static_cast<long>(tuning.cents.size());
+        bool straight = size == steps && words.size() >= 7 + static_cast<size_t>(size);
+        for (long i = 0; straight && i < size; ++i) {
+            long degree = -1;
+            straight = whole(7 + static_cast<size_t>(i), degree) && degree == i;
+        }
+        if (!straight) {
+            error = "this keyboard mapping skips or reorders keys, which is not supported: only mappings that give every key the next note of the scale are";
+            return false;
+        }
+    }
+    Tuning t = tuning;
+    t.root = static_cast<int>(middle);
+    // Where the reference key sits at 440, and where its frequency says it should.
+    const double wanted = 69.0 + 12.0 * std::log2(frequency / 440.0);
+    const double a4 = 440.0 * std::pow(2.0, (wanted - t.scalePitch(static_cast<int>(reference))) / 12.0);
+    if (!std::isfinite(a4) || a4 < Tuning::kMinA4 || a4 > Tuning::kMaxA4) {
+        error = "this keyboard mapping puts A at " + std::to_string(static_cast<int>(std::lround(a4))) + " Hz; concert pitch is from 380 to 480 Hz";
+        return false;
+    }
+    // A reference that lands within a hundredth of a cent of 440 is 440.
+    t.a4 = std::abs(1200.0 * std::log2(a4 / 440.0)) < 0.01 ? 440.0 : a4;
+    tuning = std::move(t);
     return true;
 }
 

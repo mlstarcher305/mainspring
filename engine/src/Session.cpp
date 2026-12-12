@@ -567,15 +567,20 @@ void Session::clockKeyFromJson(const json& c, ClockModel& cm) {
     cm.keyRoot = 0;
     cm.keyScale.clear();
     cm.tuning = {};
-    if (c.contains("tuning") && c["tuning"].is_object() && c["tuning"].contains("cents") && c["tuning"]["cents"].is_array()) {
+    if (c.contains("tuning") && c["tuning"].is_object()) {
         Tuning t;
-        for (const auto& v : c["tuning"]["cents"])
-            if (v.is_number()) t.cents.push_back(v.get<double>());
+        if (c["tuning"].contains("cents") && c["tuning"]["cents"].is_array())
+            for (const auto& v : c["tuning"]["cents"])
+                if (v.is_number()) t.cents.push_back(v.get<double>());
         // A tuning that does not hold together is dropped, so the file still opens.
         if (Tuning::problem(t.cents).empty()) {
             t.name = c["tuning"].value("name", std::string());
             t.root = std::clamp(c["tuning"].value("root", 60), 0, 127);
-            cm.tuning = std::move(t);
+            if (c["tuning"].contains("a4") && c["tuning"]["a4"].is_number()) {
+                const double a4 = c["tuning"]["a4"].get<double>();
+                if (std::isfinite(a4) && a4 >= Tuning::kMinA4 && a4 <= Tuning::kMaxA4) t.a4 = a4;
+            }
+            if (t.active()) cm.tuning = std::move(t);
         }
     }
     if (!c.contains("key") || !c["key"].is_object()) return;
@@ -781,6 +786,10 @@ bool Session::setClockTuning(const std::string& clock, Tuning tuning, std::strin
     }
     error = Tuning::problem(tuning.cents);
     if (!error.empty()) return false;
+    if (!std::isfinite(tuning.a4) || tuning.a4 < Tuning::kMinA4 || tuning.a4 > Tuning::kMaxA4) {
+        error = "concert pitch (a4) is from 380 to 480 Hz";
+        return false;
+    }
     if (tuning.root < 0 || tuning.root > 127) {
         error = "the root of a tuning is a key from 0 to 127";
         return false;
@@ -2866,7 +2875,10 @@ std::string Session::toJson() const {
         json cj = {{"id", c.id}, {"bpm", c.bpm}, {"meter", {c.meter.numerator, c.meter.denominator}}};
         if (!c.linkedTo.empty()) cj["link"] = {{"to", c.linkedTo}, {"ratio", c.ratio}};
         if (!c.keyScale.empty()) cj["key"] = {{"root", c.keyRoot}, {"scale", c.keyScale}};
-        if (c.tuning.active()) cj["tuning"] = {{"name", c.tuning.name}, {"root", c.tuning.root}, {"cents", c.tuning.cents}};
+        if (c.tuning.active()) {
+            cj["tuning"] = {{"name", c.tuning.name}, {"root", c.tuning.root}, {"cents", c.tuning.cents}};
+            if (c.tuning.a4 != 440.0) cj["tuning"]["a4"] = c.tuning.a4;
+        }
         if (!c.keyChanges.empty()) {
             json changes = json::array();
             for (const auto& k : c.keyChanges) {

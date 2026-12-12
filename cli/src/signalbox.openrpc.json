@@ -1294,7 +1294,7 @@
     {
       "name": "clocks.setTuning",
       "summary": "Set or clear the tuning of a clock.",
-      "description": "A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. It is one undo step and is saved with the project.",
+      "description": "A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. It is one undo step and is saved with the project.",
       "params": [
         {
           "name": "clock",
@@ -1346,6 +1346,26 @@
             "minimum": 0,
             "maximum": 127,
             "default": 60
+          }
+        },
+        {
+          "name": "a4",
+          "description": "Concert pitch: what the A above middle C sounds at, in Hz. Every key moves with it.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 380,
+            "maximum": 480,
+            "default": 440
+          }
+        },
+        {
+          "name": "kbm",
+          "description": "The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root` and its reference key and frequency set `a4`. Mappings that skip or reorder keys are refused.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 65536
           }
         },
         {
@@ -1438,7 +1458,45 @@
                   1100,
                   1150,
                   1200
-                ]
+                ],
+                "a4": 440
+              }
+            }
+          },
+          "x-check": [
+            "/tuning"
+          ]
+        },
+        {
+          "name": "Tune clock a to A = 432 Hz, still in twelve equal steps",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            },
+            {
+              "name": "a4",
+              "value": 432
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "a",
+              "bpm": 120,
+              "meter": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1,
+              "tuning": {
+                "name": "Twelve equal steps",
+                "root": 60,
+                "cents": [],
+                "a4": 432
               }
             }
           },
@@ -25922,7 +25980,7 @@
           },
           "tuning": {
             "$ref": "#/components/schemas/ClockTuning",
-            "description": "Present when the clock has a tuning other than twelve equal steps."
+            "description": "Present when the clock has a tuning other than twelve equal steps at A = 440 Hz."
           }
         }
       },
@@ -30825,7 +30883,8 @@
         "required": [
           "name",
           "root",
-          "cents"
+          "cents",
+          "a4"
         ],
         "additionalProperties": false,
         "description": "The tuning notes on a clock play in.",
@@ -30849,7 +30908,13 @@
             "items": {
               "type": "number"
             },
-            "description": "The steps of one period above the root; the last is the period."
+            "description": "The steps of one period above the root; the last is the period. Empty when only concert pitch is changed."
+          },
+          "a4": {
+            "type": "number",
+            "minimum": 380,
+            "maximum": 480,
+            "description": "Concert pitch: what the A above middle C sounds at, in Hz (440 unless changed)."
           }
         }
       },

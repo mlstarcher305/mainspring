@@ -27,12 +27,22 @@ struct Tuning {
     std::string name;           // a preset's id, a Scala file's description, or anything; only shown
     std::vector<double> cents;  // empty = twelve equal steps (no tuning)
     int root = 60;
+    // Concert pitch: what the A above middle C sounds at in twelve equal
+    // steps, in Hz. Anything but 440 moves every key by the same amount,
+    // with or without a scale in `cents`.
+    double a4 = 440.0;
 
-    bool active() const { return !cents.empty(); }
+    static constexpr double kMinA4 = 380.0, kMaxA4 = 480.0;
+
+    bool active() const { return !cents.empty() || a4 != 440.0; }
     // Where `key` sounds, as a MIDI pitch with a fraction (60.0 = middle C in
-    // twelve equal steps). Without a tuning, the key itself.
-    double pitch(int key) const;
-    bool operator==(const Tuning& o) const { return name == o.name && cents == o.cents && root == o.root; }
+    // twelve equal steps at 440). Without a tuning, the key itself.
+    double pitch(int key) const { return scalePitch(key) + shift(); }
+    // The same before concert pitch moves it: where the scale alone puts the key.
+    double scalePitch(int key) const;
+    // How far concert pitch moves every key, in semitones.
+    double shift() const;
+    bool operator==(const Tuning& o) const { return name == o.name && cents == o.cents && root == o.root && a4 == o.a4; }
     bool operator!=(const Tuning& o) const { return !(*this == o); }
 
     static constexpr int kMaxSteps = 512;
@@ -78,5 +88,14 @@ private:
 // number of notes, then one pitch per line as cents ("701.955") or a ratio
 // ("3/2", "2"). Lines that start with ! are comments.
 bool parseScala(const std::string& text, Tuning& out, std::string& error);
+
+// Reads the text of a Scala keyboard mapping (.kbm) into a tuning that
+// already has its scale: the key the scale starts on becomes the root, and
+// the reference key and its frequency set the concert pitch. Mappings that
+// give every key the next note of the scale are read (a map size of 0, or a
+// map that counts 0, 1, 2... through the whole scale); ones that skip or
+// reorder keys are refused, and so is a reference further than 380 to 480 Hz
+// for A. The range of keys to retune is not used: every key is tuned.
+bool applyKeyboardMapping(const std::string& text, Tuning& tuning, std::string& error);
 
 }  // namespace signalbox

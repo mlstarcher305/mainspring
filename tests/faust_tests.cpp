@@ -253,4 +253,32 @@ TEST_SUITE("faust") {
         const MidiEvent bend3{0, 0xE2, static_cast<uint8_t>(v & 0x7F), static_cast<uint8_t>(v >> 7)};
         CHECK(hertz({bend3}) == doctest::Approx(466.16).epsilon(0.005));
     }
+
+    TEST_CASE("pressure and timbre reach the voice of their own channel through tagged controls") {
+        auto r = compileFaust("declare nvoices \"4\";\n"
+                              "freq = hslider(\"freq\", 440, 20, 20000, 0.01);\ngate = button(\"gate\");\n"
+                              "gain = hslider(\"gain\", 1, 0, 1, 0.01);\n"
+                              "p = hslider(\"p [signalbox:pressure]\", 0.9, 0, 1, 0.001);\n"
+                              "t = hslider(\"t [signalbox:timbre]\", 0.1, 0, 1, 0.001);\n"
+                              "process = gate * (p + 10 * t) <: _, _;\n",
+                              "expr", 48000);
+        REQUIRE_MESSAGE(r.processor, r.error);
+        // The tagged sliders are fed by notes, so they are not parameters.
+        CHECK(r.processor->parameters().empty());
+        r.processor->prepare(48000, 64);
+        auto level = [&](std::vector<MidiEvent> events) {
+            Stereo s(64);
+            r.processor->process(s.ptrs.data(), 2, 64, events, {});
+            return s.l[60];
+        };
+        const MidiEvent on2{0, 0x91, 60, 127}, on3{0, 0x92, 64, 127}, off2{0, 0x81, 60, 0};
+        // At rest: pressure 0 and timbre 0.5, whatever the sliders start at.
+        CHECK(level({on2}) == doctest::Approx(5.0f));
+        const MidiEvent press2{0, 0xD1, 127, 0}, timbre2{0, 0xB1, 74, 0};
+        CHECK(level({press2}) == doctest::Approx(6.0f));
+        CHECK(level({timbre2}) == doctest::Approx(1.0f));
+        // A second note on another channel keeps its own values.
+        CHECK(level({on3}) == doctest::Approx(1.0f + 5.0f));
+        CHECK(level({off2}) == doctest::Approx(5.0f));
+    }
 }

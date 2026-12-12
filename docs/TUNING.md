@@ -14,11 +14,17 @@ Click the key button on a clock's strip and open **Tuning**:
 - **Twelve equal steps** is the usual tuning (no tuning).
 - The presets: Just intonation, Pythagorean, Quarter-comma meantone, Werckmeister III, Kirnberger III, 5, 7,
   19, 22, 24, 31 and 53 equal steps, and Bohlen-Pierce.
-- **Scala file...** loads a `.scl` file. Thousands of scales are published in that format.
+- **Scala file...** loads a `.scl` file. Thousands of scales are published in that format. A keyboard
+  mapping of the same name beside it (`bayati.scl` and `bayati.kbm`) is read too: it says which key the scale
+  starts on and what pitch it is tuned to.
 - **Laid out from** picks the note the tuning starts on. That note keeps its usual pitch and the others
   are measured from it. A new tuning starts from the root of the clock's key, or from C.
 
-A clock in a tuning shows ≈ after its key, and the tooltip names the tuning.
+- **Concert pitch** sets what the A above middle C sounds at: 440 Hz as usual, 432, 415 for baroque pitch,
+  442 to 444 for orchestras that tune high. Every key moves by the same amount, in twelve equal steps or in
+  any of the tunings above, and it stays when you change the scale.
+
+A clock in a tuning or at another concert pitch shows ≈ after its key, and the tooltip names both.
 
 ## How the keys are laid out
 
@@ -57,7 +63,9 @@ await sb.clocks.setTuning({ clock: 'a', preset: '19equal' });
 await sb.clocks.setTuning({ clock: 'a', preset: 'just', root: 62 });        // pure intervals from D
 await sb.clocks.setTuning({ clock: 'a', cents: [240, 480, 720, 960, 1200], name: 'Five equal' });
 await sb.clocks.setTuning({ clock: 'a', scala: fs.readFileSync('bayati.scl', 'utf8') });
-await sb.clocks.setTuning({ clock: 'a' });                                    // twelve equal steps again
+await sb.clocks.setTuning({ clock: 'a', a4: 432 });                           // twelve equal steps at A = 432 Hz
+await sb.clocks.setTuning({ clock: 'a', preset: 'meantone', a4: 415 });       // a scale and concert pitch together
+await sb.clocks.setTuning({ clock: 'a' });                                    // twelve equal steps at 440 again
 const { tunings } = await sb.clocks.tunings();                                // the presets, with their cents
 ```
 
@@ -68,13 +76,19 @@ signalbox clocks tunings
 ```
 
 - `root` is a key number (60 is middle C, 69 the A at 440 Hz). Default 60.
-- The clock's state has `tuning: {id?, name, root, cents}` while it has one. Setting a tuning is one undo step.
+- `kbm` is the text of a Scala keyboard mapping to go with the scale; it sets `root` and `a4` itself.
+- `a4` is concert pitch in Hz, 380 to 480. Left out it is 440, so give it again when you change the scale.
+- The clock's state has `tuning: {id?, name, root, cents, a4}` while it has one (`cents` is empty when only
+  concert pitch is changed). Setting a tuning is one undo step.
 - In the project file a clock stores `"tuning": {"name": "19equal", "root": 60, "cents": [...]}`. The cents
-  are always written, so a file opens the same when a preset changes or does not exist.
+  are always written, so a file opens the same when a preset changes or does not exist. `"a4"` is written
+  when it is not 440.
 
 ## Not yet
 
 - More than 15 notes at once share channels, so very thick chords can go out of tune for a moment.
 - A change of tuning ends the notes that are sounding.
 - WebAssembly instruments get the same MIDI, but the bundled ones do not follow per-channel bends.
-- Tunings that change along the clock, and Scala keyboard mappings (`.kbm`).
+- Tunings that change along the clock.
+- Keyboard mappings (`.kbm`) that skip or reorder keys, such as a seven-note scale on the white keys only.
+  Mappings that give every key the next note of the scale are read.

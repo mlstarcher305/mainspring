@@ -30,7 +30,7 @@ test('a tuning is set by preset, by cents or from a Scala file, and cleared', ()
     assert.equal((await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === 'a').tuning.id, 'meantone');
 
     clock = await ok(s, 'clocks.setTuning', { clock: 'a', cents: [240, 480, 720, 960, 1200], root: 62, name: 'Slendro-ish' });
-    assert.deepEqual(clock.tuning, { name: 'Slendro-ish', root: 62, cents: [240, 480, 720, 960, 1200] });
+    assert.deepEqual(clock.tuning, { name: 'Slendro-ish', root: 62, cents: [240, 480, 720, 960, 1200], a4: 440 });
 
     clock = await ok(s, 'clocks.setTuning', { clock: 'a', scala: '! test.scl\nPure fifths and a third\n3\n5/4\n3/2\n2/1\n' });
     assert.equal(clock.tuning.name, 'Pure fifths and a third');
@@ -50,4 +50,32 @@ test('a tuning is set by preset, by cents or from a Scala file, and cleared', ()
     const broken = await s.rpc('clocks.setTuning', { clock: 'a', scala: 'name\n3\n100.0\n' });
     assert.match(broken.error.message, /3 notes but has 1/);
     assert.equal((await ok(s, 'clocks.get', { clock: 'a' })).tuning, undefined);
+  }));
+
+test('concert pitch moves every key, with or without a scale', () =>
+  withServer([], async (s) => {
+    let clock = await ok(s, 'clocks.setTuning', { clock: 'a', a4: 432 });
+    assert.deepEqual(clock.tuning, { name: 'Twelve equal steps', root: 60, cents: [], a4: 432 });
+    clock = await ok(s, 'clocks.setTuning', { clock: 'a', preset: 'just', a4: 415 });
+    assert.equal(clock.tuning.id, 'just');
+    assert.equal(clock.tuning.a4, 415);
+    // Left out, it is 440 again; and with nothing at all the tuning is gone.
+    clock = await ok(s, 'clocks.setTuning', { clock: 'a', preset: 'just' });
+    assert.equal(clock.tuning.a4, 440);
+    clock = await ok(s, 'clocks.setTuning', { clock: 'a', a4: 440 });
+    assert.equal(clock.tuning, undefined);
+    for (const a4 of [100, 900]) {
+      const reply = await s.rpc('clocks.setTuning', { clock: 'a', a4 });
+      assert.ok(reply.error, `a4 ${a4} is refused`);
+    }
+  }));
+
+test('a keyboard mapping sets the root and concert pitch of a scale', () =>
+  withServer([], async (s) => {
+    const scala = '! t.scl\nThree notes\n3\n5/4\n3/2\n2/1\n';
+    const clock = await ok(s, 'clocks.setTuning', { clock: 'a', scala, kbm: '0\n0\n127\n57\n57\n216\n3\n' });
+    assert.equal(clock.tuning.root, 57);
+    assert.ok(Math.abs(clock.tuning.a4 - 432) < 1e-6, `a4 ${clock.tuning.a4}`);
+    const reply = await s.rpc('clocks.setTuning', { clock: 'a', scala, kbm: '3\n0\n127\n60\n60\n261.63\n3\n0\nx\n1\n' });
+    assert.match(reply.error.message, /skips or reorders/);
   }));
