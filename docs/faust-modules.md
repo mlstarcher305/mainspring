@@ -783,7 +783,11 @@ or a clock-aware effect:
   listens to. Until one is picked, the key inputs carry the track's own audio. See `compressor.dsp`.
 - **The track's clock.** Put a tag in a control's label and Signalbox sets it before every block from the
   track's own clock: `[signalbox:bpm]` (tempo), `[signalbox:playing]` (0 or 1), `[signalbox:beat]` (position
-  in quarter notes) and `[signalbox:barbeat]` (quarter notes since the last bar line). See `bpm` in
+  in quarter notes) and `[signalbox:barbeat]` (quarter notes since the last bar line). The clock's
+  [key](KEYS.md) and chord arrive as the notes they hold, one bit a note whatever the octave: `[signalbox:key]`
+  and `[signalbox:chord]` are numbers from 0 to 4095 where bit 0 is C, bit 1 C sharp and so on up to bit 11
+  for B, and 0 means the clock has none (`(int(key) >> 9) & 1` is 1 when A is in the key).
+  `[signalbox:a4]` is the clock's concert pitch in Hz. See `bpm` in
   `delay.dsp`. A cycle that should sit on the beat wherever playback starts goes by `[signalbox:beat]`: see `cycle`
   in `tremolo.dsp`, `filter.dsp` and `pump.dsp`. Modules written with the older `[mainspring:...]` tags still work. Add `[hidden:1]` so it does not show up as a knob.
 - **Choices with names.** A control that picks one of a few things gets a drop-down on the device card when

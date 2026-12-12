@@ -2363,9 +2363,6 @@ void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce
     addModuleItems(m, false, 1000, *specs);
     addPluginItems(plugins, false, 1000, *specs);
     m.addSubMenu("Plugin effects", plugins);
-    juce::PopupMenu sounds;
-    addModuleItems(sounds, false, 1000, *specs, false);
-    m.addSubMenu("Faust and Wasm effects", sounds);
     m.addItem(1, "Faust file...");
     m.addSeparator();
     addRackItems(m, trackId, slot, false, [safe = juce::Component::SafePointer<MainComponent>(this), trackId, slot](const SlotSpec& spec) {

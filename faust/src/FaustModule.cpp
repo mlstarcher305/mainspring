@@ -88,7 +88,7 @@ std::vector<std::string>& soundfilePaths() {
 }
 
 // What a [signalbox:...] parameter is fed from.
-enum class TimeSource { bpm, playing, beat, barBeat };
+enum class TimeSource { bpm, playing, beat, barBeat, key, chord, a4 };
 
 // A voice's control fed from its note's channel: [signalbox:pressure]
 // (channel pressure, 0 to 1) or [signalbox:timbre] (controller 74, 0 to 1,
@@ -124,6 +124,9 @@ public:
         else if (v == "playing") bindings_.push_back({zone, TimeSource::playing});
         else if (v == "beat") bindings_.push_back({zone, TimeSource::beat});
         else if (v == "barbeat") bindings_.push_back({zone, TimeSource::barBeat});
+        else if (v == "key") bindings_.push_back({zone, TimeSource::key});
+        else if (v == "chord") bindings_.push_back({zone, TimeSource::chord});
+        else if (v == "a4") bindings_.push_back({zone, TimeSource::a4});
         else if (v == "pressure" || v == "timbre") {
             if (voice >= 0 && expression) expression->push_back({zone, voice, v == "timbre"});
             else warnings_.push_back("[signalbox:" + v + "] only does something in an instrument's voice");
@@ -465,6 +468,15 @@ public:
     }
 
 private:
+    // A key or chord as the notes it holds, whatever the octave: bit 0 is C,
+    // bit 1 C sharp ... bit 11 B. (The clock keeps them as steps above a root.)
+    static int notesOf(int root, uint16_t stepsAboveRoot) {
+        int notes = 0;
+        for (int step = 0; step < 12; ++step)
+            if (stepsAboveRoot & (1u << step)) notes |= 1 << ((((root % 12) + 12) % 12 + step) % 12);
+        return notes;
+    }
+
     void applyTime(const TimeInfo& t) {
         for (const auto& b : bindings) {
             switch (b.source) {
@@ -474,6 +486,14 @@ private:
                 case TimeSource::barBeat:
                     *b.zone = static_cast<FAUSTFLOAT>(t.quarterPosition - t.barStartQuarter);
                     break;
+                case TimeSource::key: {
+                    int root = 0;
+                    uint16_t mask = 0;
+                    *b.zone = t.keyAtOffset(0, root, mask) ? static_cast<FAUSTFLOAT>(notesOf(root, mask)) : 0.0f;
+                    break;
+                }
+                case TimeSource::chord: *b.zone = static_cast<FAUSTFLOAT>(notesOf(t.chordRoot, t.chordMask)); break;
+                case TimeSource::a4: *b.zone = static_cast<FAUSTFLOAT>(t.a4); break;
             }
         }
     }
