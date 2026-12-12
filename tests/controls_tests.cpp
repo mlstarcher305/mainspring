@@ -740,6 +740,44 @@ TEST_CASE("MIDI learn binds the next controller to a control") {
     CHECK_FALSE(s.handleMidiControl(1, 7, 0));
 }
 
+TEST_CASE("Controls that follow a MIDI controller report where they stand") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    CHECK(s.midiControlPositions().empty());
+    s.learnControl("t2", "gain");
+    REQUIRE(s.handleMidiControl(3, 21, 0));
+    s.learnControl("t2", "mute");
+    REQUIRE(s.handleMidiControl(3, 22, 0));
+    s.learnControl("t1", "gain");
+    REQUIRE(s.handleOscControl("/fader", 0.0f));  // an OSC source is not a MIDI one
+
+    const auto at = [&](int cc) {
+        for (const auto& p : s.midiControlPositions())
+            if (p.channel == 3 && p.cc == cc) return p.value;
+        return -1;
+    };
+    REQUIRE(s.midiControlPositions().size() == 2);
+    // What a controller sent is what comes back, at every step of its travel.
+    for (int v = 0; v <= 127; ++v) {
+        REQUIRE(s.handleMidiControl(3, 21, v));
+        CHECK(at(21) == v);
+    }
+    // A change from somewhere else moves the fader: unity gain is the middle.
+    std::string error;
+    REQUIRE(s.setControl("t2", "gain", 1.0f, error));
+    CHECK(at(21) == 64);
+    REQUIRE(s.setControl("t2", "gain", 0.0f, error));
+    CHECK(at(21) == 0);
+    // A button is lit or dark.
+    CHECK(at(22) == 0);
+    REQUIRE(s.setControl("t2", "mute", 1.0f, error));
+    CHECK(at(22) == 127);
+    REQUIRE(s.undo());
+    CHECK(at(22) == 0);
+    CHECK(s.unlearnControl("t2", "gain"));
+    CHECK(at(21) == -1);
+}
+
 TEST_CASE("OSC learn binds the next OSC address to a control") {
     Session s;
     s.prepare(48000.0, 256, 0, 2);

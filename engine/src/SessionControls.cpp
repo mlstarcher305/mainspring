@@ -866,24 +866,35 @@ bool Session::handleLearnedSource(int channel, int cc, const std::string& osc, f
     return moved;
 }
 
+// Where a control stands, as the 0..1 a learned source would send to put it there: the inverse of what
+// handleLearnedSource does with a position.
+static float sourcePosition(const ControlSpec& c, float value) {
+    const float t = std::clamp((value - c.min) / (c.max - c.min), 0.0f, 1.0f);
+    if (c.kind == "toggle") return t >= 0.5f ? 1.0f : 0.0f;
+    if (c.mid > c.min && c.mid < c.max) {
+        const float k = std::log(0.5f) / std::log((c.mid - c.min) / (c.max - c.min));
+        return std::pow(t, k);
+    }
+    return t;
+}
+
 std::vector<std::pair<std::string, float>> Session::oscControlPositions() const {
     std::vector<std::pair<std::string, float>> out;
     for (const auto& x : mixer_->learned) {
         if (x.osc.empty()) continue;
-        for (const auto& v : controls(x.strip)) {
-            const ControlSpec& c = v.spec;
-            if (c.id != x.control || !(c.max > c.min)) continue;
-            const float t = std::clamp((v.value - c.min) / (c.max - c.min), 0.0f, 1.0f);
-            float pos = t;
-            if (c.kind == "toggle") {
-                pos = t >= 0.5f ? 1.0f : 0.0f;
-            } else if (c.mid > c.min && c.mid < c.max) {
-                // The inverse of the skew handleLearnedSource applies.
-                const float k = std::log(0.5f) / std::log((c.mid - c.min) / (c.max - c.min));
-                pos = std::pow(t, k);
-            }
-            out.emplace_back(x.osc, pos);
-        }
+        for (const auto& v : controls(x.strip))
+            if (v.spec.id == x.control && v.spec.max > v.spec.min) out.emplace_back(x.osc, sourcePosition(v.spec, v.value));
+    }
+    return out;
+}
+
+std::vector<Session::MidiControlPosition> Session::midiControlPositions() const {
+    std::vector<MidiControlPosition> out;
+    for (const auto& x : mixer_->learned) {
+        if (!x.osc.empty()) continue;
+        for (const auto& v : controls(x.strip))
+            if (v.spec.id == x.control && v.spec.max > v.spec.min)
+                out.push_back({x.channel, x.cc, static_cast<int>(std::lround(sourcePosition(v.spec, v.value) * 127.0f))});
     }
     return out;
 }

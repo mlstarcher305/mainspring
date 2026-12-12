@@ -47,6 +47,7 @@ target_sources(SignalboxApp PRIVATE
   Source/SelfTest.cpp
   Source/SyncDevices.cpp
     Source/TrackMidiOut.cpp
+    Source/ControlFeedback.cpp
   Source/Icons.cpp
   Source/FloatingPanel.cpp
   Source/SettingsPanel.cpp

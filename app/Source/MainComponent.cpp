@@ -346,11 +346,12 @@ public:
 class MainComponent::ControlInput final : public juce::MidiInputCallback {
 public:
     explicit ControlInput(MainComponent& owner) : owner_(&owner) {}
-    void handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& m) override {
+    void handleIncomingMidiMessage(juce::MidiInput* source, const juce::MidiMessage& m) override {
         if (!m.isController()) return;
         juce::MessageManager::callAsync([safe = owner_, ch = m.getChannel(), cc = m.getControllerNumber(),
-                                         v = m.getControllerValue()] {
+                                         v = m.getControllerValue(), device = source ? source->getName() : juce::String()] {
             if (!safe) return;
+            if (!safe->controlFeedback_.heard(device, ch, cc, v)) return;  // our own message, back through a loopback port
             const auto learning = safe->session_->learning();
             if (safe->session_->handleMidiControl(ch, cc, v) && !learning.first.empty())
                 safe->log("MIDI learn: ch" + juce::String(ch) + " cc" + juce::String(cc) + " now moves " +
@@ -1323,6 +1324,7 @@ void MainComponent::timerCallback() {
         syncExtensionViews();
         trackMidiOut_->refresh();
     }
+    controlFeedback_.update(*session_);
     arrange_.update(state_);
     if (editor_ && workbench_.isShowing("editor")) {
         const bool alive = editor_ == pianoRoll_.get() ? pianoRoll_->update(state_)

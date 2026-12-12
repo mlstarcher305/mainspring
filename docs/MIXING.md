@@ -142,6 +142,14 @@ Every control change goes through undo, can be automated by its target, and is t
 knob, fader or button for **MIDI learn**: move a knob on a MIDI controller and it moves that control from
 then on (`mixer.learn` does the same from the API). Learned controls are saved with the project.
 
+A MIDI controller hears back as well. When something else moves a learned control (the mouse, automation,
+undo, another controller), Signalbox sends the same control change, on the same channel, with the
+control's place from 0 to 127 to the MIDI output that has the controller's name. Motor faders move, LED
+rings follow and a lit button goes dark when its mute is switched off on screen. Nothing needs setting up:
+a controller is any MIDI input that has sent a control change since Signalbox started. A fader that is
+being moved by hand is left alone until 0.4 s after its last message, and a controller with no output of
+the same name is simply not told. (This lives in the app; `signalboxd` has no MIDI devices.)
+
 The same menu item learns from **OSC**. While a control waits, the first OSC message that arrives on
 Signalbox's OSC port at an address Signalbox does not know (anything outside `/signalbox/...`, for example
 `/1/fader1` from TouchOSC or a hardware desk) is learned instead of a MIDI knob. From then on that address
