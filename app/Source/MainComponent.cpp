@@ -822,6 +822,9 @@ void MainComponent::startApi() {
         log("API ready at " + juce::String(api_->localLink()) + " (docs at /docs/). Settings > Remote control lets your phone in.");
     else
         log("The API could not start: " + juce::String(error) + ". Everything else works.");
+    // The Library was built before the API host, which is where it reads
+    // the sounds that are turned on: list them now.
+    if (library_) library_->refresh();
 }
 
 void MainComponent::setAllowRemote(bool allow) {
