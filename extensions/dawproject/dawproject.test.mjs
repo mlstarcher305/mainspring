@@ -193,6 +193,31 @@ test('tempo and meter changes come in on the new clock and go out again', async 
   assert.ok(clockId);
 });
 
+test('an audio clip that starts part of the way into its file comes in that way', async () => {
+  const wav = parseDawproject(example).files.get('audio/shaker.wav');
+  const info = wavInfo(wav);
+  const song = {
+    title: 'Cut', bpm: 120, numerator: 4, denominator: 4,
+    // Half a second into the file, for one second: at 120 BPM that is two quarters of sound.
+    tracks: [{ name: 'Cut shaker', kind: 'audio', gain: 1, pan: 0, muted: false, clips: [{ start: 4, length: 2, name: '', file: 'audio/shaker.wav', data: wav, playStart: 0.5 }] }],
+  };
+  const { writeFileSync, mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'dawproject-'));
+  const file = join(dir, 'cut.dawproject');
+  writeFileSync(file, buildDawproject(song));
+  assert.equal(parseDawproject(readFileSync(file)).tracks[0].clips[0].playStart, 1, 'half a second is one quarter at 120 BPM');
+  await withExtension('dawproject', { config: { file } }, async ({ ms }) => {
+    const track = await waitFor(async () => {
+      const t = await trackNamed(ms, 'Cut shaker');
+      return t?.clips.length === 1 && Math.abs(t.clips[0].start - 4) < 1e-6 && t.clips[0].source?.offset > 0 ? t : null;
+    }, 8000, 'the cut clip');
+    const clip = track.clips[0];
+    assert.ok(Math.abs(clip.length - 2) < 0.01, `two quarters long, not ${clip.length}`);
+    assert.ok(Math.abs(clip.source.offset - 0.5 * info.sampleRate) <= 2, `starts half a second in, not at frame ${clip.source.offset}`);
+  });
+});
+
 test('a second run adds nothing', () =>
   withExtension('dawproject', {}, async ({ ms, ext, logs }) => {
     await waitFor(async () => (await trackNamed(ms, 'Shaker'))?.clips.length === 4, 8000, 'the first import');

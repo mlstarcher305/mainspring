@@ -39,7 +39,7 @@ Tracks whose names are already in the project are skipped, so running it twice a
 ```
 
 writes every MIDI and audio track with its clips, notes, volume, pan and mute, and the WAV files the audio
-clips play. Tempo and meter, with their changes, come from the first clock, or from the clock named in `"clock"`. A relative
+clips play. An audio clip that starts part of the way into its file is written and read that way. Tempo and meter, with their changes, come from the first clock, or from the clock named in `"clock"`. A relative
 name lands in the extension's folder; an absolute path works too. Save the project first: an audio clip
 that was just recorded has no file until then.
 
@@ -48,8 +48,6 @@ that was just recorded has no file until then.
 - Instruments, effects, sends and automation are not read or written. The format describes plugins by
   their own state files, which only mean something to the program that wrote them.
 - A meter change that is not on a bar line moves to the nearest one.
-- A clip that starts part of the way into its audio comes in from the start of the audio (the log says
-  so). Notes clips do keep their offset.
 - Audio must be WAV. Other formats are skipped with a line in the log.
 - A track here that follows another clock keeps its bar positions, but the file has room for one tempo.
 - Signal and trigger tracks have no place in the format and are left out.

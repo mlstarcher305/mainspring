@@ -64,7 +64,9 @@ if (config.export) {
           for (let n = 2; [...names.values()].includes(name); ++n) name = `audio/${stem}-${n}.wav`;
           names.set(c.file, name);
         }
-        out.clips.push({ start: c.start, length: c.length, name: c.name ?? '', file: name, data: readFileSync(c.file) });
+        // Where the clip starts in its audio, in seconds (clips that play at the file's own speed).
+        const playStart = !c.followTempo && c.source?.offset > 0 && c.source.sampleRate > 0 ? c.source.offset / c.source.sampleRate : 0;
+        out.clips.push({ start: c.start, length: c.length, name: c.name ?? '', file: name, data: readFileSync(c.file), playStart });
       } else {
         console.log(`An audio clip on "${t.name}" is left out: ${c.file ? `${c.file} cannot be read as a WAV file` : 'it has no file yet (save the project first)'}`);
       }
@@ -131,8 +133,16 @@ for (const t of wanted) {
     const file = join(audioDir, basename(c.file)); // the base name only: nothing is written outside the folder
     if (!existsSync(file)) writeFileSync(file, song.files.get(c.file));
     const clip = await ms.clips.addAudio({ track: track.id, file, start: c.start });
-    if (c.length < clip.length - 1e-6) await ms.clips.setLength({ track: track.id, clip: clip.id, length: c.length });
-    if (c.playStart > 0) console.log(`A clip on "${name}" starts ${c.playStart} quarters into its audio in the file; here it starts at the beginning of the audio`);
+    if (c.playStart > 1e-6 && c.playStart < clip.length - 1e-6) {
+      // The clip starts part of the way into its audio: cut the front away (the sound stays in place),
+      // then put what is left where the clip belongs.
+      const end = Math.min(c.start + clip.length, c.start + c.playStart + c.length);
+      await ms.clips.trim({ track: track.id, clip: clip.id, start: c.start + c.playStart, end });
+      await ms.clips.move({ track: track.id, clip: clip.id, start: c.start });
+    } else {
+      if (c.playStart > 1e-6) console.log(`A clip on "${name}" starts ${c.playStart} quarters into its audio, past the end of the file; here it starts at the beginning of the audio`);
+      if (c.length < clip.length - 1e-6) await ms.clips.setLength({ track: track.id, clip: clip.id, length: c.length });
+    }
     ++clips;
   }
   console.log(`Imported "${name}": ${clips} ${clips === 1 ? 'clip' : 'clips'}`);

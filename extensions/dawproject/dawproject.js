@@ -273,7 +273,7 @@ export function buildDawproject(song) {
         }
         const info = wavInfo(c.data) ?? { sampleRate: 48000, channels: 2, seconds: 0 };
         used.set(c.file, c.data);
-        return el('Clip', { ...attrs, contentTimeUnit: 'seconds' }, [
+        return el('Clip', { ...attrs, playStart: round(c.playStart ?? 0), contentTimeUnit: 'seconds' }, [
           el('Audio', { algorithm: 'raw', channels: info.channels, duration: round(info.seconds), sampleRate: info.sampleRate, id: id() }, [
             el('File', { path: c.file }),
           ]),
