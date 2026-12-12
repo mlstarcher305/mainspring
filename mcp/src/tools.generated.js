@@ -519,7 +519,7 @@ export const tools = [
         "kbm": {
           "type": "string",
           "maxLength": 65536,
-          "description": "The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root`, its reference key and frequency set `a4`, and a map that skips or reorders keys becomes `keys` and `keysOctave`. The first and last key of the mapping are not used: every key plays."
+          "description": "The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root`, its reference key and frequency set `a4`, its first and last key become `firstKey` and `lastKey`, and a map that skips or reorders keys becomes `keys` and `keysOctave`."
         },
         "keys": {
           "type": "array",
@@ -537,6 +537,20 @@ export const tools = [
           "minimum": 1,
           "maximum": 512,
           "description": "How many notes of the scale higher each round of `keys` starts. Left out, one period of the scale (12 without a scale)."
+        },
+        "firstKey": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "default": 0,
+          "description": "The lowest key that plays; the keys below it stay silent."
+        },
+        "lastKey": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "default": 127,
+          "description": "The highest key that plays; the keys above it stay silent."
         },
         "name": {
           "type": "string",

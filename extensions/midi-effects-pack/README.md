@@ -1,6 +1,6 @@
 # MIDI effects pack
 
-An extension that brings sound modules instead of a program: seven WebAssembly
+An extension that brings sound modules instead of a program: eight WebAssembly
 MIDI effects that show up in every MIDI track's MIDI effects menu while the
 extension is on.
 
@@ -13,6 +13,7 @@ extension is on.
 | Chance | Lets each note through only some of the time ("Plays"), moves the ones that play by a random interval ("Random pitch") and sends some up an octave. A note that was left out never gets its note-off either. |
 | Ratchet | Plays each note as a run of 2 to 8 repeats an eighth, sixteenth, sixteenth triplet or thirty-second apart on the track's clock, fading as it goes; "How often" makes only some notes roll. |
 | Strum | Notes that start together are spread a few milliseconds apart, lowest first, highest first or in turn. Each note's end is as late as its start, so lengths stay. |
+| Key range | Lets through only the notes from "Lowest key" to "Highest key" and from "Softest velocity" to "Hardest velocity". One on each of two tracks that hear the same keyboard splits it between two instruments, or layers them by how hard you play. A note that got through always gets its note-off, also after the range moved. |
 
 The C sources are next to the `.wasm` files. Each is about 50 lines and uses
 [signalbox-midi.h](modules/signalbox-midi.h). Build one with:

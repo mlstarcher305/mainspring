@@ -1643,6 +1643,10 @@ export interface ClockTuning {
   keys?: number[];
   /** How many notes of the scale higher each round of `keys` starts. Present with `keys`. */
   keysOctave?: number;
+  /** The lowest key that plays. Present with `lastKey` when the tuning leaves keys at either end silent. */
+  firstKey?: number;
+  /** The highest key that plays. */
+  lastKey?: number;
 }
 
 /** An audio effect on one drum pad: what slots.set would load into an insert slot. */
@@ -1829,12 +1833,16 @@ export interface ClocksSetTuningParams {
   root?: number;
   /** Concert pitch: what the A above middle C sounds at, in Hz. Every key moves with it. */
   a4?: number;
-  /** The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root`, its reference key and frequency set `a4`, and a map that skips or reorders keys becomes `keys` and `keysOctave`. The first and last key of the mapping are not used: every key plays. */
+  /** The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root`, its reference key and frequency set `a4`, its first and last key become `firstKey` and `lastKey`, and a map that skips or reorders keys becomes `keys` and `keysOctave`. */
   kbm?: string;
   /** A keyboard map: for each key of a round starting at `root`, the note of the scale it plays (0 is the root's own note), or -1 for a key that stays silent. After the last entry the map starts again `keysOctave` notes higher. Not together with `kbm`. */
   keys?: number[];
   /** How many notes of the scale higher each round of `keys` starts. Left out, one period of the scale (12 without a scale). */
   keysOctave?: number;
+  /** The lowest key that plays; the keys below it stay silent. */
+  firstKey?: number;
+  /** The highest key that plays; the keys above it stay silent. */
+  lastKey?: number;
   /** A name to show for `cents`. A preset is shown by its own name and a Scala file by its description. */
   name?: string;
 }

@@ -85,6 +85,10 @@ json SessionApi::clockJson(const ClockInfo& c) {
         for (double v : c.tuning.cents) cents.push_back(round6(v));
         j["tuning"] = {{"name", c.tuning.name}, {"root", c.tuning.root}, {"cents", cents}, {"a4", c.tuning.a4}};
         if (c.tuning.cents.empty()) j["tuning"]["name"] = "Twelve equal steps";
+        if (c.tuning.firstKey > 0 || c.tuning.lastKey < 127) {
+            j["tuning"]["firstKey"] = c.tuning.firstKey;
+            j["tuning"]["lastKey"] = c.tuning.lastKey;
+        }
         if (!c.tuning.keys.empty()) {
             j["tuning"]["keys"] = c.tuning.keys;
             j["tuning"]["keysOctave"] = c.tuning.keysOctave > 0 ? c.tuning.keysOctave : static_cast<int>(c.tuning.cents.empty() ? 12 : c.tuning.cents.size());
@@ -572,6 +576,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         }
         tuning.root = p.value("root", 60);
         tuning.a4 = p.value("a4", 440.0);
+        tuning.firstKey = p.value("firstKey", 0);
+        tuning.lastKey = p.value("lastKey", 127);
         if (p.contains("keys")) {
             if (p.contains("kbm")) throw ApiError(errc::InvalidValue, "give keys or kbm, not both", json{{"clock", id}});
             for (const auto& v : p["keys"]) tuning.keys.push_back(v.get<int>());

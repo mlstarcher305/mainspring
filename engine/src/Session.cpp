@@ -580,6 +580,13 @@ void Session::clockKeyFromJson(const json& c, ClockModel& cm) {
                 const double a4 = c["tuning"]["a4"].get<double>();
                 if (std::isfinite(a4) && a4 >= Tuning::kMinA4 && a4 <= Tuning::kMaxA4) t.a4 = a4;
             }
+            {
+                const int first = c["tuning"].value("firstKey", 0), last = c["tuning"].value("lastKey", 127);
+                if (first >= 0 && last <= 127 && first <= last) {
+                    t.firstKey = first;
+                    t.lastKey = last;
+                }
+            }
             if (c["tuning"].contains("keys") && c["tuning"]["keys"].is_array()) {
                 std::vector<int> keys;
                 for (const auto& v : c["tuning"]["keys"])
@@ -799,6 +806,10 @@ bool Session::setClockTuning(const std::string& clock, Tuning tuning, std::strin
     error = Tuning::keysProblem(tuning.keys, tuning.keysOctave);
     if (!error.empty()) return false;
     if (tuning.keys.empty()) tuning.keysOctave = 0;
+    if (tuning.firstKey < 0 || tuning.lastKey > 127 || tuning.firstKey > tuning.lastKey) {
+        error = "the first and last key of a tuning are from 0 to 127, the first not above the last";
+        return false;
+    }
     if (!std::isfinite(tuning.a4) || tuning.a4 < Tuning::kMinA4 || tuning.a4 > Tuning::kMaxA4) {
         error = "concert pitch (a4) is from 380 to 480 Hz";
         return false;
@@ -2949,6 +2960,8 @@ std::string Session::toJson() const {
         if (c.tuning.active()) {
             cj["tuning"] = {{"name", c.tuning.name}, {"root", c.tuning.root}, {"cents", c.tuning.cents}};
             if (c.tuning.a4 != 440.0) cj["tuning"]["a4"] = c.tuning.a4;
+            if (c.tuning.firstKey > 0) cj["tuning"]["firstKey"] = c.tuning.firstKey;
+            if (c.tuning.lastKey < 127) cj["tuning"]["lastKey"] = c.tuning.lastKey;
             if (!c.tuning.keys.empty()) {
                 cj["tuning"]["keys"] = c.tuning.keys;
                 if (c.tuning.keysOctave > 0) cj["tuning"]["keysOctave"] = c.tuning.keysOctave;

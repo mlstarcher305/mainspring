@@ -374,6 +374,14 @@ TEST_SUITE("midifx") {
             REQUIRE(n.size() == 2);
             CHECK(n[0].pitch == 65);
             CHECK(n[1].pitch == 65);
+            // Leaving notes outside the scale out: F# does not play and its note-off goes too; D plays as it is.
+            scale.setParameter(3, 1);
+            const auto kept = runEffect(scale, {{0, on(66)}, {0, on(62)}, {100, off(66)}, {100, off(62)}}, 1);
+            REQUIRE(kept.size() == 2);
+            CHECK(kept[0].on);
+            CHECK(kept[0].pitch == 62);
+            CHECK_FALSE(kept[1].on);
+            CHECK(kept[1].pitch == 62);
         }
         {
             NoteLengthEffect len;
@@ -609,7 +617,7 @@ TEST_SUITE("midifx") {
         REQUIRE_MESSAGE(s.loadJson(kProject, {}, error), error);
         REQUIRE(s.setMidiOutput("keys", "Synth", 0));
         REQUIRE_MESSAGE(s.addMidiEffect("keys", -1, builtin("scale"), error), error);
-        REQUIRE(s.midiEffects("keys")[0].params.size() == 3);
+        REQUIRE(s.midiEffects("keys")[0].params.size() == 4);
         REQUIRE_MESSAGE(s.setMidiEffectParameter("keys", 0, "key", 1, error), error);  // Clock
 
         auto pitches = [&] {

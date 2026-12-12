@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its seven MIDI effects show up and load into a MIDI track', async () => {
+test('its eight MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Note echo', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Key range', 'Note echo', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -152,4 +152,31 @@ test('Strum: notes that start together go out one after another, and each ends a
   const mixed = fx.block([[0xe0, 0, 64, 5], [0x90, 60, 100, 5], [0xb0, 1, 10, 5]]);
   assert.deepEqual([...mixed].sort((x, y) => x[0] - y[0]), [[0x90, 60, 100, 5], [0xb0, 1, 10, 5], [0xe0, 0, 64, 5]]);
   assert.ok(mixed.findIndex((m) => m[0] === 0xe0) < mixed.findIndex((m) => m[0] === 0x90));
+});
+
+test('Key range: only notes between two keys and two velocities pass, and their note-offs follow', async () => {
+  const fx = await load('range');
+  assert.deepEqual(fx.params.map((p) => p.id), ['low', 'high', 'soft', 'hard']);
+  // Wide open, everything passes as it is.
+  assert.deepEqual(fx.block([[0x90, 20, 5, 0], [0x80, 20, 0, 9]]), [[0x90, 20, 5, 0], [0x80, 20, 0, 9]]);
+  // The upper half of a split: from middle C up.
+  fx.set('low', 60);
+  assert.deepEqual(
+    fx.block([[0x90, 59, 100, 0], [0x90, 60, 100, 1], [0x90, 72, 100, 2], [0xb0, 1, 64, 3], [0xe0, 0, 80, 4]]),
+    [[0x90, 60, 100, 1], [0x90, 72, 100, 2], [0xb0, 1, 64, 3], [0xe0, 0, 80, 4]],
+    'the key below the range is kept out; controllers and bends pass');
+  // Pressure on one key goes with its note.
+  assert.deepEqual(fx.block([[0xa0, 59, 50, 0], [0xa0, 60, 50, 1]]), [[0xa0, 60, 50, 1]]);
+  // A note that got through is ended even after the range moved away from it, and a kept-out key's end is dropped.
+  fx.set('low', 70);
+  assert.deepEqual(fx.block([[0x80, 59, 0, 0], [0x80, 60, 0, 1], [0x80, 60, 0, 2]]), [[0x80, 60, 0, 1]]);
+  // A velocity layer: only soft playing. Channels are told apart.
+  fx.set('low', 0);
+  fx.set('hard', 80);
+  assert.deepEqual(
+    fx.block([[0x90, 64, 80, 0], [0x90, 65, 81, 1], [0x91, 65, 40, 2], [0x80, 65, 0, 3], [0x81, 65, 0, 4]]),
+    [[0x90, 64, 80, 0], [0x91, 65, 40, 2], [0x81, 65, 0, 4]]);
+  // After all notes off nothing is owed an end.
+  fx.block([[0xb0, 123, 0, 0]]);
+  assert.deepEqual(fx.block([[0x80, 64, 0, 0], [0x80, 72, 0, 1]]), [], 'the held keys 64 and 72 were forgotten');
 });

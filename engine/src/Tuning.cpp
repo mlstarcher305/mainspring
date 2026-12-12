@@ -17,6 +17,7 @@ int floorDiv(int a, int n) { return a >= 0 ? a / n : -((-a + n - 1) / n); }
 }  // namespace
 
 bool Tuning::sounds(int key) const {
+    if (key < firstKey || key > lastKey) return false;
     if (keys.empty()) return true;
     const int m = static_cast<int>(keys.size());
     const int d = key - root;
@@ -294,7 +295,7 @@ bool applyKeyboardMapping(const std::string& text, Tuning& tuning, std::string& 
         out = std::strtol(words[i].c_str(), &end, 10);
         return end != words[i].c_str() && *end == 0;
     };
-    long size = 0, middle = 0, reference = 0;
+    long size = 0, middle = 0, reference = 0, first = 0, last = 127;
     char* end = nullptr;
     const double frequency = std::strtod(words[5].c_str(), &end);
     if (!whole(0, size) || !whole(3, middle) || !whole(4, reference) || end == words[5].c_str() || size < 0 || middle < 0 || middle > 127 ||
@@ -304,6 +305,11 @@ bool applyKeyboardMapping(const std::string& text, Tuning& tuning, std::string& 
     }
     std::vector<int> keys;
     long octave = 0;
+    // The range of keys that play. One that does not hold together (or is left as text) means every key.
+    if (!whole(1, first) || !whole(2, last) || first < 0 || last > 127 || first > last) {
+        first = 0;
+        last = 127;
+    }
     if (size != 0) {
         const long steps = tuning.cents.empty() ? 12 : static_cast<long>(tuning.cents.size());
         if (size > Tuning::kMaxKeys || words.size() < 7 + static_cast<size_t>(size)) {
@@ -335,6 +341,8 @@ bool applyKeyboardMapping(const std::string& text, Tuning& tuning, std::string& 
     t.root = static_cast<int>(middle);
     t.keys = std::move(keys);
     t.keysOctave = t.keys.empty() ? 0 : static_cast<int>(octave);
+    t.firstKey = static_cast<int>(first);
+    t.lastKey = static_cast<int>(last);
     if (!t.sounds(static_cast<int>(reference))) {
         error = "the keyboard mapping's reference key plays no note, so it cannot set the pitch";
         return false;
