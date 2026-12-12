@@ -2750,6 +2750,75 @@ TEST_SUITE("modules") {
         checkSpeed("tune", ref);
     }
 
+    TEST_CASE("harmony: added voices sit a number of notes of the clock's key away, and stay in the key") {
+        // A steady tone through the effect with a clock in a key; returns what came out of the left side.
+        auto through = [](double hz, std::map<std::string, float> p, int keyRoot = 0, uint16_t keyMask = 0) {
+            auto m = load("effects/harmony.dsp", std::move(p));
+            m.processor->prepare(kRate, kBlock);
+            std::vector<float> l(kBlock), r(kBlock);
+            AudioData out;
+            out.sampleRate = kRate;
+            out.channels.resize(2);
+            float* audio[2] = {l.data(), r.data()};
+            for (int pos = 0; pos < static_cast<int>(3.0 * kRate); pos += kBlock) {
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.3f * static_cast<float>(std::sin(2.0 * M_PI * hz * (pos + i) / kRate));
+                TimeInfo t;
+                t.sampleRate = kRate;
+                t.keyRoot = keyRoot;
+                t.keyMask = keyMask;
+                m.processor->process(audio, 2, kBlock, {}, t);
+                out.channels[0].insert(out.channels[0].end(), l.begin(), l.end());
+                out.channels[1].insert(out.channels[1].end(), r.begin(), r.end());
+            }
+            CHECK(allFinite(out));
+            return out;
+        };
+        // The pitch of a single voice, counted from how often it crosses zero in the last second.
+        auto pitch = [](const AudioData& a) {
+            int crossings = 0;
+            const auto& x = a.channels[0];
+            for (size_t i = static_cast<size_t>(2.0 * kRate) + 1; i < static_cast<size_t>(3.0 * kRate); ++i)
+                if (x[i - 1] <= 0.0f && x[i] > 0.0f) ++crossings;
+            return static_cast<double>(crossings);
+        };
+        const uint16_t major = 0b101010110101;
+        // Over an A in C major, two notes up is C (523.25 Hz) and two down is F (349.23 Hz).
+        CHECK(pitch(through(440.0, {{"mix", 1.f}}, 0, major)) == doctest::Approx(523.25).epsilon(0.01));
+        CHECK(pitch(through(440.0, {{"mix", 1.f}, {"first", -2.f}}, 0, major)) == doctest::Approx(349.23).epsilon(0.01));
+        // One note up is B in C major and B flat in F major.
+        CHECK(pitch(through(440.0, {{"mix", 1.f}, {"first", 1.f}}, 0, major)) == doctest::Approx(493.88).epsilon(0.01));
+        CHECK(pitch(through(440.0, {{"mix", 1.f}, {"first", 1.f}}, 5, major)) == doctest::Approx(466.16).epsilon(0.01));
+        // Seven notes of a seven-note key is an octave.
+        CHECK(pitch(through(440.0, {{"mix", 1.f}, {"first", -7.f}}, 0, major)) == doctest::Approx(220.0).epsilon(0.03));
+        // A singer a little sharp still gets a voice on the note.
+        CHECK(pitch(through(450.0, {{"mix", 1.f}}, 0, major)) == doctest::Approx(523.25).epsilon(0.01));
+        // A clock with no key: the voice moves by semitones.
+        CHECK(pitch(through(440.0, {{"mix", 1.f}})) == doctest::Approx(493.88).epsilon(0.01));
+        // Two voices at once: both are there, and neither is with only the sound as it came.
+        auto both = through(440.0, {{"mix", 1.f}, {"second", 4.f}, {"wide", 0.f}}, 0, major);
+        auto none = through(440.0, {{"mix", 0.f}, {"second", 4.f}}, 0, major);
+        // Measured over a second and a half a sung voice is never exactly steady, so these are small numbers;
+        // what counts is that C and E are there and the D between them and the plain sound are not.
+        CHECK(partialAt(both, 523.25, 0) > partialAt(both, 587.33, 0) * 4);
+        CHECK(partialAt(both, 659.26, 0) > partialAt(both, 587.33, 0) * 4);
+        CHECK(partialAt(both, 523.25, 0) > partialAt(none, 523.25, 0) * 20);
+        CHECK(partialAt(both, 659.26, 0) > partialAt(none, 659.26, 0) * 10);
+        CHECK(pitch(none) == doctest::Approx(440.0).epsilon(0.003));
+        // Wide puts the first voice to the left and the second to the right.
+        auto apart = through(440.0, {{"mix", 1.f}, {"second", 4.f}, {"wide", 1.f}}, 0, major);
+        CHECK(partialAt(apart, 523.25, 0) > partialAt(apart, 523.25, 1) * 5);
+        CHECK(partialAt(apart, 659.26, 1) > partialAt(apart, 659.26, 0) * 5);
+        // A voice set to 0 is off: with both off and mix 1 nothing comes out.
+        auto off = through(440.0, {{"mix", 1.f}, {"first", 0.f}});
+        CHECK(rms(off, 2.0, 3.0) < 0.001);
+
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/harmony.dsp", {{"second", 4.f}}).processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("harmony", ref.audio);
+        checkSpeed("harmony", ref);
+    }
+
     TEST_CASE("vowel: each vowel lets through what a mouth would, and it moves with the clock, the playing and the size") {
         // How much of a steady tone comes through.
         auto through = [](double hz, std::map<std::string, float> p, float level = 0.1f, double from = 1.0, double to = 1.9) {

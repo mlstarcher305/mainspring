@@ -37,6 +37,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock and starts on its beats |
 | Vowel | `modules/effects/vowel.dsp` | Filter shaped like a mouth: the sound says ah, eh, ee, oh or oo, and talks when the vowel moves with the clock or the playing |
 | Tune | `modules/effects/tune.dsp` | Pitch correction: pulls a voice or any one-note sound onto the notes of the clock's key or chord, gently or as a hard robot step |
+| Harmony | `modules/effects/harmony.dsp` | Adds one or two voices that sing along a third, a fifth or any number of notes away, staying in the clock's key |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
@@ -400,6 +401,24 @@ pitch is followed too.
 It follows one note at a time, so a voice, a bass or a lead works and a chord does not. While the sound is too
 quiet to have a pitch it keeps its last answer, so tails are not thrown about. The pitch is read from the
 `[signalbox:key]`, `[signalbox:chord]` and `[signalbox:a4]` controls described under the clock tags.
+
+### Harmony
+
+Sings along. It listens for the pitch of a voice or any one-note sound and adds up to two more voices a number
+of notes of the clock's key above or below. Because it counts notes of the key, two notes up is a major third
+over some notes and a minor third over others, as the key asks, and the added voices land on the notes of the
+key even when the singer is a little off. A clock with no key makes a voice move by semitones.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| first | -7 to 7 notes | 2 | The first voice: how many notes of the key above (or below) the sound; 0 is off |
+| second | -7 to 7 notes | 0 | The second voice, the same way |
+| speed | 0 to 400 ms | 30 | How long a voice takes to reach a new note: 0 jumps, longer glides |
+| wide | 0 to 1 | 0.5 | How far apart the two voices sit, left and right |
+| mix | 0 to 1 | 0.5 | 0 is the sound as it came, 1 only the added voices |
+
+In a seven-note key, 2 is a third, 4 a fifth and 7 an octave. Like Tune it follows one note at a time. Put Tune
+before it to tidy the lead as well.
 
 ### Tremolo
 
