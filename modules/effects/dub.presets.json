@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Dotted eighth dub", "values": {} },
+    { "name": "Snare throw", "values": { "division": 0, "feedback": 0.75, "low cut": 400, "high cut": 2200, "drive": 0.5, "mix": 0.5 } },
+    { "name": "Runaway", "values": { "division": 2, "feedback": 1.05, "low cut": 300, "high cut": 2500, "drive": 0.4, "wobble": 0.5, "mix": 0.3 } },
+    { "name": "Worn tape slap", "values": { "sync": 0, "time": 120, "feedback": 0.25, "high cut": 4000, "drive": 0.6, "wobble": 0.7, "mix": 0.3 } },
+    { "name": "Thin and far", "values": { "division": 0, "feedback": 0.7, "low cut": 700, "high cut": 1800, "drive": 0.1, "width": 0.8, "mix": 0.3 } },
+    { "name": "Clean and steady", "values": { "division": 2, "feedback": 0.45, "low cut": 60, "high cut": 9000, "drive": 0, "wobble": 0, "width": 0, "mix": 0.3 } },
+    { "name": "Triplet skank", "values": { "division": 3, "feedback": 0.55, "low cut": 350, "high cut": 3500, "mix": 0.4 } },
+    { "name": "All wet, for a send", "values": { "feedback": 0.65, "mix": 1 } }
+  ]
+}

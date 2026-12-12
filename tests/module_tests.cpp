@@ -2509,6 +2509,86 @@ TEST_SUITE("modules") {
         checkSpeed("delay", ref);
     }
 
+    TEST_CASE("dub echo: repeats land on the clock, get thinner each time, build past feedback 1 without going over, and drift with wobble") {
+        // A dotted eighth at 120 BPM is 0.375 s.
+        const auto in = impulse(6.0);
+        auto echoes = [&](std::map<std::string, float> p, double seconds = 6.0) {
+            p["mix"] = 1.f;
+            if (!p.count("wobble")) p["wobble"] = 0.f;
+            if (!p.count("width")) p["width"] = 0.f;
+            return render(*load("effects/dub.dsp", std::move(p)).processor, seconds, &in, {}, 120.0).audio;
+        };
+        const auto plain = echoes({{"feedback", 0.8f}, {"drive", 0.f}});
+        CHECK(allFinite(plain));
+        CHECK(rms(plain, 0.01, 0.36) < 1e-6);
+        CHECK(rms(plain, 0.37, 0.40) > 1e-3);
+        CHECK(rms(plain, 0.42, 0.74) < rms(plain, 0.37, 0.40) * 0.2);
+        CHECK(rms(plain, 0.745, 0.78) > 1e-4);
+        // Each repeat has lost more of its top: less change from sample to sample.
+        auto bright = [](const AudioData& x, double from, double to) {
+            double hi = 0.0, all = 0.0;
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i) {
+                const double v = x.channels[0][i], d = v - x.channels[0][i - 1];
+                hi += d * d;
+                all += v * v;
+            }
+            return hi / std::max(all, 1e-18);
+        };
+        CHECK(bright(plain, 1.12, 1.2) < bright(plain, 0.37, 0.45) * 0.5);
+        // Under 1 the repeats die away; past 1 they build and stay under the ceiling.
+        CHECK(rms(plain, 5.0, 6.0) < rms(plain, 0.37, 0.75) * 0.2);
+        const auto ph = phrase(8.0);
+        auto howl = render(*load("effects/dub.dsp", {{"feedback", 1.1f}, {"mix", 1.f}, {"division", 4.f}}).processor, 8.0, &ph, {}, 120.0).audio;
+        CHECK(allFinite(howl));
+        CHECK(peak(howl) <= 1.0);
+        CHECK(rms(howl, 7.0, 8.0) > 0.05);
+        // The right side's echo comes later with width.
+        const auto wide = echoes({{"feedback", 0.f}, {"width", 1.f}, {"high cut", 12000.f}, {"low cut", 20.f}}, 1.0);
+        auto loudest = [](const AudioData& x, int ch) {
+            size_t at = 0;
+            for (size_t i = 0; i < x.numFrames(); ++i)
+                if (std::abs(x.channels[ch][i]) > std::abs(x.channels[ch][at])) at = i;
+            return at / kRate;
+        };
+        CHECK(loudest(wide, 0) == doctest::Approx(0.375).epsilon(0.005));
+        CHECK(loudest(wide, 1) == doctest::Approx(0.375 * 1.04).epsilon(0.005));
+        // Wobble moves the pitch of a steady tone's echo, so less of it sits exactly on the tone.
+        const auto tone = sine(1000.0, 4.0, 0.3);
+        auto on = [&](float wobble) {
+            auto r = render(*load("effects/dub.dsp", {{"mix", 1.f}, {"feedback", 0.f}, {"wobble", wobble}, {"sync", 0.f}, {"time", 1000.f}, {"drive", 0.f}}).processor, 4.0, &tone).audio;
+            // How far the echo's phase strays from where a steady echo would put it.
+            const auto& x = r.channels[0];
+            double c = 0.0, s = 0.0, worst = 0.0;
+            const size_t win = static_cast<size_t>(0.05 * kRate);
+            std::vector<double> phases;
+            for (size_t from = static_cast<size_t>(1.5 * kRate); from + win < x.size(); from += win) {
+                c = s = 0.0;
+                for (size_t i = from; i < from + win; ++i) {
+                    c += x[i] * std::cos(2.0 * M_PI * 1000.0 * i / kRate);
+                    s += x[i] * std::sin(2.0 * M_PI * 1000.0 * i / kRate);
+                }
+                phases.push_back(std::atan2(s, c));
+            }
+            for (double p : phases) {
+                double d = std::abs(p - phases.front());
+                if (d > M_PI) d = 2.0 * M_PI - d;
+                worst = std::max(worst, d);
+            }
+            return worst;
+        };
+        CHECK(on(0.f) < 0.05);
+        CHECK(on(1.f) > 0.5);
+        // Mix 0 is the sound as it came.
+        const auto ph3 = phrase(3.0);
+        auto dry = render(*load("effects/dub.dsp", {{"mix", 0.f}}).processor, 3.0, &ph3);
+        CHECK(rms(dry.audio, 0.5, 3.0) == doctest::Approx(rms(ph3, 0.5, 3.0)).epsilon(0.001));
+
+        auto ref = render(*load("effects/dub.dsp").processor, 3.0, &ph3, {}, 100.0);
+        CHECK(allFinite(ref.audio));
+        checkReference("dub", ref.audio);
+        checkSpeed("dub", ref);
+    }
+
     TEST_CASE("grains: a clean echo with nothing turned up; scatter, pitch, reverse, spread and feedback each change it") {
         const auto click = impulse(3.0);
         auto wet = [&](std::map<std::string, float> p, const AudioData& in) {

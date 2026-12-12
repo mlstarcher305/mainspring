@@ -21,6 +21,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
+| Dub Echo | `modules/effects/dub.dsp` | Tape-style echo whose repeats get thinner, dirtier and less steady, and build into a howl with feedback past 1 |
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
 | Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
@@ -301,6 +302,29 @@ that one plays ([Mixing: Sidechain](MIXING.md#sidechain)).
 | ping pong | 0 to 1 | 1 | 1 bounces repeats left and right, 0 keeps them in place |
 | tone | 500 to 18000 Hz | 4500 | Each repeat gets darker |
 | mix | 0 to 1 | 0.3 | Echo level added to the dry sound |
+
+### Dub Echo
+
+An echo that wears out as it repeats, like a tape echo on a desk send. Each time round, a repeat loses some
+bottom and some top, picks up a little grit and drifts a little in pitch. For clean repeats that bounce between
+the sides use Tempo Delay.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| sync | Off, On | On | On: the echo time is a note length on the track's own clock. Off: it is `time` |
+| division | Quarter, Dotted eighth, Eighth, Eighth triplet, Sixteenth, Half | Dotted eighth | The note length when `sync` is on |
+| time | 20 to 2000 ms | 350 | The echo time when `sync` is off |
+| feedback | 0 to 1.1 | 0.6 | How much of each repeat goes round again. At 1 repeats neither grow nor fade; past 1 they build into a howl that stays under full scale |
+| low cut | 20 to 1000 Hz | 250 | What each repeat loses at the bottom |
+| high cut | 500 to 12000 Hz | 3000 | What each repeat loses at the top |
+| drive | 0 to 1 | 0.3 | How hard the sound hits the tape |
+| wobble | 0 to 1 | 0.3 | How unsteady the tape is: the pitch of the repeats drifts |
+| width | 0 to 1 | 0.3 | How much later the right side's echo is than the left's, up to 4% |
+| mix | 0 to 1 | 0.35 | 0 is the sound as it came, 1 only the echoes (for use on a group fed by sends) |
+
+The time takes a fifth of a second to reach a new value, so changing `time` or `division` while echoes ring
+bends their pitch. Automate `feedback` up past 1 at the end of a phrase and back down to throw a word or a snare
+hit into a build.
 
 ### Reverb
 
