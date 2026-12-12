@@ -55,4 +55,40 @@ int quantizeNotes(std::vector<ClipNote>& notes, const QuantizeOptions& o, const 
     return changed;
 }
 
+int glideNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double glide) {
+    std::vector<size_t> chosen;
+    if (which.empty()) {
+        for (size_t i = 0; i < notes.size(); ++i) chosen.push_back(i);
+    } else {
+        for (int i : which)
+            if (i >= 0 && static_cast<size_t>(i) < notes.size()) chosen.push_back(static_cast<size_t>(i));
+    }
+    int changed = 0;
+    for (size_t i : chosen) {
+        auto& n = notes[i];
+        const double end = n.start + n.length;
+        // The next start after this note's own, if it comes while the note still sounds or just after.
+        const ClipNote* next = nullptr;
+        for (size_t j : chosen) {
+            const auto& o = notes[j];
+            if (j == i || o.start <= n.start + 1e-9 || o.start < n.start + n.length * 0.5 || o.start > end + 0.25) continue;
+            if (!next || o.start < next->start - 1e-9 ||
+                (o.start < next->start + 1e-9 && std::abs(o.pitch - n.pitch) < std::abs(next->pitch - n.pitch)))
+                next = &o;
+        }
+        if (!next || next->pitch == n.pitch || std::abs(next->pitch - n.pitch) > static_cast<int>(NoteExpression::kBendRange)) continue;
+        const double from = std::max(n.length * 0.5, n.length - std::max(glide, 0.0));
+        std::vector<NoteExpression> expression;
+        for (const auto& p : n.expression)
+            if (p.kind != NoteExpression::Bend) expression.push_back(p);
+        expression.push_back({from, NoteExpression::Bend, 0.0f});
+        expression.push_back({n.length, NoteExpression::Bend, static_cast<float>(next->pitch - n.pitch)});
+        tidyExpression(expression);
+        if (expression == n.expression) continue;
+        n.expression = std::move(expression);
+        ++changed;
+    }
+    return changed;
+}
+
 }  // namespace signalbox

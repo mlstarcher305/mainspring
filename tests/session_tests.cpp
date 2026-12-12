@@ -2112,6 +2112,31 @@ TEST_SUITE("session") {
     }
 }
 
+TEST_CASE("glide: each note bends into the pitch of the note that follows it") {
+    // A line: C for a beat, E for a beat, then G a whole bar later; and a chord tone under the E.
+    std::vector<ClipNote> notes = {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 64, 0.8f}, {1.0, 1.0, 55, 0.8f}, {6.0, 1.0, 67, 0.8f}};
+    notes[0].expression = {{0.5, NoteExpression::Pressure, 0.7f}, {0.2, NoteExpression::Bend, 3.0f}};
+    CHECK(glideNotes(notes) == 1);
+    // The C slides up four semitones to the E (the nearer of the two that start next) over its last sixteenth,
+    // its old bend is replaced and its pressure kept.
+    REQUIRE(notes[0].expression.size() == 3);
+    CHECK(notes[0].expression[0] == NoteExpression{0.5, NoteExpression::Pressure, 0.7f});
+    CHECK(notes[0].expression[1] == NoteExpression{0.75, NoteExpression::Bend, 0.0f});
+    CHECK(notes[0].expression[2] == NoteExpression{1.0, NoteExpression::Bend, 4.0f});
+    // Nothing follows the E and the low G closely enough, and nothing follows the last note at all.
+    CHECK(notes[1].expression.empty());
+    CHECK(notes[3].expression.empty());
+    // Again changes nothing; on chosen notes only those are looked at.
+    CHECK(glideNotes(notes) == 0);
+    std::vector<ClipNote> pair = {{0.0, 0.25, 60, 0.8f}, {0.25, 0.25, 62, 0.8f}, {0.5, 0.5, 48, 0.8f}};
+    CHECK(glideNotes(pair, {1, 2}) == 1);
+    CHECK(pair[0].expression.empty());
+    // A short note glides over its second half at most.
+    REQUIRE(pair[1].expression.size() == 2);
+    CHECK(pair[1].expression[0].at == doctest::Approx(0.125));
+    CHECK(pair[1].expression[1].value == -14.0f);
+}
+
 TEST_CASE("quantize: notes move to the timeline's grid, by strength, with swing, in one undo step") {
     using namespace signalbox;
     // The plain function.

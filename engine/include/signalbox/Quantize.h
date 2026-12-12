@@ -32,4 +32,14 @@ double quantizeTarget(double q, const QuantizeOptions& options);
 // many notes changed.
 int quantizeNotes(std::vector<ClipNote>& notes, const QuantizeOptions& options, const std::vector<int>& which = {});
 
+// Glides: gives each note a bend of its own that slides, over its last
+// `glide` quarters (at most its second half), to the pitch of the note that
+// follows it, the way a singer or a fretless bass joins two notes. The note
+// that follows is the one among `which` (all notes when empty) that starts
+// next, within a quarter of a quarter after this one ends; of several
+// starting together, the nearest in pitch. A note's earlier bend is
+// replaced. Notes with nothing to slide to, or more than the bend range (48
+// semitones) away, are left alone. Returns how many notes changed.
+int glideNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double glide = 0.25);
+
 }  // namespace signalbox

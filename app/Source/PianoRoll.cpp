@@ -1600,6 +1600,7 @@ void PianoRoll::showTools() {
     m.addItem(4, "Humanize timing and velocity");
     m.addItem(5, "Legato: each note lasts until the next");
     m.addItem(6, "Fit to the scale", hasScale);
+    m.addItem(9, "Glide: slide each note into the next");
     for (size_t i = 0; i < chords().size(); ++i)
         chordMenu.addItem(100 + static_cast<int>(i), chords()[i].name, i > 0 || hasScale);
     m.addSubMenu("Add a chord on each note", chordMenu);
@@ -1635,6 +1636,11 @@ void PianoRoll::showTools() {
             const int cc = self.laneController();
             list.erase(std::remove_if(list.begin(), list.end(), [&](const ClipControl& k) { return k.cc == cc; }), list.end());
             self.commitControls(list);
+            return;
+        }
+        if (r == 9) {
+            // Each note bends to the next one's pitch over its last sixteenth (MPE note bends).
+            if (glideNotes(notes, std::vector<int>(self.selected_.begin(), self.selected_.end())) > 0) self.commit(notes);
             return;
         }
         if (r == 1 || r == 2 || r == 3) {
