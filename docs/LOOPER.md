@@ -36,8 +36,8 @@ was before that dub, on the next block and without a gap. Undo goes back one dub
 Dub, undoing drops the layer so far and what you play next is a new one. A new recording or Clear
 forgets the kept loop.
 
-The card also shows two readouts: **Position**, a bar that runs through the loop as it plays, and
-**Length**, the loop's length in seconds.
+The card also shows three readouts: **Position**, a bar that runs through the loop as it plays,
+**Length**, the loop's length in seconds, and **Dub**, which says whether there is a last dub to undo.
 
 A typical pass with Sync on and the transport playing: choose Rec during the bar before you start, play
 for some bars, choose Dub or Play during your last bar. The loop closes on the bar line.
@@ -68,4 +68,5 @@ reference). The parameter says what was asked for; with Sync on, the change take
 bar line. `clips.fromLooper { track, slot, toTrack?, start? }` keeps the loop as an audio clip and
 returns the clip, whose length tells you how long the loop is. Setting `undo` to 1 takes the last dub out and 0 puts it back; with nothing to undo it does
 nothing. `mixer.readouts { strip, slot }` gives
-`position` (0 to 1 through the loop) and `length` (seconds, 0 while there is no loop) without making a clip.
+`position` (0 to 1 through the loop), `length` (seconds, 0 while there is no loop) and `dub` (0 nothing to
+undo, 1 a dub that can be undone, 2 one that was undone and can come back), without making a clip.

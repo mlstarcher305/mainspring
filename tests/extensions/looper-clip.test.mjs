@@ -53,7 +53,8 @@ test('clips.fromLooper turns what was looped into a clip on a new audio track', 
 
       // What the looper shows: its place in the loop and the loop's length.
       const { readouts } = await ms.mixer.readouts({ strip: track, slot: 1 });
-      assert.deepEqual(readouts.map((r) => r.id), ['position', 'length']);
+      assert.deepEqual(readouts.map((r) => r.id), ['position', 'length', 'dub']);
+      assert.equal(readouts[2].text, '-');
       assert.equal(readouts[1].unit, 's');
       assert.ok(readouts[1].value > 0.4 && readouts[1].value < 1, `about 0.6 s, got ${readouts[1].value}`);
       assert.ok(readouts[0].value >= 0 && readouts[0].value <= 1);

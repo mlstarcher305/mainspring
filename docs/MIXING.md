@@ -252,7 +252,7 @@ list of things (the Tuner's note) also has `text`, and the card shows that in pl
 | Device | Readouts |
 | --- | --- |
 | Compressor | `gain reduction`, -40 to 0 dB |
-| Looper | `position` (0 to 1 through the loop), `length` (seconds; 0 with no loop) |
+| Looper | `position` (0 to 1 through the loop), `length` (seconds; 0 with no loop), `dub` ("-", "Can undo" or "Undone") |
 | [Tuner](TUNER.md) | `note` (a name, in `text`), `cents` (-50 to 50), `frequency` (Hz) |
 | Any Faust module | one for each `hbargraph` or `vbargraph`, by its label, with the unit from `[unit:...]` |
 

@@ -401,8 +401,9 @@ public:
             if (!m.info.names.empty()) {
                 // One of a list of things (a tuner's note): the text, large, and no bar.
                 g.setColour(bypassed_ ? t.textDim : t.text);
-                g.setFont(t.font(t.fontSize + 5.0f, true));
-                g.drawText(readoutText(m), m.area, juce::Justification::centred, false);
+                const auto text = readoutText(m);
+                g.setFont(text.length() <= 3 ? t.font(t.fontSize + 5.0f, true) : t.font(t.smallFontSize));
+                g.drawFittedText(text, m.area.reduced(2, 0), juce::Justification::centred, 2);
             } else {
                 // A meter that tops out at zero (gain reduction) grows from the right; one
                 // that runs the same way either side of zero (cents) grows from the middle.

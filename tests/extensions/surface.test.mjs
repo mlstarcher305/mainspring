@@ -7,6 +7,7 @@ import { connect } from '../../sdk/dist/index.js';
 import { withDaemon } from '../harness/daemon.mjs';
 import {
   MIN_DB, dbToGain, formatDb, formatTime, gainToDb, latestOnly, loopersOn, meterFill, parseDb, readSurface, setLevel, setMuted,
+  centsPlace, readReadouts, tunersOn, undoLastDub,
 } from '../../web/remote/surface/surface.js';
 
 test('levels are decibels: conversions, text and typing', () => {
@@ -76,6 +77,62 @@ test('the surface reads strips, loopers and cues, and sets them', () =>
       assert.equal(s.strips[2].muted, true);
       assert.equal(s.loopers[0].mode, 1);
       assert.deepEqual(s.cues, []);
+    } finally {
+      ms.close();
+    }
+  }, { scene: 'examples/api-demo.json' }));
+
+test('the surface shows tuners and can undo a looper\'s last dub', () =>
+  withDaemon(async ({ url }) => {
+    const ms = await connect({ url, client: 'surface test' });
+    const pause = (msec) => new Promise((r) => setTimeout(r, msec));
+    try {
+      await ms.slots.set({ track: 'bells', slot: 1, kind: 'builtin', name: 'tuner' });
+      await ms.slots.set({ track: 'bells', slot: 2, kind: 'builtin', name: 'looper' });
+      let s;
+      for (let i = 0; i < 50; ++i) {
+        s = await readSurface(ms);
+        if (s.tuners.length && s.loopers.length) break;
+        await pause(50);
+      }
+      assert.deepEqual(s.tuners, [{ strip: 'bells', stripName: s.tuners[0].stripName, slot: 1, muted: false }]);
+      assert.deepEqual(tunersOn({ id: 't', slots: [{ index: 1, kind: 'builtin', name: 'looper' }] }), []);
+      assert.equal(centsPlace(0), 0.5);
+      assert.equal(centsPlace(-80), 0);
+      assert.equal(centsPlace(25), 0.75);
+      assert.equal((await readReadouts(ms, s.tuners[0])).note.text, '-');
+      await ms.mixer.setParameter({ strip: 'bells', slot: 1, id: 'mute', value: 1 });
+      assert.equal((await readSurface(ms)).tuners[0].muted, true);
+
+      // Record a short loop, dub onto it, then take the dub out and put it back.
+      const looper = s.loopers[0];
+      const set = (id, value) => ms.mixer.setParameter({ strip: 'bells', slot: 2, id, value });
+      const dub = async () => Math.round((await readReadouts(ms, looper)).dub.value);
+      await set('sync', 0);
+      await set('mode', 1);
+      await pause(200);
+      await set('mode', 3);
+      await pause(500);  // more than once round, so the dub is whole
+      await set('mode', 2);
+      await pause(100);
+      assert.equal(await dub(), 1);
+      await undoLastDub(ms, looper, 1);
+      await pause(100);
+      assert.equal(await dub(), 2);
+      await undoLastDub(ms, looper, 2);
+      await pause(100);
+      assert.equal(await dub(), 1);
+      // The control already sits on Undo from an older dub: it still undoes.
+      await set('undo', 1);
+      await pause(100);
+      await set('mode', 3);
+      await pause(500);
+      await set('mode', 2);
+      await pause(100);
+      assert.equal(await dub(), 1);
+      await undoLastDub(ms, looper, 1);
+      await pause(100);
+      assert.equal(await dub(), 2);
     } finally {
       ms.close();
     }

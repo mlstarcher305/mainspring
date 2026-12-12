@@ -134,13 +134,17 @@ std::vector<ParameterInfo> Looper::parameters() const {
 }
 
 std::vector<ReadoutInfo> Looper::readouts() const {
-    return {{"position", "Position", 0.0f, 1.0f, ""}, {"length", "Length", 0.0f, static_cast<float>(kMaxSeconds), "s"}};
+    return {{"position", "Position", 0.0f, 1.0f, "", {}},
+            {"length", "Length", 0.0f, static_cast<float>(kMaxSeconds), "s", {}},
+            // Whether the Last dub control has something to do.
+            {"dub", "Dub", 0.0f, 2.0f, "", {"-", "Can undo", "Undone"}}};
 }
 
 float Looper::readout(int index) const {
     const int64_t length = length_, position = position_;
     if (index == 0) return length > 0 ? std::clamp(static_cast<float>(position) / static_cast<float>(length), 0.0f, 1.0f) : 0.0f;
     if (index == 1) return static_cast<float>(static_cast<double>(length) / sampleRate_);
+    if (index == 2) return canUndo() ? 1.0f : canRedo() ? 2.0f : 0.0f;
     return 0.0f;
 }
 
@@ -168,8 +172,6 @@ void Looper::setParameter(int index, float value) {
 }
 
 void Looper::enter(Mode next, const TimeInfo& time) {
-    // Overdubbing onto nothing is recording.
-    if (next == Overdub && length_ == 0) next = Record;
     if (mode_ == Record && next != Record) {
         if (!fixed_) {
             // The recording ends here, and this is the loop.
@@ -177,6 +179,9 @@ void Looper::enter(Mode next, const TimeInfo& time) {
             position_ = 0;
         }
     }
+    // Overdubbing onto nothing is recording. (Asked after a recording closes, so
+    // going from Rec straight to Dub closes the loop and dubs onto it.)
+    if (next == Overdub && length_ == 0) next = Record;
     if (next == Record && mode_ != Record) {
         forgetTakes();
         position_ = 0;
