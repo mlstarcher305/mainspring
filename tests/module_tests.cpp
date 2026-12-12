@@ -1453,6 +1453,77 @@ TEST_SUITE("modules") {
         checkSpeed("fm (3 voices)", d);
     }
 
+    TEST_CASE("supersaw: seven waves beat against each other, spread between the sides, and the filter closes and sweeps") {
+        auto m = load("instruments/super.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        // One held A at 440 Hz with a steady level.
+        auto hold = [](std::map<std::string, float> p, int velocity = 100) {
+            p["sustain"] = 1.f;
+            return render(*load("instruments/super.dsp", std::move(p)).processor, 3.0, nullptr, {{0.1, 2.9, 69, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // No outer waves: one sawtooth, in tune, the same on both sides, with every overtone.
+        const auto one = hold({{"blend", 0.f}, {"cutoff", 18000.f}});
+        CHECK(allFinite(one));
+        CHECK(rms(one, 0.0, 0.09) < 1e-6);
+        CHECK(pitchOf(one, 0.5, 1.0) == doctest::Approx(440.0).epsilon(0.01));
+        const auto oneHeld = part(one, 1.0, 2.8);
+        CHECK(partialAt(oneHeld, 880.0) == doctest::Approx(partialAt(oneHeld, 440.0) / 2).epsilon(0.1));
+        CHECK(partialAt(oneHeld, 1320.0) == doctest::Approx(partialAt(oneHeld, 440.0) / 3).epsilon(0.1));
+        CHECK(rms(one, 1.0, 2.8, 0) == doctest::Approx(rms(one, 1.0, 2.8, 1)).epsilon(0.001));
+        // The rounded jump keeps what would fold back out of the way: nothing much between the overtones.
+        CHECK(partialAt(oneHeld, 660.0) < partialAt(oneHeld, 440.0) * 0.01);
+        // How much the level moves from one 50 ms stretch to the next.
+        auto moves = [](const AudioData& a) {
+            double lo = 1e9, hi = 0.0;
+            for (double t = 1.0; t < 2.75; t += 0.05) {
+                const double r = rms(a, t, t + 0.05);
+                lo = std::min(lo, r);
+                hi = std::max(hi, r);
+            }
+            return hi / std::max(lo, 1e-12);
+        };
+        // With all seven a little apart the sound beats; with none apart it holds still.
+        const auto wide = hold({{"detune", 25.f}, {"blend", 1.f}});
+        const auto still = hold({{"detune", 0.f}, {"blend", 1.f}});
+        MESSAGE("level moves by a factor of " << moves(wide) << " detuned, " << moves(still) << " not");
+        CHECK(moves(wide) > 1.15);
+        CHECK(moves(still) < 1.02);
+        CHECK(pitchOf(wide, 0.5, 1.5) == doctest::Approx(440.0).epsilon(0.02));
+        // Spread puts different waves on each side; without it both sides are the same.
+        auto apart = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = static_cast<size_t>(kRate); i < static_cast<size_t>(2 * kRate); ++i) d = std::max(d, double(std::abs(a.channels[0][i] - a.channels[1][i])));
+            return d;
+        };
+        CHECK(apart(hold({{"spread", 1.f}})) > 0.02);
+        CHECK(apart(hold({{"spread", 0.f}})) < 1e-5);
+        // The filter takes the overtones away, and resonance lifts the one at the cutoff.
+        const auto shut = part(hold({{"blend", 0.f}, {"cutoff", 440.f}, {"resonance", 0.f}}), 1.0, 2.8);
+        CHECK(partialAt(shut, 2200.0) / partialAt(shut, 440.0) < partialAt(oneHeld, 2200.0) / partialAt(oneHeld, 440.0) * 0.1);
+        const auto ring = part(hold({{"blend", 0.f}, {"cutoff", 1320.f}, {"resonance", 1.f}}), 1.0, 2.8);
+        CHECK(partialAt(ring, 1320.0) > partialAt(ring, 440.0));
+        // A sweep opens the filter at the start of the note and lets it fall back.
+        const auto swept = hold({{"blend", 0.f}, {"cutoff", 300.f}, {"sweep", 5.f}, {"snap", 1.f}});
+        const auto first = part(swept, 0.1, 0.2), later = part(swept, 2.0, 2.8);
+        CHECK(partialAt(first, 2200.0) / partialAt(first, 440.0) > 10 * partialAt(later, 2200.0) / partialAt(later, 440.0));
+        // Letting go ends the note.
+        auto let = render(*load("instruments/super.dsp", {{"release", 0.05f}}).processor, 2.0, nullptr, {{0.1, 0.5, 69, 100}});
+        CHECK(rms(let.audio, 1.0, 2.0) < 1e-4);
+
+        auto d = render(*m.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("super", d.audio);
+        checkSpeed("supersaw (3 voices)", d);
+    }
+
     TEST_CASE("organ: each drawbar is its own pure tone, notes hold steady, and the speaker moves the sound") {
         // The level of one pure tone in a stretch of the left side.
         auto partial = [](const AudioData& a, double hz, double from, double to) {

@@ -44,6 +44,7 @@ like anything else in the Library. They only show while you are searching, becau
 | Drone | Slow bed, Pure, Deep hum, Glass organ, Breath, Unsteady, Twenty second swell |
 | Mallets | Marimba, Soft marimba, Xylophone, Vibraphone, Motor vibraphone, Glockenspiel, Music box, Kalimba |
 | FM | Start, Bell, Tubular, Electric bass, Slap bass, Clav, Brass, Glass pad, Buzz lead |
+| Supersaw | Start, Trance lead, Pluck, Big chords, Slow swell, Hoover-ish, Dark pad, Bass, one voice wide, Thin and mono |
 
 The bundled effects have them too:
 

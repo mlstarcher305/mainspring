@@ -16,6 +16,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
 | Mallets | `modules/instruments/mallet.dsp` | Struck bars and tines: marimba, vibraphone (with its motor), glockenspiel and kalimba, from a soft mallet to a hard one, 12 voices |
 | FM | `modules/instruments/fm.dsp` | Two-sine FM synth: glassy bells, basses, clavs and brass, brighter the harder it is played, 8 voices |
+| Supersaw | `modules/instruments/super.dsp` | Seven sawtooth waves a note, apart in pitch and spread left to right, through a filter that can pluck or swell: trance leads and big chords, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -117,6 +118,27 @@ bright and settle, and a harder hit pushes harder.
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressure and timbre on a note (MPE) push that note harder.
+
+### Supersaw
+
+Seven sawtooth waves for every note, a little apart in pitch and spread between the sides, which is what makes
+one key sound like a wall of synths. A low-pass filter with its own envelope shapes each note: `sweep` at 0
+leaves it where `cutoff` is, more opens it at the start of the note and lets it fall back, for plucks.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| detune | 0 to 60 cents | 18 | How far apart in pitch the seven waves are |
+| blend | 0 to 1 | 0.7 | How loud the six outer waves are beside the one in the middle; 0 is a single sawtooth |
+| spread | 0 to 1 | 0.8 | How far the waves sit from the centre; 0 is mono |
+| cutoff | 40 to 18000 Hz | 8000 | Where the filter closes |
+| resonance | 0 to 1 | 0.15 | How much the filter rings at the cutoff |
+| sweep | 0 to 7 octaves | 0 | How far the filter opens at the start of a note |
+| snap | 0.01 to 8 s | 0.8 | How long it takes to fall back to the cutoff |
+| attack, decay, release | seconds | 0.005, 0.5, 0.25 | The loudness of each note |
+| sustain | 0 to 1 | 0.8 | The level a held note settles at |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressure and timbre on a note (MPE) open that note's filter.
 
 ### Mallets
 

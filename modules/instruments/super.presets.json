@@ -1,0 +1,107 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Start",
+      "values": {}
+    },
+    {
+      "name": "Trance lead",
+      "values": {
+        "detune": 22,
+        "blend": 0.8,
+        "spread": 0.9,
+        "cutoff": 9000,
+        "sweep": 1.5,
+        "snap": 1.2,
+        "release": 0.4
+      }
+    },
+    {
+      "name": "Pluck",
+      "values": {
+        "detune": 14,
+        "blend": 0.7,
+        "cutoff": 500,
+        "resonance": 0.25,
+        "sweep": 4.5,
+        "snap": 0.5,
+        "decay": 0.3,
+        "sustain": 0,
+        "release": 0.3
+      }
+    },
+    {
+      "name": "Big chords",
+      "values": {
+        "detune": 26,
+        "blend": 0.9,
+        "spread": 1,
+        "cutoff": 5000,
+        "attack": 0.02,
+        "sustain": 1,
+        "release": 0.6
+      }
+    },
+    {
+      "name": "Slow swell",
+      "values": {
+        "detune": 20,
+        "blend": 0.8,
+        "spread": 1,
+        "cutoff": 2500,
+        "attack": 1.5,
+        "sustain": 1,
+        "release": 2.5
+      }
+    },
+    {
+      "name": "Hoover-ish",
+      "values": {
+        "detune": 45,
+        "blend": 1,
+        "spread": 0.6,
+        "cutoff": 3500,
+        "resonance": 0.3,
+        "sweep": 1,
+        "snap": 1.5
+      }
+    },
+    {
+      "name": "Dark pad",
+      "values": {
+        "detune": 16,
+        "blend": 0.8,
+        "spread": 1,
+        "cutoff": 900,
+        "resonance": 0.1,
+        "attack": 0.8,
+        "sustain": 1,
+        "release": 2
+      }
+    },
+    {
+      "name": "Bass, one voice wide",
+      "values": {
+        "detune": 9,
+        "blend": 0.5,
+        "spread": 0.3,
+        "cutoff": 350,
+        "resonance": 0.3,
+        "sweep": 3,
+        "snap": 0.6,
+        "sustain": 0.7,
+        "release": 0.15
+      }
+    },
+    {
+      "name": "Thin and mono",
+      "values": {
+        "detune": 0,
+        "blend": 0,
+        "spread": 0,
+        "cutoff": 12000
+      }
+    }
+  ]
+}
