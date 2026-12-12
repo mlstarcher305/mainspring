@@ -277,7 +277,8 @@ private:
 class ArrangeView::ChordLane final : public juce::Component, public juce::SettableTooltipClient {
 public:
     explicit ChordLane(ArrangeView& owner) : owner_(owner) {
-        setTooltip("Chords along the clock. Double-click to add one; click one to change it. Scale effects set to Chord follow them.");
+        setTooltip("Chords along the clock. Double-click to add one; click one to change it; drag one to move where it starts. "
+                   "Scale effects set to Chord follow them.");
     }
 
     void paint(juce::Graphics& g) override {
@@ -289,11 +290,13 @@ public:
         if (!clock) return;
         auto& s = owner_.host_.session();
         g.setFont(t.font(t.smallFontSize, true));
-        for (size_t i = 0; i < clock->chords.size(); ++i) {
-            const auto& c = clock->chords[i];
+        // While one is dragged, the lane shows where everything would be.
+        const auto chords = dragging_ ? moved(clock->chords) : clock->chords;
+        for (size_t i = 0; i < chords.size(); ++i) {
+            const auto& c = chords[i];
             const float x = owner_.secondsToX(s.secondsAt(clock->id, c.quarter));
-            const float right = i + 1 < clock->chords.size() ? owner_.secondsToX(s.secondsAt(clock->id, clock->chords[i + 1].quarter)) - 1.0f
-                                                             : static_cast<float>(getWidth()) + 4.0f;
+            const float right = i + 1 < chords.size() ? owner_.secondsToX(s.secondsAt(clock->id, chords[i + 1].quarter)) - 1.0f
+                                                      : static_cast<float>(getWidth()) + 4.0f;
             if (right < 0 || x > getWidth()) continue;
             const ChordDef* def = findChord(c.type);
             const bool rest = !def || def->mask == 0;
@@ -308,15 +311,57 @@ public:
         owner_.paintPlayhead(g, static_cast<float>(getHeight()));
     }
 
+    // A press on a chord is a click (its menu) unless the pointer moves: then the chord's start is dragged.
     void mouseDown(const juce::MouseEvent& e) override {
-        if (owner_.locked_) return;
-        const int i = chordAt(e.position.x);
-        if (i >= 0) showMenu(i, {}, beatAt(e));
+        pressed_ = owner_.locked_ ? -1 : chordAt(e.position.x);
+        dragging_ = false;
+        pressBeat_ = beatAt(e);
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (pressed_ < 0) return;
+        if (!dragging_ && std::abs(e.getDistanceFromDragStartX()) < 4) return;
+        dragging_ = true;
+        // The start moves by as many beats as the pointer has, wherever in the chord it was grabbed.
+        const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());
+        if (!clock || pressed_ >= static_cast<int>(clock->chords.size())) return;
+        dragQuarter_ = clock->chords[static_cast<size_t>(pressed_)].quarter + beatAt(e) - pressBeat_;
+        repaint();
+    }
+
+    void mouseUp(const juce::MouseEvent& e) override {
+        const int i = std::exchange(pressed_, -1);
+        if (i < 0) return;
+        if (!std::exchange(dragging_, false)) {
+            showMenu(i, {}, beatAt(e));
+            return;
+        }
+        const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());
+        if (!clock || i >= static_cast<int>(clock->chords.size())) return;
+        pressed_ = i;  // moved() reads it
+        auto chords = moved(clock->chords);
+        pressed_ = -1;
+        std::string error;
+        if (chords != clock->chords && !owner_.host_.session().setChords(clock->id, chords, error))
+            owner_.host_.log("Chords: " + juce::String(error));
+        repaint();
     }
 
     void mouseDoubleClick(const juce::MouseEvent& e) override {
         if (owner_.locked_ || chordAt(e.position.x) >= 0) return;
         addAt(beatAt(e));
+    }
+
+    // The chords with the pressed one starting at the dragged place. A chord it lands on gives way.
+    std::vector<ChordPoint> moved(std::vector<ChordPoint> chords) const {
+        if (pressed_ < 0 || pressed_ >= static_cast<int>(chords.size())) return chords;
+        ChordPoint mine = chords[static_cast<size_t>(pressed_)];
+        chords.erase(chords.begin() + pressed_);
+        mine.quarter = std::max(0.0, dragQuarter_);
+        std::erase_if(chords, [&](const ChordPoint& c) { return std::fabs(c.quarter - mine.quarter) < 1e-6; });
+        chords.push_back(mine);
+        std::sort(chords.begin(), chords.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
+        return chords;
     }
 
     // The beat under the pointer (Alt: exactly there).
@@ -432,6 +477,9 @@ private:
     }
 
     ArrangeView& owner_;
+    int pressed_ = -1;         // the chord under a press, until the button is up
+    bool dragging_ = false;
+    double dragQuarter_ = 0.0, pressBeat_ = 0.0;
 };
 
 // ------------------------------------------------------------------ markers lane
