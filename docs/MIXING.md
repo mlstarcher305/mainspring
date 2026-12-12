@@ -151,6 +151,8 @@ meter only shows: it cannot be moved, automated or learned.
 Every control change goes through undo, can be automated by its target, and is themed. Right-click any
 knob, fader or button for **MIDI learn**: move a knob on a MIDI controller and it moves that control from
 then on (`mixer.learn` does the same from the API). Learned controls are saved with the project.
+The same menu has **Type a value...** on every knob of a strip, of a device card and of a device inside a
+rack: `30 L` for a pan, `-6 dB` for a send, `2 kHz` for a cutoff.
 
 A MIDI controller hears back as well. When something else moves a learned control (the mouse, automation,
 undo, another controller), Signalbox sends the same control change, on the same channel, with the

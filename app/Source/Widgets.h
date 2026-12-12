@@ -17,6 +17,9 @@ namespace signalbox::app {
 
 // "-6.0 dB", "75 %", "440 Hz", "C" (centred pan), "on".
 juce::String formatControl(const ControlSpec& c, double value);
+// "Type a value...": a small box holding a knob's value as the knob shows it,
+// ready to type over. `set` gets what was typed, kept inside the knob's range.
+void askSliderValue(juce::Slider& slider, const juce::String& title, std::function<void(double)> set);
 // A parameter's value with its unit: "-18.0 dB", "632 Hz", "1.20 kHz", "35 ms".
 juce::String formatParameter(const ParameterInfo& p, double value);
 // Parses what someone typed into a control's text box, in its unit.

@@ -1070,6 +1070,7 @@ private:
         }
         m.addSubMenu("Map to macro", macros, open);
         m.addItem(5, knob->key ? "Hide when collapsed" : "Show when collapsed");
+        m.addItem(6, "Type a value...");
         addControlItems(m, *panel_.host_.session, panel_.host_.strip, knob->target, panel_.host_.locked);
         m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<DeviceTile>(this), pid, param,
                                                      target = knob->target, lo = knob->min, hi = knob->max](int r) {
@@ -1080,6 +1081,14 @@ private:
                 for (auto& k : safe->knobs_)
                     if (k.paramId == pid) k.key = !k.key;
                 safe->panel_.resized();
+            } else if (r == 6) {
+                for (auto& k : safe->knobs_)
+                    if (k.paramId == pid && k.slider)
+                        askSliderValue(*k.slider, k.label, [safe, pid](double v) {
+                            if (!safe) return;
+                            for (auto& knob : safe->knobs_)
+                                if (knob.paramId == pid && knob.slider) knob.slider->setValue(v, juce::sendNotificationSync);
+                        });
             } else if (r >= 100) {
                 const auto macro = static_cast<size_t>(r - 100);
                 const std::string dev = safe->id_;

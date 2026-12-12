@@ -914,6 +914,7 @@ private:
         else m.addItem(1, c->learned.empty() ? juce::String("MIDI learn") : "MIDI learn again (now " + juce::String(c->learned) + ")", open);
         if (!c->learned.empty()) m.addItem(2, "Forget MIDI (" + juce::String(c->learned) + ")", open);
         m.addSeparator();
+        if (c->slider) m.addItem(6, "Type a value...");
         m.addItem(4, "Reset to " + formatControl(c->spec, c->spec.defaultValue));
         if (c->source == "pinned") m.addItem(5, "Remove from this strip", open);
         m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Strip>(this), control,
@@ -931,6 +932,12 @@ private:
                 safe->set(control, def);
             } else if (r == 5) {
                 s.unpinControl(safe->id_, control);
+            } else if (r == 6) {
+                if (const Control* now = safe->find(control); now && now->slider)
+                    askSliderValue(*now->slider, juce::String(now->spec.label),
+                                   [safe, control](double v) {
+                                       if (safe) safe->set(control, static_cast<float>(v));
+                                   });
             }
         });
     }

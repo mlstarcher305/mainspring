@@ -750,31 +750,21 @@ private:
 
     // "Type a value...": the knob's value as text, with its unit, to type over.
     void askValue(const std::string& target, bool pinned) {
-        const Knob* knob = nullptr;
-        for (const auto& k : knobs_)
-            if (k.spec.target == target) knob = &k;
-        if (!knob) return;
-        auto* w = new juce::AlertWindow(juce::String(knob->spec.label), "", juce::MessageBoxIconType::NoIcon);
-        w->addTextEditor("value", knob->slider->getTextFromValue(knob->slider->getValue()));
-        w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
-        w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
-        juce::Component::SafePointer<Card> safe(this);
-        w->enterModalState(true, juce::ModalCallbackFunction::create([safe, w, target, pinned](int result) {
-            if (!safe || result != 1) return;
-            const auto text = w->getTextEditorContents("value").trim();
-            if (!text.containsAnyOf("0123456789")) return;
-            for (auto& k : safe->knobs_) {
-                if (k.spec.target != target) continue;
-                const double v = juce::jlimit(k.slider->getMinimum(), k.slider->getMaximum(), k.slider->getValueFromText(text));
-                std::string error;
-                if (pinned) safe->view_.session_.setControl(safe->strip_, target, static_cast<float>(v), error);
-                else k.slider->setValue(v, juce::sendNotificationSync);
-                if (!error.empty()) safe->log(juce::String(error));
-            }
-        }), true);        // Ready to type over, without a click first.
-        if (auto* editor = w->getTextEditor("value")) {
-            editor->grabKeyboardFocus();
-            editor->selectAll();
+        for (auto& k : knobs_) {
+            if (k.spec.target != target) continue;
+            askSliderValue(*k.slider, juce::String(k.spec.label),
+                           [safe = juce::Component::SafePointer<Card>(this), target, pinned](double v) {
+                               if (!safe) return;
+                               std::string error;
+                               if (pinned) {
+                                   safe->view_.session_.setControl(safe->strip_, target, static_cast<float>(v), error);
+                               } else {
+                                   for (auto& knob : safe->knobs_)
+                                       if (knob.spec.target == target) knob.slider->setValue(v, juce::sendNotificationSync);
+                               }
+                               if (!error.empty()) safe->log(juce::String(error));
+                           });
+            return;
         }
     }
 

@@ -48,6 +48,25 @@ juce::String formatParameter(const ParameterInfo& p, double v) {
     return s;
 }
 
+void askSliderValue(juce::Slider& slider, const juce::String& title, std::function<void(double)> set) {
+    auto* w = new juce::AlertWindow(title, "", juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor("value", slider.getTextFromValue(slider.getValue()));
+    w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<juce::Slider> safe(&slider);
+    w->enterModalState(true, juce::ModalCallbackFunction::create([safe, w, set = std::move(set)](int result) {
+        if (!safe || result != 1) return;
+        const auto text = w->getTextEditorContents("value").trim();
+        if (!text.containsAnyOf("0123456789")) return;
+        set(juce::jlimit(safe->getMinimum(), safe->getMaximum(), safe->getValueFromText(text)));
+    }), true);
+    // Ready to type over, without a click first.
+    if (auto* editor = w->getTextEditor("value")) {
+        editor->grabKeyboardFocus();
+        editor->selectAll();
+    }
+}
+
 double parseControl(const ControlSpec& c, const juce::String& text) {
     const auto t = text.trim();
     if (c.unit == "dB") {
