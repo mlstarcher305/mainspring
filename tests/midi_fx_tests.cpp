@@ -389,7 +389,8 @@ TEST_SUITE("midifx") {
         // Moving the control moves the effect's parameter.
         REQUIRE_MESSAGE(s.setControl("keys", "midifx:0:gate", high, error), error);
         float now = -1.0f;
-        for (const auto& p : s.midiEffects("keys")[0].params)
+        const auto arp = s.midiEffects("keys");
+        for (const auto& p : arp[0].params)
             if (p.info.id == "gate") now = p.value;
         CHECK(now == doctest::Approx(high));
         CHECK(find("midifx:0:gate")->value == doctest::Approx(high));
