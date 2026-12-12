@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <functional>
+#include <optional>
 #include <vector>
 
 #include <filesystem>
@@ -378,6 +379,70 @@ TEST_SUITE("looper") {
         CHECK(rig.out[50 * kBlock + 96000 - 1000] == 0.0f);
         CHECK(rig.out[50 * kBlock + 96000 + 12000] == doctest::Approx(0.5f));
         CHECK(rig.looper.loopLength() == 96000);
+    }
+
+    TEST_CASE("a readout can be pinned to its strip as a meter") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        REQUIRE(s.setSlot("t2", 2, {"builtin", "looper", "", "", ""}));
+        std::vector<float> l(kBlock), r(kBlock);
+        float* out[2] = {l.data(), r.data()};
+        for (int i = 0; i < 400 && !dynamic_cast<Looper*>(s.slotProcessor("t2", 2)); ++i) {
+            s.process(nullptr, 0, out, 2, kBlock);
+            s.idle();
+        }
+        REQUIRE(dynamic_cast<Looper*>(s.slotProcessor("t2", 2)));
+        const auto find = [&](const std::string& id) -> std::optional<ControlInfo> {
+            for (const auto& c : s.controls("t2"))
+                if (c.spec.id == id) return c;
+            return std::nullopt;
+        };
+
+        ControlSpec spec;
+        spec.target = "readout:2:length";
+        REQUIRE_MESSAGE(s.pinControl("t2", spec, error), error);
+        auto meter = find("readout:2:length");
+        REQUIRE(meter);
+        CHECK(meter->spec.kind == "meter");
+        CHECK(meter->spec.label == "Length");
+        CHECK(meter->spec.unit == "s");
+        CHECK(meter->spec.max == doctest::Approx(120.0f));
+        CHECK(meter->source == "pinned");
+        CHECK(meter->value == 0.0f);
+
+        // It shows what the device reads now.
+        REQUIRE(s.setParameter("t2", 2, "sync", 0.0f, error));
+        REQUIRE(s.setParameter("t2", 2, "mode", 1.0f, error));
+        for (int b = 0; b < 50; ++b) s.process(nullptr, 0, out, 2, kBlock);
+        REQUIRE(s.setParameter("t2", 2, "mode", 2.0f, error));
+        for (int b = 0; b < 2; ++b) s.process(nullptr, 0, out, 2, kBlock);
+        CHECK(find("readout:2:length")->value == doctest::Approx(0.5f).epsilon(0.05));  // a block either way
+
+        // A meter is not moved, learned or pinned to something that is not a readout.
+        CHECK_FALSE(s.setControl("t2", "readout:2:length", 1.0f, error));
+        CHECK(error.find("meter") != std::string::npos);
+        s.learnControl("t2", "readout:2:length");
+        CHECK(s.learning().second.empty());
+        spec.target = "readout:2:nope";
+        CHECK_FALSE(s.pinControl("t2", spec, error));
+        spec = {};
+        spec.target = "gain";
+        spec.id = "again";
+        spec.kind = "meter";
+        CHECK_FALSE(s.pinControl("t2", spec, error));
+
+        // It is saved with the project, and follows its slot when one before it goes.
+        Session s2;
+        s2.prepare(kRate, kBlock, 0, 2);
+        REQUIRE(s2.loadJson(s.toJson(), "", error));
+        bool kept = false;
+        for (const auto& c : s2.controls("t2")) kept = kept || (c.spec.id == "readout:2:length" && c.spec.kind == "meter");
+        CHECK(kept);
+        REQUIRE_MESSAGE(s.removeSlot("t2", 1, error), error);
+        bool moved = false;
+        for (const auto& c : s.controls("t2")) moved = moved || c.spec.target == "readout:1:length";
+        CHECK(moved);
     }
 
     TEST_CASE("a loop is kept as an audio clip on a new track, one undo step") {

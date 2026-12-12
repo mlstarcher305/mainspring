@@ -5228,8 +5228,10 @@ export const tools = [
               "enum": [
                 "fader",
                 "knob",
-                "toggle"
-              ]
+                "toggle",
+                "meter"
+              ],
+              "description": "meter is for a readout:SLOT:ID target and is set for you: it shows a value and cannot be moved. A meter's value is in the readout's own unit (its dB is already dB, not a gain)."
             },
             "unit": {
               "type": "string",
@@ -5253,7 +5255,7 @@ export const tools = [
               "type": "string",
               "minLength": 1,
               "maxLength": 300,
-              "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip)."
+              "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout."
             },
             "main": {
               "type": "boolean",
@@ -5327,7 +5329,7 @@ export const tools = [
               "target"
             ],
             "additionalProperties": false,
-            "description": "A control to add to a strip. Only target is needed for a parameter: range and label come from it.",
+            "description": "A control to add to a strip. Only target is needed for a parameter or a readout: range and label come from it.",
             "properties": {
               "id": {
                 "type": "string",
@@ -5343,8 +5345,10 @@ export const tools = [
                 "enum": [
                   "fader",
                   "knob",
-                  "toggle"
-                ]
+                  "toggle",
+                  "meter"
+                ],
+                "description": "meter is for a readout:SLOT:ID target and is set for you: it shows a value and cannot be moved. A meter's value is in the readout's own unit (its dB is already dB, not a gain)."
               },
               "unit": {
                 "type": "string",
@@ -5368,7 +5372,7 @@ export const tools = [
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 300,
-                "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip)."
+                "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout."
               },
               "main": {
                 "type": "boolean",

@@ -60,7 +60,7 @@ ControlSpec specFromJson(const json& j) {
     return c;
 }
 
-bool validKind(const std::string& k) { return k == "fader" || k == "knob" || k == "toggle"; }
+bool validKind(const std::string& k) { return k == "fader" || k == "knob" || k == "toggle" || k == "meter"; }
 
 // Fills in defaults (target, id, label, the main fader) and checks each control.
 bool normaliseControls(std::vector<ControlSpec>& list, std::string& error) {
@@ -70,7 +70,7 @@ bool normaliseControls(std::vector<ControlSpec>& list, std::string& error) {
         if (c.id.empty()) c.id = c.target;
         if (c.label.empty()) c.label = c.id;
         if (!validKind(c.kind) || !(c.max > c.min)) {
-            error = "control " + c.id + ": kind must be fader, knob or toggle and max above min";
+            error = "control " + c.id + ": kind must be fader, knob, toggle or meter and max above min";
             return false;
         }
         mains += c.main ? 1 : 0;
@@ -230,6 +230,14 @@ struct SessionControls {
                 if (p.info.id == t.substr(colon + 1)) return p.value;
             return c.defaultValue;
         }
+        if (startsWith(t, "readout:")) {
+            // What a device shows (a meter): read from the device, never set.
+            const auto colon = t.find(':', 8);
+            if (colon == std::string::npos) return c.defaultValue;
+            for (const auto& m : s.readouts(strip, std::atoi(t.substr(8, colon - 8).c_str())))
+                if (m.info.id == t.substr(colon + 1)) return std::clamp(m.value, c.min, c.max);
+            return c.defaultValue;
+        }
         if ((startsWith(t, "bypass:") || startsWith(t, "mix:")) && r.model) {
             const int slot = std::atoi(t.c_str() + t.find(':') + 1);
             if (slot < 0 || slot >= static_cast<int>(r.slots.size())) return c.defaultValue;
@@ -364,6 +372,10 @@ bool Session::setControl(const std::string& stripIn, const std::string& control,
         return false;
     }
     const ControlSpec& c = *it;
+    if (c.kind == "meter") {
+        error = control + " is a meter: it shows what a device reads and cannot be set";
+        return false;
+    }
     float v = std::clamp(value, std::min(c.min, c.max), std::max(c.min, c.max));
     if (c.kind == "toggle") v = v >= (c.min + c.max) * 0.5f ? c.max : c.min;
     const std::string& t = c.target;
@@ -441,6 +453,26 @@ bool Session::pinControl(const std::string& stripIn, ControlSpec c, std::string&
             error = "no parameter " + c.target + " on " + strip + " (see mixer.parameters)";
             return false;
         }
+    } else if (startsWith(c.target, "readout:")) {
+        // A meter: one of the readouts of the device in that slot.
+        const auto colon = c.target.find(':', 8);
+        bool found = false;
+        if (colon != std::string::npos)
+            for (const auto& m : readouts(strip, std::atoi(c.target.substr(8, colon - 8).c_str())))
+                if (m.info.id == c.target.substr(colon + 1)) {
+                    found = true;
+                    if (c.label.empty()) c.label = m.info.name;
+                    if (c.unit.empty()) c.unit = m.info.unit;
+                    c.min = m.info.min;
+                    c.max = m.info.max > m.info.min ? m.info.max : m.info.min + 1.0f;
+                    c.defaultValue = c.min <= 0.0f && c.max >= 0.0f ? 0.0f : c.min;
+                }
+        if (!found) {
+            error = "no readout " + c.target + " on " + strip + " (see mixer.readouts)";
+            return false;
+        }
+        c.kind = "meter";
+        c.main = false;
     } else if (startsWith(c.target, "bypass:") || startsWith(c.target, "mix:")) {
         const bool bypass = c.target[0] == 'b';
         const std::string n = c.target.substr(c.target.find(':') + 1);
@@ -457,11 +489,15 @@ bool Session::pinControl(const std::string& stripIn, ControlSpec c, std::string&
                !(c.target == "gain" || c.target == "pan" || c.target == "mute" || c.target == "solo" ||
                  c.target == "intensity" || startsWith(c.target, "send:"))) {
         error = "unknown target " + c.target +
-                " (param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME, value:NAME, gain, pan, mute, solo, intensity, send:N)";
+                " (param:SLOT:ID, readout:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME, value:NAME, gain, pan, mute, solo, intensity, send:N)";
         return false;
     }
     if (c.id.empty()) c.id = c.target;
     if (c.label.empty()) c.label = c.target;
+    if (c.kind == "meter" && !startsWith(c.target, "readout:")) {
+        error = "a meter shows a readout: its target is readout:SLOT:ID";
+        return false;
+    }
     if (!validKind(c.kind)) {
         error = "kind must be fader, knob or toggle";
         return false;
@@ -722,6 +758,9 @@ bool Session::updateGroup(const GroupInfo& in, std::string& error) {
 
 void Session::learnControl(const std::string& stripIn, const std::string& control) {
     const std::string strip = SessionControls::canon(*this, stripIn);
+    // A meter has nothing for a controller to move.
+    for (const auto& c : SessionControls::all(*this, strip))
+        if (c.id == control && c.kind == "meter") return;
     learning_ = strip.empty() ? std::pair<std::string, std::string>{} : std::make_pair(strip, control);
     notify(SessionEvent::Kind::Mixer, strip);
 }

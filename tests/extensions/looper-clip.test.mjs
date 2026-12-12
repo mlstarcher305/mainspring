@@ -60,6 +60,15 @@ test('clips.fromLooper turns what was looped into a clip on a new audio track', 
       assert.ok(readouts[0].value >= 0 && readouts[0].value <= 1);
       assert.deepEqual((await ms.mixer.readouts({ strip: track, slot: 0 })).readouts, []);
 
+      // A readout pinned to the strip is a meter among its controls: it shows the same value and cannot be set.
+      await ms.mixer.pinControl({ strip: track, control: { target: 'readout:1:length' } });
+      const meter = (await ms.mixer.controls({ strip: track })).controls.find((c) => c.id === 'readout:1:length');
+      assert.deepEqual({ kind: meter.kind, label: meter.label, unit: meter.unit, source: meter.source }, { kind: 'meter', label: 'Length', unit: 's', source: 'pinned' });
+      assert.ok(Math.abs(meter.value - readouts[1].value) < 0.001);
+      await assert.rejects(ms.mixer.setControl({ strip: track, control: 'readout:1:length', value: 1 }), (e) => e.code === 1004);
+      await assert.rejects(ms.mixer.pinControl({ strip: track, control: { target: 'readout:1:nope' } }), (e) => e.code === 1004);
+      await ms.mixer.unpinControl({ strip: track, control: 'readout:1:length' });
+
       const before = (await ms.tracks.list()).tracks.length;
       const made = await ms.clips.fromLooper({ track, slot: 1, start: 4 });
       assert.notEqual(made.track, track);

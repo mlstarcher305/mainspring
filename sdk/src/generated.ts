@@ -665,12 +665,13 @@ export interface ThemeSummary {
   error?: string;
 }
 
-/** A control to add to a strip. Only target is needed for a parameter: range and label come from it. */
+/** A control to add to a strip. Only target is needed for a parameter or a readout: range and label come from it. */
 export interface ControlSpec {
   /** Unique on the strip; default the target. */
   id?: string;
   label?: string;
-  kind?: "fader" | "knob" | "toggle";
+  /** meter is for a readout:SLOT:ID target and is set for you: it shows a value and cannot be moved. A meter's value is in the readout's own unit (its dB is already dB, not a gain). */
+  kind?: "fader" | "knob" | "toggle" | "meter";
   /** dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty. */
   unit?: string;
   min?: number;
@@ -678,17 +679,17 @@ export interface ControlSpec {
   default?: number;
   /** The value at the middle of the travel, for skewed ranges. */
   mid?: number;
-  /** What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). */
+  /** What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout. */
   target: string;
   /** The strip's main fader. */
   main?: boolean;
 }
 
-/** A fader, knob or toggle on a mixer strip. */
+/** A fader, knob, toggle or meter on a mixer strip. A meter shows what a device reads; mixer.setControl refuses it. */
 export interface Control {
   id: string;
   label: string;
-  kind: "fader" | "knob" | "toggle";
+  kind: "fader" | "knob" | "toggle" | "meter";
   unit: string;
   min: number;
   max: number;

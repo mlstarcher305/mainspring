@@ -66,6 +66,42 @@ bool insideGroup(const std::string& id, const std::string& g, const std::vector<
 
 constexpr int kOutputPairs = 8;  // offered in the output menus
 
+// A readout pinned to a strip (a compressor's gain reduction): a bar that
+// shows a value and takes no dragging. A range that tops out at zero fills
+// from the right; one that runs the same either side of zero, from the middle.
+class ControlMeter final : public juce::Component, public juce::SettableTooltipClient {
+public:
+    ControlSpec spec;
+    std::function<void()> onMenu;
+    void setValue(float v) {
+        if (std::abs(v - value_) < 1e-4f) return;
+        value_ = v;
+        repaint();
+    }
+    void paint(juce::Graphics& g) override {
+        const auto& t = T();
+        const float at = std::clamp((value_ - spec.min) / std::max(1e-9f, spec.max - spec.min), 0.0f, 1.0f);
+        auto bar = getLocalBounds().toFloat().withSizeKeepingCentre(static_cast<float>(getWidth()) - 6.0f, 6.0f);
+        g.setColour(t.window);
+        g.fillRoundedRectangle(bar, 3.0f);
+        g.setColour(t.accent.withAlpha(0.9f));
+        if (spec.max == 0.0f && spec.min < 0.0f) {
+            g.fillRoundedRectangle(bar.withTrimmedLeft(bar.getWidth() * at), 3.0f);
+        } else if (spec.min < 0.0f && spec.min == -spec.max) {
+            const float mid = bar.getCentreX(), to = bar.getX() + bar.getWidth() * at;
+            g.fillRoundedRectangle(bar.withX(std::min(mid, to) - 1.0f).withWidth(std::abs(to - mid) + 2.0f), 2.0f);
+        } else {
+            g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * at), 3.0f);
+        }
+    }
+    void mouseDown(const juce::MouseEvent& e) override {
+        if (e.mods.isPopupMenu() && onMenu) onMenu();
+    }
+
+private:
+    float value_ = 0.0f;
+};
+
 juce::String controlSignature(const std::vector<ControlInfo>& list) {
     juce::String s;
     for (const auto& c : list)
@@ -383,6 +419,10 @@ public:
                     c.slider->repaint();
                 }
             }
+            if (c.meter) {
+                c.meter->setValue(ci.value);
+                c.meter->setTooltip(juce::String(ci.spec.label) + ": " + formatControl(ci.spec, ci.value));
+            }
             if (c.button) {
                 c.button->setToggleState(ci.value >= (ci.spec.min + ci.spec.max) * 0.5f, juce::dontSendNotification);
                 if (c.button->highlighted != learning) {
@@ -622,6 +662,8 @@ public:
                 knobs[k]->labelArea = cell.removeFromBottom(12);
                 if (knobs[k]->number)
                     knobs[k]->number->setBounds(cell.withSizeKeepingCentre(cell.getWidth() - 2, std::min(20, cell.getHeight())));
+                else if (knobs[k]->meter)
+                    knobs[k]->meter->setBounds(cell.withSizeKeepingCentre(cell.getWidth() - 2, std::min(16, cell.getHeight())));
                 else
                     knobs[k]->slider->setBounds(cell.withSizeKeepingCentre(std::min(cell.getWidth(), 34), cell.getHeight()));
             }
@@ -672,11 +714,13 @@ private:
         std::unique_ptr<ControlSlider> slider;  // knobs
         std::unique_ptr<ControlNumber> number;  // the volume and other faders: a number to drag or type
         std::unique_ptr<ControlButton> button;
+        std::unique_ptr<ControlMeter> meter;    // a readout: shown, never moved
         std::string learned, source;
         juce::Component* component() const {
             return number ? static_cast<juce::Component*>(number.get())
                    : slider ? static_cast<juce::Component*>(slider.get())
-                            : static_cast<juce::Component*>(button.get());
+                   : meter ? static_cast<juce::Component*>(meter.get())
+                           : static_cast<juce::Component*>(button.get());
         }
         juce::String valueText;
         juce::Rectangle<int> labelArea;
@@ -691,7 +735,12 @@ private:
             Control c;
             c.spec = ci.spec;
             const std::string cid = ci.spec.id;
-            if (ci.spec.kind == "toggle") {
+            if (ci.spec.kind == "meter") {
+                c.meter = std::make_unique<ControlMeter>();
+                c.meter->spec = ci.spec;
+                c.meter->onMenu = [this, cid] { showControlMenu(cid); };
+                addAndMakeVisible(*c.meter);
+            } else if (ci.spec.kind == "toggle") {
                 c.button = std::make_unique<ControlButton>();
                 const auto& tgt = ci.spec.target;
                 const juce::String label = tgt == "mute" ? "M" : tgt == "solo" ? "S" : juce::String(ci.spec.label);
@@ -774,6 +823,14 @@ private:
         m.addSectionHeader(juce::String(c->spec.label) + " (" + juce::String(c->spec.target) + ")");
         const bool learning = session().learning() == std::make_pair(id_, control);
         const bool open = !view_.locked_;
+        if (c->meter) {
+            // Nothing to learn or reset on a meter.
+            m.addItem(5, "Remove from this strip", open);
+            m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Strip>(this), control](int r) {
+                if (safe && r == 5) safe->session().unpinControl(safe->id_, control);
+            });
+            return;
+        }
         if (learning) m.addItem(3, "Cancel MIDI learn");
         else m.addItem(1, c->learned.empty() ? juce::String("MIDI learn") : "MIDI learn again (now " + juce::String(c->learned) + ")", open);
         if (!c->learned.empty()) m.addItem(2, "Forget MIDI (" + juce::String(c->learned) + ")", open);
@@ -863,6 +920,7 @@ private:
         }
         // Pin any parameter of a slot as a knob on this strip.
         std::vector<std::pair<int, std::string>> params;  // slot, parameter id
+        std::vector<std::pair<int, std::string>> meters;  // slot, readout id
         if (kind_ != Kind::Vca) {
             m.addSeparator();
             juce::PopupMenu pin;
@@ -880,6 +938,20 @@ private:
             }
             if (params.empty()) pin.addItem(-1, "Load a plugin or Faust module first", false);
             m.addSubMenu("Add a knob for a parameter", pin);
+            // And what a device shows (gain reduction, a looper's place) as a meter.
+            juce::PopupMenu show;
+            for (int slot = 0; slot < numSlots; ++slot) {
+                const auto list = s.readouts(id_, slot);
+                if (list.empty()) continue;
+                juce::PopupMenu sub;
+                for (const auto& r : list) {
+                    if (!r.info.names.empty()) continue;  // words (a tuner's note) do not fit a bar
+                    sub.addItem(5000 + static_cast<int>(meters.size()), juce::String(r.info.name));
+                    meters.push_back({slot, r.info.id});
+                }
+                if (sub.getNumItems() > 0) show.addSubMenu(slots_[static_cast<size_t>(slot)]->getButtonText(), sub);
+            }
+            if (!meters.empty()) m.addSubMenu("Add a meter for a readout", show);
             m.addItem(601, "Show devices");
         }
         if (kind_ == Kind::Track) m.addItem(600, "Open plugin editors");
@@ -895,7 +967,7 @@ private:
             if (kind_ == Kind::Track) m.addItem(800, sends_.getButtonText() + "...");
             if (kind_ != Kind::Vca) m.addItem(801, "Play automation", true, auto_.getToggleState());
         }
-        m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Strip>(this), groups, params,
+        m.showMenuAsync(juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Strip>(this), groups, params, meters,
                                                      self](int r) {
             if (!safe || r <= 0) return;
             auto& ses = safe->session();
@@ -906,6 +978,11 @@ private:
                 safe->showSendMenu();
             } else if (r == 801) {
                 ses.setAutomationEnabled(safe->id_, !safe->auto_.getToggleState());
+            } else if (r >= 5000) {
+                const auto& [slot, rid] = meters[static_cast<size_t>(r - 5000)];
+                ControlSpec spec;
+                spec.target = "readout:" + std::to_string(slot) + ":" + rid;
+                ses.pinControl(safe->id_, spec, error);
             } else if (r >= 1000) {
                 const auto& [slot, pid] = params[static_cast<size_t>(r - 1000)];
                 ControlSpec spec;
