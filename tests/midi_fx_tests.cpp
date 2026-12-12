@@ -260,6 +260,68 @@ TEST_SUITE("midifx") {
         CHECK(after60 == 0);
     }
 
+    TEST_CASE("chord: chords of the clock's key from one finger, and inversions") {
+        auto play = [](ChordEffect& chord, std::vector<MidiEvent> in, const TimeInfo& time) {
+            std::vector<MidiEvent> out;
+            out.reserve(64);
+            MidiSink sink(out);
+            chord.processMidi(in, sink, kBlock, time);
+            std::vector<int> ons;
+            for (const auto& e : out)
+                if (e.isNoteOn()) ons.push_back(e.data1);
+            return std::pair{ons, out};
+        };
+        TimeInfo cMajor;
+        cMajor.keyRoot = 0;
+        cMajor.keyMask = 0b101010110101;
+        const int triad = static_cast<int>(ChordEffect().parameters()[0].choices.size()) - 2;
+        {
+            ChordEffect chord;
+            chord.setParameter(0, static_cast<float>(triad));
+            CHECK(play(chord, {on(60)}, cMajor).first == std::vector<int>{60, 64, 67});  // C major
+            CHECK(play(chord, {on(62)}, cMajor).first == std::vector<int>{62, 65, 69});  // D minor
+            CHECK(play(chord, {on(71)}, cMajor).first == std::vector<int>{71, 74, 77});  // B diminished
+            chord.reset();
+            chord.setParameter(0, static_cast<float>(triad + 1));
+            CHECK(play(chord, {on(67)}, cMajor).first == std::vector<int>{67, 71, 74, 77});  // G7
+            // A held key ends the notes it started, even after the key has changed under it.
+            TimeInfo dMinor;
+            dMinor.keyRoot = 2;
+            dMinor.keyMask = 0b010110101101;
+            const auto ended = play(chord, {off(67)}, dMinor).second;
+            std::vector<int> offs;
+            for (const auto& e : ended)
+                if (e.isNoteOff()) offs.push_back(e.data1);
+            CHECK(offs == std::vector<int>{67, 71, 74, 77});
+            // With no key on the clock it reads C major.
+            chord.reset();
+            CHECK(play(chord, {on(60)}, TimeInfo{}).first == std::vector<int>{60, 64, 67, 71});
+        }
+        {
+            ChordEffect chord;  // major
+            chord.setParameter(1, 1);
+            CHECK(play(chord, {on(60)}, TimeInfo{}).first == std::vector<int>{72, 64, 67});  // first inversion: E G C
+            chord.reset();
+            chord.setParameter(1, 2);
+            CHECK(play(chord, {on(48)}, TimeInfo{}).first == std::vector<int>{60, 64, 55});  // second: G C E
+            // More steps than the chord has notes to lift stops at the last but one.
+            chord.setParameter(0, 1);  // fifth: two notes
+            chord.setParameter(1, 3);
+            CHECK(play(chord, {on(36)}, TimeInfo{}).first == std::vector<int>{48, 43});
+        }
+        {
+            // The same key twice without letting go does not leave a note sounding.
+            ChordEffect chord;
+            std::vector<MidiEvent> out;
+            out.reserve(64);
+            MidiSink sink(out);
+            chord.processMidi(std::vector<MidiEvent>{on(60), on(60), off(60)}, sink, kBlock, TimeInfo{});
+            int balance = 0;
+            for (const auto& e : out) balance += e.isNoteOn() ? 1 : e.isNoteOff() ? -1 : 0;
+            CHECK(balance == 0);
+        }
+    }
+
     TEST_CASE("chord, scale and note length") {
         {
             ChordEffect chord;  // major

@@ -451,7 +451,9 @@ constexpr ChordShape kChordShapes[] = {
     {"Major 7", {4, 7, 11, 0}},    {"Minor 7", {3, 7, 10, 0}},    {"Dominant 7", {4, 7, 10, 0}},
     {"Diminished", {3, 6, 0, 0}},  {"Augmented", {4, 8, 0, 0}},   {"Fifth and octave", {7, 12, 0, 0}},
 };
-constexpr int kNumChordShapes = static_cast<int>(sizeof(kChordShapes) / sizeof(kChordShapes[0]));
+constexpr int kNumFixedShapes = static_cast<int>(sizeof(kChordShapes) / sizeof(kChordShapes[0]));
+// After the fixed shapes: chords built from the clock's key, every other note of its scale.
+constexpr int kTriadInKey = kNumFixedShapes, kSeventhInKey = kNumFixedShapes + 1, kNumChordShapes = kNumFixedShapes + 2;
 
 size_t key(uint8_t status, uint8_t pitch) { return static_cast<size_t>((status & 0x0F) * 128 + (pitch & 0x7F)); }
 }  // namespace
@@ -459,19 +461,23 @@ size_t key(uint8_t status, uint8_t pitch) { return static_cast<size_t>((status &
 std::vector<ParameterInfo> ChordEffect::parameters() const {
     std::vector<std::string> names;
     for (const auto& s : kChordShapes) names.emplace_back(s.name);
-    return {choiceParam("shape", "Shape", std::move(names), 2)};
+    names.emplace_back("Triad in the key");
+    names.emplace_back("Seventh in the key");
+    return {choiceParam("shape", "Shape", std::move(names), 2),
+            choiceParam("inversion", "Inversion", {"Root position", "First", "Second", "Third"}, 0)};
 }
 
 void ChordEffect::setParameter(int index, float value) {
     if (index == 0) shape_ = toChoice(value, kNumChordShapes);
+    if (index == 1) inversion_ = toChoice(value, 4);
 }
 
 void ChordEffect::reset() {
-    shapeOf_.fill(0);
+    sent_.fill(Sent{});
     sounding_.fill(0);
 }
 
-void ChordEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int, const TimeInfo&) {
+void ChordEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int, const TimeInfo& time) {
     for (const auto& e : in) {
         const bool on = e.isNoteOn();
         const bool off = e.isNoteOff();
@@ -480,22 +486,48 @@ void ChordEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int,
             continue;
         }
         const uint8_t chBits = e.status & 0x0F;
-        int shape = shape_;
+        Sent& sent = sent_[key(e.status, e.data1)];
         if (on) {
-            shapeOf_[key(e.status, e.data1)] = static_cast<uint8_t>(shape_ + 1);
-        } else {
-            const uint8_t s = shapeOf_[key(e.status, e.data1)];
-            if (s == 0) {  // not one of ours: pass it on
-                out.push(e);
-                continue;
+            // A key struck again before it came up: end what it became first, so nothing is left hanging.
+            if (sent.count > 0)
+                for (int i = 0; i < sent.count; ++i) {
+                    const int p = e.data1 + sent.offsets[static_cast<size_t>(i)];
+                    if (p < 0 || p > 127) continue;
+                    uint8_t& count = sounding_[key(e.status, static_cast<uint8_t>(p))];
+                    if (count > 0 && --count == 0) out.push(e.offset, static_cast<uint8_t>(0x80 | chBits), static_cast<uint8_t>(p), 0);
+                }
+            sent = Sent{};
+            sent.count = 1;  // the played note itself, offset 0
+            auto add = [&](int offset) {
+                if (sent.count < 5) sent.offsets[sent.count++] = static_cast<int8_t>(offset);
+            };
+            if (shape_ < kNumFixedShapes) {
+                for (int i = 0; i < 4 && kChordShapes[shape_].intervals[static_cast<size_t>(i)] != 0; ++i)
+                    add(kChordShapes[shape_].intervals[static_cast<size_t>(i)]);
+            } else {
+                // Every other note of the key's scale above the played one. Without a key: C major.
+                int root = 0;
+                uint16_t mask = 0;
+                if (!time.keyAtOffset(e.offset, root, mask)) {
+                    root = 0;
+                    mask = 0b101010110101;
+                }
+                const int wanted = shape_ == kSeventhInKey ? 3 : 2;
+                int steps = 0;
+                for (int up = 1; up <= 24 && sent.count - 1 < wanted; ++up) {
+                    const int degree = (((e.data1 + up - root) % 12) + 12) % 12;
+                    if (!(mask & (1u << degree))) continue;
+                    if (++steps % 2 == 0) add(up);
+                }
             }
-            shape = s - 1;
-            shapeOf_[key(e.status, e.data1)] = 0;
+            // An inversion lifts the lowest notes an octave, one for each step.
+            for (int k = 0; k < std::min(inversion_, sent.count - 1); ++k) sent.offsets[static_cast<size_t>(k)] += 12;
+        } else if (sent.count == 0) {  // not one of ours: pass it on
+            out.push(e);
+            continue;
         }
-        std::array<int, 5> pitches{e.data1, -1, -1, -1, -1};
-        for (int i = 0; i < 4 && kChordShapes[shape].intervals[static_cast<size_t>(i)] != 0; ++i)
-            pitches[static_cast<size_t>(i + 1)] = e.data1 + kChordShapes[shape].intervals[static_cast<size_t>(i)];
-        for (int p : pitches) {
+        for (int i = 0; i < sent.count; ++i) {
+            const int p = e.data1 + sent.offsets[static_cast<size_t>(i)];
             if (p < 0 || p > 127) continue;
             uint8_t& count = sounding_[key(e.status, static_cast<uint8_t>(p))];
             if (on) {
@@ -505,6 +537,7 @@ void ChordEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int,
                 out.push(e.offset, static_cast<uint8_t>(0x80 | chBits), static_cast<uint8_t>(p), e.data2);
             }
         }
+        if (off) sent = Sent{};
     }
 }
 

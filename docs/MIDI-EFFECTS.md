@@ -26,7 +26,7 @@ clips, pattern, live keys  ->  MIDI effect 0 -> MIDI effect 1 -> ...  ->  instru
 | Name | Parameters |
 | --- | --- |
 | `arpeggiator` | Pattern (Up, Down, Up and down, Random, As played, Converge: from the outside in, Diverge: from the middle out, Thumb: back to the lowest note between each of the others), Rate (1/2 to 1/32, with triplets and dotted eighths and sixteenths), Octaves (1 to 4), Gate (how much of each step a note lasts), Latch (keeps playing after the keys come up, until the next chord), Swing (0 to 0.75: how late every second step comes; with the transport running those are the off-beats of the clock). |
-| `chord` | Shape: octave, fifth, major, minor, sus2, sus4, 7th chords, diminished, augmented. |
+| `chord` | Shape: octave, fifth, major, minor, sus2, sus4, 7th chords, diminished, augmented, and Triad in the key and Seventh in the key, which build each chord from the [clock's key](KEYS.md) so one finger plays the chords that belong to it (in C major, D gives D minor and G gives G7; with no key set it reads C major). Inversion: root position, or the lowest one, two or three notes an octave up. |
 | `scale` | Root and scale (major, minor, modes, pentatonics, blues, whole tone, chromatic): every note moves to the nearest note in the scale. Set Key to `Clock` and it follows the [clock's key](KEYS.md) instead of its own; set it to `Chord` and notes land on the tones of the [chord playing on the clock](CHORDS.md). |
 | `note-length` | Length (1/32 to one bar): every note lasts exactly that long, synced to the clock. |
 

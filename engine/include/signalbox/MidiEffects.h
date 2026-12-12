@@ -187,12 +187,20 @@ public:
     void reset() override;
     bool isMidiEffect() const override { return true; }
     const char* name() const override { return "Chord"; }
-    std::vector<ParameterInfo> parameters() const override;  // shape
+    // shape (the last two build the chord from the clock's key, so one finger plays the key's own chords),
+    // inversion (how many of the chord's lowest notes go up an octave)
+    std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;
 
 private:
+    // What a held key became, so its note-off ends the same notes whatever has changed since.
+    struct Sent {
+        uint8_t count = 0;  // 0: not one of ours
+        std::array<int8_t, 5> offsets{};  // from the played pitch
+    };
     int shape_ = 2;                       // major
-    std::array<uint8_t, 2048> shapeOf_{};  // per channel+pitch played: shape + 1
+    int inversion_ = 0;
+    std::array<Sent, 2048> sent_{};         // per channel+pitch played
     std::array<uint8_t, 2048> sounding_{};  // per channel+pitch sent: how many held notes made it
 };
 

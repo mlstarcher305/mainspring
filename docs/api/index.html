@@ -10638,7 +10638,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;id&quot;: &quot;shape&quot;,
       &quot;name&quot;: &quot;Shape&quot;,
       &quot;min&quot;: 0,
-      &quot;max&quot;: 11,
+      &quot;max&quot;: 13,
       &quot;default&quot;: 2,
       &quot;value&quot;: 2,
       &quot;choices&quot;: [
@@ -10653,7 +10653,23 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
         &quot;Dominant 7&quot;,
         &quot;Diminished&quot;,
         &quot;Augmented&quot;,
-        &quot;Fifth and octave&quot;
+        &quot;Fifth and octave&quot;,
+        &quot;Triad in the key&quot;,
+        &quot;Seventh in the key&quot;
+      ]
+    },
+    {
+      &quot;id&quot;: &quot;inversion&quot;,
+      &quot;name&quot;: &quot;Inversion&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 3,
+      &quot;default&quot;: 0,
+      &quot;value&quot;: 0,
+      &quot;choices&quot;: [
+        &quot;Root position&quot;,
+        &quot;First&quot;,
+        &quot;Second&quot;,
+        &quot;Third&quot;
       ]
     }
   ]
@@ -10737,7 +10753,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
           &quot;id&quot;: &quot;shape&quot;,
           &quot;name&quot;: &quot;Shape&quot;,
           &quot;min&quot;: 0,
-          &quot;max&quot;: 11,
+          &quot;max&quot;: 13,
           &quot;default&quot;: 2,
           &quot;value&quot;: 2,
           &quot;choices&quot;: [
@@ -10752,7 +10768,23 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
             &quot;Dominant 7&quot;,
             &quot;Diminished&quot;,
             &quot;Augmented&quot;,
-            &quot;Fifth and octave&quot;
+            &quot;Fifth and octave&quot;,
+            &quot;Triad in the key&quot;,
+            &quot;Seventh in the key&quot;
+          ]
+        },
+        {
+          &quot;id&quot;: &quot;inversion&quot;,
+          &quot;name&quot;: &quot;Inversion&quot;,
+          &quot;min&quot;: 0,
+          &quot;max&quot;: 3,
+          &quot;default&quot;: 0,
+          &quot;value&quot;: 0,
+          &quot;choices&quot;: [
+            &quot;Root position&quot;,
+            &quot;First&quot;,
+            &quot;Second&quot;,
+            &quot;Third&quot;
           ]
         }
       ]
