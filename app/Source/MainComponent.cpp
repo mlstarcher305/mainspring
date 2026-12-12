@@ -1332,6 +1332,7 @@ void MainComponent::timerCallback() {
         syncButton_.setLabel(sync_->summary());
         header_->resized();
     }
+    if (sync_) sync_->saveIfChanged();
     if (now - lastLogMs_ >= 60000) {
         lastLogMs_ = now;
         if (sessionLog_) sessionLog_->logMessage(juce::Time::getCurrentTime().toString(true, true) + "  " + status);
