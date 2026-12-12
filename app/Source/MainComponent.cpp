@@ -1849,6 +1849,18 @@ void MainComponent::addModulePresetItems(juce::PopupMenu& menu, const std::strin
     }
     if (presets.getNumItems() > 0) presets.addSeparator();
     presets.addItem("Back to how it starts", [call] { call("mixer.resetParameters", {}); });
+    // A roll of the dice: a variation of the sound as it is, or a new one. Undo brings the old one back.
+    auto vary = [safe, strip, slot](double amount) {
+        if (!safe || !safe->api_) return;
+        try {
+            api::CallContext ctx;
+            safe->api_->api().call("mixer.varyParameters", api::json{{"strip", strip}, {"slot", slot}, {"amount", amount}}, ctx);
+        } catch (const std::exception& e) {
+            safe->log("Presets: " + juce::String(e.what()));
+        }
+    };
+    presets.addItem("Vary a little", [vary] { vary(0.1); });
+    presets.addItem("Surprise me", [vary] { vary(1.0); });
     presets.addItem("Save preset...", [safe, call] {
         if (!safe) return;
         auto* aw = new juce::AlertWindow("Save preset", "A name for this preset:", juce::MessageBoxIconType::NoIcon);

@@ -4,6 +4,7 @@
 #include "signalbox/Tuning.h"
 #include "signalbox/api/SessionApi.h"
 
+#include <chrono>
 #include <random>
 #include <algorithm>
 #include <cmath>
@@ -1219,6 +1220,20 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         json list = json::array();
         for (const auto& v : session_.parameters(strip, slot)) list.push_back(parameterJson(v));
         return json{{"parameters", list}};
+    });
+    api_.on("mixer.varyParameters", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        const int slot = p["slot"].get<int>();
+        // Without a seed every call rolls differently.
+        static std::uint32_t rolls = static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+        const std::uint32_t seed = p.contains("seed") ? p["seed"].get<std::uint32_t>() : ++rolls * 7919u;
+        std::string error;
+        const int changed = session_.varyParameters(strip, slot, p.value("amount", 0.15f), seed, error);
+        if (changed < 0) throw ApiError(errc::NotFound, error, json{{"strip", strip}, {"slot", slot}});
+        json list = json::array();
+        for (const auto& v : session_.parameters(strip, slot)) list.push_back(parameterJson(v));
+        return json{{"changed", changed}, {"parameters", list}};
     });
     api_.on("mixer.setParameter", [this](const json& p, CallContext&) {
         const std::string strip = p["strip"].get<std::string>();

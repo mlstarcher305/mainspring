@@ -5,6 +5,7 @@
 // Plain values the Session's mixer methods take and return.
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -58,6 +59,14 @@ struct ParameterValueInfo {
     ParameterInfo info;
     float value = 0.0f;
 };
+
+// New values for a device's knobs, each moved a random way by at most
+// `amount` (0..1) of its travel (along the knob's curve when it has one), and
+// kept in range. Left alone, and not in the answer: parameters that pick one
+// of a few things (a switch or a list), and the ones that set how loud the
+// device is or how much of it is heard (volume, level, gain, output, mix), so
+// a roll of the dice never jumps in level.
+std::map<std::string, float> variedParameters(const std::vector<ParameterValueInfo>& now, float amount, std::uint32_t seed);
 
 // A readout of the device in a slot and what it reads now.
 struct ReadoutValueInfo {

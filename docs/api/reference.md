@@ -4653,6 +4653,73 @@ await ms.mixer.resetParameters({ strip: "bells", slot: 0 });
 }
 ```
 
+### mixer.varyParameters
+
+Move the knobs of the instrument or effect in a slot a random way from where they are. Each parameter moves by at most amount of its knob's travel, up or down, as one undo step: a small amount gives a variation of the sound, 1 a new one. Left alone: parameters that pick one of a few things (switches and lists), and the ones that set how loud the device is or how much of it is heard (volume, level, gain, output, mix), so the level never jumps. With a seed the same call moves them the same way. Returns how many moved and the parameters as they now stand.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | The slot: 0 (instrument) and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
+| `amount` | `number` | no | How far a knob may move, as a part of its travel. Default 0.15. (≥ 0, ≤ 1) |
+| `seed` | `number` | no | Give one to get the same moves again; left out, every call differs. (≥ 0, ≤ 4294967295) |
+
+Result: `{ /** How many parameters moved. */ changed: number; parameters: Parameter[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/varyParameters` with arguments `strip`, `slot`, `amount`
+
+Sends: `mixer.changed`
+
+Example, A variation of the bells' synth:
+
+```ts
+await ms.mixer.varyParameters({ strip: "bells", slot: 0, amount: 0.2, seed: 7 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.varyParameters",
+  "params": {
+    "strip": "bells",
+    "slot": 0,
+    "amount": 0.2,
+    "seed": 7
+  }
+}
+```
+
+```json
+{
+  "changed": 2,
+  "parameters": [
+    {
+      "slot": 0,
+      "id": "tone",
+      "name": "Tone",
+      "min": 0,
+      "max": 1,
+      "default": 0.25,
+      "value": 0.25
+    },
+    {
+      "slot": 0,
+      "id": "release",
+      "name": "Release",
+      "min": 0.01,
+      "max": 2,
+      "default": 0.12,
+      "value": 0.12,
+      "unit": "s",
+      "mid": 0.15
+    }
+  ]
+}
+```
+
 ### mixer.presets
 
 List the presets of the sound module in a slot. Presets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.

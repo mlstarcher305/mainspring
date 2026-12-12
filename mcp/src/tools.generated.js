@@ -2694,6 +2694,50 @@ export const tools = [
     }
   },
   {
+    "name": "mixer_varyParameters",
+    "method": "mixer.varyParameters",
+    "description": "Move the knobs of the instrument or effect in a slot a random way from where they are.\n\nEach parameter moves by at most amount of its knob's travel, up or down, as one undo step: a small amount gives a variation of the sound, 1 a new one. Left alone: parameters that pick one of a few things (switches and lists), and the ones that set how loud the device is or how much of it is heard (volume, level, gain, output, mix), so the level never jumps. With a seed the same call moves them the same way. Returns how many moved and the parameters as they now stand.\n\nCan fail with: 1001 Not found.\n\nExample (A variation of the bells' synth): {\"strip\":\"bells\",\"slot\":0,\"amount\":0.2,\"seed\":7}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a bus id or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How far a knob may move, as a part of its travel. Default 0.15."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Give one to get the same moves again; left out, every call differs."
+        }
+      },
+      "required": [
+        "strip",
+        "slot"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "mixer_presets",
     "method": "mixer.presets",
     "description": "List the presets of the sound module in a slot.\n\nPresets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.\n\nCan fail with: 1001 Not found.\n\nExample (A built-in synth has no presets): {\"strip\":\"bells\",\"slot\":0}",

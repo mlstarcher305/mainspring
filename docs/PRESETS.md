@@ -19,6 +19,11 @@ the module starts. The same preset therefore always gives the same sound, whatev
 
 **Back to how it starts** puts every knob of the module back to its default, also one undo step.
 
+**Vary a little** moves every knob a small random way from where it is, for a variation of the sound you
+have; **Surprise me** moves them anywhere, for a new one. Each is one undo step, so a roll you do not like is
+one Cmd-Z away. Switches and lists stay as they are, and so do the knobs for loudness (volume, level, gain,
+output, mix), so the level never jumps.
+
 ### Finding a preset in the Library
 
 Type in the Library's search box, in **Instruments** or **Effects**, and a **Presets** group lists every
@@ -105,6 +110,7 @@ cannot hold `/ \ : * ? " < > |`.
 | `mixer.savePreset {strip, slot, name}` | Writes the current values to the presets folder |
 | `mixer.removePreset {strip, slot, name}` | Moves one of your own presets to `~/.signalbox/removed` |
 | `mixer.resetParameters {strip, slot}` | Puts every parameter back to its default, one undo step. Works for any device with parameters, plugins and built-ins included |
+| `mixer.varyParameters {strip, slot, amount, seed}` | Moves every knob a random way by at most `amount` of its travel (default 0.15), one undo step. Switches, lists and the loudness knobs (volume, level, gain, output, mix) stay where they are. The same `seed` gives the same moves |
 
 ```sh
 signalbox mixer presets t2 0

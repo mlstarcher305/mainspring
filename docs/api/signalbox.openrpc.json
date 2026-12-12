@@ -7503,6 +7503,146 @@
       "x-permission": "mixer"
     },
     {
+      "name": "mixer.varyParameters",
+      "summary": "Move the knobs of the instrument or effect in a slot a random way from where they are.",
+      "description": "Each parameter moves by at most amount of its knob's travel, up or down, as one undo step: a small amount gives a variation of the sound, 1 a new one. Left alone: parameters that pick one of a few things (switches and lists), and the ones that set how loud the device is or how much of it is heard (volume, level, gain, output, mix), so the level never jumps. With a seed the same call moves them the same way. Returns how many moved and the parameters as they now stand.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "amount",
+          "description": "How far a knob may move, as a part of its travel. Default 0.15.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        {
+          "name": "seed",
+          "description": "Give one to get the same moves again; left out, every call differs.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "changed",
+            "parameters"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "description": "How many parameters moved."
+            },
+            "parameters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Parameter"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot",
+          "amount"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "A variation of the bells' synth",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            },
+            {
+              "name": "amount",
+              "value": 0.2
+            },
+            {
+              "name": "seed",
+              "value": 7
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 2,
+              "parameters": [
+                {
+                  "slot": 0,
+                  "id": "tone",
+                  "name": "Tone",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.25,
+                  "value": 0.25
+                },
+                {
+                  "slot": 0,
+                  "id": "release",
+                  "name": "Release",
+                  "min": 0.01,
+                  "max": 2,
+                  "default": 0.12,
+                  "value": 0.12,
+                  "unit": "s",
+                  "mid": 0.15
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/parameters/0/id",
+            "/parameters/1/id"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
       "name": "mixer.presets",
       "summary": "List the presets of the sound module in a slot.",
       "description": "Presets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.",

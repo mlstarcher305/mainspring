@@ -1022,6 +1022,11 @@ public:
     // many were named and set, or -1 with `error` when there is no such slot.
     int setParameters(const std::string& strip, int slot, const std::map<std::string, float>& values,
                       bool othersToDefault, std::string& error);
+    // Moves the knobs of the device in a slot a random way from where they
+    // are, each by at most `amount` (0..1) of its travel, as one undo step.
+    // See variedParameters for what is left alone. The same `seed` moves
+    // them the same way. Returns how many moved, or -1 with `error`.
+    int varyParameters(const std::string& strip, int slot, float amount, std::uint32_t seed, std::string& error);
     // Samples from the timeline to the outputs (delay compensation).
     int mixLatency() const;
 
