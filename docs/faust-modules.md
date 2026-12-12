@@ -31,6 +31,9 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
+| Ring Mod | `modules/effects/ringmod.dsp` | Ring modulator and frequency shifter: bells, robots, shimmer and metal (mode, frequency, spread, mix) |
+| Resonator | `modules/effects/resonator.dsp` | Four tuned strings that ring a chord when sound passes through (note, chord, decay, tone, spread, mix) |
+| Pitch Shifter | `modules/effects/pitch.dsp` | Moves the sound up or down in pitch without changing its length (pitch, fine, grain, feedback, mix) |
 
 The instruments and most of the effects come with presets, and you can save your own for any
 module: see [PRESETS.md](PRESETS.md).
@@ -248,6 +251,46 @@ Both sides open and close together, from the louder of the two.
 
 The device card shows how far the top is being turned down. Set `listen` to 1, move `frequency` until the
 "s" sounds are all you hear, set it back to 0, then lower `threshold` until they sit with the rest.
+
+### Ring Mod
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| mode | 0 to 2 | 0 | 0 ring modulator, 1 shift up, 2 shift down |
+| frequency | 0.1 to 5000 Hz | 200 | The pitch of the sine wave the sound is multiplied by |
+| spread | 0 to 1 | 0 | Moves the right side's sine up to a fifth of the frequency above the left's |
+| mix | 0 to 1 | 1 | 0 is the original only, 1 the changed sound only |
+
+A ring modulator puts every pitch in the sound out twice, `frequency` above and below where it was; under
+20 Hz it is a tremolo. A shifter moves every pitch one way by the same number of Hz, which is not a musical
+interval: a shift of a few Hz mixed with the original shimmers, a large one turns chords into metal.
+
+### Resonator
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| note | 24 to 84 | 48 | The chord's lowest note as a key number (60 is middle C) |
+| chord | 0 to 6 | 2 | 0 octaves, 1 fifths, 2 major, 3 minor, 4 fourth and fifth, 5 seventh, 6 minor seventh |
+| decay | 0.1 to 10 s | 2 | How long the strings ring |
+| tone | 0 to 1 | 0.6 | 0 is dull strings whose top fades first, 1 bright |
+| spread | 0 to 1 | 0.7 | 0 puts all four strings in the middle, 1 two a side |
+| mix | 0 to 1 | 0.5 | 0 is the original only, 1 the strings only |
+
+Put it after drums, noise or speech and they come out singing the chord. Automate `note` and `chord` to
+follow a song's changes.
+
+### Pitch Shifter
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| pitch | -24 to 24 semitones | 7 | How far to move the sound |
+| fine | -100 to 100 cents | 0 | A further small move, for detuning and doubling |
+| grain | 20 to 200 ms | 60 | The length of each grain: short follows fast playing, long is smoother on low notes |
+| feedback | 0 to 0.9 | 0 | Sends the result round again, so each repeat climbs or sinks further |
+| mix | 0 to 1 | 0.5 | 0 is the original only, 1 the moved sound only |
+
+The moved sound arrives up to one grain late. It works best on single notes and voices; chords and drums
+pick up a flutter at the grain's rate.
 
 ### Flanger
 

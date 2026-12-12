@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Major chord on drums", "values": { "note": 48, "chord": 2, "decay": 2, "tone": 0.6, "mix": 0.5 } },
+    { "name": "Minor, long", "values": { "note": 45, "chord": 3, "decay": 6, "tone": 0.4, "mix": 0.6 } },
+    { "name": "Open fifths", "values": { "note": 36, "chord": 1, "decay": 4, "tone": 0.7, "mix": 0.5 } },
+    { "name": "Deep octaves", "values": { "note": 24, "chord": 0, "decay": 5, "tone": 0.5, "spread": 0.4, "mix": 0.5 } },
+    { "name": "Glass", "values": { "note": 72, "chord": 4, "decay": 1.5, "tone": 1, "spread": 1, "mix": 0.4 } },
+    { "name": "Short and tuned", "values": { "note": 60, "chord": 2, "decay": 0.3, "tone": 0.8, "mix": 0.7 } },
+    { "name": "Seventh, strings only", "values": { "note": 48, "chord": 5, "decay": 3, "tone": 0.5, "mix": 1 } },
+    { "name": "Dark drone", "values": { "note": 33, "chord": 6, "decay": 10, "tone": 0.15, "mix": 0.8 } }
+  ]
+}

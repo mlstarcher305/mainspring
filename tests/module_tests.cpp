@@ -180,6 +180,18 @@ AudioData sine(double hz, double seconds, double level) {
     return a;
 }
 
+// How strong one pitch is in the second half of a render (one side).
+double partialAt(const AudioData& a, double hz, int ch = 0) {
+    double re = 0.0, im = 0.0;
+    const size_t from = a.numFrames() / 2, n = a.numFrames() - from;
+    for (size_t i = from; i < a.numFrames(); ++i) {
+        const double w = 2 * std::numbers::pi * hz * double(i) / kRate;
+        re += a.channels[ch][i] * std::cos(w);
+        im += a.channels[ch][i] * std::sin(w);
+    }
+    return 2.0 * std::sqrt(re * re + im * im) / double(n);
+}
+
 AudioData impulse(double seconds) {
     AudioData a;
     a.sampleRate = kRate;
@@ -774,6 +786,160 @@ TEST_SUITE("modules") {
         CHECK(allFinite(ref.audio));
         checkReference("deesser", ref.audio);
         checkSpeed("deesser", ref);
+    }
+
+    TEST_CASE("ring mod: a ring modulator makes both sides of the pitch, a shifter only one") {
+        const auto in = sine(1000.0, 1.0, 0.5);
+        auto ring = render(*load("effects/ringmod.dsp", {{"mode", 0.f}, {"frequency", 300.f}}).processor, 1.0, &in);
+        CHECK(allFinite(ring.audio));
+        CHECK(partialAt(ring.audio, 1300.0) == doctest::Approx(0.25).epsilon(0.03));
+        CHECK(partialAt(ring.audio, 700.0) == doctest::Approx(0.25).epsilon(0.03));
+        CHECK(partialAt(ring.audio, 1000.0) < 0.005);
+
+        auto up = render(*load("effects/ringmod.dsp", {{"mode", 1.f}, {"frequency", 300.f}}).processor, 1.0, &in);
+        CHECK(partialAt(up.audio, 1300.0) == doctest::Approx(0.5).epsilon(0.03));
+        CHECK(partialAt(up.audio, 700.0) < 0.005);
+        CHECK(partialAt(up.audio, 1000.0) < 0.005);
+        auto down = render(*load("effects/ringmod.dsp", {{"mode", 2.f}, {"frequency", 300.f}}).processor, 1.0, &in);
+        CHECK(partialAt(down.audio, 700.0) == doctest::Approx(0.5).epsilon(0.03));
+        CHECK(partialAt(down.audio, 1300.0) < 0.005);
+
+        // The shift holds for low and high notes alike.
+        for (double hz : {110.0, 4000.0}) {
+            const auto tone = sine(hz, 1.0, 0.5);
+            auto r = render(*load("effects/ringmod.dsp", {{"mode", 1.f}, {"frequency", 50.f}}).processor, 1.0, &tone);
+            CHECK(partialAt(r.audio, hz + 50.0) == doctest::Approx(0.5).epsilon(0.03));
+            CHECK(partialAt(r.audio, hz - 50.0) < 0.01);
+        }
+
+        // Spread moves the right side's sine up by a fifth of the frequency; mix 0 is the original.
+        auto wide = render(*load("effects/ringmod.dsp", {{"mode", 1.f}, {"frequency", 300.f}, {"spread", 1.f}}).processor, 1.0, &in);
+        CHECK(partialAt(wide.audio, 1300.0, 0) == doctest::Approx(0.5).epsilon(0.03));
+        CHECK(partialAt(wide.audio, 1360.0, 1) == doctest::Approx(0.5).epsilon(0.03));
+        auto dry = render(*load("effects/ringmod.dsp", {{"mix", 0.f}}).processor, 1.0, &in);
+        CHECK(partialAt(dry.audio, 1000.0) == doctest::Approx(0.5).epsilon(0.005));
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/ringmod.dsp").processor, 2.0, &p);
+        CHECK(allFinite(ref.audio));
+        checkReference("ringmod", ref.audio);
+        checkSpeed("ringmod", ref);
+    }
+
+    TEST_CASE("resonator: a hit rings the chord's notes in tune, for as long as the decay says") {
+        // A click of noise, then silence.
+        AudioData hit;
+        hit.sampleRate = kRate;
+        hit.channels.assign(2, std::vector<float>(static_cast<size_t>(2.0 * kRate), 0.0f));
+        uint32_t seed = 777;
+        for (size_t i = 0; i < 480; ++i) {
+            seed = seed * 1664525u + 1013904223u;
+            hit.channels[0][i] = hit.channels[1][i] = static_cast<float>(((seed >> 8) / double(1 << 24) * 2.0 - 1.0) * 0.8);
+        }
+        auto hz = [](double key) { return 440.0 * std::pow(2.0, (key - 69.0) / 12.0); };
+        // The strongest pitch within a semitone of `key`, as cents off it.
+        auto centsOff = [&](const AudioData& a, double key) {
+            double best = 0.0, at = 0.0;
+            for (double c = -100.0; c <= 100.0; c += 2.0) {
+                const double v = partialAt(a, hz(key + c / 100.0));
+                if (v > best) { best = v; at = c; }
+            }
+            return at;
+        };
+
+        const std::map<std::string, float> major = {{"note", 57.f}, {"chord", 2.f}, {"decay", 4.f}, {"tone", 1.f}, {"spread", 0.f}, {"mix", 1.f}};
+        auto r = render(*load("effects/resonator.dsp", major).processor, 2.0, &hit);
+        CHECK(allFinite(r.audio));
+        for (double key : {57.0, 61.0, 64.0, 69.0}) CHECK(std::abs(centsOff(r.audio, key)) <= 6.0);
+        // The minor third is not there in a major chord, and is in a minor one.
+        auto minorSet = major;
+        minorSet["chord"] = 3.f;
+        auto minor = render(*load("effects/resonator.dsp", minorSet).processor, 2.0, &hit);
+        CHECK(partialAt(minor.audio, hz(60.0)) > partialAt(r.audio, hz(60.0)) * 8.0);
+        CHECK(partialAt(r.audio, hz(61.0)) > partialAt(minor.audio, hz(61.0)) * 8.0);
+
+        // Dull strings stay in tune too.
+        auto dullSet = major;
+        dullSet["tone"] = 0.f;
+        auto dull = render(*load("effects/resonator.dsp", dullSet).processor, 2.0, &hit);
+        CHECK(std::abs(centsOff(dull.audio, 57.0)) <= 8.0);
+
+        // Decay 4: about 15 dB down after a second. Decay 0.5: long gone.
+        const double early = rms(r.audio, 0.05, 0.15), late = rms(r.audio, 1.05, 1.15);
+        CHECK(late / early == doctest::Approx(std::pow(10.0, -15.0 / 20.0)).epsilon(0.35));
+        auto shortSet = major;
+        shortSet["decay"] = 0.5f;
+        auto brief = render(*load("effects/resonator.dsp", shortSet).processor, 2.0, &hit);
+        CHECK(rms(brief.audio, 1.05, 1.15) < rms(brief.audio, 0.05, 0.15) * 0.002);
+
+        // Spread puts different strings on each side; mix 0 is the original.
+        auto wideSet = major;
+        wideSet["spread"] = 1.f;
+        auto wide = render(*load("effects/resonator.dsp", wideSet).processor, 2.0, &hit);
+        CHECK(partialAt(wide.audio, hz(57.0), 0) > partialAt(wide.audio, hz(57.0), 1) * 20.0);
+        CHECK(partialAt(wide.audio, hz(61.0), 1) > partialAt(wide.audio, hz(61.0), 0) * 20.0);
+        auto drySet = major;
+        drySet["mix"] = 0.f;
+        auto dry = render(*load("effects/resonator.dsp", drySet).processor, 2.0, &hit);
+        CHECK(rms(dry.audio, 0.0, 0.01) == doctest::Approx(rms(hit, 0.0, 0.01)).epsilon(0.005));
+        CHECK(peak(dry.audio) == doctest::Approx(peak(hit)).epsilon(0.005));
+
+        // A loud note that matches a string does not run away.
+        const auto loud = sine(hz(57.0), 2.0, 0.9);
+        auto hot = render(*load("effects/resonator.dsp", {{"note", 57.f}, {"decay", 10.f}, {"mix", 1.f}}).processor, 2.0, &loud);
+        CHECK(allFinite(hot.audio));
+        CHECK(peak(hot.audio) <= 1.0);
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/resonator.dsp").processor, 2.0, &p);
+        CHECK(allFinite(ref.audio));
+        checkReference("resonator", ref.audio);
+        checkSpeed("resonator", ref);
+    }
+
+    TEST_CASE("pitch shifter: moves a note by the semitones asked for and keeps its level") {
+        const auto in = sine(440.0, 2.0, 0.5);
+        auto hz = [](double semis) { return 440.0 * std::pow(2.0, semis / 12.0); };
+        // All of the sound within a quarter tone of `centre`.
+        auto near = [&](const AudioData& a, double semis) {
+            double sum = 0.0;
+            for (double c = -50.0; c <= 50.0; c += 5.0) {
+                const double v = partialAt(a, hz(semis + c / 100.0));
+                sum += v * v;
+            }
+            return std::sqrt(sum);
+        };
+        for (float semis : {12.f, 7.f, -5.f, -12.f}) {
+            auto r = render(*load("effects/pitch.dsp", {{"pitch", semis}, {"mix", 1.f}}).processor, 2.0, &in);
+            CHECK(allFinite(r.audio));
+            CHECK(near(r.audio, semis) > near(r.audio, 0.0) * 10.0);
+            CHECK(rms(r.audio, 1.0, 2.0) == doctest::Approx(rms(in, 1.0, 2.0)).epsilon(0.2));
+        }
+
+        // No move: the same sound a grain later.
+        auto same = render(*load("effects/pitch.dsp", {{"pitch", 0.f}, {"mix", 1.f}}).processor, 2.0, &in);
+        CHECK(partialAt(same.audio, 440.0) == doctest::Approx(0.5).epsilon(0.01));
+
+        // Fine moves it by cents: 100 cents is the next semitone.
+        auto fine = render(*load("effects/pitch.dsp", {{"pitch", 0.f}, {"fine", 100.f}, {"mix", 1.f}}).processor, 2.0, &in);
+        CHECK(near(fine.audio, 1.0) > near(fine.audio, 0.0) * 5.0);
+
+        // Feedback sends it round again: an octave up comes back two octaves up as well.
+        auto once = render(*load("effects/pitch.dsp", {{"pitch", 12.f}, {"mix", 1.f}}).processor, 2.0, &in);
+        auto round = render(*load("effects/pitch.dsp", {{"pitch", 12.f}, {"feedback", 0.6f}, {"mix", 1.f}}).processor, 2.0, &in);
+        CHECK(allFinite(round.audio));
+        CHECK(near(round.audio, 24.0) > near(once.audio, 24.0) * 10.0);
+        CHECK(near(round.audio, 24.0) > near(round.audio, 12.0) * 0.3);
+        CHECK(peak(round.audio) < 2.0);
+
+        auto dry = render(*load("effects/pitch.dsp", {{"mix", 0.f}}).processor, 2.0, &in);
+        CHECK(partialAt(dry.audio, 440.0) == doctest::Approx(0.5).epsilon(0.005));
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/pitch.dsp").processor, 2.0, &p);
+        CHECK(allFinite(ref.audio));
+        checkReference("pitch", ref.audio);
+        checkSpeed("pitch", ref);
     }
 
     TEST_CASE("electric piano: in tune, brighter when played hard, fades while held and sways between the sides") {

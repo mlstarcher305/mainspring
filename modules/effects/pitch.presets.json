@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Fifth above", "values": { "pitch": 7, "fine": 0, "feedback": 0, "mix": 0.5 } },
+    { "name": "Octave up", "values": { "pitch": 12, "mix": 0.5 } },
+    { "name": "Octave down", "values": { "pitch": -12, "grain": 90, "mix": 0.5 } },
+    { "name": "Two octaves down", "values": { "pitch": -24, "grain": 120, "mix": 1 } },
+    { "name": "Doubler", "values": { "pitch": 0, "fine": 12, "grain": 40, "mix": 0.5 } },
+    { "name": "Climbing octaves", "values": { "pitch": 12, "grain": 100, "feedback": 0.6, "mix": 0.4 } },
+    { "name": "Sinking fifths", "values": { "pitch": -7, "grain": 120, "feedback": 0.7, "mix": 0.5 } },
+    { "name": "Chipmunk", "values": { "pitch": 9, "grain": 30, "mix": 1 } }
+  ]
+}
