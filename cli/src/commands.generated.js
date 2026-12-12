@@ -3351,8 +3351,8 @@ export const commands = [
     "namespace": "clips",
     "verb": "link",
     "method": "clips.link",
-    "summary": "Link MIDI clips so they share their notes.",
-    "description": "Linked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.",
+    "summary": "Link clips so they share their content.",
+    "description": "Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.",
     "params": [
       {
         "name": "clips",
@@ -3360,7 +3360,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "json",
-        "description": "Two or more MIDI clips. The first one's notes become everyone's."
+        "description": "Two or more MIDI clips, or two or more audio clips of one file. The first one's content becomes everyone's."
       }
     ],
     "example": {
@@ -3376,8 +3376,8 @@ export const commands = [
     "namespace": "clips",
     "verb": "unlink",
     "method": "clips.unlink",
-    "summary": "Unlink clips so each keeps its own notes.",
-    "description": "Each listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.",
+    "summary": "Unlink clips so each keeps its own content.",
+    "description": "Each listed clip leaves its link with the notes (or, for an audio clip, the gain and envelope) it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.",
     "params": [
       {
         "name": "clips",

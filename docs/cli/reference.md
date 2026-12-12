@@ -1614,13 +1614,13 @@ signalbox clips split-at '[1]' --tracks '["bells"]'
 
 ### signalbox clips link
 
-Link MIDI clips so they share their notes.
+Link clips so they share their content.
 
 ```
 signalbox clips link <clips>
 ```
 
-- `<clips>` (json): Two or more MIDI clips. The first one's notes become everyone's.
+- `<clips>` (json): Two or more MIDI clips, or two or more audio clips of one file. The first one's content becomes everyone's.
 
 Example, make the second clip a linked copy of the first:
 
@@ -1630,7 +1630,7 @@ signalbox clips link '[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2
 
 ### signalbox clips unlink
 
-Unlink clips so each keeps its own notes.
+Unlink clips so each keeps its own content.
 
 ```
 signalbox clips unlink <clips>

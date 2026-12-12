@@ -1840,17 +1840,21 @@ private:
         if (c.type == Clip::Type::Midi) {
             m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(6, "Edit notes...");
-            // Linked clips share their notes.
-            int selectedMidi = 0;
+        }
+        {
+            // Linked clips share their content: notes for MIDI clips, gain and gain envelope for audio clips of one file.
+            int selectedAlike = 0;
             for (const auto& r : owner_.selectedClipRefs())
                 for (const auto& t : owner_.state_.tracks)
                     if (t.id == r.track)
-                        for (const auto& o : t.clips) selectedMidi += o.id == r.clip && o.type == Clip::Type::Midi ? 1 : 0;
+                        for (const auto& o : t.clips)
+                            selectedAlike += o.id == r.clip && o.type == c.type && (c.type == Clip::Type::Midi || o.file == c.file) ? 1 : 0;
             m.addItem(60, "Duplicate after, linked");
-            m.addItem(61, "Link selected clips", selectedMidi >= 2);
+            m.addItem(61, "Link selected clips", selectedAlike >= 2);
             m.addItem(62, "Unlink", !c.link.empty());
             m.addItem(63, "Select every linked clip", !c.link.empty());
-        } else {
+        }
+        if (c.type != Clip::Type::Midi) {
             m.addItem(11, "Edit audio...");
             m.addItem(9, "Follow the track's tempo", true, c.stretch);
             m.addItem(10, "Source tempo...", c.stretch);

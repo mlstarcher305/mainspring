@@ -2755,6 +2755,7 @@ nlohmann::json Session::clipJson(const Clip& c) const {
         if (!c.pattern.empty()) cj["pattern"] = {{"text", c.pattern}, {"cycle", c.patternCycle}};
     } else {
         cj["type"] = "audio";
+        if (!c.link.empty()) cj["link"] = c.link;
         std::string file = c.file;
         if (!projectPath_.empty()) {
             std::error_code ec;
@@ -3202,6 +3203,7 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
                 clip.offset = c.value("contentOffset", 0.0);
                 clip.loopLength = c.value("loop", 0.0);
             }
+            clip.link = c.value("link", std::string());
             std::error_code missingEc;
             clip.missing = !fs::exists(clip.file, missingEc);
             clip.audio = loadAudio(clip.file, clip.sourceOffset + clip.sourceFrames);

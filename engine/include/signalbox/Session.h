@@ -1382,6 +1382,9 @@ private:
         double loopLength = 0.0;
         std::string pattern;
         double patternCycle = 0.0;
+        // Audio clips share their gain and gain envelope instead.
+        float gain = 1.0f;
+        std::vector<GainPoint> envelope;
         bool holds(const Clip& c) const;
         void take(const Clip& c);
         void give(Clip& c) const;
