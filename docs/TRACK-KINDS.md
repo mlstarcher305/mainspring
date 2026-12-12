@@ -189,7 +189,10 @@ A `builtin` slot named `sampler` with a `path` plays samples without any code:
 
 Parameters: root, tune (cents), attack, release, one shot, start (fraction of the file), volume (dB),
 velocity (how much velocity counts), pressure (how many dB a full press adds, 0 to 12) and timbre (how far a
-note's timbre closes its filter, 0 to 1); the last two are for one file across the keys, see [MPE.md](MPE.md). A kind can use it like any built-in slot, for example
+note's timbre closes its filter, 0 to 1); those two are for one file across the keys, see [MPE.md](MPE.md).
+Loop (0 or 1), loop start and loop end (fractions of the file) keep a held note going round between two points
+of the file, with a short fade at the seam, so a short sample can hold a long note. A one-shot and a kit play
+each file through once. A kind can use it like any built-in slot, for example
 `{"slot": 0, "kind": "builtin", "name": "sampler", "path": "kit"}` with the kit folder inside the kind.
 
 ```js

@@ -49,7 +49,9 @@ public:
     // root, tune (cents), attack (s), release (s), one shot (0/1), start
     // (fraction of the file), volume (dB), velocity (how much it counts, 0..1),
     // pressure (how many dB a full press adds), timbre (how far a note's
-    // timbre, controller 74, closes a low-pass filter below its middle, 0..1).
+    // timbre, controller 74, closes a low-pass filter below its middle, 0..1),
+    // loop (0/1: a held note goes round between loop start and loop end, both
+    // fractions of the file, with a short crossfade at the seam).
     std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;
 
@@ -111,6 +113,8 @@ private:
     float start_ = 0.0f;
     float volume_ = 1.0f;
     float velocityAmount_ = 1.0f;
+    bool loop_ = false;
+    float loopStart_ = 0.0f, loopEnd_ = 1.0f;
     float pressureDb_ = 6.0f;
     float timbreAmount_ = 1.0f;
 };

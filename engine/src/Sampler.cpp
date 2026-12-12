@@ -185,6 +185,9 @@ std::vector<ParameterInfo> Sampler::parameters() const {
         {"velocity", "Velocity", 0.0f, 1.0f, 1.0f},
         {"pressure", "Pressure (dB)", 0.0f, 12.0f, 6.0f},
         {"timbre", "Timbre", 0.0f, 1.0f, 1.0f},
+        {"loop", "Loop", 0.0f, 1.0f, 0.0f},
+        {"loopStart", "Loop start", 0.0f, 0.99f, 0.0f},
+        {"loopEnd", "Loop end", 0.01f, 1.0f, 1.0f},
     };
 }
 
@@ -208,6 +211,9 @@ void Sampler::setParameter(int index, float value) {
             for (auto& v : voices_)
                 if (v.stage != 0) express(v, false);
             break;
+        case 10: loop_ = value >= 0.5f; break;
+        case 11: loopStart_ = std::clamp(value, 0.0f, 0.99f); break;
+        case 12: loopEnd_ = std::clamp(value, 0.01f, 1.0f); break;
         default: break;
     }
 }
@@ -298,7 +304,15 @@ void Sampler::render(float* const* audio, int numChannels, int start, int end) {
         const auto frames = static_cast<double>(a.numFrames());
         const auto& left = a.channels[0];
         const auto& right = a.channels.size() > 1 ? a.channels[1] : a.channels[0];
+        // A loop: a note that is held (and its release) goes round between two points of the file. The last
+        // stretch before the end fades into what comes before the start, so the seam does not click; with
+        // nothing before the start to fade from, it is a plain jump.
+        const double loopFrom = static_cast<double>(loopStart_) * frames;
+        const double loopTo = std::min(frames, static_cast<double>(loopEnd_) * frames);
+        const bool looping = loop_ && !oneShot_ && !kit_ && loopTo - loopFrom >= 8.0;
+        const double seam = looping ? std::min({(loopTo - loopFrom) * 0.25, 0.02 * a.sampleRate, loopFrom}) : 0.0;
         for (int i = start; i < end; ++i) {
+            if (looping && v.position >= loopTo) v.position = loopFrom + std::fmod(v.position - loopTo, loopTo - loopFrom);
             if (v.position >= frames) {
                 v.stage = 0;
                 break;
@@ -322,6 +336,12 @@ void Sampler::render(float* const* audio, int numChannels, int start, int end) {
             const float g = v.env * v.gain * volume_ * v.swell;
             float l = readAt(left, v.position);
             float r = numChannels > 1 ? readAt(right, v.position) : 0.0f;
+            if (looping && seam >= 1.0 && v.position > loopTo - seam) {
+                const double before = v.position - (loopTo - loopFrom);
+                const auto mix = static_cast<float>((v.position - (loopTo - seam)) / seam);
+                l += (readAt(left, before) - l) * mix;
+                if (numChannels > 1) r += (readAt(right, before) - r) * mix;
+            }
             if (v.open < 0.999f || v.openTarget < 1.0f) {
                 v.low[0] += (l - v.low[0]) * v.open;
                 v.low[1] += (r - v.low[1]) * v.open;
