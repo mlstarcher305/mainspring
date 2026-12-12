@@ -534,6 +534,8 @@ json ApiHost::library() {
         j["problem"] = e.value("error", "");
         j["permissions"] = e.value("permissions", json::array());
         j["pendingPermissions"] = e.value("pendingPermissions", json::array());
+        j["usedPermissions"] = e.value("usedPermissions", json::array());
+        j["refusedCalls"] = e.value("refusedCalls", json::array());
         if (!j["pendingPermissions"].empty() && j["problem"].get<std::string>().empty()) {
             std::string names;
             for (const auto& p : j["pendingPermissions"]) names += (names.empty() ? "" : ", ") + p.get<std::string>();

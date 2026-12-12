@@ -32,10 +32,14 @@ json Api::call(const std::string& method, const json& paramsIn, CallContext& ctx
         throw ApiError(errc::LocalOnly, method + " is only allowed from programs on this computer");
     if (info->showLock && showLocked_ && showLocked_())
         throw ApiError(errc::ShowLocked, method + " is refused while show-safe mode is on");
-    if (ctx.permissions && !info->permission.empty() && !ctx.permissions->count(info->permission))
-        throw ApiError(errc::Forbidden,
-                       "Extension " + ctx.extension + " has no \"" + info->permission + "\" permission for " + method,
-                       json{{"permission", info->permission}});
+    if (ctx.permissions && !info->permission.empty()) {
+        const bool allowed = ctx.permissions->count(info->permission) > 0;
+        if (permissionUse_ && !ctx.extension.empty()) permissionUse_(ctx.extension, info->permission, method, allowed);
+        if (!allowed)
+            throw ApiError(errc::Forbidden,
+                           "Extension " + ctx.extension + " has no \"" + info->permission + "\" permission for " + method,
+                           json{{"permission", info->permission}});
+    }
 
     // Positional params map onto the declared order.
     json params = json::object();

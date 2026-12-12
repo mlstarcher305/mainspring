@@ -175,6 +175,22 @@ A permission the manifest stops asking for is forgotten, so asking for it again 
 extension should cope with a refusal: catch error 1009, say in its log what it could not do, and carry on
 with the rest.
 
+### What it used, and what was refused
+
+Signalbox keeps a record of what each extension does with its permissions, so a person (or an agent
+reviewing an extension) can compare what it asks for with what it needs:
+
+- `usedPermissions` in `extensions.list` and `library.list` names the permissions the extension has called
+  on at least once since it was installed. A permission that never appears there has not been needed so
+  far; Settings > Extensions marks it "not used so far". The list is kept in the extensions file, so it
+  survives restarts.
+- `refusedCalls` lists the calls that failed with 1009, as `{permission, method, calls}`, counted since the
+  extension was last allowed something or Signalbox started. Settings > Extensions shows them under "It
+  tried without permission". A refused call here usually means the manifest forgot a permission.
+
+When writing an extension, check both after a full run: drop what is never used from `permissions`, and
+add what was refused.
+
 ## Time, tracks and clips in one paragraph
 
 Signalbox has several **clocks**, each with its own tempo and meter. Every

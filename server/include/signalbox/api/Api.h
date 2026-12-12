@@ -80,6 +80,11 @@ public:
     void setValidateResults(bool on) { validateResults_ = on; }
     // Methods marked x-show-lock are refused while this returns true.
     void setShowLocked(std::function<bool()> locked) { showLocked_ = std::move(locked); }
+    // Told each time an extension calls a method that needs a permission:
+    // which one, for which method, and whether the call was let through.
+    using PermissionUse = std::function<void(const std::string& extension, const std::string& permission,
+                                             const std::string& method, bool allowed)>;
+    void setPermissionUse(PermissionUse seen) { permissionUse_ = std::move(seen); }
 
     // Handles one JSON-RPC message (a request, a notification or a batch).
     // Returns the response to send, or null when nothing should be sent.
@@ -100,6 +105,7 @@ private:
     std::map<std::string, Handler> handlers_;
     bool validateResults_ = true;
     std::function<bool()> showLocked_;
+    PermissionUse permissionUse_;
 };
 
 }  // namespace signalbox::api

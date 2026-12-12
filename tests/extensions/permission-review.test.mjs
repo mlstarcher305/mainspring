@@ -107,3 +107,36 @@ test('the yes is remembered in the extensions file', async () => {
     assert.deepEqual(saved.extensions[0].granted, ['clocks']);
   });
 });
+
+test('the list says which permissions were used and which calls were refused', async () => {
+  const { folder, id } = asker(['clocks', 'mixer']);
+  await withExtension(folder, {}, async ({ ms, logs, dir, tmp }) => {
+    await waitFor(() => count(logs, 'grant refused 1009') === 1, 5000, 'the first run');
+    const ext = await find(ms, id);
+    // It asked for the mixer and never touched it.
+    assert.deepEqual(ext.usedPermissions, ['clocks']);
+    assert.deepEqual(ext.refusedCalls, [{ permission: 'extensions', method: 'extensions.grant', calls: 1 }]);
+
+    const item = (await ms.library.list()).items.find((x) => x.type === 'extension' && x.name === 'Asker');
+    assert.ok(item, 'the library lists it');
+    assert.deepEqual(item.usedPermissions, ['clocks']);
+    assert.equal(item.refusedCalls[0].method, 'extensions.grant');
+
+    // Used permissions are written down, so they are known after a restart of the app.
+    const saved = JSON.parse(readFileSync(join(tmp, 'extensions.json'), 'utf8'));
+    assert.deepEqual(saved.extensions[0].used, ['clocks']);
+
+    // The same refused call again is counted, not listed twice.
+    await ms.extensions.restart({ extension: id });
+    await waitFor(() => count(logs, 'grant refused 1009') === 2, 8000, 'the second run');
+    assert.deepEqual((await find(ms, id)).refusedCalls, [{ permission: 'extensions', method: 'extensions.grant', calls: 2 }]);
+
+    // A permission the manifest stops asking for is forgotten.
+    setPermissions(dir, ['mixer']);
+    await waitFor(async () => (await find(ms, id)).permissions.length === 1, 8000, 'the new manifest');
+    await waitFor(() => count(logs, 'refused 1009') >= 1, 8000, 'the refused tempo change');
+    const after = await find(ms, id);
+    assert.deepEqual(after.usedPermissions, []);
+    assert.ok(after.refusedCalls.some((r) => r.permission === 'clocks'));
+  });
+});

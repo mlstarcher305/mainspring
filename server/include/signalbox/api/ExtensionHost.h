@@ -115,6 +115,7 @@ private:
     json lastLine(const Ext& e) const;
     void spawn(Ext& e);
     void reloadManifest(Ext& e);
+    void permissionUse(const std::string& id, const std::string& permission, const std::string& method, bool allowed);
     void requestStop(Ext& e, bool restartAfter);
     void reaped(Ext& e, int status);
     void readOutput(Ext& e, bool drain);

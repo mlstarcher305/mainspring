@@ -16574,6 +16574,10 @@ type Extension = {
   permissions: Permission[];
   /** Asked for by the manifest since the install and not allowed yet (see extensions.grant). The extension runs without them. */
   pendingPermissions?: Permission[];
+  /** What it has done with its permissions: the permissions it has called on at least once since it was installed. One that never shows up here is one it asks for and has not needed so far. Kept across restarts; a permission the manifest stops asking for is dropped. */
+  usedPermissions?: Permission[];
+  /** What it has done with its permissions: calls refused with 1009 because the permission was not allowed, counted by permission and method since the extension was last allowed something or the app started. At most 24 different ones are kept. */
+  refusedCalls?: RefusedCall[];
   /** URL path of its panel page, or empty if it has none. */
   panel: string;
   /** Pages of its panel that the app shows as views in its side rails, bottom dock or a floating panel (manifest "views"). */
@@ -17428,6 +17432,10 @@ type LibraryItem = {
   permissions: Permission[];
   /** Extensions: permissions asked for since the install and not allowed yet (see extensions.grant). */
   pendingPermissions?: Permission[];
+  /** Extensions: the permissions it has called on at least once since it was installed. One that never shows up here is one it asks for and has not needed so far. Kept across restarts; a permission the manifest stops asking for is dropped. */
+  usedPermissions?: Permission[];
+  /** Extensions: calls refused with 1009 because the permission was not allowed, counted by permission and method since the extension was last allowed something or the app started. At most 24 different ones are kept. */
+  refusedCalls?: RefusedCall[];
   /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
   hardware: string[];
   /** Extensions: how to use it, from its manifest. */
@@ -18280,6 +18288,20 @@ type Readout = {
   unit?: string;
   /** For a readout that says one of a list of things (the Tuner's note): the text for the value now, such as "A4", or "-" for none. Left out for plain numbers. */
   text?: string;
+};
+```
+
+### RefusedCall
+
+A method an extension called without the permission it needs.
+
+```ts
+type RefusedCall = {
+  permission: Permission;
+  /** The API method it called. */
+  method: string;
+  /** How many times. */
+  calls: number;
 };
 ```
 
