@@ -1455,6 +1455,18 @@ std::vector<ParameterValueInfo> Session::parameters(const std::string& strip, in
     return out;
 }
 
+std::vector<ReadoutValueInfo> Session::readouts(const std::string& strip, int slot) const {
+    std::vector<ReadoutValueInfo> out;
+    const Processor* p = stripSlotProcessor(strip, slot);
+    if (!p) return out;
+    const auto infos = p->readouts();
+    for (size_t i = 0; i < infos.size(); ++i) {
+        const float v = p->readout(static_cast<int>(i));
+        out.push_back({slot, infos[i], std::isfinite(v) ? v : infos[i].min});
+    }
+    return out;
+}
+
 bool Session::setParameter(const std::string& strip, int slot, const std::string& paramId, float value,
                            std::string& error) {
     EditScope editScope(*this, "Parameter");

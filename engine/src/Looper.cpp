@@ -64,6 +64,17 @@ std::vector<ParameterInfo> Looper::parameters() const {
     return ps;
 }
 
+std::vector<ReadoutInfo> Looper::readouts() const {
+    return {{"position", "Position", 0.0f, 1.0f, ""}, {"length", "Length", 0.0f, static_cast<float>(kMaxSeconds), "s"}};
+}
+
+float Looper::readout(int index) const {
+    const int64_t length = length_, position = position_;
+    if (index == 0) return length > 0 ? std::clamp(static_cast<float>(position) / static_cast<float>(length), 0.0f, 1.0f) : 0.0f;
+    if (index == 1) return static_cast<float>(static_cast<double>(length) / sampleRate_);
+    return 0.0f;
+}
+
 void Looper::setParameter(int index, float value) {
     switch (index) {
         case kMode: wanted_ = static_cast<Mode>(choice(value, 4)); break;

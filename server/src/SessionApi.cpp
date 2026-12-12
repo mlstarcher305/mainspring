@@ -1039,6 +1039,22 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         for (const auto& v : session_.parameters(strip, p["slot"].get<int>())) list.push_back(parameterJson(v));
         return json{{"parameters", list}};
     });
+    api_.on("mixer.readouts", [this](const json& p, CallContext&) {
+        const std::string strip = p["strip"].get<std::string>();
+        stripJson(strip);
+        json list = json::array();
+        for (const auto& v : session_.readouts(strip, p["slot"].get<int>())) {
+            json j{{"slot", v.slot},
+                   {"id", v.info.id},
+                   {"name", v.info.name},
+                   {"min", static_cast<double>(v.info.min)},
+                   {"max", static_cast<double>(v.info.max)},
+                   {"value", std::round(static_cast<double>(v.value) * 1e4) / 1e4}};
+            if (!v.info.unit.empty()) j["unit"] = v.info.unit;
+            list.push_back(std::move(j));
+        }
+        return json{{"readouts", list}};
+    });
     api_.on("mixer.setParameter", [this](const json& p, CallContext&) {
         const std::string strip = p["strip"].get<std::string>();
         stripJson(strip);

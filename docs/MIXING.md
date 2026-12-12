@@ -46,6 +46,10 @@ strip's chain: a card per slot, in the order the audio flows (a track's instrume
 - A knob for every parameter the module offers, so a Faust module gets a panel from its sliders with no UI
   code. Right-click a knob to put it on the mix strip or to MIDI-learn it.
 
+- **Readouts**: what the device shows but nobody sets, drawn as a small bar in a knob's place after the
+  knobs: the Compressor's gain reduction in dB, the Looper's place in its loop and the loop's length. See
+  [Readouts](#readouts).
+
 - **Sidechain** (the arrow-into-a-box button, on devices that take one): the track this device listens
   to. See [Sidechain](#sidechain).
 
@@ -235,6 +239,24 @@ automated controls in green and moves them as it plays.
 every `hslider`, `vslider`, `nentry`, `button` and `checkbox`, by its label (except clock-fed controls tagged
 `[signalbox:...]` and an instrument's `freq`/`gain`/`gate`). Plugins: all of their parameters, normalised
 0 to 1, by the plugin's own parameter id. `mixer.setParameter` sets one and the project keeps the value.
+
+## Readouts
+
+Some devices have values to look at as well as values to set. `mixer.readouts { strip, slot }` lists them
+with what each reads now: `id`, `name`, `min`, `max`, `value` and a `unit` when there is one ("dB", "s").
+The device card draws each as a bar and re-reads it about 15 times a second; a readout whose range ends at
+zero (gain reduction, -40 to 0 dB) grows from the right, as a gain reduction meter does.
+
+| Device | Readouts |
+| --- | --- |
+| Compressor | `gain reduction`, -40 to 0 dB |
+| Looper | `position` (0 to 1 through the loop), `length` (seconds; 0 with no loop) |
+| Any Faust module | one for each `hbargraph` or `vbargraph`, by its label, with the unit from `[unit:...]` |
+
+Readouts are not parameters: they cannot be set, automated, pinned or saved, and reading them is not
+an edit. A device with none gives an empty list, and so do plugins (AU, VST3 and CLAP) and racks for now.
+For device authors: a processor returns its list from `Processor::readouts()` and each value from
+`readout(index)`, which may be called on any thread while audio runs.
 
 ## Delay compensation
 

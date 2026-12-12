@@ -91,7 +91,7 @@ At its starting values the EQ leaves levels unchanged at every frequency.
 | attack / release | 0.1 to 200 ms / 5 to 2000 ms | 10 / 120 | How fast it clamps down and lets go |
 | makeup | 0 to 24 dB | 0 | Turns the result back up |
 | mix | 0 to 1 | 1 | Below 1 blends in the uncompressed sound (parallel compression) |
-| gain reduction | meter | | How much it is turning down right now (shown once there is a panel) |
+| gain reduction | meter | | How much it is turning down right now, on the device card and from `mixer.readouts` |
 
 The compressor takes a **sidechain**: pick another track on its card and it turns this track down whenever
 that one plays ([Mixing: Sidechain](MIXING.md#sidechain)).
@@ -137,6 +137,11 @@ or a clock-aware effect:
 - **Latency.** A module that delays its output on purpose (a look-ahead limiter) says by how much with
   `declare latency_sec "0.005";` or `declare latency_frames "240";`. Signalbox then lines the other tracks
   up with it, as it does for plugins. See `limiter.dsp`.
+- **Meters.** A `hbargraph` or `vbargraph` becomes a readout on the device card: a small bar with the value
+  above it, read through `mixer.readouts`. Give it a range and, if it has one, a unit:
+  `hbargraph("gain reduction [unit:dB]", -40, 0)`. A range that ends at zero is drawn from the right, the way
+  a gain reduction meter moves. Bargraphs inside an instrument's voices are left out (there would be one per
+  voice); put a meter in `effect = ...;` instead. See `compressor.dsp`.
 - **Samples.** `soundfile("name [url:{'file.wav'}]", 2)` loads WAV files from the `.dsp` file's folder, then
   from `modules/samples`. A file that cannot be found plays silence; the build will report it once the app
   shows module warnings.

@@ -5930,6 +5930,81 @@
       "x-permission": "mixer"
     },
     {
+      "name": "mixer.readouts",
+      "summary": "Read what the instrument or effect in a slot shows: its meters and positions, now.",
+      "description": "Some devices show values that nobody sets: the Compressor's gain reduction, the Looper's place in its loop and the loop's length. A Faust module gets one for every `hbargraph` or `vbargraph` it declares (a `[unit:dB]` in the label becomes the unit). Read it a few times a second to draw a meter. A device with nothing to show, and an empty slot, give an empty list. Plugins (AU, VST3, CLAP) have none.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "readouts"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "readouts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Readout"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "The bells' synth shows nothing",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "readouts": []
+            }
+          },
+          "x-check": [
+            "/readouts"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
       "name": "mixer.setParameter",
       "summary": "Set a parameter of the instrument or effect in a slot.",
       "description": "The value is kept with the project and set again when the slot reloads. An automation lane for the same parameter overrides it while automation is on.",
@@ -29965,6 +30040,45 @@
             "type": "number",
             "exclusiveMinimum": 0,
             "description": "Quarters one cycle of the pattern lasts."
+          }
+        }
+      },
+      "Readout": {
+        "type": "object",
+        "description": "A value a device shows: a meter or a position.",
+        "required": [
+          "slot",
+          "id",
+          "name",
+          "min",
+          "max",
+          "value"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "slot": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable between loads of the same device, for example \"gain reduction\"."
+          },
+          "name": {
+            "type": "string"
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number",
+            "description": "What it reads now."
+          },
+          "unit": {
+            "type": "string",
+            "description": "\"dB\", \"s\" and so on; left out when the value has no unit."
           }
         }
       }

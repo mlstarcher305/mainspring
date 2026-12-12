@@ -925,6 +925,23 @@ Example, the bells' synth parameters:
 signalbox mixer parameters bells 0
 ```
 
+### signalbox mixer readouts
+
+Read what the instrument or effect in a slot shows: its meters and positions, now.
+
+```
+signalbox mixer readouts <strip> <slot>
+```
+
+- `<strip>` (string): A track id, a bus id or "master".
+- `<slot>` (integer): The slot: 0 (instrument) and up on tracks, 0 and up on buses.
+
+Example, the bells' synth shows nothing:
+
+```sh
+signalbox mixer readouts bells 0
+```
+
 ### signalbox mixer set-parameter
 
 Set a parameter of the instrument or effect in a slot.

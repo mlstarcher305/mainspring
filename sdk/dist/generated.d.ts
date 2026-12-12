@@ -1442,6 +1442,19 @@ export interface ClipPattern {
     /** Quarters one cycle of the pattern lasts. */
     cycle: number;
 }
+/** A value a device shows: a meter or a position. */
+export interface Readout {
+    slot: number;
+    /** Stable between loads of the same device, for example "gain reduction". */
+    id: string;
+    name: string;
+    min: number;
+    max: number;
+    /** What it reads now. */
+    value: number;
+    /** "dB", "s" and so on; left out when the value has no unit. */
+    unit?: string;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -1989,6 +2002,17 @@ export interface MixerParametersParams {
 /** Result of mixer.parameters. */
 export type MixerParametersResult = {
     parameters: Parameter[];
+};
+/** Parameters of mixer.readouts. */
+export interface MixerReadoutsParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** The slot: 0 (instrument) and up on tracks, 0 and up on buses. */
+    slot: number;
+}
+/** Result of mixer.readouts. */
+export type MixerReadoutsResult = {
+    readouts: Readout[];
 };
 /** Parameters of mixer.setParameter. */
 export interface MixerSetParameterParams {
@@ -3977,6 +4001,10 @@ export interface Methods {
         params: MixerParametersParams;
         result: MixerParametersResult;
     };
+    "mixer.readouts": {
+        params: MixerReadoutsParams;
+        result: MixerReadoutsResult;
+    };
     "mixer.setParameter": {
         params: MixerSetParameterParams;
         result: MixerSetParameterResult;
@@ -5239,6 +5267,12 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         parameters: (params: MixerParametersParams) => Promise<MixerParametersResult>;
+        /**
+         * Read what the instrument or effect in a slot shows: its meters and positions, now.
+         * Some devices show values that nobody sets: the Compressor's gain reduction, the Looper's place in its loop and the loop's length. A Faust module gets one for every `hbargraph` or `vbargraph` it declares (a `[unit:dB]` in the label becomes the unit). Read it a few times a second to draw a meter. A device with nothing to show, and an empty slot, give an empty list. Plugins (AU, VST3, CLAP) have none.
+         * Errors: NotFound.
+         */
+        readouts: (params: MixerReadoutsParams) => Promise<MixerReadoutsResult>;
         /**
          * Set a parameter of the instrument or effect in a slot.
          * The value is kept with the project and set again when the slot reloads. An automation lane for the same parameter overrides it while automation is on.

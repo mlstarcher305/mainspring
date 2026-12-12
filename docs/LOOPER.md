@@ -29,6 +29,9 @@ controller with MIDI learn (right-click the control). A foot switch on Mode is t
 | Input | `input` | 0 Off, 1 On | Whether the live signal passes through. Turn it off when the looper sits on a send. |
 | Clear | `clear` | 0 Keep, 1 Clear | Going to Clear throws the loop away. Set it back to Keep before clearing again. |
 
+The card also shows two readouts: **Position**, a bar that runs through the loop as it plays, and
+**Length**, the loop's length in seconds.
+
 A typical pass with Sync on and the transport playing: choose Rec during the bar before you start, play
 for some bars, choose Dub or Play during your last bar. The loop closes on the bar line.
 
@@ -54,4 +57,5 @@ while the first pass is still being recorded.
 Set parameters with the same calls as any device parameter (`mixer.setParameter`, see the API
 reference). The parameter says what was asked for; with Sync on, the change takes effect at the next
 bar line. `clips.fromLooper { track, slot, toTrack?, start? }` keeps the loop as an audio clip and
-returns the clip, whose length tells you how long the loop is.
+returns the clip, whose length tells you how long the loop is. `mixer.readouts { strip, slot }` gives
+`position` (0 to 1 through the loop) and `length` (seconds, 0 while there is no loop) without making a clip.

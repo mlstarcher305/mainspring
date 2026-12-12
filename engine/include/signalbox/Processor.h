@@ -113,6 +113,16 @@ struct ParameterInfo {
     std::vector<std::string> choices;
 };
 
+// Something a processor shows but nobody sets: a compressor's gain reduction,
+// a looper's place in its loop. Front ends draw these as small meters.
+struct ReadoutInfo {
+    std::string id;    // stable between loads, e.g. "gain reduction"
+    std::string name;  // shown to people
+    float min = 0.0f;
+    float max = 1.0f;
+    std::string unit;  // "dB", "s", or empty
+};
+
 // The audio another strip offers as a sidechain key: a track's signal after
 // its effects and before its fader (so a muted or silent-in-the-mix track can
 // still key something). Filled by the owner; valid while the owner lives.
@@ -177,6 +187,15 @@ public:
     virtual void setParameter(int index, float value) {
         (void)index;
         (void)value;
+    }
+    // Readouts: values to look at (see ReadoutInfo). readouts() is called on
+    // the message thread before the processor goes live; readout() on any
+    // thread while audio runs, so it must only read a number the audio thread
+    // keeps up to date.
+    virtual std::vector<ReadoutInfo> readouts() const { return {}; }
+    virtual float readout(int index) const {
+        (void)index;
+        return 0.0f;
     }
     // Sidechain: an effect that listens to a second signal (the "key"), such
     // as a compressor that ducks a bass whenever the kick plays, returns true

@@ -68,6 +68,16 @@ TEST_SUITE("looper") {
         rig.run(1, 0.0f);
         CHECK(rig.looper.mode() == Looper::Play);
         CHECK(rig.looper.loopLength() == 50 * kBlock);
+        // What it shows: the loop's length in seconds and the place in it.
+        const auto shown = rig.looper.readouts();
+        REQUIRE(shown.size() == 2);
+        CHECK(shown[0].id == "position");
+        CHECK(shown[1].id == "length");
+        CHECK(shown[1].unit == "s");
+        CHECK(rig.looper.readout(1) == doctest::Approx(0.5f));
+        rig.run(24, 0.0f);  // 25 blocks into a 50 block loop
+        CHECK(rig.looper.readout(0) == doctest::Approx(0.5f));
+        rig.run(26, 0.0f);  // round to where it was
         rig.out.clear();
         rig.run(120, 0.0f);  // more than two rounds, with silence coming in
         // The middle of the loop plays at full level; the ends fade for a few milliseconds.

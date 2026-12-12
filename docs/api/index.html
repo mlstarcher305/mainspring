@@ -129,6 +129,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.setAutomation">mixer.setAutomation</a>
 <a href="#mixer.setAutomationEnabled">mixer.setAutomationEnabled</a>
 <a href="#mixer.parameters">mixer.parameters</a>
+<a href="#mixer.readouts">mixer.readouts</a>
 <a href="#mixer.setParameter">mixer.setParameter</a>
 <a href="#mixer.controls">mixer.controls</a>
 <a href="#mixer.setControl">mixer.setControl</a>
@@ -436,6 +437,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-ChordChange">ChordChange</a>
 <a href="#type-NoteExpressionPoint">NoteExpressionPoint</a>
 <a href="#type-ClipPattern">ClipPattern</a>
+<a href="#type-Readout">Readout</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -4970,6 +4972,30 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/parameters &quot;bells&quot; 0</pre>
+</section>
+<section class="m" id="mixer.readouts"><h3>mixer.readouts</h3><p class="sum">Read what the instrument or effect in a slot shows: its meters and positions, now.</p>
+<p class="desc">Some devices show values that nobody sets: the Compressor's gain reduction, the Looper's place in its loop and the loop's length. A Faust module gets one for every `hbargraph` or `vbargraph` it declares (a `[unit:dB]` in the label becomes the unit). Read it a few times a second to draw a meter. A device with nothing to show, and an empty slot, give an empty list. Plugins (AU, VST3, CLAP) have none.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 (instrument) and up on tracks, 0 and up on buses. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+</table>
+<div>Result: <code>{ readouts: Readout[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The bells' synth shows nothing</div>
+<pre>await ms.mixer.readouts({ strip: &quot;bells&quot;, slot: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.readouts&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;readouts&quot;: []
+}</pre></div></div>
 </section>
 <section class="m" id="mixer.setParameter"><h3>mixer.setParameter</h3><p class="sum">Set a parameter of the instrument or effect in a slot.</p>
 <p class="desc">The value is kept with the project and set again when the slot reloads. An automation lane for the same parameter overrides it while automation is on.</p>
@@ -13284,6 +13310,19 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   text: string;
   /** Quarters one cycle of the pattern lasts. */
   cycle: number;
+};</pre></section>
+<section class="m" id="type-Readout"><h3>Readout</h3><p class="desc">A value a device shows: a meter or a position.</p>
+<pre>type Readout = {
+  slot: number;
+  /** Stable between loads of the same device, for example &quot;gain reduction&quot;. */
+  id: string;
+  name: string;
+  min: number;
+  max: number;
+  /** What it reads now. */
+  value: number;
+  /** &quot;dB&quot;, &quot;s&quot; and so on; left out when the value has no unit. */
+  unit?: string;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

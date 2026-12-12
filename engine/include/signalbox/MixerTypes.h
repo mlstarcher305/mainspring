@@ -59,6 +59,13 @@ struct ParameterValueInfo {
     float value = 0.0f;
 };
 
+// A readout of the device in a slot and what it reads now.
+struct ReadoutValueInfo {
+    int slot = 0;
+    ReadoutInfo info;
+    float value = 0.0f;
+};
+
 // Routing and automation of a track or a group.
 struct StripInfo {
     std::string id;

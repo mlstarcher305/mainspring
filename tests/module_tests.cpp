@@ -456,6 +456,16 @@ TEST_SUITE("modules") {
         INFO("loud sine came out at " << outPeakDb << " dBFS peak");
         CHECK(std::abs(outPeakDb - (-20.0 + 18.0 / 4.0)) < 0.25);
 
+        // Its gain reduction meter is a readout: 18 dB over at 4:1 is 13.5 dB down.
+        const auto shown = m.processor->readouts();
+        REQUIRE(shown.size() == 1);
+        CHECK(shown[0].id == "gain reduction");
+        CHECK(shown[0].unit == "dB");
+        CHECK(shown[0].min == -40.0f);
+        CHECK(shown[0].max == 0.0f);
+        CHECK(m.processor->readout(0) == doctest::Approx(-13.5f).epsilon(0.03));
+        CHECK(m.processor->readout(7) == 0.0f);
+
         auto m2 = load("effects/compressor.dsp", {{"knee", 0.f}, {"threshold", -20.f}, {"ratio", 4.f}});
         const auto quiet = sine(1000.0, 1.0, std::pow(10.0, -30.0 / 20));
         auto q = render(*m2.processor, 1.0, &quiet);

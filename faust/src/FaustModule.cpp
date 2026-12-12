@@ -171,6 +171,12 @@ struct ModuleParam {
     std::vector<FAUSTFLOAT*> zones;
 };
 
+// A bargraph of a compiled module: a value the module writes for people to see.
+struct ModuleReadout {
+    ReadoutInfo info;
+    FAUSTFLOAT* zone;
+};
+
 // Collects a module's sliders, number entries and buttons as parameters.
 // Controls fed from the clock ([signalbox:...]) and, in an instrument's
 // voices, freq/gain/gate (driven by notes) are left out.
@@ -178,10 +184,19 @@ class ParamUI final : public SoundUIInterface {
 public:
     ParamUI(std::vector<ModuleParam>& params) : params_(params) {}
     bool voice = false;
+    // Where bargraphs go (hbargraph / vbargraph). Left null for an
+    // instrument's voices: a meter per voice says nothing useful.
+    std::vector<ModuleReadout>* readouts = nullptr;
 
     void declare(FAUSTFLOAT* zone, const char* key, const char* value) override {
-        (void)value;
+        if (zone && key && std::string(key) == "unit") units_[zone] = value ? value : "";
         if (zone && isClockKey(key)) skip_.push_back(zone);
+    }
+    void addHorizontalBargraph(const char* label, FAUSTFLOAT* zone, FAUSTFLOAT min, FAUSTFLOAT max) override {
+        addReadout(label, zone, min, max);
+    }
+    void addVerticalBargraph(const char* label, FAUSTFLOAT* zone, FAUSTFLOAT min, FAUSTFLOAT max) override {
+        addReadout(label, zone, min, max);
     }
     void addButton(const char* label, FAUSTFLOAT* zone) override { add(label, zone, 0, 0, 1); }
     void addCheckButton(const char* label, FAUSTFLOAT* zone) override { add(label, zone, 0, 0, 1); }
@@ -199,6 +214,14 @@ public:
     }
 
 private:
+    void addReadout(const char* labelIn, FAUSTFLOAT* zone, float min, float max) {
+        const std::string label = labelIn ? labelIn : "";
+        if (!readouts || !zone || label.empty()) return;
+        for (const auto& r : *readouts)
+            if (r.info.id == label) return;
+        const auto unit = units_.find(zone);
+        readouts->push_back({{label, label, min, max, unit != units_.end() ? unit->second : std::string()}, zone});
+    }
     void add(const char* labelIn, FAUSTFLOAT* zone, float init, float min, float max) {
         if (std::find(skip_.begin(), skip_.end(), zone) != skip_.end()) return;
         const std::string label = labelIn ? labelIn : "";
@@ -213,6 +236,7 @@ private:
     }
     std::vector<ModuleParam>& params_;
     std::vector<FAUSTFLOAT*> skip_;
+    std::map<FAUSTFLOAT*, std::string> units_;
 };
 
 // Owns everything one compiled module needs and runs it on the audio thread.
@@ -248,6 +272,7 @@ public:
 
     std::vector<TimeBinding> bindings;
     std::vector<ModuleParam> params;
+    std::vector<ModuleReadout> meters;
     std::vector<std::unique_ptr<Soundfile>> sounds;
     std::map<std::string, Soundfile*> loadedSounds;
 
@@ -329,6 +354,15 @@ public:
         std::vector<ParameterInfo> out;
         for (const auto& p : params) out.push_back(p.info);
         return out;
+    }
+    std::vector<ReadoutInfo> readouts() const override {
+        std::vector<ReadoutInfo> out;
+        for (const auto& m : meters) out.push_back(m.info);
+        return out;
+    }
+    float readout(int index) const override {
+        if (index < 0 || index >= static_cast<int>(meters.size())) return 0.0f;
+        return static_cast<float>(*meters[static_cast<size_t>(index)].zone);
     }
     void setParameter(int index, float value) override {
         if (index < 0 || index >= static_cast<int>(params.size())) return;
@@ -498,6 +532,7 @@ FaustCompileResult compileFaust(const std::string& code, const std::string& name
     ParamUI paramUI(module->params);
     module->forEachControlOwner(effect, [&](::dsp* d) {
         paramUI.voice = poly != nullptr && d != effect;
+        paramUI.readouts = paramUI.voice ? nullptr : &module->meters;
         d->buildUserInterface(&paramUI);
     });
     // init() resets every parameter to its default, so it runs before

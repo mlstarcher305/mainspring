@@ -32,6 +32,9 @@ public:
     const char* name() const override { return "Looper"; }
     std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;
+    // "position" (0..1 through the loop) and "length" (seconds).
+    std::vector<ReadoutInfo> readouts() const override;
+    float readout(int index) const override;
 
     // What it is doing now, the loop's length and the place in it, in samples.
     // (The mode can trail the parameter while a change waits for a bar line.)

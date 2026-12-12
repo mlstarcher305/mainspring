@@ -28,6 +28,14 @@ test('clips.fromLooper turns what was looped into a clip on a new audio track', 
       await sleep(100);
       await ms.tracks.playNote({ track, note: 60, velocity: 0 });
 
+      // What the looper shows: its place in the loop and the loop's length.
+      const { readouts } = await ms.mixer.readouts({ strip: track, slot: 1 });
+      assert.deepEqual(readouts.map((r) => r.id), ['position', 'length']);
+      assert.equal(readouts[1].unit, 's');
+      assert.ok(readouts[1].value > 0.4 && readouts[1].value < 1, `about 0.6 s, got ${readouts[1].value}`);
+      assert.ok(readouts[0].value >= 0 && readouts[0].value <= 1);
+      assert.deepEqual((await ms.mixer.readouts({ strip: track, slot: 0 })).readouts, []);
+
       const before = (await ms.tracks.list()).tracks.length;
       const made = await ms.clips.fromLooper({ track, slot: 1, start: 4 });
       assert.notEqual(made.track, track);
