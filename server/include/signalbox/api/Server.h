@@ -71,6 +71,9 @@ public:
     // Owner thread: called from pump() when a connection has closed.
     void setOnClosed(std::function<void(uint64_t)> f) { onClosed_ = std::move(f); }
     bool hasSubscribers(const std::string& event) const;
+    // Any thread: sends one OSC message with a float to every controller that has sent a fader or button of
+    // its own (an address outside /signalbox/) since the server started. Returns how many it went to.
+    int sendOscToControllers(const std::string& address, float value);
 
     int httpPort() const { return boundHttpPort_; }
     int oscPort() const { return boundOscPort_; }
@@ -143,6 +146,11 @@ private:
     std::set<uint64_t> toClose_;
     std::map<std::string, std::shared_ptr<const TokenScope>> scopedTokens_;
     std::vector<std::pair<std::string, std::string>> extraMounts_;
+    struct OscController {
+        std::string peer;
+        std::vector<uint8_t> addr;  // the sockaddr it sent from
+    };
+    std::vector<OscController> oscControllers_;  // the latest 8
 
     // Owner thread only.
     std::map<uint64_t, std::set<std::string>> subscriptions_;

@@ -331,7 +331,10 @@ void SessionApi::bindControls() {
     api_.on("mixer.oscControl", [this](const json& p, CallContext&) {
         const std::string address = p["address"].get<std::string>();
         const bool learning = !session_.learning().first.empty();
-        const bool took = session_.handleOscControl(address, p.value("value", 1.0f));
+        const float value = p.value("value", 1.0f);
+        const bool took = session_.handleOscControl(address, value);
+        // The controller already shows this value: only a different outcome is sent back.
+        if (took && !learning) oscSent_[address] = std::clamp(value, 0.0f, 1.0f);
         return json{{"address", address}, {"learned", learning && took}, {"moved", !learning && took}};
     });
     api_.on("mixer.unlearn", [this](const json& p, CallContext&) {

@@ -47,3 +47,58 @@ test('the API\'s own OSC addresses are never learned', () =>
     await sendOsc(s, '/signalbox/transport/stop', []);
     assert.equal((await gain(s)).learned ?? '', '');
   }));
+
+// Reads the float of an OSC message with one float argument.
+function oscFloat(buf) {
+  const end = (b, from) => {
+    let i = from;
+    while (buf[i] !== 0) i++;
+    return { text: buf.toString('latin1', from, i), next: (i + 4) & ~3 };
+  };
+  const address = end(buf, 0);
+  const tags = end(buf, address.next);
+  return { address: address.text, tags: tags.text, value: buf.readFloatBE(tags.next) };
+}
+
+test('a learned control tells the controller when something else moves it', () =>
+  withServer([], async (s) => {
+    const sock = createSocket('udp4');
+    await new Promise((r) => sock.bind(0, '127.0.0.1', r));
+    const got = [];
+    sock.on('message', (m) => got.push(oscFloat(m)));
+    const send = async (address, args) => {
+      await new Promise((r) => sock.send(oscMessage(address, args), s.ports.oscPort, '127.0.0.1', r));
+      await new Promise((r) => setTimeout(r, 250));
+    };
+    try {
+      assert.equal((await s.rpc('mixer.learn', { strip: 'bells', control: 'gain' })).error, undefined);
+      await send('/1/fader1', [0.5]);
+      // Learning does not move the control, so the controller is told where it really stands.
+      assert.equal(got.length, 1);
+      assert.equal(got[0].address, '/1/fader1');
+      assert.equal(got[0].tags, ',f');
+      const start = got[0].value;
+      assert.ok(start > 0 && start < 1);
+
+      // Its own moves are not echoed.
+      got.length = 0;
+      await send('/1/fader1', [1.0]);
+      assert.equal(got.length, 0);
+
+      // A move from elsewhere is.
+      const g = await gain(s);
+      assert.equal((await s.rpc('mixer.setControl', { strip: 'bells', control: 'gain', value: g.min })).error, undefined);
+      await new Promise((r) => setTimeout(r, 250));
+      assert.equal(got.length, 1);
+      assert.equal(got[0].address, '/1/fader1');
+      assert.ok(Math.abs(got[0].value) < 1e-6, `expected 0, got ${got[0].value}`);
+
+      // Undo takes the control back to where it started (a controller's own moves are not undo steps),
+      // and the controller hears that too.
+      await s.rpc('project.undo', {});
+      await new Promise((r) => setTimeout(r, 250));
+      assert.ok(Math.abs(got.at(-1).value - start) < 1e-4, `expected ${start}, got ${got.at(-1).value}`);
+    } finally {
+      sock.close();
+    }
+  }));

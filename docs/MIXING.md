@@ -150,6 +150,12 @@ from 0.5. The menu then shows `osc /1/fader1` as what the control follows. An ad
 is ignored. Programs that are not sending real OSC can pass the same thing with
 `mixer.oscControl {address, value}`, which answers whether the address was just learned or moved a control.
 
+A learned address also hears back. When something else moves the control (the mouse, automation, undo,
+another controller), Signalbox sends the same address with the control's place from 0 to 1 to every
+controller that has sent it a fader or button, at the address and port the controller sent from, so a
+touch-screen fader or a motor fader stays where the control really is. A controller's own moves are not
+echoed back to it. Right after learning, the controller is told where the control stands.
+
 ## Groups
 
 A group has one of two modes, and can link what is inside it:
@@ -331,4 +337,4 @@ for `mixer.*` and `export` for `export.*` (exports also need to run on the same 
 
 ## Not yet
 
-Per-bus delay compensation display in the arrange view, and sending a learned control's value back to the OSC controller.
+Per-bus delay compensation display in the arrange view, a separate reply port for OSC controllers that listen on another port than they send from, and sending values back to MIDI controllers.

@@ -1106,6 +1106,9 @@ public:
     void learnControl(const std::string& strip, const std::string& control);
     bool unlearnControl(const std::string& strip, const std::string& control);
     std::pair<std::string, std::string> learning() const { return learning_; }
+    // Where every control that follows an OSC address stands now, as the 0..1 that address would send to put
+    // it there (for sending the value back to the controller).
+    std::vector<std::pair<std::string, float>> oscControlPositions() const;
     // A MIDI control change from any input (channel 1..16, value 0..127).
     // Returns true when it moved a control or was learned.
     bool handleMidiControl(int channel, int cc, int value);

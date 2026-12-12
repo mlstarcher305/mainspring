@@ -580,6 +580,25 @@ void Server::handleWsFrames(Connection& c) {
     }
 }
 
+int Server::sendOscToControllers(const std::string& address, float value) {
+    if (oscFd_ < 0) return 0;
+    OscMessage m;
+    m.address = address;
+    m.args.emplace_back(value);
+    const std::string packet = encodeOscMessage(m);
+    std::vector<OscController> to;
+    {
+        std::lock_guard lock(mutex_);
+        to = oscControllers_;
+    }
+    int sent = 0;
+    for (const auto& c : to)
+        if (::sendto(oscFd_, packet.data(), packet.size(), 0, reinterpret_cast<const sockaddr*>(c.addr.data()),
+                     static_cast<socklen_t>(c.addr.size())) == static_cast<ssize_t>(packet.size()))
+            ++sent;
+    return sent;
+}
+
 void Server::readOsc() {
     uint8_t buf[65536];
     for (;;) {
@@ -629,6 +648,14 @@ void Server::readOsc() {
                     continue;
                 }
                 params = {{"address", m.address}, {"value", value}};
+                // Remembered so values can be sent back to it (see sendOscToControllers).
+                std::lock_guard lock(mutex_);
+                auto known = std::find_if(oscControllers_.begin(), oscControllers_.end(), [&](const auto& c) { return c.peer == peer; });
+                if (known == oscControllers_.end()) {
+                    if (oscControllers_.size() >= 8) oscControllers_.erase(oscControllers_.begin());
+                    const auto* bytes = reinterpret_cast<const uint8_t*>(&addr);
+                    oscControllers_.push_back({peer, std::vector<uint8_t>(bytes, bytes + len)});
+                }
             } else if (!oscToParams(*method, m, params, err)) {
                 if (!err.empty()) log("OSC " + m.address + " " + err);
                 continue;

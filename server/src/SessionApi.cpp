@@ -1432,6 +1432,18 @@ void SessionApi::expectPlaying(bool playing) {
 void SessionApi::publish(Server& server) {
     const SessionState s = session_.state();
 
+    // Controls that follow an OSC address tell the controller where they stand when something else moved
+    // them (the mouse, automation, undo, another controller), so its faders show the truth.
+    if (const auto positions = session_.oscControlPositions(); !positions.empty() || !oscSent_.empty()) {
+        std::map<std::string, float> now;
+        for (const auto& [address, pos] : positions) {
+            now[address] = pos;
+            const auto was = oscSent_.find(address);
+            if (was == oscSent_.end() || std::fabs(was->second - pos) > 5e-4f) server.sendOscToControllers(address, pos);
+        }
+        oscSent_ = std::move(now);
+    }
+
     // After play or stop the engine takes a block to start or stop: hold the
     // event until it has (or half a second passes), so its first
     // transport.changed already shows the new state.

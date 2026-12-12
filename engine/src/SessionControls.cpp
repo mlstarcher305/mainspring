@@ -866,6 +866,28 @@ bool Session::handleLearnedSource(int channel, int cc, const std::string& osc, f
     return moved;
 }
 
+std::vector<std::pair<std::string, float>> Session::oscControlPositions() const {
+    std::vector<std::pair<std::string, float>> out;
+    for (const auto& x : mixer_->learned) {
+        if (x.osc.empty()) continue;
+        for (const auto& v : controls(x.strip)) {
+            const ControlSpec& c = v.spec;
+            if (c.id != x.control || !(c.max > c.min)) continue;
+            const float t = std::clamp((v.value - c.min) / (c.max - c.min), 0.0f, 1.0f);
+            float pos = t;
+            if (c.kind == "toggle") {
+                pos = t >= 0.5f ? 1.0f : 0.0f;
+            } else if (c.mid > c.min && c.mid < c.max) {
+                // The inverse of the skew handleLearnedSource applies.
+                const float k = std::log(0.5f) / std::log((c.mid - c.min) / (c.max - c.min));
+                pos = std::pow(t, k);
+            }
+            out.emplace_back(x.osc, pos);
+        }
+    }
+    return out;
+}
+
 bool Session::handleMidiControl(int channel, int cc, int value) {
     // 64 and up is "on" for a toggle: 64/127 is just past the middle.
     const int v = std::clamp(value, 0, 127);
