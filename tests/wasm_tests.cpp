@@ -77,6 +77,64 @@ TEST_SUITE("wasm") {
         CHECK(energy > 1.0);
     }
 
+    TEST_CASE("the pluck plays in tune, follows its channel's bend and rings several strings at once") {
+        // What comes out after the events, skipping the first tenth of a second.
+        auto render = [](std::vector<MidiEvent> first, std::vector<MidiEvent> later = {}) {
+            auto r = loadWasmFile(modulePath("modules/wasm/pluck.wasm"), kRate, kBlock);
+            REQUIRE_MESSAGE(r.processor, r.error);
+            std::vector<float> all;
+            Block b;
+            TimeInfo t;
+            const int blocks = static_cast<int>(0.5 * kRate / kBlock);
+            for (int i = 0; i < blocks; ++i) {
+                b.fill(0.0f);
+                const auto& events = i == 0 ? first : i == 2 ? later : std::vector<MidiEvent>{};
+                r.processor->process(b.ch, 2, kBlock, events, t);
+                if (i * kBlock >= 0.1 * kRate) all.insert(all.end(), b.l.begin(), b.l.end());
+            }
+            return all;
+        };
+        // How alike the sound is to itself `periods` periods of `hz` later (1 = a steady tone at that pitch).
+        // Over many periods a small error in pitch shows.
+        auto alike = [](const std::vector<float>& x, double hz, int periods = 1) {
+            const double lag = periods * kRate / hz;
+            const int whole = static_cast<int>(lag);
+            const double f = lag - whole;
+            double same = 0.0, energy = 0.0;
+            for (size_t i = 0; i + static_cast<size_t>(whole) + 1 < x.size(); ++i) {
+                const double later = x[i + static_cast<size_t>(whole)] * (1.0 - f) + x[i + static_cast<size_t>(whole) + 1] * f;
+                same += x[i] * later;
+                energy += x[i] * static_cast<double>(x[i]);
+            }
+            return energy > 0.0 ? same / energy : 0.0;
+        };
+        const double semitone = std::pow(2.0, 1.0 / 12.0);
+        const auto a4 = render({{0, 0x90, 69, 100}});
+        CHECK(alike(a4, 440.0) > 0.9);
+        CHECK(alike(a4, 440.0, 10) > alike(a4, 440.0 * std::pow(semitone, 0.1), 10) + 0.02);  // nearer than a tenth of a semitone
+        CHECK(alike(a4, 440.0, 10) > alike(a4, 440.0 / std::pow(semitone, 0.1), 10) + 0.02);
+        // A high note keeps its pitch too: a whole number of samples would be well out here.
+        const auto high = render({{0, 0x90, 96, 100}});
+        const double c7 = 440.0 * std::pow(semitone, 27.0);
+        CHECK(alike(high, c7, 20) > alike(high, c7 * std::pow(semitone, 0.1), 20) + 0.02);
+        CHECK(alike(high, c7, 20) > alike(high, c7 / std::pow(semitone, 0.1), 20) + 0.02);
+        // A note on channel 2 under a bend of a quarter of the way up (12 of 48 semitones) sounds an octave higher.
+        const int quarterUp = 8192 + 8192 / 4;
+        const MidiEvent bend{0, 0xE1, static_cast<uint8_t>(quarterUp & 0x7F), static_cast<uint8_t>(quarterUp >> 7)};
+        const auto bent = render({bend, {0, 0x91, 57, 100}});
+        CHECK(alike(bent, 440.0) > 0.9);
+        CHECK(alike(bent, 440.0) > alike(bent, 466.16) + 0.05);
+        // The same bend arriving while the string rings moves it; a bend on another channel does not.
+        CHECK(alike(render({{0, 0x91, 57, 100}}, {bend}), 440.0) > 0.9);
+        const auto left = render({{0, 0x92, 57, 100}}, {bend});
+        CHECK(alike(left, 220.0) > 0.9);
+        CHECK(alike(left, 220.0) > alike(left, 233.08) + 0.05);
+        // Two notes ring together: both pitches are in the sound.
+        const auto two = render({{0, 0x90, 57, 100}, {0, 0x90, 64, 100}});
+        CHECK(alike(two, 220.0 / 2.0) > 0.0);
+        CHECK(alike(two, 440.0 * std::pow(semitone, -5.0) / 1.0) > alike(render({{0, 0x90, 57, 100}}), 440.0 * std::pow(semitone, -5.0)) + 0.1);
+    }
+
     TEST_CASE("a module that traps stops cleanly and passes audio through") {
         auto r = loadWasmFile(modulePath("tests/wasm/trap.wasm"), kRate, kBlock);
         REQUIRE_MESSAGE(r.processor, r.error);

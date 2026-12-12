@@ -156,7 +156,29 @@ clang --target=wasm32 -O2 -nostdlib -fno-builtin \
 
 [modules/wasm/pluck.c](../modules/wasm/pluck.c) is a polyphonic
 plucked-string instrument that shows `sb_init`, `sb_midi` and an
-`instrument: true` module. `tools/build-wasm-modules.sh` rebuilds every module
+`instrument: true` module.
+
+### Playing in tune: bends per channel
+
+Signalbox plays [tunings](TUNING.md) and [notes with their own bends](MPE.md) the way MPE does: such a note
+arrives on a MIDI channel of its own (2 to 16) together with a pitch bend for that channel. An instrument
+that ignores bends plays those notes at the nearest key, which is out of tune. To follow them, copy
+[modules/wasm/signalbox-bends.h](../modules/wasm/signalbox-bends.h) beside `signalbox.h`:
+
+```c
+#include "signalbox-bends.h"
+
+SB_EXPORT("sb_midi") void sb_midi(int status, int data1, int data2, int frame) {
+    if ((status & 0xF0) == 0x90 && data2 > 0) { start_note(data1, status & 0x0F); return; }
+    const int bent = sb_bends_midi(status, data1, data2);   // -1: no pitch changed; 0: every note; else that channel
+    if (bent >= 0) retune_notes_on(bent);
+}
+// A note's frequency: 440.0 * sb_pitch_ratio(note - 69 + sb_bend_semitones(channel))
+```
+
+Remember the channel each note came on. Channel 1 bends every note by two semitones at full throw, as
+keyboards expect; the others bend 48 semitones unless the host sends another range, which the helper reads.
+The pluck does exactly this. `tools/build-wasm-modules.sh` rebuilds every module
 in the repository.
 
 ## Writing one in Rust

@@ -49,8 +49,8 @@ last, just before the instrument, so clips and MIDI effects (arpeggiator, chord,
 the notes as written.
 
 - The built-in synth plays it as written.
-- The built-in synth, the sampler (when it plays one file across the keys) and every Faust instrument follow
-  the tuning with nothing to set up: each voice takes the bend of its own channel. A sampler kit and the
+- The built-in synth, the sampler (when it plays one file across the keys), every Faust instrument and the
+  bundled WebAssembly pluck follow the tuning with nothing to set up: each voice takes the bend of its own channel. A sampler kit and the
   drum machine play each sound at its own pitch, so a tuning passes them by.
 - AU, VST3 and CLAP instruments need MPE turned on, with the same bend range as the track (48 semitones
   unless you changed it). An instrument without MPE hears one channel's bend for all its notes and will
@@ -97,6 +97,7 @@ signalbox clocks tunings
 
 - More than 15 notes at once share channels, so very thick chords can go out of tune for a moment.
 - A change of tuning ends the notes that are sounding.
-- WebAssembly instruments get the same MIDI, but the bundled ones do not follow per-channel bends.
+- A WebAssembly instrument gets the same MIDI and has to follow per-channel bends itself. The bundled pluck
+  does, and [WASM.md](WASM.md) has a helper for your own.
 - Tunings that change along the clock.
 - The first and last key of a keyboard mapping (`.kbm`): every key plays, whatever range the file gives.

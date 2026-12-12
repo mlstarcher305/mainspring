@@ -121,5 +121,5 @@ In the project file a note stores it by type, as pairs of time and value:
 
 - Editing a bend on the note itself in the grid: the grid shows it, the lane edits it.
 - MPE zones other than the lower zone.
-- Any expression into the bundled WebAssembly instruments. Faust instruments follow bends by themselves and take pressure and timbre through
-  tagged controls ([faust-modules.md](faust-modules.md)); the bundled Simple Synth opens its filter with both.
+- Pressure and timbre into the bundled WebAssembly pluck (it follows each note's bend). Faust instruments
+  follow bends by themselves and take pressure and timbre through tagged controls ([faust-modules.md](faust-modules.md)); the bundled Simple Synth opens its filter with both.
