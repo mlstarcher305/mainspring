@@ -278,7 +278,7 @@ signalbox clocks set-key a --root 2 --scale minor
 Set or clear the tuning of a clock.
 
 ```
-signalbox clocks set-tuning <clock> [--preset <string>] [--cents <json>] [--scala <string>] [--root <integer>] [--a4 <number>] [--kbm <string>] [--name <string>]
+signalbox clocks set-tuning <clock> [--preset <string>] [--cents <json>] [--scala <string>] [--root <integer>] [--a4 <number>] [--kbm <string>] [--keys <json>] [--keys-octave <integer>] [--name <string>]
 ```
 
 - `<clock>` (string): The clock's id.
@@ -287,7 +287,9 @@ signalbox clocks set-tuning <clock> [--preset <string>] [--cents <json>] [--scal
 - `--scala` (string): The text of a Scala scale file (.scl).
 - `--root` (integer): The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz.
 - `--a4` (number): Concert pitch: what the A above middle C sounds at, in Hz. Every key moves with it.
-- `--kbm` (string): The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root` and its reference key and frequency set `a4`. Mappings that skip or reorder keys are refused.
+- `--kbm` (string): The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root`, its reference key and frequency set `a4`, and a map that skips or reorders keys becomes `keys` and `keysOctave`. The first and last key of the mapping are not used: every key plays.
+- `--keys` (json): A keyboard map: for each key of a round starting at `root`, the note of the scale it plays (0 is the root's own note), or -1 for a key that stays silent. After the last entry the map starts again `keysOctave` notes higher. Not together with `kbm`.
+- `--keys-octave` (integer): How many notes of the scale higher each round of `keys` starts. Left out, one period of the scale (12 without a scale).
 - `--name` (string): A name to show for `cents`. A preset is shown by its own name and a Scala file by its description.
 
 Example, put clock a in quarter tones around A 440:

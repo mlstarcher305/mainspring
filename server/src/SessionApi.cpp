@@ -85,6 +85,10 @@ json SessionApi::clockJson(const ClockInfo& c) {
         for (double v : c.tuning.cents) cents.push_back(round6(v));
         j["tuning"] = {{"name", c.tuning.name}, {"root", c.tuning.root}, {"cents", cents}, {"a4", c.tuning.a4}};
         if (c.tuning.cents.empty()) j["tuning"]["name"] = "Twelve equal steps";
+        if (!c.tuning.keys.empty()) {
+            j["tuning"]["keys"] = c.tuning.keys;
+            j["tuning"]["keysOctave"] = c.tuning.keysOctave > 0 ? c.tuning.keysOctave : static_cast<int>(c.tuning.cents.empty() ? 12 : c.tuning.cents.size());
+        }
         // A preset is saved under its id and shown by its name.
         if (const TuningPreset* preset = findTuning(c.tuning.name)) {
             j["tuning"]["id"] = preset->id;
@@ -568,6 +572,11 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         }
         tuning.root = p.value("root", 60);
         tuning.a4 = p.value("a4", 440.0);
+        if (p.contains("keys")) {
+            if (p.contains("kbm")) throw ApiError(errc::InvalidValue, "give keys or kbm, not both", json{{"clock", id}});
+            for (const auto& v : p["keys"]) tuning.keys.push_back(v.get<int>());
+            tuning.keysOctave = p.value("keysOctave", 0);
+        }
         // A keyboard mapping says where the scale starts and what it is tuned to.
         if (p.contains("kbm") && !applyKeyboardMapping(p["kbm"].get<std::string>(), tuning, error))
             throw ApiError(errc::InvalidValue, error, json{{"clock", id}});

@@ -718,7 +718,7 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Gr
         // The track retunes what it plays (clips, MIDI effects and live notes alike) from this table.
         set->tuned = true;
         set->mpe = true;
-        for (int key = 0; key < 128; ++key) set->tunedPitch[static_cast<size_t>(key)] = static_cast<float>(tuning->pitch(key));
+        for (int key = 0; key < 128; ++key) set->tunedPitch[static_cast<size_t>(key)] = tuning->sounds(key) ? static_cast<float>(tuning->pitch(key)) : -1.0f;  // under 0: silent
     }
     std::vector<Event> local;
     for (const auto& c : clips) {

@@ -1508,6 +1508,10 @@ export interface ClockTuning {
     cents: number[];
     /** Concert pitch: what the A above middle C sounds at, in Hz (440 unless changed). */
     a4: number;
+    /** The keyboard map, when the tuning has one: the note of the scale each key of a round plays, from the root, with -1 for a silent key. */
+    keys?: number[];
+    /** How many notes of the scale higher each round of `keys` starts. Present with `keys`. */
+    keysOctave?: number;
 }
 /** An audio effect on one drum pad: what slots.set would load into an insert slot. */
 export interface PadEffect {
@@ -1662,8 +1666,12 @@ export interface ClocksSetTuningParams {
     root?: number;
     /** Concert pitch: what the A above middle C sounds at, in Hz. Every key moves with it. */
     a4?: number;
-    /** The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root` and its reference key and frequency set `a4`. Mappings that skip or reorder keys are refused. */
+    /** The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root`, its reference key and frequency set `a4`, and a map that skips or reorders keys becomes `keys` and `keysOctave`. The first and last key of the mapping are not used: every key plays. */
     kbm?: string;
+    /** A keyboard map: for each key of a round starting at `root`, the note of the scale it plays (0 is the root's own note), or -1 for a key that stays silent. After the last entry the map starts again `keysOctave` notes higher. Not together with `kbm`. */
+    keys?: number[];
+    /** How many notes of the scale higher each round of `keys` starts. Left out, one period of the scale (12 without a scale). */
+    keysOctave?: number;
     /** A name to show for `cents`. A preset is shown by its own name and a Scala file by its description. */
     name?: string;
 }
@@ -5120,7 +5128,7 @@ export declare class GeneratedApi {
         setKey: (params: ClocksSetKeyParams) => Promise<ClocksSetKeyResult>;
         /**
          * Set or clear the tuning of a clock.
-         * A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. It is one undo step and is saved with the project.
+         * A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setTuning: (params: ClocksSetTuningParams) => Promise<ClocksSetTuningResult>;

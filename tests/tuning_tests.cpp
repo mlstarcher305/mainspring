@@ -132,13 +132,67 @@ TEST_SUITE("tuning") {
         Tuning plain;
         REQUIRE(applyKeyboardMapping("0\n0\n127\n60\n69\n415\n12\n", plain, error));
         CHECK(plain.a4 == doctest::Approx(415.0));
-        // Refused: keys left out, a reference far from concert pitch, and not a mapping at all.
+        // Refused: a reference far from concert pitch, a map shorter than it says, and not a mapping at all.
         const Tuning before = t;
-        CHECK_FALSE(applyKeyboardMapping("12\n0\n127\n60\n60\n261.63\n12\n0\nx\n1\nx\n2\n3\nx\n4\nx\n5\nx\n6\n", t, error));
-        CHECK(error.find("skips") != std::string::npos);
         CHECK_FALSE(applyKeyboardMapping("0\n0\n127\n60\n69\n220\n12\n", t, error));
+        CHECK_FALSE(applyKeyboardMapping("12\n0\n127\n60\n60\n261.63\n12\n0\n1\n2\n", t, error));
         CHECK_FALSE(applyKeyboardMapping("hello\n", t, error));
         CHECK(t == before);
+    }
+
+    TEST_CASE("A keyboard map picks which keys play which notes of the scale") {
+        // Seven notes of just intonation on the white keys; the black keys play nothing.
+        Tuning t;
+        std::string error;
+        t.cents = {203.910, 386.314, 498.045, 701.955, 884.359, 1088.269, 1200.0};
+        REQUIRE_MESSAGE(applyKeyboardMapping("12\n0\n127\n60\n60\n261.6255653\n7\n0\nx\n1\nx\n2\n3\nx\n4\nx\n5\nx\n6\n", t, error), error);
+        CHECK(t.keys == std::vector<int>{0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6});
+        CHECK(t.keysOctave == 7);
+        CHECK(t.active());
+        CHECK(t.sounds(60));
+        CHECK_FALSE(t.sounds(61));
+        CHECK_FALSE(t.sounds(49));
+        CHECK(t.pitch(60) == doctest::Approx(60.0));
+        CHECK(t.pitch(64) == doctest::Approx(60.0 + 3.86314));
+        CHECK(t.pitch(67) == doctest::Approx(60.0 + 7.01955));
+        CHECK(t.pitch(72) == doctest::Approx(72.0));
+        CHECK(t.pitch(55) == doctest::Approx(48.0 + 7.01955));
+        // A silent key reads as the sounding key below it.
+        CHECK(t.scalePitch(61) == doctest::Approx(60.0));
+
+        // Without a scale the map spreads twelve equal steps: here every key plays a whole tone above the last.
+        Tuning whole;
+        whole.keys = {0, 2, 4, 6, 8, 10};
+        whole.keysOctave = 12;
+        CHECK(whole.pitch(61) == doctest::Approx(62.0));
+        CHECK(whole.pitch(66) == doctest::Approx(72.0));
+        CHECK(whole.pitch(59) == doctest::Approx(58.0));
+
+        CHECK_FALSE(Tuning::keysProblem({-1, -1}, 0).empty());
+        CHECK_FALSE(Tuning::keysProblem({0, 600}, 0).empty());
+        CHECK_FALSE(Tuning::keysProblem({0, 1}, -3).empty());
+        CHECK(Tuning::keysProblem({0, -1, 1}, 2).empty());
+
+        // The retuner drops a silent key's notes and plays the rest where the map puts them.
+        std::array<float, 128> pitch{};
+        for (int key = 0; key < 128; ++key) pitch[static_cast<size_t>(key)] = t.sounds(key) ? static_cast<float>(t.pitch(key)) : -1.0f;
+        Retuner r;
+        r.reset();
+        std::vector<MidiEvent> out;
+        out.reserve(64);
+        r.process({{0, 0x90, 61, 100}, {0, 0x90, 64, 100}, {10, 0x80, 61, 0}, {10, 0x80, 64, 0}}, out, pitch, 48.0f);
+        int ons = 0, offs = 0;
+        for (const auto& e : out) {
+            if (e.isNoteOn()) {
+                ++ons;
+                CHECK(e.data1 == 64);
+            } else if (e.isNoteOff()) {
+                ++offs;
+                CHECK(e.data1 == 64);
+            }
+        }
+        CHECK(ons == 1);
+        CHECK(offs == 1);
     }
 
     TEST_CASE("Scala files") {
