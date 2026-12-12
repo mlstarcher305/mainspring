@@ -395,6 +395,7 @@ void Session::idle() {
     const bool recording = engine_->isRecording();
     if (recording && !takesActive_) startTakes();
     drainTakes();
+    drainHeard();
     if (engine_->recordPasses() > handledPasses_) {
         if (!takesActive_) startTakes();
         drainTakes();
@@ -1985,6 +1986,128 @@ std::vector<LiveTake> Session::liveTakes() const {
     return out;
 }
 
+// Pairs up the note-ons and note-offs of MIDI as it was played (stamped in
+// timeline samples) and places them on `clock`, in quarters from `qs`.
+// Controllers, pitch bend and pressure come along; an MPE take keeps each
+// note's own expression. `looped`: the passes of a loop recording layer over
+// [qs, qe) and a note held across the loop end is cut there.
+void Session::notesFromPlayedMidi(const std::vector<RecordedMidi>& midi, int midiLatency, const std::string& clock, double qs,
+                                  double qe, bool looped, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls) const {
+    auto span = [&](double on, double off) { return off > on ? off - on : (looped ? qe - qs - on : 1e-3); };
+    std::array<double, 128> onAt{};
+    std::array<float, 128> onVel{};
+    onAt.fill(-1.0);
+    // Controllers, pitch bend and pressure played during the take go
+    // into the clip too (the piano roll's controller lane shows them).
+    // A repeat of the value before it on the same controller is dropped.
+    std::array<float, ClipControl::kPressure + 1> lastValue;
+    lastValue.fill(-1.0f);
+    auto control = [&](double q, int cc, float value) {
+        if (std::fabs(lastValue[static_cast<size_t>(cc)] - value) < 1e-6f) return;
+        lastValue[static_cast<size_t>(cc)] = value;
+        controls.push_back({looped ? std::fmod(q, std::max(1e-3, qe - qs)) : q, cc, value});
+    };
+    // An MPE controller plays every note on a channel of its own (2 to
+    // 16) and bends, presses and slides it there: that goes into the
+    // note as its own expression. It is taken for one when the take's
+    // notes arrive on two or more of those channels.
+    int memberChannels = 0;
+    {
+        std::array<bool, 16> used{};
+        for (const auto& ev : midi)
+            if ((ev.status & 0xF0) == 0x90 && ev.data2 > 0 && (ev.status & 0x0F) != 0) used[ev.status & 0x0F] = true;
+        for (bool u : used) memberChannels += u ? 1 : 0;
+    }
+    const bool mpeTake = memberChannels >= 2;
+    std::array<std::vector<NoteExpression>, 128> onExpr;
+    std::array<int, 128> onCh{};
+    std::array<int, 16> chNote;
+    chNote.fill(-1);
+    std::array<std::array<float, 16>, 3> chValue;
+    chValue[NoteExpression::Bend].fill(0.0f);
+    chValue[NoteExpression::Pressure].fill(0.0f);
+    chValue[NoteExpression::Timbre].fill(0.5f);
+    auto finish = [&](int pitch) {
+        auto& expr = onExpr[static_cast<size_t>(pitch)];
+        if (!notes.empty() && !expr.empty()) {
+            tidyExpression(expr);
+            notes.back().expression = std::move(expr);
+        }
+        expr.clear();
+        const int ch = onCh[static_cast<size_t>(pitch)];
+        if (chNote[static_cast<size_t>(ch)] == pitch) chNote[static_cast<size_t>(ch)] = -1;
+    };
+    for (const auto& ev : midi) {
+        const double q =
+            std::max(0.0, quarterAt(clock, samplesToSeconds(ev.sample - midiLatency)) - qs);
+        const int type = ev.status & 0xF0;
+        const int pitch = ev.data1 & 0x7F;
+        const auto ch = static_cast<size_t>(ev.status & 0x0F);
+        if (mpeTake && ch != 0 && (type == 0xE0 || type == 0xD0 || (type == 0xB0 && pitch == 74))) {
+            const int kind = type == 0xE0 ? NoteExpression::Bend : type == 0xD0 ? NoteExpression::Pressure : NoteExpression::Timbre;
+            float v = 0.0f;
+            if (type == 0xE0)
+                v = static_cast<float>(((ev.data1 & 0x7F) | ((ev.data2 & 0x7F) << 7)) - 8192) / 8192.0f * NoteExpression::kBendRange;
+            else
+                v = static_cast<float>((type == 0xD0 ? ev.data1 : ev.data2) & 0x7F) / 127.0f;
+            chValue[static_cast<size_t>(kind)][ch] = v;
+            const int held = chNote[ch];
+            if (held >= 0 && onAt[static_cast<size_t>(held)] >= 0)
+                onExpr[static_cast<size_t>(held)].push_back({std::max(0.0, q - onAt[static_cast<size_t>(held)]), kind, v});
+            continue;
+        }
+        if (type == 0xB0 && pitch < 120) {  // 120 to 127 are channel mode messages
+            control(q, pitch, static_cast<float>(ev.data2 & 0x7F) / 127.0f);
+            continue;
+        }
+        if (type == 0xE0) {
+            control(q, ClipControl::kPitchBend,
+                    static_cast<float>((ev.data1 & 0x7F) | ((ev.data2 & 0x7F) << 7)) / 16383.0f);
+            continue;
+        }
+        if (type == 0xD0) {
+            control(q, ClipControl::kPressure, static_cast<float>(ev.data1 & 0x7F) / 127.0f);
+            continue;
+        }
+        if (type == 0x90 && ev.data2 > 0) {
+            if (onAt[static_cast<size_t>(pitch)] >= 0) {
+                notes.push_back({onAt[static_cast<size_t>(pitch)], span(onAt[static_cast<size_t>(pitch)], q), pitch,
+                                 onVel[static_cast<size_t>(pitch)]});
+                finish(pitch);
+            }
+            onAt[static_cast<size_t>(pitch)] = q;
+            onVel[static_cast<size_t>(pitch)] = static_cast<float>(ev.data2) / 127.0f;
+            onCh[static_cast<size_t>(pitch)] = static_cast<int>(ch);
+            if (mpeTake && ch != 0) {
+                // It starts with what its channel was last told.
+                chNote[ch] = pitch;
+                auto& expr = onExpr[static_cast<size_t>(pitch)];
+                if (chValue[NoteExpression::Bend][ch] != 0.0f) expr.push_back({0.0, NoteExpression::Bend, chValue[NoteExpression::Bend][ch]});
+                expr.push_back({0.0, NoteExpression::Pressure, chValue[NoteExpression::Pressure][ch]});
+                if (std::fabs(chValue[NoteExpression::Timbre][ch] - 0.5f) > 0.01f)
+                    expr.push_back({0.0, NoteExpression::Timbre, chValue[NoteExpression::Timbre][ch]});
+            }
+        } else if (type == 0x80 || type == 0x90) {
+            if (onAt[static_cast<size_t>(pitch)] >= 0) {
+                notes.push_back({onAt[static_cast<size_t>(pitch)],
+                                 std::max(1e-3, span(onAt[static_cast<size_t>(pitch)], q)), pitch,
+                                 onVel[static_cast<size_t>(pitch)]});
+                finish(pitch);
+                onAt[static_cast<size_t>(pitch)] = -1.0;
+            }
+        }
+    }
+    for (int p = 0; p < 128; ++p)
+        if (onAt[static_cast<size_t>(p)] >= 0) {
+            notes.push_back({onAt[static_cast<size_t>(p)], std::max(1e-3, qe - qs - onAt[static_cast<size_t>(p)]),
+                             p, onVel[static_cast<size_t>(p)]});
+            finish(p);
+        }
+    std::sort(notes.begin(), notes.end(), [](const ClipNote& a, const ClipNote& b) { return a.start < b.start; });
+    std::stable_sort(controls.begin(), controls.end(),
+                     [](const ClipControl& x, const ClipControl& y) { return x.quarter < y.quarter; });
+}
+
 void Session::finishTakes() {
     const int64_t endSample = engine_->recordEndSample();
     EditScope editScope(*this, takes_.empty() ? "" : "Record");
@@ -2074,121 +2197,9 @@ void Session::finishTakes() {
                 qs = std::min(qs, quarterAt(m->clock, samplesToSeconds(take.loopStart)));
                 qe = quarterAt(m->clock, samplesToSeconds(take.loopEnd));
             }
-            auto span = [&](double on, double off) { return off > on ? off - on : (looped ? qe - qs - on : 1e-3); };
-            std::array<double, 128> onAt{};
-            std::array<float, 128> onVel{};
-            onAt.fill(-1.0);
             std::vector<ClipNote> notes;
-            // Controllers, pitch bend and pressure played during the take go
-            // into the clip too (the piano roll's controller lane shows them).
-            // A repeat of the value before it on the same controller is dropped.
             std::vector<ClipControl> controls;
-            std::array<float, ClipControl::kPressure + 1> lastValue;
-            lastValue.fill(-1.0f);
-            auto control = [&](double q, int cc, float value) {
-                if (std::fabs(lastValue[static_cast<size_t>(cc)] - value) < 1e-6f) return;
-                lastValue[static_cast<size_t>(cc)] = value;
-                controls.push_back({looped ? std::fmod(q, std::max(1e-3, qe - qs)) : q, cc, value});
-            };
-            // An MPE controller plays every note on a channel of its own (2 to
-            // 16) and bends, presses and slides it there: that goes into the
-            // note as its own expression. It is taken for one when the take's
-            // notes arrive on two or more of those channels.
-            int memberChannels = 0;
-            {
-                std::array<bool, 16> used{};
-                for (const auto& ev : take.midi)
-                    if ((ev.status & 0xF0) == 0x90 && ev.data2 > 0 && (ev.status & 0x0F) != 0) used[ev.status & 0x0F] = true;
-                for (bool u : used) memberChannels += u ? 1 : 0;
-            }
-            const bool mpeTake = memberChannels >= 2;
-            std::array<std::vector<NoteExpression>, 128> onExpr;
-            std::array<int, 128> onCh{};
-            std::array<int, 16> chNote;
-            chNote.fill(-1);
-            std::array<std::array<float, 16>, 3> chValue;
-            chValue[NoteExpression::Bend].fill(0.0f);
-            chValue[NoteExpression::Pressure].fill(0.0f);
-            chValue[NoteExpression::Timbre].fill(0.5f);
-            auto finish = [&](int pitch) {
-                auto& expr = onExpr[static_cast<size_t>(pitch)];
-                if (!notes.empty() && !expr.empty()) {
-                    tidyExpression(expr);
-                    notes.back().expression = std::move(expr);
-                }
-                expr.clear();
-                const int ch = onCh[static_cast<size_t>(pitch)];
-                if (chNote[static_cast<size_t>(ch)] == pitch) chNote[static_cast<size_t>(ch)] = -1;
-            };
-            for (const auto& ev : take.midi) {
-                const double q =
-                    std::max(0.0, quarterAt(m->clock, samplesToSeconds(ev.sample - take.midiLatency)) - qs);
-                const int type = ev.status & 0xF0;
-                const int pitch = ev.data1 & 0x7F;
-                const auto ch = static_cast<size_t>(ev.status & 0x0F);
-                if (mpeTake && ch != 0 && (type == 0xE0 || type == 0xD0 || (type == 0xB0 && pitch == 74))) {
-                    const int kind = type == 0xE0 ? NoteExpression::Bend : type == 0xD0 ? NoteExpression::Pressure : NoteExpression::Timbre;
-                    float v = 0.0f;
-                    if (type == 0xE0)
-                        v = static_cast<float>(((ev.data1 & 0x7F) | ((ev.data2 & 0x7F) << 7)) - 8192) / 8192.0f * NoteExpression::kBendRange;
-                    else
-                        v = static_cast<float>((type == 0xD0 ? ev.data1 : ev.data2) & 0x7F) / 127.0f;
-                    chValue[static_cast<size_t>(kind)][ch] = v;
-                    const int held = chNote[ch];
-                    if (held >= 0 && onAt[static_cast<size_t>(held)] >= 0)
-                        onExpr[static_cast<size_t>(held)].push_back({std::max(0.0, q - onAt[static_cast<size_t>(held)]), kind, v});
-                    continue;
-                }
-                if (type == 0xB0 && pitch < 120) {  // 120 to 127 are channel mode messages
-                    control(q, pitch, static_cast<float>(ev.data2 & 0x7F) / 127.0f);
-                    continue;
-                }
-                if (type == 0xE0) {
-                    control(q, ClipControl::kPitchBend,
-                            static_cast<float>((ev.data1 & 0x7F) | ((ev.data2 & 0x7F) << 7)) / 16383.0f);
-                    continue;
-                }
-                if (type == 0xD0) {
-                    control(q, ClipControl::kPressure, static_cast<float>(ev.data1 & 0x7F) / 127.0f);
-                    continue;
-                }
-                if (type == 0x90 && ev.data2 > 0) {
-                    if (onAt[static_cast<size_t>(pitch)] >= 0) {
-                        notes.push_back({onAt[static_cast<size_t>(pitch)], span(onAt[static_cast<size_t>(pitch)], q), pitch,
-                                         onVel[static_cast<size_t>(pitch)]});
-                        finish(pitch);
-                    }
-                    onAt[static_cast<size_t>(pitch)] = q;
-                    onVel[static_cast<size_t>(pitch)] = static_cast<float>(ev.data2) / 127.0f;
-                    onCh[static_cast<size_t>(pitch)] = static_cast<int>(ch);
-                    if (mpeTake && ch != 0) {
-                        // It starts with what its channel was last told.
-                        chNote[ch] = pitch;
-                        auto& expr = onExpr[static_cast<size_t>(pitch)];
-                        if (chValue[NoteExpression::Bend][ch] != 0.0f) expr.push_back({0.0, NoteExpression::Bend, chValue[NoteExpression::Bend][ch]});
-                        expr.push_back({0.0, NoteExpression::Pressure, chValue[NoteExpression::Pressure][ch]});
-                        if (std::fabs(chValue[NoteExpression::Timbre][ch] - 0.5f) > 0.01f)
-                            expr.push_back({0.0, NoteExpression::Timbre, chValue[NoteExpression::Timbre][ch]});
-                    }
-                } else if (type == 0x80 || type == 0x90) {
-                    if (onAt[static_cast<size_t>(pitch)] >= 0) {
-                        notes.push_back({onAt[static_cast<size_t>(pitch)],
-                                         std::max(1e-3, span(onAt[static_cast<size_t>(pitch)], q)), pitch,
-                                         onVel[static_cast<size_t>(pitch)]});
-                        finish(pitch);
-                        onAt[static_cast<size_t>(pitch)] = -1.0;
-                    }
-                }
-            }
-            for (int p = 0; p < 128; ++p)
-                if (onAt[static_cast<size_t>(p)] >= 0) {
-                    notes.push_back({onAt[static_cast<size_t>(p)], std::max(1e-3, qe - qs - onAt[static_cast<size_t>(p)]),
-                                     p, onVel[static_cast<size_t>(p)]});
-                    finish(p);
-                }
-            std::sort(notes.begin(), notes.end(), [](const ClipNote& a, const ClipNote& b) { return a.start < b.start; });
-            std::stable_sort(controls.begin(), controls.end(),
-                             [](const ClipControl& x, const ClipControl& y) { return x.quarter < y.quarter; });
+            notesFromPlayedMidi(take.midi, take.midiLatency, m->clock, qs, qe, looped, notes, controls);
             if (!notes.empty() || !controls.empty()) {
                 Clip c;
                 c.type = Clip::Type::Midi;

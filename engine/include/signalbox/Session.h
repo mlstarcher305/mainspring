@@ -669,6 +669,21 @@ public:
     // Returns how many clips changed, or -1 with `error`.
     int relinkAudio(const std::string& from, const std::string& to, std::string& error);
 
+    // ---- capture: what was just played, without having recorded it.
+    // Every track remembers the MIDI it heard while it was not recording (the
+    // last five minutes). captureMidi makes a clip of the last phrase on one
+    // track, or on every track that heard one (`trackId` empty), and forgets
+    // it. Played while the transport ran, notes land where they sounded;
+    // played with it stopped, the first note starts the clip at the bar the
+    // playhead is in. One undo step. Empty with `error` when nothing was played.
+    std::vector<ClipRef> captureMidi(const std::string& trackId, std::string& error);
+    bool canCaptureMidi(const std::string& trackId = {}) const;
+    // Plays one MIDI message into a track as a keyboard would (a screen
+    // keyboard, a web page, an agent): it sounds whether or not the track is
+    // armed, is recorded while recording and can be captured. Channel voice
+    // messages only (0x80..0xEF).
+    bool playMidi(const std::string& trackId, uint8_t status, uint8_t data1, uint8_t data2);
+
     // ---- auditioning (the sample browser), mixed after everything else.
     Preview& preview() { return *preview_; }
 
@@ -1201,6 +1216,11 @@ private:
         size_t peakedFrames = 0;
     };
     static constexpr size_t kLivePeakFrames = 256;
+    std::map<std::string, std::deque<HeardMidi>> heard_;  // by track: MIDI heard while not recording
+    void drainHeard();
+    std::vector<HeardMidi> heardPhrase(const std::string& trackId) const;
+    void notesFromPlayedMidi(const std::vector<RecordedMidi>& midi, int midiLatency, const std::string& clock, double qs, double qe,
+                             bool looped, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls) const;
     struct LoadJob {
         uint64_t generation = 0;
         bool preload = false;  // for preload_: kept, not installed

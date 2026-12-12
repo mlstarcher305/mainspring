@@ -2312,6 +2312,19 @@ export type ClipsUnlinkResult = {
     /** How many of the listed clips were linked. */
     unlinked: number;
 };
+/** Parameters of clips.capture. */
+export interface ClipsCaptureParams {
+    /** The track to capture on. Left out: every track that heard something. */
+    track?: TrackId;
+}
+/** Result of clips.capture. */
+export type ClipsCaptureResult = {
+    /** The clips made, one a track. */
+    clips: {
+        track: TrackId;
+        clip: ClipId;
+    }[];
+};
 /** Parameters of clips.join. */
 export interface ClipsJoinParams {
     /** The track's id. */
@@ -3281,6 +3294,24 @@ export interface TracksSetMidiOutputParams {
 }
 /** Result of tracks.setMidiOutput. */
 export type TracksSetMidiOutputResult = Track;
+/** Parameters of tracks.playNote. */
+export interface TracksPlayNoteParams {
+    /** The track's id. */
+    track: TrackId;
+    /** MIDI note number; 60 is middle C. */
+    note: number;
+    /** How hard, 0 to 1. 0 releases the note. Default 0.8. */
+    velocity?: number;
+    /** MIDI channel, 1 to 16. Default 1. */
+    channel?: number;
+}
+/** Result of tracks.playNote. */
+export type TracksPlayNoteResult = {
+    /** The note played. */
+    note: number;
+    /** True when pressed, false when released. */
+    on: boolean;
+};
 /** Parameters of racks.get. */
 export interface RacksGetParams {
     /** The track or group. */
@@ -4005,6 +4036,10 @@ export interface Methods {
         params: ClipsUnlinkParams;
         result: ClipsUnlinkResult;
     };
+    "clips.capture": {
+        params: ClipsCaptureParams;
+        result: ClipsCaptureResult;
+    };
     "clips.join": {
         params: ClipsJoinParams;
         result: ClipsJoinResult;
@@ -4368,6 +4403,10 @@ export interface Methods {
     "tracks.setMidiOutput": {
         params: TracksSetMidiOutputParams;
         result: TracksSetMidiOutputResult;
+    };
+    "tracks.playNote": {
+        params: TracksPlayNoteParams;
+        result: TracksPlayNoteResult;
     };
     "racks.get": {
         params: RacksGetParams;
@@ -4784,6 +4823,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         setMidiOutput: (params: TracksSetMidiOutputParams) => Promise<TracksSetMidiOutputResult>;
+        /**
+         * Play a note into a track now, as a keyboard would: for screen keyboards, phones, panels and agents.
+         * The note goes to the track's MIDI effects and instrument at once, whether or not the track is armed. Velocity 0 releases it, so send one call to press and one to let go. While the transport is recording on an armed track the note goes into the take; otherwise it is remembered and clips.capture can make a clip of it afterwards. For pads of a drum rack by pad number, see drums.hit.
+         * Errors: NotFound, InvalidValue.
+         */
+        playNote: (params: TracksPlayNoteParams) => Promise<TracksPlayNoteResult>;
     };
     readonly slots: {
         /**
@@ -4863,6 +4908,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         unlink: (params: ClipsUnlinkParams) => Promise<ClipsUnlinkResult>;
+        /**
+         * Make a clip of what was just played, without having recorded it.
+         * Every MIDI track remembers what it heard while it was not recording: its MIDI input while it is monitored, and notes played with tracks.playNote. This makes a MIDI clip of the last phrase (everything since the last silence of ten seconds, locate, or start or stop of the transport) on one track, or on every track that heard something, and forgets it. Played while the transport ran, the notes land where they sounded and the clip starts on the bar line before them. Played with the transport stopped, the first note starts the clip at the bar the playhead is in and the rest follow at the clock's tempo. Controllers and each note's own expression (MPE) come along. The clip goes on a lane of its own where it would cover another. One undo step. Error 1004 when nothing was played.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        capture: (params?: ClipsCaptureParams) => Promise<ClipsCaptureResult>;
         /**
          * Join clips on a track into one.
          * Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.

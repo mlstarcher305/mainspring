@@ -124,7 +124,7 @@ public:
         cmdCueGo, cmdViewCues, cmdViewStage, cmdViewLoudness,
         cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
         cmdFindMissing, cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade, cmdCommandPalette,
-        cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
+        cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks, cmdCaptureMidi,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 

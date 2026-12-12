@@ -687,6 +687,13 @@ describe("clips.unlink", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.unlink", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.capture", () => {
+  test("example: Keep the note just played", () => withServer([{"method":"tracks.playNote","params":{"track":"bells","note":60,"velocity":0.9}},{"method":"tracks.playNote","params":{"track":"bells","note":60,"velocity":0}}], (s) => expectResult(s, "clips.capture", {"track":"bells"}, {"clips":[{"track":"bells","clip":"c1"}]}, [])));
+  test("emits clips.changed", () => withServer([{"method":"tracks.playNote","params":{"track":"bells","note":60,"velocity":0.9}},{"method":"tracks.playNote","params":{"track":"bells","note":60,"velocity":0}}], (s) => expectEvent(s, "clips.capture", {"track":"bells"}, "clips.changed")));
+  test("example: Nothing was played", () => withServer([], (s) => expectError(s, "clips.capture", {}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.capture", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.join", () => {
   test("example: Join two MIDI clips with a gap between them", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":6,"length":2}}], (s) => expectResult(s, "clips.join", {"track":"bells","clips":["c1","c2"]}, {"id":"c3","type":"midi","name":"","start":0,"length":8,"notes":[]}, ["/start","/length"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":6,"length":2}}], (s) => expectEvent(s, "clips.join", {"track":"bells","clips":["c1","c2"]}, "clips.changed")));
@@ -1334,6 +1341,15 @@ describe("tracks.setMidiOutput", () => {
   test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.setMidiOutput", {"track":"bells","device":"IAC Driver Bus 1","channel":2}, "track.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.setMidiOutput", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.setMidiOutput", { notAParam: 1 }, -32602)));
+});
+
+describe("tracks.playNote", () => {
+  test("example: Press middle C", () => withServer([], (s) => expectResult(s, "tracks.playNote", {"track":"bells","note":60,"velocity":0.9}, {"note":60,"on":true}, [])));
+  test("over OSC: Press middle C", () => withServer([], (s) => expectOscAccepted(s, "tracks.playNote", ["bells",60,0.9])));
+  test("example: Let it go", () => withServer([], (s) => expectResult(s, "tracks.playNote", {"track":"bells","note":60,"velocity":0}, {"note":60,"on":false}, [])));
+  test("over OSC: Let it go", () => withServer([], (s) => expectOscAccepted(s, "tracks.playNote", ["bells",60,0])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.playNote", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.playNote", { notAParam: 1 }, -32602)));
 });
 
 describe("racks.get", () => {

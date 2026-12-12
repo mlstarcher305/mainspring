@@ -9214,6 +9214,117 @@
       ]
     },
     {
+      "name": "clips.capture",
+      "summary": "Make a clip of what was just played, without having recorded it.",
+      "description": "Every MIDI track remembers what it heard while it was not recording: its MIDI input while it is monitored, and notes played with tracks.playNote. This makes a MIDI clip of the last phrase (everything since the last silence of ten seconds, locate, or start or stop of the transport) on one track, or on every track that heard something, and forgets it. Played while the transport ran, the notes land where they sounded and the clip starts on the bar line before them. Played with the transport stopped, the first note starts the clip at the bar the playhead is in and the rest follow at the clock's tempo. Controllers and each note's own expression (MPE) come along. The clip goes on a lane of its own where it would cover another. One undo step. Error 1004 when nothing was played.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track to capture on. Left out: every track that heard something.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clips"
+          ],
+          "properties": {
+            "clips": {
+              "type": "array",
+              "description": "The clips made, one a track.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "track",
+                  "clip"
+                ],
+                "properties": {
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "clip": {
+                    "$ref": "#/components/schemas/ClipId"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Keep the note just played",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "tracks.playNote",
+              "params": {
+                "track": "bells",
+                "note": 60,
+                "velocity": 0.9
+              }
+            },
+            {
+              "method": "tracks.playNote",
+              "params": {
+                "track": "bells",
+                "note": 60,
+                "velocity": 0
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "track": "bells",
+                  "clip": "c1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Nothing was played",
+          "params": [],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "clips.join",
       "summary": "Join clips on a track into one.",
       "description": "Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.",
@@ -18961,6 +19072,138 @@
       ],
       "x-permission": "tracks",
       "x-show-lock": true
+    },
+    {
+      "name": "tracks.playNote",
+      "summary": "Play a note into a track now, as a keyboard would: for screen keyboards, phones, panels and agents.",
+      "description": "The note goes to the track's MIDI effects and instrument at once, whether or not the track is armed. Velocity 0 releases it, so send one call to press and one to let go. While the transport is recording on an armed track the note goes into the take; otherwise it is remembered and clips.capture can make a clip of it afterwards. For pads of a drum rack by pad number, see drums.hit.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "note",
+          "description": "MIDI note number; 60 is middle C.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "velocity",
+          "description": "How hard, 0 to 1. 0 releases the note. Default 0.8.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        {
+          "name": "channel",
+          "description": "MIDI channel, 1 to 16. Default 1.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "note",
+            "on"
+          ],
+          "properties": {
+            "note": {
+              "type": "integer",
+              "description": "The note played."
+            },
+            "on": {
+              "type": "boolean",
+              "description": "True when pressed, false when released."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "note",
+          "velocity"
+        ]
+      },
+      "x-permission": "transport",
+      "examples": [
+        {
+          "name": "Press middle C",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "note",
+              "value": 60
+            },
+            {
+              "name": "velocity",
+              "value": 0.9
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "note": 60,
+              "on": true
+            }
+          }
+        },
+        {
+          "name": "Let it go",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "note",
+              "value": 60
+            },
+            {
+              "name": "velocity",
+              "value": 0
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "note": 60,
+              "on": false
+            }
+          }
+        }
+      ]
     },
     {
       "name": "racks.get",

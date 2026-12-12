@@ -1567,6 +1567,22 @@ Example, a clip that is not linked is left alone:
 signalbox clips unlink '[{"track":"bells","clip":"c1"}]'
 ```
 
+### signalbox clips capture
+
+Make a clip of what was just played, without having recorded it.
+
+```
+signalbox clips capture [--track <string>]
+```
+
+- `--track` (string): The track to capture on. Left out: every track that heard something.
+
+Example, keep the note just played:
+
+```sh
+signalbox clips capture --track bells
+```
+
 ### signalbox clips join
 
 Join clips on a track into one.
@@ -3105,6 +3121,25 @@ Example, play the bells on an external synth, channel 2:
 
 ```sh
 signalbox tracks set-midi-output bells 'IAC Driver Bus 1' --channel 2
+```
+
+### signalbox tracks play-note
+
+Play a note into a track now, as a keyboard would: for screen keyboards, phones, panels and agents.
+
+```
+signalbox tracks play-note <track> <note> [--velocity <number>] [--channel <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `<note>` (integer): MIDI note number; 60 is middle C.
+- `--velocity` (number): How hard, 0 to 1. 0 releases the note. Default 0.8.
+- `--channel` (integer): MIDI channel, 1 to 16. Default 1.
+
+Example, press middle C:
+
+```sh
+signalbox tracks play-note bells 60 --velocity 0.9
 ```
 
 ## racks

@@ -3183,6 +3183,32 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "capture",
+    "method": "clips.capture",
+    "summary": "Make a clip of what was just played, without having recorded it.",
+    "description": "Every MIDI track remembers what it heard while it was not recording: its MIDI input while it is monitored, and notes played with tracks.playNote. This makes a MIDI clip of the last phrase (everything since the last silence of ten seconds, locate, or start or stop of the transport) on one track, or on every track that heard something, and forgets it. Played while the transport ran, the notes land where they sounded and the clip starts on the bar line before them. Played with the transport stopped, the first note starts the clip at the bar the playhead is in and the rest follow at the clock's tempo. Controllers and each note's own expression (MPE) come along. The clip goes on a lane of its own where it would cover another. One undo step. Error 1004 when nothing was played.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The track to capture on. Left out: every track that heard something."
+      }
+    ],
+    "example": {
+      "name": "Keep the note just played",
+      "argv": [
+        "clips",
+        "capture",
+        "--track",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "join",
     "method": "clips.join",
     "summary": "Join clips on a track into one.",
@@ -6461,6 +6487,58 @@ export const commands = [
         "IAC Driver Bus 1",
         "--channel",
         "2"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
+    "verb": "play-note",
+    "method": "tracks.playNote",
+    "summary": "Play a note into a track now, as a keyboard would: for screen keyboards, phones, panels and agents.",
+    "description": "The note goes to the track's MIDI effects and instrument at once, whether or not the track is armed. Velocity 0 releases it, so send one call to press and one to let go. While the transport is recording on an armed track the note goes into the take; otherwise it is remembered and clips.capture can make a clip of it afterwards. For pads of a drum rack by pad number, see drums.hit.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "note",
+        "flag": "note",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "MIDI note number; 60 is middle C."
+      },
+      {
+        "name": "velocity",
+        "flag": "velocity",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "How hard, 0 to 1. 0 releases the note. Default 0.8."
+      },
+      {
+        "name": "channel",
+        "flag": "channel",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "MIDI channel, 1 to 16. Default 1."
+      }
+    ],
+    "example": {
+      "name": "Press middle C",
+      "argv": [
+        "tracks",
+        "play-note",
+        "bells",
+        "60",
+        "--velocity",
+        "0.9"
       ]
     }
   },

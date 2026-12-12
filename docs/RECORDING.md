@@ -64,3 +64,34 @@ seek a bar or two before the punch-in point, call `transport.record`, and poll `
 A MIDI take keeps what was played besides the notes: control changes (mod wheel, sustain pedal and the
 rest), pitch bend and channel pressure. They land in the clip's `controls` and show in the piano roll's
 controller lane, where they can be redrawn. A message that repeats the value before it is left out. A take from an MPE controller keeps each note's own bend, pressure and timbre: see [MPE.md](MPE.md).
+
+## Capture: keep what was just played
+
+Every MIDI track remembers what it heard while it was not recording, for the last five minutes: its MIDI
+input while it is monitored (armed, or Hear set to on), and notes played from the screen or the API.
+Transport > **Capture MIDI** (Shift-Cmd-R) makes a clip of the last phrase on every track that heard one.
+
+- A phrase is everything since the last silence of ten seconds, locate, or start or stop of the transport.
+- Played while the transport ran, the notes land where they sounded. The clip starts on the bar line before
+  the first note and ends on the bar line after the last.
+- Played with the transport stopped, the first note starts the clip at the bar the playhead is in, and the
+  rest follow at the clock's tempo. The tempo is not guessed from the playing.
+- Controllers, pitch bend, pressure and each note's own expression ([MPE](MPE.md)) come along, as in a take.
+- The clip goes on a lane of its own where it would cover another clip, as a take does.
+- Capturing forgets the phrase, and it is one undo step. What went into a take is not kept for capture.
+
+From the API: `clips.capture {track?}` returns the clips it made, or error 1004 when nothing was played.
+
+## Playing notes without a keyboard
+
+`tracks.playNote {track, note, velocity, channel?}` plays a note into a track at once, as a keyboard would,
+whether or not the track is armed. Velocity 0 lets the note go. It is for screen keyboards, phone pages,
+panels and agents. The note is recorded while the track is recording, and remembered for capture otherwise.
+
+```sh
+signalbox tracks play-note t2 60 --velocity 0.9
+signalbox tracks play-note t2 60 --velocity 0
+signalbox clips capture
+```
+
+Over OSC: `/signalbox/tracks/playNote <track> <note> <velocity>`.

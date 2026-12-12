@@ -371,6 +371,108 @@ TEST_SUITE("session") {
         CHECK(last(high, NoteExpression::Bend).second < 0.0);  // the other finger's bend did not touch it
     }
 
+    TEST_CASE("capture makes a clip of what was just played without recording") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys");  // 120 BPM: 24000 samples a quarter
+        s.setArmed(t, true);
+        OfflineDevice dev{s};
+        auto clips = [&] {
+            const auto st = s.state();
+            const auto it = std::find_if(st.tracks.begin(), st.tracks.end(), [&](const TrackInfo& x) { return x.id == t; });
+            return it == st.tracks.end() ? std::vector<Clip>{} : it->clips;
+        };
+        std::string error;
+        CHECK_FALSE(s.canCaptureMidi());
+        CHECK(s.captureMidi("", error).empty());
+        CHECK(error.find("Nothing was played") != std::string::npos);
+
+        // Stopped: two notes a quarter apart at the clock's tempo, after some noodling long before.
+        dev.midiNext.push_back({0, 0x90, 50, 90});
+        dev.midiNext.push_back({10, 0x80, 50, 0});
+        dev.run(static_cast<int64_t>(11 * kRate));  // eleven seconds of silence: a new phrase
+        dev.midiNext.push_back({0, 0xB0, 1, 64});   // a stray wheel move before the first note is left out
+        dev.run(kBlock);
+        dev.midiNext.push_back({0, 0x90, 60, 100});
+        dev.run(12000);
+        dev.midiNext.push_back({0, 0x80, 60, 0});
+        dev.run(12000);
+        dev.midiNext.push_back({0, 0x90, 64, 100});
+        dev.run(6000);
+        dev.midiNext.push_back({0, 0x80, 64, 0});
+        dev.run(kBlock);
+        CHECK(s.canCaptureMidi(t));
+        error.clear();
+        auto made = s.captureMidi(t, error);
+        REQUIRE(made.size() == 1);
+        CHECK(made[0].track == t);
+        REQUIRE(clips().size() == 1);
+        {
+            const Clip c = clips()[0];
+            CHECK(c.id == made[0].clip);
+            CHECK(c.start == doctest::Approx(0.0));
+            CHECK(c.length == doctest::Approx(4.0));  // to the next bar line
+            REQUIRE(c.notes.size() == 2);
+            CHECK(c.notes[0].pitch == 60);
+            CHECK(c.notes[0].start == doctest::Approx(0.0));  // the first note starts the clip
+            CHECK(c.notes[0].length == doctest::Approx(0.5).epsilon(0.02));
+            CHECK(c.notes[1].start == doctest::Approx(1.0).epsilon(0.02));
+            CHECK(c.controls.empty());
+        }
+        // It was taken: nothing is left to capture, and undo removes the clip.
+        CHECK_FALSE(s.canCaptureMidi(t));
+        CHECK(s.captureMidi(t, error).empty());
+        CHECK(s.undo());
+        CHECK(clips().empty());
+
+        // Playing: the notes land where they sounded on the timeline.
+        s.locateSeconds(0.0);
+        s.play();
+        dev.run(5 * 24000 + 6000 - (5 * 24000 + 6000) % kBlock);
+        dev.midiNext.push_back({(5 * 24000 + 6000) % kBlock, 0x90, 67, 100});  // quarter 5.25, in the second bar
+        dev.run(kBlock);
+        dev.run(12000);
+        dev.midiNext.push_back({0, 0x80, 67, 0});
+        dev.run(kBlock);
+        s.stop();
+        dev.run(kBlock);
+        made = s.captureMidi("", error);
+        REQUIRE(made.size() == 1);
+        REQUIRE(clips().size() == 1);
+        {
+            const Clip c = clips()[0];
+            CHECK(c.start == doctest::Approx(4.0));   // the bar the first note is in
+            CHECK(c.length == doctest::Approx(4.0));
+            REQUIRE(c.notes.size() == 1);
+            CHECK(c.notes[0].start == doctest::Approx(1.25).epsilon(0.001));
+        }
+
+        // Notes played from the screen or the API count as played, armed or not.
+        s.setArmed(t, false);
+        CHECK(s.playMidi(t, 0x90, 72, 100));
+        dev.run(6000);
+        CHECK(s.playMidi(t, 0x80, 72, 0));
+        dev.run(kBlock);
+        CHECK_FALSE(s.playMidi(t, 0xF8, 0, 0));
+        CHECK_FALSE(s.playMidi("nope", 0x90, 60, 100));
+        made = s.captureMidi(t, error);
+        REQUIRE(made.size() == 1);
+        REQUIRE(clips().size() == 2);
+
+        // What goes into a take is not also kept for capture.
+        s.setArmed(t, true);
+        s.locateSeconds(0.0);
+        s.record(true);
+        dev.run(kBlock);
+        dev.midiNext.push_back({0, 0x90, 60, 100});
+        dev.run(6000);
+        dev.midiNext.push_back({0, 0x80, 60, 0});
+        dev.run(6000);
+        s.stop();
+        dev.run(kBlock);
+        CHECK_FALSE(s.canCaptureMidi(t));
+    }
+
     TEST_CASE("takes being recorded can be drawn while they grow") {
         Session s;
         s.prepare(kRate, kBlock, 2, 2);

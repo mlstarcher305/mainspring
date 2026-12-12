@@ -646,6 +646,18 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const SessionState s = session_.state();
         return fullTrack(s, track(s, p["track"]));
     });
+    api_.on("tracks.playNote", [this](const json& p, CallContext&) {
+        track(session_.state(), p["track"]);
+        const int note = p["note"].get<int>();
+        const float velocity = p.value("velocity", 0.8f);
+        const int channel = p.value("channel", 1) - 1;
+        const bool on = velocity > 0.0f;
+        const auto v = static_cast<uint8_t>(on ? std::clamp(static_cast<int>(std::lround(velocity * 127.0f)), 1, 127) : 0);
+        if (!session_.playMidi(p["track"].get<std::string>(), static_cast<uint8_t>((on ? 0x90 : 0x80) | (channel & 0x0F)),
+                               static_cast<uint8_t>(note & 0x7F), v))
+            throw ApiError(errc::InvalidValue, "The track cannot take a note just now (too many at once)");
+        return json{{"note", note}, {"on", on}};
+    });
     api_.on("tracks.move", [trackList, this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);
         session_.moveTrack(p["track"].get<std::string>(), p["index"].get<int>());

@@ -439,10 +439,20 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
         for (const auto& m : input.midi) {
             // System messages (MIDI clock and transport) are for sync, not instruments.
             if (monitor && m.status < 0xF0 && midi_.size() < midi_.capacity()) midi_.push_back(m);
-            if (recording && (m.status & 0xF0) >= 0x80 && (m.status & 0xF0) <= 0xE0)
-                midiRecord_.push({startSample + m.offset, m.status, m.data1, m.data2});
+            const bool voice = (m.status & 0xF0) >= 0x80 && (m.status & 0xF0) <= 0xE0;
+            if (recording && voice) midiRecord_.push({startSample + m.offset, m.status, m.data1, m.data2});
+            // Not recording: remembered, so it can be captured afterwards.
+            else if (monitor && voice)
+                midiHeard_.push({heardSamples_.load(std::memory_order_relaxed) + m.offset, playing ? startSample + m.offset : -1, m.status, m.data1, m.data2});
         }
     }
+    // Notes played into the track from the message thread sound whether or not it is armed.
+    while (auto played = midiPlayed_.pop()) {
+        const MidiEvent m{0, played->status, played->data1, played->data2};
+        if (midi_.size() < midi_.capacity()) midi_.push_back(m);
+        if (recording) midiRecord_.push({startSample, m.status, m.data1, m.data2});
+    }
+    heardSamples_.store(heardSamples_.load(std::memory_order_relaxed) + numFrames, std::memory_order_relaxed);
     std::stable_sort(midi_.begin(), midi_.end(),
                      [](const MidiEvent& a, const MidiEvent& b) { return a.offset < b.offset; });
 

@@ -2771,7 +2771,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues, cmdViewLoudness,
                   cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
-                  cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade, cmdCommandPalette});
+                  cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade, cmdCommandPalette, cmdCaptureMidi});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -2867,6 +2867,11 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setInfo("Punch In/Out", "Record only inside a range: the range dragged across the lanes, or the loop", "Transport", 0);
             info.addDefaultKeypress('p', 0);
             info.setTicked(state_.transport.punchEnabled);
+            break;
+        case cmdCaptureMidi:
+            info.setInfo("Capture MIDI", "Make a clip of what was just played on the keyboard, though nothing was recording", "Transport", 0);
+            info.addDefaultKeypress('r', cmd | shift);
+            info.setActive(editable && session().canCaptureMidi());
             break;
         case cmdShowSafe:
             info.setInfo("Show-Safe Mode", "Lock the project's structure for playing live", "Transport", 0);
@@ -3102,6 +3107,12 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdLoop: toggleLoop(); break;
         case cmdMetronome: session_->setMetronome(!state_.transport.metronome); break;
         case cmdPunch: togglePunch(); break;
+        case cmdCaptureMidi: {
+            std::string error;
+            const auto made = s.captureMidi({}, error);
+            if (made.empty()) log("Capture MIDI: " + juce::String(error));
+            break;
+        }
         case cmdShowSafe: s.setShowSafe(!s.showSafe()); break;
         case cmdViewMix: showMixer(); break;
         case cmdViewDevices: workbench_.toggleView("devices"); break;
@@ -3296,6 +3307,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
             m.addSubMenu("Count-In Before Recording", count);
         }
         m.addCommandItem(c, cmdPunch);
+        m.addCommandItem(c, cmdCaptureMidi);
         m.addSeparator();
         m.addCommandItem(c, cmdGoToStart);
         m.addCommandItem(c, cmdGoToEnd);

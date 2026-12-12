@@ -71,6 +71,18 @@ struct RecordedMidi {
     uint8_t data2 = 0;
 };
 
+// A MIDI message a track heard while it was not recording, kept so that what
+// was just played can still be captured as a clip. `wall` counts the samples
+// the track has rendered; `timeline` is the timeline sample, or -1 when the
+// transport stood still.
+struct HeardMidi {
+    int64_t wall = 0;
+    int64_t timeline = -1;
+    uint8_t status = 0;
+    uint8_t data1 = 0;
+    uint8_t data2 = 0;
+};
+
 // Audio and MIDI arriving from the outside world for one span of frames.
 struct EngineInput {
     const float* const* audio = nullptr;  // `numChannels` pointers, already offset to the span
@@ -169,6 +181,11 @@ public:
     StretchPool* ensureStretch();
     std::atomic<AudioRing*>& audioRecordRing() { return audioRing_; }
     SpscQueue<RecordedMidi>& midiRecordQueue() { return midiRecord_; }
+    SpscQueue<HeardMidi>& midiHeardQueue() { return midiHeard_; }
+    int64_t heardSamples() const { return heardSamples_.load(std::memory_order_relaxed); }
+    // Notes played into the track from the message thread (a screen keyboard,
+    // the API): heard, recorded and captured like a keyboard's. One producer at a time.
+    SpscQueue<MidiEvent>& midiPlayedQueue() { return midiPlayed_; }
     bool monitoring() const {
         const auto m = static_cast<MonitorMode>(monitor.load(std::memory_order_relaxed));
         return m == MonitorMode::On || (m == MonitorMode::Auto && armed.load(std::memory_order_relaxed));
@@ -232,6 +249,9 @@ private:
 
     std::atomic<AudioRing*> audioRing_{nullptr};
     SpscQueue<RecordedMidi> midiRecord_{4096};
+    SpscQueue<HeardMidi> midiHeard_{2048};
+    SpscQueue<MidiEvent> midiPlayed_{256};
+    std::atomic<int64_t> heardSamples_{0};
 
     std::atomic<int64_t> notesFired_{0};
     double renderSeconds_ = 0.0;

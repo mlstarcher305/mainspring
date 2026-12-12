@@ -6015,6 +6015,69 @@ await ms.clips.unlink({ clips: [{track: "bells", clip: "c1"}] });
 }
 ```
 
+### clips.capture
+
+Make a clip of what was just played, without having recorded it. Every MIDI track remembers what it heard while it was not recording: its MIDI input while it is monitored, and notes played with tracks.playNote. This makes a MIDI clip of the last phrase (everything since the last silence of ten seconds, locate, or start or stop of the transport) on one track, or on every track that heard something, and forgets it. Played while the transport ran, the notes land where they sounded and the clip starts on the bar line before them. Played with the transport stopped, the first note starts the clip at the bar the playhead is in and the rest follow at the clock's tempo. Controllers and each note's own expression (MPE) come along. The clip goes on a lane of its own where it would cover another. One undo step. Error 1004 when nothing was played.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | no | The track to capture on. Left out: every track that heard something. (1 to 64 characters) |
+
+Result: `{ /** The clips made, one a track. */ clips: { track: TrackId; clip: ClipId; }[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/clips/capture`
+
+Sends: `clips.changed`
+
+Example, Keep the note just played (after tracks.playNote, tracks.playNote):
+
+```ts
+await ms.clips.capture({ track: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.capture",
+  "params": {
+    "track": "bells"
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "track": "bells",
+      "clip": "c1"
+    }
+  ]
+}
+```
+
+Example, Nothing was played:
+
+```ts
+await ms.clips.capture();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.capture",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.join
 
 Join clips on a track into one. Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.
@@ -12231,6 +12294,75 @@ await ms.tracks.setMidiOutput({ track: "bells", device: "IAC Driver Bus 1", chan
     "device": "IAC Driver Bus 1",
     "channel": 2
   }
+}
+```
+
+### tracks.playNote
+
+Play a note into a track now, as a keyboard would: for screen keyboards, phones, panels and agents. The note goes to the track's MIDI effects and instrument at once, whether or not the track is armed. Velocity 0 releases it, so send one call to press and one to let go. While the transport is recording on an armed track the note goes into the take; otherwise it is remembered and clips.capture can make a clip of it afterwards. For pads of a drum rack by pad number, see drums.hit.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `note` | `number` | yes | MIDI note number; 60 is middle C. (≥ 0, ≤ 127) |
+| `velocity` | `number` | no | How hard, 0 to 1. 0 releases the note. Default 0.8. (≥ 0, ≤ 1) |
+| `channel` | `number` | no | MIDI channel, 1 to 16. Default 1. (≥ 1, ≤ 16) |
+
+Result: `{ /** The note played. */ note: number; /** True when pressed, false when released. */ on: boolean; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/tracks/playNote` with arguments `track`, `note`, `velocity`
+
+Example, Press middle C:
+
+```ts
+await ms.tracks.playNote({ track: "bells", note: 60, velocity: 0.9 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.playNote",
+  "params": {
+    "track": "bells",
+    "note": 60,
+    "velocity": 0.9
+  }
+}
+```
+
+```json
+{
+  "note": 60,
+  "on": true
+}
+```
+
+Example, Let it go:
+
+```ts
+await ms.tracks.playNote({ track: "bells", note: 60, velocity: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.playNote",
+  "params": {
+    "track": "bells",
+    "note": 60,
+    "velocity": 0
+  }
+}
+```
+
+```json
+{
+  "note": 60,
+  "on": false
 }
 ```
 

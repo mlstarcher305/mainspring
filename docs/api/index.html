@@ -76,6 +76,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.update">tracks.update</a>
 <a href="#tracks.setInput">tracks.setInput</a>
 <a href="#tracks.setMidiOutput">tracks.setMidiOutput</a>
+<a href="#tracks.playNote">tracks.playNote</a>
 <h2>slots</h2>
 <a href="#slots.set">slots.set</a>
 <h2>clips</h2>
@@ -91,6 +92,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.splitAt">clips.splitAt</a>
 <a href="#clips.link">clips.link</a>
 <a href="#clips.unlink">clips.unlink</a>
+<a href="#clips.capture">clips.capture</a>
 <a href="#clips.join">clips.join</a>
 <a href="#clips.duplicate">clips.duplicate</a>
 <a href="#clips.setLoop">clips.setLoop</a>
@@ -2070,6 +2072,52 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div></div>
 </section>
+<section class="m" id="tracks.playNote"><h3>tracks.playNote</h3><p class="sum">Play a note into a track now, as a keyboard would: for screen keyboards, phones, panels and agents.</p>
+<p class="desc">The note goes to the track's MIDI effects and instrument at once, whether or not the track is armed. Velocity 0 releases it, so send one call to press and one to let go. While the transport is recording on an armed track the note goes into the take; otherwise it is remembered and clips.capture can make a clip of it afterwards. For pads of a drum rack by pad number, see drums.hit.</p>
+<div class="tags"><span class="tag">OSC /signalbox/tracks/playNote track note velocity</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>note</code> <span class="req">required</span></td><td><code>number</code></td><td>MIDI note number; 60 is middle C. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>velocity</code></td><td><code>number</code></td><td>How hard, 0 to 1. 0 releases the note. Default 0.8. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+<tr><td><code>channel</code></td><td><code>number</code></td><td>MIDI channel, 1 to 16. Default 1. <span style="color:var(--muted)">(≥ 1, ≤ 16)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The note played. */ note: number; /** True when pressed, false when released. */ on: boolean; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Press middle C</div>
+<pre>await ms.tracks.playNote({ track: &quot;bells&quot;, note: 60, velocity: 0.9 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.playNote&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;note&quot;: 60,
+    &quot;velocity&quot;: 0.9
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;note&quot;: 60,
+  &quot;on&quot;: true
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/playNote &quot;bells&quot; 60 0.9</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Let it go</div>
+<pre>await ms.tracks.playNote({ track: &quot;bells&quot;, note: 60, velocity: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.playNote&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;note&quot;: 60,
+    &quot;velocity&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;note&quot;: 60,
+  &quot;on&quot;: false
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/playNote &quot;bells&quot; 60 0</pre>
+</section>
 <h2 class="sec">slots</h2>
 <section class="m" id="slots.set"><h3>slots.set</h3><p class="sum">Put an instrument or effect in a track's slot, or empty it.</p>
 <p class="desc">Loading happens in the background while audio keeps playing; the old processor crossfades into the new one. The result says loading is under way; slot.changed reports when it is done, and session.error if it failed. Faust needs the &quot;faust&quot; capability, plugins the &quot;plugins&quot; capability (see session.hello). This is how every instrument (slot 0) and audio effect (slot 1 and up) is used, on any track: a new sound is a module for a slot, never a new track kind.</p>
@@ -2675,6 +2723,44 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;unlinked&quot;: 0
 }</pre></div></div>
+</section>
+<section class="m" id="clips.capture"><h3>clips.capture</h3><p class="sum">Make a clip of what was just played, without having recorded it.</p>
+<p class="desc">Every MIDI track remembers what it heard while it was not recording: its MIDI input while it is monitored, and notes played with tracks.playNote. This makes a MIDI clip of the last phrase (everything since the last silence of ten seconds, locate, or start or stop of the transport) on one track, or on every track that heard something, and forgets it. Played while the transport ran, the notes land where they sounded and the clip starts on the bar line before them. Played with the transport stopped, the first note starts the clip at the bar the playhead is in and the rest follow at the clock's tempo. Controllers and each note's own expression (MPE) come along. The clip goes on a lane of its own where it would cover another. One undo step. Error 1004 when nothing was played.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/clips/capture</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code></td><td><code>TrackId</code></td><td>The track to capture on. Left out: every track that heard something. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The clips made, one a track. */ clips: { track: TrackId; clip: ClipId; }[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Keep the note just played <span style="font-weight:400">(after tracks.playNote, tracks.playNote)</span></div>
+<pre>await ms.clips.capture({ track: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.capture&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;track&quot;: &quot;bells&quot;,
+      &quot;clip&quot;: &quot;c1&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/clips/capture</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing was played</div>
+<pre>await ms.clips.capture();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.capture&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/clips/capture</pre>
 </section>
 <section class="m" id="clips.join"><h3>clips.join</h3><p class="sum">Join clips on a track into one.</p>
 <p class="desc">Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.</p>
