@@ -223,7 +223,7 @@ double Arpeggiator::rateQuarters(int rateIndex) {
 
 std::vector<ParameterInfo> Arpeggiator::parameters() const {
     std::vector<ParameterInfo> ps;
-    ps.push_back(choiceParam("pattern", "Pattern", {"Up", "Down", "Up and down", "Random", "As played"}, Up));
+    ps.push_back(choiceParam("pattern", "Pattern", {"Up", "Down", "Up and down", "Random", "As played", "Converge", "Diverge", "Thumb"}, Up));
     ps.push_back(choiceParam("rate", "Rate", {"1/4", "1/8", "1/8 triplet", "1/16", "1/16 triplet", "1/32"}, 3));
     ParameterInfo oct;
     oct.id = "octaves";
@@ -240,12 +240,19 @@ std::vector<ParameterInfo> Arpeggiator::parameters() const {
     gate.defaultValue = 0.5f;
     ps.push_back(gate);
     ps.push_back(choiceParam("latch", "Latch", {"Off", "On"}, 0));
+    ParameterInfo swing;
+    swing.id = "swing";
+    swing.name = "Swing";
+    swing.min = 0.0f;
+    swing.max = 0.75f;
+    swing.defaultValue = 0.0f;
+    ps.push_back(swing);
     return ps;
 }
 
 void Arpeggiator::setParameter(int index, float value) {
     switch (index) {
-        case 0: pattern_ = toChoice(value, 5); break;
+        case 0: pattern_ = toChoice(value, kNumPatterns); break;
         case 1: {
             const int r = toChoice(value, 6);
             if (r != rate_) gridValid_ = false;
@@ -264,6 +271,7 @@ void Arpeggiator::setParameter(int index, float value) {
             latch_ = latch;
             break;
         }
+        case 5: swing_ = std::clamp(value, 0.0f, 0.75f); break;
         default: break;
     }
 }
@@ -344,6 +352,20 @@ void Arpeggiator::fireStep(MidiSink& out, int offset, double quarter, double ste
             index = static_cast<int>(random_ % static_cast<uint32_t>(n));
             if (n > 1 && index == lastIndex_) index = (index + 1) % n;
             break;
+        case Converge:
+        case Diverge: {
+            // From the outside in: lowest, highest, next lowest, next highest. Diverge is that backwards.
+            const int k = pattern_ == Converge ? step_ % n : n - 1 - step_ % n;
+            index = k % 2 == 0 ? k / 2 : n - 1 - k / 2;
+            break;
+        }
+        case Thumb: {
+            // The lowest note between each of the others: 0 1 0 2 0 3.
+            const int period = n > 1 ? 2 * (n - 1) : 1;
+            const int k = step_ % period;
+            index = k % 2 == 0 ? 0 : 1 + k / 2;
+            break;
+        }
         default: index = step_ % n; break;
     }
     lastIndex_ = index;
@@ -356,6 +378,14 @@ void Arpeggiator::fireStep(MidiSink& out, int offset, double quarter, double ste
     soundingOffQ_ = quarter + std::max(0.02, static_cast<double>(gate_)) * stepQ;
 }
 
+double Arpeggiator::due(double q, double stepQ, bool playing) const {
+    if (swing_ <= 0.0f) return q;
+    // With the transport running the late steps are the off-beats of the clock's grid; stopped, every
+    // second note from the key press.
+    const bool late = playing ? (std::llround(q / stepQ) & 1) != 0 : (step_ & 1) != 0;
+    return late ? q + static_cast<double>(swing_) * 0.5 * stepQ : q;
+}
+
 void Arpeggiator::processMidi(std::span<const MidiEvent> in, MidiSink& out, int numFrames, const TimeInfo& time) {
     double q0 = 0.0, perSample = 0.0;
     beat_.begin(time, q0, perSample);
@@ -363,7 +393,7 @@ void Arpeggiator::processMidi(std::span<const MidiEvent> in, MidiSink& out, int 
     const double q1 = q0 + perSample * numFrames;
     // Keep the grid on the clock: after a locate, a loop jump or a rate
     // change, the next step is the next grid line.
-    if (!gridValid_ || nextStepQ_ < q0 - 1e-9 || nextStepQ_ > q0 + stepQ + 1e-9) {
+    if (!gridValid_ || due(nextStepQ_, stepQ, time.playing) < q0 - 1e-9 || nextStepQ_ > q0 + stepQ + 1e-9) {
         nextStepQ_ = std::ceil(q0 / stepQ - 1e-9) * stepQ;
         gridValid_ = true;
     }
@@ -373,7 +403,7 @@ void Arpeggiator::processMidi(std::span<const MidiEvent> in, MidiSink& out, int 
     size_t ei = 0;
     for (;;) {
         const int tOff = sounding_ >= 0 ? offsetOf(soundingOffQ_, q0, perSample) : INT_MAX;
-        const int tStep = playCount_ > 0 ? offsetOf(nextStepQ_, q0, perSample) : INT_MAX;
+        const int tStep = playCount_ > 0 ? offsetOf(due(nextStepQ_, stepQ, time.playing), q0, perSample) : INT_MAX;
         const int tEv = ei < in.size() ? std::clamp(in[ei].offset, 0, numFrames - 1) : INT_MAX;
         const int t = std::min({tOff, tStep, tEv});
         if (t >= numFrames) break;
