@@ -8,6 +8,29 @@ import { connect } from '../../sdk/dist/index.js';
 import { withDaemon } from '../harness/daemon.mjs';
 import { waitFor } from '../harness/extension.mjs';
 
+test('a Tuner in a slot names the note a track plays', () =>
+  withDaemon(async ({ url }) => {
+    const ms = await connect({ url, client: 'tuner test' });
+    try {
+      const { id: track } = await ms.tracks.add({ kind: 'midi', name: 'Keys' });
+      await ms.slots.set({ track, slot: 0, kind: 'builtin', name: 'synth' });
+      await ms.slots.set({ track, slot: 1, kind: 'builtin', name: 'tuner' });
+      await waitFor(async () => (await ms.tracks.get({ track })).slots.find((s) => s.index === 1)?.loaded, 5000, 'the tuner');
+      const read = async () => Object.fromEntries((await ms.mixer.readouts({ strip: track, slot: 1 })).readouts.map((r) => [r.id, r]));
+      assert.equal((await read()).note.text, '-');
+      await ms.tracks.playNote({ track, note: 57, velocity: 0.9 });
+      await waitFor(async () => (await read()).note.text === 'A3', 5000, 'the tuner to hear A3');
+      const heard = await read();
+      assert.equal(heard.note.value, 57);
+      assert.ok(Math.abs(heard.cents.value) < 10, `in tune, got ${heard.cents.value} cents`);
+      assert.ok(Math.abs(heard.frequency.value - 220) < 2, `220 Hz, got ${heard.frequency.value}`);
+      assert.equal(heard.frequency.unit, 'Hz');
+      await ms.tracks.playNote({ track, note: 57, velocity: 0 });
+    } finally {
+      ms.close();
+    }
+  }));
+
 test('clips.fromLooper turns what was looped into a clip on a new audio track', () =>
   withDaemon(async ({ url }) => {
     const ms = await connect({ url, client: 'looper test' });

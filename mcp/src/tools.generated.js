@@ -1205,7 +1205,7 @@ export const tools = [
         "name": {
           "type": "string",
           "maxLength": 200,
-          "description": "Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module."
+          "description": "Built-in name (synth, sampler, click, tone, looper, ltc, tuner), or a display name for Faust code or a WebAssembly module."
         },
         "code": {
           "type": "string",
@@ -2129,7 +2129,7 @@ export const tools = [
   {
     "name": "mixer_readouts",
     "method": "mixer.readouts",
-    "description": "Read what the instrument or effect in a slot shows: its meters and positions, now.\n\nSome devices show values that nobody sets: the Compressor's gain reduction, the Looper's place in its loop and the loop's length. A Faust module gets one for every `hbargraph` or `vbargraph` it declares (a `[unit:dB]` in the label becomes the unit). Read it a few times a second to draw a meter. A device with nothing to show, and an empty slot, give an empty list. Plugins (AU, VST3, CLAP) have none.\n\nCan fail with: 1001 Not found.\n\nExample (The bells' synth shows nothing): {\"strip\":\"bells\",\"slot\":0}",
+    "description": "Read what the instrument or effect in a slot shows: its meters and positions, now.\n\nSome devices show values that nobody sets: the Compressor's gain reduction, the Looper's place in its loop and the loop's length, the Tuner's note, cents and frequency. A Faust module gets one for every `hbargraph` or `vbargraph` it declares (a `[unit:dB]` in the label becomes the unit). Read it a few times a second to draw a meter. A device with nothing to show, and an empty slot, give an empty list. Plugins (AU, VST3, CLAP) have none.\n\nCan fail with: 1001 Not found.\n\nExample (The bells' synth shows nothing): {\"strip\":\"bells\",\"slot\":0}",
     "inputSchema": {
       "type": "object",
       "properties": {

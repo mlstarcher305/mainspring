@@ -398,18 +398,33 @@ public:
             if (m.area.isEmpty()) continue;
             const float span = m.info.max - m.info.min;
             const float at = span != 0.0f ? std::clamp((m.value - m.info.min) / span, 0.0f, 1.0f) : 0.0f;
-            // A meter that tops out at zero (gain reduction) grows from the right.
-            const bool fromRight = m.info.max == 0.0f && m.info.min < 0.0f;
-            auto cell = m.area.toFloat();
-            auto bar = cell.withSizeKeepingCentre(cell.getWidth() - 12.0f, 6.0f).translated(0.0f, 8.0f);
-            g.setColour(t.window);
-            g.fillRoundedRectangle(bar, 3.0f);
-            g.setColour((bypassed_ ? t.textDim : t.accent).withAlpha(0.9f));
-            if (fromRight) g.fillRoundedRectangle(bar.withTrimmedLeft(bar.getWidth() * at), 3.0f);
-            else g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * at), 3.0f);
-            g.setColour(bypassed_ ? t.textDim : t.text);
-            g.setFont(t.font(t.smallFontSize));
-            g.drawText(readoutText(m), m.area.withTrimmedBottom(m.area.getHeight() / 2 + 2), juce::Justification::centredBottom, false);
+            if (!m.info.names.empty()) {
+                // One of a list of things (a tuner's note): the text, large, and no bar.
+                g.setColour(bypassed_ ? t.textDim : t.text);
+                g.setFont(t.font(t.fontSize + 5.0f, true));
+                g.drawText(readoutText(m), m.area, juce::Justification::centred, false);
+            } else {
+                // A meter that tops out at zero (gain reduction) grows from the right; one
+                // that runs the same way either side of zero (cents) grows from the middle.
+                const bool fromRight = m.info.max == 0.0f && m.info.min < 0.0f;
+                const bool fromMiddle = m.info.min < 0.0f && m.info.min == -m.info.max;
+                auto cell = m.area.toFloat();
+                auto bar = cell.withSizeKeepingCentre(cell.getWidth() - 12.0f, 6.0f).translated(0.0f, 8.0f);
+                g.setColour(t.window);
+                g.fillRoundedRectangle(bar, 3.0f);
+                g.setColour((bypassed_ ? t.textDim : t.accent).withAlpha(0.9f));
+                if (fromRight) {
+                    g.fillRoundedRectangle(bar.withTrimmedLeft(bar.getWidth() * at), 3.0f);
+                } else if (fromMiddle) {
+                    const float mid = bar.getCentreX(), to = bar.getX() + bar.getWidth() * at;
+                    g.fillRoundedRectangle(bar.withX(std::min(mid, to) - 1.0f).withWidth(std::abs(to - mid) + 2.0f), 2.0f);
+                } else {
+                    g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * at), 3.0f);
+                }
+                g.setColour(bypassed_ ? t.textDim : t.text);
+                g.setFont(t.font(t.smallFontSize));
+                g.drawText(readoutText(m), m.area.withTrimmedBottom(m.area.getHeight() / 2 + 2), juce::Justification::centredBottom, false);
+            }
             g.setColour(bypassed_ ? t.textDim.withAlpha(0.6f) : t.textDim);
             g.setFont(t.font(std::max(9.0f, t.smallFontSize - 1.0f)));
             g.drawText(juce::String(m.info.name), m.labelArea.reduced(3, 0), juce::Justification::centredTop, true);
@@ -633,6 +648,15 @@ private:
     };
 
     static juce::String readoutText(const Meter& m) {
+        if (!m.info.names.empty()) {
+            const auto at = static_cast<long>(std::lround(m.value - m.info.min));
+            return at >= 0 && at < static_cast<long>(m.info.names.size()) ? juce::String(m.info.names[static_cast<size_t>(at)]) : juce::String();
+        }
+        if (m.info.min < 0.0f && m.info.min == -m.info.max && m.info.unit.empty()) {
+            // Either side of zero: show the sign, and whole numbers.
+            const int v = static_cast<int>(std::lround(m.value));
+            return (v > 0 ? "+" : "") + juce::String(v);
+        }
         if (m.info.unit.empty()) {
             // A plain 0..1 value is a place or an amount: the bar says it all.
             if (m.info.min == 0.0f && m.info.max == 1.0f) return {};

@@ -13,6 +13,7 @@ add_executable(signalbox-engine-tests
   controls_tests.cpp
   looper_tests.cpp
   ltc_tests.cpp
+  tuner_tests.cpp
   spectrum_tests.cpp
   audio_to_midi_tests.cpp
   pattern_tests.cpp

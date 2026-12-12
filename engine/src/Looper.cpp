@@ -5,6 +5,7 @@
 #include "signalbox/Looper.h"
 
 #include "signalbox/Ltc.h"
+#include "signalbox/Tuner.h"
 
 #include <algorithm>
 #include <cmath>
@@ -288,12 +289,14 @@ void Looper::process(float* const* audio, int numChannels, int numFrames, std::s
 std::unique_ptr<Processor> makeBuiltinEffect(const std::string& name) {
     if (name == "looper") return std::make_unique<Looper>();
     if (name == "ltc") return std::make_unique<LtcOut>();
+    if (name == "tuner") return std::make_unique<Tuner>();
     return nullptr;
 }
 
 const std::vector<BuiltinEffectInfo>& builtinEffects() {
     static const std::vector<BuiltinEffectInfo> list = {
         {"looper", "Looper", "Records what passes through into a loop, plays it and layers more on top, in time with the track's clock."},
+        {"tuner", "Tuner", "Shows the note it hears and how many cents off it is. Mute silences the track while you tune."},
         {"ltc", "Timecode (LTC)", "Sends the timeline's time as an audio timecode signal while playing, for a lighting desk, video player or recorder."},
     };
     return list;

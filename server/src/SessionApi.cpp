@@ -1051,6 +1051,10 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
                    {"max", static_cast<double>(v.info.max)},
                    {"value", std::round(static_cast<double>(v.value) * 1e4) / 1e4}};
             if (!v.info.unit.empty()) j["unit"] = v.info.unit;
+            if (!v.info.names.empty()) {
+                const auto at = static_cast<long>(std::lround(v.value - v.info.min));
+                j["text"] = at >= 0 && at < static_cast<long>(v.info.names.size()) ? v.info.names[static_cast<size_t>(at)] : std::string();
+            }
             list.push_back(std::move(j));
         }
         return json{{"readouts", list}};

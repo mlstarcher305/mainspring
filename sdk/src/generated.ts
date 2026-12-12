@@ -1582,6 +1582,8 @@ export interface Readout {
   value: number;
   /** "dB", "s" and so on; left out when the value has no unit. */
   unit?: string;
+  /** For a readout that says one of a list of things (the Tuner's note): the text for the value now, such as "A4", or "-" for none. Left out for plain numbers. */
+  text?: string;
 }
 
 // ---------------------------------------------------------------- methods
@@ -1968,7 +1970,7 @@ export interface SlotsSetParams {
   slot: number;
   /** What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3, Audio Unit or CLAP plugin the app's scan found, by pluginId, desktop app only), "clap" (a CLAP plugin by the path of its .clap file, see docs/PLUGINS.md), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. */
   kind: SlotKind;
-  /** Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module. */
+  /** Built-in name (synth, sampler, click, tone, looper, ltc, tuner), or a display name for Faust code or a WebAssembly module. */
   name?: string;
   /** Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. */
   code?: string;
@@ -5142,7 +5144,7 @@ export class GeneratedApi {
     parameters: (params: MixerParametersParams): Promise<MixerParametersResult> => this.caller.call("mixer.parameters", params ?? {}),
     /**
      * Read what the instrument or effect in a slot shows: its meters and positions, now.
-     * Some devices show values that nobody sets: the Compressor's gain reduction, the Looper's place in its loop and the loop's length. A Faust module gets one for every `hbargraph` or `vbargraph` it declares (a `[unit:dB]` in the label becomes the unit). Read it a few times a second to draw a meter. A device with nothing to show, and an empty slot, give an empty list. Plugins (AU, VST3, CLAP) have none.
+     * Some devices show values that nobody sets: the Compressor's gain reduction, the Looper's place in its loop and the loop's length, the Tuner's note, cents and frequency. A Faust module gets one for every `hbargraph` or `vbargraph` it declares (a `[unit:dB]` in the label becomes the unit). Read it a few times a second to draw a meter. A device with nothing to show, and an empty slot, give an empty list. Plugins (AU, VST3, CLAP) have none.
      * Errors: NotFound.
      */
     readouts: (params: MixerReadoutsParams): Promise<MixerReadoutsResult> => this.caller.call("mixer.readouts", params ?? {}),

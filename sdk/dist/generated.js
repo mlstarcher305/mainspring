@@ -497,7 +497,7 @@ export class GeneratedApi {
         parameters: (params) => this.caller.call("mixer.parameters", params ?? {}),
         /**
          * Read what the instrument or effect in a slot shows: its meters and positions, now.
-         * Some devices show values that nobody sets: the Compressor's gain reduction, the Looper's place in its loop and the loop's length. A Faust module gets one for every `hbargraph` or `vbargraph` it declares (a `[unit:dB]` in the label becomes the unit). Read it a few times a second to draw a meter. A device with nothing to show, and an empty slot, give an empty list. Plugins (AU, VST3, CLAP) have none.
+         * Some devices show values that nobody sets: the Compressor's gain reduction, the Looper's place in its loop and the loop's length, the Tuner's note, cents and frequency. A Faust module gets one for every `hbargraph` or `vbargraph` it declares (a `[unit:dB]` in the label becomes the unit). Read it a few times a second to draw a meter. A device with nothing to show, and an empty slot, give an empty list. Plugins (AU, VST3, CLAP) have none.
          * Errors: NotFound.
          */
         readouts: (params) => this.caller.call("mixer.readouts", params ?? {}),

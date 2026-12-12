@@ -26,6 +26,12 @@ struct HeardNote {
 // A pure function: the same audio always gives the same notes.
 std::vector<HeardNote> detectMelody(const AudioData& audio, int64_t from, int64_t to, double sensitivity = 0.5);
 
+// One pitch estimate (the YIN method) from mono samples x[0 .. window + tauMax):
+// the period in samples, searched between tauMin and tauMax, and how unsure it
+// is (0 a clean tone .. 1 noise). `scratch` is working room; give it tauMax + 1
+// of capacity beforehand and nothing is allocated here.
+float pitchPeriod(const float* x, int window, int tauMin, int tauMax, std::vector<float>& scratch, float& unsure);
+
 // Drum hits in frames [from, to): each transient becomes a short note on the
 // General MIDI kick (36), snare (38) or closed hi-hat (42), chosen by where
 // the hit's energy sits (low, middle, high).
