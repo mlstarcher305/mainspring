@@ -1501,6 +1501,14 @@ void Engine::renderSpan(const TrackList& list, float* const* out, int numChannel
     }
     if (outClock >= 0 && outClock < activeClocks)
         clockOut_.span(clocks_[static_cast<size_t>(outClock)], start, numFrames, playing, offset);
+    const int tcFps = timecodeFps_.load(std::memory_order_relaxed);
+    if (tcFps != timecodeFor_) {
+        timecodeOut_.reset();
+        timecodeFor_ = tcFps;
+    }
+    if (tcFps > 0 && !offlineRenderThread)
+        timecodeOut_.span(clockOut_.buffer(), start, numFrames, playing, sampleRate_, tcFps,
+                          timecodeOffset_.load(std::memory_order_relaxed), offset);
     mixer_.beforeRender(list.tracks, clocks_.data(), activeClocks, start, numFrames, playing);
     // Tracks that are a sidechain key for others render first (see
     // Track::renderPass), so every listener hears this same span.

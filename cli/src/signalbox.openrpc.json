@@ -8478,7 +8478,7 @@
     },
     {
       "name": "sync.get",
-      "summary": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.",
+      "summary": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and whether MIDI timecode is sent.",
       "params": [],
       "result": {
         "name": "sync",
@@ -8499,7 +8499,9 @@
               "link": "",
               "linkAvailable": false,
               "linkPeers": 0,
-              "midiClockInBpm": 0
+              "midiClockInBpm": 0,
+              "timecodeFps": 0,
+              "timecodeOffsetSeconds": 0
             }
           },
           "x-check": [
@@ -8512,7 +8514,7 @@
     },
     {
       "name": "sync.set",
-      "summary": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.",
+      "summary": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.",
       "params": [
         {
           "name": "midiClockOut",
@@ -8540,6 +8542,30 @@
             "description": "A clock id, or \"\" to turn it off."
           },
           "description": "Clock to follow Ableton Link."
+        },
+        {
+          "name": "timecodeFps",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "enum": [
+              0,
+              24,
+              25,
+              30
+            ]
+          },
+          "description": "Send MIDI timecode for the timeline at this many frames a second; 0 turns it off."
+        },
+        {
+          "name": "timecodeOffsetSeconds",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 86400
+          },
+          "description": "The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00)."
         }
       ],
       "result": {
@@ -8551,6 +8577,9 @@
       "errors": [
         {
           "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
         }
       ],
       "x-osc": null,
@@ -8571,11 +8600,43 @@
               "link": "",
               "linkAvailable": false,
               "linkPeers": 0,
-              "midiClockInBpm": 0
+              "midiClockInBpm": 0,
+              "timecodeFps": 0,
+              "timecodeOffsetSeconds": 0
             }
           },
           "x-check": [
             "/midiClockOut"
+          ]
+        },
+        {
+          "name": "Send timecode at 25 frames a second, with the timeline starting at one hour",
+          "params": [
+            {
+              "name": "timecodeFps",
+              "value": 25
+            },
+            {
+              "name": "timecodeOffsetSeconds",
+              "value": 3600
+            }
+          ],
+          "result": {
+            "name": "sync",
+            "value": {
+              "midiClockOut": "",
+              "midiClockIn": "",
+              "link": "",
+              "linkAvailable": false,
+              "linkPeers": 0,
+              "midiClockInBpm": 0,
+              "timecodeFps": 25,
+              "timecodeOffsetSeconds": 3600
+            }
+          },
+          "x-check": [
+            "/timecodeFps",
+            "/timecodeOffsetSeconds"
           ]
         }
       ],
@@ -25722,14 +25783,16 @@
       "SyncState": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Which clocks send and follow outside clocks. These are studio settings: they stay when another project opens and are not saved in projects.",
+        "description": "Which clocks send and follow outside clocks, and the timecode sent for the timeline. These are studio settings: they stay when another project opens and are not saved in projects.",
         "required": [
           "midiClockOut",
           "midiClockIn",
           "link",
           "linkAvailable",
           "linkPeers",
-          "midiClockInBpm"
+          "midiClockInBpm",
+          "timecodeFps",
+          "timecodeOffsetSeconds"
         ],
         "properties": {
           "midiClockOut": {
@@ -25757,6 +25820,22 @@
             "type": "number",
             "minimum": 0,
             "description": "Tempo of the MIDI clock arriving now; 0 when none arrives."
+          },
+          "timecodeFps": {
+            "type": "integer",
+            "enum": [
+              0,
+              24,
+              25,
+              30
+            ],
+            "description": "MIDI timecode (MTC) sent for the timeline to the same output device as MIDI clock: frames a second, or 0 when off. No drop frame."
+          },
+          "timecodeOffsetSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 86400,
+            "description": "The time of day at the start of the timeline, in seconds: 3600 makes the timeline start at 01:00:00:00."
           }
         }
       },

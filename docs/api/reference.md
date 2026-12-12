@@ -5651,7 +5651,7 @@ await ms.events.unsubscribe({ events: ["clocks.tick"] });
 
 ### sync.get
 
-Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and whether MIDI timecode is sent.
 
 No parameters.
 
@@ -5681,23 +5681,27 @@ await ms.sync.get();
   "link": "",
   "linkAvailable": false,
   "linkPeers": 0,
-  "midiClockInBpm": 0
+  "midiClockInBpm": 0,
+  "timecodeFps": 0,
+  "timecodeOffsetSeconds": 0
 }
 ```
 
 ### sync.set
 
-Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `midiClockOut` | `string` | no | Clock to send as MIDI clock. |
 | `midiClockIn` | `string` | no | Clock to follow incoming MIDI clock. |
 | `link` | `string` | no | Clock to follow Ableton Link. |
+| `timecodeFps` | `0 \| 24 \| 25 \| 30` | no | Send MIDI timecode for the timeline at this many frames a second; 0 turns it off. (one of 0, 24, 25, 30) |
+| `timecodeOffsetSeconds` | `number` | no | The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00). (≥ 0, < 86400) |
 
 Result: `SyncState`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
 
 OSC: not available.
 
@@ -5725,7 +5729,40 @@ await ms.sync.set({ midiClockOut: "a" });
   "link": "",
   "linkAvailable": false,
   "linkPeers": 0,
-  "midiClockInBpm": 0
+  "midiClockInBpm": 0,
+  "timecodeFps": 0,
+  "timecodeOffsetSeconds": 0
+}
+```
+
+Example, Send timecode at 25 frames a second, with the timeline starting at one hour:
+
+```ts
+await ms.sync.set({ timecodeFps: 25, timecodeOffsetSeconds: 3600 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "sync.set",
+  "params": {
+    "timecodeFps": 25,
+    "timecodeOffsetSeconds": 3600
+  }
+}
+```
+
+```json
+{
+  "midiClockOut": "",
+  "midiClockIn": "",
+  "link": "",
+  "linkAvailable": false,
+  "linkPeers": 0,
+  "midiClockInBpm": 0,
+  "timecodeFps": 25,
+  "timecodeOffsetSeconds": 3600
 }
 ```
 
@@ -16337,7 +16374,7 @@ type ExportStatus = {
 
 ### SyncState
 
-Which clocks send and follow outside clocks. These are studio settings: they stay when another project opens and are not saved in projects.
+Which clocks send and follow outside clocks, and the timecode sent for the timeline. These are studio settings: they stay when another project opens and are not saved in projects.
 
 ```ts
 type SyncState = {
@@ -16353,6 +16390,10 @@ type SyncState = {
   linkPeers: number;
   /** Tempo of the MIDI clock arriving now; 0 when none arrives. */
   midiClockInBpm: number;
+  /** MIDI timecode (MTC) sent for the timeline to the same output device as MIDI clock: frames a second, or 0 when off. No drop frame. */
+  timecodeFps: 0 | 24 | 25 | 30;
+  /** The time of day at the start of the timeline, in seconds: 3600 makes the timeline start at 01:00:00:00. */
+  timecodeOffsetSeconds: number;
 };
 ```
 

@@ -60,6 +60,73 @@ void MidiClockOut::span(const Clock& clock, int64_t start, int numFrames, bool p
     wasPlaying_ = true;
 }
 
+Timecode timecodeOfFrame(int64_t frame, int fps) {
+    fps = std::max(1, fps);
+    frame = std::max<int64_t>(0, frame);
+    const int64_t seconds = frame / fps;
+    Timecode t;
+    t.frames = static_cast<int>(frame % fps);
+    t.seconds = static_cast<int>(seconds % 60);
+    t.minutes = static_cast<int>((seconds / 60) % 60);
+    t.hours = static_cast<int>((seconds / 3600) % 24);
+    return t;
+}
+
+void MidiTimecodeOut::fullFrame(std::vector<MidiEvent>& out, int offset, int64_t frame, int fps) {
+    if (out.size() + 2 > out.capacity()) return;
+    const Timecode t = timecodeOfFrame(frame, fps);
+    out.push_back({offset, 0xF0, static_cast<uint8_t>((rateCode(fps) << 5) | t.hours), static_cast<uint8_t>(t.minutes)});
+    out.push_back({offset, 0xF7, static_cast<uint8_t>(t.seconds), static_cast<uint8_t>(t.frames)});
+}
+
+void MidiTimecodeOut::fullFrameBytes(const MidiEvent& first, const MidiEvent& second, uint8_t bytes[10]) {
+    const uint8_t b[10] = {0xF0, 0x7F, 0x7F, 0x01, 0x01, first.data1, first.data2, second.data1, second.data2, 0xF7};
+    std::copy(b, b + 10, bytes);
+}
+
+void MidiTimecodeOut::span(std::vector<MidiEvent>& out, int64_t start, int numFrames, bool playing, double sampleRate,
+                           int fps, double offsetSeconds, int blockOffset) {
+    if (numFrames <= 0 || sampleRate <= 0 || fps <= 0) return;
+    // Time of day in quarter frames: four to a frame.
+    const double perSample = fps * 4.0 / sampleRate;
+    const double qf0 = (static_cast<double>(start) / sampleRate + offsetSeconds) * fps * 4.0;
+    const auto frameNow = static_cast<int64_t>(std::floor(qf0 / 4.0 + 1e-9));
+    if (!playing) {
+        // Stopped: say where the playhead is whenever that changes.
+        if (wasPlaying_ || frameNow != lastFull_) {
+            fullFrame(out, blockOffset, frameNow, fps);
+            lastFull_ = frameNow;
+        }
+        wasPlaying_ = false;
+        expect_ = -1;
+        return;
+    }
+    if (!wasPlaying_ || start != expect_) fullFrame(out, blockOffset, frameNow, fps);
+    const double qf1 = qf0 + numFrames * perSample;
+    for (auto k = static_cast<int64_t>(std::ceil(qf0 - 1e-9)); static_cast<double>(k) < qf1 - 1e-9; ++k) {
+        if (k < 0) continue;
+        const int piece = static_cast<int>(k & 7);
+        // The eight pieces spell the frame that began with piece 0.
+        const Timecode t = timecodeOfFrame((k - piece) / 4, fps);
+        int nibble = 0;
+        switch (piece) {
+            case 0: nibble = t.frames & 0x0F; break;
+            case 1: nibble = (t.frames >> 4) & 0x01; break;
+            case 2: nibble = t.seconds & 0x0F; break;
+            case 3: nibble = (t.seconds >> 4) & 0x03; break;
+            case 4: nibble = t.minutes & 0x0F; break;
+            case 5: nibble = (t.minutes >> 4) & 0x03; break;
+            case 6: nibble = t.hours & 0x0F; break;
+            default: nibble = ((t.hours >> 4) & 0x01) | (rateCode(fps) << 1); break;
+        }
+        const auto at = static_cast<int>(std::clamp<int64_t>(static_cast<int64_t>(std::llround((static_cast<double>(k) - qf0) / perSample)), 0, numFrames - 1));
+        if (out.size() < out.capacity()) out.push_back({blockOffset + at, 0xF1, static_cast<uint8_t>((piece << 4) | nibble), 0});
+    }
+    expect_ = start + numFrames;
+    wasPlaying_ = true;
+    lastFull_ = -1;
+}
+
 void MidiClockFollower::reset() { *this = MidiClockFollower{}; }
 
 MidiClockFollower::Action MidiClockFollower::feed(uint8_t status, uint8_t d1, uint8_t d2, int64_t deviceSample,

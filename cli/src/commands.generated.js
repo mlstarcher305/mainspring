@@ -2966,7 +2966,7 @@ export const commands = [
     "namespace": "sync",
     "verb": "get",
     "method": "sync.get",
-    "summary": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.",
+    "summary": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and whether MIDI timecode is sent.",
     "params": [],
     "example": {
       "name": "Read the sync settings",
@@ -2980,7 +2980,7 @@ export const commands = [
     "namespace": "sync",
     "verb": "set",
     "method": "sync.set",
-    "summary": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.",
+    "summary": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.",
     "params": [
       {
         "name": "midiClockOut",
@@ -3005,6 +3005,28 @@ export const commands = [
         "positional": false,
         "type": "string",
         "description": "Clock to follow Ableton Link."
+      },
+      {
+        "name": "timecodeFps",
+        "flag": "timecode-fps",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "enum": [
+          0,
+          24,
+          25,
+          30
+        ],
+        "description": "Send MIDI timecode for the timeline at this many frames a second; 0 turns it off."
+      },
+      {
+        "name": "timecodeOffsetSeconds",
+        "flag": "timecode-offset-seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00)."
       }
     ],
     "example": {

@@ -1451,7 +1451,7 @@ signalbox extensions logs org.signalbox.step-sequencer --lines 20
 
 ### signalbox sync get
 
-Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.
+Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and whether MIDI timecode is sent.
 
 ```
 signalbox sync get
@@ -1465,15 +1465,17 @@ signalbox sync get
 
 ### signalbox sync set
 
-Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.
+Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.
 
 ```
-signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--link <string>]
+signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--link <string>] [--timecode-fps <integer>] [--timecode-offset-seconds <number>]
 ```
 
 - `--midi-clock-out` (string): Clock to send as MIDI clock.
 - `--midi-clock-in` (string): Clock to follow incoming MIDI clock.
 - `--link` (string): Clock to follow Ableton Link.
+- `--timecode-fps` (0 | 24 | 25 | 30): Send MIDI timecode for the timeline at this many frames a second; 0 turns it off.
+- `--timecode-offset-seconds` (number): The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00).
 
 Example, send clock A as MIDI clock:
 

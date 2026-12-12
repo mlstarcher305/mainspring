@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<!-- Signalbox control surface: mix, cues and loopers from a tablet or phone.
+     Served by Signalbox at http://<computer>:7400/surface/
+     SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#141311">
+<title>Signalbox surface</title>
+<style>
+  :root { --bg:#141311; --card:#1d1c19; --line:#2e2c27; --fg:#efe9df; --muted:#9a938a; --accent:#e58a55; --on:#7fd18b; --warn:#e0b34f; --hot:#e0604f;
+          --mono:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+         display:flex; flex-direction:column; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+         overscroll-behavior:none; user-select:none; -webkit-user-select:none; }
+  button { font:inherit; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; touch-action:manipulation; }
+  button:active { transform:scale(.97); }
+  button:disabled { opacity:.4; }
+  .bar { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .bar .t { min-width:64px; font-weight:600; }
+  .bar .t.on { background:var(--on); border-color:var(--on); color:#10230f; }
+  .bar .t.rec.on { background:var(--hot); border-color:var(--hot); color:#fff; }
+  .bar .t.click.on { background:var(--accent); border-color:var(--accent); color:#2a1206; }
+  .where { font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:22px; margin-left:6px; }
+  .where small { color:var(--muted); font-size:13px; margin-left:8px; }
+  .status { margin-left:auto; font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#6b6258; }
+  .dot.open { background:var(--on); } .dot.connecting { background:var(--warn); }
+  nav { display:flex; gap:6px; padding:8px 12px 0; }
+  nav button { border-radius:10px 10px 0 0; border-bottom:none; padding:9px 16px; color:var(--muted); }
+  nav button.sel { color:var(--fg); background:#26241f; }
+  main { flex:1; min-height:0; overflow:auto; padding:12px; border-top:1px solid var(--line); }
+  .msg { background:#3a2a1a; border:1px solid #6a4a2a; padding:10px 14px; font-size:14px; display:none; }
+  .empty { color:var(--muted); padding:28px 8px; text-align:center; }
+
+  /* Mix: one column per track and group. */
+  .mix { display:flex; gap:8px; height:100%; min-height:320px; }
+  .strip { flex:0 0 92px; display:flex; flex-direction:column; gap:8px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 8px; }
+  .strip.group { background:#22201b; margin-left:6px; }
+  .strip .name { font-size:13px; font-weight:600; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .strip .kind { font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); text-align:center; margin-top:-6px; }
+  .level { flex:1; min-height:120px; display:flex; gap:6px; align-items:stretch; touch-action:none; cursor:ns-resize; }
+  .meter { flex:0 0 12px; background:#11100e; border-radius:6px; position:relative; overflow:hidden; }
+  .meter i { position:absolute; left:0; right:0; bottom:0; height:0; background:linear-gradient(to top,var(--on) 0 78%,var(--warn) 78% 91%,var(--hot) 91%); background-size:100% 1000px; background-position:bottom; }
+  .meter.clip { outline:2px solid var(--hot); }
+  .travel { flex:1; position:relative; background:#11100e; border-radius:8px; }
+  .travel b { position:absolute; left:4px; right:4px; height:3px; border-radius:2px; background:var(--accent); }
+  .travel u { position:absolute; left:0; right:0; height:1px; background:var(--line); }
+  .db { font-family:var(--mono); font-variant-numeric:tabular-nums; text-align:center; font-size:16px; background:#11100e; color:var(--fg);
+        border:1px solid var(--line); border-radius:8px; padding:7px 2px; width:100%; user-select:text; -webkit-user-select:text; }
+  .ms { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .ms button { padding:9px 0; font-weight:600; font-size:14px; border-radius:9px; }
+  .ms .m.on { background:#5a2a20; border-color:#7a3a2c; }
+  .ms .s.on { background:var(--warn); border-color:var(--warn); color:#2a2006; }
+  .strip.group .ms { grid-template-columns:1fr; }
+
+  /* Cues */
+  .cuebar { display:flex; gap:10px; margin-bottom:12px; }
+  .go { flex:1; font-size:28px; font-weight:700; padding:22px; background:var(--on); border-color:var(--on); color:#10230f; }
+  .cue { display:flex; align-items:center; gap:12px; padding:14px 12px; border:1px solid var(--line); border-radius:12px; margin-bottom:8px; background:var(--card); }
+  .cue.now { border-color:var(--on); box-shadow:inset 4px 0 0 var(--on); }
+  .cue.next { border-color:var(--accent); box-shadow:inset 4px 0 0 var(--accent); }
+  .cue .n { font-family:var(--mono); color:var(--muted); width:28px; }
+  .cue .title { flex:1; font-size:18px; font-weight:600; }
+  .cue .at { font-family:var(--mono); color:var(--muted); font-size:14px; }
+
+  /* Loopers */
+  .looper { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; }
+  .looper h3 { margin:0 0 10px; font-size:15px; }
+  .looper .modes { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .looper .modes button { padding:20px 0; font-size:18px; font-weight:600; }
+  .looper .modes button.sel { background:var(--accent); border-color:var(--accent); color:#2a1206; }
+  .looper .modes button.sel[data-m="1"] { background:var(--hot); border-color:var(--hot); color:#fff; }
+  .looper .modes button.sel[data-m="2"] { background:var(--on); border-color:var(--on); color:#10230f; }
+  .looper .clear { margin-top:8px; width:100%; color:var(--muted); }
+
+  /* Clocks */
+  .clock { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; display:grid; grid-template-columns:1fr auto auto auto; gap:10px; align-items:center; }
+  .clock .id { font-weight:600; } .clock .id small { color:var(--muted); font-family:var(--mono); margin-left:8px; }
+  .clock .bpm { font-family:var(--mono); font-size:24px; font-variant-numeric:tabular-nums; min-width:76px; text-align:right; }
+  .clock button { width:54px; font-size:20px; }
+</style>
+</head>
+<body>
+<div class="msg" id="msg"></div>
+<div class="bar">
+  <button class="t" id="play" title="Play">Play</button>
+  <button class="t" id="stop" title="Stop">Stop</button>
+  <button class="t rec" id="rec" title="Record on armed tracks">Rec</button>
+  <button class="t click" id="click" title="Metronome">Click</button>
+  <span class="where"><span id="barbeat">1.1</span><small id="time">0:00.0</small></span>
+  <span class="status"><span class="dot" id="dot"></span><span id="status">connecting</span></span>
+</div>
+<nav id="tabs">
+  <button data-tab="mix" class="sel">Mix</button>
+  <button data-tab="cues">Cues</button>
+  <button data-tab="loopers">Loopers</button>
+  <button data-tab="clocks">Clocks</button>
+</nav>
+<main>
+  <section id="mix" class="mix"></section>
+  <section id="cues" hidden></section>
+  <section id="loopers" hidden></section>
+  <section id="clocks" hidden></section>
+</main>
+
+<script type="module">
+import { connect } from '/sdk/index.js';
+import { MIN_DB, MAX_DB, gainToDb, formatDb, parseDb, meterFill, formatTime, readSurface, setLevel, setMuted, latestOnly } from './surface.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const token = params.get('token') ?? localStorage.getItem('signalbox.token') ?? undefined;
+if (params.get('token')) localStorage.setItem('signalbox.token', params.get('token'));
+
+let ms;
+let model = { strips: [], loopers: [], cues: [], cueState: {}, clocks: [], transport: {} };
+const stripEls = new Map();  // id -> { el, strip, dragging }
+let tab = localStorage.getItem('signalbox.surface.tab') || 'mix';
+
+function showError(text) {
+  $('msg').textContent = text;
+  $('msg').style.display = text ? 'block' : 'none';
+}
+const guard = (fn) => async (...a) => { try { await fn(...a); showError(''); } catch (e) { showError(e.message); } };
+
+function showTab(name) {
+  tab = name;
+  localStorage.setItem('signalbox.surface.tab', name);
+  for (const b of $('tabs').children) b.classList.toggle('sel', b.dataset.tab === name);
+  for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== name;
+}
+for (const b of $('tabs').children) b.onclick = () => showTab(b.dataset.tab);
+
+// ---- transport
+
+function renderTransport(t) {
+  model.transport = { ...model.transport, ...t };
+  $('play').classList.toggle('on', !!model.transport.playing);
+  $('rec').classList.toggle('on', !!model.transport.recording || !!model.transport.recordWaiting);
+  $('click').classList.toggle('on', !!model.transport.metronome);
+  if (!model.transport.playing) $('time').textContent = formatTime(model.transport.positionSeconds);
+}
+$('play').onclick = guard(async () => renderTransport(await ms.transport.play()));
+$('stop').onclick = guard(async () => renderTransport(await ms.transport.stop()));
+$('rec').onclick = guard(async () => renderTransport(await ms.transport.record({ on: !(model.transport.recording || model.transport.recordWaiting) })));
+$('click').onclick = guard(async () => renderTransport(await ms.transport.setMetronome({ on: !model.transport.metronome })));
+
+// ---- mix
+
+const sendLevel = latestOnly((id, db) => setLevel(ms, stripEls.get(id).strip, db));
+const yOf = (db) => `${(1 - (db - MIN_DB) / (MAX_DB - MIN_DB)) * 100}%`;
+
+function showLevel(entry, db) {
+  entry.strip.db = db;
+  if (document.activeElement !== entry.field) entry.field.value = formatDb(db);
+  entry.mark.style.top = `calc(${yOf(db)} - 1px)`;
+}
+
+function buildStrip(strip) {
+  const el = document.createElement('div');
+  el.className = 'strip' + (strip.type === 'group' ? ' group' : '');
+  el.innerHTML = `
+    <div class="name"></div><div class="kind"></div>
+    <div class="level" title="Drag up or down to change the level"><div class="meter"><i></i></div><div class="travel"><u></u><b></b></div></div>
+    <input class="db" inputmode="text" enterkeyhint="done" aria-label="Level in dB">
+    <div class="ms"><button class="m" title="Mute">M</button>${strip.type === 'track' ? '<button class="s" title="Solo">S</button>' : ''}</div>`;
+  const entry = { el, strip, field: el.querySelector('.db'), mark: el.querySelector('.travel b'), fill: el.querySelector('.meter i'), meter: el.querySelector('.meter') };
+  el.querySelector('.travel u').style.top = yOf(0);  // the 0 dB line
+  // Drag anywhere on the level area: the whole height is the range, movement is relative.
+  const level = el.querySelector('.level');
+  let from = null;
+  level.onpointerdown = (e) => { level.setPointerCapture(e.pointerId); entry.held = true; from = { y: e.clientY, db: entry.strip.db, h: level.clientHeight }; };
+  level.onpointermove = (e) => {
+    if (!from) return;
+    const db = Math.max(MIN_DB, Math.min(MAX_DB, from.db + ((from.y - e.clientY) / from.h) * (MAX_DB - MIN_DB)));
+    showLevel(entry, Math.round(db * 10) / 10);
+    sendLevel(entry.strip.id, entry.strip.db).catch((err) => showError(err.message));
+  };
+  level.onpointerup = level.onpointercancel = () => { from = null; entry.held = false; };
+  level.ondblclick = () => { showLevel(entry, 0); sendLevel(entry.strip.id, 0); };
+  entry.field.onfocus = () => entry.field.select();
+  entry.field.onchange = () => {
+    const db = parseDb(entry.field.value);
+    entry.field.blur();
+    if (db === null) return showLevel(entry, entry.strip.db);
+    showLevel(entry, db);
+    sendLevel(entry.strip.id, db).catch((err) => showError(err.message));
+  };
+  el.querySelector('.m').onclick = guard(async () => { await setMuted(ms, entry.strip, !entry.strip.muted); entry.strip.muted = !entry.strip.muted; paintStrip(entry); });
+  const solo = el.querySelector('.s');
+  if (solo) solo.onclick = guard(async () => { await ms.tracks.update({ track: entry.strip.id, solo: !entry.strip.solo }); entry.strip.solo = !entry.strip.solo; paintStrip(entry); });
+  return entry;
+}
+
+function paintStrip(entry) {
+  const s = entry.strip;
+  entry.el.querySelector('.name').textContent = s.name;
+  entry.el.querySelector('.kind').textContent = s.type;
+  entry.el.querySelector('.m').classList.toggle('on', s.muted);
+  entry.el.querySelector('.s')?.classList.toggle('on', s.solo);
+  showLevel(entry, s.db);
+}
+
+function renderMix() {
+  const keep = new Set(model.strips.map((s) => s.id));
+  for (const [id, e] of stripEls) if (!keep.has(id)) { e.el.remove(); stripEls.delete(id); }
+  if (!model.strips.length) { $('mix').innerHTML = '<div class="empty">No tracks yet.</div>'; return; }
+  $('mix').querySelector('.empty')?.remove();
+  for (const s of model.strips) {
+    let entry = stripEls.get(s.id);
+    if (!entry) { entry = buildStrip(s); stripEls.set(s.id, entry); }
+    entry.strip = s;
+    $('mix').append(entry.el);  // keeps the order
+    paintStrip(entry);
+  }
+}
+
+async function pollMeters() {
+  if (ms && tab === 'mix' && !document.hidden) {
+    try {
+      const { strips } = await ms.mixer.meters();
+      for (const m of strips) {
+        const e = stripEls.get(m.strip);
+        if (!e) continue;
+        e.fill.style.height = `${meterFill(Math.max(...m.peak)) * 100}%`;
+        e.meter.classList.toggle('clip', !!m.clipped);
+      }
+    } catch { /* the next round tries again */ }
+  }
+  setTimeout(pollMeters, 100);
+}
+
+// ---- cues
+
+function renderCues() {
+  const box = $('cues');
+  const st = model.cueState ?? {};
+  if (!model.cues.length) { box.innerHTML = '<div class="empty">No cues yet. Add markers in Signalbox and turn them into cues in the Cues view.</div>'; return; }
+  box.innerHTML = '<div class="cuebar"><button class="go">GO</button><button class="cancel">Cancel</button></div>';
+  box.querySelector('.go').onclick = guard(() => ms.cues.go());
+  box.querySelector('.cancel').onclick = guard(() => ms.cues.cancel());
+  box.querySelector('.cancel').disabled = !st.queued && st.waitLeft == null;
+  model.cues.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = 'cue' + (c.id === st.current ? ' now' : '') + (c.id === st.queued ? ' next' : '');
+    row.innerHTML = '<span class="n"></span><span class="title"></span><span class="at"></span>';
+    row.querySelector('.n').textContent = String(i + 1);
+    row.querySelector('.title').textContent = c.title;
+    row.querySelector('.at').textContent = c.startSeconds == null ? '' : formatTime(c.startSeconds);
+    row.onclick = guard(() => ms.cues.jump({ cue: c.id }));
+    box.append(row);
+  });
+}
+
+// ---- loopers
+
+function renderLoopers() {
+  const box = $('loopers');
+  if (!model.loopers.length) { box.innerHTML = '<div class="empty">No loopers yet. Add the Looper effect to a track in Signalbox.</div>'; return; }
+  box.innerHTML = '';
+  for (const l of model.loopers) {
+    const el = document.createElement('div');
+    el.className = 'looper';
+    el.innerHTML = '<h3></h3><div class="modes"></div><button class="clear">Clear loop</button>';
+    el.querySelector('h3').textContent = `${l.stripName} · slot ${l.slot + 1}`;
+    l.modes.forEach((name, m) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.dataset.m = String(m);
+      b.classList.toggle('sel', m === l.mode);
+      b.onclick = guard(async () => {
+        await ms.mixer.setParameter({ strip: l.strip, slot: l.slot, id: 'mode', value: m });
+        l.mode = m;
+        renderLoopers();
+      });
+      el.querySelector('.modes').append(b);
+    });
+    el.querySelector('.clear').onclick = guard(async () => {
+      await ms.mixer.setParameter({ strip: l.strip, slot: l.slot, id: 'clear', value: 1 });
+      await ms.mixer.setParameter({ strip: l.strip, slot: l.slot, id: 'clear', value: 0 });
+    });
+    box.append(el);
+  }
+}
+
+// ---- clocks
+
+const sendTempo = latestOnly((clock, bpm) => ms.clocks.setTempo({ clock, bpm }));
+function renderClocks() {
+  const box = $('clocks');
+  box.innerHTML = '';
+  for (const c of model.clocks) {
+    const el = document.createElement('div');
+    el.className = 'clock';
+    el.innerHTML = '<span class="id"></span><button data-d="-1">−</button><span class="bpm"></span><button data-d="1">+</button>';
+    el.querySelector('.id').innerHTML = `Clock ${c.id}<small>${c.meter.numerator}/${c.meter.denominator}</small>`;
+    el.querySelector('.bpm').textContent = (Math.round(c.bpm * 10) / 10).toString();
+    for (const b of el.querySelectorAll('button'))
+      b.onclick = () => { c.bpm = Math.max(20, Math.min(400, Math.round(c.bpm) + Number(b.dataset.d))); el.querySelector('.bpm').textContent = String(c.bpm); sendTempo(c.id, c.bpm).catch((e) => showError(e.message)); };
+    box.append(el);
+  }
+}
+
+// ---- wiring
+
+// Changes tend to come in bursts; one read a moment later covers them all.
+let soon = 0;
+function refreshSoon() {
+  clearTimeout(soon);
+  soon = setTimeout(refresh, 150);
+}
+
+let refreshing = false, again = false;
+async function refresh() {
+  if (refreshing) { again = true; return; }
+  refreshing = true;
+  try {
+    do {
+      again = false;
+      const next = await readSurface(ms);
+      // A level under someone's finger stays where the finger put it.
+      next.strips.forEach((s) => { const e = stripEls.get(s.id); if (e?.held) s.db = e.strip.db; });
+      model = next;
+      renderTransport(model.transport);
+      renderMix(); renderCues(); renderLoopers(); renderClocks();
+    } while (again);
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    refreshing = false;
+  }
+}
+
+async function start() {
+  try {
+    ms = await connect({ token, client: 'control surface' });
+  } catch {
+    $('status').textContent = 'offline';
+    showError(token ? 'Cannot reach Signalbox. Is it running, with other devices allowed?'
+                    : 'This page needs the pairing link from Signalbox (it ends in ?token=…).');
+    setTimeout(start, 2000);
+    return;
+  }
+  showError('');
+  const state = (s) => { $('dot').className = 'dot ' + s; $('status').textContent = s === 'open' ? 'connected' : s; };
+  state('open');
+  ms.onState((s) => { state(s); if (s === 'open') refreshSoon(); });
+  ms.on('transport.changed', renderTransport);
+  ms.on('clocks.tick', (t) => {
+    const first = t.clocks[0];
+    if (first) $('barbeat').textContent = `${first.bar}.${first.beat}`;
+    if (model.transport.sampleRate) $('time').textContent = formatTime(t.positionSamples / model.transport.sampleRate);
+  });
+  // A track's own change (often this page's drag coming back) updates just that strip.
+  ms.on('track.changed', (t) => {
+    const e = stripEls.get(t.id);
+    if (!e) return refreshSoon();
+    Object.assign(e.strip, { name: t.name || t.id, muted: t.muted, solo: t.solo });
+    if (!e.held) e.strip.db = gainToDb(t.gain);
+    paintStrip(e);
+    if ((t.slots ?? []).some((sl) => sl.name === 'looper') !== model.loopers.some((l) => l.strip === t.id)) refreshSoon();
+  });
+  for (const ev of ['tracks.changed', 'mixer.changed', 'slot.changed', 'cues.changed', 'clocks.changed', 'project.changed'])
+    ms.on(ev, refreshSoon);
+  ms.on('cues.state', (st) => { model.cueState = st; renderCues(); if (st.positionSeconds != null) $('time').textContent = formatTime(st.positionSeconds); });
+  showTab(tab);
+  await refresh();
+  pollMeters();
+}
+
+start();
+</script>
+</body>
+</html>

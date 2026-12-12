@@ -2959,7 +2959,7 @@ export const tools = [
   {
     "name": "sync_get",
     "method": "sync.get",
-    "description": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link.",
+    "description": "Which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and whether MIDI timecode is sent.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -2974,7 +2974,7 @@ export const tools = [
   {
     "name": "sync_set",
     "method": "sync.set",
-    "description": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link. Leave a field out to keep it.\n\nCan fail with: 1001 Not found.\n\nExample (Send clock A as MIDI clock): {\"midiClockOut\":\"a\"}",
+    "description": "Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Send clock A as MIDI clock): {\"midiClockOut\":\"a\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2989,6 +2989,22 @@ export const tools = [
         "link": {
           "type": "string",
           "description": "Clock to follow Ableton Link."
+        },
+        "timecodeFps": {
+          "type": "integer",
+          "enum": [
+            0,
+            24,
+            25,
+            30
+          ],
+          "description": "Send MIDI timecode for the timeline at this many frames a second; 0 turns it off."
+        },
+        "timecodeOffsetSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 86400,
+          "description": "The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00)."
         }
       },
       "required": [],

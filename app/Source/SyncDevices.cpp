@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SyncDevices.h"
 
+#include "signalbox/Sync.h"
+
 namespace signalbox::app {
 
 namespace {
@@ -27,13 +29,24 @@ void SyncDevices::afterBlock(int numSamples, double sampleRate) {
     const auto msgs = session_.syncOutput();
     if (msgs.empty()) return;
     const double now = juce::Time::getMillisecondCounterHiRes() + latencyMs_.load(std::memory_order_relaxed);
-    for (const auto& m : msgs) {
+    for (size_t i = 0; i < msgs.size(); ++i) {
+        const auto& m = msgs[i];
         Timed t;
         t.ms = now + 1000.0 * juce::jlimit(0, numSamples, m.offset) / sampleRate;
-        t.bytes[0] = m.status;
-        t.bytes[1] = m.data1;
-        t.bytes[2] = m.data2;
-        t.size = m.status == 0xF2 ? 3 : 1;
+        if (m.status == 0xF0) {
+            // A timecode full frame comes as a pair (see MidiTimecodeOut).
+            if (i + 1 >= msgs.size() || msgs[i + 1].status != 0xF7) continue;
+            MidiTimecodeOut::fullFrameBytes(m, msgs[i + 1], t.bytes);
+            t.size = 10;
+            ++i;
+        } else if (m.status == 0xF7) {
+            continue;
+        } else {
+            t.bytes[0] = m.status;
+            t.bytes[1] = m.data1;
+            t.bytes[2] = m.data2;
+            t.size = m.status == 0xF2 ? 3 : m.status == 0xF1 ? 2 : 1;  // song position, timecode quarter frame, clock
+        }
         queue_.push(t);
     }
 }
@@ -81,6 +94,8 @@ void SyncDevices::save() const {
     o->setProperty("midiClockOut", juce::String(s.midiClockOut));
     o->setProperty("midiClockIn", juce::String(s.midiClockIn));
     o->setProperty("link", juce::String(s.externalClock));
+    o->setProperty("timecodeFps", s.timecodeFps);
+    o->setProperty("timecodeOffset", s.timecodeOffset);
     const auto f = settingsFile();
     f.getParentDirectory().createDirectory();
     f.replaceWithText(juce::JSON::toString(juce::var(o)));
@@ -93,6 +108,7 @@ void SyncDevices::restore() {
     session_.setMidiClockOut(v["midiClockOut"].toString().toStdString());
     session_.setMidiClockIn(v["midiClockIn"].toString().toStdString());
     session_.setExternalClock(v["link"].toString().toStdString());
+    session_.setTimecodeOut(static_cast<int>(v.getProperty("timecodeFps", 0)), static_cast<double>(v.getProperty("timecodeOffset", 0.0)));
 }
 
 juce::String SyncDevices::summary() const {
@@ -101,6 +117,7 @@ juce::String SyncDevices::summary() const {
     if (!s.externalClock.empty()) parts.add("Link");
     if (!s.midiClockIn.empty()) parts.add("MIDI in");
     if (!s.midiClockOut.empty() && outId_.isNotEmpty()) parts.add("MIDI out");
+    if (s.timecodeFps > 0 && outId_.isNotEmpty()) parts.add("timecode");
     return parts.isEmpty() ? juce::String("Sync") : "Sync: " + parts.joinIntoString(", ");
 }
 
@@ -136,18 +153,38 @@ void SyncDevices::showMenu(juce::Component& anchor) {
         session_.setMidiClockOut(id);
         after();
     });
-    out.addSeparator();
-    out.addSectionHeader("Send to");
-    out.addItem("No device", true, outId_.isEmpty(), [this, after] {
-        openOutput({});
-        after();
-    });
-    for (const auto& d : juce::MidiOutput::getAvailableDevices())
-        out.addItem(d.name, true, d.identifier == outId_, [this, after, id = d.identifier] {
-            openOutput(id);
+    // MIDI clock and timecode share one output device; both submenus offer it.
+    const auto devices = juce::MidiOutput::getAvailableDevices();
+    auto addDevices = [&](juce::PopupMenu& m) {
+        m.addSeparator();
+        m.addSectionHeader("Send to");
+        m.addItem("No device", true, outId_.isEmpty(), [this, after] {
+            openOutput({});
             after();
         });
+        for (const auto& d : devices)
+            m.addItem(d.name, true, d.identifier == outId_, [this, after, id = d.identifier] {
+                openOutput(id);
+                after();
+            });
+    };
+    addDevices(out);
     menu.addSubMenu("Send MIDI clock", out);
+    juce::PopupMenu tc;
+    auto setTc = [this, after](int fps, double offset) {
+        session_.setTimecodeOut(fps, offset);
+        after();
+    };
+    tc.addItem("Off", true, s.timecodeFps == 0, [setTc, o = s.timecodeOffset] { setTc(0, o); });
+    for (int fps : {24, 25, 30})
+        tc.addItem(juce::String(fps) + " frames a second", true, s.timecodeFps == fps, [setTc, fps, o = s.timecodeOffset] { setTc(fps, o); });
+    tc.addSeparator();
+    tc.addSectionHeader("Timeline starts at");
+    for (int hours : {0, 1, 10})
+        tc.addItem(juce::String(hours).paddedLeft('0', 2) + ":00:00:00", true, std::abs(s.timecodeOffset - hours * 3600.0) < 0.001,
+                   [setTc, hours, fps = s.timecodeFps] { setTc(fps, hours * 3600.0); });
+    addDevices(tc);
+    menu.addSubMenu("Send MIDI timecode", tc);
     if (s.midiClockInBpm > 0)
         menu.addItem("MIDI clock arriving at " + juce::String(s.midiClockInBpm, 1) + " BPM", false, false, [] {});
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&anchor));

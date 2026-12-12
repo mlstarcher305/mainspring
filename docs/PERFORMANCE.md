@@ -202,7 +202,21 @@ link.
   its config.json), opens the next song and preloads the one after.
 - Keys: Space plays and stops, Right arrow or Page Down goes to the next song
   (what most Bluetooth page-turner pedals send), Left arrow or Page Up goes back.
-- The setlist is kept in `~/.signalbox/setlist.json`.
+- The pencil on a song opens its show settings:
+  - **Notes for the stage**: shown large under the song's name while it is up (a capo, a count-in, a lyric cue).
+  - **Length**: where the song ends, as `3:45`. Left empty, a marker called `End` in the project says
+    where it ends. With either, the panel shows time gone and time left, and the header shows how long
+    the rest of the set runs.
+  - **When it ends**: stop and wait (the default), open the next song, or play the next song straight
+    on. The ending needs a length or an `End` marker; the transport stops there.
+  - **Skip tonight**: the song stays in the list, struck through, and Next and Previous pass over it.
+- The setlist is kept in `~/.signalbox/setlist.json`. A song there looks like
+  `{"path": "...", "title": "Opener", "notes": "Capo 2", "length": 215, "then": "play", "skip": true}`;
+  everything after the title is optional, and `then` is `"next"` or `"play"`.
+
+For agents and other panels: post `{ "cmd": "edit", "index": 0, "changes": { "notes": "...", "length":
+215, "then": "play", "skip": false } }` on the bus topic `org.signalbox.setlist`. The state the process
+posts carries `ends` (seconds, or null) and `position` for the song that is open.
 
 The panel talks to the extension's process over the message bus, because only
 a program on the Signalbox computer may open files. A phone panel therefore

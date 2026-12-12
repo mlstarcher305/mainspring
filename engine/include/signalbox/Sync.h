@@ -39,6 +39,8 @@ public:
     // Forget the transport (next span that plays sends a fresh start).
     void reset();
     std::span<const MidiEvent> messages() const { return out_; }
+    // Where the block's messages collect; MIDI timecode goes in here too.
+    std::vector<MidiEvent>& buffer() { return out_; }
 
 private:
     void emit(int offset, uint8_t status, uint8_t d1 = 0, uint8_t d2 = 0);
@@ -48,6 +50,45 @@ private:
     bool wasPlaying_ = false;
     double expect_ = 0.0;  // where the previous span ended, in quarters
     int64_t nextTick_ = 0;
+};
+
+// A time of day as timecode counts it.
+struct Timecode {
+    int hours = 0, minutes = 0, seconds = 0, frames = 0;
+    bool operator==(const Timecode&) const = default;
+};
+
+// The timecode of a frame count at 24, 25 or 30 frames a second (hours wrap at 24).
+Timecode timecodeOfFrame(int64_t frame, int fps);
+
+// Sends MIDI timecode (MTC) for the timeline, so lighting desks, video
+// players and other DAWs can chase it. The timeline's seconds plus an offset
+// are the time of day; frame rates are 24, 25 and 30 (no drop frame).
+//  - While playing: a quarter-frame message (0xF1) four times a frame, on the
+//    sample it falls on. Eight of them spell one timecode, the frame that
+//    began when the first was sent.
+//  - When playback starts, the playhead jumps, or it moves while stopped: a
+//    full-frame message, so a receiver goes there at once. A full frame is
+//    system exclusive, which a MidiEvent cannot hold, so it is written as a
+//    pair: {0xF0, rate and hours, minutes} then {0xF7, seconds, frames}, at
+//    the same offset. Whoever sends the bytes turns the pair into
+//    F0 7F 7F 01 01 hh mm ss ff F7 (see fullFrameBytes).
+// Audio thread only.
+class MidiTimecodeOut {
+public:
+    void span(std::vector<MidiEvent>& out, int64_t start, int numFrames, bool playing, double sampleRate, int fps,
+              double offsetSeconds, int blockOffset);
+    void reset() { expect_ = -1; wasPlaying_ = false; lastFull_ = -1; }
+    // The ten bytes of a full-frame message from its pair of events.
+    static void fullFrameBytes(const MidiEvent& first, const MidiEvent& second, uint8_t bytes[10]);
+    // 0 for 24, 1 for 25, 3 for 30 frames a second.
+    static int rateCode(int fps) { return fps == 24 ? 0 : fps == 25 ? 1 : 3; }
+
+private:
+    void fullFrame(std::vector<MidiEvent>& out, int offset, int64_t frame, int fps);
+    int64_t expect_ = -1;  // where the previous playing span ended
+    bool wasPlaying_ = false;
+    int64_t lastFull_ = -1;  // the frame last sent whole while stopped
 };
 
 // Follows incoming MIDI clock on one clock: tempo from the tick spacing,

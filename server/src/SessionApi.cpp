@@ -373,7 +373,9 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
                     {"link", s.externalClock},
                     {"linkAvailable", session_.hasExternalClock()},
                     {"linkPeers", session_.externalClockPeers()},
-                    {"midiClockInBpm", s.midiClockInBpm}};
+                    {"midiClockInBpm", s.midiClockInBpm},
+                    {"timecodeFps", s.timecodeFps},
+                    {"timecodeOffsetSeconds", s.timecodeOffset}};
     };
     api_.on("sync.get", [syncJson](const json&, CallContext&) { return syncJson(); });
     api_.on("sync.set", [this, syncJson](const json& p, CallContext&) {
@@ -388,6 +390,11 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (p.contains("midiClockOut")) session_.setMidiClockOut(clockOrOff("midiClockOut"));
         if (p.contains("midiClockIn")) session_.setMidiClockIn(clockOrOff("midiClockIn"));
         if (p.contains("link")) session_.setExternalClock(clockOrOff("link"));
+        if (p.contains("timecodeFps") || p.contains("timecodeOffsetSeconds")) {
+            const auto now = session_.syncInfo();
+            if (!session_.setTimecodeOut(p.value("timecodeFps", now.timecodeFps), p.value("timecodeOffsetSeconds", now.timecodeOffset)))
+                throw ApiError(errc::InvalidValue, "Timecode runs at 24, 25 or 30 frames a second (0 turns it off), from a start time under 24 hours");
+        }
         return syncJson();
     });
     // ---- output ports, track types and signal tracks (M9)

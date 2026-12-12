@@ -209,12 +209,16 @@ private:
         } else {
             allow_.setToggleState(host_.api->allowRemote(), juce::dontSendNotification);
             text << "On this computer: " << juce::String(host_.api->localLink()) << "\n";
+            text << "Control surface (mix, cues, loopers): " << juce::String(host_.api->localLink()) << "surface/\n";
             text << "API docs: " << juce::String(host_.api->localLink()) << "docs/\n";
             text << "Connections now: " << host_.api->connectionCount() << "\n\n";
             if (host_.api->allowRemote()) {
                 const auto links = host_.api->pairingLinks();
                 if (links.empty()) text << "Other devices are allowed, but this computer has no network address right now.\n";
-                for (const auto& l : links) text << "Open on your phone (same Wi-Fi): " << juce::String(l) << "\n";
+                for (const auto& l : links) {
+                    text << "Open on your phone (same Wi-Fi): " << juce::String(l) << "\n";
+                    text << "Control surface for a tablet: " << juce::String(l).replace("/?token=", "/surface/?token=") << "\n";
+                }
                 text << "\nOSC from other devices: send /signalbox/pair " << juce::String(host_.api->token())
                      << " to UDP port " << host_.api->oscPort() << " once.\n";
             } else {

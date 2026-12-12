@@ -40,6 +40,20 @@
   .row .n { color:var(--muted); font-family:var(--mono); text-align:right; }
   .row .t { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .row .p { font-size:12px; color:var(--muted); font-family:var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row.skip .t { text-decoration:line-through; color:var(--muted); }
+  .row .meta { font-size:12px; color:var(--muted); font-family:var(--mono); margin-left:8px; font-weight:400; }
+  .notes { margin-top:12px; font-size:clamp(18px, 3vw, 28px); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .clockline { margin-top:10px; font-family:var(--mono); font-size:18px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .progress { height:6px; border-radius:3px; background:var(--line); margin-top:6px; overflow:hidden; } .progress i { display:block; height:100%; width:0; background:var(--accent); }
+  dialog { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:18px; padding:18px; width:min(92vw, 520px); }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  dialog label { display:block; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:12px 0 4px; }
+  dialog input[type=text], dialog textarea, dialog select { width:100%; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:9px 11px; }
+  dialog textarea { min-height:6em; resize:vertical; }
+  dialog .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  dialog .check { display:flex; align-items:center; gap:8px; margin-top:14px; }
+  dialog .buttons { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  dialog .save { background:var(--accent); border-color:var(--accent); color:#1b100a; }
   .row .edit { display:flex; gap:4px; } .row .edit button { padding:6px 10px; border-radius:10px; font-size:14px; }
   body.safe .edit, body.safe .adder { display:none; }
   .adder { display:flex; gap:8px; flex-wrap:wrap; } .adder input { flex:1; min-width:14em; }
@@ -64,6 +78,9 @@
   <div class="song-now">
     <div class="label">Now</div>
     <div class="title" id="now">–</div>
+    <div class="clockline" id="clockline" hidden></div>
+    <div class="progress" id="progress" hidden><i></i></div>
+    <div class="notes" id="notes" hidden></div>
     <div class="next" id="next"></div>
   </div>
   <div class="transport">
@@ -80,6 +97,20 @@
 
 <div class="list" id="list"></div>
 
+<dialog id="editor">
+  <form method="dialog" id="editForm">
+    <label for="eTitle">Title</label><input type="text" id="eTitle">
+    <label for="eNotes">Notes for the stage</label><textarea id="eNotes" placeholder="Capo 2. Count in after the pad."></textarea>
+    <div class="two">
+      <div><label for="eLength">Length</label><input type="text" id="eLength" placeholder="3:45, or empty to use the End marker"></div>
+      <div><label for="eThen">When it ends</label>
+        <select id="eThen"><option value="wait">Stop and wait</option><option value="next">Open the next song</option><option value="play">Play the next song</option></select></div>
+    </div>
+    <div class="check"><input type="checkbox" id="eSkip"><label for="eSkip" style="margin:0;text-transform:none;letter-spacing:0;font-size:15px;color:var(--fg)">Skip tonight</label></div>
+    <div class="buttons"><button value="cancel">Cancel</button><button value="save" class="save">Save</button></div>
+  </form>
+</dialog>
+
 <div class="adder">
   <input id="path" placeholder="Project folder on the Signalbox computer, e.g. /Users/me/Music/Opener.signalbox">
   <button id="add">Add song</button>
@@ -88,7 +119,7 @@
 
 <script type="module">
 import { connect } from '/sdk/index.js';
-import { TOPIC, nextIndex } from './setlist.js';
+import { TOPIC, formatLength, nextIndex, parseLength, prevIndex, timeLeft } from './setlist.js';
 
 const $ = (id) => document.getElementById(id);
 const token = new URLSearchParams(location.search).get('token') ?? localStorage.getItem('signalbox-token') ?? undefined;
@@ -113,26 +144,32 @@ function render() {
   document.body.classList.toggle('safe', show.safe);
   $('safe').classList.toggle('active', show.safe);
   $('safe').textContent = `Show-safe: ${show.safe ? 'on' : 'off'}`;
-  $('name').textContent = setlist.name;
+  const left = timeLeft(setlist, Math.max(0, setlist.current));
+  $('name').textContent = setlist.name + (left.seconds ? ` · ${formatLength(left.seconds)} to go${left.unknown ? ' +' : ''}` : '');
   $('play').classList.toggle('active', playing);
   const cur = setlist.songs[setlist.current];
   $('now').textContent = cur ? cur.title : setlist.songs.length ? 'Pick a song' : 'No songs yet';
   const n = nextIndex(setlist);
   $('next').innerHTML = n >= 0 ? `Next: <b>${esc(setlist.songs[n].title)}</b>${preloadPill(setlist.songs[n])}` : cur ? 'Last song' : '';
+  $('notes').hidden = !cur?.notes;
+  $('notes').textContent = cur?.notes ?? '';
+  renderClock();
   $('nextBtn').disabled = n < 0 || !!st.busy;
-  $('prev').disabled = setlist.current <= 0 || !!st.busy;
+  $('prev').disabled = prevIndex(setlist) < 0 || !!st.busy;
   $('msg').textContent = st.error || st.busy || '';
   $('msg').className = 'msg' + (st.error ? ' bad' : '');
   const list = $('list');
   list.innerHTML = '';
   setlist.songs.forEach((song, i) => {
     const row = document.createElement('div');
-    row.className = 'row' + (i === setlist.current ? ' current' : '');
-    row.innerHTML = `<span class="n">${i + 1}</span><div style="min-width:0"><div class="t">${esc(song.title)}</div><div class="p">${esc(song.path)}</div></div>
-      <div class="edit"><button data-a="up" title="Move up">↑</button><button data-a="down" title="Move down">↓</button><button data-a="rm" title="Remove">✕</button></div>`;
+    row.className = 'row' + (i === setlist.current ? ' current' : '') + (song.skip ? ' skip' : '');
+    const meta = [song.length ? formatLength(song.length) : '', song.then === 'next' ? 'then next' : song.then === 'play' ? 'then plays next' : '', song.skip ? 'skipped' : ''].filter(Boolean).join(' · ');
+    row.innerHTML = `<span class="n">${i + 1}</span><div style="min-width:0"><div class="t">${esc(song.title)}<span class="meta">${esc(meta)}</span></div><div class="p">${esc(song.notes ? song.notes.split('\n')[0] : song.path)}</div></div>
+      <div class="edit"><button data-a="edit" title="Notes, length and what happens when it ends">✎</button><button data-a="up" title="Move up">↑</button><button data-a="down" title="Move down">↓</button><button data-a="rm" title="Remove">✕</button></div>`;
     row.onclick = (e) => {
       const a = e.target.dataset?.a;
-      if (a === 'up') send({ cmd: 'move', from: i, to: i - 1 });
+      if (a === 'edit') openEditor(i);
+      else if (a === 'up') send({ cmd: 'move', from: i, to: i - 1 });
       else if (a === 'down') send({ cmd: 'move', from: i, to: i + 1 });
       else if (a === 'rm') { if (confirm(`Remove "${song.title}" from the setlist?`)) send({ cmd: 'remove', index: i }); }
       else if (i !== setlist.current) send({ cmd: 'go', index: i });
@@ -140,6 +177,36 @@ function render() {
     list.append(row);
   });
 }
+
+// Where the song is, counted here between state posts so the display keeps moving.
+let clockAt = 0;
+function renderClock() {
+  const known = st && st.ends != null;
+  $('clockline').hidden = $('progress').hidden = !known || st.setlist.current < 0;
+  if (!known) return;
+  const pos = st.playing ? Math.min(st.ends, st.position + (performance.now() - clockAt) / 1000) : st.position;
+  $('clockline').textContent = `${formatLength(pos)} / ${formatLength(st.ends)}   -${formatLength(st.ends - pos)}`;
+  $('progress').firstElementChild.style.width = `${Math.min(100, (pos / st.ends) * 100)}%`;
+}
+setInterval(() => { if (st?.playing) renderClock(); }, 250);
+
+let editing = -1;
+function openEditor(i) {
+  const song = st.setlist.songs[i];
+  editing = i;
+  $('eTitle').value = song.title;
+  $('eNotes').value = song.notes ?? '';
+  $('eLength').value = song.length ? formatLength(song.length) : '';
+  $('eThen').value = song.then ?? 'wait';
+  $('eSkip').checked = !!song.skip;
+  $('editor').showModal();
+}
+$('editor').addEventListener('close', () => {
+  if ($('editor').returnValue !== 'save' || editing < 0) return;
+  const length = parseLength($('eLength').value);
+  if (length === null) return showError(new Error('Write the length as minutes and seconds, like 3:45.'));
+  send({ cmd: 'edit', index: editing, changes: { title: $('eTitle').value, notes: $('eNotes').value, length, then: $('eThen').value, skip: $('eSkip').checked } });
+});
 
 function playStop() { (playing ? sb.transport.stop() : sb.transport.play()).catch(showError); }
 $('play').onclick = () => sb.transport.play().catch(showError);
@@ -153,7 +220,7 @@ $('add').onclick = () => {
 };
 $('path').onkeydown = (e) => { if (e.key === 'Enter') $('add').click(); };
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || $('editor').open) return;
   if (e.code === 'Space') { e.preventDefault(); playStop(); }
   else if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); if (!$('nextBtn').disabled) send({ cmd: 'next' }); }
   else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); if (!$('prev').disabled) send({ cmd: 'prev' }); }
@@ -168,9 +235,10 @@ async function start() {
     if (topic !== TOPIC || data?.type !== 'state') return;
     heard = true;
     st = data;
+    clockAt = performance.now();
     render();
   });
-  sb.on('transport.changed', (t) => { if (st) { st.playing = t.playing; render(); } });
+  sb.on('transport.changed', (t) => { if (st) { st.playing = t.playing; st.position = t.positionSeconds ?? st.position; clockAt = performance.now(); render(); } });
   await send({ cmd: 'state' });
   setTimeout(() => { if (!heard) showError(new Error('The setlist process is not answering. Is the Setlist extension running?')); }, 3000);
 }

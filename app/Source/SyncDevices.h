@@ -43,7 +43,7 @@ private:
 
     struct Timed {
         double ms = 0;  // juce::Time::getMillisecondCounterHiRes() time to send at
-        uint8_t bytes[3]{};
+        uint8_t bytes[10]{};  // long enough for a timecode full frame
         int size = 0;
     };
 
