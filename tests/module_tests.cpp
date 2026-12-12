@@ -523,6 +523,125 @@ TEST_SUITE("modules") {
         checkSpeed("tape", ref);
     }
 
+    TEST_CASE("chorus: mix 0 is the original, and spread makes the sides differ") {
+        const auto in = sine(440.0, 1.0, 0.5);
+        auto dry = render(*load("effects/chorus.dsp", {{"mix", 0.f}}).processor, 1.0, &in);
+        CHECK(rms(dry.audio, 0.3, 1.0) == doctest::Approx(rms(in, 0.3, 1.0)).epsilon(0.01));
+        auto wide = render(*load("effects/chorus.dsp", {{"mix", 1.f}, {"depth", 1.f}, {"spread", 1.f}}).processor, 1.0, &in);
+        auto mono = render(*load("effects/chorus.dsp", {{"mix", 1.f}, {"depth", 1.f}, {"spread", 0.f}}).processor, 1.0, &in);
+        auto sidesApart = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = a.numFrames() / 2; i < a.numFrames(); ++i) d = std::max(d, std::abs(double(a.channels[0][i]) - a.channels[1][i]));
+            return d;
+        };
+        CHECK(sidesApart(wide.audio) > 0.05);
+        CHECK(sidesApart(mono.audio) < 1e-4);
+        CHECK(allFinite(wide.audio));
+        CHECK(peak(wide.audio) < 0.6);
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/chorus.dsp").processor, 2.0, &p);
+        checkReference("chorus", ref.audio);
+        checkSpeed("chorus", ref);
+    }
+
+    TEST_CASE("phaser: mix 0 is the original, and the sweep carves a tone in and out") {
+        const auto in = sine(800.0, 3.0, 0.5);
+        auto dry = render(*load("effects/phaser.dsp", {{"mix", 0.f}}).processor, 3.0, &in);
+        CHECK(rms(dry.audio, 0.3, 3.0) == doctest::Approx(rms(in, 0.3, 3.0)).epsilon(0.01));
+        // One sweep takes a second: somewhere in it a notch passes the tone.
+        auto wet = render(*load("effects/phaser.dsp", {{"mix", 1.f}, {"rate", 1.f}, {"depth", 1.f}, {"feedback", 0.f}}).processor, 3.0, &in);
+        double low = 1e9, high = 0.0;
+        for (double t = 1.0; t < 2.95; t += 0.02) {
+            const double v = rms(wet.audio, t, t + 0.02);
+            low = std::min(low, v);
+            high = std::max(high, v);
+        }
+        CHECK(low < high * 0.35);
+        CHECK(allFinite(wet.audio));
+        auto ringing = render(*load("effects/phaser.dsp", {{"feedback", 0.9f}, {"depth", 1.f}}).processor, 3.0, &in);
+        CHECK(allFinite(ringing.audio));
+        CHECK(peak(ringing.audio) < 4.0);
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/phaser.dsp").processor, 2.0, &p);
+        checkReference("phaser", ref.audio);
+        checkSpeed("phaser", ref);
+    }
+
+    TEST_CASE("limiter: nothing passes the ceiling, quiet sound is left alone, and it says how late it is") {
+        const double ceiling = std::pow(10.0, -1.0 / 20.0);
+        const auto loud = phrase(2.0);
+        auto m = load("effects/limiter.dsp", {{"gain", 18.f}});
+        auto hot = render(*m.processor, 2.0, &loud);
+        CHECK(allFinite(hot.audio));
+        CHECK(peak(hot.audio) <= ceiling + 1e-4);
+        CHECK(peak(hot.audio) > ceiling * 0.9);
+        CHECK(m.processor->latencySamples() == static_cast<int>(std::lround(0.005 * kRate)));
+        // Turned up 18 dB it is much louder on average than the original, with the same top.
+        CHECK(rms(hot.audio, 0.1, 2.0) > rms(loud, 0.1, 2.0) * 2.0);
+
+        const auto quiet = sine(440.0, 1.0, 0.1);
+        auto same = render(*load("effects/limiter.dsp").processor, 1.0, &quiet);
+        CHECK(rms(same.audio, 0.2, 1.0) == doctest::Approx(rms(quiet, 0.2, 1.0)).epsilon(0.005));
+        // The output is the input 5 ms later.
+        const auto late = static_cast<size_t>(std::lround(0.005 * kRate));
+        double worst = 0.0;
+        for (size_t i = static_cast<size_t>(0.2 * kRate); i < quiet.numFrames(); ++i)
+            worst = std::max(worst, std::abs(double(same.audio.channels[0][i]) - quiet.channels[0][i - late]));
+        CHECK(worst < 1e-3);
+
+        // A lower ceiling holds too.
+        auto low = render(*load("effects/limiter.dsp", {{"gain", 12.f}, {"ceiling", -6.f}}).processor, 2.0, &loud);
+        CHECK(peak(low.audio) <= std::pow(10.0, -6.0 / 20.0) + 1e-4);
+
+        auto ref = render(*load("effects/limiter.dsp", {{"gain", 12.f}}).processor, 2.0, &loud);
+        checkReference("limiter", ref.audio);
+        checkSpeed("limiter", ref);
+    }
+
+    TEST_CASE("filter: each mode keeps its side of the cutoff, and the sweep follows the track's tempo") {
+        const auto low = sine(100.0, 1.0, 0.25), high = sine(8000.0, 1.0, 0.25);
+        auto level = [&](float mode, const AudioData& in) {
+            auto r = render(*load("effects/filter.dsp", {{"mode", mode}, {"cutoff", 1000.f}, {"resonance", 0.f}}).processor, 1.0, &in);
+            return rms(r.audio, 0.5, 1.0) / rms(in, 0.5, 1.0);
+        };
+        CHECK(level(0.f, low) > 0.9);
+        CHECK(level(0.f, high) < 0.05);
+        CHECK(level(2.f, low) < 0.05);
+        CHECK(level(2.f, high) > 0.9);
+        CHECK(level(1.f, low) < 0.3);
+        CHECK(level(1.f, high) < 0.3);
+        // Resonance lifts a tone at the cutoff.
+        const auto at = sine(1000.0, 1.0, 0.05);
+        auto flat = render(*load("effects/filter.dsp", {{"cutoff", 1000.f}, {"resonance", 0.f}}).processor, 1.0, &at);
+        auto peaky = render(*load("effects/filter.dsp", {{"cutoff", 1000.f}, {"resonance", 0.6f}}).processor, 1.0, &at);
+        CHECK(rms(peaky.audio, 0.5, 1.0) > rms(flat.audio, 0.5, 1.0) * 2.0);
+
+        // A synced sweep of one quarter: at 120 BPM a tone above the cutoff
+        // comes and goes twice a second, at 60 BPM once.
+        const auto tone = sine(2400.0, 4.0, 0.25);
+        for (double bpm : {120.0, 60.0}) {
+            auto m = load("effects/filter.dsp", {{"cutoff", 1200.f}, {"sweep", 2.f}, {"division", 4.f}, {"resonance", 0.f}});
+            auto r = render(*m.processor, 4.0, &tone, {}, bpm);
+            int rises = 0;
+            bool above = false;
+            const double mid = 0.25 / std::sqrt(2.0) * 0.5;
+            for (double t = 1.0; t < 3.99; t += 0.01) {
+                const bool now = rms(r.audio, t, t + 0.01) > mid;
+                if (now && !above) ++rises;
+                above = now;
+            }
+            CHECK(rises == static_cast<int>(std::lround(3.0 * bpm / 60.0)));
+        }
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/filter.dsp", {{"sweep", 2.f}, {"resonance", 0.5f}}).processor, 2.0, &p);
+        CHECK(allFinite(ref.audio));
+        checkReference("filter", ref.audio);
+        checkSpeed("filter", ref);
+    }
+
     TEST_CASE("delay: echoes land one synced note later at the track's own tempo") {
         // An eighth note at 120 BPM is 0.25 s; at 90 BPM it is 1/3 s.
         for (double bpm : {120.0, 90.0}) {

@@ -4060,6 +4060,68 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "to-midi",
+    "method": "clips.toMidi",
+    "summary": "Write the notes heard in an audio clip as a MIDI clip.",
+    "description": "Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody, a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "mode",
+        "flag": "mode",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "melody",
+          "drums"
+        ],
+        "description": "melody (one note at a time) or drums."
+      },
+      {
+        "name": "toTrack",
+        "flag": "to-track",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A track that holds notes, to put the clip on. Left out: a new track."
+      },
+      {
+        "name": "sensitivity",
+        "flag": "sensitivity",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too."
+      }
+    ],
+    "example": {
+      "name": "Turn a bell sample into its note on a new track",
+      "argv": [
+        "clips",
+        "to-midi",
+        "bells",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "slice",
     "method": "clips.slice",
     "summary": "Cut a clip into pieces.",
@@ -5234,6 +5296,42 @@ export const commands = [
         "loudness",
         "--strip",
         "main"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "spectrum",
+    "method": "mixer.spectrum",
+    "summary": "Read the spectrum of the mix outputs or of a sum group, now.",
+    "description": "How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "\"mix\" (the default) for the mix outputs, or a sum group's id."
+      },
+      {
+        "name": "bands",
+        "flag": "bands",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many bands, 8 to 256 (other values are brought into that range)."
+      }
+    ],
+    "example": {
+      "name": "Eight bands of the main group before playing",
+      "argv": [
+        "mixer",
+        "spectrum",
+        "--strip",
+        "main",
+        "--bands",
+        "8"
       ]
     }
   },

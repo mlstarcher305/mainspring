@@ -230,6 +230,18 @@ void SessionApi::bindClips() {
             list.push_back(std::round(q * 1e6) / 1e6);
         return json{{"transients", list}};
     });
+    api_.on("clips.toMidi", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        const json clip = clipById(t, c);
+        if (clip["type"] != "audio") throw ApiError(errc::InvalidValue, "Only audio clips can be converted to MIDI");
+        const std::string to = p.value("toTrack", std::string());
+        if (!to.empty()) track(session_.state(), json(to));
+        Session::ClipToMidi made;
+        std::string error;
+        if (!session_.clipToMidi(t, c, p.value("mode", std::string("melody")), to, p.value("sensitivity", 0.5), made, error))
+            throw ApiError(errc::InvalidValue, error);
+        return json{{"track", made.track}, {"clip", clipById(made.track, made.clip)}, {"notes", made.notes}};
+    });
     api_.on("clips.slice", [this, pieces](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);

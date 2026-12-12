@@ -37,6 +37,7 @@ add_library(signalbox_engine STATIC
   src/Flac.cpp
   src/Mixer.cpp
   src/Loudness.cpp
+  src/Spectrum.cpp
   src/SessionControls.cpp
   src/SessionMixing.cpp
   src/SessionCapture.cpp
@@ -55,6 +56,7 @@ add_library(signalbox_engine STATIC
   src/SessionTakes.cpp
   src/SessionMidiFx.cpp
   src/Transients.cpp
+  src/AudioToMidi.cpp
   src/Sync.cpp
   src/SessionSignals.cpp
   src/TrackKinds.cpp

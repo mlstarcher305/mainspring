@@ -843,6 +843,15 @@ describe("clips.transients", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.transients", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.toMidi", () => {
+  test("example: Turn a bell sample into its note on a new track", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.toMidi", {"track":"bells","clip":"c1"}, {"track":"t3","clip":{"id":"c2","type":"midi","name":"bell-c4","start":0,"length":2.4,"lane":0,"muted":false,"notes":[{"start":0,"length":2.34375,"pitch":60,"velocity":1}]},"notes":1}, ["/track","/notes","/clip/notes/0/pitch"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.toMidi", {"track":"bells","clip":"c1"}, "clips.changed")));
+  test("emits tracks.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.toMidi", {"track":"bells","clip":"c1"}, "tracks.changed")));
+  test("example: A MIDI clip has no audio to listen to", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.toMidi", {"track":"bells","clip":"c1"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.toMidi", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.toMidi", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.slice", () => {
   test("example: Cut a clip into quarters", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.slice", {"track":"bells","clip":"c1","at":[3,1,2,7]}, {"clips":[{"id":"c1","type":"midi","name":"","start":0,"length":1,"notes":[]},{"id":"c2","type":"midi","name":"","start":1,"length":1,"notes":[],"offset":1},{"id":"c3","type":"midi","name":"","start":2,"length":1,"notes":[],"offset":2},{"id":"c4","type":"midi","name":"","start":3,"length":1,"notes":[],"offset":3}]}, ["/clips/3/start","/clips/3/offset"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.slice", {"track":"bells","clip":"c1","at":[3,1,2,7]}, "clips.changed")));
@@ -1076,6 +1085,12 @@ describe("mixer.loudness", () => {
   test("over OSC: The main group before playing", () => withServer([], (s) => expectOscAccepted(s, "mixer.loudness", ["main"])));
   test("example: A track has no loudness meter", () => withServer([], (s) => expectError(s, "mixer.loudness", {"strip":"drums"}, 1001)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.loudness", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.spectrum", () => {
+  test("example: Eight bands of the main group before playing", () => withServer([], (s) => expectResult(s, "mixer.spectrum", {"strip":"main","bands":8}, {"strip":"main","sampleRate":48000,"frequencies":[30.8,73,173.2,410.7,973.9,2309.6,5476.8,12987.6],"levels":[-120,-120,-120,-120,-120,-120,-120,-120]}, ["/strip","/levels","/frequencies/0","/frequencies/7"])));
+  test("example: A track has no spectrum", () => withServer([], (s) => expectError(s, "mixer.spectrum", {"strip":"drums"}, 1001)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.spectrum", { notAParam: 1 }, -32602)));
 });
 
 describe("mixer.setSlotBypass", () => {

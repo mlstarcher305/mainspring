@@ -9,6 +9,7 @@
 #include <filesystem>
 
 #include "signalbox/Session.h"
+#include "signalbox/AudioToMidi.h"
 #include "signalbox/Transients.h"
 
 namespace fs = std::filesystem;
@@ -197,6 +198,91 @@ std::vector<double> Session::clipTransients(const std::string& trackId, const st
     std::sort(out.begin(), out.end());
     if (out.size() > kMax) out.resize(kMax);
     return out;
+}
+
+bool Session::clipToMidi(const std::string& trackId, const std::string& clipId, const std::string& mode,
+                         const std::string& toTrack, double sensitivity, ClipToMidi& out, std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    const Clip* c = m ? audioClip(m->clips, clipId) : nullptr;
+    if (!c) {
+        error = "no audio clip '" + clipId + "' on track '" + trackId + "'";
+        return false;
+    }
+    if (mode != "melody" && mode != "drums") {
+        error = "mode is melody (one note at a time) or drums";
+        return false;
+    }
+    if (!toTrack.empty()) {
+        const TrackModel* t = findModel(toTrack);
+        if (!t) {
+            error = "no track '" + toTrack + "'";
+            return false;
+        }
+        if (t->kind == "audio" || t->holdsSignal) {
+            error = "the notes need a track that holds notes, and '" + toTrack + "' does not";
+            return false;
+        }
+    }
+    const auto [from, to] = playedFrames(*c);
+    const auto heard = mode == "drums" ? detectDrumHits(*c->audio, from, to, sensitivity) : detectMelody(*c->audio, from, to, sensitivity);
+    if (heard.empty()) {
+        error = mode == "drums" ? "no drum hits were found in the clip" : "no notes were found in the clip";
+        return false;
+    }
+    // Source frames to quarters after the clip's start (the first pass of a looped clip).
+    const double sr = c->audio->sampleRate;
+    const double startSec = secondsAt(m->clock, c->start);
+    const bool stretch = c->stretch;
+    const Clip& clip = *c;
+    const std::string clock = m->clock;
+    auto quarterOf = [&](int64_t frame) {
+        if (stretch) return clip.contentQuarterAt(static_cast<double>(frame)) - (clip.loopLength > 0 ? 0.0 : clip.offset);
+        return quarterAt(clock, startSec + static_cast<double>(frame - clip.sourceOffset) / sr) - clip.start;
+    };
+    const double length = std::max(0.25, stretch ? (clip.loopLength > 0 ? clip.loopLength : clip.length) : quarterOf(to));
+    std::vector<ClipNote> notes;
+    for (size_t i = 0; i < heard.size() && notes.size() < 8192; ++i) {
+        ClipNote n;
+        n.start = std::clamp(quarterOf(heard[i].start), 0.0, length);
+        double end = std::min(length, quarterOf(heard[i].end));
+        if (mode == "drums") end = std::min(end, n.start + 0.25);
+        n.length = std::max(1.0 / 64.0, end - n.start);
+        n.pitch = heard[i].pitch;
+        n.velocity = heard[i].velocity;
+        if (n.start < length) notes.push_back(n);
+    }
+    const double start = clip.start;
+    const std::string name = clip.name;
+    const double loop = stretch && clip.loopLength > 0 ? clip.loopLength : 0.0;
+    const double shown = stretch ? clip.length : length;
+
+    EditScope editScope(*this, "Convert to MIDI");
+    out = {};
+    out.track = toTrack;
+    if (out.track.empty()) {
+        out.track = addTrack(mode == "drums" ? "trigger" : "midi", name + (mode == "drums" ? " drums" : " notes"), clock);
+        if (out.track.empty()) {
+            error = "could not add a track for the notes";
+            return false;
+        }
+    }
+    out.clip = addMidiClip(out.track, start, loop > 0 ? loop : shown, notes);
+    if (out.clip.empty()) {
+        error = "could not add the clip";
+        return false;
+    }
+    if (TrackModel* tm = findModel(out.track))
+        for (auto& x : tm->clips)
+            if (x.id == out.clip) {
+                x.name = name;
+                if (loop > 0) {
+                    x.loopLength = loop;
+                    x.length = shown;
+                }
+                clipsChanged(*tm);
+            }
+    out.notes = static_cast<int>(notes.size());
+    return true;
 }
 
 std::vector<std::string> Session::sliceClip(const std::string& trackId, const std::string& clipId, std::vector<double> at,

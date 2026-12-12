@@ -7593,6 +7593,90 @@ await ms.clips.transients({ track: "bells", clip: "nope" });
 // error 1001
 ```
 
+### clips.toMidi
+
+Write the notes heard in an audio clip as a MIDI clip. Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody, a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `mode` | `"melody" \| "drums"` | no | melody (one note at a time) or drums. (one of "melody", "drums") |
+| `toTrack` | `TrackId` | no | A track that holds notes, to put the clip on. Left out: a new track. (1 to 64 characters) |
+| `sensitivity` | `number` | no | 0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too. (≥ 0, ≤ 1) |
+
+Result: `{ /** The track the MIDI clip is on. */ track: TrackId; clip: Clip; /** How many notes were written. */ notes: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `tracks.changed`
+
+Example, Turn a bell sample into its note on a new track (after clips.addAudio):
+
+```ts
+await ms.clips.toMidi({ track: "bells", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.toMidi",
+  "params": {
+    "track": "bells",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "track": "t3",
+  "clip": {
+    "id": "c2",
+    "type": "midi",
+    "name": "bell-c4",
+    "start": 0,
+    "length": 2.4,
+    "lane": 0,
+    "muted": false,
+    "notes": [
+      {
+        "start": 0,
+        "length": 2.34375,
+        "pitch": 60,
+        "velocity": 1
+      }
+    ]
+  },
+  "notes": 1
+}
+```
+
+Example, A MIDI clip has no audio to listen to (after clips.addMidi):
+
+```ts
+await ms.clips.toMidi({ track: "bells", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.toMidi",
+  "params": {
+    "track": "bells",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.slice
 
 Cut a clip into pieces. Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
@@ -9865,6 +9949,87 @@ await ms.mixer.loudness({ strip: "drums" });
   "jsonrpc": "2.0",
   "id": 1,
   "method": "mixer.loudness",
+  "params": {
+    "strip": "drums"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### mixer.spectrum
+
+Read the spectrum of the mix outputs or of a sum group, now. How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | no | "mix" (the default) for the mix outputs, or a sum group's id. (1 to 64 characters) |
+| `bands` | `number` | no | How many bands, 8 to 256 (other values are brought into that range). |
+
+Result: `{ /** "mix" or the group's id. */ strip: string; /** The engine's sample rate, Hz. */ sampleRate: number; /** The centre of each band, Hz, low to high. */ frequencies: number[]; /** The level of each band, dBFS (-120 for nothing). */ levels: number[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Eight bands of the main group before playing:
+
+```ts
+await ms.mixer.spectrum({ strip: "main", bands: 8 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.spectrum",
+  "params": {
+    "strip": "main",
+    "bands": 8
+  }
+}
+```
+
+```json
+{
+  "strip": "main",
+  "sampleRate": 48000,
+  "frequencies": [
+    30.8,
+    73,
+    173.2,
+    410.7,
+    973.9,
+    2309.6,
+    5476.8,
+    12987.6
+  ],
+  "levels": [
+    -120,
+    -120,
+    -120,
+    -120,
+    -120,
+    -120,
+    -120,
+    -120
+  ]
+}
+```
+
+Example, A track has no spectrum:
+
+```ts
+await ms.mixer.spectrum({ strip: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.spectrum",
   "params": {
     "strip": "drums"
   }

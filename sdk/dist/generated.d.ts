@@ -2566,6 +2566,27 @@ export type ClipsTransientsResult = {
     /** Quarters on the track's clock, in order. */
     transients: number[];
 };
+/** Parameters of clips.toMidi. */
+export interface ClipsToMidiParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** melody (one note at a time) or drums. */
+    mode?: "melody" | "drums";
+    /** A track that holds notes, to put the clip on. Left out: a new track. */
+    toTrack?: TrackId;
+    /** 0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too. */
+    sensitivity?: number;
+}
+/** Result of clips.toMidi. */
+export type ClipsToMidiResult = {
+    /** The track the MIDI clip is on. */
+    track: TrackId;
+    clip: Clip;
+    /** How many notes were written. */
+    notes: number;
+};
 /** Parameters of clips.slice. */
 export interface ClipsSliceParams {
     /** The track's id. */
@@ -2897,6 +2918,24 @@ export type MixerLoudnessResult = {
     /** "mix" or the group's id. */
     strip: string;
     loudness: LoudnessMeter;
+};
+/** Parameters of mixer.spectrum. */
+export interface MixerSpectrumParams {
+    /** "mix" (the default) for the mix outputs, or a sum group's id. */
+    strip?: StripId;
+    /** How many bands, 8 to 256 (other values are brought into that range). */
+    bands?: number;
+}
+/** Result of mixer.spectrum. */
+export type MixerSpectrumResult = {
+    /** "mix" or the group's id. */
+    strip: string;
+    /** The engine's sample rate, Hz. */
+    sampleRate: number;
+    /** The centre of each band, Hz, low to high. */
+    frequencies: number[];
+    /** The level of each band, dBFS (-120 for nothing). */
+    levels: number[];
 };
 /** Parameters of mixer.setSlotBypass. */
 export interface MixerSetSlotBypassParams {
@@ -4135,6 +4174,10 @@ export interface Methods {
         params: ClipsTransientsParams;
         result: ClipsTransientsResult;
     };
+    "clips.toMidi": {
+        params: ClipsToMidiParams;
+        result: ClipsToMidiResult;
+    };
     "clips.slice": {
         params: ClipsSliceParams;
         result: ClipsSliceResult;
@@ -4266,6 +4309,10 @@ export interface Methods {
     "mixer.loudness": {
         params: MixerLoudnessParams;
         result: MixerLoudnessResult;
+    };
+    "mixer.spectrum": {
+        params: MixerSpectrumParams;
+        result: MixerSpectrumResult;
     };
     "mixer.setSlotBypass": {
         params: MixerSetSlotBypassParams;
@@ -5047,6 +5094,12 @@ export declare class GeneratedApi {
          */
         transients: (params: ClipsTransientsParams) => Promise<ClipsTransientsResult>;
         /**
+         * Write the notes heard in an audio clip as a MIDI clip.
+         * Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody, a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        toMidi: (params: ClipsToMidiParams) => Promise<ClipsToMidiResult>;
+        /**
          * Cut a clip into pieces.
          * Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -5208,6 +5261,12 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         loudness: (params?: MixerLoudnessParams) => Promise<MixerLoudnessResult>;
+        /**
+         * Read the spectrum of the mix outputs or of a sum group, now.
+         * How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.
+         * Errors: NotFound.
+         */
+        spectrum: (params?: MixerSpectrumParams) => Promise<MixerSpectrumResult>;
         /**
          * Bypass a slot, or bring it back.
          * A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.

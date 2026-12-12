@@ -2905,6 +2905,29 @@ export type ClipsTransientsResult = {
   transients: number[];
 };
 
+/** Parameters of clips.toMidi. */
+export interface ClipsToMidiParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** melody (one note at a time) or drums. */
+  mode?: "melody" | "drums";
+  /** A track that holds notes, to put the clip on. Left out: a new track. */
+  toTrack?: TrackId;
+  /** 0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too. */
+  sensitivity?: number;
+}
+
+/** Result of clips.toMidi. */
+export type ClipsToMidiResult = {
+  /** The track the MIDI clip is on. */
+  track: TrackId;
+  clip: Clip;
+  /** How many notes were written. */
+  notes: number;
+};
+
 /** Parameters of clips.slice. */
 export interface ClipsSliceParams {
   /** The track's id. */
@@ -3295,6 +3318,26 @@ export type MixerLoudnessResult = {
   /** "mix" or the group's id. */
   strip: string;
   loudness: LoudnessMeter;
+};
+
+/** Parameters of mixer.spectrum. */
+export interface MixerSpectrumParams {
+  /** "mix" (the default) for the mix outputs, or a sum group's id. */
+  strip?: StripId;
+  /** How many bands, 8 to 256 (other values are brought into that range). */
+  bands?: number;
+}
+
+/** Result of mixer.spectrum. */
+export type MixerSpectrumResult = {
+  /** "mix" or the group's id. */
+  strip: string;
+  /** The engine's sample rate, Hz. */
+  sampleRate: number;
+  /** The centre of each band, Hz, low to high. */
+  frequencies: number[];
+  /** The level of each band, dBFS (-120 for nothing). */
+  levels: number[];
 };
 
 /** Parameters of mixer.setSlotBypass. */
@@ -4328,6 +4371,7 @@ export interface Methods {
   "clips.reverse": { params: ClipsReverseParams; result: ClipsReverseResult };
   "clips.normalize": { params: ClipsNormalizeParams; result: ClipsNormalizeResult };
   "clips.transients": { params: ClipsTransientsParams; result: ClipsTransientsResult };
+  "clips.toMidi": { params: ClipsToMidiParams; result: ClipsToMidiResult };
   "clips.slice": { params: ClipsSliceParams; result: ClipsSliceResult };
   "clips.peaks": { params: ClipsPeaksParams; result: ClipsPeaksResult };
   "ports.register": { params: PortsRegisterParams; result: PortsRegisterResult };
@@ -4361,6 +4405,7 @@ export interface Methods {
   "mixer.meters": { params: Record<string, never>; result: MixerMetersResult };
   "mixer.resetMeters": { params: MixerResetMetersParams; result: MixerResetMetersResult };
   "mixer.loudness": { params: MixerLoudnessParams; result: MixerLoudnessResult };
+  "mixer.spectrum": { params: MixerSpectrumParams; result: MixerSpectrumResult };
   "mixer.setSlotBypass": { params: MixerSetSlotBypassParams; result: MixerSetSlotBypassResult };
   "mixer.setSlotMix": { params: MixerSetSlotMixParams; result: MixerSetSlotMixResult };
   "mixer.setSlotSidechain": { params: MixerSetSlotSidechainParams; result: MixerSetSlotSidechainResult };
@@ -4524,7 +4569,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.setChords","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.setChords","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
@@ -4924,6 +4969,12 @@ export class GeneratedApi {
      */
     transients: (params: ClipsTransientsParams): Promise<ClipsTransientsResult> => this.caller.call("clips.transients", params ?? {}),
     /**
+     * Write the notes heard in an audio clip as a MIDI clip.
+     * Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody, a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    toMidi: (params: ClipsToMidiParams): Promise<ClipsToMidiResult> => this.caller.call("clips.toMidi", params ?? {}),
+    /**
      * Cut a clip into pieces.
      * Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
      * Errors: NotFound, InvalidValue, ShowLocked.
@@ -5085,6 +5136,12 @@ export class GeneratedApi {
      * Errors: NotFound.
      */
     loudness: (params?: MixerLoudnessParams): Promise<MixerLoudnessResult> => this.caller.call("mixer.loudness", params ?? {}),
+    /**
+     * Read the spectrum of the mix outputs or of a sum group, now.
+     * How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.
+     * Errors: NotFound.
+     */
+    spectrum: (params?: MixerSpectrumParams): Promise<MixerSpectrumResult> => this.caller.call("mixer.spectrum", params ?? {}),
     /**
      * Bypass a slot, or bring it back.
      * A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.

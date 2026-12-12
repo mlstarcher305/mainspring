@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <mutex>
@@ -298,6 +300,31 @@ public:
     }
     const char* name() const override { return name_.c_str(); }
 
+    // `declare latency_sec "0.005";` or `declare latency_frames "240";` in a
+    // module says how late its output is (a look-ahead), so the mixer can
+    // line the other strips up with it.
+    int latencySamples() const override {
+        return latencyFrames_ + static_cast<int>(std::lround(latencySeconds_ * sampleRate_));
+    }
+    void readLatency() {
+        struct Reader final : Meta {
+            void declare(const char* key, const char* value) override {
+                const std::string k = key ? key : "";
+                if (k != "latency_sec" && k != "latency_frames") return;
+                char* end = nullptr;
+                const double v = std::strtod(value ? value : "", &end);
+                if (end == value || !std::isfinite(v) || v < 0.0) return;
+                if (k == "latency_sec") seconds = std::min(v, 2.0);
+                else frames = static_cast<int>(std::min(v, 192000.0));
+            }
+            double seconds = 0.0;
+            int frames = 0;
+        } reader;
+        dsp_->metadata(&reader);
+        latencySeconds_ = reader.seconds;
+        latencyFrames_ = reader.frames;
+    }
+
     std::vector<ParameterInfo> parameters() const override {
         std::vector<ParameterInfo> out;
         for (const auto& p : params) out.push_back(p.info);
@@ -375,6 +402,8 @@ private:
     std::unique_ptr<::dsp> dsp_;
     mydsp_poly* poly_;
     std::string name_;
+    double latencySeconds_ = 0.0;
+    int latencyFrames_ = 0;
     int inputs_ = 0, outputs_ = 0;
     const float* const* key_ = nullptr;  // audio thread, set before each process()
     int keyChannels_ = 0;
@@ -492,6 +521,7 @@ FaustCompileResult compileFaust(const std::string& code, const std::string& name
             if (!found.count(label)) r.warnings.push_back("no parameter named \"" + label + "\"");
     }
 
+    if (!poly) module->readLatency();
     r.voices = nvoices;
     r.processor = std::move(module);
     r.compileSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();

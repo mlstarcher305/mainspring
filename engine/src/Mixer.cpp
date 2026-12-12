@@ -108,6 +108,7 @@ void Bus::prepare(double sampleRate, int maxBlock, int channels) {
     inPtrs_ = {in_[0].data(), in_[1].data()};
     mix.prepare(2, maxBlock);
     loudness.prepare(sampleRate);
+    spectrum.prepare(sampleRate);
 }
 
 int Bus::collectGarbage() {
@@ -130,6 +131,7 @@ void Mixer::prepare(double sampleRate, int maxBlock, int channels) {
     maxBlock_ = maxBlock;
     channels_ = channels;
     loudness_.prepare(sampleRate);
+    spectrum_.prepare(sampleRate);
     pairs_.assign(static_cast<size_t>(kMaxOutputPairs) * 2, std::vector<float>(static_cast<size_t>(maxBlock), 0.0f));
     pairPtrs_.clear();
     for (auto& p : pairs_) pairPtrs_.push_back(p.data());
@@ -587,6 +589,7 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
         applyFader(m, bus->input(), numFrames, g1, g1, p1, p1, &peak);
         bus->peak.store(std::max(peak, bus->peak.load(std::memory_order_relaxed) * 0.97f), std::memory_order_relaxed);
         bus->loudness.process(m.postPtrs[0], m.postPtrs[1], numFrames);
+        bus->spectrum.process(m.postPtrs[0], m.postPtrs[1], numFrames);
         const int outLat = inputLat[static_cast<size_t>(b)] + slotLat[static_cast<size_t>(b)];
         if (tap) tap->strip(1, bus->key(), m.postPtrs.data(), 2, numFrames, outLat);
         const int p = parent[static_cast<size_t>(b)];
@@ -605,6 +608,7 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
     const int mixPair = mixPair_.load(std::memory_order_relaxed);
     float* const* mp = pairPtrs_.data() + mixPair * 2;
     loudness_.process(mp[0], mp[1], numFrames);
+    spectrum_.process(mp[0], mp[1], numFrames);
     for (int pair = 0; pair < kMaxOutputPairs; ++pair) {
         if (!pairUsed[static_cast<size_t>(pair)] && pair != mixPair) continue;
         float* const* pp = pairPtrs_.data() + pair * 2;

@@ -1,0 +1,272 @@
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Audio to MIDI. Melody: the YIN pitch detector (de Cheveigne and Kawahara,
+// 2002) on a mono copy brought down to about 11 kHz, one estimate every
+// 10 ms, then frames of one pitch are joined into notes. Drums: the
+// transient detector, then each hit is sorted by its share of low and high
+// energy. Runs on the message thread, never with the audio.
+#include "signalbox/AudioToMidi.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+#include "signalbox/Transients.h"
+
+namespace signalbox {
+
+namespace {
+
+constexpr double kPi = 3.14159265358979323846;
+
+// Frames [from, to) as mono, low-passed and decimated by `factor`.
+std::vector<float> monoDown(const AudioData& audio, int64_t from, int64_t to, int factor) {
+    const size_t channels = audio.channels.size();
+    const auto n = static_cast<size_t>(to - from);
+    std::vector<float> out;
+    out.reserve(n / static_cast<size_t>(factor) + 1);
+    // Two one-pole low-passes at a third of the new rate, then the mean of each group.
+    const double cutoff = audio.sampleRate / factor / 3.0;
+    const float a = static_cast<float>(1.0 - std::exp(-2.0 * kPi * cutoff / audio.sampleRate));
+    float l1 = 0.0f, l2 = 0.0f, sum = 0.0f;
+    int k = 0;
+    for (size_t i = 0; i < n; ++i) {
+        float v = 0.0f;
+        for (size_t c = 0; c < channels; ++c) v += audio.channels[c][static_cast<size_t>(from) + i];
+        v /= static_cast<float>(std::max<size_t>(1, channels));
+        if (factor > 1) {
+            l1 += a * (v - l1);
+            l2 += a * (l1 - l2);
+            v = l2;
+        }
+        sum += v;
+        if (++k == factor) {
+            out.push_back(sum / static_cast<float>(factor));
+            sum = 0.0f;
+            k = 0;
+        }
+    }
+    return out;
+}
+
+struct Frame {
+    float midi = 0.0f;  // 0: no pitch
+    float rms = 0.0f;
+};
+
+// One YIN estimate at x[i .. i + window + tauMax). Returns the period in
+// samples (0: none) and how unsure it is (0 a clean tone .. 1 noise).
+float yinPeriod(const float* x, int window, int tauMin, int tauMax, std::vector<float>& d, float& unsure) {
+    d.assign(static_cast<size_t>(tauMax) + 1, 0.0f);
+    for (int tau = 1; tau <= tauMax; ++tau) {
+        float s = 0.0f;
+        for (int j = 0; j < window; ++j) {
+            const float e = x[j] - x[j + tau];
+            s += e * e;
+        }
+        d[static_cast<size_t>(tau)] = s;
+    }
+    // Cumulative mean normalised difference.
+    float running = 0.0f;
+    d[0] = 1.0f;
+    for (int tau = 1; tau <= tauMax; ++tau) {
+        running += d[static_cast<size_t>(tau)];
+        d[static_cast<size_t>(tau)] = running > 0.0f ? d[static_cast<size_t>(tau)] * static_cast<float>(tau) / running : 1.0f;
+    }
+    int best = 0;
+    for (int tau = tauMin; tau < tauMax; ++tau) {
+        if (d[static_cast<size_t>(tau)] < 0.15f) {
+            while (tau + 1 < tauMax && d[static_cast<size_t>(tau) + 1] < d[static_cast<size_t>(tau)]) ++tau;
+            best = tau;
+            break;
+        }
+    }
+    if (best == 0) {
+        best = tauMin;
+        for (int tau = tauMin; tau < tauMax; ++tau)
+            if (d[static_cast<size_t>(tau)] < d[static_cast<size_t>(best)]) best = tau;
+    }
+    unsure = d[static_cast<size_t>(best)];
+    if (best <= tauMin || best + 1 >= tauMax) return static_cast<float>(best);
+    // A parabola through the three points around the dip gives a finer period.
+    const float a = d[static_cast<size_t>(best) - 1], b = d[static_cast<size_t>(best)], c = d[static_cast<size_t>(best) + 1];
+    const float denom = a - 2.0f * b + c;
+    const float shift = std::abs(denom) > 1e-9f ? 0.5f * (a - c) / denom : 0.0f;
+    return static_cast<float>(best) + std::clamp(shift, -0.5f, 0.5f);
+}
+
+float median(std::vector<float> v) {
+    if (v.empty()) return 0.0f;
+    std::nth_element(v.begin(), v.begin() + static_cast<long>(v.size() / 2), v.end());
+    return v[v.size() / 2];
+}
+
+}  // namespace
+
+std::vector<HeardNote> detectMelody(const AudioData& audio, int64_t from, int64_t to, double sensitivity) {
+    std::vector<HeardNote> out;
+    const auto total = static_cast<int64_t>(audio.numFrames());
+    from = std::clamp<int64_t>(from, 0, total);
+    to = std::clamp<int64_t>(to, from, total);
+    if (audio.channels.empty() || audio.sampleRate < 8000.0 || to - from < static_cast<int64_t>(audio.sampleRate * 0.05)) return out;
+    sensitivity = std::clamp(std::isfinite(sensitivity) ? sensitivity : 0.5, 0.0, 1.0);
+
+    const int factor = std::max(1, static_cast<int>(std::lround(audio.sampleRate / 11025.0)));
+    const double rate = audio.sampleRate / factor;
+    const std::vector<float> x = monoDown(audio, from, to, factor);
+    const int tauMax = static_cast<int>(rate / 40.0);
+    const int tauMin = std::max(2, static_cast<int>(rate / 1500.0));
+    const int window = tauMax;
+    const int hop = std::max(1, static_cast<int>(rate / 100.0));
+    if (static_cast<int>(x.size()) < window + tauMax + hop) return out;
+
+    // An estimate every hop.
+    std::vector<Frame> frames;
+    std::vector<float> d;
+    float loudest = 0.0f;
+    const float unsureLimit = static_cast<float>(0.12 + 0.3 * sensitivity);
+    for (int i = 0; i + window + tauMax <= static_cast<int>(x.size()); i += hop) {
+        Frame f;
+        double e = 0.0;
+        for (int j = 0; j < window; ++j) e += static_cast<double>(x[static_cast<size_t>(i + j)]) * x[static_cast<size_t>(i + j)];
+        f.rms = static_cast<float>(std::sqrt(e / window));
+        loudest = std::max(loudest, f.rms);
+        if (f.rms > 1e-5f) {
+            float unsure = 1.0f;
+            const float period = yinPeriod(x.data() + i, window, tauMin, tauMax, d, unsure);
+            if (unsure < unsureLimit && period > 0.0f)
+                f.midi = static_cast<float>(69.0 + 12.0 * std::log2(rate / period / 440.0));
+        }
+        frames.push_back(f);
+    }
+    if (loudest <= 1e-5f) return out;
+    // Quieter than this next to the loudest frame is silence or the tail of a note.
+    const float floor = loudest * static_cast<float>(std::pow(10.0, -(20.0 + 28.0 * sensitivity) / 20.0));
+    for (auto& f : frames)
+        if (f.rms < floor || f.midi < 20.0f || f.midi > 110.0f) f.midi = 0.0f;
+    // Single-frame slips (an octave jump, a dropout) take their neighbours' value.
+    for (size_t i = 1; i + 1 < frames.size(); ++i) {
+        const float a = frames[i - 1].midi, b = frames[i].midi, c = frames[i + 1].midi;
+        if (a > 0.0f && c > 0.0f && std::abs(a - c) < 0.5f && (b == 0.0f || std::abs(b - a) > 0.8f)) frames[i].midi = 0.5f * (a + c);
+    }
+
+    // Frames into notes.
+    const int minFrames = 6;  // 60 ms
+    struct Open {
+        size_t first = 0, last = 0;
+        std::vector<float> pitches;
+        float peak = 0.0f;
+        float dip = 0.0f;  // the quietest frame since the last peak
+    };
+    struct Done {
+        size_t first, last;
+        int pitch;
+        float peak;
+    };
+    std::vector<Done> done;
+    Open open;
+    bool has = false;
+    auto close = [&] {
+        if (has && static_cast<int>(open.last - open.first + 1) >= minFrames)
+            done.push_back({open.first, open.last, static_cast<int>(std::lround(median(open.pitches))), open.peak});
+        has = false;
+    };
+    int gap = 0;
+    for (size_t i = 0; i < frames.size(); ++i) {
+        const Frame& f = frames[i];
+        if (f.midi == 0.0f) {
+            if (has && ++gap > 3) close();
+            continue;
+        }
+        gap = 0;
+        if (has) {
+            const float centre = median(open.pitches);
+            // Another pitch: only when the next frame agrees, so a slide's
+            // one odd frame does not cut the note.
+            const bool moved = std::abs(f.midi - centre) > 0.7f && i + 1 < frames.size() && frames[i + 1].midi > 0.0f &&
+                               std::abs(frames[i + 1].midi - f.midi) < 0.7f;
+            // The same pitch struck again: the level fell and jumps back up.
+            const bool struck = static_cast<int>(i - open.first) >= minFrames && open.dip < open.peak * 0.5f && f.rms > open.dip * 2.2f &&
+                                f.rms > open.peak * 0.5f;
+            if (moved || struck) close();
+        }
+        if (!has) {
+            open = {};
+            open.first = i;
+            open.dip = f.rms;
+            has = true;
+        }
+        open.last = i;
+        open.pitches.push_back(f.midi);
+        if (f.rms >= open.peak) {
+            open.peak = f.rms;
+            open.dip = f.rms;
+        } else {
+            open.dip = std::min(open.dip, f.rms);
+        }
+    }
+    close();
+
+    float top = 0.0f;
+    for (const auto& n : done) top = std::max(top, n.peak);
+    for (const auto& n : done) {
+        HeardNote h;
+        h.start = from + static_cast<int64_t>(n.first) * hop * factor;
+        // A frame's estimate covers the window after it; the note ends about half a window past its last frame.
+        h.end = std::min<int64_t>(to, from + (static_cast<int64_t>(n.last) * hop + window / 2) * factor);
+        if (!out.empty()) out.back().end = std::min(out.back().end, h.start);
+        h.pitch = std::clamp(n.pitch, 0, 127);
+        h.velocity = std::clamp(std::sqrt(n.peak / std::max(top, 1e-9f)), 0.1f, 1.0f);
+        if (h.end > h.start) out.push_back(h);
+    }
+    return out;
+}
+
+std::vector<HeardNote> detectDrumHits(const AudioData& audio, int64_t from, int64_t to, double sensitivity) {
+    std::vector<HeardNote> out;
+    const auto total = static_cast<int64_t>(audio.numFrames());
+    from = std::clamp<int64_t>(from, 0, total);
+    to = std::clamp<int64_t>(to, from, total);
+    if (audio.channels.empty() || audio.sampleRate < 8000.0 || to <= from) return out;
+    const auto hits = detectTransients(audio, from, to, sensitivity);
+    const size_t channels = audio.channels.size();
+    const auto span = static_cast<int64_t>(audio.sampleRate * 0.06);
+    const float lowA = static_cast<float>(1.0 - std::exp(-2.0 * kPi * 150.0 / audio.sampleRate));
+    const float highA = static_cast<float>(1.0 - std::exp(-2.0 * kPi * std::min(6000.0, audio.sampleRate * 0.4) / audio.sampleRate));
+    float top = 0.0f;
+    for (size_t h = 0; h < hits.size(); ++h) {
+        const int64_t start = hits[h];
+        const int64_t end = std::min({to, start + span, h + 1 < hits.size() ? hits[h + 1] : to});
+        if (end - start < 16) continue;
+        double all = 0.0, low = 0.0, high = 0.0;
+        float l1 = 0.0f, l2 = 0.0f, h1 = 0.0f, h2 = 0.0f, peak = 0.0f;
+        for (int64_t i = start; i < end; ++i) {
+            float v = 0.0f;
+            for (size_t c = 0; c < channels; ++c) v += audio.channels[c][static_cast<size_t>(i)];
+            v /= static_cast<float>(channels);
+            l1 += lowA * (v - l1);
+            l2 += lowA * (l1 - l2);
+            h1 += highA * (v - h1);
+            h2 += highA * (h1 - h2);
+            const float hi = v - h2;
+            all += static_cast<double>(v) * v;
+            low += static_cast<double>(l2) * l2;
+            high += static_cast<double>(hi) * hi;
+            peak = std::max(peak, std::abs(v));
+        }
+        if (all <= 1e-12) continue;
+        HeardNote n;
+        n.start = start;
+        n.end = end;
+        n.pitch = low / all > 0.35 ? 36 : high / all > 0.5 ? 42 : 38;
+        n.velocity = peak;
+        top = std::max(top, peak);
+        out.push_back(n);
+    }
+    for (auto& n : out) n.velocity = std::clamp(std::sqrt(n.velocity / std::max(top, 1e-9f)), 0.1f, 1.0f);
+    return out;
+}
+
+}  // namespace signalbox

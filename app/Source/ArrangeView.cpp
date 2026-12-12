@@ -1718,6 +1718,12 @@ private:
         m.addSeparator();
         m.addItem(31, "Bounce to a new track");
         m.addItem(32, "Bounce in place on this track");
+        if (c.type == Clip::Type::Audio) {
+            juce::PopupMenu toMidi;
+            toMidi.addItem(70, "Melody (one note at a time)");
+            toMidi.addItem(71, "Drums");
+            m.addSubMenu("Convert to MIDI on a new track", toMidi);
+        }
         m.addSeparator();
         m.addItem(1, "Delete clip");
         if (c.type == Clip::Type::Audio) m.addItem(2, "File: " + juce::String(c.file), false);
@@ -1741,6 +1747,16 @@ private:
             if (r == 3) s.splitClip(t, clip.id, playQ);
             if (r == 30) safe->owner_.editSelectedClip(ArrangeView::ClipEdit::Join);
             if (r == 31 || r == 32) safe->owner_.bounceSelection(r == 32);
+            if (r == 70 || r == 71) {
+                Session::ClipToMidi made;
+                std::string error;
+                if (s.clipToMidi(t, clip.id, r == 71 ? "drums" : "melody", "", 0.5, made, error)) {
+                    safe->owner_.selectedClip_ = made.clip;
+                    safe->owner_.host_.log("Converted to MIDI: " + juce::String(made.notes) + (made.notes == 1 ? " note" : " notes"));
+                } else {
+                    safe->owner_.host_.log("Couldn't convert: " + juce::String(error));
+                }
+            }
             if (r == 4) safe->owner_.selectedClip_ = s.duplicateClip(t, clip.id, end);
             if (r == 60) {
                 s.beginEdit("Duplicate linked");

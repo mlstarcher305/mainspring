@@ -839,6 +839,21 @@ bool Session::loudness(const std::string& strip, LoudnessInfo& out) const {
     return true;
 }
 
+bool Session::spectrum(const std::string& strip, int bands, SpectrumInfo& out) const {
+    const Spectrum* sp = nullptr;
+    if (strip.empty() || strip == "mix") {
+        sp = &engine_->mixer().spectrum();
+    } else if (const BusModel* b = mixer_->group(strip); b && b->key >= 0) {
+        if (Bus* bus = engine_->mixer().bus(b->key)) sp = &bus->spectrum;
+    }
+    if (!sp) return false;
+    auto read = sp->read(std::clamp(bands, 8, 256));
+    out.sampleRate = sp->sampleRate();
+    out.frequencies = std::move(read.frequencies);
+    out.levels = std::move(read.levels);
+    return true;
+}
+
 bool Session::resetLoudness(const std::string& strip) {
     Loudness* l = loudnessOf(*engine_, *mixer_, strip);
     if (!l) return false;
