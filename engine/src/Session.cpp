@@ -1895,11 +1895,35 @@ void Session::finishTakes() {
             std::array<float, 128> onVel{};
             onAt.fill(-1.0);
             std::vector<ClipNote> notes;
+            // Controllers, pitch bend and pressure played during the take go
+            // into the clip too (the piano roll's controller lane shows them).
+            // A repeat of the value before it on the same controller is dropped.
+            std::vector<ClipControl> controls;
+            std::array<float, ClipControl::kPressure + 1> lastValue;
+            lastValue.fill(-1.0f);
+            auto control = [&](double q, int cc, float value) {
+                if (std::fabs(lastValue[static_cast<size_t>(cc)] - value) < 1e-6f) return;
+                lastValue[static_cast<size_t>(cc)] = value;
+                controls.push_back({looped ? std::fmod(q, std::max(1e-3, qe - qs)) : q, cc, value});
+            };
             for (const auto& ev : take.midi) {
                 const double q =
                     std::max(0.0, quarterAt(m->clock, samplesToSeconds(ev.sample - take.midiLatency)) - qs);
                 const int type = ev.status & 0xF0;
                 const int pitch = ev.data1 & 0x7F;
+                if (type == 0xB0 && pitch < 120) {  // 120 to 127 are channel mode messages
+                    control(q, pitch, static_cast<float>(ev.data2 & 0x7F) / 127.0f);
+                    continue;
+                }
+                if (type == 0xE0) {
+                    control(q, ClipControl::kPitchBend,
+                            static_cast<float>((ev.data1 & 0x7F) | ((ev.data2 & 0x7F) << 7)) / 16383.0f);
+                    continue;
+                }
+                if (type == 0xD0) {
+                    control(q, ClipControl::kPressure, static_cast<float>(ev.data1 & 0x7F) / 127.0f);
+                    continue;
+                }
                 if (type == 0x90 && ev.data2 > 0) {
                     if (onAt[static_cast<size_t>(pitch)] >= 0)
                         notes.push_back({onAt[static_cast<size_t>(pitch)], span(onAt[static_cast<size_t>(pitch)], q), pitch,
@@ -1920,7 +1944,9 @@ void Session::finishTakes() {
                     notes.push_back({onAt[static_cast<size_t>(p)], std::max(1e-3, qe - qs - onAt[static_cast<size_t>(p)]),
                                      p, onVel[static_cast<size_t>(p)]});
             std::sort(notes.begin(), notes.end(), [](const ClipNote& a, const ClipNote& b) { return a.start < b.start; });
-            if (!notes.empty()) {
+            std::stable_sort(controls.begin(), controls.end(),
+                             [](const ClipControl& x, const ClipControl& y) { return x.quarter < y.quarter; });
+            if (!notes.empty() || !controls.empty()) {
                 Clip c;
                 c.type = Clip::Type::Midi;
                 c.id = newClipId();
@@ -1928,6 +1954,7 @@ void Session::finishTakes() {
                 c.start = qs;
                 c.length = qe - qs;
                 c.notes = std::move(notes);
+                c.controls = std::move(controls);
                 const std::string takeId = c.id;
                 m->clips.push_back(std::move(c));
                 placeTake(*m, takeId);

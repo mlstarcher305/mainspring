@@ -291,6 +291,12 @@ TEST_SUITE("session") {
         dev.run(kBlock);
         dev.run(32000);
         dev.midiNext.push_back({0, 0x80, 64, 0});
+        // The mod wheel, a pitch bend and pressure played during the take are kept.
+        dev.midiNext.push_back({0, 0xB0, 1, 127});
+        dev.midiNext.push_back({1, 0xB0, 1, 127});   // a repeat: dropped
+        dev.midiNext.push_back({2, 0xE0, 0, 64});    // bend at the centre
+        dev.midiNext.push_back({3, 0xD0, 127, 0});
+        dev.midiNext.push_back({4, 0xB0, 123, 0});   // all notes off: a mode message, not a controller
         dev.run(static_cast<int64_t>(kRate));
         s.stop();
         dev.run(kBlock);
@@ -300,6 +306,13 @@ TEST_SUITE("session") {
         REQUIRE(it->clips.size() == 1);
         const Clip& c = it->clips[0];
         REQUIRE(c.notes.size() == 1);
+        REQUIRE(c.controls.size() == 3);
+        CHECK(c.controls[0].cc == 1);
+        CHECK(c.controls[0].value == doctest::Approx(1.0f));
+        CHECK(c.controls[0].quarter == doctest::Approx(c.notes[0].start + c.notes[0].length).epsilon(0.001));
+        CHECK(c.controls[1].cc == ClipControl::kPitchBend);
+        CHECK(c.controls[1].value == doctest::Approx(8192.0f / 16383.0f));
+        CHECK(c.controls[2].cc == ClipControl::kPressure);
         CHECK(c.start == doctest::Approx(0.0));
         CHECK(c.notes[0].pitch == 64);
         CHECK(c.notes[0].start == doctest::Approx(30000.0 / 32000.0));
