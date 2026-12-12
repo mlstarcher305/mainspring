@@ -2244,6 +2244,77 @@ TEST_SUITE("modules") {
         checkSpeed("plate", ref);
     }
 
+    TEST_CASE("spring: a tail that rings for its decay, chirps more with drip, has no top and differs between the sides") {
+        const auto in = impulse(4.0);
+        auto tail = [&](std::map<std::string, float> p) {
+            p["mix"] = 1.f;
+            return render(*load("effects/spring.dsp", std::move(p)).processor, 4.0, &in).audio;
+        };
+        const auto mid = tail({});
+        CHECK(allFinite(mid));
+        CHECK(rms(mid, 0.02, 0.3) > 1e-4);
+        CHECK(peak(mid) < 1.0);
+        // A longer decay has lost less after a second; even the longest dies away.
+        auto dropDb = [](const AudioData& a) { return 20 * std::log10(rms(a, 0.1, 0.4) / std::max(rms(a, 1.1, 1.4), 1e-12)); };
+        const auto shortTail = tail({{"decay", 0.5f}}), longTail = tail({{"decay", 8.f}});
+        MESSAGE("dropped in one second: short " << dropDb(shortTail) << " dB, middle " << dropDb(mid) << " dB, long " << dropDb(longTail) << " dB");
+        CHECK(dropDb(shortTail) > dropDb(mid) + 20.0);
+        CHECK(dropDb(mid) > dropDb(longTail) + 8.0);
+        CHECK(dropDb(longTail) > 2.0);
+        CHECK(dropDb(mid) == doctest::Approx(24.0).epsilon(0.35));  // 60 dB in 2.5 s
+        // Drip smears the first splash: most of its energy takes longer to arrive.
+        // (The biggest spring, so the second time round is not in the window.)
+        // Measured on the change from sample to sample, which is where the top of the spring's range is.
+        auto width = [](const AudioData& a) {
+            const size_t n = static_cast<size_t>(0.1 * kRate);
+            auto d = [&](size_t i) { return double(a.channels[0][i]) - a.channels[0][i - 1]; };
+            double all = 0.0;
+            for (size_t i = 1; i < n; ++i) all += d(i) * d(i);
+            double sum = 0.0, from = -1.0;
+            for (size_t i = 1; i < n && all > 0.0; ++i) {
+                sum += d(i) * d(i);
+                if (from < 0.0 && sum >= 0.1 * all) from = double(i) / kRate;
+                if (sum >= 0.9 * all) return double(i) / kRate - from;
+            }
+            return 0.0;
+        };
+        const double tight = width(tail({{"drip", 0.f}, {"size", 1.f}, {"tone", 8000.f}})), smeared = width(tail({{"drip", 1.f}, {"size", 1.f}, {"tone", 8000.f}}));
+        MESSAGE("the first splash lasts " << tight * 1000 << " ms without drip, " << smeared * 1000 << " ms with all of it");
+        CHECK(smeared > tight * 2.0);
+        // A bigger spring puts its splashes further apart: the first arrives later.
+        auto first = [](const AudioData& a) {
+            const float top = peak(a) * 0.25f;
+            for (size_t i = 0; i < a.numFrames(); ++i)
+                if (std::abs(a.channels[0][i]) > top) return double(i) / kRate;
+            return 99.0;
+        };
+        CHECK(first(tail({{"size", 1.f}, {"drip", 0.f}})) > first(tail({{"size", 0.f}, {"drip", 0.f}})) + 0.015);
+        // Tone takes the top off.
+        auto bright = [](const AudioData& x, double from, double to) {
+            double hi = 0.0, all = 0.0;
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i) {
+                const double v = x.channels[0][i], d = v - x.channels[0][i - 1];
+                hi += d * d;
+                all += v * v;
+            }
+            return hi / std::max(all, 1e-18);
+        };
+        CHECK(bright(tail({{"tone", 1000.f}}), 0.05, 0.6) < bright(tail({{"tone", 8000.f}}), 0.05, 0.6) * 0.3);
+        // The two sides are not the same.
+        double diff = 0.0;
+        for (size_t i = 0; i < mid.numFrames(); ++i) diff = std::max(diff, double(std::abs(mid.channels[0][i] - mid.channels[1][i])));
+        CHECK(diff > 1e-3);
+        // Mix 0 is the sound as it came.
+        const auto ph = phrase(3.0);
+        auto dry = render(*load("effects/spring.dsp", {{"mix", 0.f}}).processor, 3.0, &ph);
+        CHECK(rms(dry.audio, 0.5, 3.0) == doctest::Approx(rms(ph, 0.5, 3.0)).epsilon(0.001));
+
+        auto ref = render(*load("effects/spring.dsp").processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("spring", ref.audio);
+        checkSpeed("spring", ref);
+    }
+
     TEST_CASE("reverb: an impulse becomes a tail that decays at the set rate") {
         auto m = load("effects/reverb.dsp", {{"mix", 1.f}, {"decay", 2.f}, {"low decay ratio", 1.f}});
         const auto in = impulse(3.0);

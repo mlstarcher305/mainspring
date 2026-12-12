@@ -21,6 +21,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
+| Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
@@ -367,6 +368,20 @@ voices and snares; for a room or a hall use Reverb.
 | tone | 0 to 1 | 0.8 | How bright the sound going into the plate is |
 | low cut | 20 to 800 Hz | 120 | Takes the bottom out of the tail so it does not cloud the mix |
 | mix | 0 to 1 | 0.25 | 0 is the sound as it came, 1 only the plate (for use on a group fed by sends) |
+
+### Spring
+
+A spring reverb, the kind in a guitar amplifier: two springs, one a side, that turn a plucked note or a snare
+into a splash with a "drip" in it. The splash comes back a few times, further apart the bigger the springs.
+For a smooth tail use Plate or Reverb.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| decay | 0.5 to 8 s | 2.5 | How long the springs ring |
+| drip | 0 to 1 | 0.6 | How much each pass smears a hit into a chirp; 0 is nearly a plain echo |
+| size | 0 to 1 | 0.5 | How long the springs are: the gap before the first splash and between one and the next |
+| tone | 1000 to 8000 Hz | 4000 | How bright the springs are; a real tank has little above 4 kHz |
+| mix | 0 to 1 | 0.25 | 0 is the sound as it came, 1 only the springs (for use on a group fed by sends) |
 
 ### De-esser
 

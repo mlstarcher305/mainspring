@@ -1,0 +1,75 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Amp tank",
+      "values": {
+        "decay": 2.2,
+        "drip": 0.6,
+        "size": 0.5,
+        "tone": 3800,
+        "mix": 0.25
+      }
+    },
+    {
+      "name": "Surf",
+      "values": {
+        "decay": 3.5,
+        "drip": 0.85,
+        "size": 0.6,
+        "tone": 4500,
+        "mix": 0.45
+      }
+    },
+    {
+      "name": "Dub snare",
+      "values": {
+        "decay": 4.5,
+        "drip": 0.75,
+        "size": 0.8,
+        "tone": 3000,
+        "mix": 0.5
+      }
+    },
+    {
+      "name": "Short and dark",
+      "values": {
+        "decay": 1,
+        "drip": 0.4,
+        "size": 0.3,
+        "tone": 2000,
+        "mix": 0.2
+      }
+    },
+    {
+      "name": "Tight slap",
+      "values": {
+        "decay": 0.7,
+        "drip": 0.1,
+        "size": 0.2,
+        "tone": 5000,
+        "mix": 0.3
+      }
+    },
+    {
+      "name": "Long drip",
+      "values": {
+        "decay": 6,
+        "drip": 1,
+        "size": 1,
+        "tone": 3500,
+        "mix": 0.35
+      }
+    },
+    {
+      "name": "All wet, for a send",
+      "values": {
+        "decay": 2.5,
+        "drip": 0.6,
+        "size": 0.5,
+        "tone": 4000,
+        "mix": 1
+      }
+    }
+  ]
+}
