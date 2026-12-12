@@ -6124,13 +6124,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/setSlotMix &quot;nope&quot; 1 0.5</pre>
 </section>
-<section class="m" id="mixer.setSlotSidechain"><h3>mixer.setSlotSidechain</h3><p class="sum">Make a slot's effect listen to another track (sidechain).</p>
-<p class="desc">Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.</p>
+<section class="m" id="mixer.setSlotSidechain"><h3>mixer.setSlotSidechain</h3><p class="sum">Make a slot's effect listen to another track or to an audio input (sidechain).</p>
+<p class="desc">Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. A source is a track, or a hardware audio input written `in:1` up to `in:32`: what comes in on that input keys the device directly, with no track needed, so a talk microphone can duck the music (an input the audio device does not have is silence). A track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.</p>
 <div class="tags"><span class="tag">OSC /signalbox/mixer/setSlotSidechain strip slot source</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track, bus or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>Track slots 0 (instrument) and up, bus slots 0 and up. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-<tr><td><code>source</code> <span class="req">required</span></td><td><code>string</code></td><td>The id of the track to listen to, or &quot;&quot; for none.</td></tr>
+<tr><td><code>source</code> <span class="req">required</span></td><td><code>string</code></td><td>The id of the track to listen to, &quot;in:N&quot; for audio input N, or &quot;&quot; for none.</td></tr>
 </table>
 <div>Result: <code><a href="#type-Strip">Strip</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>

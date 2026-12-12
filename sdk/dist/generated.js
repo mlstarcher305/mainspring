@@ -599,8 +599,8 @@ export class GeneratedApi {
          */
         setSlotMix: (params) => this.caller.call("mixer.setSlotMix", params ?? {}),
         /**
-         * Make a slot's effect listen to another track (sidechain).
-         * Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.
+         * Make a slot's effect listen to another track or to an audio input (sidechain).
+         * Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. A source is a track, or a hardware audio input written `in:1` up to `in:32`: what comes in on that input keys the device directly, with no track needed, so a talk microphone can duck the music (an input the audio device does not have is silence). A track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.
          * Errors: NotFound, InvalidValue.
          */
         setSlotSidechain: (params) => this.caller.call("mixer.setSlotSidechain", params ?? {}),

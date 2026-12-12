@@ -12,6 +12,7 @@
 #include "LibraryStore.h"
 #include "ModulationPanel.h"
 #include "RackPanel.h"
+#include "signalbox/Engine.h"
 #include "signalbox/Rack.h"
 #include "Theme.h"
 #include "Widgets.h"
@@ -892,9 +893,10 @@ private:
         keySource_ = source;
         key_.setToggleState(!source.empty(), juce::dontSendNotification);
         juce::String name;
+        if (const int input = Session::keyInput(source); input > 0) name = "audio input " + juce::String(input);
         for (const auto& t : view_.session_.state().tracks)
             if (t.id == source) name = t.name.empty() ? t.id : t.name;
-        key_.setTooltip(source.empty() ? juce::String("Sidechain: make this device listen to another track")
+        key_.setTooltip(source.empty() ? juce::String("Sidechain: make this device listen to another track or an audio input")
                                        : "Sidechain: listening to " + name + ". Click to change.");
     }
     void keyMenu() {
@@ -911,6 +913,19 @@ private:
             if (t.id == strip_ || t.holdsSignal) continue;
             const std::string id = t.id;
             m.addItem(juce::String(t.name.empty() ? t.id : t.name), true, keySource_ == id, [pick, id] { pick(id); });
+        }
+        // The audio device's inputs: a talk microphone can duck the music without a track of its own.
+        const int inputs = std::min(view_.session_.numInputs(), Engine::kMaxKeyInputs);
+        const int chosen = Session::keyInput(keySource_);
+        if (inputs > 0 || chosen > 0) {
+            juce::PopupMenu ins;
+            for (int i = 1; i <= inputs; ++i) {
+                const std::string id = "in:" + std::to_string(i);
+                ins.addItem("In " + juce::String(i), true, chosen == i, [pick, id] { pick(id); });
+            }
+            if (chosen > inputs) ins.addItem("In " + juce::String(chosen) + " (not on this device)", true, true, [] {});
+            m.addSeparator();
+            m.addSubMenu("An audio input", ins, true, nullptr, chosen > 0);
         }
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(key_));
     }

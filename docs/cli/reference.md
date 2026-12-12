@@ -2609,7 +2609,7 @@ signalbox mixer set-slot-mix bells 1 0.5
 
 ### signalbox mixer set-slot-sidechain
 
-Make a slot's effect listen to another track (sidechain).
+Make a slot's effect listen to another track or to an audio input (sidechain).
 
 ```
 signalbox mixer set-slot-sidechain <strip> <slot> <source>
@@ -2617,7 +2617,7 @@ signalbox mixer set-slot-sidechain <strip> <slot> <source>
 
 - `<strip>` (string): The track, bus or "master".
 - `<slot>` (integer): Track slots 0 (instrument) and up, bus slots 0 and up.
-- `<source>` (string): The id of the track to listen to, or "" for none.
+- `<source>` (string): The id of the track to listen to, "in:N" for audio input N, or "" for none.
 
 Example, the bells' first insert listens to the drums:
 

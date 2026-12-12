@@ -335,6 +335,10 @@ void SessionMixer::push(Session& s, const std::string& id) {
         r.slots[static_cast<size_t>(i)]->setMix(laneValue("mix:" + n, m.wet[static_cast<size_t>(i)]));
         // Sidechain key: the source track's signal, if it is still there.
         const std::string& source = m.key[static_cast<size_t>(i)];
+        if (const int input = Session::keyInput(source); input > 0) {
+            r.slots[static_cast<size_t>(i)]->setKey(s.engine_->inputKeyTap(input));
+            continue;
+        }
         const int from = source.empty() || source == id ? -1 : s.engineTrack(source);
         r.slots[static_cast<size_t>(i)]->setKey(from >= 0 ? s.engine_->track(from).keyTap() : nullptr);
     }
@@ -1062,6 +1066,17 @@ bool Session::setSlotBypass(const std::string& strip, int slot, bool bypass, std
     return true;
 }
 
+// "in:3" -> 3; anything else, or an input out of range -> 0.
+int Session::keyInput(const std::string& source) {
+    if (source.rfind("in:", 0) != 0 || source.size() < 4 || source.size() > 5) return 0;
+    int n = 0;
+    for (size_t i = 3; i < source.size(); ++i) {
+        if (source[i] < '0' || source[i] > '9') return 0;
+        n = n * 10 + (source[i] - '0');
+    }
+    return n >= 1 && n <= Engine::kMaxKeyInputs && source[3] != '0' ? n : 0;
+}
+
 bool Session::setSlotSidechain(const std::string& strip, int slot, const std::string& source, std::string& error) {
     SessionMixer::Ref r = SessionMixer::find(*this, strip);
     if (!r.model) {
@@ -1073,9 +1088,14 @@ bool Session::setSlotSidechain(const std::string& strip, int slot, const std::st
         return false;
     }
     const std::string self = r.bus ? r.bus->id : strip;
-    if (!source.empty()) {
+    if (source.rfind("in:", 0) == 0) {
+        if (keyInput(source) == 0) {
+            error = "a hardware input is written in:1 to in:" + std::to_string(Engine::kMaxKeyInputs);
+            return false;
+        }
+    } else if (!source.empty()) {
         if (!findModel(source)) {
-            error = "no track " + source + " (a sidechain listens to a track)";
+            error = "no track " + source + " (a sidechain listens to a track, or to a hardware input written in:1)";
             return false;
         }
         if (source == self) {

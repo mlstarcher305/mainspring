@@ -10513,13 +10513,13 @@ await ms.mixer.setSlotMix({ strip: "nope", slot: 1, mix: 0.5 });
 
 ### mixer.setSlotSidechain
 
-Make a slot's effect listen to another track (sidechain). Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.
+Make a slot's effect listen to another track or to an audio input (sidechain). Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. A source is a track, or a hardware audio input written `in:1` up to `in:32`: what comes in on that input keys the device directly, with no track needed, so a talk microphone can duck the music (an input the audio device does not have is silence). A track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `strip` | `StripId` | yes | The track, bus or "master". (1 to 64 characters) |
 | `slot` | `number` | yes | Track slots 0 (instrument) and up, bus slots 0 and up. (≥ 0, ≤ 127) |
-| `source` | `string` | yes | The id of the track to listen to, or "" for none. |
+| `source` | `string` | yes | The id of the track to listen to, "in:N" for audio input N, or "" for none. |
 
 Result: `Strip`
 
