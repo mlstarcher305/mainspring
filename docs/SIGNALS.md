@@ -87,3 +87,6 @@ lane's address is an OSC path (`/robot/arm/x`), curves go out as float
 messages when they change and cues as messages carrying their data. Point its
 `config.json` `targets` at TouchDesigner, Max, Pure Data, QLab or a
 microcontroller.
+`extensions/serial-out` sends the same curves and cues to a USB serial device
+(an Arduino, a motor or relay controller) as lines of text such as `servo 90`
+and `scene go 3`; its README has a sketch that reads them.

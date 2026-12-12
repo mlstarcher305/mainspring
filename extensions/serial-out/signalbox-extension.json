@@ -1,0 +1,13 @@
+{
+  "id": "org.signalbox.serial-out",
+  "name": "Serial out",
+  "version": "0.1.0",
+  "description": "Sends signal tracks as lines of text to a serial device: an Arduino, a motor controller, anything on a USB serial port.",
+  "usage": "Sends curves and cues from signal tracks as lines of text to a serial device such as an Arduino. Add a track from the + menu and pick Serial value or Serial cues, name each lane (its address is the first word of the line), then draw and press play. Set the device in config.json (press Show in Finder), for example {\"devices\": [{\"path\": \"/dev/cu.usbmodem1101\", \"baud\": 115200}]}.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["signals", "tracks"],
+  "hardware": ["USB serial devices (Arduino, Teensy, ESP32, Pico ...)", "Motor, servo and relay controllers"],
+  "signature": null
+}
