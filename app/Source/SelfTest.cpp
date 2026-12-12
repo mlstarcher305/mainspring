@@ -336,11 +336,19 @@ void runValueTextTests() {
     check(std::abs(parseControl(knob, "2 kHz") - 2000.0) < 1e-6 && std::abs(parseControl(knob, "440") - 440.0) < 1e-6 &&
               std::abs(parseControl(knob, "1.2k") - 1200.0) < 1e-6,
           "a typed frequency is taken in Hz, or in kHz with a k");
+    ControlSpec pan;
+    pan.target = "pan";
+    pan.min = -1.0f;
+    check(std::abs(parseControl(pan, "30 L") + 0.3) < 1e-6 && std::abs(parseControl(pan, "R45") - 0.45) < 1e-6 &&
+              std::abs(parseControl(pan, "c")) < 1e-6 && !pan.skewed(),
+          "a typed pan is a side and how far, or C");
     ParameterInfo threshold{"threshold", "Threshold", -60.0f, 0.0f, -18.0f, {}};
     threshold.unit = "dB";
     ControlSpec t;
     t.rangeFrom(threshold);
     check(formatParameter(threshold, -18.0) == "-18.0 dB", "a parameter in dB reads as that many dB");
+    check(t.unit == "dB" && t.plain && formatControl(t, -18.0) == "-18.0 dB" && formatControl(t, 3.0) == "+3.0 dB",
+          "a control pinned from a parameter in dB reads as that many dB");
     check(std::abs(parseControl(t, "-24 dB") + 24.0) < 1e-6 && !t.skewed(),
           "a typed threshold is that many dB, and its knob turns evenly");
 }

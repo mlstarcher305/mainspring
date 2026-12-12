@@ -277,7 +277,7 @@ void ArrangeView::AutoLane::readRange() {
         for (const auto& c : session().controls(strip_))
             if (c.spec.target == t && c.spec.max > c.spec.min)
                 range_ = {c.spec.min, c.spec.max, c.spec.skewed() ? c.spec.mid : kNoMid,
-                          c.spec.kind == "toggle", juce::String(c.spec.unit)};
+                          c.spec.kind == "toggle", juce::String(c.spec.unit), c.spec.plain};
     }
     // Points outside the range (a parameter that changed) still show.
     for (const auto& p : pts_) {

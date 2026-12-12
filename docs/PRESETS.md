@@ -17,6 +17,13 @@ can be undone by moving it back.
 A preset sets every parameter of the module: the ones it names get its values, and the rest go back to where
 the module starts. The same preset therefore always gives the same sound, whatever the knobs were before.
 
+**Back to how it starts** puts every knob of the module back to its default, also one undo step.
+
+**Vary a little** moves every knob a small random way from where it is, for a variation of the sound you
+have; **Surprise me** moves them anywhere, for a new one. Each is one undo step, so a roll you do not like is
+one Cmd-Z away. Switches and lists stay as they are, and so do the knobs for loudness (volume, level, gain,
+output, mix), so the level never jumps.
+
 ### Finding a preset in the Library
 
 Type in the Library's search box, in **Instruments** or **Effects**, and a **Presets** group lists every
@@ -36,6 +43,8 @@ like anything else in the Library. They only show while you are searching, becau
 | Simple Synth | Start, Soft pad, Pluck, Hollow lead, Brass, Fat bass, Squelch |
 | Drone | Slow bed, Pure, Deep hum, Glass organ, Breath, Unsteady, Twenty second swell |
 | Mallets | Marimba, Soft marimba, Xylophone, Vibraphone, Motor vibraphone, Glockenspiel, Music box, Kalimba |
+| FM | Start, Bell, Tubular, Electric bass, Slap bass, Clav, Brass, Glass pad, Buzz lead |
+| Supersaw | Start, Trance lead, Pluck, Big chords, Slow swell, Hoover-ish, Dark pad, Bass, one voice wide, Thin and mono |
 
 The bundled effects have them too:
 
@@ -47,6 +56,9 @@ The bundled effects have them too:
 | Crush | Old sampler, Eight bit, Game console, Ringing, Buzz, A little dirt |
 | De-esser | Voice, Deep voice, Bright voice, Heavy, Tame the cymbals, Soften a harsh guitar |
 | Multiband | Gentle glue, Tight lows, Tame the top, Voice forward, Drum bus, Loud master, Parallel squash |
+| Rotary | Slow, Fast, Brake, Overdriven, Guitar swirl, Gentle keys, Mono cabinet |
+| Exciter | Air, Presence, Open a dull voice, Wake an old sample, Crisp drums, Just a touch |
+| Plate | Vocal plate, Snare plate, Short splash, Long and dark, Bright shimmer, Drum room stand-in, Wash |
 | Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
 | EQ | Flat, Rumble cut, Vocal presence, Warm, Bright, Telephone, Scoop the mids, Kick, thump and click |
 | Filter | Low-pass, Slow sweep over four bars, Wobble on the quarter, Eighth note chop, Thin it out, Radio, Whistling peak |
@@ -57,6 +69,7 @@ The bundled effects have them too:
 | Phaser | Slow sweep, Deep and ringing, Fast swirl, Barely there, Low growl |
 | Pitch Shifter | Fifth above, Octave up, Octave down, Two octaves down, Doubler, Climbing octaves, Sinking fifths, Chipmunk |
 | Resonator | Major chord on drums, Minor, long, Open fifths, Deep octaves, Glass, Short and tuned, Seventh, strings only, Dark drone |
+| Spring | Amp tank, Surf, Dub snare, Short and dark, Tight slap, Long drip, All wet, for a send |
 | Reverb | Small room, Hall, Plate, Cathedral, Dark and long, Drum room, All wet, for a send |
 | Ring Mod | Bell, Robot voice, Tremolo, Shimmer, Slow beating, Metal, shifted up, Sinking, Wide clang |
 | Tape | Light, Warm, Worn cassette, Hot, Wobble only |
@@ -97,6 +110,8 @@ cannot hold `/ \ : * ? " < > |`.
 | `mixer.applyPreset {strip, slot, name}` | Sets the parameters, one undo step; answers how many values the module took |
 | `mixer.savePreset {strip, slot, name}` | Writes the current values to the presets folder |
 | `mixer.removePreset {strip, slot, name}` | Moves one of your own presets to `~/.signalbox/removed` |
+| `mixer.resetParameters {strip, slot}` | Puts every parameter back to its default, one undo step. Works for any device with parameters, plugins and built-ins included |
+| `mixer.varyParameters {strip, slot, amount, seed}` | Moves every knob a random way by at most `amount` of its travel (default 0.15), one undo step. Switches, lists and the loudness knobs (volume, level, gain, output, mix) stay where they are. The same `seed` gives the same moves |
 
 ```sh
 signalbox mixer presets t2 0

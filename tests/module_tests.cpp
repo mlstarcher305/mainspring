@@ -629,6 +629,125 @@ TEST_SUITE("modules") {
         checkSpeed("phaser", ref);
     }
 
+    TEST_CASE("rotary: the horn and the drum turn at their own speeds, take a moment to change, and stop where they are") {
+        // How many times a second the level of one side rises through its average, from `from` to `to`.
+        auto turns = [](const AudioData& a, double from, double to, int ch = 0) {
+            std::vector<double> level;
+            for (double t = from; t < to - 0.005; t += 0.005) level.push_back(rms(a, t, t + 0.01, ch));
+            double mean = 0.0;
+            for (double v : level) mean += v / double(level.size());
+            int ups = 0;
+            for (size_t i = 1; i < level.size(); ++i)
+                if (level[i - 1] < mean && level[i] >= mean) ++ups;
+            return ups / (to - from);
+        };
+        auto swing = [](const AudioData& a, double from, double to, int ch = 0) {
+            double lo = 1e9, hi = 0.0;
+            for (double t = from; t < to - 0.01; t += 0.005) {
+                const double v = rms(a, t, t + 0.01, ch);
+                lo = std::min(lo, v);
+                hi = std::max(hi, v);
+            }
+            return hi / std::max(lo, 1e-9);
+        };
+        const auto high = sine(2000.0, 8.0, 0.3), low = sine(150.0, 12.0, 0.3);
+        const std::map<std::string, float> clean = {{"drive", 0.f}, {"depth", 1.f}};
+        auto with = [&](float speed) {
+            auto p = clean;
+            p["speed"] = speed;
+            return p;
+        };
+        // The horn: about 6.7 turns a second fast, under one slow.
+        auto fast = render(*load("effects/rotary.dsp", with(2.f)).processor, 8.0, &high);
+        CHECK(allFinite(fast.audio));
+        CHECK(turns(fast.audio, 5.0, 8.0) == doctest::Approx(6.7).epsilon(0.08));
+        CHECK(swing(fast.audio, 5.0, 8.0) > 2.0);
+        auto slow = render(*load("effects/rotary.dsp", with(1.f)).processor, 8.0, &high);
+        CHECK(turns(slow.audio, 3.0, 8.0) == doctest::Approx(0.8).epsilon(0.3));
+        // It starts at slow and winds up: the first second after loading at fast is not yet at speed.
+        CHECK(turns(fast.audio, 0.0, 1.0) < 6.0);
+        // The two microphones hear it half a turn apart: one is loud when the other is quiet.
+        double apart = 0.0;
+        for (double t = 5.0; t < 7.0; t += 0.01)
+            apart += std::abs(rms(fast.audio, t, t + 0.01, 0) - rms(fast.audio, t, t + 0.01, 1));
+        auto mono = with(2.f);
+        mono["spread"] = 0.f;
+        auto one = render(*load("effects/rotary.dsp", mono).processor, 8.0, &high);
+        double together = 0.0;
+        for (double t = 5.0; t < 7.0; t += 0.01)
+            together += std::abs(rms(one.audio, t, t + 0.01, 0) - rms(one.audio, t, t + 0.01, 1));
+        CHECK(apart > 1.0);
+        CHECK(together < apart * 0.01);
+        // The drum turns the bass more slowly and less deeply, and takes longer to get going.
+        auto bass = render(*load("effects/rotary.dsp", with(2.f)).processor, 12.0, &low);
+        CHECK(turns(bass.audio, 10.0, 12.0) == doctest::Approx(5.9).epsilon(0.1));
+        CHECK(swing(bass.audio, 10.0, 12.0) < swing(fast.audio, 5.0, 8.0));
+        CHECK(turns(bass.audio, 1.0, 2.0) < 4.0);
+        // Stopped, nothing moves.
+        auto stop = render(*load("effects/rotary.dsp", with(0.f)).processor, 8.0, &high);
+        CHECK(swing(stop.audio, 6.0, 8.0) < 1.02);
+        // Depth 0 leaves the level alone, and mix 0 is the sound as it came.
+        auto flat = with(2.f);
+        flat["depth"] = 0.f;
+        auto f = render(*load("effects/rotary.dsp", flat).processor, 8.0, &high);
+        CHECK(swing(f.audio, 5.0, 8.0) < 1.02);
+        auto dry = with(2.f);
+        dry["mix"] = 0.f;
+        auto d = render(*load("effects/rotary.dsp", dry).processor, 2.0, &high);
+        CHECK(rms(d.audio, 1.0, 2.0) == doctest::Approx(rms(high, 1.0, 2.0)).epsilon(0.005));
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/rotary.dsp", {{"speed", 2.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 1.0);
+        checkReference("rotary", ref.audio);
+        checkSpeed("rotary", ref);
+    }
+
+    TEST_CASE("exciter: overtones are added above what is there, only from the top of the sound, and listen plays them alone") {
+        const std::map<std::string, float> set = {{"frequency", 1500.f}, {"drive", 0.5f}, {"amount", 0.5f}};
+        // A tone above the frequency grows overtones an octave and more above itself, and stays as loud.
+        const auto top = sine(2500.0, 1.0, 0.3);
+        auto r = render(*load("effects/exciter.dsp", set).processor, 1.0, &top);
+        CHECK(allFinite(r.audio));
+        CHECK(partialAt(top, 5000.0) < 1e-4);
+        CHECK(partialAt(r.audio, 5000.0) > 0.01);
+        CHECK(partialAt(r.audio, 7500.0) > 0.003);
+        CHECK(partialAt(r.audio, 2500.0) == doctest::Approx(0.3).epsilon(0.25));
+        CHECK(peak(r.audio) < 1.0);
+        // More drive, more overtones; amount 0 adds nothing at all.
+        auto more = set;
+        more["drive"] = 1.f;
+        auto less = set;
+        less["drive"] = 0.f;
+        auto hot = render(*load("effects/exciter.dsp", more).processor, 1.0, &top);
+        auto cool = render(*load("effects/exciter.dsp", less).processor, 1.0, &top);
+        CHECK(partialAt(hot.audio, 7500.0) > partialAt(cool.audio, 7500.0) * 1.5);
+        auto none = set;
+        none["amount"] = 0.f;
+        auto n = render(*load("effects/exciter.dsp", none).processor, 1.0, &top);
+        for (size_t i = 0; i < top.numFrames(); i += 97) CHECK(n.audio.channels[0][i] == doctest::Approx(top.channels[0][i]).epsilon(1e-5));
+        // A tone well below the frequency is left alone.
+        const auto body = sine(150.0, 1.0, 0.5);
+        auto b = render(*load("effects/exciter.dsp", set).processor, 1.0, &body);
+        CHECK(partialAt(b.audio, 150.0) == doctest::Approx(0.5).epsilon(0.01));
+        CHECK(partialAt(b.audio, 300.0) < 0.002);
+        CHECK(partialAt(b.audio, 450.0) < 0.002);
+        // Listen: only what is added, so the tone itself is mostly gone and the overtones are as before.
+        auto hear = set;
+        hear["listen"] = 1.f;
+        auto l = render(*load("effects/exciter.dsp", hear).processor, 1.0, &top);
+        CHECK(partialAt(l.audio, 2500.0) < 0.3 * 0.5);
+        CHECK(partialAt(l.audio, 5000.0) == doctest::Approx(partialAt(r.audio, 5000.0)).epsilon(0.02));
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/exciter.dsp").processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 1.0);
+        checkReference("exciter", ref.audio);
+        checkSpeed("exciter", ref);
+    }
+
     TEST_CASE("tremolo: the level rises and falls with the track's tempo, and pan makes the sides take turns") {
         const auto in = sine(440.0, 4.0, 0.5);
         const double full = rms(in, 1.0, 3.0);
@@ -1272,6 +1391,137 @@ TEST_SUITE("modules") {
         CHECK(peak(d.audio) < 1.0);
         checkReference("mallet", d.audio);
         checkSpeed("mallets (3 voices)", d);
+    }
+
+    TEST_CASE("fm: depth adds overtones where the ratio puts them, a note starts bright and settles, and a harder hit is brighter") {
+        auto m = load("instruments/fm.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        // One held A at 440 Hz with a steady level, cut to a stretch of it.
+        auto hold = [](std::map<std::string, float> p, int velocity = 100) {
+            p["sustain"] = 1.f;
+            return render(*load("instruments/fm.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.9, 69, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // No depth: one pure tone.
+        const auto pure = hold({{"depth", 0.f}});
+        CHECK(allFinite(pure));
+        CHECK(rms(pure, 0.0, 0.09) < 1e-6);
+        CHECK(pitchOf(pure, 0.5, 1.0) == doctest::Approx(440.0).epsilon(0.01));
+        const auto pureHeld = part(pure, 1.0, 1.8);
+        CHECK(partialAt(pureHeld, 440.0) > 0.05);
+        CHECK(partialAt(pureHeld, 1320.0) < partialAt(pureHeld, 440.0) * 0.01);
+        // With depth, overtones appear the ratio apart: at 2 they are the note's own (still in tune) ...
+        const auto two = hold({{"depth", 2.f}, {"settle", 1.f}});
+        const auto twoHeld = part(two, 1.0, 1.8);
+        CHECK(partialAt(twoHeld, 1320.0) > partialAt(twoHeld, 440.0) * 0.2);
+        CHECK(pitchOf(two, 0.5, 1.0) == doctest::Approx(440.0).epsilon(0.01));
+        CHECK(partialAt(twoHeld, 1980.0) < partialAt(twoHeld, 1320.0) * 0.05);
+        // ... and at 3.5 they fall between them, which is what makes a bell.
+        const auto bell = part(hold({{"depth", 2.f}, {"settle", 1.f}, {"ratio", 3.5f}}), 1.0, 1.8);
+        CHECK(partialAt(bell, 1980.0) > partialAt(bell, 440.0) * 0.2);
+        CHECK(partialAt(bell, 1320.0) < partialAt(bell, 1980.0) * 0.05);
+        // A note starts bright and settles within the bite.
+        const auto bitten = hold({{"depth", 4.f}, {"settle", 0.f}, {"bite", 0.3f}});
+        const auto start = part(bitten, 0.1, 0.2), later = part(bitten, 1.0, 1.8);
+        CHECK(partialAt(start, 1320.0) / partialAt(start, 440.0) > 0.2);
+        CHECK(partialAt(later, 1320.0) / partialAt(later, 440.0) < 0.02);
+        // A harder hit pushes harder, by as much as touch says.
+        auto overtone = [&](float touch, int velocity) {
+            const auto x = part(hold({{"depth", 3.f}, {"settle", 1.f}, {"touch", touch}}, velocity), 1.0, 1.8);
+            return partialAt(x, 1320.0) / partialAt(x, 440.0);
+        };
+        CHECK(overtone(1.f, 127) > overtone(1.f, 40) * 2.0);
+        CHECK(overtone(0.f, 127) == doctest::Approx(overtone(0.f, 40)).epsilon(0.05));
+        // Feedback roughens the pushing sine: more overtones at the same depth.
+        const auto buzz = part(hold({{"depth", 1.f}, {"settle", 1.f}, {"feedback", 1.f}}), 1.0, 1.8);
+        const auto calm = part(hold({{"depth", 1.f}, {"settle", 1.f}}), 1.0, 1.8);
+        CHECK(partialAt(buzz, 3080.0) > partialAt(calm, 3080.0) * 3.0);
+        // Letting go ends the note.
+        auto let = render(*load("instruments/fm.dsp", {{"release", 0.05f}}).processor, 2.0, nullptr, {{0.1, 0.5, 69, 100}});
+        CHECK(rms(let.audio, 1.0, 2.0) < 1e-4);
+
+        auto d = render(*m.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("fm", d.audio);
+        checkSpeed("fm (3 voices)", d);
+    }
+
+    TEST_CASE("supersaw: seven waves beat against each other, spread between the sides, and the filter closes and sweeps") {
+        auto m = load("instruments/super.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        // One held A at 440 Hz with a steady level.
+        auto hold = [](std::map<std::string, float> p, int velocity = 100) {
+            p["sustain"] = 1.f;
+            return render(*load("instruments/super.dsp", std::move(p)).processor, 3.0, nullptr, {{0.1, 2.9, 69, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // No outer waves: one sawtooth, in tune, the same on both sides, with every overtone.
+        const auto one = hold({{"blend", 0.f}, {"cutoff", 18000.f}});
+        CHECK(allFinite(one));
+        CHECK(rms(one, 0.0, 0.09) < 1e-6);
+        CHECK(pitchOf(one, 0.5, 1.0) == doctest::Approx(440.0).epsilon(0.01));
+        const auto oneHeld = part(one, 1.0, 2.8);
+        CHECK(partialAt(oneHeld, 880.0) == doctest::Approx(partialAt(oneHeld, 440.0) / 2).epsilon(0.1));
+        CHECK(partialAt(oneHeld, 1320.0) == doctest::Approx(partialAt(oneHeld, 440.0) / 3).epsilon(0.1));
+        CHECK(rms(one, 1.0, 2.8, 0) == doctest::Approx(rms(one, 1.0, 2.8, 1)).epsilon(0.001));
+        // The rounded jump keeps what would fold back out of the way: nothing much between the overtones.
+        CHECK(partialAt(oneHeld, 660.0) < partialAt(oneHeld, 440.0) * 0.01);
+        // How much the level moves from one 50 ms stretch to the next.
+        auto moves = [](const AudioData& a) {
+            double lo = 1e9, hi = 0.0;
+            for (double t = 1.0; t < 2.75; t += 0.05) {
+                const double r = rms(a, t, t + 0.05);
+                lo = std::min(lo, r);
+                hi = std::max(hi, r);
+            }
+            return hi / std::max(lo, 1e-12);
+        };
+        // With all seven a little apart the sound beats; with none apart it holds still.
+        const auto wide = hold({{"detune", 25.f}, {"blend", 1.f}});
+        const auto still = hold({{"detune", 0.f}, {"blend", 1.f}});
+        MESSAGE("level moves by a factor of " << moves(wide) << " detuned, " << moves(still) << " not");
+        CHECK(moves(wide) > 1.15);
+        CHECK(moves(still) < 1.02);
+        CHECK(pitchOf(wide, 0.5, 1.5) == doctest::Approx(440.0).epsilon(0.02));
+        // Spread puts different waves on each side; without it both sides are the same.
+        auto apart = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = static_cast<size_t>(kRate); i < static_cast<size_t>(2 * kRate); ++i) d = std::max(d, double(std::abs(a.channels[0][i] - a.channels[1][i])));
+            return d;
+        };
+        CHECK(apart(hold({{"spread", 1.f}})) > 0.02);
+        CHECK(apart(hold({{"spread", 0.f}})) < 1e-5);
+        // The filter takes the overtones away, and resonance lifts the one at the cutoff.
+        const auto shut = part(hold({{"blend", 0.f}, {"cutoff", 440.f}, {"resonance", 0.f}}), 1.0, 2.8);
+        CHECK(partialAt(shut, 2200.0) / partialAt(shut, 440.0) < partialAt(oneHeld, 2200.0) / partialAt(oneHeld, 440.0) * 0.1);
+        const auto ring = part(hold({{"blend", 0.f}, {"cutoff", 1320.f}, {"resonance", 1.f}}), 1.0, 2.8);
+        CHECK(partialAt(ring, 1320.0) > partialAt(ring, 440.0));
+        // A sweep opens the filter at the start of the note and lets it fall back.
+        const auto swept = hold({{"blend", 0.f}, {"cutoff", 300.f}, {"sweep", 5.f}, {"snap", 1.f}});
+        const auto first = part(swept, 0.1, 0.2), later = part(swept, 2.0, 2.8);
+        CHECK(partialAt(first, 2200.0) / partialAt(first, 440.0) > 10 * partialAt(later, 2200.0) / partialAt(later, 440.0));
+        // Letting go ends the note.
+        auto let = render(*load("instruments/super.dsp", {{"release", 0.05f}}).processor, 2.0, nullptr, {{0.1, 0.5, 69, 100}});
+        CHECK(rms(let.audio, 1.0, 2.0) < 1e-4);
+
+        auto d = render(*m.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("super", d.audio);
+        checkSpeed("supersaw (3 voices)", d);
     }
 
     TEST_CASE("organ: each drawbar is its own pure tone, notes hold steady, and the speaker moves the sound") {
@@ -2000,6 +2250,140 @@ TEST_SUITE("modules") {
         CHECK(allFinite(ref.audio));
         checkReference("delay", ref.audio);
         checkSpeed("delay", ref);
+    }
+
+    TEST_CASE("plate: a tail that starts after the predelay, rings for its length, darkens with damping and differs between the sides") {
+        const auto in = impulse(4.0);
+        auto tail = [&](std::map<std::string, float> p) {
+            p["mix"] = 1.f;
+            return render(*load("effects/plate.dsp", std::move(p)).processor, 4.0, &in).audio;
+        };
+        // How much of the sound sits high up, from how fast it changes sample to sample.
+        auto bright = [](const AudioData& x, double from, double to) {
+            double hi = 0.0, all = 0.0;
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i) {
+                const double v = x.channels[0][i], d = v - x.channels[0][i - 1];
+                hi += d * d;
+                all += v * v;
+            }
+            return hi / std::max(all, 1e-18);
+        };
+        const auto mid = tail({{"predelay", 0.f}});
+        CHECK(allFinite(mid));
+        CHECK(rms(mid, 0.05, 0.3) > 1e-4);
+        CHECK(peak(mid) < 1.0);
+        // A longer plate has lost less after a second; even the longest dies away.
+        auto dropDb = [](const AudioData& a) { return 20 * std::log10(rms(a, 0.1, 0.3) / std::max(rms(a, 1.1, 1.3), 1e-12)); };
+        const auto shortTail = tail({{"predelay", 0.f}, {"length", 0.f}}), longTail = tail({{"predelay", 0.f}, {"length", 1.f}});
+        MESSAGE("dropped in one second: short " << dropDb(shortTail) << " dB, middle " << dropDb(mid) << " dB, long " << dropDb(longTail) << " dB");
+        CHECK(dropDb(shortTail) > dropDb(mid) + 10.0);
+        CHECK(dropDb(mid) > dropDb(longTail) + 5.0);
+        CHECK(dropDb(longTail) > 1.0);
+        // Nothing comes out before the predelay.
+        const auto late = tail({{"predelay", 100.f}});
+        CHECK(rms(late, 0.0, 0.095) < 1e-6);
+        CHECK(rms(late, 0.11, 0.3) > 1e-4);
+        // Damping takes the top off the tail, and the low cut takes the bottom.
+        const auto open = tail({{"predelay", 0.f}, {"damping", 0.f}}), dark = tail({{"predelay", 0.f}, {"damping", 1.f}});
+        CHECK(bright(dark, 0.5, 1.0) < bright(open, 0.5, 1.0) * 0.5);
+        const auto full = tail({{"predelay", 0.f}, {"low cut", 20.f}}), thin = tail({{"predelay", 0.f}, {"low cut", 800.f}});
+        // The share of the tail that is left after averaging over 4 ms: its bottom.
+        auto bottom = [](const AudioData& x, double from, double to) {
+            const size_t span = 192;
+            double low = 0.0, all = 0.0, sum = 0.0;
+            const auto& ch = x.channels[0];
+            for (size_t i = static_cast<size_t>(from * kRate); i < static_cast<size_t>(to * kRate); ++i) {
+                sum += ch[i] - (i >= span ? ch[i - span] : 0.0f);
+                low += (sum / span) * (sum / span);
+                all += static_cast<double>(ch[i]) * ch[i];
+            }
+            return low / std::max(all, 1e-18);
+        };
+        CHECK(bottom(thin, 0.1, 0.6) < bottom(full, 0.1, 0.6) * 0.5);
+        // The two sides are not the same.
+        double diff = 0.0;
+        for (size_t i = 0; i < mid.numFrames(); ++i) diff = std::max(diff, double(std::abs(mid.channels[0][i] - mid.channels[1][i])));
+        CHECK(diff > 1e-3);
+        // Mix 0 is the sound as it came.
+        const auto ph = phrase(3.0);
+        auto dry = render(*load("effects/plate.dsp", {{"mix", 0.f}}).processor, 3.0, &ph);
+        CHECK(rms(dry.audio, 0.5, 3.0) == doctest::Approx(rms(ph, 0.5, 3.0)).epsilon(0.001));
+
+        auto ref = render(*load("effects/plate.dsp").processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("plate", ref.audio);
+        checkSpeed("plate", ref);
+    }
+
+    TEST_CASE("spring: a tail that rings for its decay, chirps more with drip, has no top and differs between the sides") {
+        const auto in = impulse(4.0);
+        auto tail = [&](std::map<std::string, float> p) {
+            p["mix"] = 1.f;
+            return render(*load("effects/spring.dsp", std::move(p)).processor, 4.0, &in).audio;
+        };
+        const auto mid = tail({});
+        CHECK(allFinite(mid));
+        CHECK(rms(mid, 0.02, 0.3) > 1e-4);
+        CHECK(peak(mid) < 1.0);
+        // A longer decay has lost less after a second; even the longest dies away.
+        auto dropDb = [](const AudioData& a) { return 20 * std::log10(rms(a, 0.1, 0.4) / std::max(rms(a, 1.1, 1.4), 1e-12)); };
+        const auto shortTail = tail({{"decay", 0.5f}}), longTail = tail({{"decay", 8.f}});
+        MESSAGE("dropped in one second: short " << dropDb(shortTail) << " dB, middle " << dropDb(mid) << " dB, long " << dropDb(longTail) << " dB");
+        CHECK(dropDb(shortTail) > dropDb(mid) + 20.0);
+        CHECK(dropDb(mid) > dropDb(longTail) + 8.0);
+        CHECK(dropDb(longTail) > 2.0);
+        CHECK(dropDb(mid) == doctest::Approx(24.0).epsilon(0.35));  // 60 dB in 2.5 s
+        // Drip smears the first splash: most of its energy takes longer to arrive.
+        // (The biggest spring, so the second time round is not in the window.)
+        // Measured on the change from sample to sample, which is where the top of the spring's range is.
+        auto width = [](const AudioData& a) {
+            const size_t n = static_cast<size_t>(0.1 * kRate);
+            auto d = [&](size_t i) { return double(a.channels[0][i]) - a.channels[0][i - 1]; };
+            double all = 0.0;
+            for (size_t i = 1; i < n; ++i) all += d(i) * d(i);
+            double sum = 0.0, from = -1.0;
+            for (size_t i = 1; i < n && all > 0.0; ++i) {
+                sum += d(i) * d(i);
+                if (from < 0.0 && sum >= 0.1 * all) from = double(i) / kRate;
+                if (sum >= 0.9 * all) return double(i) / kRate - from;
+            }
+            return 0.0;
+        };
+        const double tight = width(tail({{"drip", 0.f}, {"size", 1.f}, {"tone", 8000.f}})), smeared = width(tail({{"drip", 1.f}, {"size", 1.f}, {"tone", 8000.f}}));
+        MESSAGE("the first splash lasts " << tight * 1000 << " ms without drip, " << smeared * 1000 << " ms with all of it");
+        CHECK(smeared > tight * 2.0);
+        // A bigger spring puts its splashes further apart: the first arrives later.
+        auto first = [](const AudioData& a) {
+            const float top = peak(a) * 0.25f;
+            for (size_t i = 0; i < a.numFrames(); ++i)
+                if (std::abs(a.channels[0][i]) > top) return double(i) / kRate;
+            return 99.0;
+        };
+        CHECK(first(tail({{"size", 1.f}, {"drip", 0.f}})) > first(tail({{"size", 0.f}, {"drip", 0.f}})) + 0.015);
+        // Tone takes the top off.
+        auto bright = [](const AudioData& x, double from, double to) {
+            double hi = 0.0, all = 0.0;
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i) {
+                const double v = x.channels[0][i], d = v - x.channels[0][i - 1];
+                hi += d * d;
+                all += v * v;
+            }
+            return hi / std::max(all, 1e-18);
+        };
+        CHECK(bright(tail({{"tone", 1000.f}}), 0.05, 0.6) < bright(tail({{"tone", 8000.f}}), 0.05, 0.6) * 0.3);
+        // The two sides are not the same.
+        double diff = 0.0;
+        for (size_t i = 0; i < mid.numFrames(); ++i) diff = std::max(diff, double(std::abs(mid.channels[0][i] - mid.channels[1][i])));
+        CHECK(diff > 1e-3);
+        // Mix 0 is the sound as it came.
+        const auto ph = phrase(3.0);
+        auto dry = render(*load("effects/spring.dsp", {{"mix", 0.f}}).processor, 3.0, &ph);
+        CHECK(rms(dry.audio, 0.5, 3.0) == doctest::Approx(rms(ph, 0.5, 3.0)).epsilon(0.001));
+
+        auto ref = render(*load("effects/spring.dsp").processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("spring", ref.audio);
+        checkSpeed("spring", ref);
     }
 
     TEST_CASE("reverb: an impulse becomes a tail that decays at the set rate") {

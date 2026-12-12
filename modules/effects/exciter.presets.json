@@ -1,0 +1,53 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Air",
+      "values": {
+        "frequency": 6000,
+        "drive": 0.4,
+        "amount": 0.3
+      }
+    },
+    {
+      "name": "Presence",
+      "values": {
+        "frequency": 2500,
+        "drive": 0.4,
+        "amount": 0.25
+      }
+    },
+    {
+      "name": "Open a dull voice",
+      "values": {
+        "frequency": 3500,
+        "drive": 0.6,
+        "amount": 0.35
+      }
+    },
+    {
+      "name": "Wake an old sample",
+      "values": {
+        "frequency": 2000,
+        "drive": 0.8,
+        "amount": 0.5
+      }
+    },
+    {
+      "name": "Crisp drums",
+      "values": {
+        "frequency": 5000,
+        "drive": 0.7,
+        "amount": 0.4
+      }
+    },
+    {
+      "name": "Just a touch",
+      "values": {
+        "frequency": 7000,
+        "drive": 0.3,
+        "amount": 0.15
+      }
+    }
+  ]
+}

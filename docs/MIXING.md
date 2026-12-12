@@ -55,6 +55,8 @@ strip's chain: a card per slot, in the order the audio flows (a track's instrume
   code. Right-click a knob to put it on the mix strip or to MIDI-learn it, or pick **Type a value...** to
   set it exactly: the box opens with the value as the knob shows it (`1.20 kHz`, `-18.0 dB`, `35% wet`) and
   takes a number with or without its unit. A value outside the knob's range stops at the end of the range.
+  A hosted plugin's knobs show values in the plugin's own words (`-6.0 dB`, `1/8 dotted`), which
+  `mixer.parameters` returns as `text`; plugins run in the sandbox do not say, and show the plain number.
 
 - **Readouts**: what the device shows but nobody sets, drawn as a small bar in a knob's place after the
   knobs: the Compressor's gain reduction in dB, the Looper's place in its loop and the loop's length. See
@@ -151,6 +153,10 @@ meter only shows: it cannot be moved, automated or learned.
 Every control change goes through undo, can be automated by its target, and is themed. Right-click any
 knob, fader or button for **MIDI learn**: move a knob on a MIDI controller and it moves that control from
 then on (`mixer.learn` does the same from the API). Learned controls are saved with the project.
+The same menu has **Type a value...** on every knob of a strip, of a device card and of a device inside a
+rack: `30 L` for a pan, `-6 dB` for a send, `2 kHz` for a cutoff. A pinned parameter that is in dB (a
+compressor's threshold) shows and takes that number of dB; over the API its control has `unit: "dB"` and
+`plain: true`, which tells it apart from a gain, whose value is linear and only shown in dB.
 
 A MIDI controller hears back as well. When something else moves a learned control (the mouse, automation,
 undo, another controller), Signalbox sends the same control change, on the same channel, with the

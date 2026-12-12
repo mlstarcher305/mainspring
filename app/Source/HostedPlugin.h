@@ -34,6 +34,7 @@ public:
     // Plugin parameters in their normalised 0..1 range, by the plugin's own id.
     std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;
+    std::string parameterText(int index, float value) const override;
     int latencySamples() const override { return plugin_->getLatencySamples(); }
     // A plugin with a sidechain input bus hears the key there (silence when
     // none is connected, as in any host).

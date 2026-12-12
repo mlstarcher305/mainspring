@@ -1,0 +1,115 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Start",
+      "values": {}
+    },
+    {
+      "name": "Bell",
+      "values": {
+        "ratio": 3.5,
+        "depth": 4,
+        "bite": 2.5,
+        "settle": 0.1,
+        "decay": 5,
+        "sustain": 0,
+        "release": 2.5
+      }
+    },
+    {
+      "name": "Tubular",
+      "values": {
+        "ratio": 1.41,
+        "depth": 3,
+        "bite": 3,
+        "settle": 0.2,
+        "decay": 6,
+        "sustain": 0,
+        "release": 3
+      }
+    },
+    {
+      "name": "Electric bass",
+      "values": {
+        "ratio": 1,
+        "depth": 4,
+        "bite": 0.25,
+        "settle": 0.15,
+        "decay": 0.8,
+        "sustain": 0.4,
+        "release": 0.12,
+        "touch": 0.8
+      }
+    },
+    {
+      "name": "Slap bass",
+      "values": {
+        "ratio": 1,
+        "depth": 7,
+        "bite": 0.08,
+        "settle": 0.1,
+        "feedback": 0.3,
+        "decay": 0.5,
+        "sustain": 0.3,
+        "release": 0.1,
+        "touch": 1
+      }
+    },
+    {
+      "name": "Clav",
+      "values": {
+        "ratio": 3,
+        "depth": 5,
+        "bite": 0.3,
+        "settle": 0.3,
+        "feedback": 0.2,
+        "decay": 0.6,
+        "sustain": 0.2,
+        "release": 0.08
+      }
+    },
+    {
+      "name": "Brass",
+      "values": {
+        "ratio": 1,
+        "depth": 3.5,
+        "bite": 0.6,
+        "settle": 0.7,
+        "feedback": 0.4,
+        "attack": 0.05,
+        "decay": 0.4,
+        "sustain": 0.85,
+        "release": 0.2,
+        "touch": 0.9
+      }
+    },
+    {
+      "name": "Glass pad",
+      "values": {
+        "ratio": 4,
+        "depth": 1.2,
+        "bite": 3,
+        "settle": 0.5,
+        "attack": 0.8,
+        "decay": 4,
+        "sustain": 0.7,
+        "release": 2.5,
+        "touch": 0.3
+      }
+    },
+    {
+      "name": "Buzz lead",
+      "values": {
+        "ratio": 2,
+        "depth": 2,
+        "settle": 0.8,
+        "feedback": 0.9,
+        "attack": 0.01,
+        "decay": 0.5,
+        "sustain": 0.8,
+        "release": 0.15
+      }
+    }
+  ]
+}

@@ -5,6 +5,7 @@
 // Plain values the Session's mixer methods take and return.
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -58,6 +59,14 @@ struct ParameterValueInfo {
     ParameterInfo info;
     float value = 0.0f;
 };
+
+// New values for a device's knobs, each moved a random way by at most
+// `amount` (0..1) of its travel (along the knob's curve when it has one), and
+// kept in range. Left alone, and not in the answer: parameters that pick one
+// of a few things (a switch or a list), and the ones that set how loud the
+// device is or how much of it is heard (volume, level, gain, output, mix), so
+// a roll of the dice never jumps in level.
+std::map<std::string, float> variedParameters(const std::vector<ParameterValueInfo>& now, float amount, std::uint32_t seed);
 
 // A readout of the device in a slot and what it reads now.
 struct ReadoutValueInfo {
@@ -127,19 +136,23 @@ struct ControlSpec {
     std::string id;     // unique on the strip; default: the target
     std::string label;  // default: from the target
     std::string kind = "knob";  // "fader", "knob" or "toggle"
-    std::string unit;   // "dB" (value is a linear gain shown in dB), "%", "Hz", "rpm", ... or ""
+    std::string unit;   // "dB" (value is a linear gain shown in dB, unless `plain`), "%", "Hz", "rpm", ... or ""
+    bool plain = false; // with unit "dB": the value already is the number of dB (a threshold), not a gain
+    bool gainInDb() const { return unit == "dB" && !plain && kind != "meter"; }
     float min = 0.0f, max = 1.0f, defaultValue = 0.0f;
     float mid = kNoMid;  // value at the middle of the travel (for skewed ranges); kNoMid or outside the range: linear
     bool skewed() const { return mid > min && mid < max; }
-    // Takes range, default and middle from a parameter. The unit comes too,
-    // except "dB": on a control that means a gain shown in dB, and a
-    // parameter's value already is the number of dB.
+    // Takes range, default, middle and unit from a parameter. A parameter in
+    // dB already holds the number of dB, so the control is marked `plain`.
     void rangeFrom(const ParameterInfo& p) {
         min = p.min;
         max = p.max > p.min ? p.max : p.min + 1.0f;
         defaultValue = p.defaultValue;
         mid = p.mid;
-        if (unit.empty() && p.unit != "dB") unit = p.unit;
+        if (unit.empty()) {
+            unit = p.unit;
+            plain = unit == "dB";
+        }
     }
     std::string target;  // gain, pan, mute, solo, intensity, send:N, param:SLOT:ID, port:PORT:NAME, value:NAME
     bool main = false;   // the strip's main fader

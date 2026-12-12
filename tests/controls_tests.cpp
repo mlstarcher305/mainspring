@@ -754,6 +754,9 @@ TEST_CASE("A pinned parameter takes its range, unit and middle, and a controller
             return {t, c};
         }
         void setParameter(int i, float v) override { (i == 0 ? threshold : cutoff) = v; }
+        std::string parameterText(int i, float v) const override {
+            return i == 0 ? (v <= -60.0f ? "off" : std::to_string(static_cast<int>(v)) + " dB") : std::string();
+        }
     };
     Session s;
     s.prepare(48000.0, 256, 0, 2);
@@ -780,11 +783,23 @@ TEST_CASE("A pinned parameter takes its range, unit and middle, and a controller
     REQUIRE(t);
     CHECK(t->spec.min == -60.0f);
     CHECK_FALSE(t->spec.skewed());  // -1 inside the range is not a middle
-    CHECK(t->spec.unit.empty());    // "dB" on a control would mean a gain shown in dB
+    CHECK(t->spec.unit == "dB");
+    CHECK(t->spec.plain);           // the value is the number of dB, not a gain to convert
+    CHECK_FALSE(t->spec.gainInDb());
+    const auto* fader = find(s.controls("t1"), "gain");
+    REQUIRE(fader);
+    CHECK(fader->spec.gainInDb());
     const auto* c = find(s.controls("t1"), "param:1:cutoff");
     REQUIRE(c);
     CHECK(c->spec.unit == "Hz");
     CHECK(c->spec.mid == doctest::Approx(632.4555f));
+
+    // A value in the device's own words, when it has them; out of range stops at the end.
+    CHECK(s.parameterText("t1", 1, "threshold", -24.0f) == "-24 dB");
+    CHECK(s.parameterText("t1", 1, "threshold", -200.0f) == "off");
+    CHECK(s.parameterText("t1", 1, "cutoff", 440.0f).empty());
+    CHECK(s.parameterText("t1", 1, "nothing", 0.0f).empty());
+    CHECK(s.parameterText("t1", 3, "threshold", 0.0f).empty());
 
     // Half way round a controller's knob is half way down the threshold, and
     // the geometric middle of the cutoff.

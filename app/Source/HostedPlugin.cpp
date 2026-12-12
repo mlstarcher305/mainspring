@@ -48,6 +48,18 @@ std::vector<ParameterInfo> HostedPlugin::parameters() const {
     return out;
 }
 
+std::string HostedPlugin::parameterText(int index, float value) const {
+    const auto& params = plugin_->getParameters();
+    if (index < 0 || index >= params.size()) return {};
+    auto* p = params[index];
+    juce::String text = p->getText(juce::jlimit(0.0f, 1.0f, value), 64).trim();
+    if (text.isEmpty()) return {};
+    // Most plugins leave the unit out of the text and give it separately.
+    const juce::String unit = p->getLabel().trim();
+    if (unit.isNotEmpty() && !text.endsWithIgnoreCase(unit)) text << " " << unit;
+    return text.toStdString();
+}
+
 void HostedPlugin::setParameter(int index, float value) {
     const auto& params = plugin_->getParameters();
     if (index >= 0 && index < params.size()) params[index]->setValue(juce::jlimit(0.0f, 1.0f, value));

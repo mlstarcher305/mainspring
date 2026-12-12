@@ -7388,6 +7388,261 @@
       "x-permission": "mixer"
     },
     {
+      "name": "mixer.resetParameters",
+      "summary": "Put every parameter of the instrument or effect in a slot back to its default.",
+      "description": "All of the device's parameters return to the values it starts with, as one undo step. Automation lanes and pinned controls stay; a lane still overrides its parameter while automation is on. Returns the parameters as they now stand.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "parameters"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "parameters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Parameter"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "Start the bells' synth over",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "parameters": [
+                {
+                  "slot": 0,
+                  "id": "tone",
+                  "name": "Tone",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.25,
+                  "value": 0.25
+                },
+                {
+                  "slot": 0,
+                  "id": "release",
+                  "name": "Release",
+                  "min": 0.01,
+                  "max": 2,
+                  "default": 0.12,
+                  "value": 0.12,
+                  "unit": "s",
+                  "mid": 0.15
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/parameters/0/id",
+            "/parameters/0/value"
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.setParameter",
+              "params": {
+                "strip": "bells",
+                "slot": 0,
+                "id": "tone",
+                "value": 0.8
+              }
+            }
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.varyParameters",
+      "summary": "Move the knobs of the instrument or effect in a slot a random way from where they are.",
+      "description": "Each parameter moves by at most amount of its knob's travel, up or down, as one undo step: a small amount gives a variation of the sound, 1 a new one. Left alone: parameters that pick one of a few things (switches and lists), and the ones that set how loud the device is or how much of it is heard (volume, level, gain, output, mix), so the level never jumps. With a seed the same call moves them the same way. Returns how many moved and the parameters as they now stand.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "amount",
+          "description": "How far a knob may move, as a part of its travel. Default 0.15.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        {
+          "name": "seed",
+          "description": "Give one to get the same moves again; left out, every call differs.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "changed",
+            "parameters"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "description": "How many parameters moved."
+            },
+            "parameters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Parameter"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot",
+          "amount"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "A variation of the bells' synth",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            },
+            {
+              "name": "amount",
+              "value": 0.2
+            },
+            {
+              "name": "seed",
+              "value": 7
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 2,
+              "parameters": [
+                {
+                  "slot": 0,
+                  "id": "tone",
+                  "name": "Tone",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.25,
+                  "value": 0.25
+                },
+                {
+                  "slot": 0,
+                  "id": "release",
+                  "name": "Release",
+                  "min": 0.01,
+                  "max": 2,
+                  "default": 0.12,
+                  "value": 0.12,
+                  "unit": "s",
+                  "mid": 0.15
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/parameters/0/id",
+            "/parameters/1/id"
+          ]
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
       "name": "mixer.presets",
       "summary": "List the presets of the sound module in a slot.",
       "description": "Presets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.",
@@ -28295,6 +28550,10 @@
           "mid": {
             "type": "number",
             "description": "The value to put at the middle of a knob, for a range heard as ratios (a frequency from 20 to 20000 Hz has 632 here). Left out when steps are even."
+          },
+          "text": {
+            "type": "string",
+            "description": "The value in the device's own words, when it has them: a hosted plugin's own text for the value (\"-6.0 dB\", \"1/8 dotted\"). Only from mixer.parameters."
           }
         }
       },
@@ -28985,7 +29244,11 @@
           "unit": {
             "type": "string",
             "maxLength": 20,
-            "description": "dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty."
+            "description": "dB (the value is a linear gain, shown in dB, unless plain is true), %, Hz, rpm, ... or empty."
+          },
+          "plain": {
+            "type": "boolean",
+            "description": "With unit dB: the value already is the number of dB (a compressor's threshold), not a linear gain. Set for you when a pinned parameter is in dB."
           },
           "min": {
             "type": "number"
@@ -31810,6 +32073,14 @@
                     "type": "string"
                   },
                   "description": "For a setting that picks one of a few things: their names, for values 0, 1, 2..."
+                },
+                "unit": {
+                  "type": "string",
+                  "description": "What the number is in (Hz, ms), when it has a unit."
+                },
+                "mid": {
+                  "type": "number",
+                  "description": "The value to put at the middle of a knob, for a setting heard as ratios (a rate, a time). Left out when steps are even."
                 }
               }
             }

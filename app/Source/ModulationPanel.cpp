@@ -299,11 +299,7 @@ void ModulationPanel::rebuild() {
             ControlSpec spec;
             spec.id = spec.target = p.id;
             spec.label = p.name;
-            spec.min = p.min;
-            spec.max = p.max > p.min ? p.max : p.min + 1.0f;
-            spec.defaultValue = p.defaultValue;
-            if (p.id == "rate") spec.mid = 2.0f;
-            if (p.id == "attack" || p.id == "decay" || p.id == "release") spec.mid = spec.max / 10.0f;
+            spec.rangeFrom(p);
             s.slider = std::make_unique<ControlSlider>();
             s.slider->configure(spec, false);
             s.slider->setTooltip(juce::String(p.name) + ". Double-click: default.");

@@ -2631,6 +2631,94 @@ export const commands = [
   },
   {
     "namespace": "mixer",
+    "verb": "reset-parameters",
+    "method": "mixer.resetParameters",
+    "summary": "Put every parameter of the instrument or effect in a slot back to its default.",
+    "description": "All of the device's parameters return to the values it starts with, as one undo step. Automation lanes and pinned controls stay; a lane still overrides its parameter while automation is on. Returns the parameters as they now stand.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track id, a bus id or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+      }
+    ],
+    "example": {
+      "name": "Start the bells' synth over",
+      "argv": [
+        "mixer",
+        "reset-parameters",
+        "bells",
+        "0"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "vary-parameters",
+    "method": "mixer.varyParameters",
+    "summary": "Move the knobs of the instrument or effect in a slot a random way from where they are.",
+    "description": "Each parameter moves by at most amount of its knob's travel, up or down, as one undo step: a small amount gives a variation of the sound, 1 a new one. Left alone: parameters that pick one of a few things (switches and lists), and the ones that set how loud the device is or how much of it is heard (volume, level, gain, output, mix), so the level never jumps. With a seed the same call moves them the same way. Returns how many moved and the parameters as they now stand.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track id, a bus id or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+      },
+      {
+        "name": "amount",
+        "flag": "amount",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "How far a knob may move, as a part of its travel. Default 0.15."
+      },
+      {
+        "name": "seed",
+        "flag": "seed",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "Give one to get the same moves again; left out, every call differs."
+      }
+    ],
+    "example": {
+      "name": "A variation of the bells' synth",
+      "argv": [
+        "mixer",
+        "vary-parameters",
+        "bells",
+        "0",
+        "--amount",
+        "0.2",
+        "--seed",
+        "7"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
     "verb": "presets",
     "method": "mixer.presets",
     "summary": "List the presets of the sound module in a slot.",

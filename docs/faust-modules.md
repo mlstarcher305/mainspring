@@ -15,10 +15,14 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
 | Mallets | `modules/instruments/mallet.dsp` | Struck bars and tines: marimba, vibraphone (with its motor), glockenspiel and kalimba, from a soft mallet to a hard one, 12 voices |
+| FM | `modules/instruments/fm.dsp` | Two-sine FM synth: glassy bells, basses, clavs and brass, brighter the harder it is played, 8 voices |
+| Supersaw | `modules/instruments/super.dsp` | Seven sawtooth waves a note, apart in pitch and spread left to right, through a filter that can pluck or swell: trance leads and big chords, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
+| Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
+| Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
@@ -34,6 +38,8 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
 | Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
+| Rotary | `modules/effects/rotary.dsp` | A cabinet with a turning horn and drum: stop, slow or fast, with the wind-up between them, drive and two microphones |
+| Exciter | `modules/effects/exciter.dsp` | Adds overtones above the top of the sound, for air and presence an EQ cannot give: frequency, drive, amount, listen |
 | Ring Mod | `modules/effects/ringmod.dsp` | Ring modulator and frequency shifter: bells, robots, shimmer and metal (mode, frequency, spread, mix) |
 | Resonator | `modules/effects/resonator.dsp` | Four tuned strings that ring a chord when sound passes through (note, chord, decay, tone, spread, mix) |
 | Pitch Shifter | `modules/effects/pitch.dsp` | Moves the sound up or down in pitch without changing its length (pitch, fine, grain, feedback, mix) |
@@ -92,6 +98,47 @@ Each track has one Faust slot for now, so one module per track.
 The default sample is `modules/samples/bell-c4.wav`, a short bell synthesized for Signalbox. To use your own,
 put a WAV (mono or stereo; 16-bit, 24-bit or 32-bit float) in `modules/samples` or next to `sampler.dsp`, change
 `'bell-c4.wav'` in the `soundfile(...)` line to its name (or a full path), save, and set `root note`.
+
+### FM
+
+Two sines, one pushing the timing of the other. With `ratio` at a whole number the sound is a bright, tuned
+tone; in between (1.41, 3.5) it clangs like a bell. The push has its own envelope, so a note can start
+bright and settle, and a harder hit pushes harder.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| ratio | 0.5 to 16 | 2 | The second sine's pitch, as a multiple of the note |
+| depth | 0 to 10 | 3 | How hard it pushes: 0 is a plain sine, more is brighter |
+| bite | 0.01 to 8 s | 0.4 | How long the brightness at the start of a note takes to settle |
+| settle | 0 to 1 | 0.3 | How much of the brightness stays while the note is held |
+| feedback | 0 to 1 | 0 | The second sine pushing itself: from pure towards buzzing |
+| attack, decay, release | seconds | 0.003, 1.5, 0.3 | The loudness of each note |
+| sustain | 0 to 1 | 0.5 | The level a held note settles at |
+| touch | 0 to 1 | 0.6 | How much a harder hit brightens the sound |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressure and timbre on a note (MPE) push that note harder.
+
+### Supersaw
+
+Seven sawtooth waves for every note, a little apart in pitch and spread between the sides, which is what makes
+one key sound like a wall of synths. A low-pass filter with its own envelope shapes each note: `sweep` at 0
+leaves it where `cutoff` is, more opens it at the start of the note and lets it fall back, for plucks.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| detune | 0 to 60 cents | 18 | How far apart in pitch the seven waves are |
+| blend | 0 to 1 | 0.7 | How loud the six outer waves are beside the one in the middle; 0 is a single sawtooth |
+| spread | 0 to 1 | 0.8 | How far the waves sit from the centre; 0 is mono |
+| cutoff | 40 to 18000 Hz | 8000 | Where the filter closes |
+| resonance | 0 to 1 | 0.15 | How much the filter rings at the cutoff |
+| sweep | 0 to 7 octaves | 0 | How far the filter opens at the start of a note |
+| snap | 0.01 to 8 s | 0.8 | How long it takes to fall back to the cutoff |
+| attack, decay, release | seconds | 0.005, 0.5, 0.25 | The loudness of each note |
+| sustain | 0 to 1 | 0.8 | The level a held note settles at |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressure and timbre on a note (MPE) open that note's filter.
 
 ### Mallets
 
@@ -298,6 +345,65 @@ The card shows a gain reduction meter for each part.
 | mix | 0 to 1 | 1 | 1 is the compressed sound, 0 the sound as it came |
 
 The splits do not glide, so turning one while sound plays can tick; set them, then work the thresholds.
+
+### Rotary
+
+A cabinet with turning speakers, for organs, guitars, electric pianos and voices. The top of the sound goes to
+a horn and the bottom to a drum; each gets louder and a touch sharp as it comes round. Changing speed takes a
+moment (the drum longer than the horn), and Stop holds both where they are.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| speed | Stop, Slow, Fast | Slow | Slow is under one turn a second, Fast nearly seven |
+| drive | 0 to 1 | 0.2 | How hard the cabinet's amplifier is pushed |
+| depth | 0 to 1 | 0.8 | How much the turning is heard |
+| spread | 0 to 1 | 1 | How far apart the two microphones are; 0 is mono |
+| mix | 0 to 1 | 1 | 1 is only the cabinet, 0 the sound as it came |
+
+Automate `speed` (or put it on a controller) to ride between slow and fast as an organist does.
+
+### Exciter
+
+Takes the top of the sound aside, pushes it until it grows new overtones above itself, and adds a little of
+only those back. It opens up a dull voice or an old sample where an EQ has nothing to turn up.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| frequency | 1000 to 10000 Hz | 3000 | Only what is above this is used to make overtones |
+| drive | 0 to 1 | 0.5 | How hard that part is pushed: more drive, more overtones |
+| amount | 0 to 1 | 0.3 | How much of the new overtones is added; 0 leaves the sound exactly as it came |
+| listen | Off, On | Off | On plays only what is being added |
+
+Turn `listen` on, set `frequency` and `drive` until what you hear is bright but not gritty, turn it off and
+bring `amount` up from zero until you miss it when the effect is bypassed.
+
+### Plate
+
+A plate reverb: no room and no early echoes, just a dense tail that starts at once and fades evenly. Use it on
+voices and snares; for a room or a hall use Reverb.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| predelay | 0 to 150 ms | 10 | A gap before the tail starts, which keeps a voice in front of it |
+| length | 0 to 1 | 0.5 | How long the tail rings: 0 is a short splash, 1 goes on for many seconds |
+| damping | 0 to 1 | 0.3 | How fast the top of the tail dies; more is darker |
+| tone | 0 to 1 | 0.8 | How bright the sound going into the plate is |
+| low cut | 20 to 800 Hz | 120 | Takes the bottom out of the tail so it does not cloud the mix |
+| mix | 0 to 1 | 0.25 | 0 is the sound as it came, 1 only the plate (for use on a group fed by sends) |
+
+### Spring
+
+A spring reverb, the kind in a guitar amplifier: two springs, one a side, that turn a plucked note or a snare
+into a splash with a "drip" in it. The splash comes back a few times, further apart the bigger the springs.
+For a smooth tail use Plate or Reverb.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| decay | 0.5 to 8 s | 2.5 | How long the springs ring |
+| drip | 0 to 1 | 0.6 | How much each pass smears a hit into a chirp; 0 is nearly a plain echo |
+| size | 0 to 1 | 0.5 | How long the springs are: the gap before the first splash and between one and the next |
+| tone | 1000 to 8000 Hz | 4000 | How bright the springs are; a real tank has little above 4 kHz |
+| mix | 0 to 1 | 0.25 | 0 is the sound as it came, 1 only the springs (for use on a group fed by sends) |
 
 ### De-esser
 

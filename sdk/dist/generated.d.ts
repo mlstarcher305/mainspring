@@ -421,6 +421,8 @@ export interface Parameter {
     unit?: string;
     /** The value to put at the middle of a knob, for a range heard as ratios (a frequency from 20 to 20000 Hz has 632 here). Left out when steps are even. */
     mid?: number;
+    /** The value in the device's own words, when it has them: a hosted plugin's own text for the value ("-6.0 dB", "1/8 dotted"). Only from mixer.parameters. */
+    text?: string;
 }
 /** WAV at 16 or 24 bit or 32-bit float, or FLAC at 16 or 24 bit. 16-bit output is dithered. */
 export type ExportFormat = "wav16" | "wav24" | "wav32f" | "flac16" | "flac24";
@@ -619,8 +621,10 @@ export interface ControlSpec {
     label?: string;
     /** meter is for a readout:SLOT:ID target and is set for you: it shows a value and cannot be moved. A meter's value is in the readout's own unit (its dB is already dB, not a gain). */
     kind?: "fader" | "knob" | "toggle" | "meter";
-    /** dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty. */
+    /** dB (the value is a linear gain, shown in dB, unless plain is true), %, Hz, rpm, ... or empty. */
     unit?: string;
+    /** With unit dB: the value already is the number of dB (a compressor's threshold), not a linear gain. Set for you when a pinned parameter is in dB. */
+    plain?: boolean;
     min?: number;
     max?: number;
     default?: number;
@@ -1433,6 +1437,10 @@ export interface ModulatorType {
         default: number;
         /** For a setting that picks one of a few things: their names, for values 0, 1, 2... */
         choices?: string[];
+        /** What the number is in (Hz, ms), when it has a unit. */
+        unit?: string;
+        /** The value to put at the middle of a knob, for a setting heard as ratios (a rate, a time). Left out when steps are even. */
+        mid?: number;
     }[];
 }
 /** A scale Signalbox knows by name. */
@@ -2250,6 +2258,34 @@ export interface MixerSetParameterParams {
 }
 /** Result of mixer.setParameter. */
 export type MixerSetParameterResult = Parameter;
+/** Parameters of mixer.resetParameters. */
+export interface MixerResetParametersParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** The slot: 0 (instrument) and up on tracks, 0 and up on buses. */
+    slot: number;
+}
+/** Result of mixer.resetParameters. */
+export type MixerResetParametersResult = {
+    parameters: Parameter[];
+};
+/** Parameters of mixer.varyParameters. */
+export interface MixerVaryParametersParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** The slot: 0 (instrument) and up on tracks, 0 and up on buses. */
+    slot: number;
+    /** How far a knob may move, as a part of its travel. Default 0.15. */
+    amount?: number;
+    /** Give one to get the same moves again; left out, every call differs. */
+    seed?: number;
+}
+/** Result of mixer.varyParameters. */
+export type MixerVaryParametersResult = {
+    /** How many parameters moved. */
+    changed: number;
+    parameters: Parameter[];
+};
 /** Parameters of mixer.presets. */
 export interface MixerPresetsParams {
     /** A track id, a bus id or "master". */
@@ -4340,6 +4376,14 @@ export interface Methods {
         params: MixerSetParameterParams;
         result: MixerSetParameterResult;
     };
+    "mixer.resetParameters": {
+        params: MixerResetParametersParams;
+        result: MixerResetParametersResult;
+    };
+    "mixer.varyParameters": {
+        params: MixerVaryParametersParams;
+        result: MixerVaryParametersResult;
+    };
     "mixer.presets": {
         params: MixerPresetsParams;
         result: MixerPresetsResult;
@@ -5677,6 +5721,18 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         setParameter: (params: MixerSetParameterParams) => Promise<MixerSetParameterResult>;
+        /**
+         * Put every parameter of the instrument or effect in a slot back to its default.
+         * All of the device's parameters return to the values it starts with, as one undo step. Automation lanes and pinned controls stay; a lane still overrides its parameter while automation is on. Returns the parameters as they now stand.
+         * Errors: NotFound.
+         */
+        resetParameters: (params: MixerResetParametersParams) => Promise<MixerResetParametersResult>;
+        /**
+         * Move the knobs of the instrument or effect in a slot a random way from where they are.
+         * Each parameter moves by at most amount of its knob's travel, up or down, as one undo step: a small amount gives a variation of the sound, 1 a new one. Left alone: parameters that pick one of a few things (switches and lists), and the ones that set how loud the device is or how much of it is heard (volume, level, gain, output, mix), so the level never jumps. With a seed the same call moves them the same way. Returns how many moved and the parameters as they now stand.
+         * Errors: NotFound.
+         */
+        varyParameters: (params: MixerVaryParametersParams) => Promise<MixerVaryParametersResult>;
         /**
          * List the presets of the sound module in a slot.
          * Presets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.

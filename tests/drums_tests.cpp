@@ -360,6 +360,71 @@ TEST_CASE("a preset applied while a device is still loading is there when it arr
     CHECK(s.parameters(t, 1)[0].value == doctest::Approx(0.25f));
 }
 
+TEST_CASE("varied parameters move within the amount, along the knob's curve, and leave switches and loudness alone") {
+    auto one = [](std::string id, float min, float max, float value) {
+        ParameterValueInfo p;
+        p.info.id = id;
+        p.info.name = id;
+        p.info.min = min;
+        p.info.max = max;
+        p.value = value;
+        return p;
+    };
+    std::vector<ParameterValueInfo> now{one("cutoff", 20.0f, 20000.0f, 632.4555f), one("tune", -12.0f, 12.0f, 0.0f), one("wave", 0.0f, 3.0f, 1.0f),
+                                        one("volume", 0.0f, 1.0f, 0.5f), one("Output Level", -60.0f, 12.0f, 0.0f), one("dry wet mix", 0.0f, 1.0f, 0.3f),
+                                        one("edge", 0.0f, 1.0f, 0.98f)};
+    now[0].info.mid = 632.4555f;
+    now[2].info.choices = {"Sine", "Saw", "Square", "Noise"};
+
+    bool cutoffMoved = false, tuneMoved = false;
+    for (std::uint32_t seed = 0; seed < 200; ++seed) {
+        const auto v = variedParameters(now, 0.1f, seed);
+        REQUIRE(v.size() == 3);  // the list and the three loudness knobs are not there
+        CHECK(v.count("cutoff") == 1);
+        CHECK(v.count("tune") == 1);
+        CHECK(v.count("edge") == 1);
+        // A tenth of the travel: 2.4 semitones, and for the curved knob what a
+        // tenth of a turn does in the app (from the middle, down to 219 Hz or up to 1.55 kHz).
+        CHECK(std::abs(v.at("tune")) <= 2.4f + 1e-3f);
+        CHECK(v.at("cutoff") >= 215.0f);
+        CHECK(v.at("cutoff") <= 1560.0f);
+        CHECK(v.at("edge") <= 1.0f);
+        CHECK(v.at("edge") >= 0.88f - 1e-4f);
+        cutoffMoved = cutoffMoved || std::abs(v.at("cutoff") - 632.4555f) > 100.0f;
+        tuneMoved = tuneMoved || std::abs(v.at("tune")) > 1.0f;
+        CHECK(v == variedParameters(now, 0.1f, seed));  // the same seed, the same moves
+    }
+    CHECK(cutoffMoved);
+    CHECK(tuneMoved);
+    CHECK(variedParameters(now, 0.5f, 1) != variedParameters(now, 0.5f, 2));
+    CHECK(variedParameters(now, 0.0f, 1).empty());
+
+    // On a device: one undo step, and an error for a slot that is not there.
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    const std::string t = s.addTrack("midi", "Drums");
+    SlotSpec spec;
+    spec.kind = "drums";
+    s.setSlot(t, 0, spec);
+    for (int i = 0; i < 50 && s.parameters(t, 0).empty(); ++i) s.idle();
+    REQUIRE_FALSE(s.parameters(t, 0).empty());
+    auto values = [&] {
+        std::vector<float> out;
+        for (const auto& v : s.parameters(t, 0)) out.push_back(v.value);
+        return out;
+    };
+    const auto before = values();
+    std::string error;
+    const auto steps = s.history().undo.size();
+    CHECK(s.varyParameters(t, 0, 1.0f, 3, error) > 0);
+    CHECK(values() != before);
+    CHECK(s.history().undo.size() == steps + 1);
+    REQUIRE(s.undo());
+    CHECK(values() == before);
+    CHECK(s.varyParameters(t, 9, 0.5f, 3, error) == -1);
+    CHECK(s.varyParameters("nobody", 0, 0.5f, 3, error) == -1);
+}
+
 TEST_CASE("a preset sets several parameters as one undo step, and can put the rest back") {
     Session s;
     s.prepare(48000.0, 256, 0, 2);

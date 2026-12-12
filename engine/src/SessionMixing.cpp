@@ -1546,6 +1546,15 @@ std::vector<ParameterValueInfo> Session::parameters(const std::string& strip, in
     return out;
 }
 
+std::string Session::parameterText(const std::string& strip, int slot, const std::string& paramId, float value) const {
+    const Processor* p = stripSlotProcessor(strip, slot);
+    if (!p || !std::isfinite(value)) return {};
+    const auto infos = p->parameters();
+    for (size_t i = 0; i < infos.size(); ++i)
+        if (infos[i].id == paramId) return p->parameterText(static_cast<int>(i), std::clamp(value, infos[i].min, infos[i].max));
+    return {};
+}
+
 std::vector<ReadoutValueInfo> Session::readouts(const std::string& strip, int slot) const {
     std::vector<ReadoutValueInfo> out;
     const Processor* p = stripSlotProcessor(strip, slot);
@@ -1640,6 +1649,50 @@ int Session::setParameters(const std::string& strip, int slot, const std::map<st
             ++named;
     }
     return named;
+}
+
+std::map<std::string, float> variedParameters(const std::vector<ParameterValueInfo>& now, float amount, std::uint32_t seed) {
+    std::map<std::string, float> out;
+    amount = std::isfinite(amount) ? std::clamp(amount, 0.0f, 1.0f) : 0.0f;
+    if (amount <= 0.0f) return out;
+    // A small generator of its own, so a seed gives the same result everywhere.
+    std::uint32_t state = seed * 2654435761u + 0x9e3779b9u;
+    auto next = [&state] {  // -1..1
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return static_cast<float>(state >> 8) / 8388608.0f - 1.0f;
+    };
+    static const char* const kLoudness[] = {"volume", "level", "gain", "output", "mix"};
+    for (const auto& p : now) {
+        const auto& info = p.info;
+        if (!info.choices.empty() || !(info.max > info.min)) continue;
+        std::string name = info.name + " " + info.id;
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        bool loudness = false;
+        for (const char* word : kLoudness) loudness = loudness || name.find(word) != std::string::npos;
+        if (loudness) continue;
+        const float span = info.max - info.min;
+        // Where the knob is along its travel, 0..1; a curved knob by its curve.
+        const float skew = info.skewed() ? std::log(0.5f) / std::log((info.mid - info.min) / span) : 1.0f;
+        const float at = std::pow(std::clamp((p.value - info.min) / span, 0.0f, 1.0f), skew);
+        const float to = std::clamp(at + next() * amount, 0.0f, 1.0f);
+        out[info.id] = info.min + span * std::pow(to, 1.0f / skew);
+    }
+    return out;
+}
+
+int Session::varyParameters(const std::string& strip, int slot, float amount, std::uint32_t seed, std::string& error) {
+    SessionMixer::Ref r = SessionMixer::find(*this, strip);
+    if (!r.model) {
+        error = "no track or bus " + strip;
+        return -1;
+    }
+    if (slot < 0 || slot >= static_cast<int>(r.slots.size())) {
+        error = "no slot " + std::to_string(slot);
+        return -1;
+    }
+    return setParameters(strip, slot, variedParameters(parameters(strip, slot), amount, seed), false, error);
 }
 
 bool Session::copyDevice(const std::string& strip, int slot, DeviceCopy& out) const {

@@ -386,6 +386,13 @@ public:
     std::vector<ParameterInfo> parameters() const override { return paramInfos_; }
     int latencySamples() const override { return latencySamples_; }
 
+    std::string parameterText(int index, float value) const override {
+        if (index < 0 || index >= static_cast<int>(paramIds_.size()) || !params_ || !params_->value_to_text) return {};
+        char text[128] = {};
+        if (!params_->value_to_text(plugin_, paramIds_[static_cast<size_t>(index)], value, text, sizeof text)) return {};
+        return text;
+    }
+
     void setParameter(int index, float value) override {
         if (index < 0 || index >= static_cast<int>(paramIds_.size())) return;
         // The latest value of a parameter within one block wins.
