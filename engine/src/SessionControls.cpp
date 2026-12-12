@@ -925,6 +925,9 @@ bool Session::spectrum(const std::string& strip, int bands, SpectrumInfo& out) c
         sp = &engine_->mixer().spectrum();
     } else if (const BusModel* b = mixer_->group(strip); b && b->key >= 0) {
         if (Bus* bus = engine_->mixer().bus(b->key)) sp = &bus->spectrum;
+    } else if (const int idx = engineTrack(strip); idx >= 0) {
+        // A track: after its inserts, before its fader, so the picture does not move with the volume.
+        sp = &engine_->track(idx).spectrum;
     }
     if (!sp) return false;
     auto read = sp->read(std::clamp(bands, 8, 256));

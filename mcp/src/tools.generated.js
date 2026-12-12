@@ -5834,7 +5834,7 @@ export const tools = [
   {
     "name": "mixer_spectrum",
     "method": "mixer.spectrum",
-    "description": "Read the spectrum of the mix outputs or of a sum group, now.\n\nHow much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.\n\nCan fail with: 1001 Not found.\n\nExample (Eight bands of the main group before playing): {\"strip\":\"main\",\"bands\":8}",
+    "description": "Read the spectrum of the mix outputs, a sum group or a track, now.\n\nHow much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. A track's spectrum is taken after its effects and before its fader, so it does not move with the volume. Vca groups have no spectrum.\n\nCan fail with: 1001 Not found.\n\nExample (Eight bands of the main group before playing): {\"strip\":\"main\",\"bands\":8}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5842,7 +5842,7 @@ export const tools = [
           "type": "string",
           "minLength": 1,
           "maxLength": 64,
-          "description": "\"mix\" (the default) for the mix outputs, or a sum group's id."
+          "description": "\"mix\" (the default) for the mix outputs, a sum group's id or a track's id."
         },
         "bands": {
           "type": "integer",

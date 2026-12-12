@@ -2592,13 +2592,13 @@ signalbox mixer loudness --strip main
 
 ### signalbox mixer spectrum
 
-Read the spectrum of the mix outputs or of a sum group, now.
+Read the spectrum of the mix outputs, a sum group or a track, now.
 
 ```
 signalbox mixer spectrum [--strip <string>] [--bands <integer>]
 ```
 
-- `--strip` (string): "mix" (the default) for the mix outputs, or a sum group's id.
+- `--strip` (string): "mix" (the default) for the mix outputs, a sum group's id or a track's id.
 - `--bands` (integer): How many bands, 8 to 256 (other values are brought into that range).
 
 Example, eight bands of the main group before playing:

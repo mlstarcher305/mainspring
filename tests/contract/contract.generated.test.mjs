@@ -1125,7 +1125,7 @@ describe("mixer.loudness", () => {
 
 describe("mixer.spectrum", () => {
   test("example: Eight bands of the main group before playing", () => withServer([], (s) => expectResult(s, "mixer.spectrum", {"strip":"main","bands":8}, {"strip":"main","sampleRate":48000,"frequencies":[30.8,73,173.2,410.7,973.9,2309.6,5476.8,12987.6],"levels":[-120,-120,-120,-120,-120,-120,-120,-120]}, ["/strip","/levels","/frequencies/0","/frequencies/7"])));
-  test("example: A track has no spectrum", () => withServer([], (s) => expectError(s, "mixer.spectrum", {"strip":"drums"}, 1001)));
+  test("example: A strip that is not there has no spectrum", () => withServer([], (s) => expectError(s, "mixer.spectrum", {"strip":"nope"}, 1001)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.spectrum", { notAParam: 1 }, -32602)));
 });
 

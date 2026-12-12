@@ -368,7 +368,7 @@ void SessionApi::bindControls() {
         const std::string strip = p.value("strip", std::string("mix"));
         Session::SpectrumInfo sp;
         if (!session_.spectrum(strip, p.value("bands", 64), sp))
-            throw ApiError(errc::NotFound, "No spectrum: " + strip + " is not the mix or a sum group");
+            throw ApiError(errc::NotFound, "No spectrum: " + strip + " is not the mix, a track or a sum group");
         json freqs = json::array(), levels = json::array();
         for (float f : sp.frequencies) freqs.push_back(std::round(static_cast<double>(f) * 10.0) / 10.0);
         for (float l : sp.levels) levels.push_back(std::round(static_cast<double>(l) * 10.0) / 10.0);

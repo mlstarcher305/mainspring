@@ -10354,11 +10354,11 @@ await ms.mixer.loudness({ strip: "drums" });
 
 ### mixer.spectrum
 
-Read the spectrum of the mix outputs or of a sum group, now. How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.
+Read the spectrum of the mix outputs, a sum group or a track, now. How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. A track's spectrum is taken after its effects and before its fader, so it does not move with the volume. Vca groups have no spectrum.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `strip` | `StripId` | no | "mix" (the default) for the mix outputs, or a sum group's id. (1 to 64 characters) |
+| `strip` | `StripId` | no | "mix" (the default) for the mix outputs, a sum group's id or a track's id. (1 to 64 characters) |
 | `bands` | `number` | no | How many bands, 8 to 256 (other values are brought into that range). |
 
 Result: `{ /** "mix" or the group's id. */ strip: string; /** The engine's sample rate, Hz. */ sampleRate: number; /** The centre of each band, Hz, low to high. */ frequencies: number[]; /** The level of each band, dBFS (-120 for nothing). */ levels: number[]; }`
@@ -10412,10 +10412,10 @@ await ms.mixer.spectrum({ strip: "main", bands: 8 });
 }
 ```
 
-Example, A track has no spectrum:
+Example, A strip that is not there has no spectrum:
 
 ```ts
-await ms.mixer.spectrum({ strip: "drums" });
+await ms.mixer.spectrum({ strip: "nope" });
 ```
 
 ```json
@@ -10424,7 +10424,7 @@ await ms.mixer.spectrum({ strip: "drums" });
   "id": 1,
   "method": "mixer.spectrum",
   "params": {
-    "strip": "drums"
+    "strip": "nope"
   }
 }
 ```

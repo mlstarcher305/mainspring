@@ -6010,11 +6010,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/loudness &quot;drums&quot;</pre>
 </section>
-<section class="m" id="mixer.spectrum"><h3>mixer.spectrum</h3><p class="sum">Read the spectrum of the mix outputs or of a sum group, now.</p>
-<p class="desc">How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.</p>
+<section class="m" id="mixer.spectrum"><h3>mixer.spectrum</h3><p class="sum">Read the spectrum of the mix outputs, a sum group or a track, now.</p>
+<p class="desc">How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. A track's spectrum is taken after its effects and before its fader, so it does not move with the volume. Vca groups have no spectrum.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>strip</code></td><td><code>StripId</code></td><td>&quot;mix&quot; (the default) for the mix outputs, or a sum group's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>strip</code></td><td><code>StripId</code></td><td>&quot;mix&quot; (the default) for the mix outputs, a sum group's id or a track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>bands</code></td><td><code>number</code></td><td>How many bands, 8 to 256 (other values are brought into that range).</td></tr>
 </table>
 <div>Result: <code>{ /** &quot;mix&quot; or the group's id. */ strip: string; /** The engine's sample rate, Hz. */ sampleRate: number; /** The centre of each band, Hz, low to high. */ frequencies: number[]; /** The level of each band, dBFS (-120 for nothing). */ levels: number[]; }</code></div>
@@ -6054,15 +6054,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     -120
   ]
 }</pre></div></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">A track has no spectrum</div>
-<pre>await ms.mixer.spectrum({ strip: &quot;drums&quot; });</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">A strip that is not there has no spectrum</div>
+<pre>await ms.mixer.spectrum({ strip: &quot;nope&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;mixer.spectrum&quot;,
   &quot;params&quot;: {
-    &quot;strip&quot;: &quot;drums&quot;
+    &quot;strip&quot;: &quot;nope&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

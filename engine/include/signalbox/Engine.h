@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "signalbox/Spectrum.h"
 #include "signalbox/AudioRing.h"
 #include "signalbox/Clip.h"
 #include "signalbox/Clock.h"
@@ -145,6 +146,10 @@ public:
     // This track's signal after its inserts, before the fader: what it
     // offers as a key. Good from prepare() for as long as the track lives.
     const KeyTap* keyTap() const { return &keyTap_; }
+
+    // The newest stretch of the same signal (after the inserts, before the
+    // fader), for a spectrum analyzer.
+    Spectrum spectrum;
 
     // Peak level of the last block after inserts and gain (for meters).
     std::atomic<float> peak{0.0f};

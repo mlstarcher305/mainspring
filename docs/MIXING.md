@@ -205,10 +205,13 @@ Kind: core change (an addition to the Loudness view and one API method).
 When the Loudness view is tall enough, its lower part shows the **spectrum** of the same signal: how much
 of each pitch range is sounding now, from 20 Hz on the left to 20 kHz on the right (lines at 100 Hz, 1 kHz
 and 10 kHz), with level in dBFS from 0 at the top to -90 at the bottom. Peaks fall back slowly so a short
-hit can be read. Choose the mix or a sum group at the top of the view, as for loudness. It is there to
+hit can be read. Choose the mix or a sum group at the top of the view, as for loudness. The same menu
+lists every track, marked "(spectrum)": a track has no loudness meter, so the spectrum fills the view. A
+track's spectrum is taken after its effects and before its fader, so it stays put when you turn the track
+down. It is there to
 answer questions like where two instruments collide, how much sub a master carries, or where a ring sits.
 
-`mixer.spectrum` reads the same picture: `strip` (`"mix"` or a sum group's id) and `bands` (8 to 256,
+`mixer.spectrum` reads the same picture: `strip` (`"mix"`, a sum group's id or a track's id) and `bands` (8 to 256,
 default 64). It answers with the centre `frequencies` in Hz and the `levels` in dBFS, each band reading
 the strongest frequency inside it over the last 4096 samples (85 ms at 48 kHz). A full-scale sine reads 0
 and silence reads -120. Read it a few times a second to draw an analyzer of your own in an extension
@@ -220,8 +223,7 @@ signalbox mixer spectrum --strip main --bands 12
 ```
 
 The audio thread only keeps the newest samples; the transform runs when someone asks, so a spectrum that
-nobody looks at costs a copy. Tracks and vca groups have no spectrum (put a track in a sum group to see
-it alone). Below about 60 Hz the bands are closer together than the transform can separate, so the low
+nobody looks at costs a copy. Vca groups have no spectrum. Below about 60 Hz the bands are closer together than the transform can separate, so the low
 end is a smooth curve and not separate peaks.
 
 ## Automation

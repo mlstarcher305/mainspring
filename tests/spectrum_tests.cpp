@@ -101,7 +101,7 @@ TEST_CASE("the tap keeps the newest samples whatever the block size") {
     CHECK(std::abs(b.frequencies[top] - 2000.0f) < 250.0f);
 }
 
-TEST_CASE("the mix and a sum group have a spectrum; a track and a vca group do not") {
+TEST_CASE("the mix, a sum group and a track have a spectrum; a vca group does not") {
     Session s;
     s.registerSlotLoader("sine", [](const SlotSpec&, double, int) {
         SlotLoadResult r;
@@ -134,7 +134,21 @@ TEST_CASE("the mix and a sum group have a spectrum; a track and a vca group do n
     CHECK(g.levels.size() == 8);
     REQUIRE(s.spectrum(group, 1000, g));
     CHECK(g.levels.size() == 256);  // kept within 8 to 256
-    CHECK_FALSE(s.spectrum(t, 64, g));
+    // A track's is taken before its fader: the same picture with the fader down.
+    Session::SpectrumInfo tr;
+    REQUIRE(s.spectrum(t, 64, tr));
+    const size_t trTop = loudest(tr.levels);
+    CHECK(std::abs(tr.frequencies[trTop] - 1000.0f) < 80.0f);
+    const float before = tr.levels[trTop];
+    REQUIRE(s.setControl(t, "gain", 0.0f, error));
+    for (int i = 0; i < 60; ++i) {
+        s.process(nullptr, 0, out, 2, 256);
+        s.idle();
+    }
+    REQUIRE(s.spectrum(t, 64, tr));
+    CHECK(tr.levels[trTop] == doctest::Approx(before).epsilon(0.05));
+    REQUIRE(s.spectrum("mix", 64, mix));
+    CHECK(mix.levels[trTop] < -80.0f);
     const std::string vca = s.addGroup("V", "vca", {}, error);
     CHECK_FALSE(s.spectrum(vca, 64, g));
     CHECK_FALSE(s.spectrum("nope", 64, g));

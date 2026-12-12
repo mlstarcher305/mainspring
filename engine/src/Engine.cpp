@@ -68,6 +68,7 @@ void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     bufferPtrs_.resize(numChannels);
     for (int c = 0; c < numChannels; ++c) bufferPtrs_[c] = buffers_[c].data();
     keyTap_ = {bufferPtrs_.data(), numChannels};
+    spectrum.prepare(sampleRate);
     midi_.clear();
     midi_.reserve(1024);
     instrument_.prepare(sampleRate, maxBlockSize, numChannels);
@@ -515,6 +516,7 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
         inputPeak.store(0.0f, std::memory_order_relaxed);
     }
     for (Slot* s : inserts_.live()) s->process(bufferPtrs_.data(), ch, numFrames, midi_, time);
+    if (ch > 0) spectrum.process(bufferPtrs_[0], ch > 1 ? bufferPtrs_[1] : nullptr, numFrames);
 }
 // ------------------------------------------------------------------ ClipSet
 

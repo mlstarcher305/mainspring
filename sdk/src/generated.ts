@@ -3459,7 +3459,7 @@ export type MixerLoudnessResult = {
 
 /** Parameters of mixer.spectrum. */
 export interface MixerSpectrumParams {
-  /** "mix" (the default) for the mix outputs, or a sum group's id. */
+  /** "mix" (the default) for the mix outputs, a sum group's id or a track's id. */
   strip?: StripId;
   /** How many bands, 8 to 256 (other values are brought into that range). */
   bands?: number;
@@ -5303,8 +5303,8 @@ export class GeneratedApi {
      */
     loudness: (params?: MixerLoudnessParams): Promise<MixerLoudnessResult> => this.caller.call("mixer.loudness", params ?? {}),
     /**
-     * Read the spectrum of the mix outputs or of a sum group, now.
-     * How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.
+     * Read the spectrum of the mix outputs, a sum group or a track, now.
+     * How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. A track's spectrum is taken after its effects and before its fader, so it does not move with the volume. Vca groups have no spectrum.
      * Errors: NotFound.
      */
     spectrum: (params?: MixerSpectrumParams): Promise<MixerSpectrumResult> => this.caller.call("mixer.spectrum", params ?? {}),
