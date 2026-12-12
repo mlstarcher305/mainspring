@@ -1,0 +1,105 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Acid",
+      "values": {
+        "shape": 0,
+        "sub": 0,
+        "glide": 0.08,
+        "cutoff": 160,
+        "resonance": 0.85,
+        "envelope": 4.5,
+        "decay": 0.18,
+        "accent": 0.9,
+        "drive": 0.5
+      }
+    },
+    {
+      "name": "Square acid",
+      "values": {
+        "shape": 1,
+        "sub": 0,
+        "glide": 0.08,
+        "cutoff": 220,
+        "resonance": 0.8,
+        "envelope": 4,
+        "decay": 0.22,
+        "accent": 0.8,
+        "drive": 0.4
+      }
+    },
+    {
+      "name": "Sub",
+      "values": {
+        "shape": 1,
+        "sub": 1,
+        "glide": 0.04,
+        "cutoff": 90,
+        "resonance": 0,
+        "envelope": 0.5,
+        "decay": 0.3,
+        "accent": 0.2,
+        "release": 0.08,
+        "drive": 0.1
+      }
+    },
+    {
+      "name": "Round",
+      "values": {
+        "shape": 0,
+        "sub": 0.5,
+        "glide": 0.02,
+        "cutoff": 300,
+        "resonance": 0.15,
+        "envelope": 2,
+        "decay": 0.4,
+        "accent": 0.4,
+        "drive": 0.2
+      }
+    },
+    {
+      "name": "Pluck",
+      "values": {
+        "shape": 0,
+        "sub": 0.3,
+        "glide": 0,
+        "cutoff": 140,
+        "resonance": 0.4,
+        "envelope": 5,
+        "decay": 0.09,
+        "accent": 0.6,
+        "drive": 0.2
+      }
+    },
+    {
+      "name": "Growl",
+      "values": {
+        "shape": 0,
+        "sub": 0.6,
+        "glide": 0.12,
+        "cutoff": 400,
+        "resonance": 0.6,
+        "envelope": 2.5,
+        "decay": 0.8,
+        "accent": 0.5,
+        "drive": 0.9,
+        "volume": -12
+      }
+    },
+    {
+      "name": "Long slide",
+      "values": {
+        "shape": 0.5,
+        "sub": 0.4,
+        "glide": 0.35,
+        "cutoff": 250,
+        "resonance": 0.5,
+        "envelope": 3,
+        "decay": 0.5,
+        "accent": 0.5,
+        "drive": 0.3
+      }
+    }
+  ]
+}

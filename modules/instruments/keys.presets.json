@@ -1,0 +1,67 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Classic",
+      "values": {}
+    },
+    {
+      "name": "Mellow",
+      "values": {
+        "bark": 0.2,
+        "bell": 0.15,
+        "decay": 7,
+        "tremolo": 0.2,
+        "speed": 3.5
+      }
+    },
+    {
+      "name": "Bark",
+      "values": {
+        "bark": 0.95,
+        "bell": 0.3,
+        "decay": 4,
+        "tremolo": 0.1
+      }
+    },
+    {
+      "name": "Bell ballad",
+      "values": {
+        "bark": 0.3,
+        "bell": 0.9,
+        "decay": 9,
+        "release": 0.4,
+        "tremolo": 0.5,
+        "speed": 5.5
+      }
+    },
+    {
+      "name": "Dry",
+      "values": {
+        "bark": 0.5,
+        "bell": 0.4,
+        "tremolo": 0
+      }
+    },
+    {
+      "name": "Wide sway",
+      "values": {
+        "bark": 0.4,
+        "bell": 0.5,
+        "decay": 6,
+        "tremolo": 1,
+        "speed": 2.2
+      }
+    },
+    {
+      "name": "Short clav-like",
+      "values": {
+        "bark": 1,
+        "bell": 0.6,
+        "decay": 0.8,
+        "release": 0.05,
+        "tremolo": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Start",
+      "values": {}
+    },
+    {
+      "name": "Soft pad",
+      "values": {
+        "shape": 0.2,
+        "detune": 14,
+        "sub": 0.2,
+        "cutoff": 700,
+        "resonance": 1,
+        "filter env": 1.5,
+        "attack": 0.6,
+        "decay": 1.5,
+        "sustain": 0.8,
+        "release": 1.8
+      }
+    },
+    {
+      "name": "Pluck",
+      "values": {
+        "shape": 0,
+        "detune": 5,
+        "sub": 0,
+        "cutoff": 500,
+        "resonance": 3,
+        "filter env": 4,
+        "attack": 0.001,
+        "decay": 0.18,
+        "sustain": 0,
+        "release": 0.2
+      }
+    },
+    {
+      "name": "Hollow lead",
+      "values": {
+        "shape": 1,
+        "detune": 3,
+        "sub": 0,
+        "cutoff": 2200,
+        "resonance": 2.5,
+        "filter env": 1,
+        "attack": 0.01,
+        "decay": 0.3,
+        "sustain": 0.8,
+        "release": 0.25
+      }
+    },
+    {
+      "name": "Brass",
+      "values": {
+        "shape": 0,
+        "detune": 9,
+        "sub": 0.1,
+        "cutoff": 600,
+        "resonance": 1.2,
+        "filter env": 3,
+        "attack": 0.06,
+        "decay": 0.5,
+        "sustain": 0.7,
+        "release": 0.3
+      }
+    },
+    {
+      "name": "Fat bass",
+      "values": {
+        "shape": 0.3,
+        "detune": 10,
+        "sub": 0.9,
+        "cutoff": 300,
+        "resonance": 2,
+        "filter env": 2.5,
+        "attack": 0.002,
+        "decay": 0.25,
+        "sustain": 0.4,
+        "release": 0.12
+      }
+    },
+    {
+      "name": "Squelch",
+      "values": {
+        "shape": 0,
+        "detune": 0,
+        "sub": 0.2,
+        "cutoff": 250,
+        "resonance": 9,
+        "filter env": 4.5,
+        "attack": 0.001,
+        "decay": 0.22,
+        "sustain": 0.1,
+        "release": 0.15
+      }
+    }
+  ]
+}
