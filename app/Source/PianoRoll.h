@@ -103,6 +103,12 @@ private:
     int scaleRoot() const;
     int clockMask_ = 0, clockRoot_ = 0;  // the clock's key
     std::vector<ChordPoint> chords_;      // the clock's chords: their tones are tinted
+    Tuning tuning_;                       // the clock's tuning: the keys are drawn where they sound
+    // In a tuning with other than twelve steps the keys are coloured by the note each sounds nearest to,
+    // and the rows where the tuning starts again are the ones that are named.
+    bool darkKey(int pitch) const;
+    bool namedKey(int pitch) const;
+    juce::String keyName(int pitch) const;
     void showTools();
     void drawController(juce::Graphics& g);
     void drawGhosts(juce::Graphics& g);

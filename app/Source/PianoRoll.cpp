@@ -311,6 +311,10 @@ bool PianoRoll::update(const SessionState& state) {
                 chords_ = c.chords;
                 repaint();
             }
+            if (c.tuning != tuning_) {
+                tuning_ = c.tuning;
+                repaint();
+            }
             barQuarters_ = m.quartersPerBar();
             beatQuarters_ = m.quartersPerMeterBeat();
         }
@@ -771,14 +775,14 @@ void PianoRoll::paint(juce::Graphics& g) {
     g.reduceClipRegion(0, area.getY(), getWidth(), area.getHeight());
     for (int p = topPitch_; p >= lowPitch; --p) {
         const float y = pitchToY(p);
-        g.setColour(isBlack(p) ? T().panel : T().panelAlt);
+        g.setColour(darkKey(p) ? T().panel : T().panelAlt);
         const auto row = juce::Rectangle<float>(static_cast<float>(area.getX()), y, static_cast<float>(area.getWidth()), rowHeight_);
         g.fillRect(row);
         if (scaleMask() != 0) {
             g.setColour(inScale(p) ? T().scaleRow : T().window.withAlpha(0.35f));
             g.fillRect(row);
         }
-        g.setColour(isBlack(p) ? T().keyBlack : T().keyWhite);
+        g.setColour(darkKey(p) ? T().keyBlack : T().keyWhite);
         g.fillRect(juce::Rectangle<float>(0.0f, y, kKeysWidth - 2.0f, rowHeight_ - 1.0f));
         if (drums_ && rowHeight_ >= 7.0f) {
             const auto named = padNames_.find(p);
@@ -790,10 +794,10 @@ void PianoRoll::paint(juce::Graphics& g) {
                            juce::Justification::left);
             }
         }
-        if (p % 12 == 0) {
+        if (namedKey(p)) {
             g.setColour(juce::Colours::black);
             g.setFont(juce::FontOptions(std::min(11.0f, rowHeight_)));
-            g.drawText(pitchName(p), juce::Rectangle<float>(2.0f, y, kKeysWidth - 6.0f, rowHeight_), juce::Justification::right);
+            g.drawText(keyName(p), juce::Rectangle<float>(2.0f, y, kKeysWidth - 6.0f, rowHeight_), juce::Justification::right);
             g.setColour(T().gridBar.withAlpha(0.5f));
             g.drawHorizontalLine(static_cast<int>(y + rowHeight_), static_cast<float>(area.getX()),
                                  static_cast<float>(area.getRight()));
@@ -1419,6 +1423,25 @@ bool PianoRoll::keyPressed(const juce::KeyPress& key) {
 int PianoRoll::laneController() const {
     const int i = std::clamp(lane_.getSelectedId() - 1, 0, static_cast<int>(std::size(kLanes)) - 1);
     return kLanes[i].cc;
+}
+
+bool PianoRoll::darkKey(int pitch) const {
+    if (!tuning_.active() || tuning_.cents.size() == 12) return isBlack(pitch);
+    // The first key of each period is always light, so it can carry its name.
+    if (namedKey(pitch)) return false;
+    return isBlack(static_cast<int>(std::lround(tuning_.pitch(pitch))));
+}
+
+bool PianoRoll::namedKey(int pitch) const {
+    if (!tuning_.active() || tuning_.cents.size() == 12) return pitch % 12 == 0;
+    const int n = static_cast<int>(tuning_.cents.size());
+    return (((pitch - tuning_.root) % n) + n) % n == 0;
+}
+
+juce::String PianoRoll::keyName(int pitch) const {
+    if (!tuning_.active() || tuning_.cents.size() == 12) return pitchName(pitch);
+    // Named for the note it sounds nearest to.
+    return pitchName(static_cast<int>(std::lround(tuning_.pitch(pitch))));
 }
 
 int PianoRoll::scaleMask() const {

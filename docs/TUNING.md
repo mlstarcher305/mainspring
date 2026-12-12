@@ -25,8 +25,11 @@ A clock in a tuning shows ≈ after its key, and the tooltip names the tuning.
 A tuning is a list of steps above its root, in cents, the last one being the period (1200 for an octave).
 A tuning with twelve steps keeps the keyboard as it is and moves each note a little. A tuning with another
 number of steps repeats every that many keys: in 19 equal steps the octave is 19 keys up, and in a
-five-note scale every key is a scale note and the octave is five keys up. The piano roll still shows keys,
-so read it as "steps of the tuning".
+five-note scale every key is a scale note and the octave is five keys up.
+
+The piano roll follows: in a tuning with other than twelve steps each key is drawn light or dark by the
+note it sounds nearest to, and the key where the tuning starts again carries the name of the note it
+sounds (C4, C5 and so on), so the octaves are easy to find.
 
 ## What plays it
 
@@ -69,6 +72,6 @@ signalbox clocks tunings
 
 - More than 15 notes at once share channels, so very thick chords can go out of tune for a moment.
 - A change of tuning ends the notes that are sounding.
-- The piano roll does not draw the steps of a tuning or name its notes.
+- The piano roll does not show how far a key is from the note it is named for.
 - Faust and WebAssembly instruments get the same MIDI, but the bundled ones do not follow per-channel bends.
 - Tunings that change along the clock, and Scala keyboard mappings (`.kbm`).
