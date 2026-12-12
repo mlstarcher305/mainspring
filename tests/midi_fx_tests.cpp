@@ -383,6 +383,16 @@ TEST_SUITE("midifx") {
             CHECK(n[1].at == 6100);
             CHECK_FALSE(n[1].on);
         }
+        // The lengths added later: triplets, dotted notes and two bars.
+        CHECK(NoteLengthEffect().parameters()[0].choices.size() == 11);
+        for (const auto& [choice, samples] : std::vector<std::pair<int, int>>{{6, 4000}, {7, 8000}, {8, 18000}, {9, 36000}}) {
+            NoteLengthEffect len;
+            len.setParameter(0, static_cast<float>(choice));
+            const auto n = runEffect(len, {{100, on(60)}, {300, off(60)}}, 220);
+            REQUIRE(n.size() >= 2);
+            CHECK_FALSE(n[1].on);
+            CHECK(n[1].at == 100 + samples);
+        }
     }
 
     TEST_CASE("an arpeggiator in a track's chain changes what the instrument and MIDI out get") {

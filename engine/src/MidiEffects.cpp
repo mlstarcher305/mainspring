@@ -637,11 +637,11 @@ void ScaleEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int,
 // ------------------------------------------------------------------ note length
 
 std::vector<ParameterInfo> NoteLengthEffect::parameters() const {
-    return {choiceParam("length", "Length", {"1/32", "1/16", "1/8", "1/4", "1/2", "1 bar (4 quarters)"}, 2)};
+    return {choiceParam("length", "Length", {"1/32", "1/16", "1/8", "1/4", "1/2", "1 bar (4 quarters)", "1/16 triplet", "1/8 triplet", "1/8 dotted", "1/4 dotted", "2 bars (8 quarters)"}, 2)};
 }
 
 void NoteLengthEffect::setParameter(int index, float value) {
-    if (index == 0) length_ = toChoice(value, 6);
+    if (index == 0) length_ = toChoice(value, 11);
 }
 
 void NoteLengthEffect::flush(MidiSink& out, int upTo, double q0, double perSample, int numFrames) {
@@ -664,7 +664,8 @@ void NoteLengthEffect::flush(MidiSink& out, int upTo, double q0, double perSampl
 }
 
 void NoteLengthEffect::processMidi(std::span<const MidiEvent> in, MidiSink& out, int numFrames, const TimeInfo& time) {
-    static constexpr double lengths[] = {0.125, 0.25, 0.5, 1.0, 2.0, 4.0};
+    // New lengths go at the end: the parameter is the index.
+    static constexpr double lengths[] = {0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 1.0 / 6.0, 1.0 / 3.0, 0.75, 1.5, 8.0};
     double q0 = 0.0, perSample = 0.0;
     beat_.begin(time, q0, perSample);
     const double q1 = q0 + perSample * numFrames;
