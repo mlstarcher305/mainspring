@@ -5682,7 +5682,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "string",
-        "description": "gain, pan, send:N or param:SLOT:ID."
+        "description": "gain, pan, send:N, param:SLOT:ID or intensity:GROUP."
       },
       {
         "name": "amount",

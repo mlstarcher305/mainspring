@@ -6572,7 +6572,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The modulator's id, as in mixer.modulators.</td></tr>
-<tr><td><code>target</code> <span class="req">required</span></td><td><code>string</code></td><td>gain, pan, send:N or param:SLOT:ID.</td></tr>
+<tr><td><code>target</code> <span class="req">required</span></td><td><code>string</code></td><td>gain, pan, send:N, param:SLOT:ID or intensity:GROUP.</td></tr>
 <tr><td><code>amount</code> <span class="req">required</span></td><td><code>number</code></td><td>-1 to 1; 0 removes the route. <span style="color:var(--muted)">(≥ -1, ≤ 1)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Modulators">Modulators</a></code></div>
@@ -12924,7 +12924,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 };</pre></section>
 <section class="m" id="type-ModulatorRoute"><h3>ModulatorRoute</h3>
 <pre>type ModulatorRoute = {
-  /** What it moves: &quot;gain&quot;, &quot;pan&quot;, &quot;send:N&quot; (N 0 to 3, tracks only) or &quot;param:SLOT:ID&quot; (a parameter of the device in a slot, as in mixer.parameters). */
+  /** What it moves: &quot;gain&quot;, &quot;pan&quot;, &quot;send:N&quot; (N 0 to 3, tracks only), &quot;param:SLOT:ID&quot; (a parameter of the device in a slot, as in mixer.parameters) or &quot;intensity:GROUP&quot; (the intensity of a group of lights or other signal tracks, from a modulator on any track or sum group: sound-reactive lights). */
   target: string;
   /** How far, -1 to 1. Gain and sends are scaled by 1 + output x amount; pan is shifted by output x amount; a parameter is shifted by output x amount x its range. */
   amount: number;

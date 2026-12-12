@@ -169,6 +169,9 @@ struct SessionMixer {
     static Ref find(Session& s, const std::string& id);
     // A group's intensity now: its lane's while one plays, else the hand value.
     float intensityOf(const BusModel& b) const;
+    // What modulators add to groups' intensities now (routes "intensity:GROUP"
+    // on any strip), by group id.
+    static std::map<std::string, float> intensityShifts(Session& s);
     static void push(Session& s, const std::string& id);
     // Modulation (SessionModulation.cpp): what a strip's modulators come to
     // in the engine, and pushing again the strips whose modulators listen to

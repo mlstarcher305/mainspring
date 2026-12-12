@@ -36,9 +36,33 @@ Each route has a target and an amount from -1 to 1.
 | `pan` | Shifts the pan, kept within left and right |
 | `send:N` (tracks) | Scales send N (0 to 3) the same way as gain |
 | `param:SLOT:ID` | Shifts the parameter by that share of its range, kept within its range |
+| `intensity:GROUP` | Shifts the intensity of a group of lights (or other signal tracks) by that share, kept from 0 to 100% |
 
 Several modulators can move the same target; their effects add up. A parameter that is also automated moves
 around its lane's value. Mute, solo and bypass cannot be modulated.
+
+## Lights that move with the sound
+
+A route to `intensity:GROUP` sits on the strip that makes the sound and names the group that holds the
+lights. Put a **follower** on the drums, point it at the lights group, and the rig brightens with every hit;
+an LFO in time with the track's clock makes it pulse on the beat. The output times depth times amount is
+added to the group's own intensity (its control or its lane), so:
+
+- intensity 0% and amount 1: dark in silence, full at full level;
+- intensity 100% and amount -1: the lights duck when the sound comes in;
+- intensity 40% and amount 0.3 from an LFO: a gentle swell around 40%.
+
+Like the intensity control it scales only lanes marked as a level (a dimmer, or the colours of a light with
+no dimmer), so pan, tilt and colour mixing stay where the lanes put them. The modulator must sit on a track
+or a sum group; a vca group carries no sound and runs no modulators. The group's intensity is read when
+each frame is sent to its port (a DMX universe is usually 40 frames a second), so it follows the modulator
+about as fast as the lights can. Removing the group removes the route.
+
+```sh
+signalbox mixer add-modulator t1 follower                  # on the drums, hearing the drums
+signalbox mixer route-modulator t1 m1 intensity:g2 1       # g2 is the lights group
+signalbox mixer set-control g2 intensity 0                 # dark until they play
+```
 
 Modulators run with the audio, once per block (about every 5 ms at a 256 sample buffer), in the engine.
 Nothing about them runs in an extension.
@@ -47,8 +71,8 @@ Nothing about them runs in an extension.
 
 - Right-click a strip's chain in the Devices view and pick **Add Modulator**. A **Modulators** card appears
   after the last device, listing the strip's modulators with a small meter of what each puts out now.
-- Click one to see its settings. **+** beside Moves picks what it moves (Volume, Pan, a send, or a parameter
-  of a device on the strip); the knob that appears is the amount. Right-click an amount to stop.
+- Click one to see its settings. **+** beside Moves picks what it moves (Volume, Pan, a send, the
+  intensity of a group of lights, or a parameter of a device on the strip); the knob that appears is the amount. Right-click an amount to stop.
 - A follower has a **Hears** menu (its own strip, or another track or group). A signal modulator has a
   **Follows** menu listing the curve lanes of the project's signal tracks.
 - The power button turns a modulator off without losing its routes; the x removes it.
@@ -106,4 +130,4 @@ modulator is switched off and its source cleared.
 - A follower hears the block before the one playing, and a key from another track is not delay-compensated.
 - A modulator's own settings cannot be automated or modulated yet. Rack modulators can (their settings are
   rack parameters).
-- Message-rate targets (slot mix, bypass, group intensity, extension controls) cannot be modulated.
+- Message-rate targets other than a group's intensity (slot mix, bypass, extension controls) cannot be modulated.

@@ -2686,7 +2686,7 @@ signalbox mixer route-modulator <strip> <id> <target> <amount>
 
 - `<strip>` (string): The track or group.
 - `<id>` (string): The modulator's id, as in mixer.modulators.
-- `<target>` (string): gain, pan, send:N or param:SLOT:ID.
+- `<target>` (string): gain, pan, send:N, param:SLOT:ID or intensity:GROUP.
 - `<amount>` (number): -1 to 1; 0 removes the route.
 
 Example, the LFO moves the pan:

@@ -55,6 +55,13 @@ reinstall). All optional:
 - `latencyMs` is how long your fixtures take to show a frame; frames go out
   that much earlier.
 
+## Lights that follow the sound
+
+Put the light tracks in a group, then add a modulator to the track that makes the sound and route it to
+that group's intensity (Devices view, right-click the chain, Add Modulator, **+**, Intensity of). A follower
+makes the rig move with the level of the drums; an LFO makes it pulse in time. See
+[docs/MODULATION.md](../../docs/MODULATION.md#lights-that-move-with-the-sound).
+
 ## Timing
 
 Every 30 seconds the log shows how far each frame's send time was from the

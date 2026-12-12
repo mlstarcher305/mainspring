@@ -289,4 +289,73 @@ TEST_CASE("an LFO swings, an envelope follows the notes, a follower hears anothe
     CHECK(info.gainNow == doctest::Approx(s.state().tracks[1].gain));
 }
 
+TEST_CASE("a follower on a track moves the intensity of a group of lights") {
+    Rig rig;
+    Session& s = rig.s;
+    std::string error;
+    REQUIRE(s.setSlot("t2", 0, {"steady", "", "", "", ""}));  // t2 plays a steady 0.5
+    PortInfo port;
+    port.id = "dmx";
+    port.owner = "me";
+    port.rateHz = 40.0;
+    REQUIRE_MESSAGE(s.registerPort(port, error), error);
+    const std::string sig = s.addSignalTrack("");
+    REQUIRE(!sig.empty());
+    SignalLane dim;
+    dim.id = "dim";
+    dim.max = 200.0;
+    dim.level = true;
+    dim.points = {{0.0, 200.0}};
+    REQUIRE_MESSAGE(s.setSignalLane(sig, dim, error), error);
+    const std::string lights = s.addGroup("Lights", "vca", {sig}, error);
+    REQUIRE(!lights.empty());
+    GroupInfo g;
+    for (const auto& x : s.groups())
+        if (x.id == lights) g = x;
+    g.port = "dmx";
+    REQUIRE_MESSAGE(s.updateGroup(g, error), error);
+    REQUIRE(s.setControl(lights, "intensity", 0.0f, error));  // dark until the music plays
+
+    std::vector<PortFrame> frames;
+    s.setPortSink([&](const PortFrame& f) { frames.push_back(f); });
+    auto dimNow = [&](double atMs) {
+        frames.clear();
+        s.pumpSignals(1.0e13 + atMs);  // far past the wall clock run() pumps with
+        REQUIRE_FALSE(frames.empty());
+        for (const auto& v : frames.back().values)
+            if (v.lane == "dim") return v.value;
+        return -1.0;
+    };
+    CHECK(dimNow(1000.0) == doctest::Approx(0.0));
+
+    // The follower sits on the track it hears; its route names the group.
+    const std::string f = s.addModulator("t2", "follower", error);
+    REQUIRE(s.setModulatorSetting("t2", f, "attack", 1.0f, error));
+    REQUIRE_MESSAGE(s.routeModulator("t2", f, "intensity:" + lights, 1.0f, error), error);
+    run(s, 0.3);
+    CHECK(dimNow(2000.0) == doctest::Approx(100.0).epsilon(0.05));  // 0 + 0.5, of 200
+    // Half the amount, half the light; a negative amount dims from the hand value.
+    REQUIRE(s.routeModulator("t2", f, "intensity:" + lights, 0.5f, error));
+    run(s, 0.05);
+    CHECK(dimNow(3000.0) == doctest::Approx(50.0).epsilon(0.05));
+    REQUIRE(s.setControl(lights, "intensity", 1.0f, error));
+    REQUIRE(s.routeModulator("t2", f, "intensity:" + lights, -1.0f, error));
+    run(s, 0.05);
+    CHECK(dimNow(4000.0) == doctest::Approx(100.0).epsilon(0.05));
+    // Switched off, it leaves the lights alone.
+    REQUIRE(s.setModulatorSetting("t2", f, "on", 0.0f, error));
+    CHECK(dimNow(5000.0) == doctest::Approx(200.0));
+    REQUIRE(s.setModulatorSetting("t2", f, "on", 1.0f, error));
+
+    // It is saved, a group that is not there is refused, and so is a vca group as the home.
+    CHECK(s.toJson().find("intensity:" + lights) != std::string::npos);
+    CHECK_FALSE(s.routeModulator("t2", f, "intensity:g99", 1.0f, error));
+    ModulatorInfo lfo = mod("lfo", {}, {{"intensity:" + lights, 0.5f}});
+    CHECK_FALSE(s.setModulators(lights, {lfo}, error));
+    // Removing the group removes the route.
+    REQUIRE(s.removeGroup(lights));
+    CHECK(s.modulators("t2")[0].routes.empty());
+    s.removeOwned("me");
+}
+
 }

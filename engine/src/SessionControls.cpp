@@ -625,6 +625,15 @@ bool Session::removeGroup(const std::string& id) {
             }
         if (changed) SessionMixer::push(*this, tid);
     }
+    // Modulators that moved its intensity lose that route.
+    auto dropRoutes = [&](StripModel& m) {
+        for (auto& mod : m.modulators)
+            mod.routes.erase(std::remove_if(mod.routes.begin(), mod.routes.end(),
+                                            [&](const ModRouteInfo& r) { return r.target == "intensity:" + gid; }),
+                             mod.routes.end());
+    };
+    for (auto& [tid, m] : mx.tracks) dropRoutes(m);
+    for (auto& x : mx.buses) dropRoutes(x.strip);
     auto it = std::find_if(mx.buses.begin(), mx.buses.end(), [&](const BusModel& x) { return x.id == gid; });
     if (it->key >= 0) engine_->mixer().removeBus(it->key);
     mx.buses.erase(it);

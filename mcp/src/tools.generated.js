@@ -5795,7 +5795,7 @@ export const tools = [
                   "properties": {
                     "target": {
                       "type": "string",
-                      "description": "What it moves: \"gain\", \"pan\", \"send:N\" (N 0 to 3, tracks only) or \"param:SLOT:ID\" (a parameter of the device in a slot, as in mixer.parameters)."
+                      "description": "What it moves: \"gain\", \"pan\", \"send:N\" (N 0 to 3, tracks only), \"param:SLOT:ID\" (a parameter of the device in a slot, as in mixer.parameters) or \"intensity:GROUP\" (the intensity of a group of lights or other signal tracks, from a modulator on any track or sum group: sound-reactive lights)."
                     },
                     "amount": {
                       "type": "number",
@@ -5951,7 +5951,7 @@ export const tools = [
         },
         "target": {
           "type": "string",
-          "description": "gain, pan, send:N or param:SLOT:ID."
+          "description": "gain, pan, send:N, param:SLOT:ID or intensity:GROUP."
         },
         "amount": {
           "type": "number",
