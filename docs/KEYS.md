@@ -88,8 +88,8 @@ at a sample inside the block (the spans live in the clock's `TimeMap`, `keyAt(qu
 
 ## Not yet
 
-- Pattern clips in steps of the key read the clock's first key wherever they sit, and the piano roll shows
-  one key per clip.
+- A pattern clip in steps of the key is read in one key, the one where it starts (as the piano roll shows
+  one key per clip). A clip that runs across a key change does not change key halfway: split it there.
 - Key changes cannot be dragged along the timeline yet; set them from the key button or the API.
 - Tunings other than twelve-tone equal temperament.
 - Plugins do not receive the key. WebAssembly modules do: export `sb_harmony` ([WASM.md](WASM.md)).

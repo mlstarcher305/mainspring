@@ -1381,9 +1381,13 @@ private:
     // Drops the pattern text of clips whose notes no longer come from it (they were edited by hand).
     void checkPatterns(TrackModel& m);
     // The key a track's patterns read their scale steps in: its clock's, or C major.
-    struct PatternKey patternKey(const std::string& clock) const;
-    // After a track's key changed from `was`: its pattern clips are read again in the new one.
-    void renderPatterns(TrackModel& m, const struct PatternKey& was);
+    // The key a pattern clip's steps are read in: the clock's key where the clip starts.
+    struct PatternKey patternKey(const std::string& clock, double quarter) const;
+    std::vector<struct PatternKey> patternKeys(const std::string& clock) const;  // every key along the clock, and none
+    // Pattern clips whose notes are still the ones their text makes; taken before a key edit, given to
+    // renderPatterns after it.
+    std::vector<std::string> intactPatterns(const TrackModel& m) const;
+    void renderPatterns(TrackModel& m, const std::vector<std::string>& intact);
     std::string newClipId();
     void clipsChanged(TrackModel& m);
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;

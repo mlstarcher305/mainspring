@@ -52,7 +52,7 @@ bool Session::setClipPattern(const std::string& trackId, const std::string& clip
         cycle = clock ? clock->meter.quartersPerBar() : 4.0;
     }
     if (!std::isfinite(cycle)) cycle = 4.0;
-    const PatternNotes made = patternNotes(trimmed, cycle, 0.8f, patternKey(m->clock));
+    const PatternNotes made = patternNotes(trimmed, cycle, 0.8f, patternKey(m->clock, c->start));
     if (!made.ok) {
         error = made.error;
         // Counted in the text as it was given.
@@ -71,30 +71,80 @@ void Session::checkPatterns(TrackModel& m) {
     if (applying_) return;
     for (auto& c : m.clips) {
         if (c.pattern.empty()) continue;
-        if (c.type != Clip::Type::Midi || !madeBy(c, patternNotes(c.pattern, c.patternCycle, 0.8f, patternKey(m.clock))))
+        if (c.type != Clip::Type::Midi) {
             c.pattern.clear();
+            continue;
+        }
+        const PatternKey here = patternKey(m.clock, c.start);
+        if (madeBy(c, patternNotes(c.pattern, c.patternCycle, 0.8f, here))) continue;
+        // Written in another key of this clock: the clip was moved or copied across a key change, so its
+        // steps are read again in the key where it now starts. Anything else was edited by hand.
+        bool moved = false;
+        for (const PatternKey& other : patternKeys(m.clock))
+            if (madeBy(c, patternNotes(c.pattern, c.patternCycle, 0.8f, other))) moved = true;
+        // Linked copies share their notes, so they keep the key of the copy that was written.
+        if (moved && !c.link.empty()) continue;
+        PatternNotes made = moved ? patternNotes(c.pattern, c.patternCycle, 0.8f, here) : PatternNotes{};
+        if (moved && made.ok)
+            c.notes = std::move(made.notes);
+        else if (!moved)
+            c.pattern.clear();
+        // (moved, but a step leaves the 128 notes in the new key: the old notes and the text stay)
     }
 }
 
-PatternKey Session::patternKey(const std::string& clock) const {
+PatternKey Session::patternKey(const std::string& clock, double quarter) const {
     PatternKey key;
     const ClockModel* c = findClockModel(clock);
-    if (const ScaleDef* def = c && !c->keyScale.empty() ? findScale(c->keyScale) : nullptr) {
-        key.root = c->keyRoot;
+    if (!c) return key;
+    int root = c->keyRoot;
+    const std::string* scale = &c->keyScale;
+    for (const auto& k : c->keyChanges)
+        if (k.quarter <= quarter + 1e-9) {
+            root = k.root;
+            scale = &k.scale;
+        }
+    if (const ScaleDef* def = !scale->empty() ? findScale(*scale) : nullptr) {
+        key.root = root;
         key.mask = def->mask;
     }
     return key;
 }
 
-void Session::renderPatterns(TrackModel& m, const PatternKey& was) {
-    const PatternKey now = patternKey(m.clock);
-    if (now.root == was.root && now.mask == was.mask) return;
+std::vector<PatternKey> Session::patternKeys(const std::string& clock) const {
+    std::vector<PatternKey> keys{PatternKey{}};
+    const ClockModel* c = findClockModel(clock);
+    if (!c) return keys;
+    auto add = [&keys](int root, const std::string& scale) {
+        PatternKey key;
+        if (const ScaleDef* def = !scale.empty() ? findScale(scale) : nullptr) {
+            key.root = root;
+            key.mask = def->mask;
+        }
+        for (const auto& k : keys)
+            if (k.root == key.root && k.mask == key.mask) return;
+        keys.push_back(key);
+    };
+    add(c->keyRoot, c->keyScale);
+    for (const auto& k : c->keyChanges) add(k.root, k.scale);
+    return keys;
+}
+
+std::vector<std::string> Session::intactPatterns(const TrackModel& m) const {
+    std::vector<std::string> ids;
+    for (const auto& c : m.clips)
+        if (!c.pattern.empty() && c.type == Clip::Type::Midi &&
+            madeBy(c, patternNotes(c.pattern, c.patternCycle, 0.8f, patternKey(m.clock, c.start))))
+            ids.push_back(c.id);
+    return ids;
+}
+
+void Session::renderPatterns(TrackModel& m, const std::vector<std::string>& intact) {
     bool any = false;
     for (auto& c : m.clips) {
-        if (c.pattern.empty() || c.type != Clip::Type::Midi) continue;
-        // Still as the text made it in the old key (not edited by hand since).
-        if (!madeBy(c, patternNotes(c.pattern, c.patternCycle, 0.8f, was))) continue;
-        PatternNotes made = patternNotes(c.pattern, c.patternCycle, 0.8f, now);
+        // Only clips that were still as their text made them before the key changed.
+        if (std::find(intact.begin(), intact.end(), c.id) == intact.end()) continue;
+        PatternNotes made = patternNotes(c.pattern, c.patternCycle, 0.8f, patternKey(m.clock, c.start));
         if (!made.ok || madeBy(c, made)) continue;  // a step that leaves the 128 notes keeps the old notes
         c.notes = std::move(made.notes);
         any = true;

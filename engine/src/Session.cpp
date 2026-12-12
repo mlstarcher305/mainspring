@@ -716,8 +716,13 @@ bool Session::setKeyChanges(const std::string& clock, std::vector<KeyChange> cha
     }
     if (changes == c->keyChanges) return true;
     EditScope editScope(*this, "Key changes");
+    std::vector<std::pair<TrackModel*, std::vector<std::string>>> patterns;
+    for (auto& t : tracks_)
+        if (t.clock == c->id) patterns.emplace_back(&t, intactPatterns(t));
     c->keyChanges = std::move(changes);
     pushMap(*c);
+    // Pattern clips written in steps of the key are read again in the key where each starts.
+    for (auto& [t, intact] : patterns) renderPatterns(*t, intact);
     notify(SessionEvent::Kind::Clocks);
     markDirty();
     return true;
@@ -738,14 +743,15 @@ bool Session::setClockKey(const std::string& clock, int root, const std::string&
         error = "the root is a note from 0 (C) to 11 (B)";
         return false;
     }
-    const PatternKey was = patternKey(clock);
+    std::vector<std::pair<TrackModel*, std::vector<std::string>>> patterns;
+    for (auto& t : tracks_)
+        if (t.clock == c->id) patterns.emplace_back(&t, intactPatterns(t));
     c->keyScale = scale;
     c->keyRoot = scale.empty() ? 0 : root;
     pushKey(*c);
     if (!c->keyChanges.empty()) pushMap(*c);  // the first key is in the map too
     // Patterns written in steps of the key (s1 s3 s5) are read again in the new one.
-    for (auto& t : tracks_)
-        if (t.clock == c->id) renderPatterns(t, was);
+    for (auto& [t, intact] : patterns) renderPatterns(*t, intact);
     notify(SessionEvent::Kind::Clocks);
     markDirty();
     return true;
@@ -1353,9 +1359,9 @@ bool Session::setTrackClock(const std::string& id, const std::string& clock) {
     TrackModel* m = findModel(id);
     const int ci = engineClock(clock);
     if (!m || ci < 0) return false;
-    const PatternKey was = patternKey(m->clock);
+    const std::vector<std::string> intact = intactPatterns(*m);
     m->clock = clock;
-    renderPatterns(*m, was);
+    renderPatterns(*m, intact);
     engine_->track(engineTrack(id)).setClockIndex(ci);
     SessionMixer::pushModulationOf(*this, id);  // lanes followed from here play on the new clock
     notify(SessionEvent::Kind::Track, id);

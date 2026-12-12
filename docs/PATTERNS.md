@@ -67,6 +67,11 @@ Words:
 Patterns written in steps follow the key: change the clock's key (or move the track to another clock) and
 their notes move with it, in the same undo step. Note names and numbers stay where they are.
 
+When the clock [changes key along the way](KEYS.md), a pattern is read in the key where its clip starts.
+Move or copy the clip past a key change and its steps are read again in the key it lands in; add, move or
+remove a key change and the clips after it follow. Linked copies share their notes, so they all keep the
+key of the copy that was written. A clip that runs across a key change stays in the key it started in.
+
 Each note lasts its whole step and has velocity 0.8 unless a `^` says otherwise. A pattern with turns or `/` needs several cycles to
 come round; the clip holds all of them, up to 64 cycles and 8192 notes.
 
