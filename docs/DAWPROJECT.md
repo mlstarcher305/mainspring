@@ -23,7 +23,7 @@ What comes across:
 
 | In the file | Here |
 | --- | --- |
-| Tempo and time signature | A new clock with that tempo and meter. The tracks follow it; the clocks already in the project are not touched. Set `"clock": "ID"` to use an existing clock instead. |
+| Tempo and time signature, with their changes along the song | A new clock with that tempo and meter, its tempo changes (steps and ramps) and its meter changes. The tracks follow it; the clocks already in the project are not touched. Set `"clock": "ID"` to use an existing clock instead; an existing clock keeps its own tempo. |
 | Notes tracks | MIDI tracks with the built-in synth, one clip per clip, with the notes and velocities |
 | Audio tracks | Audio tracks with one clip per clip. The audio is unpacked into `.audio/` in the extension's folder and copied into the project when it is saved. |
 | Volume, pan, mute | The track's volume, pan and mute |
@@ -39,7 +39,7 @@ Tracks whose names are already in the project are skipped, so running it twice a
 ```
 
 writes every MIDI and audio track with its clips, notes, volume, pan and mute, and the WAV files the audio
-clips play. Tempo and meter come from the first clock, or from the clock named in `"clock"`. A relative
+clips play. Tempo and meter, with their changes, come from the first clock, or from the clock named in `"clock"`. A relative
 name lands in the extension's folder; an absolute path works too. Save the project first: an audio clip
 that was just recorded has no file until then.
 
@@ -47,7 +47,7 @@ that was just recorded has no file until then.
 
 - Instruments, effects, sends and automation are not read or written. The format describes plugins by
   their own state files, which only mean something to the program that wrote them.
-- Tempo changes inside the file are not read; the clock gets the starting tempo.
+- A meter change that is not on a bar line moves to the nearest one.
 - A clip that starts part of the way into its audio comes in from the start of the audio (the log says
   so). Notes clips do keep their offset.
 - Audio must be WAV. Other formats are skipped with a line in the log.

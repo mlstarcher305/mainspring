@@ -1,7 +1,8 @@
 // DAWproject import and export. A .dawproject file is the open exchange
 // format that Bitwig Studio, Studio One and Cubase read and write.
 //
-// Import (the default): adds a clock with the file's tempo and meter and one
+// Import (the default): adds a clock with the file's tempo and meter (and
+// their changes along the song) and one
 // track per notes or audio track in the file, with its clips, volume, pan and
 // mute. Tracks already there (same name) are left alone. Then it exits.
 // Export: writes the MIDI and audio tracks here to a .dawproject file.
@@ -27,9 +28,19 @@ const finish = () => {
 
 if (config.export) {
   const { clocks } = await ms.clocks.list();
-  const clock = clocks.find((c) => c.id === config.clock) ?? clocks[0];
+  const listed = clocks.find((c) => c.id === config.clock) ?? clocks[0];
+  // clocks.get also has the tempo and meter changes along the clock.
+  const clock = listed ? await ms.clocks.get({ clock: listed.id }) : undefined;
   const { tracks } = await ms.tracks.list();
-  const song = { title: basename(config.export, extname(config.export)), bpm: clock?.bpm ?? 120, numerator: clock?.meter?.[0] ?? 4, denominator: clock?.meter?.[1] ?? 4, tracks: [] };
+  const song = {
+    title: basename(config.export, extname(config.export)),
+    bpm: clock?.tempos?.[0]?.bpm ?? clock?.bpm ?? 120,
+    numerator: clock?.meters?.[0]?.numerator ?? clock?.meter?.numerator ?? 4,
+    denominator: clock?.meters?.[0]?.denominator ?? clock?.meter?.denominator ?? 4,
+    tempos: clock?.tempos,
+    meters: clock?.meters,
+    tracks: [],
+  };
   const names = new Map(); // source file -> its path inside the zip
   for (const listed of tracks) {
     if (listed.kind !== 'midi' && listed.kind !== 'audio') {
@@ -94,6 +105,9 @@ let clock = config.clock;
 if (!clock) {
   const made = await ms.clocks.add({ bpm: Math.max(20, Math.min(999, song.bpm)), numerator: song.numerator, denominator: song.denominator });
   clock = made.id;
+  // Tempo and meter changes come along on a clock made for the file; an existing clock keeps its own.
+  if (song.tempos) await ms.clocks.setTempoChanges({ clock, tempos: song.tempos.map((t) => ({ at: t.at, bpm: Math.max(20, Math.min(999, t.bpm)), ...(t.ramp ? { ramp: true } : {}) })) });
+  if (song.meters) await ms.clocks.setMeterChanges({ clock, meters: song.meters });
 }
 // Audio is unpacked into a hidden folder here (hidden, so that it does not
 // restart the extension); Signalbox copies it into the project when it saves.

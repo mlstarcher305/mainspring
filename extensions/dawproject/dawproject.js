@@ -3,6 +3,8 @@
 //
 // The song model both directions use:
 //   { title, bpm, numerator, denominator,
+//     tempos: [{ at, bpm, ramp }]              (only when the tempo changes; the first at 0)
+//     meters: [{ bar, numerator, denominator }] (only when the meter changes; the first at bar 1)
 //     tracks: [{ name, kind: 'midi' | 'audio', gain, pan, muted,
 //                clips: [{ start, length, name, notes }           (midi)
 //                        { start, length, name, file, seconds }]  (audio) }],
@@ -162,6 +164,54 @@ export function parseDawproject(bytes) {
   };
   const arrangement = child(project, 'Arrangement');
   if (arrangement) lanes(arrangement, 'beats', null);
+
+  // Tempo along the song. A point's interpolation says how the tempo gets to the next point.
+  const tempoLane = child(arrangement, 'TempoAutomation');
+  if (tempoLane) {
+    const unit = tempoLane.attrs.timeUnit ?? child(arrangement, 'Lanes')?.attrs.timeUnit ?? 'beats';
+    const points = children(tempoLane, 'RealPoint')
+      .map((p) => ({ at: round(Math.max(0, toQuarters(num(p.attrs.time), unit))), bpm: round(num(p.attrs.value)), ramp: p.attrs.interpolation === 'linear' }))
+      .filter((p) => p.bpm > 0)
+      .sort((a, b) => a.at - b.at);
+    const tempos = [];
+    if (points.length && points[0].at > 0) points.unshift({ at: 0, bpm: points[0].bpm, ramp: false });
+    for (const p of points) {
+      const last = tempos[tempos.length - 1];
+      if (last && last.at === p.at) tempos[tempos.length - 1] = p;
+      else if (last && !last.ramp && !p.ramp && last.bpm === p.bpm) continue; // the same tempo said twice
+      else tempos.push(p);
+    }
+    if (tempos.length) tempos[tempos.length - 1].ramp = false;
+    if (tempos.length > 1 || (tempos.length === 1 && tempos[0].bpm !== song.bpm)) {
+      song.bpm = tempos[0].bpm;
+      if (tempos.length > 1) song.tempos = tempos;
+    }
+  }
+  // Meter along the song: points in quarters become bars, each at the nearest bar line.
+  const meterLane = child(arrangement, 'TimeSignatureAutomation');
+  if (meterLane) {
+    const points = children(meterLane, 'TimeSignaturePoint')
+      .map((p) => ({ at: Math.max(0, num(p.attrs.time)), numerator: Math.round(num(p.attrs.numerator, 4)), denominator: Math.round(num(p.attrs.denominator, 4)) }))
+      .filter((p) => p.numerator >= 1 && p.numerator <= 64 && [1, 2, 4, 8, 16, 32].includes(p.denominator))
+      .sort((a, b) => a.at - b.at);
+    const meters = [{ bar: 1, numerator: song.numerator, denominator: song.denominator }];
+    let barStart = 0; // the quarter where the last meter starts
+    for (const p of points) {
+      const last = meters[meters.length - 1];
+      const barLength = (last.numerator * 4) / last.denominator;
+      const bar = last.bar + Math.round((p.at - barStart) / barLength);
+      if (bar <= last.bar) {
+        meters[meters.length - 1] = { bar: last.bar, numerator: p.numerator, denominator: p.denominator };
+        continue;
+      }
+      if (p.numerator === last.numerator && p.denominator === last.denominator) continue;
+      barStart += (bar - last.bar) * barLength;
+      meters.push({ bar, numerator: p.numerator, denominator: p.denominator });
+    }
+    song.numerator = meters[0].numerator;
+    song.denominator = meters[0].denominator;
+    if (meters.length > 1) song.meters = meters;
+  }
   return song;
 }
 
@@ -232,14 +282,31 @@ export function buildDawproject(song) {
     ]),
   ));
 
+  const tempoId = id();
+  const signatureId = id();
+  const arrangement = [lanes];
+  if (song.tempos?.length > 1) {
+    arrangement.push(el('TempoAutomation', { unit: 'bpm', id: id() }, [
+      el('Target', { parameter: tempoId }),
+      ...song.tempos.map((t) => el('RealPoint', { time: round(t.at), value: round(t.bpm), interpolation: t.ramp ? 'linear' : 'hold' })),
+    ]));
+  }
+  if (song.meters?.length > 1) {
+    let at = 0;
+    const points = song.meters.map((m, i) => {
+      if (i > 0) at += ((m.bar - song.meters[i - 1].bar) * song.meters[i - 1].numerator * 4) / song.meters[i - 1].denominator;
+      return el('TimeSignaturePoint', { time: round(at), numerator: m.numerator, denominator: m.denominator });
+    });
+    arrangement.push(el('TimeSignatureAutomation', { id: id() }, [el('Target', { parameter: signatureId }), ...points]));
+  }
   const project = el('Project', { version: '1.0' }, [
     el('Application', { name: 'Signalbox', version: song.version ?? '0' }),
     el('Transport', {}, [
-      el('Tempo', { max: 666, min: 20, unit: 'bpm', value: round(song.bpm ?? 120), id: id(), name: 'Tempo' }),
-      el('TimeSignature', { denominator: song.denominator ?? 4, numerator: song.numerator ?? 4, id: id() }),
+      el('Tempo', { max: 666, min: 20, unit: 'bpm', value: round(song.bpm ?? 120), id: tempoId, name: 'Tempo' }),
+      el('TimeSignature', { denominator: song.denominator ?? 4, numerator: song.numerator ?? 4, id: signatureId }),
     ]),
     structure,
-    el('Arrangement', { id: id() }, [lanes]),
+    el('Arrangement', { id: id() }, arrangement),
     el('Scenes'),
   ]);
   const title = el('Title');

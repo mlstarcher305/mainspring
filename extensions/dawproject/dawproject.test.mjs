@@ -115,6 +115,30 @@ test('a file the way other programs write it', () => {
   assert.match(song.skipped[0], /else\.wav/);
 });
 
+test('tempo and meter changes are written and read back', () => {
+  const song = {
+    title: 'Changes', bpm: 100, numerator: 4, denominator: 4, tracks: [],
+    tempos: [{ at: 0, bpm: 100, ramp: false }, { at: 8, bpm: 100, ramp: true }, { at: 16, bpm: 140, ramp: false }],
+    meters: [{ bar: 1, numerator: 4, denominator: 4 }, { bar: 3, numerator: 7, denominator: 8 }, { bar: 5, numerator: 3, denominator: 4 }],
+  };
+  const back = parseDawproject(buildDawproject(song));
+  assert.deepEqual(back.tempos, song.tempos);
+  assert.deepEqual(back.meters, song.meters);
+  assert.equal(back.bpm, 100);
+  // 7/8 from bar 3 is quarter 8; 3/4 from bar 5 is two 7/8 bars (7 quarters) later.
+  const xml = readZip(buildDawproject(song)).get('project.xml').toString('utf8');
+  assert.match(xml, /<TimeSignaturePoint time="8" numerator="7" denominator="8"\/>/);
+  assert.match(xml, /<TimeSignaturePoint time="15" numerator="3" denominator="4"\/>/);
+  assert.match(xml, /<RealPoint time="8" value="100" interpolation="linear"\/>/);
+  // A file whose first tempo point comes late starts at that tempo; one point alone is just the tempo.
+  const late = buildDawproject({ ...song, meters: undefined, tempos: [{ at: 0, bpm: 90, ramp: false }, { at: 4, bpm: 90, ramp: false }] });
+  const lateXml = readZip(late).get('project.xml').toString('utf8').replace('<RealPoint time="0" value="90" interpolation="hold"/>', '');
+  const one = parseDawproject(writeZip([{ name: 'project.xml', data: lateXml }]));
+  assert.equal(one.bpm, 90);
+  assert.equal(one.tempos, undefined);
+  assert.equal(one.meters, undefined);
+});
+
 test('refuses files that are not DAWproject', () => {
   assert.throws(() => parseDawproject(Buffer.from('MThd....')), /not a zip file/);
   assert.throws(() => parseDawproject(writeZip([{ name: 'readme.txt', data: 'hi' }])), /no project\.xml/);
@@ -144,6 +168,31 @@ test('the example imports as three tracks on a clock of its own', () =>
     assert.ok(existsSync(join(dir, '.audio', 'example', 'shaker.wav')));
   }));
 
+test('tempo and meter changes come in on the new clock and go out again', async () => {
+  const song = {
+    title: 'Changes', bpm: 100, numerator: 3, denominator: 4,
+    tempos: [{ at: 0, bpm: 100, ramp: true }, { at: 12, bpm: 150, ramp: false }],
+    meters: [{ bar: 1, numerator: 3, denominator: 4 }, { bar: 5, numerator: 4, denominator: 4 }],
+    tracks: [{ name: 'Tune', kind: 'midi', gain: 1, pan: 0, muted: false, clips: [{ start: 0, length: 3, name: '', notes: [{ start: 0, length: 1, pitch: 60, velocity: 0.8 }] }] }],
+  };
+  const { writeFileSync, mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const file = join(mkdtempSync(join(tmpdir(), 'dawproject-')), 'changes.dawproject');
+  writeFileSync(file, buildDawproject(song));
+  let clockId;
+  await withExtension('dawproject', { config: { file } }, async ({ ms }) => {
+    const tune = await waitFor(async () => {
+      const t = await trackNamed(ms, 'Tune');
+      return t?.clips.length === 1 ? t : null;
+    }, 8000, 'the Tune track');
+    const clock = await ms.clocks.get({ clock: tune.clock });
+    clockId = clock.id;
+    assert.deepEqual(clock.tempos.map((t) => [t.at, t.bpm, t.ramp === true]), [[0, 100, true], [12, 150, false]]);
+    assert.deepEqual(clock.meters, song.meters);
+  });
+  assert.ok(clockId);
+});
+
 test('a second run adds nothing', () =>
   withExtension('dawproject', {}, async ({ ms, ext, logs }) => {
     await waitFor(async () => (await trackNamed(ms, 'Shaker'))?.clips.length === 4, 8000, 'the first import');
@@ -162,6 +211,8 @@ test('export writes the project, and the file imports again', () =>
       before: async (ms) => {
         const { clocks } = await ms.clocks.list();
         await ms.clocks.setTempo({ clock: clocks[0].id, bpm: 132 });
+        await ms.clocks.setMeter({ clock: clocks[0].id, numerator: 3, denominator: 4 });
+        await ms.clocks.setTempoChanges({ clock: clocks[0].id, tempos: [{ at: 0, bpm: 132 }, { at: 6, bpm: 90 }] });
         const lead = await ms.tracks.add({ kind: 'midi', name: 'Lead & "friends"' });
         await ms.tracks.update({ track: lead.id, gain: 0.5, pan: 0.25, muted: true });
         await ms.clips.addMidi({ track: lead.id, start: 8, length: 4, notes: [{ start: 0, length: 1, pitch: 60, velocity: 0.7 }, { start: 2, length: 0.5, pitch: 67, velocity: 0.4 }] });
@@ -177,6 +228,8 @@ test('export writes the project, and the file imports again', () =>
       await waitFor(() => existsSync(path) && logs.some((l) => /Wrote 4 tracks|already up to date/.test(l.line)), 8000, 'the export');
       const song = parseDawproject(readFileSync(path));
       assert.equal(song.bpm, 132);
+      assert.deepEqual([song.numerator, song.denominator], [3, 4]);
+      assert.deepEqual(song.tempos, [{ at: 0, bpm: 132, ramp: false }, { at: 6, bpm: 90, ramp: false }]);
       assert.equal(song.application, 'Signalbox');
       // A new project starts with one audio and one MIDI track; ours come after them.
       assert.equal(song.tracks.length, 4);
