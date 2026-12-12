@@ -34,11 +34,10 @@ std::pair<int64_t, int64_t> playedFrames(const Clip& c) {
     const auto total = static_cast<int64_t>(c.audio->numFrames());
     int64_t from = c.sourceOffset, to = c.sourceOffset + c.sourceFrames;
     if (c.stretch) {
-        const double fpq = framesPerQuarter(c);
         const double a = c.loopLength > 0 ? 0.0 : c.offset;
         const double b = c.loopLength > 0 ? c.loopLength : c.offset + c.length;
-        from = c.sourceOffset + static_cast<int64_t>(std::floor(a * fpq));
-        to = c.sourceOffset + static_cast<int64_t>(std::ceil(b * fpq));
+        from = static_cast<int64_t>(std::floor(c.sourceFrameAt(a)));
+        to = static_cast<int64_t>(std::ceil(c.sourceFrameAt(b)));
     }
     from = std::clamp<int64_t>(from, 0, total);
     return {from, std::clamp<int64_t>(to, from, total)};
@@ -83,6 +82,10 @@ bool Session::reverseClip(const std::string& trackId, const std::string& clipId,
     }
     if (c->stretch && c->loopLength > 0) {
         error = "turn the clip's loop off before reversing it";
+        return false;
+    }
+    if (!c->warp.empty()) {
+        error = "remove the clip's warp markers first";
         return false;
     }
     const auto total = static_cast<int64_t>(c->audio->numFrames());
@@ -180,7 +183,7 @@ std::vector<double> Session::clipTransients(const std::string& trackId, const st
     }
     const double fpq = framesPerQuarter(*c);
     for (int64_t f : frames) {
-        const double cq = static_cast<double>(f - c->sourceOffset) / fpq;  // content quarter
+        const double cq = c->contentQuarterAt(static_cast<double>(f));  // content quarter
         if (c->loopLength > 0) {
             for (double k = 0; k * c->loopLength + cq - c->offset < c->length && out.size() < kMax; k += 1) {
                 const double T = k * c->loopLength + cq - c->offset;
@@ -224,6 +227,123 @@ std::vector<std::string> Session::sliceClip(const std::string& trackId, const st
         if (!right.empty()) pieces.push_back(right);
     }
     return pieces;
+}
+
+}  // namespace signalbox
+
+// ------------------------------------------------------------------ warp markers
+
+namespace signalbox {
+
+namespace {
+// The slowest and fastest a stretch between two markers may run, against the source tempo.
+constexpr double kMinWarpRate = 0.125, kMaxWarpRate = 8.0;
+
+std::string warpProblem(const std::vector<WarpPoint>& points, double sourceSeconds, double secondsPerQuarter) {
+    if (points.size() > 4096) return "at most 4096 warp markers";
+    for (size_t i = 0; i < points.size(); ++i) {
+        const auto& p = points[i];
+        if (!std::isfinite(p.quarter) || !std::isfinite(p.time)) return "a warp marker is not a number";
+        if (p.time < 0.0 || p.time > sourceSeconds) return "a warp marker is outside the audio file";
+        if (i == 0) continue;
+        const double dq = p.quarter - points[i - 1].quarter, dt = p.time - points[i - 1].time;
+        if (dq <= 1e-6 || dt <= 1e-6) return "warp markers must rise in both quarter and time (two markers cannot cross)";
+        const double rate = dt / (dq * secondsPerQuarter);  // source seconds played per second at the source tempo
+        if (rate < kMinWarpRate || rate > kMaxWarpRate) return "two warp markers stretch the audio by more than 8 times";
+    }
+    return {};
+}
+}  // namespace
+
+bool Session::setClipWarp(const std::string& trackId, const std::string& clipId, std::vector<WarpPoint> points,
+                          std::string& error) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? audioClip(m->clips, clipId) : nullptr;
+    if (!c) {
+        error = "only audio clips have warp markers";
+        return false;
+    }
+    std::stable_sort(points.begin(), points.end(), [](const WarpPoint& a, const WarpPoint& b) { return a.quarter < b.quarter; });
+    const double seconds = static_cast<double>(c->audio->numFrames()) / c->audio->sampleRate;
+    // A clip at its own speed starts following the tempo (sounding the same
+    // today), so the markers have quarters to live in.
+    const double bpm = c->stretch ? c->sourceBpm : tempoAt(m->clock, c->start);
+    error = warpProblem(points, seconds, 60.0 / bpm);
+    if (!error.empty()) return false;
+    if (points.empty() && c->warp.empty()) return true;
+    EditScope editScope(*this, points.empty() ? "Remove warp markers" : "Warp");
+    if (!c->stretch) {
+        setClipStretch(trackId, clipId, true);
+        m = findModel(trackId);
+        c = m ? audioClip(m->clips, clipId) : nullptr;
+        if (!c) return false;
+    }
+    c->warp = std::move(points);
+    clipsChanged(*m);
+    return true;
+}
+
+int Session::warpClipToGrid(const std::string& trackId, const std::string& clipId, double grid, double strength,
+                            double sensitivity, std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    const Clip* c = m ? audioClip(m->clips, clipId) : nullptr;
+    if (!c) {
+        error = "only audio clips can be warped";
+        return -1;
+    }
+    if (!(grid > 0.0) || !std::isfinite(grid)) {
+        error = "grid must be above 0";
+        return -1;
+    }
+    if (c->loopLength > 0) {
+        error = "stop the clip looping first";
+        return -1;
+    }
+    strength = std::clamp(strength, 0.0, 1.0);
+    EditScope editScope(*this, "Quantize audio");
+    if (!c->stretch) setClipStretch(trackId, clipId, true);
+    m = findModel(trackId);
+    c = m ? audioClip(m->clips, clipId) : nullptr;
+    if (!c) return -1;
+    // Each hit becomes a marker where it is now, then moves toward the grid
+    // line nearest to it on the timeline. The clip's two ends are pinned so
+    // only the inside moves.
+    const auto [from, to] = playedFrames(*c);
+    const auto hits = detectTransients(*c->audio, from, to, sensitivity);
+    const double sr = c->audio->sampleRate;
+    QuantizeOptions o;
+    o.grid = grid;
+    o.origin = c->offset - c->start;
+    std::vector<WarpPoint> points;
+    points.push_back({c->offset, c->sourceFrameAt(c->offset) / sr});
+    const double endTime = std::min(c->sourceFrameAt(c->offset + c->length), static_cast<double>(c->audio->numFrames())) / sr;
+    const double endQuarter = c->contentQuarterAt(endTime * sr);
+    const double spq = 60.0 / c->sourceBpm;
+    int moved = 0;
+    for (int64_t f : hits) {
+        const double time = static_cast<double>(f) / sr;
+        const double cq = c->contentQuarterAt(static_cast<double>(f));
+        if (cq <= c->offset + 1e-3 || cq >= endQuarter - 1e-3) continue;
+        const double target = cq + (quantizeTarget(cq, o) - cq) * strength;
+        // Keep it only when it sits after the marker before it without an extreme stretch.
+        const auto& prev = points.back();
+        const double dq = target - prev.quarter, dt = time - prev.time;
+        if (dq <= 1e-3 || dt <= 1e-3) continue;
+        const double rate = dt / (dq * spq);
+        if (rate < 0.25 || rate > 4.0) continue;
+        if (endQuarter - target <= 1e-3) continue;
+        const double endRate = (endTime - time) / ((endQuarter - target) * spq);
+        if (endRate < 0.25 || endRate > 4.0) continue;
+        points.push_back({target, time});
+        if (std::fabs(target - cq) > 1e-6) ++moved;
+    }
+    points.push_back({endQuarter, endTime});
+    if (points.size() <= 2) {
+        error = "no hits found in the clip; try a higher sensitivity";
+        return -1;
+    }
+    if (!setClipWarp(trackId, clipId, std::move(points), error)) return -1;
+    return moved;
 }
 
 }  // namespace signalbox

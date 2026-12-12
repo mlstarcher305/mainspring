@@ -61,6 +61,23 @@ inline float envelopeGain(const std::vector<GainPoint>& e, double time, size_t& 
     return a.gain + static_cast<float>((time - a.time) / span) * (b.gain - a.gain);
 }
 
+// A warp marker of a tempo-following audio clip: the moment `time` (seconds
+// into the source file) plays at content quarter `quarter`. Between two
+// markers the audio is stretched evenly; before the first and after the last
+// it runs at the clip's source tempo. With no markers the whole clip does.
+struct WarpPoint {
+    double quarter = 0.0;
+    double time = 0.0;
+};
+
+// Where content quarter `cq` is in the source (frames, may be fractional),
+// and back. `frame0` is the source frame at content quarter 0 when there are
+// no markers; `framesPerQuarter` is the source tempo. Both are straight
+// lines between markers, so they are exact inverses.
+double warpFrameAt(const std::vector<WarpPoint>& warp, double sampleRate, double frame0, double framesPerQuarter, double cq);
+double warpQuarterAt(const std::vector<WarpPoint>& warp, double sampleRate, double frame0, double framesPerQuarter,
+                     double frame);
+
 // A clip on a track. Clip positions are in quarters of the track's own clock,
 // so a clip stays on its bar when that clock's tempo changes.
 //
@@ -107,11 +124,22 @@ struct Clip {
     double crossfade = 0.0;
     std::vector<GainPoint> envelope;  // by source time; empty = flat
     bool stretch = false;  // follow the track's tempo
+    std::vector<WarpPoint> warp;  // tempo-following clips: warp markers, sorted, both fields rising
     double sourceBpm = 120.0;
     bool missing = false;  // the file was not found when the project opened: silence
 
     // Clips measured in quarters: MIDI, and audio that follows the tempo.
     bool inQuarters() const { return type == Type::Midi || stretch; }
+    // Tempo-following audio clips: content quarter <-> source frame, through the warp markers.
+    double framesPerQuarter() const { return audio ? 60.0 / sourceBpm * audio->sampleRate : 0.0; }
+    double sourceFrameAt(double contentQuarter) const {
+        return warpFrameAt(warp, audio ? audio->sampleRate : 48000.0, static_cast<double>(sourceOffset), framesPerQuarter(),
+                           contentQuarter);
+    }
+    double contentQuarterAt(double sourceFrame) const {
+        return warpQuarterAt(warp, audio ? audio->sampleRate : 48000.0, static_cast<double>(sourceOffset), framesPerQuarter(),
+                             sourceFrame);
+    }
 };
 
 // Swing for a track's MIDI: every second step of `grid` quarters (0.5 =
@@ -151,6 +179,7 @@ struct ClipSet {
         double offsetQuarters = 0.0;
         double loopQuarters = 0.0;
         double framesPerQuarter = 0.0;  // source frames per content quarter
+        std::vector<WarpPoint> warp;    // see Clip::warp
         uint64_t key = 0;               // the same while the clip isn't moved
         std::vector<GainPoint> envelope;
     };

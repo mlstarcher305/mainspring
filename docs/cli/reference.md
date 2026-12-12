@@ -1511,6 +1511,38 @@ Example, smooth a cut:
 signalbox clips crossfade bells c1 --seconds 0.05
 ```
 
+### signalbox clips set-warp
+
+Set an audio clip's warp markers.
+
+```
+signalbox clips set-warp <track> <clip> <markers>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<markers>` (json): The markers, in any order.
+
+Example, play the first half second over a whole quarter:
+
+```sh
+signalbox clips set-warp bells c1 '[{"quarter":0,"time":0},{"quarter":1,"time":0.25}]'
+```
+
+### signalbox clips warp-to-grid
+
+Quantize audio: pull the hits of an audio clip onto the grid.
+
+```
+signalbox clips warp-to-grid <track> <clip> [--grid <number>] [--strength <number>] [--sensitivity <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--grid` (number): Quarters between grid lines (0.25 = sixteenths).
+- `--strength` (number): How far each hit moves toward its line, 0 to 1.
+- `--sensitivity` (number): 0 finds only strong hits, 1 soft attacks too.
+
 ### signalbox clips set-gain
 
 Set a clip's gain.

@@ -992,7 +992,6 @@ public:
                 const double sr = c.audio->sampleRate;
                 g.setColour(T().clipText.withAlpha(0.7f));
                 const float mid = body.getCentreY();
-                const double fpq = 60.0 / c.sourceBpm * sr;
                 size_t envCursor = 0;
                 juce::Path envLine;  // the gain envelope, 0 at the bottom, 2 at the top
                 for (float x = std::max(0.0f, r.getX()); x < std::min(static_cast<float>(w), r.getRight()); x += 1.0f) {
@@ -1001,7 +1000,7 @@ public:
                         // Where in the source this moment is, through the clip's offset and loop.
                         double cq = c.offset + session().quarterAt(info_.clock, owner_.xToSeconds(x)) - c.start;
                         if (c.loopLength > 0) cq -= std::floor(cq / c.loopLength) * c.loopLength;
-                        frame = static_cast<double>(c.sourceOffset) + cq * fpq;
+                        frame = c.sourceFrameAt(cq);
                     } else {
                         frame = (owner_.xToSeconds(x) - session().secondsAt(info_.clock, c.start)) * sr +
                                 static_cast<double>(c.sourceOffset);
@@ -1047,6 +1046,21 @@ public:
                     g.drawLine(r.getX(), r.getBottom(), owner_.secondsToX(s0 + c.fadeIn), r.getY(), 1.5f);
                 if (c.fadeOut > 0)
                     g.drawLine(owner_.secondsToX(s0 + len - c.fadeOut), r.getY(), r.getRight(), r.getBottom(), 1.5f);
+                if (c.stretch && !c.warp.empty()) {
+                    // Warp markers: a line and a handle at the bottom edge (drag it to move that moment).
+                    for (const auto& wp : c.warp) {
+                        const double at = wp.quarter - c.offset;
+                        if (at < -1e-6 || at > c.length + 1e-6) continue;
+                        const float wx = owner_.secondsToX(session().secondsAt(info_.clock, c.start + at));
+                        g.setColour(T().envelope.withAlpha(0.45f));
+                        g.drawVerticalLine(static_cast<int>(wx), r.getY() + 1.0f, r.getBottom() - 1.0f);
+                        juce::Path handle;
+                        handle.addTriangle(wx - 4.5f, r.getBottom() - 1.0f, wx + 4.5f, r.getBottom() - 1.0f, wx, r.getBottom() - 9.0f);
+                        g.setColour(T().envelope);
+                        g.fillPath(handle);
+                    }
+                    g.setColour(juce::Colours::black.withAlpha(0.6f));
+                }
                 if (c.crossfade > 0) {
                     // The tail under the next clip: with that clip's fade-in line it draws the X.
                     g.setColour(juce::Colours::white.withAlpha(0.75f));
@@ -1158,7 +1172,7 @@ public:
                 return;
             }
             if (e.mods.isPopupMenu()) {
-                clipMenu(clip);
+                clipMenu(clip, warpAt(clip, r, p));
                 return;
             }
             dragClip_ = clip.id;
@@ -1168,6 +1182,7 @@ public:
             dragFadeIn_ = clip.fadeIn;
             dragFadeOut_ = clip.fadeOut;
             dragMode_ = hitMode(clip, r, p);
+            dragWarp_ = dragMode_ == DragMode::Warp ? warpAt(clip, r, p) : -1;
             dragging_ = false;
             owner_.repaint();
             return;
@@ -1192,7 +1207,7 @@ public:
                     cur = juce::MouseCursor::IBeamCursor;
                     break;
                 }
-                cur = m == DragMode::TrimStart || m == DragMode::TrimEnd ? juce::MouseCursor::LeftRightResizeCursor
+                cur = m == DragMode::TrimStart || m == DragMode::TrimEnd || m == DragMode::Warp ? juce::MouseCursor::LeftRightResizeCursor
                          : m == DragMode::FadeIn || m == DragMode::FadeOut  ? juce::MouseCursor::PointingHandCursor
                                                                              : juce::MouseCursor::DraggingHandCursor;
                 break;
@@ -1227,7 +1242,7 @@ public:
         if (!dragging_) {
             dragging_ = true;
             // One undo step for the whole drag, however long it takes.
-            session().beginEdit(dragMode_ == DragMode::Move ? "Move clip" : dragMode_ == DragMode::TrimStart || dragMode_ == DragMode::TrimEnd ? "Trim clip" : "Clip fades");
+            session().beginEdit(dragMode_ == DragMode::Warp ? "Warp" : dragMode_ == DragMode::Move ? "Move clip" : dragMode_ == DragMode::TrimStart || dragMode_ == DragMode::TrimEnd ? "Trim clip" : "Clip fades");
         }
         const float x = e.position.x - laneLeftF();
         const double q = session().quarterAt(info_.clock, owner_.xToSeconds(x));
@@ -1246,6 +1261,21 @@ public:
                 session().trimClip(id_, dragClip_, dragStartQuarter_,
                                    std::max(dragStartQuarter_ + 1.0 / 16.0, snap(dragEndQuarter_ + delta)));
                 break;
+            case DragMode::Warp: {
+                // The marker's moment goes where the pointer is; it cannot pass its neighbours.
+                for (const auto& c : info_.clips) {
+                    if (c.id != dragClip_ || dragWarp_ < 0 || dragWarp_ >= static_cast<int>(c.warp.size())) continue;
+                    auto points = c.warp;
+                    const auto i = static_cast<size_t>(dragWarp_);
+                    double cq = snap(q) - c.start + c.offset;
+                    if (i > 0) cq = std::max(cq, points[i - 1].quarter + 0.02);
+                    if (i + 1 < points.size()) cq = std::min(cq, points[i + 1].quarter - 0.02);
+                    points[i].quarter = cq;
+                    std::string error;
+                    session().setClipWarp(id_, dragClip_, std::move(points), error);  // refused when the stretch would be extreme
+                }
+                break;
+            }
             case DragMode::FadeIn:
             case DragMode::FadeOut: {
                 const double ds = owner_.xToSeconds(x) - owner_.xToSeconds(e.mouseDownPosition.x - laneLeftF());
@@ -1423,10 +1453,24 @@ private:
         return v;
     }
 
-    enum class DragMode { Move, TrimStart, TrimEnd, FadeIn, FadeOut };
+    enum class DragMode { Move, TrimStart, TrimEnd, FadeIn, FadeOut, Warp };
+
+    // The warp marker whose handle (at the clip's bottom edge) is under `p`, or -1.
+    int warpAt(const Clip& c, const juce::Rectangle<float>& r, juce::Point<float> p) const {
+        if (!c.stretch || c.warp.empty() || p.y < r.getBottom() - 11.0f) return -1;
+        for (size_t i = 0; i < c.warp.size(); ++i) {
+            const double T = c.warp[i].quarter - c.offset;
+            if (T < -1e-6 || T > c.length + 1e-6) continue;
+            const float x = owner_.secondsToX(owner_.host_.session().secondsAt(info_.clock, c.start + T));
+            if (std::abs(p.x - x) < 6.0f) return static_cast<int>(i);
+        }
+        return -1;
+    }
+
 
     DragMode hitMode(const Clip& c, const juce::Rectangle<float>& r, juce::Point<float> p) const {
         const float edge = std::min(8.0f, r.getWidth() / 4.0f);
+        if (warpAt(c, r, p) >= 0) return DragMode::Warp;
         if (c.type == Clip::Type::Audio && c.audio && p.y < r.getY() + 10.0f) {
             // Top corners and the fade handles set fades.
             const double s0 = owner_.host_.session().secondsAt(info_.clock, c.start);
@@ -1458,7 +1502,7 @@ private:
     }
 
 
-    void clipMenu(const Clip& c) {
+    void clipMenu(const Clip& c, int warpMarker = -1) {
         juce::PopupMenu m;
         const double playQ = session().quarterAt(info_.clock, owner_.state_.transport.positionSeconds);
         const double end = clipEndQuarter(session(), info_.clock, c);
@@ -1483,6 +1527,14 @@ private:
             cross.addSeparator();
             cross.addItem(39, "None", c.crossfade > 0);
             m.addSubMenu("Crossfade into the next clip", cross, !c.stretch);
+            juce::PopupMenu warp;
+            warp.addItem(50, "Marker at the playhead", playQ > c.start && playQ < end);
+            warp.addItem(51, "Markers on the hits", c.loopLength <= 0);
+            warp.addItem(52, "Quantize the hits to the grid", c.loopLength <= 0);
+            warp.addSeparator();
+            warp.addItem(53, "Remove this marker", warpMarker >= 0);
+            warp.addItem(54, "Remove all markers", !c.warp.empty());
+            m.addSubMenu("Warp", warp);
         }
         // Takes: mute, lanes and comping.
         m.addSeparator();
@@ -1510,10 +1562,11 @@ private:
         if (c.type == Clip::Type::Audio) m.addItem(2, "File: " + juce::String(c.file), false);
         juce::Component::SafePointer<TrackRow> safe(this);
         const Clip clip = c;
-        m.showMenuAsync({}, [safe, clip, playQ, end, compRange, compA, compB](int r) {
+        m.showMenuAsync({}, [safe, clip, playQ, end, compRange, compA, compB, warpMarker](int r) {
             if (!safe) return;
             Session& s = safe->session();
             const std::string t = safe->id_;
+            if (r >= 50 && r <= 54) safe->owner_.warpAction(t, clip.id, r - 50, warpMarker, playQ);
             if (r == 20) s.setClipMuted(t, clip.id, !clip.muted);
             if (r == 21) {
                 std::string error;
@@ -1576,6 +1629,7 @@ private:
     double dragStartQuarter_ = 0.0, dragEndQuarter_ = 0.0, dragGrabQuarter_ = 0.0;
     double dragFadeIn_ = 0.0, dragFadeOut_ = 0.0;
     DragMode dragMode_ = DragMode::Move;
+    int dragWarp_ = -1;  // the warp marker being dragged
     bool dragging_ = false;
 };
 
@@ -3113,6 +3167,68 @@ bool ArrangeView::editSelectedClip(ClipEdit edit) {
     return false;
 }
 
+double ArrangeView::quantizeGrid(const std::string& clockId, double atQuarter) const {
+    const ClockInfo* clock = findClock(state_, clockId);
+    if (snap::grid() == snap::Grid::Adaptive || !clock || !clock->map) return 0.25;
+    const Meter m = clock->map->meterAt(atQuarter);
+    return snap::step(snap::grid(), m.quartersPerBar(), m.quartersPerMeterBeat(), 0.0);
+}
+
+void ArrangeView::warpAction(const std::string& track, const std::string& clipId, int action, int marker, double playQuarter) {
+    Session& s = host_.session();
+    auto find = [&]() -> std::optional<Clip> {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (c.id == clipId) return c;
+        return std::nullopt;
+    };
+    std::string clock;
+    for (const auto& t : state_.tracks)
+        if (t.id == track) clock = t.clock;
+    std::string error;
+    bool ok = true;
+    s.beginEdit(action == 2 ? "Quantize audio" : "Warp");
+    if (action == 0) {
+        // A marker where the playhead is: it pins that moment, ready to be dragged.
+        s.setClipStretch(track, clipId, true);  // no change when it follows the tempo already
+        if (const auto c = find(); c && c->audio) {
+            auto points = c->warp;
+            double cq = c->offset + playQuarter - c->start;
+            if (c->loopLength > 0) cq -= std::floor(cq / c->loopLength) * c->loopLength;
+            if (points.empty()) {
+                // Pin the two ends too, so moving the marker leaves them where they are.
+                const double sr = c->audio->sampleRate, total = static_cast<double>(c->audio->numFrames());
+                const double a = c->loopLength > 0 ? 0.0 : c->offset, b = c->loopLength > 0 ? c->loopLength : c->offset + c->length;
+                for (double q : {a, b}) {
+                    const double f = std::clamp(c->sourceFrameAt(q), 0.0, total);
+                    points.push_back({c->contentQuarterAt(f), f / sr});
+                }
+            }
+            points.push_back({cq, c->sourceFrameAt(cq) / c->audio->sampleRate});
+            std::sort(points.begin(), points.end(), [](const WarpPoint& x, const WarpPoint& y) { return x.quarter < y.quarter; });
+            points.erase(std::unique(points.begin(), points.end(),
+                                     [](const WarpPoint& x, const WarpPoint& y) { return std::fabs(x.quarter - y.quarter) < 0.02; }),
+                         points.end());
+            ok = s.setClipWarp(track, clipId, std::move(points), error);
+        }
+    } else if (action == 1 || action == 2) {
+        const auto c = find();
+        ok = c && s.warpClipToGrid(track, clipId, quantizeGrid(clock, c->start), action == 2 ? 1.0 : 0.0, 0.5, error) >= 0;
+    } else if (action == 3) {
+        if (const auto c = find(); c && marker >= 0 && marker < static_cast<int>(c->warp.size())) {
+            auto points = c->warp;
+            points.erase(points.begin() + marker);
+            ok = s.setClipWarp(track, clipId, std::move(points), error);
+        }
+    } else if (action == 4) {
+        ok = s.setClipWarp(track, clipId, {}, error);
+    }
+    s.endEdit();
+    if (!ok && !error.empty()) host_.log("Couldn't warp: " + juce::String(error));
+    repaint();
+}
+
 bool ArrangeView::canCrossfade() const {
     if (locked_) return false;
     for (const auto& ref : selectedClipRefs())
@@ -3161,12 +3277,7 @@ bool ArrangeView::quantizeSelection(double strength) {
                 if (c.id != ref.clip || c.type != Clip::Type::Midi) continue;
                 QuantizeOptions o;
                 o.strength = strength;
-                o.grid = 0.25;
-                const ClockInfo* clock = findClock(state_, t.clock);
-                if (snap::grid() != snap::Grid::Adaptive && clock && clock->map) {
-                    const Meter m = clock->map->meterAt(c.start);
-                    o.grid = snap::step(snap::grid(), m.quartersPerBar(), m.quartersPerMeterBeat(), 0.0);
-                }
+                o.grid = quantizeGrid(t.clock, c.start);
                 changed += std::max(0, s.quantizeClip(ref.track, ref.clip, o));
             }
         }

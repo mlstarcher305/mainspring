@@ -228,6 +228,8 @@ export interface Clip {
     source?: ClipSource;
     /** Audio clips: seconds of crossfade into the clip that follows on the lane (clips.crossfade). Left out when 0. */
     crossfade?: number;
+    /** Tempo-following audio clips: warp markers (clips.setWarp), in order. Left out when there are none. */
+    warp?: WarpMarker[];
 }
 export interface ProjectState {
     /** The project folder, empty if never saved. */
@@ -1300,6 +1302,13 @@ export interface LoudnessMeter {
     /** Left level minus right level over 400 ms, dB. */
     balance: number;
 }
+/** A warp marker: pins a moment of an audio file to a content quarter of a tempo-following clip. */
+export interface WarpMarker {
+    /** Content quarter the moment plays at (quarter 0 of the content is the clip's start when its offset is 0). */
+    quarter: number;
+    /** The moment, in seconds into the audio file. */
+    time: number;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -2166,6 +2175,36 @@ export interface ClipsCrossfadeParams {
 }
 /** Result of clips.crossfade. */
 export type ClipsCrossfadeResult = Clip;
+/** Parameters of clips.setWarp. */
+export interface ClipsSetWarpParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The markers, in any order. */
+    markers: WarpMarker[];
+}
+/** Result of clips.setWarp. */
+export type ClipsSetWarpResult = Clip;
+/** Parameters of clips.warpToGrid. */
+export interface ClipsWarpToGridParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Quarters between grid lines (0.25 = sixteenths). */
+    grid?: number;
+    /** How far each hit moves toward its line, 0 to 1. */
+    strength?: number;
+    /** 0 finds only strong hits, 1 soft attacks too. */
+    sensitivity?: number;
+}
+/** Result of clips.warpToGrid. */
+export type ClipsWarpToGridResult = {
+    /** How many hits moved. */
+    moved: number;
+    clip: Clip;
+};
 /** Parameters of clips.setGain. */
 export interface ClipsSetGainParams {
     /** The track's id. */
@@ -3662,6 +3701,14 @@ export interface Methods {
         params: ClipsCrossfadeParams;
         result: ClipsCrossfadeResult;
     };
+    "clips.setWarp": {
+        params: ClipsSetWarpParams;
+        result: ClipsSetWarpResult;
+    };
+    "clips.warpToGrid": {
+        params: ClipsWarpToGridParams;
+        result: ClipsWarpToGridResult;
+    };
     "clips.setGain": {
         params: ClipsSetGainParams;
         result: ClipsSetGainResult;
@@ -4466,6 +4513,18 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         crossfade: (params: ClipsCrossfadeParams) => Promise<ClipsCrossfadeResult>;
+        /**
+         * Set an audio clip's warp markers.
+         * Replaces all of the clip's warp markers; an empty list removes them. Each marker pins a moment of the audio file to a content quarter, and the audio between two markers is stretched evenly, so a late hit can be pulled onto the beat without cutting the clip. Before the first marker and after the last the clip runs at its source tempo. A clip playing at its own speed starts following the tempo (sounding the same at today's tempo). Refused when two markers cross, lie outside the file, or stretch the audio by more than 8 times. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setWarp: (params: ClipsSetWarpParams) => Promise<ClipsSetWarpResult>;
+        /**
+         * Quantize audio: pull the hits of an audio clip onto the grid.
+         * Finds where sounds start in the clip (as clips.transients does), puts a warp marker on each, and moves each toward the nearest grid line of the timeline. The clip's ends stay where they are. Replaces the clip's warp markers; a clip at its own speed starts following the tempo. Hits that would need an extreme stretch are left alone. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        warpToGrid: (params: ClipsWarpToGridParams) => Promise<ClipsWarpToGridResult>;
         /**
          * Set a clip's gain.
          * Audio clips. Undoable.

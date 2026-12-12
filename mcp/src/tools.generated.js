@@ -3010,6 +3010,117 @@ export const tools = [
     }
   },
   {
+    "name": "clips_setWarp",
+    "method": "clips.setWarp",
+    "description": "Set an audio clip's warp markers.\n\nReplaces all of the clip's warp markers; an empty list removes them. Each marker pins a moment of the audio file to a content quarter, and the audio between two markers is stretched evenly, so a late hit can be pulled onto the beat without cutting the clip. Before the first marker and after the last the clip runs at its source tempo. A clip playing at its own speed starts following the tempo (sounding the same at today's tempo). Refused when two markers cross, lie outside the file, or stretch the audio by more than 8 times. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Play the first half second over a whole quarter): {\"track\":\"bells\",\"clip\":\"c1\",\"markers\":[{\"quarter\":0,\"time\":0},{\"quarter\":1,\"time\":0.25}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "quarter",
+              "time"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "quarter": {
+                "type": "number",
+                "description": "Content quarter the moment plays at (quarter 0 of the content is the clip's start when its offset is 0)."
+              },
+              "time": {
+                "type": "number",
+                "minimum": 0,
+                "description": "The moment, in seconds into the audio file."
+              }
+            },
+            "description": "A warp marker: pins a moment of an audio file to a content quarter of a tempo-following clip."
+          },
+          "maxItems": 4096,
+          "description": "The markers, in any order."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "markers"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_warpToGrid",
+    "method": "clips.warpToGrid",
+    "description": "Quantize audio: pull the hits of an audio clip onto the grid.\n\nFinds where sounds start in the clip (as clips.transients does), puts a warp marker on each, and moves each toward the nearest grid line of the timeline. The clip's ends stay where they are. Replaces the clip's warp markers; a clip at its own speed starts following the tempo. Hits that would need an extreme stretch are left alone. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "grid": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 64,
+          "default": 0.25,
+          "description": "Quarters between grid lines (0.25 = sixteenths)."
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1,
+          "description": "How far each hit moves toward its line, 0 to 1."
+        },
+        "sensitivity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5,
+          "description": "0 finds only strong hits, 1 soft attacks too."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_setGain",
     "method": "clips.setGain",
     "description": "Set a clip's gain.\n\nAudio clips. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Halve a sample's level): {\"track\":\"bells\",\"clip\":\"c1\",\"gain\":0.5}",

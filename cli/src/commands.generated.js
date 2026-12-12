@@ -3135,6 +3135,98 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "set-warp",
+    "method": "clips.setWarp",
+    "summary": "Set an audio clip's warp markers.",
+    "description": "Replaces all of the clip's warp markers; an empty list removes them. Each marker pins a moment of the audio file to a content quarter, and the audio between two markers is stretched evenly, so a late hit can be pulled onto the beat without cutting the clip. Before the first marker and after the last the clip runs at its source tempo. A clip playing at its own speed starts following the tempo (sounding the same at today's tempo). Refused when two markers cross, lie outside the file, or stretch the audio by more than 8 times. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "markers",
+        "flag": "markers",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The markers, in any order."
+      }
+    ],
+    "example": {
+      "name": "Play the first half second over a whole quarter",
+      "argv": [
+        "clips",
+        "set-warp",
+        "bells",
+        "c1",
+        "[{\"quarter\":0,\"time\":0},{\"quarter\":1,\"time\":0.25}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "warp-to-grid",
+    "method": "clips.warpToGrid",
+    "summary": "Quantize audio: pull the hits of an audio clip onto the grid.",
+    "description": "Finds where sounds start in the clip (as clips.transients does), puts a warp marker on each, and moves each toward the nearest grid line of the timeline. The clip's ends stay where they are. Replaces the clip's warp markers; a clip at its own speed starts following the tempo. Hits that would need an extreme stretch are left alone. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "grid",
+        "flag": "grid",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Quarters between grid lines (0.25 = sixteenths)."
+      },
+      {
+        "name": "strength",
+        "flag": "strength",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "How far each hit moves toward its line, 0 to 1."
+      },
+      {
+        "name": "sensitivity",
+        "flag": "sensitivity",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "0 finds only strong hits, 1 soft attacks too."
+      }
+    ]
+  },
+  {
+    "namespace": "clips",
     "verb": "set-gain",
     "method": "clips.setGain",
     "summary": "Set a clip's gain.",

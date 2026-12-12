@@ -828,6 +828,127 @@ TEST_SUITE("session") {
         CHECK(nonZero(crossed) == std::pair<int64_t, int64_t>{24000, 71999});
     }
 
+    TEST_CASE("warp markers stretch the audio between them; quantize audio pulls hits to the grid") {
+        const fs::path dir = tempDir("warp");
+        // A ramp: the level says where in the file the sound comes from.
+        AudioData ramp;
+        ramp.sampleRate = kRate;
+        ramp.channels.assign(1, std::vector<float>(static_cast<size_t>(2 * kRate)));
+        for (size_t i = 0; i < ramp.channels[0].size(); ++i)
+            ramp.channels[0][i] = 0.1f + 0.8f * static_cast<float>(i) / static_cast<float>(2 * kRate);
+        const std::string rampFile = (dir / "ramp.wav").string();
+        REQUIRE(writeWav(rampFile, ramp, 32));
+        auto level = [&](double sourceSeconds) { return 0.1f + 0.8f * static_cast<float>(sourceSeconds / 2.0); };
+
+        auto render = [&](const std::string& file, auto&& edit) {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            REQUIRE(s.setPlayer("rec", ClipPlayer::Varispeed));  // reads the source exactly, so positions can be checked
+            std::string error;
+            const std::string c = s.addAudioClip("rec", file, 0.0, error);  // 2 s at 120: 4 quarters
+            REQUIRE(!c.empty());
+            edit(s, c);
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(2.5 * kRate));
+            return dev.out[0];
+        };
+        const auto plain = render(rampFile, [](Session&, const std::string&) {});
+        const float k = plain[24000] / level(0.5);  // the track's gain on the way out
+
+        // The first second of the file in the first quarter (half a second),
+        // the second second over the three quarters that remain.
+        const std::vector<WarpPoint> markers = {{0.0, 0.0}, {1.0, 1.0}, {4.0, 2.0}};
+        std::string saved;
+        const auto warped = render(rampFile, [&](Session& s, const std::string& c) {
+            std::string error;
+            CHECK_FALSE(s.setClipWarp("rec", c, {{0.0, 0.5}, {1.0, 0.25}}, error));  // crossed
+            CHECK_FALSE(s.setClipWarp("rec", c, {{0.0, 0.0}, {0.01, 1.9}}, error));  // far too fast
+            CHECK_FALSE(s.setClipWarp("rec", c, {{0.0, 0.0}, {1.0, 9.0}}, error));   // past the file
+            REQUIRE_MESSAGE(s.setClipWarp("rec", c, markers, error), error);
+            CHECK(s.undoLabel() == "Warp");
+            saved = s.toJson();
+        });
+        CHECK(warped[12000] == doctest::Approx(k * level(0.5)).epsilon(0.002));   // 0.25 s in: halfway through the fast part
+        CHECK(warped[23900] == doctest::Approx(k * level(1.0)).epsilon(0.01));
+        CHECK(warped[24000 + 36000] == doctest::Approx(k * level(1.5)).epsilon(0.002));  // 1.25 s in: halfway through the slow part
+        CHECK(std::abs(warped[96000 + 2000]) < 1e-6f);  // the clip still ends at 2 s
+
+        // Saved and loaded, and cut in two, it sounds the same.
+        {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            std::string error;
+            REQUIRE_MESSAGE(s.loadJson(saved, {}, error), error);
+            const auto st = s.state();
+            const TrackInfo* t = nullptr;
+            for (const auto& ti : st.tracks)
+                if (ti.id == "rec") t = &ti;
+            REQUIRE(t);
+            REQUIRE(t->clips.size() == 1);
+            REQUIRE(t->clips[0].warp.size() == 3);
+            CHECK(t->clips[0].warp[1].time == doctest::Approx(1.0));
+            CHECK_FALSE(s.splitClip("rec", t->clips[0].id, 2.0).empty());
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(2.5 * kRate));
+            float worst = 0.0f;
+            for (size_t i = 0; i < warped.size(); ++i) worst = std::max(worst, std::abs(dev.out[0][i] - warped[i]));
+            CHECK(worst < 1e-4f);
+            // Back at its own speed the markers are gone.
+            const std::string id = s.state().tracks[1].clips[0].id;
+            CHECK(s.setClipStretch("rec", id, false));
+            CHECK(s.state().tracks[1].clips[0].warp.empty());
+        }
+
+        // The stretch player takes the same markers (pitch kept): it runs and ends on time.
+        {
+            Session s;
+            s.prepare(kRate, kBlock, 0, 2);
+            loadOrFail(s, kRecordProject);
+            s.setMuted("click", true);
+            std::string error;
+            const std::string c = s.addAudioClip("rec", rampFile, 0.0, error);
+            REQUIRE_MESSAGE(s.setClipWarp("rec", c, markers, error), error);  // turns on tempo following by itself
+            CHECK(s.state().tracks[1].clips[0].stretch);
+            OfflineDevice dev{s};
+            s.play();
+            dev.run(static_cast<int64_t>(2.5 * kRate));
+            double early = 0.0, late = 0.0;
+            for (int i = 6000; i < 18000; ++i) early += std::abs(dev.out[0][static_cast<size_t>(i)]);
+            for (int i = 54000; i < 66000; ++i) late += std::abs(dev.out[0][static_cast<size_t>(i)]);
+            CHECK(early / 12000.0 == doctest::Approx(k * level(0.5)).epsilon(0.1));
+            CHECK(late / 12000.0 == doctest::Approx(k * level(1.5)).epsilon(0.1));
+        }
+
+        // Quantize audio: three late hits land on the beat.
+        AudioData hits;
+        hits.sampleRate = kRate;
+        hits.channels.assign(1, std::vector<float>(static_cast<size_t>(2 * kRate), 0.0f));
+        for (double at : {0.0, 0.53, 1.0, 1.56})
+            for (int i = 0; i < 2400; ++i)
+                hits.channels[0][static_cast<size_t>(at * kRate) + static_cast<size_t>(i)] =
+                    0.8f * std::sin(static_cast<float>(i) * 0.3f) * std::exp(-static_cast<float>(i) / 500.0f);
+        const std::string hitFile = (dir / "hits.wav").string();
+        REQUIRE(writeWav(hitFile, hits, 32));
+        const auto tight = render(hitFile, [&](Session& s, const std::string& c) {
+            std::string error;
+            const int moved = s.warpClipToGrid("rec", c, 1.0, 1.0, 0.5, error);
+            CHECK_MESSAGE((moved == 2 || moved == 3), error);  // the hit at 1 s may be found a few samples off the line
+            CHECK(s.undoLabel() == "Quantize audio");
+        });
+        auto onsetNear = [&](int64_t sample) {
+            for (int64_t i = sample - 4000; i < sample + 4000; ++i)
+                if (std::abs(tight[static_cast<size_t>(i)]) > 0.02f) return i;
+            return int64_t{-1};
+        };
+        CHECK(std::abs(onsetNear(24000) - 24000) < 600);
+        CHECK(std::abs(onsetNear(48000) - 48000) < 600);
+        CHECK(std::abs(onsetNear(72000) - 72000) < 600);
+    }
+
     TEST_CASE("audio editor: envelope, reverse, normalize, transients and slices") {
         const fs::path dir = tempDir("audioeditor");
         auto writeSource = [&](const std::string& name, auto&& value) {

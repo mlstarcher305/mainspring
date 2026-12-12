@@ -117,6 +117,11 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
         if (c.fadeIn > 0.0) j["fadeIn"] = c.fadeIn;
         if (c.fadeOut > 0.0) j["fadeOut"] = c.fadeOut;
         if (c.crossfade > 0.0) j["crossfade"] = c.crossfade;
+        if (!c.warp.empty()) {
+            json warp = json::array();
+            for (const auto& w : c.warp) warp.push_back({{"quarter", round6(w.quarter)}, {"time", round6(w.time)}});
+            j["warp"] = warp;
+        }
         if (c.stretch) j["followTempo"] = {{"bpm", c.sourceBpm}};
         if (!c.envelope.empty()) {
             json env = json::array();

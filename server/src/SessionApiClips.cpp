@@ -92,6 +92,22 @@ void SessionApi::bindClips() {
             return session_.setClipFades(t, c, p.value("fadeIn", 0.0), p.value("fadeOut", 0.0));
         });
     });
+    api_.on("clips.setWarp", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
+            std::vector<WarpPoint> points;
+            for (const auto& w : p["markers"]) points.push_back({w["quarter"].get<double>(), w["time"].get<double>()});
+            return session_.setClipWarp(t, c, std::move(points), error);
+        });
+    });
+    api_.on("clips.warpToGrid", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        std::string error;
+        const int moved = session_.warpClipToGrid(t, c, p.value("grid", 0.25), p.value("strength", 1.0),
+                                                  p.value("sensitivity", 0.5), error);
+        if (moved < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"moved", moved}, {"clip", clipById(t, c)}};
+    });
     api_.on("clips.crossfade", [this, edit](const json& p, CallContext&) {
         return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
             return session_.crossfadeClip(t, c, p.value("seconds", 0.02), error);

@@ -1708,6 +1708,7 @@ bool Session::setClipStretch(const std::string& trackId, const std::string& clip
             c->length *= scale;
             c->offset *= scale;
             c->loopLength *= scale;
+            for (auto& w : c->warp) w.quarter *= scale;
         }
         c->stretch = true;
         c->sourceBpm = sourceBpm;
@@ -1720,6 +1721,7 @@ bool Session::setClipStretch(const std::string& trackId, const std::string& clip
         const double contentLength = c->loopLength > 0 ? std::min(c->length, c->loopLength - startContent) : c->length;
         c->sourceFrames = std::clamp<int64_t>(static_cast<int64_t>(std::llround(contentLength * fpq)), 1, total - c->sourceOffset);
         c->stretch = false;
+        c->warp.clear();  // its own speed again: nothing to stretch
         c->offset = 0.0;
         c->loopLength = 0.0;
     }
@@ -2299,6 +2301,11 @@ nlohmann::json Session::clipJson(const Clip& c) const {
         if (c.fadeIn > 0.0) cj["fadeIn"] = c.fadeIn;
         if (c.fadeOut > 0.0) cj["fadeOut"] = c.fadeOut;
         if (c.crossfade > 0.0) cj["crossfade"] = c.crossfade;
+        if (!c.warp.empty()) {
+            json warp = json::array();
+            for (const auto& w : c.warp) warp.push_back({{"quarter", w.quarter}, {"time", w.time}});
+            cj["warp"] = warp;
+        }
         if (!c.envelope.empty()) {
             json env = json::array();
             for (const auto& p : c.envelope) env.push_back({{"at", p.time}, {"gain", p.gain}});
@@ -2650,6 +2657,11 @@ std::string clipProblem(Clip& c) {
             c.fadeOut < 0 || c.crossfade < 0)
             return "gain and fades must be numbers, fades not negative";
         if (c.stretch && (!finite(c.sourceBpm) || c.sourceBpm <= 0 || c.sourceBpm > 10000)) return "stretch bpm must be above 0";
+        for (size_t i = 0; i < c.warp.size(); ++i) {
+            if (!finite(c.warp[i].quarter) || !finite(c.warp[i].time)) return "a warp marker is not a number";
+            if (i > 0 && (c.warp[i].quarter <= c.warp[i - 1].quarter || c.warp[i].time <= c.warp[i - 1].time))
+                return "warp markers must rise in both quarter and time";
+        }
         for (const auto& p : c.envelope)
             if (!finite(p.time) || !std::isfinite(p.gain)) return "an envelope point is not a number";
     }
@@ -2678,6 +2690,9 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             clip.fadeIn = c.value("fadeIn", 0.0);
             clip.fadeOut = c.value("fadeOut", 0.0);
             clip.crossfade = c.value("crossfade", 0.0);
+            if (c.contains("warp") && c["warp"].is_array())
+                for (const auto& w : c["warp"])
+                    if (w.is_object()) clip.warp.push_back({w.value("quarter", 0.0), w.value("time", 0.0)});
             for (const auto& p : c.value("envelope", json::array()))
                 clip.envelope.push_back({p.at("at").get<double>(), p.value("gain", 1.0f)});
             std::stable_sort(clip.envelope.begin(), clip.envelope.end(),
