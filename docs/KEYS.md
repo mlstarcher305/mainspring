@@ -3,7 +3,7 @@
 Every clock can have a **key**: a root note and a scale. It belongs to the clock, next to tempo and meter,
 because everything on a clock plays together. Two clocks can be in two keys.
 
-The key changes no notes by itself. It is a fact about the project that other things read:
+The key changes no notes by itself, with one exception below. It is a fact about the project that other things read:
 
 - **Scale MIDI effects** have a Key setting. On `Clock`, the effect moves every note to the nearest note of
   the clock's key, so changing the key once changes every track that follows it. While the clock has no key,
@@ -11,6 +11,8 @@ The key changes no notes by itself. It is a fact about the project that other th
 - **The piano roll**'s scale menu starts on the clock's key ("Key: D Minor"): rows outside the key are shaded,
   new and moved notes land on it, and "Fit to the scale" and the diatonic chord tool use it. Pick another
   scale in the menu to work against the key for a while.
+- **Pattern clips** written in steps of the key (`s1 s3 s5`, see [PATTERNS.md](PATTERNS.md)) are the one
+  thing whose notes do move: they are read again in the new key.
 - **Programs and agents** read it from `state.get` (`clocks[].key`) to write parts that fit.
 
 ## Setting it

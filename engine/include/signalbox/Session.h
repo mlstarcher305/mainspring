@@ -1343,6 +1343,10 @@ private:
     void syncLinks(TrackModel& m);
     // Drops the pattern text of clips whose notes no longer come from it (they were edited by hand).
     void checkPatterns(TrackModel& m);
+    // The key a track's patterns read their scale steps in: its clock's, or C major.
+    struct PatternKey patternKey(const std::string& clock) const;
+    // After a track's key changed from `was`: its pattern clips are read again in the new one.
+    void renderPatterns(TrackModel& m, const struct PatternKey& was);
     std::string newClipId();
     void clipsChanged(TrackModel& m);
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;

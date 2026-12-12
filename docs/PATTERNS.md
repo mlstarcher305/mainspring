@@ -57,7 +57,15 @@ Words:
   or `f`: `c#4`, `eb3`, `bf2`. Octaves run from -1 to 9. `cb` is the cowbell; write C flat as `b3`.
 - Note numbers from 0 to 127.
 - Chords: a note, `'`, and a chord type: `c4'maj`, `a3'min7`, `g'7`. The types are those of the
-  [chord lane](CHORDS.md): maj, min, dim, aug, sus2, sus4, 6, m6, 7, maj7, m7, m7b5, dim7, 9.
+  [chord lane](CHORDS.md): maj, min, dim, aug, sus2, sus4, 6, m6, 7, maj7, m7, m7b5, dim7, 9 and the rest.
+- Steps of the key: `s1` is the first note of the [clock's key](KEYS.md), `s3` its third, `s5` its fifth,
+  `s8` the first again an octave up, and `s0`, `s-1` the notes below. `s1 s3 s5 s3` is an arpeggio in
+  whatever key the song is in. `s1'` is the key's own chord on that step (every other note of the scale,
+  so in C major `s2'` is D minor), `s5'7` its seventh chord and `s1'9` its ninth. Steps start in the
+  octave from middle C up. With no key set they are read in C major.
+
+Patterns written in steps follow the key: change the clock's key (or move the track to another clock) and
+their notes move with it, in the same undo step. Note names and numbers stay where they are.
 
 Each note lasts its whole step and has velocity 0.8 unless a `^` says otherwise. A pattern with turns or `/` needs several cycles to
 come round; the clip holds all of them, up to 64 cycles and 8192 notes.
@@ -85,5 +93,5 @@ length you want, then call `clips.setPattern`.
 
 - Polymeter (`{a b c}%4`) and the functions of full TidalCycles (`every`, `rev`, `jux`). Only the
   mini-notation is here.
-- Note names that follow the clock's key or chords (scale degrees).
+- Steps that follow the chords along the clock (they follow the key).
 - Patterns for controller lanes and for signal tracks.

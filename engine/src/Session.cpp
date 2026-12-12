@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/Session.h"
+#include "signalbox/PatternText.h"
 #include "signalbox/Scales.h"
 #include "signalbox/Looper.h"
 #include "signalbox/MidiEffects.h"
@@ -664,9 +665,13 @@ bool Session::setClockKey(const std::string& clock, int root, const std::string&
         error = "the root is a note from 0 (C) to 11 (B)";
         return false;
     }
+    const PatternKey was = patternKey(clock);
     c->keyScale = scale;
     c->keyRoot = scale.empty() ? 0 : root;
     pushKey(*c);
+    // Patterns written in steps of the key (s1 s3 s5) are read again in the new one.
+    for (auto& t : tracks_)
+        if (t.clock == c->id) renderPatterns(t, was);
     notify(SessionEvent::Kind::Clocks);
     markDirty();
     return true;
@@ -1272,7 +1277,9 @@ bool Session::setTrackClock(const std::string& id, const std::string& clock) {
     TrackModel* m = findModel(id);
     const int ci = engineClock(clock);
     if (!m || ci < 0) return false;
+    const PatternKey was = patternKey(m->clock);
     m->clock = clock;
+    renderPatterns(*m, was);
     engine_->track(engineTrack(id)).setClockIndex(ci);
     SessionMixer::pushModulationOf(*this, id);  // lanes followed from here play on the new clock
     notify(SessionEvent::Kind::Track, id);
