@@ -606,6 +606,21 @@ MainComponent::MainComponent() {
     devHost.midiFxMenu = [this](const std::string& track, int index, juce::Component& t) { showMidiFxMenu(track, index, t); };
     devHost.openMidiFxEditor = [this](const std::string& track, int index) { openMidiFxEditor(track, index); };
     devHost.log = [this](const juce::String& line) { log(line); };
+    devHost.about = [this](const std::string& kind, const std::string& name, const std::string& path) -> juce::String {
+        if (kind == "builtin") {
+            for (const auto& b : builtinEffects())
+                if (name == b.name) return juce::String(b.description);
+            return {};
+        }
+        if ((kind != "faust" && kind != "wasm") || path.empty()) return {};
+        // Asked on every redraw of the cards, so each file is looked up once.
+        auto it = aboutByPath_.find(path);
+        if (it == aboutByPath_.end()) {
+            for (const auto& item : moduleItems()) aboutByPath_[item.file.getFullPathName().toStdString()] = item.about;
+            it = aboutByPath_.emplace(path, juce::String()).first;
+        }
+        return it->second;
+    };
     devHost.closeEditors = [this](const std::string& strip) {
         for (auto it = editors_.begin(); it != editors_.end();) {
             const auto& k = it->first;  // "strip:slot"; windows of rack devices and MIDI effects check themselves

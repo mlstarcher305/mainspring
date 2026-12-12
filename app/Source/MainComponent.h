@@ -208,6 +208,7 @@ private:
     void addPluginItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs);
     void addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs, bool builtins = true);
     std::vector<LibraryItem> moduleItems() const;
+    std::map<std::string, juce::String> aboutByPath_;  // what each sound file is, once looked up
     void noteSoundUsed(const SlotSpec& spec);
     void closeEditor(const std::string& key);
     void closeEditorsFor(const std::string& trackId);

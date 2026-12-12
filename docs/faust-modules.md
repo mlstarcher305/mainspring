@@ -751,7 +751,8 @@ or a clock-aware effect:
 
 - **Say what it is.** The first sentence of the comment at the top of the file (after a title line), or
   `declare description "...";` if you would rather, is the module's description. The Library shows it when
-  the pointer rests on the module, and its search looks in it, so a module that calls itself "a spring
+  the pointer rests on the module, a device card shows it when the pointer rests on its title, and the
+  Library's search looks in it, so a module that calls itself "a spring
   reverb" is found by typing "reverb". `library.list` returns it as `description`.
 - **Give it a name.** `declare name "Tempo Delay";` is what the module is called in the menus, in the Library
   and on its device card. Without it, it goes by its file's name.
