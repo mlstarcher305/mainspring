@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "LibraryView.h"
 
+#include "signalbox/Looper.h"
 #include "signalbox/MidiEffects.h"
 
 #include <algorithm>
@@ -246,7 +247,11 @@ LibraryView::LibraryView(Host host) : host_(std::move(host)) {
                 [this, pluginItems, moduleItems, midiEffectItems] {
                     return std::make_unique<ItemsSection>(
                         [pluginItems, moduleItems, midiEffectItems] {
-                            return std::vector<LibraryItemList::Group>{{"MIDI effects", midiEffectItems()},
+                            std::vector<LibraryItem> builtIn;
+                            for (const auto& b : builtinEffects())
+                                builtIn.push_back(LibraryItem::builtinDevice("builtin", juce::String(b.name), juce::String(b.title), {}, false, false));
+                            return std::vector<LibraryItemList::Group>{{"Built in", builtIn},
+                                                                       {"MIDI effects", midiEffectItems()},
                                                                        {"Signalbox sounds", moduleItems(false)},
                                                                        {"Plugins", pluginItems(false)}};
                         },

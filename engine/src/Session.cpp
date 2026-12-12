@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/Session.h"
 #include "signalbox/Scales.h"
+#include "signalbox/Looper.h"
 #include "signalbox/MidiEffects.h"
 
 #include <algorithm>
@@ -113,6 +114,7 @@ Session::Session() {
             }
             r.processor = makeBuiltinInstrument(spec.name);
             if (!r.processor) r.processor = makeBuiltinMidiEffect(spec.name);
+            if (!r.processor) r.processor = makeBuiltinEffect(spec.name);
             if (!r.processor) r.error = "no built-in instrument or MIDI effect called '" + spec.name + "'";
             return r;
         },

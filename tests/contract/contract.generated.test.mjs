@@ -249,6 +249,9 @@ describe("slots.set", () => {
   test("emits slot.changed", () => withServer([], (s) => expectEvent(s, "slots.set", {"track":"bells","slot":1,"kind":"wasm","path":"{repo}/modules/wasm/gain.wasm"}, "slot.changed")));
   test("example: Play a sample on the bells", () => withServer([], (s) => expectResult(s, "slots.set", {"track":"bells","slot":0,"kind":"builtin","name":"sampler","path":"{repo}/modules/samples/bell-c4.wav"}, {"index":0,"kind":"builtin","name":"sampler","loaded":"","loading":true,"error":"","bypassedForCpu":false}, ["/index","/kind","/name"])));
   test("emits slot.changed", () => withServer([], (s) => expectEvent(s, "slots.set", {"track":"bells","slot":0,"kind":"builtin","name":"sampler","path":"{repo}/modules/samples/bell-c4.wav"}, "slot.changed")));
+  test("example: Put the looper after the synth on the drums", () => withServer([], (s) => expectResult(s, "slots.set", {"track":"drums","slot":1,"kind":"builtin","name":"looper"}, {"index":1,"kind":"builtin","name":"looper","loaded":"","loading":true,"error":"","bypassedForCpu":false}, ["/index","/kind","/name"])));
+  test("emits slot.changed", () => withServer([], (s) => expectEvent(s, "slots.set", {"track":"drums","slot":1,"kind":"builtin","name":"looper"}, "slot.changed")));
+  test("over OSC: Put the looper after the synth on the drums", () => withServer([], (s) => expectOscAccepted(s, "slots.set", ["drums",1,"builtin","looper"])));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "slots.set", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "slots.set", { notAParam: 1 }, -32602)));
 });

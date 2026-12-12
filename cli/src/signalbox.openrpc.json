@@ -3297,7 +3297,7 @@
         },
         {
           "name": "kind",
-          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot.",
+          "description": "What to load: \"builtin\" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot.",
           "required": true,
           "schema": {
             "$ref": "#/components/schemas/SlotKind"
@@ -3305,7 +3305,7 @@
         },
         {
           "name": "name",
-          "description": "Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module.",
+          "description": "Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module.",
           "required": false,
           "schema": {
             "type": "string",
@@ -3486,6 +3486,44 @@
               "index": 0,
               "kind": "builtin",
               "name": "sampler",
+              "loaded": "",
+              "loading": true,
+              "error": "",
+              "bypassedForCpu": false
+            }
+          },
+          "x-check": [
+            "/index",
+            "/kind",
+            "/name"
+          ]
+        },
+        {
+          "name": "Put the looper after the synth on the drums",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            },
+            {
+              "name": "kind",
+              "value": "builtin"
+            },
+            {
+              "name": "name",
+              "value": "looper"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 1,
+              "kind": "builtin",
+              "name": "looper",
               "loaded": "",
               "loading": true,
               "error": "",

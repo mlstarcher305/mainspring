@@ -188,6 +188,20 @@ public:
                 if (!view_.session_.setParameter(strip_, slot_, pid, v, error)) logError(error);
             });
             knobs_.back().index = static_cast<int>(i);
+            if (!p.info.choices.empty() && !rack_) {
+                auto& k = knobs_.back();
+                k.box = std::make_unique<juce::ComboBox>();
+                for (size_t n = 0; n < p.info.choices.size(); ++n) k.box->addItem(juce::String(p.info.choices[n]), static_cast<int>(n) + 1);
+                auto* box = k.box.get();
+                box->onChange = [this, box, pid] {
+                    if (updating_) return;
+                    std::string error;
+                    if (!view_.session_.setParameter(strip_, slot_, pid, static_cast<float>(box->getSelectedId() - 1), error)) logError(error);
+                };
+                box->setTooltip(juce::String(p.info.name) + ". Right-click for MIDI learn.");
+                box->addMouseListener(this, true);
+                addChildComponent(*k.box);
+            }
         }
         if (rack_) {
             // A rack's key knobs are its macros, like the front of a hardware unit.
@@ -355,7 +369,7 @@ public:
         // Knob labels: one line each, cut with "..." (the tooltip has the whole name).
         g.setFont(t.font(std::max(9.0f, t.smallFontSize - 1.0f)));
         for (const auto& k : knobs_) {
-            if (!k.slider->isVisible()) continue;
+            if (!k.slider->isVisible() && !(k.box && k.box->isVisible())) continue;
             g.setColour(bypassed_ ? t.textDim.withAlpha(0.6f) : t.textDim);
             g.drawText(juce::String(k.spec.label), k.labelArea.reduced(3, 0), juce::Justification::centredTop, true);
             if (k.modNow >= 0.0f) {
@@ -376,7 +390,10 @@ public:
             fold_.setBounds(col.removeFromTop(22));
             col.removeFromTop(2);
             power_.setBounds(col.removeFromTop(22));
-            for (auto& k : knobs_) k.slider->setVisible(false);
+            for (auto& k : knobs_) {
+                k.slider->setVisible(false);
+                if (k.box) k.box->setVisible(false);
+            }
             menu_.setVisible(false);
             expand_.setVisible(false);
             editor_.setVisible(false);
@@ -441,13 +458,15 @@ public:
         for (size_t i = 0; i < knobs_.size(); ++i) {
             auto& k = knobs_[i];
             const bool show = knobShown(k);
-            k.slider->setVisible(show);
+            k.slider->setVisible(show && !k.box);
+            if (k.box) k.box->setVisible(show);
             if (!show) continue;
             const int col = view_.stacked_ ? n % cols : n / rows, row = view_.stacked_ ? n / cols : n % rows;
             ++n;
             auto cell = juce::Rectangle<int>(r.getX() + col * kKnobW, r.getY() + row * kKnobH, kKnobW, kKnobH);
             k.labelArea = cell.removeFromBottom(kLabelH);
             k.slider->setBounds(cell.reduced(8, 2));
+            if (k.box) k.box->setBounds(cell.removeFromBottom(30).withSizeKeepingCentre(kKnobW - 6, 24));
         }
         repaint();
     }
@@ -466,14 +485,27 @@ public:
     // A click selects it (Shift adds a range, Cmd adds or takes away one);
     // dragging it (anywhere but a control) moves it, Alt-drag copies it.
     void mouseDown(const juce::MouseEvent& e) override {
+        if (e.eventComponent != this) {
+            // A drop-down of this card: right-click gives it the knob menu (MIDI learn, key knob).
+            if (e.mods.isPopupMenu())
+                for (const auto& k : knobs_)
+                    if (k.box && (e.eventComponent == k.box.get() || k.box->isParentOf(e.eventComponent))) {
+                        k.box->hidePopup();
+                        showKnobMenu(k.spec.target);
+                        break;
+                    }
+            return;
+        }
         dragged_ = false;
         view_.grabKeyboardFocus();
         if (!key().empty()) view_.press(key(), e.mods);
     }
     void mouseUp(const juce::MouseEvent& e) override {
+        if (e.eventComponent != this) return;
         if (!dragged_ && !key().empty()) view_.release(key(), e.mods);
     }
     void mouseDrag(const juce::MouseEvent& e) override {
+        if (e.eventComponent != this) return;
         if (empty_ || instrument_ || view_.locked_ || dragged_) return;
         if (e.getDistanceFromDragStart() < 6) return;
         dragged_ = true;
@@ -545,6 +577,9 @@ private:
         int index = -1;       // in the slot's parameter list
         float modNow = -1.0f; // a modulated macro: where it is now (-1: not modulated)
         std::unique_ptr<ControlSlider> slider;
+        // A parameter that picks one of a few named things (a looper's mode) is a drop-down;
+        // its slider stays hidden behind it.
+        std::unique_ptr<juce::ComboBox> box;
         juce::Rectangle<int> labelArea;
     };
 
@@ -643,6 +678,7 @@ private:
     void setValue(Knob& k, float v, const std::pair<std::string, std::string>& learning) {
         updating_ = true;
         if (!k.slider->isMouseButtonDown()) k.slider->setValue(v, juce::dontSendNotification);
+        if (k.box && !k.box->isPopupActive()) k.box->setSelectedId(juce::roundToInt(v) + 1, juce::dontSendNotification);
         updating_ = false;
         const bool on = learning.first == strip_ && learning.second == k.spec.id;
         if (k.slider->highlighted != on) {

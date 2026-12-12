@@ -2161,8 +2161,8 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. (≥ 0, ≤ 127) |
-| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "drums", "rack") |
-| `name` | `string` | no | Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
+| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "drums", "rack") |
+| `name` | `string` | no | Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. (up to 1000000 characters) |
 | `path` | `string` | no | A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. (up to 4096 characters) |
 | `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
@@ -2266,6 +2266,38 @@ await ms.slots.set({ track: "bells", slot: 0, kind: "builtin", name: "sampler", 
   "index": 0,
   "kind": "builtin",
   "name": "sampler",
+  "loaded": "",
+  "loading": true,
+  "error": "",
+  "bypassedForCpu": false
+}
+```
+
+Example, Put the looper after the synth on the drums:
+
+```ts
+await ms.slots.set({ track: "drums", slot: 1, kind: "builtin", name: "looper" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "slots.set",
+  "params": {
+    "track": "drums",
+    "slot": 1,
+    "kind": "builtin",
+    "name": "looper"
+  }
+}
+```
+
+```json
+{
+  "index": 1,
+  "kind": "builtin",
+  "name": "looper",
   "loaded": "",
   "loading": true,
   "error": "",

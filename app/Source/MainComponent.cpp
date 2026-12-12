@@ -19,6 +19,7 @@
 #include "PluginSandbox.h"
 #include "ClockMapEditor.h"
 #include "SlotLoaders.h"
+#include "signalbox/Looper.h"
 #include "signalbox/MidiEffects.h"
 #include "signalbox/Rack.h"
 #include "Theme.h"
@@ -1627,7 +1628,16 @@ void MainComponent::toggleSandbox(const std::string& trackId, int slot) {
 
 // The Faust and Wasm sounds turned on in Settings > Extensions: instruments
 // or effects, as slot specs, with their menu items added from baseId.
-void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs) {
+void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs, bool builtins) {
+    // The engine's own effects come first (the looper).
+    if (!instruments && builtins)
+        for (const auto& b : builtinEffects()) {
+            SlotSpec spec;
+            spec.kind = "builtin";
+            spec.name = b.name;
+            menu.addItem(baseId + static_cast<int>(specs.size()), juce::String(b.title));
+            specs.push_back(spec);
+        }
     if (!api_) return;
     for (const auto& m : api_->enabledModules()) {
         if (m.value("instrument", false) != instruments) continue;
@@ -2024,7 +2034,7 @@ void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce
     addPluginItems(plugins, false, 1000, *specs);
     m.addSubMenu("Plugin effects", plugins);
     juce::PopupMenu sounds;
-    addModuleItems(sounds, false, 1000, *specs);
+    addModuleItems(sounds, false, 1000, *specs, false);
     m.addSubMenu("Faust and Wasm effects", sounds);
     m.addItem(1, "Faust file...");
     m.addSeparator();

@@ -19,6 +19,7 @@ file(COPY_FILE ${CMAKE_CURRENT_BINARY_DIR}/generated/BundledKinds.h.tmp
 add_library(signalbox_engine STATIC
   src/Engine.cpp
   src/Instruments.cpp
+  src/Looper.cpp
   src/MidiEffects.cpp
   src/Modulator.cpp
   src/Sampler.cpp
