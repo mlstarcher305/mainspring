@@ -5541,7 +5541,7 @@ export class GeneratedApi {
     presets: (params: MixerPresetsParams): Promise<MixerPresetsResult> => this.caller.call("mixer.presets", params ?? {}),
     /**
      * Set a slot's parameters from one of its presets.
-     * Every parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters.
+     * Every parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters. It can be called straight after slots.set, while the module is still loading: the values are kept with the slot and are there when the module arrives (`set` then counts the values kept).
      * Errors: NotFound.
      */
     applyPreset: (params: MixerApplyPresetParams): Promise<MixerApplyPresetResult> => this.caller.call("mixer.applyPreset", params ?? {}),
