@@ -217,14 +217,15 @@ void EffectBeat::begin(const TimeInfo& t, double& q0, double& perSample) const {
 // ------------------------------------------------------------------ arpeggiator
 
 double Arpeggiator::rateQuarters(int rateIndex) {
-    static constexpr double rates[] = {1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125};
-    return rates[std::clamp(rateIndex, 0, 5)];
+    // New rates go at the end: the parameter is the index.
+    static constexpr double rates[] = {1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125, 2.0, 0.75, 0.375, 1.0 / 12.0};
+    return rates[std::clamp(rateIndex, 0, kNumRates - 1)];
 }
 
 std::vector<ParameterInfo> Arpeggiator::parameters() const {
     std::vector<ParameterInfo> ps;
     ps.push_back(choiceParam("pattern", "Pattern", {"Up", "Down", "Up and down", "Random", "As played", "Converge", "Diverge", "Thumb"}, Up));
-    ps.push_back(choiceParam("rate", "Rate", {"1/4", "1/8", "1/8 triplet", "1/16", "1/16 triplet", "1/32"}, 3));
+    ps.push_back(choiceParam("rate", "Rate", {"1/4", "1/8", "1/8 triplet", "1/16", "1/16 triplet", "1/32", "1/2", "1/8 dotted", "1/16 dotted", "1/32 triplet"}, 3));
     ParameterInfo oct;
     oct.id = "octaves";
     oct.name = "Octaves";
@@ -254,7 +255,7 @@ void Arpeggiator::setParameter(int index, float value) {
     switch (index) {
         case 0: pattern_ = toChoice(value, kNumPatterns); break;
         case 1: {
-            const int r = toChoice(value, 6);
+            const int r = toChoice(value, kNumRates);
             if (r != rate_) gridValid_ = false;
             rate_ = r;
             break;

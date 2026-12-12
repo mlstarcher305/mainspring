@@ -195,6 +195,15 @@ TEST_SUITE("midifx") {
         CHECK(pitches(Arpeggiator::Diverge, 5) == std::vector<int>{67, 64, 72, 60, 67});
         CHECK(pitches(Arpeggiator::Thumb, 7) == std::vector<int>{60, 64, 60, 67, 60, 72, 60});
         CHECK(Arpeggiator().parameters()[0].choices.size() == Arpeggiator::kNumPatterns);
+        // The rates added later: a half note, dotted eighths and sixteenths, thirty-second triplets.
+        CHECK(Arpeggiator().parameters()[1].choices.size() == Arpeggiator::kNumRates);
+        for (const auto& [rate, samples] : std::vector<std::pair<int, int>>{{6, 48000}, {7, 18000}, {8, 9000}, {9, 2000}}) {
+            Arpeggiator arp;
+            arp.setParameter(1, static_cast<float>(rate));
+            const auto o = ons(runEffect(arp, {{0, on(60)}, {0, on(64)}}, 400));
+            REQUIRE(o.size() >= 2);
+            CHECK(o[1].at == samples);
+        }
         {
             // One held key in every pattern still plays.
             for (int p = 0; p < Arpeggiator::kNumPatterns; ++p) {

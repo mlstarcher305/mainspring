@@ -137,6 +137,7 @@ public:
     std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;
 
+    static constexpr int kNumRates = 10;
     static double rateQuarters(int rateIndex);
 
 private:
