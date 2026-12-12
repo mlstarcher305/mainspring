@@ -284,11 +284,12 @@ list of things (the Tuner's note) also has `text`, and the card shows that in pl
 | Looper | `position` (0 to 1 through the loop), `length` (seconds; 0 with no loop), `dub` ("-", "Can undo" or "Undone") |
 | [Tuner](TUNER.md) | `note` (a name, in `text`), `cents` (-50 to 50), `frequency` (Hz) |
 | Any Faust module | one for each `hbargraph` or `vbargraph`, by its label, with the unit from `[unit:...]` |
+| A [rack](RACKS.md) | every readout of the devices inside it, in chain and device order, as `DEVICE.ID` (`d2.gain reduction`) and named "Compressor: Gain reduction" |
 
 Readouts are not parameters: they cannot be set or automated, and reading them is not an edit. One can
 be pinned to its strip as a meter (`mixer.pinControl` with the target `readout:SLOT:ID`; see
 above, "Controls: what a strip shows"): the pin is saved with the project and follows the slot when slots move, and `mixer.controls`
-then gives its value with the strip's other controls, in the readout's own unit. A device with none gives an empty list, and so do plugins (AU, VST3 and CLAP) and racks for now.
+then gives its value with the strip's other controls, in the readout's own unit. A device with none gives an empty list, and so do plugins (AU, VST3 and CLAP) for now.
 For device authors: a processor returns its list from `Processor::readouts()` and each value from
 `readout(index)`, which may be called on any thread while audio runs. `ReadoutInfo::names` gives the
 texts for a readout of the list kind.

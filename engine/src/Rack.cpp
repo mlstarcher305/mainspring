@@ -383,6 +383,34 @@ Processor* Rack::device(const std::string& id) const {
     return it == devices_.end() ? nullptr : it->second.get();
 }
 
+std::vector<ReadoutInfo> Rack::readouts() const {
+    std::vector<ReadoutInfo> out;
+    for (const auto& c : spec_.chains)
+        for (const auto& d : c.devices) {
+            const Processor* p = device(d.id);
+            if (!p) continue;
+            for (auto info : p->readouts()) {
+                info.id = d.id + "." + info.id;
+                info.name = std::string(p->name()) + ": " + info.name;
+                out.push_back(std::move(info));
+            }
+        }
+    return out;
+}
+
+float Rack::readout(int index) const {
+    if (index < 0) return 0.0f;
+    for (const auto& c : spec_.chains)
+        for (const auto& d : c.devices) {
+            const Processor* p = device(d.id);
+            if (!p) continue;
+            const int count = static_cast<int>(p->readouts().size());
+            if (index < count) return p->readout(index);
+            index -= count;
+        }
+    return 0.0f;
+}
+
 bool Rack::apply(const RackSpec& spec, const Load& load, std::string& error) {
     // Check the spec (it may come straight from the API).
     std::string why;

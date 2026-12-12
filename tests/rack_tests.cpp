@@ -32,6 +32,9 @@ public:
     void setParameter(int index, float value) override {
         if (index == 0) g_ = value;
     }
+    std::vector<ReadoutInfo> readouts() const override { return {{"level", "Level", 0.0f, 4.0f, "", {}}}; }
+    float readout(int index) const override { return index == 0 ? g_ : 0.0f; }
+    const char* name() const override { return "Gain"; }
     std::string saveState() const override { return std::to_string(g_); }
     void loadState(const std::string& s) override { g_ = std::stof(s); }
     float g_;
@@ -132,6 +135,36 @@ TEST_SUITE("rack") {
         s.chains.clear();
         REQUIRE(rack.apply(s, loader(), error));
         CHECK(run(rack, 0.7f) == doctest::Approx(0.7f));
+    }
+
+    TEST_CASE("a rack shows what its devices show, in chain and device order") {
+        Rack rack;
+        rack.prepare(48000.0, 64);
+        RackSpec s = RackSpec::empty("audio");
+        std::string error;
+        REQUIRE(rack.apply(s, loader(), error));
+        CHECK(rack.readouts().empty());
+        s.chains[0].devices.push_back({s.newId("d"), spec("gain2")});
+        s.chains[0].devices.push_back({s.newId("d"), spec("nothing")});  // fails to load: a gap
+        RackSpec::Chain c2;
+        c2.id = s.newId("c");
+        c2.devices.push_back({s.newId("d"), spec("gain3")});
+        s.chains.push_back(c2);
+        REQUIRE(rack.apply(s, loader(), error));
+        const auto shown = rack.readouts();
+        REQUIRE(shown.size() == 2);
+        CHECK(shown[0].id == s.chains[0].devices[0].id + ".level");
+        CHECK(shown[0].name == "Gain: Level");
+        CHECK(shown[1].id == c2.devices[0].id + ".level");
+        CHECK(rack.readout(0) == 2.0f);
+        CHECK(rack.readout(1) == 3.0f);
+        CHECK(rack.readout(2) == 0.0f);
+        CHECK(rack.readout(-1) == 0.0f);
+        // Taking the first device out leaves the other's readout first.
+        s.chains[0].devices.clear();
+        REQUIRE(rack.apply(s, loader(), error));
+        REQUIRE(rack.readouts().size() == 1);
+        CHECK(rack.readout(0) == 3.0f);
     }
 
     TEST_CASE("devices that stay are not reloaded and keep their settings") {

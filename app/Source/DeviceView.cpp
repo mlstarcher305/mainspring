@@ -249,8 +249,7 @@ public:
             const auto n = juce::String(p.info.name).toLowerCase().trim();
             if (n == "mix" || n.contains("dry/wet") || n.contains("wet/dry") || n == "dry wet") ownMix_ = true;
         }
-        if (!rack_)
-            for (const auto& r : sv.readouts) meters_.push_back({r.info, r.value, {}, {}});
+        for (const auto& r : sv.readouts) meters_.push_back({r.info, r.value, {}, {}});
         applyView();
     }
 

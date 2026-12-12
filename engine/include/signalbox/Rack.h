@@ -146,6 +146,11 @@ public:
     std::vector<ParameterInfo> parameters() const override { return infos_; }
     void setParameter(int index, float value) override;
     int latencySamples() const override;
+    // What the rack's devices show, in chain and device order: ids are "DEVICE.ID" ("d2.gain reduction", as its parameters are "d2.gain"),
+    // names "Device: Name". Both are for the message thread here, because a rack's devices can change
+    // while it is live.
+    std::vector<ReadoutInfo> readouts() const override;
+    float readout(int index) const override;
     // A rack takes a sidechain key when a device in it does; every such
     // device hears the same key.
     bool takesSidechain() const override { return takesKey_.load(std::memory_order_relaxed); }

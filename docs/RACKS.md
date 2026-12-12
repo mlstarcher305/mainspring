@@ -17,6 +17,10 @@ and its macro knobs each move any number of the devices' parameters at once.
   button turns it off; double-click renames it; right-click for key,
   velocity and chain-select zones, duplicate and remove. **+ Chain** adds
   one and **+** adds a device to the chosen chain.
+- What the devices inside show (a compressor's gain reduction, a looper's place in its loop) is drawn on
+  the rack's card after the macros, named by device ("Compressor: Gain reduction"), and listed by
+  `mixer.readouts` as `DEVICE.ID`. Any of them can be put on the mix strip as a meter
+  (see [Readouts](MIXING.md#readouts)).
 - Macros: right-click a device's knob and pick **Map to macro**. Right-click
   a macro to rename it, set the range of each thing it moves, or remove a
   mapping. A label lights up when a macro moves that knob.
