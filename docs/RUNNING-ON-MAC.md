@@ -130,7 +130,7 @@ track's lane draws its own clock's bar lines, so you can see the two grids drift
    tracks play.
 6. **Arrange.** Drag clips along their lane (they snap to the track's beats; hold Alt to move freely).
    Right-click a clip to delete it. Click a lane or the ruler to move the playhead. Drag in the ruler to set a
-   loop range and press **Loop**. Cmd-scroll zooms.
+   loop range and press **Loop**. Cmd-scroll, Option-scroll, a pinch, or the wheel over the ruler zooms around the pointer (see [ZOOM.md](ZOOM.md)).
 7. **Save and open.** **Save** asks for a name and makes a `Name.signalbox` folder in `Music/Signalbox`
    with `project.json` and an `audio` folder holding every recording. Quit, start again, **Open...** that
    folder: everything comes back, including Faust files and plugins in slots. Closing with unsaved changes asks

@@ -3217,10 +3217,13 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
         case cmdZoomIn:
             info.setInfo("Zoom In", "Zoom in on the timeline, around the playhead", "View", 0);
             info.addDefaultKeypress('=', cmd);
+            info.addDefaultKeypress('+', cmd | juce::ModifierKeys::shiftModifier);  // Cmd-+ as typed
+            info.addDefaultKeypress(K::numberPadAdd, cmd);
             break;
         case cmdZoomOut:
             info.setInfo("Zoom Out", "Zoom out on the timeline", "View", 0);
             info.addDefaultKeypress('-', cmd);
+            info.addDefaultKeypress(K::numberPadSubtract, cmd);
             break;
         case cmdZoomFit:
             info.setInfo("Zoom to Fit", "Show the whole song", "View", 0);
