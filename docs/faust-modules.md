@@ -129,6 +129,11 @@ or a clock-aware effect:
   must have no audio inputs. Notes start on the exact sample they are scheduled for. Each voice's `freq`
   follows the pitch bend of its note's channel, so [tunings](TUNING.md) and [note bends](MPE.md) work with
   no code in the module.
+- **Pressure and timbre per note.** In an instrument, tag a control `[signalbox:pressure]` or
+  `[signalbox:timbre]` and each voice gets its own note's value, from an MPE controller or a clip's note
+  lanes: `pressure = hslider("pressure [signalbox:pressure]", 0, 0, 1, 0.001);`. Both run 0 to 1; pressure
+  rests at 0 and timbre at 0.5. Tagged controls are not listed as parameters. See `synth.dsp`, where both
+  move the filter.
 - **Sidechain.** An effect whose `process` has more than two inputs takes a key on inputs 3 and 4:
   `process(l, r, keyL, keyR) = ...`. The device card then shows a sidechain button to pick the track it
   listens to. Until one is picked, the key inputs carry the track's own audio. See `compressor.dsp`.

@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/FaustModule.h"
+
+#include <array>
 #include "signalbox/ChannelBends.h"
 
 #include <algorithm>
@@ -87,6 +89,15 @@ std::vector<std::string>& soundfilePaths() {
 // What a [signalbox:...] parameter is fed from.
 enum class TimeSource { bpm, playing, beat, barBeat };
 
+// A voice's control fed from its note's channel: [signalbox:pressure]
+// (channel pressure, 0 to 1) or [signalbox:timbre] (controller 74, 0 to 1,
+// 0.5 at rest).
+struct ExpressionBinding {
+    FAUSTFLOAT* zone;
+    int voice;
+    bool timbre;
+};
+
 struct TimeBinding {
     FAUSTFLOAT* zone;
     TimeSource source;
@@ -96,6 +107,10 @@ struct TimeBinding {
 // the track's clock and loads the sample files named in soundfile().
 class BindingUI final : public SoundUIInterface {
 public:
+    // Which voice is being scanned, or -1 for anything that is not a voice.
+    int voice = -1;
+    std::vector<ExpressionBinding>* expression = nullptr;
+
     BindingUI(std::vector<TimeBinding>& bindings, std::vector<std::unique_ptr<Soundfile>>& sounds,
               std::map<std::string, Soundfile*>& loaded, std::vector<std::string>& warnings,
               std::vector<std::string> searchDirs)
@@ -108,6 +123,10 @@ public:
         else if (v == "playing") bindings_.push_back({zone, TimeSource::playing});
         else if (v == "beat") bindings_.push_back({zone, TimeSource::beat});
         else if (v == "barbeat") bindings_.push_back({zone, TimeSource::barBeat});
+        else if (v == "pressure" || v == "timbre") {
+            if (voice >= 0 && expression) expression->push_back({zone, voice, v == "timbre"});
+            else warnings_.push_back("[signalbox:" + v + "] only does something in an instrument's voice");
+        }
         else warnings_.push_back("unknown [signalbox:" + v + "] tag ignored");
     }
 
@@ -272,6 +291,7 @@ public:
     }
 
     std::vector<TimeBinding> bindings;
+    std::vector<ExpressionBinding> expression;
     std::vector<ModuleParam> params;
     std::vector<ModuleReadout> meters;
     std::vector<std::unique_ptr<Soundfile>> sounds;
@@ -281,6 +301,8 @@ public:
         if (sampleRate != sampleRate_) {
             dsp_->init(static_cast<int>(sampleRate));
             sampleRate_ = sampleRate;
+            // A tagged control starts at rest whatever its slider says.
+            for (const auto& b : expression) *b.zone = b.timbre ? FAUSTFLOAT(0.5) : FAUSTFLOAT(0);
         }
         const int n = std::max(1, maxBlockSize);
         inBufs_.assign(static_cast<size_t>(std::max(inputs_, 1)), std::vector<float>(n, 0.0f));
@@ -315,6 +337,8 @@ public:
     void reset() override {
         if (poly_) poly_->allNotesOff(true);
         bends_.reset();
+        pressure_.fill(0.0f);
+        timbre_.fill(0.5f);
         dsp_->instanceClear();
     }
     bool isInstrument() const override { return poly_ != nullptr; }
@@ -390,12 +414,30 @@ private:
         if (e.isNoteOn()) {
             poly_->keyOn(channel, e.data1, e.data2);
             if (bends_.semitones(channel) != 0.0f) bendVoices(channel);
+            if (!expression.empty()) expressVoices(channel);
         } else if (e.isNoteOff()) {
             poly_->keyOff(channel, e.data1, e.data2);
         } else if ((e.status & 0xF0) == 0xB0 && (e.data1 == 120 || e.data1 == 123)) {
             poly_->allNotesOff(e.data1 == 120);
+        } else if ((e.status & 0xF0) == 0xD0) {
+            pressure_[static_cast<size_t>(channel)] = static_cast<float>(e.data1) / 127.0f;
+            if (!expression.empty()) expressVoices(channel);
+        } else if ((e.status & 0xF0) == 0xB0 && e.data1 == 74) {
+            timbre_[static_cast<size_t>(channel)] = static_cast<float>(e.data2) / 127.0f;
+            if (!expression.empty()) expressVoices(channel);
         } else if (const int bent = bends_.handle(e); bent >= 0) {
             bendVoices(bent);
+        }
+    }
+
+    // Feeds the held notes of a channel (0: of every channel) their
+    // channel's pressure and timbre. Pressure on channel 1 presses them all.
+    void expressVoices(int channel) {
+        for (const auto& b : expression) {
+            const auto* v = poly_->fVoiceTable[static_cast<size_t>(b.voice)];
+            if (v->fCurNote < 0 || (channel != 0 && v->fChannel != channel)) continue;
+            const auto ch = static_cast<size_t>(v->fChannel & 0x0F);
+            *b.zone = static_cast<FAUSTFLOAT>(b.timbre ? timbre_[ch] : std::max(pressure_[0], pressure_[ch]));
         }
     }
 
@@ -455,6 +497,12 @@ private:
     std::unique_ptr<::dsp> dsp_;
     mydsp_poly* poly_;
     ChannelBends bends_;
+    std::array<float, 16> pressure_{};
+    std::array<float, 16> timbre_ = [] {
+        std::array<float, 16> a;
+        a.fill(0.5f);
+        return a;
+    }();
     std::string name_;
     double latencySeconds_ = 0.0;
     int latencyFrames_ = 0;
@@ -548,7 +596,12 @@ FaustCompileResult compileFaust(const std::string& code, const std::string& name
     if (!options.sourcePath.empty()) dirs.push_back(fs::path(options.sourcePath).parent_path().string());
     for (const auto& d : soundfilePaths()) dirs.push_back(d);
     BindingUI binder(module->bindings, module->sounds, module->loadedSounds, r.warnings, dirs);
-    module->forEachControlOwner(effect, [&](::dsp* d) { d->buildUserInterface(&binder); });
+    binder.expression = &module->expression;
+    int scanned = 0;
+    module->forEachControlOwner(effect, [&](::dsp* d) {
+        binder.voice = poly != nullptr && d != effect ? scanned++ : -1;
+        d->buildUserInterface(&binder);
+    });
     ParamUI paramUI(module->params);
     module->forEachControlOwner(effect, [&](::dsp* d) {
         paramUI.voice = poly != nullptr && d != effect;

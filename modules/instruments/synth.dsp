@@ -25,6 +25,12 @@ freq = hslider("freq", 220, 20, 20000, 0.01);   // note pitch in Hz
 gain = hslider("gain", 0.8, 0, 1, 0.01);        // note velocity, 0 to 1
 gate = button("gate");                          // 1 while the key is held
 
+// ---- Set by each note's own expression, from an MPE controller or the note
+// lanes of a clip. Pressure is 0 until a key is pressed harder; timbre rests
+// at 0.5. Both open or close the filter for that note alone.
+pressure = hslider("pressure [signalbox:pressure]", 0, 0, 1, 0.001) : si.smoo;
+timbre   = hslider("timbre [signalbox:timbre]", 0.5, 0, 1, 0.001) - 0.5 : si.smoo;   // -0.5 to 0.5
+
 // ---- Oscillators ----
 // shape: 0 = sawtooth (bright, buzzy), 1 = square (hollow, woody).
 shape  = hslider("[1]shape", 0, 0, 1, 0.01);
@@ -55,7 +61,7 @@ ampEnv    = en.adsr(attack, decay, sustain, release, gate);
 filterEnv = en.adsr(attack, decay * 1.5, sustain * 0.5, release, gate);
 
 // The filter's cutoff follows the envelope, capped safely below Nyquist.
-fc = min(cutoff * pow(2, envAmount * filterEnv), ma.SR * 0.45);
+fc = max(20, min(cutoff * pow(2, envAmount * filterEnv + pressure * 2 + timbre * 4), ma.SR * 0.45));
 
 process = oscillators : fi.resonlp(fc, resonance, 1) : *(ampEnv * gain * volume);
 
