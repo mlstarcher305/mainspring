@@ -2662,6 +2662,155 @@ export const tools = [
     }
   },
   {
+    "name": "mixer_presets",
+    "method": "mixer.presets",
+    "description": "List the presets of the sound module in a slot.\n\nPresets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.\n\nCan fail with: 1001 Not found.\n\nExample (A built-in synth has no presets): {\"strip\":\"bells\",\"slot\":0}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a bus id or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+        }
+      },
+      "required": [
+        "strip",
+        "slot"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_applyPreset",
+    "method": "mixer.applyPreset",
+    "description": "Set a slot's parameters from one of its presets.\n\nEvery parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters.\n\nCan fail with: 1001 Not found.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a bus id or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "The preset's name, from mixer.presets."
+        }
+      },
+      "required": [
+        "strip",
+        "slot",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_savePreset",
+    "method": "mixer.savePreset",
+    "description": "Save a slot's parameter values as a preset.\n\nWrites the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/MODULE/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; a module's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \\ : * ? \" < > |.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1006 Failed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a bus id or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "What to call the preset."
+        }
+      },
+      "required": [
+        "strip",
+        "slot",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_removePreset",
+    "method": "mixer.removePreset",
+    "description": "Remove a preset someone saved.\n\nMoves the preset's file to ~/.signalbox/removed, so a slip can be undone by moving it back. Presets that came with a module stay; if a saved preset was hiding one of those, the module's own shows again.\n\nCan fail with: 1001 Not found; 1004 Invalid value.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A track id, a bus id or \"master\"."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "The preset's name, from mixer.presets."
+        }
+      },
+      "required": [
+        "strip",
+        "slot",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "export_start",
     "method": "export.start",
     "description": "Render the project to audio files: the mix, and optionally stems and chosen groups.\n\nRendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1007 Only from this computer; 1010 Show-safe mode is on.\n\nExample (Export the mix and stems): {\"folder\":\"{tmp}/bounce\",\"stems\":true,\"endSeconds\":1}",

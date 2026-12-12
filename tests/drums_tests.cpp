@@ -357,6 +357,10 @@ TEST_CASE("a preset sets several parameters as one undo step, and can put the re
     for (const auto& v : s.parameters(t, 0))
         if (v.info.id == "p1.tune") CHECK(v.value == doctest::Approx(v.info.max));
 
+    // Setting nothing is no edit: the last undo step is still the preset before it.
+    const auto steps = s.history().undo.size();
+    CHECK(s.setParameters(t, 0, {}, false, error) == 0);
+    CHECK(s.history().undo.size() == steps);
     CHECK(s.setParameters(t, 9, {}, false, error) == -1);
     CHECK(s.setParameters("nobody", 0, {}, false, error) == -1);
 }

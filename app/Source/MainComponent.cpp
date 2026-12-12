@@ -1734,7 +1734,10 @@ void MainComponent::addPresetItems(juce::PopupMenu& menu, const std::string& tra
     SlotSpec spec;
     for (const auto& t : state_.tracks)
         if (t.id == trackId && slot >= 0 && slot < static_cast<int>(t.slots.size())) spec = t.slots[static_cast<size_t>(slot)].spec;
-    if (spec.kind != "plugin") return;
+    if (spec.kind != "plugin") {
+        addModulePresetItems(menu, trackId, slot);
+        return;
+    }
     std::optional<juce::PluginDescription> desc;
     for (const auto& d : scanner_->list().getTypes())
         if (PluginCatalog::idOf(d) == juce::String(spec.pluginId)) desc = d;
@@ -1792,6 +1795,53 @@ void MainComponent::addPresetItems(juce::PopupMenu& menu, const std::string& tra
         folder.createDirectory();
         folder.startAsProcess();
     });
+    menu.addSubMenu("Presets", presets);
+}
+
+// Presets of the sound module in a slot (a track's or a group's), through the
+// same calls outside programs use (mixer.presets and friends).
+void MainComponent::addModulePresetItems(juce::PopupMenu& menu, const std::string& strip, int slot) {
+    if (!api_) return;
+    juce::Component::SafePointer<MainComponent> safe(this);
+    // Runs one of the preset calls as the app itself and says what went wrong, if anything.
+    auto call = [safe, strip, slot](const char* method, const juce::String& name) -> api::json {
+        if (!safe || !safe->api_) return nullptr;
+        api::json params{{"strip", strip}, {"slot", slot}};
+        if (name.isNotEmpty()) params["name"] = name.toStdString();
+        try {
+            api::CallContext ctx;
+            return safe->api_->api().call(method, params, ctx);
+        } catch (const std::exception& e) {
+            safe->log("Presets: " + juce::String(e.what()));
+            return nullptr;
+        }
+    };
+    const api::json list = call("mixer.presets", {});
+    if (!list.is_object() || !list.value("canSave", false)) return;
+    juce::PopupMenu presets, remove;
+    for (const auto& one : list["presets"]) {
+        const juce::String name(one.value("name", std::string()));
+        presets.addItem(name, [call, name] { call("mixer.applyPreset", name); });
+        if (one.value("source", std::string()) == "user")
+            remove.addItem(name, [safe, call, name] {
+                if (call("mixer.removePreset", name).is_object() && safe) safe->log("Removed the preset \"" + name + "\".");
+            });
+    }
+    if (presets.getNumItems() > 0) presets.addSeparator();
+    presets.addItem("Save preset...", [safe, call] {
+        if (!safe) return;
+        auto* aw = new juce::AlertWindow("Save preset", "A name for this preset:", juce::MessageBoxIconType::NoIcon);
+        aw->addTextEditor("name", "My preset");
+        aw->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        aw->enterModalState(true, juce::ModalCallbackFunction::create([safe, aw, call](int r) {
+                                if (!safe || r != 1) return;
+                                const auto name = aw->getTextEditorContents("name").trim();
+                                if (call("mixer.savePreset", name).is_object()) safe->log("Saved the preset \"" + name + "\".");
+                            }),
+                            true);
+    });
+    if (remove.getNumItems() > 0) presets.addSubMenu("Remove", remove);
     menu.addSubMenu("Presets", presets);
 }
 
@@ -1880,7 +1930,8 @@ void MainComponent::showInstrumentMenu(const std::string& trackId, juce::Compone
     m.addItem(4, "None");
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
                     [safe = juce::Component::SafePointer<MainComponent>(this), trackId, specs](int r) {
-                        if (!safe || r == 0) return;
+                        // Items that act on their own (presets, racks) come back as -1: they are done already.
+                        if (!safe || r <= 0) return;
                         if (r == 5) {
                             safe->toggleSandbox(trackId, 0);
                             return;
@@ -2329,6 +2380,7 @@ void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Co
         m.addSeparator();
         m.addItem(3, "Clear");
         m.addItem(4, "Remove this slot");
+        addModulePresetItems(m, busId, slot);
     }
     m.showMenuAsync(
         juce::PopupMenu::Options().withTargetComponent(target),

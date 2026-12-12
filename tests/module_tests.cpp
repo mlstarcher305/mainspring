@@ -23,6 +23,8 @@
 #include <string>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 #include "signalbox/FaustModule.h"
 #include "signalbox/Wav.h"
 
@@ -1230,6 +1232,59 @@ TEST_SUITE("modules") {
         CHECK(allFinite(ref.audio));
         checkReference("transient", ref.audio);
         checkSpeed("transient shaper", ref);
+    }
+
+    TEST_CASE("the presets that come with a module name its own parameters, in range, and sound") {
+        int files = 0;
+        for (const auto& entry : fs::recursive_directory_iterator(SIGNALBOX_MODULES_DIR)) {
+            const std::string file = entry.path().filename().string();
+            const std::string ending = ".presets.json";
+            if (file.size() <= ending.size() || file.compare(file.size() - ending.size(), ending.size(), ending) != 0) continue;
+            ++files;
+            const auto rel = fs::relative(entry.path(), SIGNALBOX_MODULES_DIR).string();
+            CAPTURE(rel);
+            std::ifstream in(entry.path());
+            const auto doc = nlohmann::json::parse(in, nullptr, false);
+            REQUIRE(doc.is_object());
+            CHECK(doc.value("format", "") == "signalbox-presets");
+            REQUIRE(doc["presets"].is_array());
+            CHECK(doc["presets"].size() >= 2);
+            // The module it belongs to is the .dsp of the same name beside it.
+            std::string module = rel.substr(0, rel.size() - ending.size()) + ".dsp";
+            const auto infos = load(module).processor->parameters();
+            std::vector<std::string> names;
+            for (const auto& preset : doc["presets"]) {
+                const std::string name = preset.value("name", "");
+                CAPTURE(name);
+                CHECK_FALSE(name.empty());
+                CHECK(name.size() <= 80);
+                CHECK(name.find_first_of("/\\:*?\"<>|") == std::string::npos);
+                CHECK(std::find(names.begin(), names.end(), name) == names.end());
+                names.push_back(name);
+                REQUIRE(preset["values"].is_object());
+                std::map<std::string, float> values;
+                for (auto it = preset["values"].begin(); it != preset["values"].end(); ++it) {
+                    const std::string id = it.key();
+                    CAPTURE(id);
+                    const auto info = std::find_if(infos.begin(), infos.end(), [&](const ParameterInfo& i) { return i.id == id; });
+                    REQUIRE(info != infos.end());
+                    REQUIRE(it.value().is_number());
+                    const float v = it.value().get<float>();
+                    CHECK(v >= std::min(info->min, info->max));
+                    CHECK(v <= std::max(info->min, info->max));
+                    values[id] = v;
+                }
+                // It makes a sound, and a full chord stays under full scale.
+                auto m = load(module, values);
+                if (m.processor->isInstrument()) {
+                    auto r = render(*m.processor, 1.5, nullptr, {{0.1, 1.0, 48, 110}, {0.1, 1.0, 55, 110}, {0.1, 1.0, 60, 110}, {0.1, 1.0, 64, 110}});
+                    CHECK(allFinite(r.audio));
+                    CHECK(rms(r.audio, 0.1, 0.4) > 0.003);
+                    CHECK(peak(r.audio) <= 1.0);
+                }
+            }
+        }
+        CHECK(files >= 5);
     }
 
     TEST_CASE("limiter: nothing passes the ceiling, quiet sound is left alone, and it says how late it is") {

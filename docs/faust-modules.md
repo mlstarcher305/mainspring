@@ -31,6 +31,9 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 
+The Organ, Electric Piano, Bass, Strings and Simple Synth come with presets, and you can save your own for any
+module: see [PRESETS.md](PRESETS.md).
+
 Want to hear them before opening the app? The Mac download has short renders of each one in
 `modules/renders/` (the same files the automated tests compare against).
 

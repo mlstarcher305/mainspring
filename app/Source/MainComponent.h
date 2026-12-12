@@ -177,6 +177,7 @@ private:
     void addPluginToSelected(const juce::PluginDescription& d, const std::string& state);
     // Factory programs, saved presets and "Save preset..." for a plugin slot.
     void addPresetItems(juce::PopupMenu& menu, const std::string& trackId, int slot);
+    void addModulePresetItems(juce::PopupMenu& menu, const std::string& strip, int slot);
     void showAddMenu();
     void openDemo();
     void toggleLoop();

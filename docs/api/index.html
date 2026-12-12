@@ -139,6 +139,10 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.parameters">mixer.parameters</a>
 <a href="#mixer.readouts">mixer.readouts</a>
 <a href="#mixer.setParameter">mixer.setParameter</a>
+<a href="#mixer.presets">mixer.presets</a>
+<a href="#mixer.applyPreset">mixer.applyPreset</a>
+<a href="#mixer.savePreset">mixer.savePreset</a>
+<a href="#mixer.removePreset">mixer.removePreset</a>
 <a href="#mixer.controls">mixer.controls</a>
 <a href="#mixer.setControl">mixer.setControl</a>
 <a href="#mixer.pinControl">mixer.pinControl</a>
@@ -451,6 +455,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-KeyChange">KeyChange</a>
 <a href="#type-ClockTuning">ClockTuning</a>
 <a href="#type-PadEffect">PadEffect</a>
+<a href="#type-Preset">Preset</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -5540,6 +5545,116 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/setParameter &quot;bells&quot; 0 &quot;nope&quot; 1</pre>
+</section>
+<section class="m" id="mixer.presets"><h3>mixer.presets</h3><p class="sum">List the presets of the sound module in a slot.</p>
+<p class="desc">Presets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 (instrument) and up on tracks, 0 and up on buses. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+</table>
+<div>Result: <code>{ presets: Preset[]; /** Whether mixer.savePreset works for this slot. */ canSave: boolean; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A built-in synth has no presets</div>
+<pre>await ms.mixer.presets({ strip: &quot;bells&quot;, slot: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.presets&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;presets&quot;: [],
+  &quot;canSave&quot;: false
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No such slot</div>
+<pre>await ms.mixer.presets({ strip: &quot;bells&quot;, slot: 99 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.presets&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 99
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="mixer.applyPreset"><h3>mixer.applyPreset</h3><p class="sum">Set a slot's parameters from one of its presets.</p>
+<p class="desc">Every parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/applyPreset strip slot name</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 (instrument) and up on tracks, 0 and up on buses. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>name</code> <span class="req">required</span></td><td><code>string</code></td><td>The preset's name, from mixer.presets. <span style="color:var(--muted)">(1 to 80 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ name: string; source: &quot;module&quot; | &quot;user&quot;; /** How many of the preset's values the module took. */ set: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown preset is not found</div>
+<pre>await ms.mixer.applyPreset({ strip: &quot;bells&quot;, slot: 0, name: &quot;Glass&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.applyPreset&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 0,
+    &quot;name&quot;: &quot;Glass&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/applyPreset &quot;bells&quot; 0 &quot;Glass&quot;</pre>
+</section>
+<section class="m" id="mixer.savePreset"><h3>mixer.savePreset</h3><p class="sum">Save a slot's parameter values as a preset.</p>
+<p class="desc">Writes the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/MODULE/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; a module's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \ : * ? &quot; &lt; &gt; |.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 (instrument) and up on tracks, 0 and up on buses. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>name</code> <span class="req">required</span></td><td><code>string</code></td><td>What to call the preset. <span style="color:var(--muted)">(1 to 80 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ name: string; source: &quot;user&quot;; /** The file it was written to. */ path: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1003</code> Capability unavailable, <code>1006</code> Failed</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A built-in synth takes no presets</div>
+<pre>await ms.mixer.savePreset({ strip: &quot;bells&quot;, slot: 0, name: &quot;Glass&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.savePreset&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 0,
+    &quot;name&quot;: &quot;Glass&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="mixer.removePreset"><h3>mixer.removePreset</h3><p class="sum">Remove a preset someone saved.</p>
+<p class="desc">Moves the preset's file to ~/.signalbox/removed, so a slip can be undone by moving it back. Presets that came with a module stay; if a saved preset was hiding one of those, the module's own shows again.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot: 0 (instrument) and up on tracks, 0 and up on buses. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>name</code> <span class="req">required</span></td><td><code>string</code></td><td>The preset's name, from mixer.presets. <span style="color:var(--muted)">(1 to 80 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The name of the preset that was removed. */ removed: string; /** Where its file is now. */ movedTo: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown preset is not found</div>
+<pre>await ms.mixer.removePreset({ strip: &quot;bells&quot;, slot: 0, name: &quot;Glass&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.removePreset&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 0,
+    &quot;name&quot;: &quot;Glass&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="mixer.controls"><h3>mixer.controls</h3><p class="sum">List a strip's controls: its faders, knobs and toggles, with their units and values.</p>
 <p class="desc">Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.</p>
@@ -14019,6 +14134,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   pluginId?: string;
   /** For plugins: run it in its own process. */
   sandbox?: boolean;
+};</pre></section>
+<section class="m" id="type-Preset"><h3>Preset</h3><p class="desc">A named set of parameter values for a sound module.</p>
+<pre>type Preset = {
+  /** The preset's name, as shown in menus. */
+  name: string;
+  /** &quot;module&quot;: it came with the module (the NAME.presets.json file beside it). &quot;user&quot;: someone saved it on this computer. */
+  source: &quot;module&quot; | &quot;user&quot;;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

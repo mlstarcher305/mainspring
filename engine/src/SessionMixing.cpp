@@ -1592,7 +1592,6 @@ bool Session::setParameter(const std::string& strip, int slot, const std::string
 
 int Session::setParameters(const std::string& strip, int slot, const std::map<std::string, float>& values,
                            bool othersToDefault, std::string& error) {
-    EditScope editScope(*this, "Preset");
     SessionMixer::Ref r = SessionMixer::find(*this, strip);
     if (!r.model) {
         error = "no track or bus " + strip;
@@ -1604,6 +1603,9 @@ int Session::setParameters(const std::string& strip, int slot, const std::map<st
     }
     // A copy: setting a parameter may refresh the list it came from.
     const std::vector<ParameterInfo> infos = r.model->paramInfos[static_cast<size_t>(slot)];
+    // Nothing to set is no edit: no undo step for it.
+    if (infos.empty() || (values.empty() && !othersToDefault)) return 0;
+    EditScope editScope(*this, "Preset");
     int named = 0;
     for (const auto& info : infos) {
         const auto it = values.find(info.id);

@@ -1,0 +1,102 @@
+// Presets of a sound module over the API: a module's own come from the file beside it, saved ones from the presets folder.
+// SPDX-License-Identifier: MIT
+import assert from 'node:assert/strict';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { repoRoot } from '../../tools/apigen/lib.mjs';
+import { withServer } from './harness.mjs';
+
+const ok = async (s, name, params) => {
+  const reply = await s.rpc(name, params);
+  assert.equal(reply.error, undefined, `${name}: ${JSON.stringify(reply.error)}`);
+  return reply.result;
+};
+const fails = async (s, name, params, code) => {
+  const reply = await s.rpc(name, params);
+  assert.equal(reply.error?.code, code, `${name}: ${JSON.stringify(reply)}`);
+};
+
+test('a module brings presets, people save their own, and applying one is one undo step', () =>
+  withServer([], async (s) => {
+    // A WebAssembly module in the user's modules folder, with two presets beside it.
+    const modules = join(s.tmp, 'modules');
+    mkdirSync(modules, { recursive: true });
+    const module = join(modules, 'gain.wasm');
+    copyFileSync(join(repoRoot, 'modules', 'wasm', 'gain.wasm'), module);
+    await ok(s, 'slots.set', { track: 'bells', slot: 1, kind: 'wasm', path: module });
+    let params = [];
+    for (let i = 0; i < 100 && !params.length; ++i) {
+      await new Promise((r) => setTimeout(r, 50));
+      params = (await ok(s, 'mixer.parameters', { strip: 'bells', slot: 1 })).parameters;
+    }
+    assert.ok(params.length >= 1, 'the module loaded');
+    const [first] = params;
+    const quiet = first.min + (first.max - first.min) * 0.25;
+    writeFileSync(
+      join(modules, 'gain.presets.json'),
+      JSON.stringify({
+        format: 'signalbox-presets',
+        presets: [
+          { name: 'Quiet', values: { [first.id]: quiet, 'not a parameter': 3 } },
+          { name: 'As it starts', values: {} },
+          { name: 'bad/name', values: {} },
+        ],
+      }),
+    );
+    const value = async () => (await ok(s, 'mixer.parameters', { strip: 'bells', slot: 1 })).parameters[0].value;
+
+    let list = await ok(s, 'mixer.presets', { strip: 'bells', slot: 1 });
+    assert.deepEqual(list, { presets: [{ name: 'As it starts', source: 'module' }, { name: 'Quiet', source: 'module' }], canSave: true });
+
+    // Applying sets what the preset names and skips what the module does not have.
+    assert.deepEqual(await ok(s, 'mixer.applyPreset', { strip: 'bells', slot: 1, name: 'Quiet' }), { name: 'Quiet', source: 'module', set: 1 });
+    assert.ok(Math.abs((await value()) - quiet) < 1e-4);
+    // A preset that names nothing puts everything back where the module starts.
+    await ok(s, 'mixer.applyPreset', { strip: 'bells', slot: 1, name: 'As it starts' });
+    assert.ok(Math.abs((await value()) - first.default) < 1e-4);
+    // One undo brings the last preset's sound back.
+    await ok(s, 'project.undo', {});
+    assert.ok(Math.abs((await value()) - quiet) < 1e-4);
+
+    // Saving writes the values to the presets folder beside the modules folder.
+    const mine = first.min + (first.max - first.min) * 0.75;
+    await ok(s, 'mixer.setParameter', { strip: 'bells', slot: 1, id: first.id, value: mine });
+    const saved = await ok(s, 'mixer.savePreset', { strip: 'bells', slot: 1, name: 'Mine' });
+    assert.equal(saved.source, 'user');
+    assert.equal(saved.path, join(s.tmp, 'presets', 'gain', 'Mine.json'));
+    const file = JSON.parse(readFileSync(saved.path, 'utf8'));
+    assert.equal(file.format, 'signalbox-preset');
+    assert.ok(Math.abs(file.values[first.id] - mine) < 1e-4);
+    // A saved preset with a module preset's name is shown in its place.
+    await ok(s, 'mixer.savePreset', { strip: 'bells', slot: 1, name: 'Quiet' });
+    list = await ok(s, 'mixer.presets', { strip: 'bells', slot: 1 });
+    assert.deepEqual(list.presets, [
+      { name: 'As it starts', source: 'module' },
+      { name: 'Mine', source: 'user' },
+      { name: 'Quiet', source: 'user' },
+    ]);
+    await ok(s, 'mixer.applyPreset', { strip: 'bells', slot: 1, name: 'As it starts' });
+    assert.deepEqual(await ok(s, 'mixer.applyPreset', { strip: 'bells', slot: 1, name: 'Mine' }), { name: 'Mine', source: 'user', set: params.length });
+    assert.ok(Math.abs((await value()) - mine) < 1e-4);
+
+    // Removing moves the file away; the module's own shows again and cannot be removed.
+    const gone = await ok(s, 'mixer.removePreset', { strip: 'bells', slot: 1, name: 'Quiet' });
+    assert.equal(gone.removed, 'Quiet');
+    assert.ok(existsSync(gone.movedTo));
+    assert.ok(!existsSync(join(s.tmp, 'presets', 'gain', 'Quiet.json')));
+    list = await ok(s, 'mixer.presets', { strip: 'bells', slot: 1 });
+    assert.deepEqual(list.presets[2], { name: 'Quiet', source: 'module' });
+    await fails(s, 'mixer.removePreset', { strip: 'bells', slot: 1, name: 'Quiet' }, 1004);
+    await fails(s, 'mixer.removePreset', { strip: 'bells', slot: 1, name: 'Never saved' }, 1001);
+
+    // Names that cannot be file names are refused, and nothing is written outside the folder.
+    for (const name of ['../escape', 'a/b', '.hidden', 'what?'])
+      await fails(s, 'mixer.savePreset', { strip: 'bells', slot: 1, name }, 1004);
+    assert.ok(!existsSync(join(s.tmp, 'presets', 'escape.json')));
+
+    // Slots that hold something else have no presets.
+    assert.deepEqual(await ok(s, 'mixer.presets', { strip: 'bells', slot: 0 }), { presets: [], canSave: false });
+    await fails(s, 'mixer.savePreset', { strip: 'bells', slot: 0, name: 'Mine' }, 1004);
+    await fails(s, 'mixer.presets', { strip: 'nobody', slot: 0 }, 1001);
+  }));

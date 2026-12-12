@@ -7386,6 +7386,384 @@
       "x-permission": "mixer"
     },
     {
+      "name": "mixer.presets",
+      "summary": "List the presets of the sound module in a slot.",
+      "description": "Presets are named sets of parameter values for a Faust or WebAssembly module. A module brings its own in a NAME.presets.json file beside it, and people save more with mixer.savePreset. A slot that holds something else (a built-in, a plugin, an empty slot) has none, and canSave is false for it. Sorted by name; a saved preset hides a module's preset of the same name.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "presets",
+            "canSave"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "presets": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Preset"
+              }
+            },
+            "canSave": {
+              "type": "boolean",
+              "description": "Whether mixer.savePreset works for this slot."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "A built-in synth has no presets",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "presets": [],
+              "canSave": false
+            }
+          }
+        },
+        {
+          "name": "No such slot",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 99
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.applyPreset",
+      "summary": "Set a slot's parameters from one of its presets.",
+      "description": "Every parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "name",
+          "description": "The preset's name, from mixer.presets.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "name",
+            "source",
+            "set"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "module",
+                "user"
+              ]
+            },
+            "set": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many of the preset's values the module took."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "slot",
+          "name"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "An unknown preset is not found",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            },
+            {
+              "name": "name",
+              "value": "Glass"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.savePreset",
+      "summary": "Save a slot's parameter values as a preset.",
+      "description": "Writes the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/MODULE/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; a module's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \\ : * ? \" < > |.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "name",
+          "description": "What to call the preset.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "name",
+            "source",
+            "path"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "user"
+              ]
+            },
+            "path": {
+              "type": "string",
+              "description": "The file it was written to."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/Unavailable"
+        },
+        {
+          "$ref": "#/components/errors/Failed"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "A built-in synth takes no presets",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            },
+            {
+              "name": "name",
+              "value": "Glass"
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
+      "name": "mixer.removePreset",
+      "summary": "Remove a preset someone saved.",
+      "description": "Moves the preset's file to ~/.signalbox/removed, so a slip can be undone by moving it back. Presets that came with a module stay; if a saved preset was hiding one of those, the module's own shows again.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "A track id, a bus id or \"master\".",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "name",
+          "description": "The preset's name, from mixer.presets.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed",
+            "movedTo"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "removed": {
+              "type": "string",
+              "description": "The name of the preset that was removed."
+            },
+            "movedTo": {
+              "type": "string",
+              "description": "Where its file is now."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "An unknown preset is not found",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 0
+            },
+            {
+              "name": "name",
+              "value": "Glass"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "mixer"
+    },
+    {
       "name": "export.start",
       "summary": "Render the project to audio files: the mix, and optionally stems and chosen groups.",
       "description": "Rendering happens offline, in the background, faster than real time, while you keep playing. It renders a copy of the project as it is when you call. export.progress reports progress and the files when it is done. Only from programs on this computer.",
@@ -31781,6 +32159,29 @@
           "sandbox": {
             "type": "boolean",
             "description": "For plugins: run it in its own process."
+          }
+        }
+      },
+      "Preset": {
+        "type": "object",
+        "required": [
+          "name",
+          "source"
+        ],
+        "additionalProperties": false,
+        "description": "A named set of parameter values for a sound module.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The preset's name, as shown in menus."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "module",
+              "user"
+            ],
+            "description": "\"module\": it came with the module (the NAME.presets.json file beside it). \"user\": someone saved it on this computer."
           }
         }
       }

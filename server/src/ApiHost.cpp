@@ -137,6 +137,7 @@ bool ApiHost::start(std::string* error) {
     themes_->bind(*api_);
     layouts_->bind(*api_);
     bindLibrary();
+    bindPresets();
     bindSamples();
     ServerOptions so;
     so.httpPort = options_.httpPort;
