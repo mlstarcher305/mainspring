@@ -1,0 +1,19 @@
+{
+  "id": "org.signalbox.examples.motor-axis",
+  "name": "Motor axis",
+  "description": "One axis of a machine: where it should be and how fast it may move, as curves on a clock, with cues for homing and stops. Route it to an output port that drives the motor.",
+  "holds": ["signal"],
+  "inputs": { "audio": false, "midi": false },
+  "signal": {
+    "port": "",
+    "loop": 0,
+    "lanes": [
+      { "id": "position", "name": "Position", "kind": "curve", "min": 0, "max": 1, "default": 0, "address": "/axis/position" },
+      { "id": "speed", "name": "Speed limit", "kind": "curve", "min": 0, "max": 1, "default": 1, "address": "/axis/speed" },
+      { "id": "cues", "name": "Cues", "kind": "cues", "address": "/axis/cue" }
+    ]
+  },
+  "editor": "signal-lanes",
+  "lane": "signal",
+  "colour": "#0d9488"
+}

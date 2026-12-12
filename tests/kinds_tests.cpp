@@ -123,17 +123,17 @@ TEST_SUITE("kinds") {
 
     TEST_CASE("a kind package from a folder: its own inputs, slots, look and mixer strip") {
         const fs::path root = tempDir("folder");
-        writeKind(root / "tape",
-                  {{"id", "test.tape"},
-                   {"name", "Tape"},
+        writeKind(root / "cart",
+                  {{"id", "test.cart"},
+                   {"name", "Cart"},
                    {"holds", {"audio"}},
                    {"inputs", {{"audio", true}}},
                    {"monitor", "on"},
                    {"gain", 0.5},
                    {"player", "varispeed"},
                    {"slots", {{{"slot", 1}, {"kind", "pathcheck"}, {"path", "saturate.dsp"}}}},
-                   {"editor", "audio"},
-                   {"lane", "waveform"},
+                   {"editor", "none"},
+                   {"lane", "blocks"},
                    {"colour", "#c2410c"},
                    {"controls",
                     {{{"id", "level"}, {"label", "Level"}, {"kind", "fader"}, {"unit", "dB"}, {"min", 0}, {"max", 4},
@@ -156,23 +156,23 @@ TEST_SUITE("kinds") {
         REQUIRE(errors.size() == 1);
         CHECK(errors[0].find("broken") != std::string::npos);
 
-        const std::string id = s.addTrack("test.tape");
+        const std::string id = s.addTrack("test.cart");
         REQUIRE(!id.empty());
         s.idle();
         const auto st = s.state();
         const TrackInfo* t = trackById(st, id);
         REQUIRE(t);
-        CHECK(t->name == "Tape 1");
-        CHECK(t->kind == "test.tape");
+        CHECK(t->name == "Cart 1");
+        CHECK(t->kind == "test.cart");
         CHECK(t->player == ClipPlayer::Varispeed);
-        CHECK(t->kindName == "Tape");
+        CHECK(t->kindName == "Cart");
         CHECK(t->colour == "#c2410c");
         CHECK(t->monitor == MonitorMode::On);
         CHECK(t->gain == doctest::Approx(0.5f));
         CHECK(t->inputLeft == 0);
         // A relative path is inside the package folder.
-        CHECK(fs::path(t->slots[1].spec.path) == (root / "tape" / "saturate.dsp").lexically_normal());
-        CHECK(fs::path(seenPath) == (root / "tape" / "saturate.dsp").lexically_normal());
+        CHECK(fs::path(t->slots[1].spec.path) == (root / "cart" / "saturate.dsp").lexically_normal());
+        CHECK(fs::path(seenPath) == (root / "cart" / "saturate.dsp").lexically_normal());
 
         const auto controls = s.controls(id);
         REQUIRE(controls.size() == 2);
@@ -195,20 +195,111 @@ TEST_SUITE("kinds") {
         const auto st2 = bare.state();
         const TrackInfo* t2 = trackById(st2, id);
         REQUIRE(t2);
-        CHECK(t2->kind == "test.tape");
-        CHECK(t2->kindName == "test.tape");
+        CHECK(t2->kind == "test.cart");
+        CHECK(t2->kindName == "test.cart");
         CHECK(t2->monitor == MonitorMode::On);
         CHECK(t2->editor == "piano-roll");  // no clips yet: nothing says audio
-        CHECK(json::parse(bare.toJson())["tracks"][2]["kind"] == "test.tape");
+        CHECK(json::parse(bare.toJson())["tracks"][2]["kind"] == "test.cart");
         // Without the package its strip falls back to the standard controls.
         CHECK(control(bare.controls(id), "pan"));
 
         // Reloading the folder without the package takes it away.
-        fs::remove_all(root / "tape");
+        fs::remove_all(root / "cart");
         errors.clear();
         CHECK(s.loadKindFolder(root.string(), errors) == 0);
-        CHECK(!s.kinds().find("test.tape"));
+        CHECK(!s.kinds().find("test.cart"));
         fs::remove_all(root);
+    }
+
+    TEST_CASE("a bundled kind with a sound loaded is not a track kind: the error says what it is instead") {
+        Session s;
+        std::string error;
+        // Tape: the audio kind with an insert and a strip. It is an audio effect.
+        TrackKindDef tape;
+        REQUIRE(TrackKinds::parse({{"id", "org.example.tape"},
+                                   {"name", "Tape"},
+                                   {"holds", {"audio"}},
+                                   {"inputs", {{"audio", true}}},
+                                   {"player", "varispeed"},
+                                   {"slots", {{{"slot", 1}, {"kind", "faust"}, {"path", "/x/tape.dsp"}}}},
+                                   {"lane", "waveform"},
+                                   {"colour", "#c2410c"},
+                                   {"controls", {{{"id", "drive"}, {"kind", "knob"}, {"target", "param:1:drive"}}}}},
+                                  tape, error));
+        tape.owner = "org.example";
+        CHECK(!s.registerKind(tape, error));
+        CHECK(error.find("Audio track type") != std::string::npos);
+        CHECK(error.find("audio effect") != std::string::npos);
+        CHECK(error.find("modules/effects") != std::string::npos);
+        CHECK(error.find("docs/EXTENDING.md") != std::string::npos);
+        CHECK(!s.kinds().find("org.example.tape"));
+
+        // A drum machine: the MIDI kind with an instrument. It is an instrument.
+        TrackKindDef drums;
+        REQUIRE(TrackKinds::parse({{"id", "org.example.drums"},
+                                   {"holds", {"midi"}},
+                                   {"slots", {{{"slot", 0}, {"kind", "faust"}, {"path", "/x/drums.dsp"}}}},
+                                   {"midiEffects", {{{"kind", "builtin"}, {"name", "arpeggiator"}}}},
+                                   {"colour", "#b45309"}},
+                                  drums, error));
+        drums.owner = "org.example";
+        CHECK(!s.registerKind(drums, error));
+        CHECK(error.find("MIDI track type") != std::string::npos);
+        CHECK(error.find("instrument") != std::string::npos);
+        CHECK(error.find("modules/midi-effects") != std::string::npos);
+
+        // A different lane style or colour alone does not make a kind.
+        TrackKindDef look;
+        REQUIRE(TrackKinds::parse({{"id", "org.example.look"}, {"holds", {"midi"}}, {"lane", "blocks"}}, look, error));
+        look.owner = "org.example";
+        CHECK(!s.registerKind(look, error));
+
+        // New content or a new editor does: clips with no editor, both clip
+        // types on one track, signal lanes of its own.
+        TrackKindDef ok;
+        REQUIRE(TrackKinds::parse({{"id", "org.example.cart"}, {"holds", {"audio"}}, {"editor", "none"}}, ok, error));
+        ok.owner = "org.example";
+        CHECK(s.registerKind(ok, error));
+        REQUIRE(TrackKinds::parse({{"id", "org.example.both"}, {"holds", {"audio", "midi"}}}, ok, error));
+        ok.owner = "org.example";
+        CHECK(s.registerKind(ok, error));
+        REQUIRE(TrackKinds::parse({{"id", "org.example.axis"},
+                                   {"holds", {"signal"}},
+                                   {"signal", {{"lanes", {{{"id", "position"}, {"name", "Position"}}}}}}},
+                                  ok, error));
+        ok.owner = "org.example";
+        CHECK(s.registerKind(ok, error));
+        REQUIRE(TrackKinds::parse({{"id", "org.example.signal2"}, {"holds", {"signal"}}}, ok, error));
+        ok.owner = "org.example";
+        CHECK(!s.registerKind(ok, error));
+        CHECK(error.find("signals.registerType") != std::string::npos);
+
+        // A folder package that is a misfit is reported by the reload and not offered.
+        const fs::path root = tempDir("misfit");
+        writeKind(root / "tape", {{"id", "org.signalbox.examples.tape"}, {"holds", {"audio"}},
+                                  {"slots", {{{"slot", 1}, {"kind", "faust"}, {"path", "tape.dsp"}}}}});
+        std::vector<std::string> errors;
+        CHECK(s.loadKindFolder(root.string(), errors) == 0);
+        REQUIRE(errors.size() == 1);
+        CHECK(errors[0].find("audio effect") != std::string::npos);
+        fs::remove_all(root);
+    }
+
+    TEST_CASE("tracks saved with the old Tape and Faust drums example kinds open as audio and MIDI tracks") {
+        Session s;
+        const std::string a = s.addTrack("audio");
+        const std::string m = s.addTrack("midi");
+        json j = json::parse(s.toJson());
+        for (auto& t : j["tracks"]) {
+            if (t["id"] == a) t["kind"] = "org.signalbox.examples.tape";
+            if (t["id"] == m) t["kind"] = "org.signalbox.examples.drums";
+        }
+        Session loaded;
+        std::string error;
+        REQUIRE(loaded.loadJson(j.dump(), "", error));
+        const auto st = loaded.state();
+        CHECK(trackById(st, a)->kind == "audio");
+        CHECK(trackById(st, m)->kind == "midi");
     }
 
     TEST_CASE("a package can replace a bundled kind, and the bundled one comes back") {

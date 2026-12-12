@@ -1,6 +1,6 @@
 # Starter instruments and effects
 
-Signalbox ships with seven sound modules so the free core can make music on its own. They are plain
+Signalbox ships with eight sound modules so the free core can make music on its own. They are plain
 [Faust](https://faust.grame.fr) files in the `modules/` folder: open one in a text editor, change it, save,
 and Signalbox reloads it while it plays. They are meant to be read and taken apart.
 
@@ -13,6 +13,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
+| Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 
 Want to hear them before opening the app? The Mac download has short renders of each one in
 `modules/renders/` (the same files the automated tests compare against).

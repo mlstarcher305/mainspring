@@ -59,7 +59,13 @@ test('sound modules and kind packages: list, turn off, remove to the removed fol
       mkdirSync(join(tmp, 'kinds', 'drone'), { recursive: true });
       writeFileSync(
         join(tmp, 'kinds', 'drone', 'signalbox-kind.json'),
-        JSON.stringify({ id: 'org.example.drone', name: 'Drone', description: 'A held note.', holds: ['midi'] }),
+        JSON.stringify({ id: 'org.example.drone', name: 'Drone', description: 'Held notes with no note editor.', holds: ['midi'], editor: 'none' }),
+      );
+      // Not a track kind: an audio track with an effect loaded. Listed with the reason, and removable.
+      mkdirSync(join(tmp, 'kinds', 'tape'), { recursive: true });
+      writeFileSync(
+        join(tmp, 'kinds', 'tape', 'signalbox-kind.json'),
+        JSON.stringify({ id: 'org.example.tape', name: 'Tape', holds: ['audio'], slots: [{ slot: 1, kind: 'faust', path: 'tape.dsp' }] }),
       );
       await ms.library.reload();
 
@@ -81,6 +87,17 @@ test('sound modules and kind packages: list, turn off, remove to the removed fol
       assert.equal(drone.source, 'user');
       assert.equal(drone.path, join(tmp, 'kinds', 'drone'));
 
+      const tape = byId(items, 'kind:org.example.tape');
+      assert.equal(tape.status, 'error');
+      assert.equal(tape.enabled, false);
+      assert.match(tape.problem, /audio effect/);
+      assert.deepEqual([tape.can.toggle, tape.can.remove], [false, true]);
+      assert.ok(!(await ms.kinds.list()).kinds.some((k) => k.id === 'org.example.tape'), 'a refused package is not offered');
+      await ms.library.remove({ item: tape.id });
+      assert.ok(!existsSync(join(tmp, 'kinds', 'tape')));
+      ({ items } = await ms.library.list());
+      assert.ok(!byId(items, tape.id));
+
       // Built-ins stay.
       await assert.rejects(ms.library.remove({ item: 'kind:audio' }), /comes with Signalbox/);
       await assert.rejects(ms.library.remove({ item: 'theme:dark' }), /comes with Signalbox/);
@@ -97,7 +114,7 @@ test('sound modules and kind packages: list, turn off, remove to the removed fol
       assert.ok(!existsSync(join(tmp, 'modules', 'effects', 'fuzz.dsp')));
       await ms.library.remove({ item: drone.id });
       assert.ok(!existsSync(join(tmp, 'kinds', 'drone')));
-      assert.equal(readdirSync(join(tmp, 'removed')).length, 2);
+      assert.equal(readdirSync(join(tmp, 'removed')).length, 3);
       ({ items } = await ms.library.list());
       assert.ok(!byId(items, fuzz.id) && !byId(items, drone.id), 'both are gone from the list');
       assert.ok(!(await ms.kinds.list()).kinds.some((k) => k.id === 'org.example.drone'));

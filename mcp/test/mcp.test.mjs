@@ -107,6 +107,20 @@ test('events_wait collects events caused by other calls', () =>
     }),
   ));
 
+test('extending_guide says which kind of thing to build, and the tool list leads agents to it', () =>
+  withDaemon(({ url }) =>
+    inMemory(url, async (client) => {
+    const { tools: listed } = await client.listTools();
+    const guide = listed.find((t) => t.name === 'extending_guide');
+    assert.match(guide.description, /BEFORE building/);
+    assert.match(guide.description, /A sound is never a track kind/);
+    assert.match(listed.find((t) => t.name === 'kinds_register').description, /audio effect/);
+    const r = await client.callTool({ name: 'extending_guide', arguments: {} });
+    assert.match(r.content[0].text, /^# Extending Signalbox/);
+    assert.match(r.content[0].text, /Tape as a track type/);
+    }),
+  ));
+
 test('docs_read returns a page', () =>
   withDaemon(({ url }) =>
     inMemory(url, async (client) => {

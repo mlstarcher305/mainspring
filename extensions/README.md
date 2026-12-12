@@ -5,6 +5,12 @@ a `signalbox-extension.json` manifest, a `main.js`, usually a separate module
 with the logic (so it can be tested without Signalbox), and a `.test.mjs`
 that installs it into a real `signalboxd` and checks what it did.
 
+These are all extensions in the narrow sense: programs, views, drivers and
+packs that work over the API. An instrument, an audio effect or a MIDI effect
+is a module instead, and very little is a track kind.
+[docs/EXTENDING.md](../docs/EXTENDING.md) says which kind an idea is; the Kind
+column below uses its words.
+
 Install one while Signalbox runs:
 
 ```
@@ -16,25 +22,25 @@ an extension when files in its folder change, so editing `config.json` is
 how you change its settings. Each `main.js` starts with a comment listing
 its settings.
 
-| Extension | What it shows | Permissions |
-|---|---|---|
-| [Step sequencer](step-sequencer/) | The reference extension: a process, a panel with a 16-step grid, a Faust drum kit, code shared by both | transport, clocks, tracks, clips, slots |
-| [Tempo drift](tempo-drift/) | A long-running process changing a clock over time, and putting it back when stopped | clocks |
-| [Euclidean rhythm](euclid/) | A generator that writes notes once and exits (exit code 0 means finished) | tracks, clips |
-| [Melody maker](melody-maker/) | Seeded randomness: the same seed always gives the same melody | tracks, clips |
-| [MIDI effects pack](midi-effects-pack/) | An extension with no program: it brings three WebAssembly MIDI effects (Transpose, Velocity, Note echo) for the MIDI-effect chain. The old arpeggiator extension is now the built-in Arpeggiator MIDI effect | none |
-| [Polymeter starter](polymeter/) | Several clocks in different meters, one track on each | clocks, tracks, clips |
-| [MIDI file import](midi-import/) | Reading a file from disk and turning it into tracks; a dependency-free MIDI file parser | tracks, clips |
-| [Song end](song-end/) | Following `clocks.tick` and acting on the transport at a bar | transport, clocks |
-| [Fader swell](fader-swell/) | Writing mixer automation (fades, swells, tremolo) | tracks, mixer |
-| [Faust drone](faust-drone/) | Loading a Faust instrument from a `.dsp` file, with a fallback when the build has no Faust | tracks, clips, slots |
-| [Tap tempo](tap-tempo/) | A panel-only extension: a phone-sized page that sets a clock's tempo | none (the panel has the opener's access) |
-| [HTTP bridge](http-bridge/) | A bridge to other devices: plain HTTP for microcontrollers, scripts and home automation | transport, clocks, tracks |
-| [Event logger](event-logger/) | Listening to events without any permissions, and writing a file without restarting itself | none |
-| [Project snapshots](snapshots/) | Periodic work with `project.get`, keeping files outside the extension folder | project |
-| [DMX lights](dmx/) | An output driver: a port, track types, frames sent at their timestamps over Art-Net or DMX USB Pro; a panel with a light preview (a mirror port) and curve editor | signals, tracks, clocks, transport |
-| [OSC out](osc-out/) | A second output driver, for anything that speaks OSC (TouchDesigner, Max, Pure Data, QLab, robots on a microcontroller): curves as float messages, cues as messages, a dependency-free OSC encoder | signals, tracks |
-| [Setlist](setlist/) | Performance mode: preloading the next song, show-safe, and a panel that talks to its process over the message bus | project, transport, show |
+| Extension | Kind | What it shows | Permissions |
+|---|---|---|---|
+| [Step sequencer](step-sequencer/) | View + program | The reference extension: a process, a panel with a 16-step grid, a Faust drum kit, code shared by both | transport, clocks, tracks, clips, slots |
+| [Tempo drift](tempo-drift/) | Program | A long-running process changing a clock over time, and putting it back when stopped | clocks |
+| [Euclidean rhythm](euclid/) | Program (runs once) | A generator that writes notes once and exits (exit code 0 means finished) | tracks, clips |
+| [Melody maker](melody-maker/) | Program (runs once) | Seeded randomness: the same seed always gives the same melody | tracks, clips |
+| [MIDI effects pack](midi-effects-pack/) | Pack of MIDI effects | An extension with no program: it brings three WebAssembly MIDI effects (Transpose, Velocity, Note echo) for the MIDI-effect chain. The old arpeggiator extension is now the built-in Arpeggiator MIDI effect | none |
+| [Polymeter starter](polymeter/) | Program (runs once) | Several clocks in different meters, one track on each | clocks, tracks, clips |
+| [MIDI file import](midi-import/) | Program (runs once) | Reading a file from disk and turning it into tracks; a dependency-free MIDI file parser | tracks, clips |
+| [Song end](song-end/) | Program | Following `clocks.tick` and acting on the transport at a bar | transport, clocks |
+| [Fader swell](fader-swell/) | Program (runs once) | Writing mixer automation (fades, swells, tremolo) | tracks, mixer |
+| [Faust drone](faust-drone/) | Program that loads an instrument | Loading a Faust instrument from a `.dsp` file, with a fallback when the build has no Faust | tracks, clips, slots |
+| [Tap tempo](tap-tempo/) | View | A panel-only extension: a phone-sized page that sets a clock's tempo | none (the panel has the opener's access) |
+| [HTTP bridge](http-bridge/) | Program (bridge) | A bridge to other devices: plain HTTP for microcontrollers, scripts and home automation | transport, clocks, tracks |
+| [Event logger](event-logger/) | Program | Listening to events without any permissions, and writing a file without restarting itself | none |
+| [Project snapshots](snapshots/) | Program | Periodic work with `project.get`, keeping files outside the extension folder | project |
+| [DMX lights](dmx/) | Output driver + signal track types + view | An output driver: a port, track types, frames sent at their timestamps over Art-Net or DMX USB Pro; a panel with a light preview (a mirror port) and curve editor | signals, tracks, clocks, transport |
+| [OSC out](osc-out/) | Output driver + signal track types | A second output driver, for anything that speaks OSC (TouchDesigner, Max, Pure Data, QLab, robots on a microcontroller): curves as float messages, cues as messages, a dependency-free OSC encoder | signals, tracks |
+| [Setlist](setlist/) | View + program | Performance mode: preloading the next song, show-safe, and a panel that talks to its process over the message bus | project, transport, show |
 
 ## Running the tests
 

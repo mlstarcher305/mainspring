@@ -4,6 +4,10 @@ Tutorials for people (and coding agents) building on Signalbox. Each one is
 hands-on and ends with something running. For the complete list of methods
 and events, see the [API reference](../api/reference.md).
 
+Building something new? Start with [EXTENDING.md](../EXTENDING.md): it says which
+kind of thing an idea is (an instrument, an effect, a MIDI effect, a program, a
+view, a driver, a track kind) before you write any code.
+
 | Guide | You will |
 |---|---|
 | [Make a simple song](make-a-song.md) | Drums, a synth part, a reverb and a WAV file, with only what ships in the app |
@@ -17,6 +21,7 @@ and events, see the [API reference](../api/reference.md).
 
 Where to look next:
 
+- [EXTENDING.md](../EXTENDING.md): which kind of thing to build, with worked examples
 - [EXTENSIONS.md](../EXTENSIONS.md): the full rules for extensions (manifest, permissions, lifecycle, panels)
 - [extensions/](../../extensions/README.md): fourteen example extensions, each with a test
 - [WASM.md](../WASM.md): instruments and effects in C, Rust or anything else that compiles to WebAssembly

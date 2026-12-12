@@ -70,7 +70,8 @@ with an error and passes notes through.
 
 ## Track kinds
 
-A kind can turn the chain off (`"midiEffects": false`) or start new tracks
+A MIDI effect is never a reason for a new track kind: it loads on any track
+that holds MIDI. A kind can turn the chain off (`"midiEffects": false`) or start new tracks
 with effects (`"midiEffects": [{ "kind": "builtin", "name": "arpeggiator" }]`).
 See [TRACK-KINDS.md](TRACK-KINDS.md).
 

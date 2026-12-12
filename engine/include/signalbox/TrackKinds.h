@@ -102,8 +102,18 @@ public:
     static nlohmann::json toJson(const TrackKindDef& def);
     static bool validId(const std::string& id);
 
+    // Says why a definition is not a track kind at all, or "" when it is one.
+    // A kind is for a new sort of content or a new way to edit it. One that
+    // holds the same things as a bundled kind and opens the same editor is
+    // that kind with a different starting setup (an effect, an instrument, a
+    // strip): the sound belongs in an instrument, effect or MIDI-effect
+    // module that loads on any track. The text names where each part goes.
+    // A definition with a bundled kind's own id replaces it and is fine.
+    // docs/EXTENDING.md has the whole rule.
+    std::string misfit(const TrackKindDef& def) const;
+
     // Adds a kind on top of the others. The same owner adding the same id
-    // again replaces its own definition in place.
+    // again replaces its own definition in place. Refuses a misfit (above).
     bool add(TrackKindDef def, std::string& error);
     // Removes every kind an owner added; anything it covered shows again.
     // Returns true if anything changed.
@@ -114,6 +124,17 @@ public:
     // from an earlier call with the same folder are replaced. Problems go in
     // `errors`; good packages still load.
     int loadFolder(const std::string& dir, std::vector<std::string>& errors);
+    // Packages the last loadFolder found and did not take: unreadable ones
+    // and ones that are not a track kind (misfit). Front ends list them with
+    // the reason, so a person can see why a package is missing from "Add
+    // track" and remove it.
+    struct Refused {
+        std::string folder;  // the package folder
+        std::string id;      // its id when it could be read, else the folder's name
+        std::string name;
+        std::string error;
+    };
+    const std::vector<Refused>& refused() const { return refused_; }
 
     // The kind in effect for an id, or null. Disabled kinds are still found:
     // tracks that use them keep working.
@@ -136,6 +157,7 @@ private:
     std::vector<std::string> order_;                         // ids, first seen first
     std::map<std::string, std::vector<TrackKindDef>> layers_;  // bottom .. top
     std::set<std::string> disabled_;
+    std::vector<Refused> refused_;
     uint64_t revision_ = 1;
 };
 

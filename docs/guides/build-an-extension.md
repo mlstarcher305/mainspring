@@ -5,6 +5,11 @@ every off-beat into a track, with the chord and the rhythm set in a config
 file. Along the way it covers the manifest, permissions, configuration, logs,
 hot reload and testing. It takes about fifteen minutes.
 
+Chord stabs is a **program**: it edits the project once and nothing of it runs
+while the music plays. If your idea makes sound, changes audio or changes notes
+as they are played, it is an instrument, an audio effect or a MIDI effect
+instead; [EXTENDING.md](../EXTENDING.md) says which and where to go.
+
 The rules this follows are in [EXTENSIONS.md](../EXTENSIONS.md). Finished
 examples are in [extensions/](../../extensions/README.md).
 

@@ -1,4 +1,4 @@
-// Tape: the sound of the Tape track kind's insert.
+// Tape: saturation, wow and a softer top end, as an effect for any track.
 // SPDX-License-Identifier: MIT
 //
 // Three things tape does to sound, kept simple enough to read and change:
