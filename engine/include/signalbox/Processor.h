@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <limits>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -124,6 +125,10 @@ struct TimeInfo {
     }
 };
 
+// "No middle given" for a range: lower than any real value, so a range that
+// spans -1 (a threshold from -60 to 0 dB) is never taken for a skewed one.
+inline constexpr float kNoMid = std::numeric_limits<float>::lowest();
+
 // A parameter a processor exposes for automation and remote control.
 struct ParameterInfo {
     std::string id;    // stable between loads of the same module, e.g. "cutoff"
@@ -134,6 +139,13 @@ struct ParameterInfo {
     // For a parameter that picks one of a few things (an arpeggiator's
     // pattern, say): their names, for values 0, 1, 2... (min 0, max size-1).
     std::vector<std::string> choices;
+    // What the number is in ("Hz", "dB", "ms"...), or empty. The value is
+    // already in this unit: a threshold of -18 with unit "dB" is -18 dB.
+    std::string unit;
+    // The value at the middle of a knob's travel, for a range the ear hears
+    // as ratios (20 Hz to 20 kHz has its middle at 632 Hz). kNoMid: even steps.
+    float mid = kNoMid;
+    bool skewed() const { return mid > min && mid < max; }
 };
 
 // Something a processor shows but nobody sets: a compressor's gain reduction,

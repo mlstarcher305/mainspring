@@ -217,6 +217,8 @@ public:
             auto names = choiceNames(value);
             if (!names.empty()) choices_[zone] = std::move(names);
         }
+        // [scale:log]: a knob whose middle is the geometric middle of its range.
+        if (zone && key && value && std::string(key) == "scale" && std::string(value) == "log") log_.push_back(zone);
         if (zone && isClockKey(key)) skip_.push_back(zone);
     }
     void addHorizontalBargraph(const char* label, FAUSTFLOAT* zone, FAUSTFLOAT min, FAUSTFLOAT max) override {
@@ -267,6 +269,9 @@ private:
         if (const auto named = choices_.find(zone); named != choices_.end() && std::abs(min) < 1e-6f &&
                                                     std::abs(static_cast<float>(named->second.size()) - (max + 1.0f)) < 1e-6f)
             info.choices = named->second;
+        if (const auto unit = units_.find(zone); unit != units_.end()) info.unit = unit->second;
+        if (std::find(log_.begin(), log_.end(), zone) != log_.end() && min > 0.0f && max > min)
+            info.mid = std::sqrt(min * max);
         params_.push_back({std::move(info), {zone}});
     }
     // The names in "menu{'A':0;'B':1}", in the order of their numbers; empty
@@ -306,6 +311,7 @@ private:
     std::vector<ModuleParam>& params_;
     std::map<FAUSTFLOAT*, std::vector<std::string>> choices_;
     std::vector<FAUSTFLOAT*> skip_;
+    std::vector<FAUSTFLOAT*> log_;
     std::map<FAUSTFLOAT*, std::string> units_;
 };
 

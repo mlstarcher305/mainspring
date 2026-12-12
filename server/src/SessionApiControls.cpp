@@ -17,7 +17,7 @@ json specJson(const ControlSpec& c) {
     json j = {{"id", c.id},     {"label", c.label}, {"kind", c.kind},           {"unit", c.unit},
               {"min", c.min},   {"max", c.max},     {"default", c.defaultValue}, {"target", c.target},
               {"main", c.main}};
-    if (c.mid > c.min) j["mid"] = c.mid;
+    if (c.skewed()) j["mid"] = c.mid;
     return j;
 }
 
@@ -30,7 +30,7 @@ ControlSpec specFrom(const json& j) {
     c.min = j.value("min", 0.0f);
     c.max = j.value("max", 1.0f);
     c.defaultValue = j.value("default", c.min);
-    c.mid = j.value("mid", c.min - 1.0f);
+    c.mid = j.value("mid", kNoMid);
     c.target = j.value("target", "");
     c.main = j.value("main", false);
     return c;

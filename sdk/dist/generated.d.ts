@@ -417,6 +417,10 @@ export interface Parameter {
     value: number;
     /** For a parameter that picks one of a few things: the names of values 0, 1, 2 ... Show it as a list, not a knob. */
     choices?: string[];
+    /** What the number is in (Hz, dB, ms ...), when the module says. The value is already in this unit: -18 with unit dB is -18 dB. */
+    unit?: string;
+    /** The value to put at the middle of a knob, for a range heard as ratios (a frequency from 20 to 20000 Hz has 632 here). Left out when steps are even. */
+    mid?: number;
 }
 /** WAV at 16 or 24 bit or 32-bit float, or FLAC at 16 or 24 bit. 16-bit output is dithered. */
 export type ExportFormat = "wav16" | "wav24" | "wav32f" | "flac16" | "flac24";

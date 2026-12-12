@@ -181,15 +181,15 @@ public:
             if (const int m = macroIndex(p.info.id); m >= 0 && static_cast<size_t>(m) < rackSpec_.macros.size() &&
                                                       !rackSpec_.macros[static_cast<size_t>(m)].name.empty())
                 c.label = rackSpec_.macros[static_cast<size_t>(m)].name;
-            c.min = p.info.min;
-            c.max = p.info.max > p.info.min ? p.info.max : p.info.min + 1.0f;
-            c.defaultValue = p.info.defaultValue;
+            c.rangeFrom(p.info);
             const std::string pid = p.info.id;
             addKnob(c, pid, [this, pid](float v) {
                 std::string error;
                 if (!view_.session_.setParameter(strip_, slot_, pid, v, error)) logError(error);
             });
             knobs_.back().index = static_cast<int>(i);
+            if (!p.info.unit.empty())
+                knobs_.back().slider->textFromValueFunction = [info = p.info](double v) { return formatParameter(info, v); };
             if (!p.info.choices.empty() && !rack_) {
                 auto& k = knobs_.back();
                 k.box = std::make_unique<juce::ComboBox>();

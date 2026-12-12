@@ -740,6 +740,79 @@ TEST_CASE("MIDI learn binds the next controller to a control") {
     CHECK_FALSE(s.handleMidiControl(1, 7, 0));
 }
 
+TEST_CASE("A pinned parameter takes its range, unit and middle, and a controller follows them") {
+    struct Shaper final : Processor {
+        float threshold = -18.0f, cutoff = 1000.0f;
+        void prepare(double, int) override {}
+        void process(float* const*, int, int, std::span<const MidiEvent>, const TimeInfo&) override {}
+        std::vector<ParameterInfo> parameters() const override {
+            ParameterInfo t{"threshold", "Threshold", -60.0f, 0.0f, -18.0f, {}};
+            t.unit = "dB";
+            ParameterInfo c{"cutoff", "Cutoff", 20.0f, 20000.0f, 1000.0f, {}};
+            c.unit = "Hz";
+            c.mid = 632.4555f;
+            return {t, c};
+        }
+        void setParameter(int i, float v) override { (i == 0 ? threshold : cutoff) = v; }
+    };
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    s.registerSlotLoader("shaper", [](const SlotSpec&, double, int) {
+        SlotLoadResult l;
+        l.processor = std::make_unique<Shaper>();
+        return l;
+    }, true);
+    std::string error;
+    REQUIRE(s.setSlot("t1", 1, {"shaper", "", "", "", ""}));
+    const auto value = [&](const std::string& id) {
+        for (const auto& p : s.parameters("t1", 1))
+            if (p.info.id == id) return p.value;
+        return -999.0f;
+    };
+    ControlSpec threshold;
+    threshold.target = "param:1:threshold";
+    REQUIRE_MESSAGE(s.pinControl("t1", threshold, error), error);
+    ControlSpec cutoff;
+    cutoff.target = "param:1:cutoff";
+    REQUIRE_MESSAGE(s.pinControl("t1", cutoff, error), error);
+
+    const auto* t = find(s.controls("t1"), "param:1:threshold");
+    REQUIRE(t);
+    CHECK(t->spec.min == -60.0f);
+    CHECK_FALSE(t->spec.skewed());  // -1 inside the range is not a middle
+    CHECK(t->spec.unit.empty());    // "dB" on a control would mean a gain shown in dB
+    const auto* c = find(s.controls("t1"), "param:1:cutoff");
+    REQUIRE(c);
+    CHECK(c->spec.unit == "Hz");
+    CHECK(c->spec.mid == doctest::Approx(632.4555f));
+
+    // Half way round a controller's knob is half way down the threshold, and
+    // the geometric middle of the cutoff.
+    s.learnControl("t1", "param:1:threshold");
+    REQUIRE(s.handleMidiControl(1, 20, 0));
+    s.learnControl("t1", "param:1:cutoff");
+    REQUIRE(s.handleMidiControl(1, 21, 0));
+    REQUIRE(s.handleMidiControl(1, 20, 64));
+    CHECK(value("threshold") == doctest::Approx(-30.0f).epsilon(0.02));
+    REQUIRE(s.handleMidiControl(1, 21, 64));
+    CHECK(value("cutoff") == doctest::Approx(632.0f).epsilon(0.05));
+    REQUIRE(s.handleMidiControl(1, 21, 127));
+    CHECK(value("cutoff") == doctest::Approx(20000.0f));
+
+    // Saved and loaded with the middle; a project from before, whose controls
+    // have no "mid", stays even.
+    Session s2;
+    s2.prepare(48000.0, 256, 0, 2);
+    s2.registerSlotLoader("shaper", [](const SlotSpec&, double, int) {
+        SlotLoadResult l;
+        l.processor = std::make_unique<Shaper>();
+        return l;
+    }, true);
+    REQUIRE_MESSAGE(s2.loadJson(s.toJson(), "", error), error);
+    CHECK(find(s2.controls("t1"), "param:1:cutoff")->spec.mid == doctest::Approx(632.4555f));
+    CHECK_FALSE(find(s2.controls("t1"), "param:1:threshold")->spec.skewed());
+}
+
 TEST_CASE("Controls that follow a MIDI controller report where they stand") {
     Session s;
     s.prepare(48000.0, 256, 0, 2);

@@ -423,6 +423,13 @@ or a clock-aware effect:
   a name for every whole number from 0 to the control's top. A `checkbox` is "Off" and "On" without being
   told. The names come back as `choices` from `mixer.parameters`; presets and automation still use the
   numbers. See `filter.dsp`.
+- **Units and knobs that turn by ratio.** `[unit:Hz]` (or dB, ms, s, cents...) in a control's label is shown
+  after its value on the device card and in automation lanes, and comes back as `unit` from
+  `mixer.parameters`; a frequency from 1000 up reads in kHz. `[scale:log]` on a control whose range is above
+  zero puts the geometric middle of the range at the middle of the knob (632 Hz for 20 Hz to 20 kHz), so a
+  cutoff turns by octaves. That middle comes back as `mid`, and a pinned control, a learned MIDI or OSC
+  controller and an automation lane all follow it. Example:
+  `cutoff = hslider("cutoff [unit:Hz] [scale:log]", 1200, 30, 18000, 1);`.
 - **Latency.** A module that delays its output on purpose (a look-ahead limiter) says by how much with
   `declare latency_sec "0.005";` or `declare latency_frames "240";`. Signalbox then lines the other tracks
   up with it, as it does for plugins. See `limiter.dsp`.
