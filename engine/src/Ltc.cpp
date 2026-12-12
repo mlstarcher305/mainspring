@@ -228,7 +228,7 @@ std::vector<ParameterInfo> LtcOut::parameters() const {
     std::vector<ParameterInfo> ps;
     ps.push_back(choices("rate", "Frames", {"24", "25", "30"}, 1));
     ps.push_back(choices("start", "Starts at", {"00h", "01h", "10h"}, 0));
-    ps.push_back({"level", "Level", -30.0f, 0.0f, -12.0f, {}});
+    ps.push_back(inUnit({"level", "Level", -30.0f, 0.0f, -12.0f, {}}, "dB"));
     return ps;
 }
 

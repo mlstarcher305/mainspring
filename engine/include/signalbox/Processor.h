@@ -148,6 +148,13 @@ struct ParameterInfo {
     bool skewed() const { return mid > min && mid < max; }
 };
 
+// A parameter with its unit, and for a range heard as ratios its middle.
+inline ParameterInfo inUnit(ParameterInfo p, std::string unit, float mid = kNoMid) {
+    p.unit = std::move(unit);
+    p.mid = mid;
+    return p;
+}
+
 // Something a processor shows but nobody sets: a compressor's gain reduction,
 // a looper's place in its loop. Front ends draw these as small meters.
 struct ReadoutInfo {

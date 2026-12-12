@@ -61,7 +61,7 @@ void SimpleSynth::prepare(double sampleRate, int) {
 }
 
 std::vector<ParameterInfo> SimpleSynth::parameters() const {
-    return {{"tone", "Tone", 0.0f, 1.0f, 0.25f, {}}, {"release", "Release (s)", 0.01f, 2.0f, 0.12f, {}}};
+    return {{"tone", "Tone", 0.0f, 1.0f, 0.25f, {}}, inUnit({"release", "Release", 0.01f, 2.0f, 0.12f, {}}, "s", 0.15f)};
 }
 
 void SimpleSynth::setParameter(int index, float value) {

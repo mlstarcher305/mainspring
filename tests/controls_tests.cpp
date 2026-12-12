@@ -813,6 +813,30 @@ TEST_CASE("A pinned parameter takes its range, unit and middle, and a controller
     CHECK_FALSE(find(s2.controls("t1"), "param:1:threshold")->spec.skewed());
 }
 
+TEST_CASE("Built-in devices say what their numbers are in") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    // The MIDI track's synth: a release in seconds that turns by ratio.
+    bool found = false;
+    for (const auto& p : s.parameters("t2", 0))
+        if (p.info.id == "release") {
+            found = true;
+            CHECK(p.info.name == "Release");  // the unit is no longer part of the name
+            CHECK(p.info.unit == "s");
+            CHECK(p.info.skewed());
+        }
+    CHECK(found);
+    // Pinned, the control takes the unit and the middle with it.
+    std::string error;
+    ControlSpec c;
+    c.target = "param:0:release";
+    REQUIRE_MESSAGE(s.pinControl("t2", c, error), error);
+    const auto* pinned = find(s.controls("t2"), "param:0:release");
+    REQUIRE(pinned);
+    CHECK(pinned->spec.unit == "s");
+    CHECK(pinned->spec.mid == doctest::Approx(0.15f));
+}
+
 TEST_CASE("Controls that follow a MIDI controller report where they stand") {
     Session s;
     s.prepare(48000.0, 256, 0, 2);

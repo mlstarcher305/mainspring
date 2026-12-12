@@ -4465,11 +4465,13 @@ await ms.mixer.parameters({ strip: "bells", slot: 0 });
     {
       "slot": 0,
       "id": "release",
-      "name": "Release (s)",
+      "name": "Release",
       "min": 0.01,
       "max": 2,
       "default": 0.12,
-      "value": 0.12
+      "value": 0.12,
+      "unit": "s",
+      "mid": 0.15
     }
   ]
 }
