@@ -1393,6 +1393,66 @@ TEST_SUITE("modules") {
         checkSpeed("mallets (3 voices)", d);
     }
 
+    TEST_CASE("fm: depth adds overtones where the ratio puts them, a note starts bright and settles, and a harder hit is brighter") {
+        auto m = load("instruments/fm.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        // One held A at 440 Hz with a steady level, cut to a stretch of it.
+        auto hold = [](std::map<std::string, float> p, int velocity = 100) {
+            p["sustain"] = 1.f;
+            return render(*load("instruments/fm.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.9, 69, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // No depth: one pure tone.
+        const auto pure = hold({{"depth", 0.f}});
+        CHECK(allFinite(pure));
+        CHECK(rms(pure, 0.0, 0.09) < 1e-6);
+        CHECK(pitchOf(pure, 0.5, 1.0) == doctest::Approx(440.0).epsilon(0.01));
+        const auto pureHeld = part(pure, 1.0, 1.8);
+        CHECK(partialAt(pureHeld, 440.0) > 0.05);
+        CHECK(partialAt(pureHeld, 1320.0) < partialAt(pureHeld, 440.0) * 0.01);
+        // With depth, overtones appear the ratio apart: at 2 they are the note's own (still in tune) ...
+        const auto two = hold({{"depth", 2.f}, {"settle", 1.f}});
+        const auto twoHeld = part(two, 1.0, 1.8);
+        CHECK(partialAt(twoHeld, 1320.0) > partialAt(twoHeld, 440.0) * 0.2);
+        CHECK(pitchOf(two, 0.5, 1.0) == doctest::Approx(440.0).epsilon(0.01));
+        CHECK(partialAt(twoHeld, 1980.0) < partialAt(twoHeld, 1320.0) * 0.05);
+        // ... and at 3.5 they fall between them, which is what makes a bell.
+        const auto bell = part(hold({{"depth", 2.f}, {"settle", 1.f}, {"ratio", 3.5f}}), 1.0, 1.8);
+        CHECK(partialAt(bell, 1980.0) > partialAt(bell, 440.0) * 0.2);
+        CHECK(partialAt(bell, 1320.0) < partialAt(bell, 1980.0) * 0.05);
+        // A note starts bright and settles within the bite.
+        const auto bitten = hold({{"depth", 4.f}, {"settle", 0.f}, {"bite", 0.3f}});
+        const auto start = part(bitten, 0.1, 0.2), later = part(bitten, 1.0, 1.8);
+        CHECK(partialAt(start, 1320.0) / partialAt(start, 440.0) > 0.2);
+        CHECK(partialAt(later, 1320.0) / partialAt(later, 440.0) < 0.02);
+        // A harder hit pushes harder, by as much as touch says.
+        auto overtone = [&](float touch, int velocity) {
+            const auto x = part(hold({{"depth", 3.f}, {"settle", 1.f}, {"touch", touch}}, velocity), 1.0, 1.8);
+            return partialAt(x, 1320.0) / partialAt(x, 440.0);
+        };
+        CHECK(overtone(1.f, 127) > overtone(1.f, 40) * 2.0);
+        CHECK(overtone(0.f, 127) == doctest::Approx(overtone(0.f, 40)).epsilon(0.05));
+        // Feedback roughens the pushing sine: more overtones at the same depth.
+        const auto buzz = part(hold({{"depth", 1.f}, {"settle", 1.f}, {"feedback", 1.f}}), 1.0, 1.8);
+        const auto calm = part(hold({{"depth", 1.f}, {"settle", 1.f}}), 1.0, 1.8);
+        CHECK(partialAt(buzz, 3080.0) > partialAt(calm, 3080.0) * 3.0);
+        // Letting go ends the note.
+        auto let = render(*load("instruments/fm.dsp", {{"release", 0.05f}}).processor, 2.0, nullptr, {{0.1, 0.5, 69, 100}});
+        CHECK(rms(let.audio, 1.0, 2.0) < 1e-4);
+
+        auto d = render(*m.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("fm", d.audio);
+        checkSpeed("fm (3 voices)", d);
+    }
+
     TEST_CASE("organ: each drawbar is its own pure tone, notes hold steady, and the speaker moves the sound") {
         // The level of one pure tone in a stretch of the left side.
         auto partial = [](const AudioData& a, double hz, double from, double to) {

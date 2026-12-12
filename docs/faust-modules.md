@@ -15,6 +15,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
 | Mallets | `modules/instruments/mallet.dsp` | Struck bars and tines: marimba, vibraphone (with its motor), glockenspiel and kalimba, from a soft mallet to a hard one, 12 voices |
+| FM | `modules/instruments/fm.dsp` | Two-sine FM synth: glassy bells, basses, clavs and brass, brighter the harder it is played, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -95,6 +96,26 @@ Each track has one Faust slot for now, so one module per track.
 The default sample is `modules/samples/bell-c4.wav`, a short bell synthesized for Signalbox. To use your own,
 put a WAV (mono or stereo; 16-bit, 24-bit or 32-bit float) in `modules/samples` or next to `sampler.dsp`, change
 `'bell-c4.wav'` in the `soundfile(...)` line to its name (or a full path), save, and set `root note`.
+
+### FM
+
+Two sines, one pushing the timing of the other. With `ratio` at a whole number the sound is a bright, tuned
+tone; in between (1.41, 3.5) it clangs like a bell. The push has its own envelope, so a note can start
+bright and settle, and a harder hit pushes harder.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| ratio | 0.5 to 16 | 2 | The second sine's pitch, as a multiple of the note |
+| depth | 0 to 10 | 3 | How hard it pushes: 0 is a plain sine, more is brighter |
+| bite | 0.01 to 8 s | 0.4 | How long the brightness at the start of a note takes to settle |
+| settle | 0 to 1 | 0.3 | How much of the brightness stays while the note is held |
+| feedback | 0 to 1 | 0 | The second sine pushing itself: from pure towards buzzing |
+| attack, decay, release | seconds | 0.003, 1.5, 0.3 | The loudness of each note |
+| sustain | 0 to 1 | 0.5 | The level a held note settles at |
+| touch | 0 to 1 | 0.6 | How much a harder hit brightens the sound |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressure and timbre on a note (MPE) push that note harder.
 
 ### Mallets
 
