@@ -719,6 +719,63 @@ TEST_SUITE("modules") {
         checkSpeed("gate", ref);
     }
 
+    TEST_CASE("de-esser: a loud top is turned down by the range, a quiet top and the rest are left alone") {
+        auto partial = [](const AudioData& a, double hz) {
+            double re = 0.0, im = 0.0;
+            const size_t from = a.numFrames() / 2, n = a.numFrames() - from;
+            for (size_t i = from; i < a.numFrames(); ++i) {
+                const double w = 2 * std::numbers::pi * hz * double(i) / kRate;
+                re += a.channels[0][i] * std::cos(w);
+                im += a.channels[0][i] * std::sin(w);
+            }
+            return 2.0 * std::sqrt(re * re + im * im) / double(n);
+        };
+        auto mixOf = [](double top) {
+            AudioData a = sine(300.0, 1.0, 0.3);
+            const AudioData b = sine(10000.0, 1.0, top);
+            for (size_t c = 0; c < a.channels.size(); ++c)
+                for (size_t i = 0; i < a.channels[c].size(); ++i) a.channels[c][i] += b.channels[c][i];
+            return a;
+        };
+        const std::map<std::string, float> set = {{"frequency", 5000.f}, {"threshold", -30.f}, {"range", 12.f}};
+
+        // A top 16 dB over the threshold comes down by the whole range; the body stays.
+        const auto loud = mixOf(0.2);
+        auto r = render(*load("effects/deesser.dsp", set).processor, 1.0, &loud);
+        CHECK(allFinite(r.audio));
+        CHECK(partial(r.audio, 300.0) == doctest::Approx(0.3).epsilon(0.02));
+        CHECK(partial(r.audio, 10000.0) < 0.2 * 0.36);
+        CHECK(partial(r.audio, 10000.0) > 0.2 * 0.22);
+
+        // A smaller range takes less away, and range 0 takes nothing.
+        auto some = set;
+        some["range"] = 6.f;
+        auto half = render(*load("effects/deesser.dsp", some).processor, 1.0, &loud);
+        CHECK(partial(half.audio, 10000.0) > partial(r.audio, 10000.0) * 1.5);
+        some["range"] = 0.f;
+        auto none = render(*load("effects/deesser.dsp", some).processor, 1.0, &loud);
+        CHECK(partial(none.audio, 10000.0) == doctest::Approx(0.2).epsilon(0.03));
+
+        // A top under the threshold passes as it came.
+        const auto soft = mixOf(0.01);
+        auto s = render(*load("effects/deesser.dsp", set).processor, 1.0, &soft);
+        CHECK(partial(s.audio, 10000.0) == doctest::Approx(0.01).epsilon(0.03));
+        CHECK(partial(s.audio, 300.0) == doctest::Approx(0.3).epsilon(0.02));
+
+        // Listen plays the top part alone.
+        auto heard = set;
+        heard["listen"] = 1.f;
+        auto top = render(*load("effects/deesser.dsp", heard).processor, 1.0, &loud);
+        CHECK(partial(top.audio, 300.0) < 0.3 * 0.001);
+        CHECK(partial(top.audio, 10000.0) > 0.2 * 0.85);
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/deesser.dsp", {{"frequency", 3000.f}, {"threshold", -40.f}}).processor, 2.0, &p);
+        CHECK(allFinite(ref.audio));
+        checkReference("deesser", ref.audio);
+        checkSpeed("deesser", ref);
+    }
+
     TEST_CASE("electric piano: in tune, brighter when played hard, fades while held and sways between the sides") {
         auto m = load("instruments/keys.dsp", {{"tremolo", 0.f}});
         CHECK(m.voices == 12);

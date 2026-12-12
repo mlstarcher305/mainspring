@@ -1,0 +1,11 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Voice", "values": { "frequency": 6000, "threshold": -30, "range": 8 } },
+    { "name": "Deep voice", "values": { "frequency": 4500, "threshold": -32, "range": 8 } },
+    { "name": "Bright voice", "values": { "frequency": 7500, "threshold": -30, "range": 10 } },
+    { "name": "Heavy", "values": { "frequency": 5500, "threshold": -38, "range": 18, "release": 40 } },
+    { "name": "Tame the cymbals", "values": { "frequency": 8000, "threshold": -28, "range": 6, "release": 150 } },
+    { "name": "Soften a harsh guitar", "values": { "frequency": 3000, "threshold": -26, "range": 6, "release": 100 } }
+  ]
+}

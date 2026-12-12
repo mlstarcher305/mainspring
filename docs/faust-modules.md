@@ -30,6 +30,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
+| De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
 
 The instruments and most of the effects come with presets, and you can save your own for any
 module: see [PRESETS.md](PRESETS.md).
@@ -234,6 +235,19 @@ turn `mix` down so the original comes through beside the driven sound.
 | release | 5 to 2000 ms | 120 | How fast it closes after that |
 
 Both sides open and close together, from the louder of the two.
+
+### De-esser
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| frequency | 2000 to 12000 Hz | 6000 | Where the sound is split; only what is above can be turned down |
+| threshold | -60 to 0 dB | -30 | The top part is turned down when it is louder than this |
+| range | 0 to 24 dB | 12 | The most it is ever turned down |
+| release | 10 to 500 ms | 60 | How fast it comes back |
+| listen | 0 or 1 | 0 | 1 plays only the top part, to find the right frequency |
+
+The device card shows how far the top is being turned down. Set `listen` to 1, move `frequency` until the
+"s" sounds are all you hear, set it back to 0, then lower `threshold` until they sit with the rest.
 
 ### Flanger
 
