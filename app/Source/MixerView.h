@@ -7,6 +7,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "LibraryItem.h"
+#include "StripRows.h"
 #include <memory>
 #include <set>
 #include <string>
@@ -74,6 +75,7 @@ private:
     int headerHeight() const;
     void showGroupMenu();
     void layoutStrips();
+    void alignStrips(bool force);
     void toggleCollapsed(const std::string& group);
 
     Session& session_;
@@ -93,6 +95,7 @@ private:
     bool rows_ = false;                 // narrow and tall: one row per strip
     std::set<std::string> collapsed_;   // groups folded away
     std::vector<std::string> bounce_;   // groups to bounce when exporting
+    StripRows sharedRows_;              // the rows every strip reserves, so they line up
 };
 
 }  // namespace signalbox::app

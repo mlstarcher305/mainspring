@@ -10,6 +10,7 @@
 #include <set>
 
 #include "LoudnessView.h"
+#include "StripRows.h"
 #include "Theme.h"
 #include "Widgets.h"
 
@@ -23,6 +24,7 @@ constexpr int kHeaderHeight = 32;
 constexpr int kMinStripHeight = 300;  // the volume is a number now, so the meter can be shorter
 constexpr int kKnobCell = 46;
 constexpr int kRow = 18;
+constexpr int kMinMeter = 60;  // the meter never gets shorter than this for more slot rows
 // Rows mode (a side rail): one strip per row, groups as folders.
 constexpr int kRowHeight = 54;
 constexpr int kRowIndent = 12;
@@ -130,9 +132,7 @@ public:
                     if (view_.host_.showDevices) view_.host_.showDevices(id_);
                     return;
                 }
-                const int next = nextSlot_;
-                if (kind_ == Kind::Track) view_.host_.trackSlotMenu(id_, next, addSlot_);
-                else view_.host_.busSlotMenu(id_, next, addSlot_);
+                addEffect();
             };
             addAndMakeVisible(addSlot_);
         }
@@ -187,25 +187,31 @@ public:
     void itemDragEnter(const SourceDetails& d) override { itemDragMove(d); }
     void itemDragMove(const SourceDetails& d) override {
         const int s = slotAt(d.localPosition.toInt());
-        if (s != dropSlot_ || !dragOver_) {
+        const auto pad = padAt(d.localPosition.toInt());
+        if (s != dropSlot_ || !dragOver_ || pad != dropPad_) {
             dropSlot_ = s;
+            dropPad_ = pad;
             dragOver_ = true;
             repaint();
         }
     }
     void itemDragExit(const SourceDetails&) override {
         dragOver_ = false;
+        dropPad_ = {};
         repaint();
     }
     void itemDropped(const SourceDetails& d) override {
         dragOver_ = false;
+        dropPad_ = {};
         repaint();
         if (const auto item = LibraryItem::fromDrag(d)) view_.host_.dropItem(id_, slotAt(d.localPosition.toInt()), *item);
     }
     void paintOverChildren(juce::Graphics& g) override {
         if (!dragOver_) return;
         g.setColour(Theme::current().accent);
-        if (dropSlot_ >= 0 && dropSlot_ < static_cast<int>(slots_.size()) && slots_[static_cast<size_t>(dropSlot_)]->isVisible())
+        if (!dropPad_.isEmpty())
+            g.drawRect(dropPad_, 2);
+        else if (dropSlot_ >= 0 && dropSlot_ < static_cast<int>(slots_.size()) && slots_[static_cast<size_t>(dropSlot_)]->isVisible())
             g.drawRect(slots_[static_cast<size_t>(dropSlot_)]->getBounds(), 2);
         else
             g.drawRect(getLocalBounds(), 2);
@@ -500,6 +506,19 @@ public:
             const juce::String text = c.spec.main ? c.valueText : juce::String(c.spec.label);
             g.drawFittedText(text, c.labelArea, juce::Justification::centred, 1, 0.8f);
         }
+        // Empty slot rows, there to line this strip up with a longer chain.
+        if (kind_ != Kind::Vca) {
+            g.setColour(t.border.withAlpha(0.6f));
+            const float dash[] = {3.0f, 3.0f};
+            for (const auto& p : padRows_) {
+                const auto b = p.toFloat().reduced(1.0f, 0.5f);
+                juce::Path outline;
+                outline.addRoundedRectangle(b, t.radius);
+                juce::Path dashed;
+                juce::PathStrokeType(1.0f).createDashedStroke(dashed, outline, dash, 2);
+                g.fillPath(dashed);
+            }
+        }
         if (latency_ > 0 && !latencyArea_.isEmpty()) {
             g.setColour(t.textDim);
             g.drawText(juce::String(latency_) + " smp", latencyArea_, juce::Justification::centred);
@@ -598,6 +617,7 @@ public:
     }
 
     void resized() override {
+        padRows_.clear();
         if (row_) {
             resizedRow();
             return;
@@ -609,21 +629,43 @@ public:
         auto r = getLocalBounds().reduced(5);
         header_ = r.removeFromTop(37);
         r.removeFromTop(3);
-        // As many slots as leave the fader room; the rest live in the devices view.
-        const int room = std::max(Session::kNumSlots - 1, (r.getHeight() - 200) / kRow - 1);
+        // Every strip in the view reserves the same rows (StripRows), so the
+        // meter is the same size everywhere and pan, volume, mute/solo and
+        // output line up. Rows a strip doesn't use stay empty.
+        const StripRows& shared = view_.sharedRows_;
+        padRows_.clear();
+        // The instrument row: a MIDI track's instrument, blank on the others.
+        if (shared.instrument > 0) {
+            auto row = r.removeFromTop(kRow);
+            if (!slots_.empty() && kind_ == Kind::Track && !row_) {
+                slots_[0]->setVisible(slotShown(0));
+                if (slotShown(0)) slots_[0]->setBounds(row.reduced(0, 1));
+            }
+        } else if (!slots_.empty() && kind_ == Kind::Track) {
+            slots_[0]->setVisible(false);
+        }
+        // Then the inserts: as many rows as the longest chain (while they
+        // leave the meter room; the rest live in the devices view), "+ effect"
+        // after this strip's last one, and empty rows below it.
+        const int below = 3 + (kRow + 4) + shared.knobRows * kKnobCell  // sends row, knobs
+                          + (kRow + 2) + (shared.loudness > 0 ? (r.getWidth() >= 100 ? 17 : 29) : 0) + shared.latency * 12
+                          + shared.toggleRows * (kRow + 4) + 3 + (shared.volume > 0 ? kRow + 9 : 0) + kMinMeter;
+        const int room = (r.getHeight() - below) / kRow - 1;  // the "+ effect" row
+        const int effectRows = sharedEffectRows(shared, room);
+        auto slotArea = r.removeFromTop((effectRows + 1) * kRow);
         int shown = 0;
         hiddenSlots_ = 0;
-        for (size_t i = 0; i < slots_.size(); ++i) {
+        const size_t first = kind_ == Kind::Track ? 1 : 0;
+        for (size_t i = first; i < slots_.size(); ++i) {
             auto& sb = *slots_[i];
-            if (row_) continue;
             if (!slotShown(i)) {
                 sb.setVisible(false);
                 continue;
             }
-            const bool fits = shown < room;
+            const bool fits = shown < effectRows;
             sb.setVisible(fits);
             if (fits) {
-                sb.setBounds(r.removeFromTop(kRow).reduced(0, 1));
+                sb.setBounds(slotArea.removeFromTop(kRow).reduced(0, 1));
                 ++shown;
             } else {
                 ++hiddenSlots_;
@@ -633,9 +675,11 @@ public:
             addSlot_.setButtonText(hiddenSlots_ > 0 ? juce::String(hiddenSlots_) + " more..." : juce::String("+ effect"));
             addSlot_.setTooltip(hiddenSlots_ > 0 ? "Show the whole chain in the devices view"
                                                  : "Add an effect after the last one");
-            addSlot_.setBounds(r.removeFromTop(kRow).reduced(0, 1));
+            addSlot_.setBounds(slotArea.removeFromTop(kRow).reduced(0, 1));
+            // Rows another strip uses: empty slots here, to click or drop on.
+            while (slotArea.getHeight() >= kRow) padRows_.push_back(slotArea.removeFromTop(kRow).reduced(0, 1));
         }
-        if (!slots_.empty()) r.removeFromTop(3);
+        r.removeFromTop(3);
         {
             auto row = r.removeFromTop(kRow + 2);
             const int w = row.getWidth() / 2;
@@ -645,7 +689,7 @@ public:
         }
         r.removeFromTop(2);
 
-        // Knobs, two to a row.
+        // Knobs, two to a row, in as many rows as the strip with the most.
         std::vector<Control*> knobs, toggles;
         Control* main = nullptr;
         for (auto& c : controls_) {
@@ -655,8 +699,9 @@ public:
             else knobs.push_back(&c);
         }
         const int cellW = r.getWidth() / 2;
+        auto knobArea = r.removeFromTop(shared.knobRows * kKnobCell);
         for (size_t i = 0; i < knobs.size(); i += 2) {
-            auto row = r.removeFromTop(kKnobCell);
+            auto row = knobArea.removeFromTop(kKnobCell);
             for (size_t k = i; k < std::min(i + 2, knobs.size()); ++k) {
                 auto cell = row.removeFromLeft(cellW);
                 knobs[k]->labelArea = cell.removeFromBottom(12);
@@ -668,16 +713,23 @@ public:
                     knobs[k]->slider->setBounds(cell.withSizeKeepingCentre(std::min(cell.getWidth(), 34), cell.getHeight()));
             }
         }
-        // Toggles, three to a row, then the output at the bottom.
+        // From the bottom: the output, the loudness badge, latency, then the
+        // toggles three to a row (the first row lowest, so M/S line up).
         output_.setBounds(r.removeFromBottom(kRow + 2).reduced(0, 1));
-        if (kind_ == Kind::Group) {
-            loudness_.setVisible(true);
-            loudness_.setBounds(r.removeFromBottom(r.getWidth() >= 100 ? 16 : 28).reduced(0, 1));
+        if (shared.loudness > 0) {
+            auto badge = r.removeFromBottom(r.getWidth() >= 100 ? 16 : 28).reduced(0, 1);
             r.removeFromBottom(1);
+            loudness_.setVisible(kind_ == Kind::Group);
+            if (kind_ == Kind::Group) loudness_.setBounds(badge);
         }
-        latencyArea_ = latency_ > 0 ? r.removeFromBottom(12) : juce::Rectangle<int>();
+        latencyArea_ = {};
+        if (shared.latency > 0) {
+            auto area = r.removeFromBottom(12);
+            if (latency_ > 0) latencyArea_ = area;
+        }
+        auto toggleArea = r.removeFromBottom(shared.toggleRows * (kRow + 4));
         for (size_t i = 0; i < toggles.size(); i += 3) {
-            auto row = r.removeFromBottom(kRow + 4);
+            auto row = toggleArea.removeFromBottom(kRow + 4);
             const size_t n = std::min<size_t>(3, toggles.size() - i);
             const int w = row.getWidth() / static_cast<int>(n);
             for (size_t k = 0; k < n; ++k) toggles[i + k]->button->setBounds(row.removeFromLeft(w).reduced(1, 1));
@@ -686,8 +738,9 @@ public:
 
         // The volume as a dB number at the bottom, the meter (with its
         // scale) standing in what is left above it.
-        if (main) {
-            main->number->setBounds(r.removeFromBottom(kRow + 6).reduced(1, 1));
+        if (shared.volume > 0) {
+            auto num = r.removeFromBottom(kRow + 6);
+            if (main) main->number->setBounds(num.reduced(1, 1));
             r.removeFromBottom(3);
         }
         if (kind_ != Kind::Vca) {
@@ -696,7 +749,33 @@ public:
         }
     }
 
+    // What this strip needs; the view takes the most of each over all strips.
+    StripRows wants() const {
+        StripRows w;
+        if (kind_ == Kind::Track && !noInstrument_ && !slots_.empty()) w.instrument = 1;
+        for (size_t i = kind_ == Kind::Track ? 1 : 0; i < slots_.size(); ++i)
+            if (slotShown(i)) ++w.effects;
+        int knobs = 0, toggles = 0;
+        bool main = false;
+        for (const auto& c : controls_) {
+            if (c.button) ++toggles;
+            else if (c.spec.main && !main) main = true;
+            else ++knobs;
+        }
+        w.knobRows = (knobs + 1) / 2;
+        w.toggleRows = (toggles + 2) / 3;
+        w.volume = main ? 1 : 0;
+        w.loudness = kind_ == Kind::Group ? 1 : 0;
+        w.latency = latency_ > 0 ? 1 : 0;
+        return w;
+    }
+    StripRows laidOut_;  // what wants() said when the view last aligned
+
     void mouseDown(const juce::MouseEvent& e) override {
+        if (!padAt(e.getPosition()).isEmpty()) {
+            if (!view_.locked_) addEffect();
+            return;
+        }
         if (!twist_.isEmpty() && twist_.expanded(4).contains(e.getPosition())) {
             if (memberCount_ > 0) view_.toggleCollapsed(id_);
             return;
@@ -1049,8 +1128,22 @@ private:
     }
     bool dragOver_ = false;
     int dropSlot_ = -1;
+    juce::Rectangle<int> dropPad_;
+    std::vector<juce::Rectangle<int>> padRows_;  // empty slot rows (another strip's chain is longer)
+    juce::Rectangle<int> padAt(juce::Point<int> p) const {
+        if (kind_ == Kind::Vca) return {};
+        for (const auto& r : padRows_)
+            if (r.contains(p)) return r;
+        return {};
+    }
+    // "+ effect" and the empty rows: add after the last loaded slot.
+    void addEffect() {
+        if (kind_ == Kind::Track) view_.host_.trackSlotMenu(id_, nextSlot_, addSlot_);
+        else if (kind_ == Kind::Group) view_.host_.busSlotMenu(id_, nextSlot_, addSlot_);
+    }
 
     int slotAt(juce::Point<int> p) const {
+        if (!padAt(p).isEmpty()) return nextSlot_;
         for (size_t i = 0; i < slots_.size(); ++i)
             if (slots_[i]->isVisible() && slots_[i]->getBounds().contains(p)) return static_cast<int>(i);
         return -1;
@@ -1168,14 +1261,37 @@ void MixerView::layoutStrips() {
     const bool scroll = h > r.getHeight();
     // Pinned strips (groups going straight to outputs) on the right; if the
     // view is short they shrink to fit rather than scroll, so they are always whole.
+    // Not scrolling, they are exactly as tall as the others so everything lines up.
     auto pinnedArea = r.removeFromRight(static_cast<int>(pinned_.size()) * w);
-    for (size_t i = 0; i < pinned_.size(); ++i)
-        pinned_[i]->setBounds(pinnedArea.removeFromLeft(w).withHeight(std::max(r.getHeight(), 200)));
     viewport_.setBounds(r);
     const int sh = scroll ? h - viewport_.getScrollBarThickness() : r.getHeight() - viewport_.getScrollBarThickness();
     strips_.setSize(std::max(r.getWidth(), static_cast<int>(scrolling_.size()) * w), std::max(sh, kMinStripHeight - 16));
+    const int pinnedH = std::max(200, std::min(r.getHeight(), strips_.getHeight()));
+    for (size_t i = 0; i < pinned_.size(); ++i) pinned_[i]->setBounds(pinnedArea.removeFromLeft(w).withHeight(pinnedH));
     for (size_t i = 0; i < scrolling_.size(); ++i)
         scrolling_[i]->setBounds(static_cast<int>(i) * w, 0, w, strips_.getHeight());
+    alignStrips(true);
+}
+
+// Every strip takes the same rows (the most any strip needs of each), so
+// meters are one size and the controls under them line up across the view.
+void MixerView::alignStrips(bool force) {
+    std::vector<StripRows> all;
+    for (auto& s : scrolling_) all.push_back(s->wants());
+    for (auto& s : pinned_) all.push_back(s->wants());
+    const StripRows shared = alignRows(all);
+    const bool changed = shared != sharedRows_;
+    sharedRows_ = shared;
+    auto relayout = [&](Strip& s) {
+        const StripRows w = s.wants();
+        if (force || changed || w != s.laidOut_) {
+            s.laidOut_ = w;
+            s.resized();
+            s.repaint();
+        }
+    };
+    for (auto& s : scrolling_) relayout(*s);
+    for (auto& s : pinned_) relayout(*s);
 }
 
 void MixerView::timerCallback() { refresh(); }
@@ -1319,6 +1435,7 @@ void MixerView::refresh() {
     }
     for (auto& s : scrolling_) s->update(snap);
     for (auto& s : pinned_) s->update(snap);
+    alignStrips(false);
 
     const LoudnessInfo l = session_.loudness();
     auto lufs = [](float v) { return v <= -70.0f ? juce::String("--") : juce::String(v, 1); };
