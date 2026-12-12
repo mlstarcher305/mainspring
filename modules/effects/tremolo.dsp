@@ -8,7 +8,7 @@
 //   depth     how far the level drops at the bottom of each cycle (1 = to silence)
 //   shape     0 = smooth (a sine), 1 = hard on and off (a chopper)
 //   pan       0 = both sides move together, 1 = the sides take turns (auto-pan)
-//   sync      1 = the cycle keeps time with the clock, 0 = use `rate`
+//   sync      1 = the cycle keeps time with the clock and sits on its beats, 0 = use `rate`
 //   division  one cycle every: 0 = bar of 4/4 (4 quarters), 1 = half, 2 = quarter,
 //             3 = eighth, 4 = eighth triplet, 5 = sixteenth
 //   rate      cycles a second when not synced
@@ -34,7 +34,21 @@ freeHz   = hslider("[6]rate [unit:Hz]", 5, 0.05, 20, 0.01);
 
 quarters = ba.selectn(6, division, 4, 2, 1, 0.5, 1 / 3, 0.25);
 syncedHz = max(bpm, 1) / 60 / quarters;
-cycle = os.phasor(1, select2(sync, freeHz, syncedHz));
+// Where in the cycle we are, 0 to 1. Synced, it goes by where the track's
+// clock is, so the cycle sits on the beat wherever playback starts and
+// after every jump. The clock's position arrives once a block: the cycle
+// runs on at the tempo by itself and is only put right when it is more than
+// a hundredth of a cycle from where the clock says.
+beat = hslider("beat [signalbox:beat] [hidden:1]", 0, 0, 100000000, 0.0001);
+cycle = follow ~ _
+with {
+    step = select2(sync, freeHz, syncedHz) / ma.SR;
+    follow(was) = select2(sync * (beat != beat') * (apart > 0.01), was + step, there) : ma.frac
+    with {
+        there = beat / quarters;
+        apart = abs(ma.frac(there - was - step + 0.5) - 0.5);
+    };
+};
 
 // The level through one cycle, from 1 (open) down to 0 (shut) and back. The
 // cycle starts open, so a synced tremolo lets the beat itself through.

@@ -33,7 +33,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
-| Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock |
+| Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock and starts on its beats |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
@@ -370,6 +370,9 @@ hit into a build.
 | rate | 0.05 to 20 Hz | 5 | Cycles a second when sync is 0 |
 
 Each cycle starts open, so a synced tremolo lets the beat itself through and dips between beats.
+
+With `sync` on, the cycle goes by where the track's clock is: it is open on the beat wherever playback starts
+and after every jump.
 
 ### Pump
 
@@ -732,7 +735,8 @@ or a clock-aware effect:
 - **The track's clock.** Put a tag in a control's label and Signalbox sets it before every block from the
   track's own clock: `[signalbox:bpm]` (tempo), `[signalbox:playing]` (0 or 1), `[signalbox:beat]` (position
   in quarter notes) and `[signalbox:barbeat]` (quarter notes since the last bar line). See `bpm` in
-  `delay.dsp`. Modules written with the older `[mainspring:...]` tags still work. Add `[hidden:1]` so it does not show up as a knob.
+  `delay.dsp`. A cycle that should sit on the beat wherever playback starts goes by `[signalbox:beat]`: see `cycle`
+  in `tremolo.dsp`, `filter.dsp` and `pump.dsp`. Modules written with the older `[mainspring:...]` tags still work. Add `[hidden:1]` so it does not show up as a knob.
 - **Choices with names.** A control that picks one of a few things gets a drop-down on the device card when
   it names them, the way Faust itself does:
   `mode = nentry("mode [style:menu{'Low-pass':0;'Band-pass':1;'High-pass':2}]", 0, 0, 2, 1);`. There must be

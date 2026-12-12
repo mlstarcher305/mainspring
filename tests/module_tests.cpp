@@ -749,6 +749,45 @@ TEST_SUITE("modules") {
         checkSpeed("exciter", ref);
     }
 
+    TEST_CASE("synced cycles sit on the clock's beats wherever playback starts") {
+        // Half a second of a 3 kHz tone at 120 BPM, with the clock starting half a beat in.
+        auto from = [](const char* file, std::map<std::string, float> p, double startQuarter) {
+            auto m = load(file, std::move(p));
+            m.processor->prepare(kRate, kBlock);
+            std::vector<float> l(kBlock), r(kBlock);
+            float* audio[2] = {l.data(), r.data()};
+            AudioData out;
+            out.sampleRate = kRate;
+            out.channels.resize(2);
+            for (int pos = 0; pos < static_cast<int>(0.75 * kRate); pos += kBlock) {
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 3000.0 * (pos + i) / kRate));
+                TimeInfo t;
+                t.sampleRate = kRate;
+                t.bpm = 120.0;
+                t.playing = true;
+                t.quarterPosition = startQuarter + pos / kRate * 2.0;
+                m.processor->process(audio, 2, kBlock, {}, t);
+                out.channels[0].insert(out.channels[0].end(), l.begin(), l.end());
+                out.channels[1].insert(out.channels[1].end(), r.begin(), r.end());
+            }
+            return out;
+        };
+        const double full = 0.5 / std::sqrt(2.0);
+        // Tremolo, a cycle a quarter: open on the beats (0.25 s and 0.75 s in), shut halfway between them.
+        const auto trem = from("effects/tremolo.dsp", {{"depth", 1.f}, {"division", 2.f}}, 0.5);
+        CHECK(rms(trem, 0.245, 0.255) > full * 0.95);
+        CHECK(rms(trem, 0.495, 0.505) < full * 0.05);
+        // The same cycle started on the beat is open at once.
+        CHECK(rms(from("effects/tremolo.dsp", {{"depth", 1.f}, {"division", 2.f}}, 4.0), 0.0, 0.01) > full * 0.9);
+        // Not synced, the clock does not move it: it starts open whatever the position.
+        CHECK(rms(from("effects/tremolo.dsp", {{"depth", 1.f}, {"sync", 0.f}, {"rate", 2.f}}, 0.5), 0.0, 0.01) > full * 0.9);
+        // Filter, a sweep a quarter: highest a quarter of the way through each beat (0.375 s in), lowest at three quarters (0.125 s).
+        const auto swept = from("effects/filter.dsp", {{"cutoff", 1000.f}, {"sweep", 2.f}, {"division", 4.f}, {"resonance", 0.f}}, 0.5);
+        CHECK(rms(swept, 0.37, 0.38) > full * 0.6);
+        CHECK(rms(swept, 0.12, 0.13) < full * 0.05);
+        CHECK(rms(swept, 0.62, 0.63) < full * 0.05);
+    }
+
     TEST_CASE("pump: the level drops on each beat of the track's tempo and comes back as hold, release and curve say") {
         const auto in = sine(440.0, 4.0, 0.5);
         const double full = rms(in, 1.0, 3.0);

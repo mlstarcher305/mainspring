@@ -34,7 +34,22 @@ freeHz    = hslider("[7]rate [unit:Hz]", 0.5, 0.02, 10, 0.01);
 
 quarters = ba.selectn(6, division, 16, 8, 4, 2, 1, 0.5);
 syncedHz = max(bpm, 1) / 60 / quarters;
-lfo = sin(2 * ma.PI * os.phasor(1, select2(sync, freeHz, syncedHz)));
+// Where in the cycle we are, 0 to 1. Synced, it goes by where the track's
+// clock is, so the cycle sits on the beat wherever playback starts and
+// after every jump. The clock's position arrives once a block: the cycle
+// runs on at the tempo by itself and is only put right when it is more than
+// a hundredth of a cycle from where the clock says.
+beat = hslider("beat [signalbox:beat] [hidden:1]", 0, 0, 100000000, 0.0001);
+cycle = follow ~ _
+with {
+    step = select2(sync, freeHz, syncedHz) / ma.SR;
+    follow(was) = select2(sync * (beat != beat') * (apart > 0.01), was + step, there) : ma.frac
+    with {
+        there = beat / quarters;
+        apart = abs(ma.frac(there - was - step + 0.5) - 0.5);
+    };
+};
+lfo = sin(2 * ma.PI * cycle);
 
 turn = cutoff * pow(2, sweep * lfo) : max(20) : min(ma.SR * 0.45);
 // Resonance 0 is the flattest response (Q 0.707); 1 rings hard (Q 12).

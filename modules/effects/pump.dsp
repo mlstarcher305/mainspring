@@ -39,7 +39,13 @@ quarters = ba.selectn(5, division, 4, 2, 1, 0.5, 0.25);
 step = max(bpm, 1) / 60 / quarters / ma.SR;
 cycle = turn ~ _
 with {
-    turn(was) = select2(beat != beat', was + step, beat / quarters) : ma.frac;
+    turn(was) = select2((beat != beat') * (apart > 0.01), was + step, there) : ma.frac
+    with {
+        there = beat / quarters;
+        // How far the cycle is from where the clock says, in cycles. Small
+        // differences are left alone, so the level never jumps for nothing.
+        apart = abs(ma.frac(there - was - step + 0.5) - 0.5);
+    };
 };
 
 // The level through one cycle: down at the start, held, then back up.
