@@ -26,6 +26,7 @@ the module starts. The same preset therefore always gives the same sound, whatev
 | Bass | Acid, Square acid, Sub, Round, Pluck, Growl, Long slide |
 | Strings | Section, Slow pad, Bright ensemble, Solo line, Dark cellos, Glass |
 | Simple Synth | Start, Soft pad, Pluck, Hollow lead, Brass, Fat bass, Squelch |
+| Drone | Slow bed, Pure, Deep hum, Glass organ, Breath, Unsteady, Twenty second swell |
 
 The bundled effects have them too:
 
@@ -40,6 +41,7 @@ The bundled effects have them too:
 | EQ | Flat, Rumble cut, Vocal presence, Warm, Bright, Telephone, Scoop the mids, Kick, thump and click |
 | Filter | Low-pass, Slow sweep over four bars, Wobble on the quarter, Eighth note chop, Thin it out, Radio, Whistling peak |
 | Flanger | Jet, Slow metal, Hollow, Fast warble, Thicken |
+| Freeze | Hold the chord, Slow pad underneath, Stop on a moment, Buzzing drone, Long wash |
 | Gate | Quiet the gaps, Tight drum, Turn down, not off, Chop the tail |
 | Overdrive | Warm it up, Crunch, Fuzz, Bright edge, Bass grit, Dark and heavy |
 | Phaser | Slow sweep, Deep and ringing, Fast swirl, Barely there, Low growl |
@@ -50,6 +52,7 @@ The bundled effects have them too:
 | Tape | Light, Warm, Worn cassette, Hot, Wobble only |
 | Transient | Punch, Tight, Punch and tight, Soften, Bring up the room |
 | Tremolo | Eighths, Slow swell, Chopper, Triplet throb, Auto-pan, Fast pan, Amp tremolo |
+| Vocoder | Robot, Clear words, Smooth choir, Small and bright, Giant, Whisper, Under the track |
 
 ## Where they are kept
 

@@ -1,0 +1,10 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Hold the chord", "values": { "length": 300, "fade": 100, "live": 1, "level": 0 } },
+    { "name": "Slow pad underneath", "values": { "length": 800, "fade": 2000, "live": 1, "level": -6 } },
+    { "name": "Stop on a moment", "values": { "length": 400, "fade": 20, "live": 0, "level": 0 } },
+    { "name": "Buzzing drone", "values": { "length": 50, "fade": 300, "live": 1, "level": -3 } },
+    { "name": "Long wash", "values": { "length": 1000, "fade": 5000, "live": 1, "level": -3 } }
+  ]
+}

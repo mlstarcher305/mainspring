@@ -13,6 +13,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
+| Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -34,6 +35,8 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Ring Mod | `modules/effects/ringmod.dsp` | Ring modulator and frequency shifter: bells, robots, shimmer and metal (mode, frequency, spread, mix) |
 | Resonator | `modules/effects/resonator.dsp` | Four tuned strings that ring a chord when sound passes through (note, chord, decay, tone, spread, mix) |
 | Pitch Shifter | `modules/effects/pitch.dsp` | Moves the sound up or down in pitch without changing its length (pitch, fine, grain, feedback, mix) |
+| Vocoder | `modules/effects/vocoder.dsp` | Makes the track talk: sixteen bands of the track, each as loud as the same band of a key track, usually a voice (response, shift, noise, gain, mix) |
+| Freeze | `modules/effects/freeze.dsp` | Holds the last moment of sound for as long as `freeze` is on (freeze, length, fade, live, level) |
 
 The instruments and most of the effects come with presets, and you can save your own for any
 module: see [PRESETS.md](PRESETS.md).
@@ -151,6 +154,23 @@ to the next; leave a gap and each note starts on its own pitch.
 | volume | -60 to 6 dB | -12 | Output level |
 
 Each note's own pressure swells and brightens that note; timbre brightens or darkens it.
+
+### Drone
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| attack | 0.01 to 20 s | 3 | How slowly a note swells in |
+| release | 0.01 to 30 s | 5 | How long it takes to go after the key comes up |
+| harmonics | 0 to 1 | 0.5 | 0 = the pure note alone, 1 = the octave, the fifth above it and the next octave as well |
+| sub | 0 to 1 | 0.2 | How much of the octave below is added |
+| drift | 0 to 30 cents | 6 | How far each tone wanders in pitch |
+| motion | 0 to 1 | 0.5 | How much the tones swell and fade against each other |
+| air | 0 to 1 | 0.1 | Breath: noise around the note |
+| width | 0 to 1 | 0.7 | 0 = the same on both sides, 1 = wide |
+| volume | -60 to 6 dB | -12 | Output level |
+
+Every note moves at speeds of its own, so a held chord never stands still. Each note's own pressure and
+timbre bring in the upper tones.
 
 ### EQ
 
@@ -291,6 +311,34 @@ follow a song's changes.
 
 The moved sound arrives up to one grain late. It works best on single notes and voices; chords and drums
 pick up a flutter at the grain's rate.
+
+### Vocoder
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| response | 5 to 200 ms | 30 | How quickly each band follows the key: short is crisp, long is smooth |
+| shift | -12 to 12 semitones | 0 | Moves the track's bands against the key's: up is smaller and brighter, down larger and darker |
+| noise | 0 to 1 | 0.1 | Hiss added to the track's sound so "s" and "t" come through |
+| gain | 0 to 36 dB | 18 | Makes up the level the bands take away |
+| mix | 0 to 1 | 1 | 0 is the track only, 1 the vocoder only |
+
+Put it on the track with the notes (a synth chord, a pad), then pick the track with the voice in the key
+menu on the device, the same way a compressor's sidechain is picked. The words come from the key and the
+notes from the track. A bright, full sound on the track works best; with no key picked the track only
+shapes itself.
+
+### Freeze
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| freeze | 0 or 1 | 0 | 1 holds what was just heard, 0 lets it go |
+| length | 50 to 1000 ms | 300 | How much of the sound is held |
+| fade | 5 to 5000 ms | 100 | How long the held sound takes to come in and to go |
+| live | 0 to 1 | 1 | How loud the live sound stays while frozen |
+| level | -24 to 6 dB | 0 | How loud the held sound is |
+
+Learn `freeze` to a controller button or draw it in an automation lane. The held sound goes round in two
+overlapping grains, so there is no seam; play over it, or set `live` to 0 to stop on the moment.
 
 ### Flanger
 
