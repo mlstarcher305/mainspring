@@ -290,9 +290,19 @@ void Track::renderAudioClips(const ClipSet& clips, const Clock& clock, int64_t s
                 if (wrap > t && wrap < pieceEnd) pieceEnd = wrap;
                 cq -= k * r.loopQuarters;
             }
+            if (!r.warp.empty()) {
+                // The stretch changes at each warp marker: a piece ends there.
+                const auto next = std::upper_bound(r.warp.begin(), r.warp.end(), cq + 1e-9,
+                                                   [](double q, const WarpPoint& p) { return q < p.quarter; });
+                if (next != r.warp.end()) {
+                    const int64_t at = clock.sampleAt(r.startQuarter + T + (next->quarter - cq));
+                    if (at > t && at < pieceEnd) pieceEnd = at;
+                }
+            }
             const double cqEnd = cq + (clock.quarterAt(pieceEnd) - r.startQuarter - T);
-            const double s0 = static_cast<double>(r.sourceOffset) + cq * r.framesPerQuarter;
-            const double s1 = static_cast<double>(r.sourceOffset) + cqEnd * r.framesPerQuarter;
+            const double sr = r.audio->sampleRate, f0 = static_cast<double>(r.sourceOffset);
+            const double s0 = warpFrameAt(r.warp, sr, f0, r.framesPerQuarter, cq);
+            const double s1 = warpFrameAt(r.warp, sr, f0, r.framesPerQuarter, cqEnd);
             const auto n = static_cast<int>(pieceEnd - t);
             if (varispeed) {
                 renderVarispeed(r, s0, s1, t, pieceEnd, clipStart, clipEnd, startSample);
@@ -520,6 +530,31 @@ double Groove::warp(double q) const {
     return p < grid ? base + p * (late / grid) : base + late + (p - grid) * ((pair - late) / grid);
 }
 
+double warpFrameAt(const std::vector<WarpPoint>& warp, double sampleRate, double frame0, double framesPerQuarter, double cq) {
+    if (warp.empty()) return frame0 + cq * framesPerQuarter;
+    if (cq <= warp.front().quarter) return warp.front().time * sampleRate + (cq - warp.front().quarter) * framesPerQuarter;
+    if (cq >= warp.back().quarter) return warp.back().time * sampleRate + (cq - warp.back().quarter) * framesPerQuarter;
+    const auto hi = std::upper_bound(warp.begin(), warp.end(), cq, [](double q, const WarpPoint& p) { return q < p.quarter; });
+    const auto lo = hi - 1;
+    const double span = hi->quarter - lo->quarter;
+    const double x = span > 0 ? (cq - lo->quarter) / span : 0.0;
+    return (lo->time + x * (hi->time - lo->time)) * sampleRate;
+}
+
+double warpQuarterAt(const std::vector<WarpPoint>& warp, double sampleRate, double frame0, double framesPerQuarter,
+                     double frame) {
+    if (framesPerQuarter <= 0) return 0.0;
+    if (warp.empty()) return (frame - frame0) / framesPerQuarter;
+    const double time = frame / sampleRate;
+    if (time <= warp.front().time) return warp.front().quarter + (frame - warp.front().time * sampleRate) / framesPerQuarter;
+    if (time >= warp.back().time) return warp.back().quarter + (frame - warp.back().time * sampleRate) / framesPerQuarter;
+    const auto hi = std::upper_bound(warp.begin(), warp.end(), time, [](double t, const WarpPoint& p) { return t < p.time; });
+    const auto lo = hi - 1;
+    const double span = hi->time - lo->time;
+    const double x = span > 0 ? (time - lo->time) / span : 0.0;
+    return lo->quarter + x * (hi->quarter - lo->quarter);
+}
+
 std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Groove& groove) {
     auto set = std::make_unique<ClipSet>();
     std::vector<Event> local;
@@ -541,6 +576,7 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Gr
             r.offsetQuarters = c.offset;
             r.loopQuarters = c.loopLength;
             r.framesPerQuarter = 60.0 / c.sourceBpm * c.audio->sampleRate;
+            r.warp = c.warp;
             // The key: which source, where the clip sits, and where in the source it starts.
             uint64_t h = reinterpret_cast<uintptr_t>(c.audio.get());
             for (double v : {c.start, static_cast<double>(c.sourceOffset)}) {
@@ -557,6 +593,15 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Gr
             if (frames <= 0) frames = static_cast<int64_t>(c.audio->numFrames()) - c.sourceOffset;
             if (frames <= 0) continue;
             AudioRegion r{c.start, c.audio.get(), c.sourceOffset, frames, c.gain, c.fadeIn, c.fadeOut};
+            if (c.crossfade > 0.0) {
+                // The tail under the next clip: more of the source, fading out over all of it.
+                const int64_t rest = static_cast<int64_t>(c.audio->numFrames()) - c.sourceOffset - frames;
+                const int64_t tail = std::min(rest, static_cast<int64_t>(c.crossfade * c.audio->sampleRate));
+                if (tail > 0) {
+                    r.frames += tail;
+                    r.fadeOut = static_cast<double>(tail) / c.audio->sampleRate;
+                }
+            }
             r.envelope = c.envelope;
             set->regions.push_back(std::move(r));
             set->sources.push_back(c.audio);

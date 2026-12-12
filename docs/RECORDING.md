@@ -58,3 +58,9 @@ Read `transport.get` for `punch`, `countInBars`, `metronome`, `recordWaiting` an
 To record a fixed range without a person at the keyboard: arm the track, call `transport.setPunch`,
 seek a bar or two before the punch-in point, call `transport.record`, and poll `transport.get` until
 `recording` has been true and is false again.
+
+## Controllers in MIDI takes
+
+A MIDI take keeps what was played besides the notes: control changes (mod wheel, sustain pedal and the
+rest), pitch bend and channel pressure. They land in the clip's `controls` and show in the piano roll's
+controller lane, where they can be redrawn. A message that repeats the value before it is left out.

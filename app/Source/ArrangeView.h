@@ -136,6 +136,14 @@ public:
     bool bounceSelection(bool sameTrack);
     // Quantize the selected MIDI clips to the snap grid (sixteenths when the
     // grid is Adaptive). One undo step.
+    // Crossfade each selected own-speed audio clip into the clip that follows it.
+    // The grid Quantize uses, in quarters: the snap grid, sixteenths when it is Adaptive.
+    double quantizeGrid(const std::string& clockId, double atQuarter) const;
+    // Warp markers from a clip's menu: 0 marker at the playhead, 1 markers on
+    // the hits, 2 quantize the hits, 3 remove marker `marker`, 4 remove all.
+    void warpAction(const std::string& track, const std::string& clipId, int action, int marker, double playQuarter);
+    bool canCrossfade() const;
+    bool crossfadeSelection(double seconds = 0.02);
     bool canQuantize() const;
     bool quantizeSelection(double strength = 1.0);
     // The split tool: clicking a clip cuts it there (snapped; Alt for free),

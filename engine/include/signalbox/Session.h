@@ -485,6 +485,26 @@ public:
     std::string addMidiClip(const std::string& trackId, double start, double length,
                             const std::vector<ClipNote>& notes = {});
     std::string addAudioClip(const std::string& trackId, const std::string& file, double start, std::string& error);
+    // Warp markers of an audio clip (replaces them all; empty removes them):
+    // each pins a moment of the source to a content quarter, and the audio
+    // between two markers is stretched evenly. A clip at its own speed starts
+    // following the tempo, sounding the same at today's tempo. Sorted here;
+    // refused when two markers cross, lie outside the file or stretch the
+    // audio more than 8 times. Undoable.
+    bool setClipWarp(const std::string& trackId, const std::string& clipId, std::vector<WarpPoint> points, std::string& error);
+    // Quantize audio: puts a warp marker on every hit (transient, at
+    // `sensitivity` 0..1) and moves each toward the nearest grid line of the
+    // timeline by `strength`. Replaces the clip's markers. Returns how many
+    // hits moved, or -1 with `error`.
+    int warpClipToGrid(const std::string& trackId, const std::string& clipId, double grid, double strength,
+                       double sensitivity, std::string& error);
+    // Crossfades an own-speed audio clip into the audio clip that starts
+    // where it ends, on the same lane: the clip plays `seconds` more of its
+    // source past its end, fading out, while the next clip fades in over the
+    // same time (equal power). Shortened to the source left after the clip's
+    // end and to the next clip's length. 0 removes it. A crossfade goes away
+    // when an edit parts the two clips. Undoable.
+    bool crossfadeClip(const std::string& trackId, const std::string& clipId, double seconds, std::string& error);
     bool setClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<ClipNote>& notes);
     // Pulls a MIDI clip's notes toward the grid (undoable, "Quantize"): all
     // of them, or the note indices in `which`. Grid lines count from quarter

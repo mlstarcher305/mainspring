@@ -185,11 +185,10 @@ std::pair<int64_t, int64_t> AudioEditor::playedFrames() const {
     const auto total = static_cast<int64_t>(clip_.audio->numFrames());
     int64_t from = clip_.sourceOffset, to = clip_.sourceOffset + clip_.sourceFrames;
     if (clip_.stretch) {
-        const double fpq = 60.0 / clip_.sourceBpm * clip_.audio->sampleRate;
         const double a = clip_.loopLength > 0 ? 0.0 : clip_.offset;
         const double b = clip_.loopLength > 0 ? clip_.loopLength : clip_.offset + clip_.length;
-        from = clip_.sourceOffset + static_cast<int64_t>(std::floor(a * fpq));
-        to = clip_.sourceOffset + static_cast<int64_t>(std::ceil(b * fpq));
+        from = static_cast<int64_t>(std::floor(clip_.sourceFrameAt(a)));
+        to = static_cast<int64_t>(std::ceil(clip_.sourceFrameAt(b)));
     }
     from = std::clamp<int64_t>(from, 0, total);
     return {from, std::clamp<int64_t>(to, from, total)};
@@ -207,7 +206,7 @@ double AudioEditor::timelineToSource(double seconds) const {
     if (q < 0 || q >= clip_.length) return -1.0;
     double cq = clip_.offset + q;
     if (clip_.loopLength > 0) cq = std::fmod(cq, clip_.loopLength);
-    return (static_cast<double>(clip_.sourceOffset) + cq * 60.0 / clip_.sourceBpm * sr) / sr;
+    return clip_.sourceFrameAt(cq) / sr;
 }
 
 double AudioEditor::snapSource(double sourceSecond, bool free) const {
@@ -228,6 +227,12 @@ double AudioEditor::sourceToTimeline(double sourceSecond) const {
     if (!hasClip_) return -1.0;
     const double sr = clip_.audio->sampleRate;
     const double f = sourceSecond * sr - static_cast<double>(clip_.sourceOffset);
+    if (clip_.stretch) {
+        double T = clip_.contentQuarterAt(sourceSecond * sr) - clip_.offset;
+        if (clip_.loopLength > 0 && T < 0) T += std::ceil(-T / clip_.loopLength) * clip_.loopLength;
+        if (T < 0 || T >= clip_.length) return -1.0;
+        return session_.secondsAt(clock_, clip_.start + T);
+    }
     if (!clip_.stretch) {
         if (f < 0 || f >= static_cast<double>(clip_.sourceFrames)) return -1.0;
         return session_.secondsAt(clock_, clip_.start) + f / sr;
