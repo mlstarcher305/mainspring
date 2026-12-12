@@ -742,6 +742,10 @@ It compares how fast the level is rising and falling, so it treats quiet and lou
 
 ## Writing your own
 
+The quick start is `signalbox ext new my-effect --kind effect` (or `--kind instrument`): it writes a small
+extension with a working Faust module, its presets and notes for a coding agent, ready to install and
+change. See [Build an extension](guides/build-an-extension.md).
+
 Any `.dsp` file works with **Faust...**. Three Signalbox conventions turn a Faust program into an instrument
 or a clock-aware effect:
 

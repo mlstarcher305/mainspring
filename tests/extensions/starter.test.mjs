@@ -81,3 +81,51 @@ test('the panel starter serves its page', async () => {
     assert.match(page, /from '\/sdk\/index\.js'/);
   });
 });
+
+for (const [kind, role, category] of [
+  ['effect', 'effect', 'EQ and filter'],
+  ['instrument', 'instrument', 'Synth'],
+]) {
+  test(`the ${kind} starter brings a sound with its kind, its sentence and its presets`, async () => {
+    const { folder, id, files } = writeStarter(fresh('warm-thing'), { kind });
+    assert.deepEqual(files, ['signalbox-extension.json', 'modules/warm-thing.dsp', 'modules/warm-thing.presets.json', 'README.md', 'AGENTS.md']);
+    const manifest = JSON.parse(readFileSync(join(folder, 'signalbox-extension.json'), 'utf8'));
+    assert.equal(manifest.entry, undefined);
+    assert.equal(manifest.permissions, undefined);
+    assert.deepEqual(manifest.modules, ['modules/warm-thing.dsp']);
+    // Every preset names controls the module has, within their ranges.
+    const dsp = readFileSync(join(folder, 'modules', 'warm-thing.dsp'), 'utf8');
+    const controls = new Map();
+    for (const m of dsp.matchAll(/(?:hslider|nentry)\("(?:\[\d+\])?([a-z ]+?)(?: \[[^"]*)?", ([-\d.]+), ([-\d.]+), ([-\d.]+)/g)) controls.set(m[1], [Number(m[3]), Number(m[4])]);
+    const { presets } = JSON.parse(readFileSync(join(folder, 'modules', 'warm-thing.presets.json'), 'utf8'));
+    assert.ok(presets.length >= 3);
+    for (const p of presets)
+      for (const [name, value] of Object.entries(p.values)) {
+        assert.ok(controls.has(name), `${p.name}: ${name}`);
+        const [min, max] = controls.get(name);
+        assert.ok(value >= min && value <= max, `${p.name}: ${name} = ${value}`);
+      }
+    await withExtension(folder, {}, async ({ ms }) => {
+      const { items } = await ms.library.list({ type: 'module' });
+      const mine = items.find((i) => i.from === id);
+      assert.ok(mine, 'the module is listed');
+      assert.equal(mine.name, 'Warm thing');
+      assert.equal(mine.adds[0].type, role);
+      assert.equal(mine.category, category);
+      assert.match(mine.description, kind === 'effect' ? /low-pass filter with drive/ : /sawtooth synth/);
+      // Where the engine has Faust, the sound loads and shows its controls and presets.
+      if (!(await ms.session.hello({})).capabilities.includes('faust')) return;
+      const track = await ms.tracks.add({ kind: 'midi' });
+      const slot = kind === 'effect' ? 1 : 0;
+      await ms.slots.set({ track: track.id, slot, kind: 'faust', path: mine.path });
+      const params = await waitFor(async () => {
+        const { parameters } = await ms.mixer.parameters({ strip: track.id, slot });
+        return parameters.some((p) => p.id === 'cutoff') && parameters;
+      }, 8000, 'the controls of the sound');
+      assert.equal(params.find((p) => p.id === 'cutoff').unit, 'Hz');
+      assert.deepEqual(params.find((p) => p.id === (kind === 'effect' ? 'slope' : 'wave')).choices?.length, 2);
+      const listed = await ms.mixer.presets({ strip: track.id, slot });
+      assert.deepEqual(listed.presets.map((p) => p.name).sort(), presets.map((p) => p.name).sort());
+    });
+  });
+}

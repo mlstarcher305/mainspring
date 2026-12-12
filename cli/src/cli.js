@@ -211,7 +211,7 @@ export function mainHelp() {
     '  eval <code>            run JavaScript with `sb` connected and print the result: signalbox eval "sb.clocks.list()"',
     '  run <script.mjs> [args]  run a script file; its default export gets (sb, args)',
     '  ext logs [id]          recent extension output, then follow it (--lines N)',
-    '  ext new <folder>       write a starter extension (--kind program|driver|panel, --name, --id, --install)',
+    '  ext new <folder>       write a starter extension (--kind program|driver|panel|effect|instrument, --name, --id, --install)',
     '  project diff <a> <b>   what changed between two saved projects, in musical terms (no Signalbox needed)',
     '  project merge <base> <ours> <theirs>   keep both sets of changes (--out FILE; exit 1 on conflicts)',
     '  daemon [args]          run the headless engine (signalboxd)',
@@ -492,14 +492,14 @@ function projectMerge(paths, flags, io) {
 async function extNew(folder, flags, io, print) {
   if (flags.help || !folder) {
     const text = [
-      'signalbox ext new <folder> [--kind program|driver|panel] [--name "My thing"] [--id org.example.my-thing] [--install]',
+      'signalbox ext new <folder> [--kind program|driver|panel|effect|instrument] [--name "My thing"] [--id org.example.my-thing] [--install]',
       '',
-      'Writes a starter extension that installs and runs as it is: manifest, main.js, README.md and an',
-      'AGENTS.md for coding agents. The folder must be new or empty. --install also installs it in the',
-      'running Signalbox.',
+      'Writes a starter extension that installs and runs as it is: manifest, main.js (or, for a sound, a',
+      'Faust module with presets), README.md and an AGENTS.md for coding agents. The folder must be new or',
+      'empty. --install also installs it in the running Signalbox.',
       '',
       'Kinds:',
-      ...Object.entries(KINDS).map(([k, v]) => `  ${k.padEnd(8)} ${v}`),
+      ...Object.entries(KINDS).map(([k, v]) => `  ${k.padEnd(11)} ${v}`),
     ].join('\n');
     if (!flags.help) throw new UsageError(text);
     io.out(text);

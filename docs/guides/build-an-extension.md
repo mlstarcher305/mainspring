@@ -21,10 +21,14 @@ examples are in [extensions/](../../extensions/README.md).
 signalbox ext new ~/signalbox-extensions/bar-counter --install     # a program (the default)
 signalbox ext new ~/signalbox-extensions/my-robot --kind driver    # sends signal tracks to a device
 signalbox ext new ~/signalbox-extensions/big-button --kind panel   # a page with controls
+signalbox ext new ~/signalbox-extensions/warm-filter --kind effect      # an audio effect (a Faust module)
+signalbox ext new ~/signalbox-extensions/my-synth --kind instrument     # an instrument (a Faust module)
 ```
 
 Each folder has the manifest, `main.js`, a `README.md` and an `AGENTS.md`: notes for a coding agent on
-what an extension may do, how to look up the API and how to try a change. With those in place, asking
+what an extension may do, how to look up the API and how to try a change. The two sound starters have no
+`main.js`: they bring a Faust module under `modules/` with its presets beside it, and their `AGENTS.md` is
+about writing sounds (see [Starter instruments and effects](../faust-modules.md#writing-your-own)). With those in place, asking
 an agent "make this light a lamp on every downbeat" in that folder has what it needs. `--name` and
 `--id` set the name and the id (the default id is `local.<folder name>`).
 
