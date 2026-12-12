@@ -340,6 +340,8 @@ MainComponent::MainComponent() {
 
     addButton_.onClick = [this] { showAddMenu(); };
     undoButton_.onClick = [this] { commands_.invokeDirectly(cmdUndo, true); };
+    undoButton_.addMouseListener(this, false);
+    redoButton_.addMouseListener(this, false);
     redoButton_.onClick = [this] { commands_.invokeDirectly(cmdRedo, true); };
     playButton_.onClick = [this] { session_->play(); };
     stopButton_.onClick = [this] { session_->stop(); };
@@ -847,6 +849,26 @@ void MainComponent::layoutToolbar(juce::Rectangle<int> top) {
     statusLabel_->setBounds(top);
 }
 
+juce::PopupMenu MainComponent::historyMenu() {
+    juce::PopupMenu m;
+    const auto h = session_->history();
+    const bool editable = !showShown_;
+    constexpr int kShown = 40;
+    const int redo = static_cast<int>(h.redo.size()), undo = static_cast<int>(h.undo.size());
+    for (int i = std::min(redo, kShown) - 1; i >= 0; --i)
+        m.addItem(juce::String(h.redo[static_cast<size_t>(i)]), editable, false, [this, i] { session_->redoSteps(i + 1); });
+    m.addItem(undo + redo == 0 ? "No changes yet" : "Now", false, undo + redo > 0, [] {});
+    for (int i = undo - 1; i >= std::max(0, undo - kShown); --i)
+        m.addItem(juce::String(h.undo[static_cast<size_t>(i)]), editable, false, [this, undo, i] { session_->undoSteps(undo - i); });
+    return m;
+}
+
+void MainComponent::mouseDown(const juce::MouseEvent& e) {
+    // Right-click Undo or Redo: the history, to go back several steps at once.
+    if (e.mods.isPopupMenu() && (e.eventComponent == &undoButton_ || e.eventComponent == &redoButton_))
+        historyMenu().showMenuAsync(juce::PopupMenu::Options().withTargetComponent(e.eventComponent));
+}
+
 void MainComponent::showQuantizeMenu() {
     juce::PopupMenu m;
     m.addSectionHeader("Launch quantize (first clock)");
@@ -1144,8 +1166,8 @@ void MainComponent::timerCallback() {
         lastCommandStatus_ = status;
         commands_.commandStatusChanged();  // menu ticks and greyed items
     }
-    undoButton_.setTooltip(session_->canUndo() ? "Undo " + juce::String(session_->undoLabel()) + " (Cmd-Z)" : "Nothing to undo");
-    redoButton_.setTooltip(session_->canRedo() ? "Redo " + juce::String(session_->redoLabel()) + " (Shift-Cmd-Z)" : "Nothing to redo");
+    undoButton_.setTooltip(session_->canUndo() ? "Undo " + juce::String(session_->undoLabel()) + " (Cmd-Z). Right-click for the history" : "Nothing to undo");
+    redoButton_.setTooltip(session_->canRedo() ? "Redo " + juce::String(session_->redoLabel()) + " (Shift-Cmd-Z). Right-click for the history" : "Nothing to redo");
     if (auto* w = findParentComponentOfClass<juce::DocumentWindow>()) {
         const auto title = windowTitle();
         if (w->getName() != title) w->setName(title);
@@ -3065,6 +3087,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
     } else if (name == "Edit") {
         m.addCommandItem(c, cmdUndo);
         m.addCommandItem(c, cmdRedo);
+        m.addSubMenu("Undo History", historyMenu());
         m.addSeparator();
         m.addCommandItem(c, cmdSplit);
         m.addCommandItem(c, cmdJoin);

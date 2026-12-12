@@ -641,6 +641,17 @@ public:
     // script) can be undone. Several calls can be grouped into one step.
     bool undo();
     bool redo();
+    // The undo history. `undo` lists the steps that can be undone, oldest
+    // first (the last one is what undo() takes back); `redo` lists what was
+    // undone, the next one to redo first.
+    struct History {
+        std::vector<std::string> undo, redo;
+    };
+    History history() const;
+    // Several steps at once (the project is rebuilt once, not once a step).
+    // Returns how many were done.
+    int undoSteps(int steps);
+    int redoSteps(int steps);
     bool canUndo() const { return !undo_.empty(); }
     bool canRedo() const { return !redo_.empty(); }
     std::string undoLabel() const { return undo_.empty() ? std::string() : undo_.back().label; }

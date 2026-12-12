@@ -2170,6 +2170,69 @@ export const commands = [
   },
   {
     "namespace": "project",
+    "verb": "history",
+    "method": "project.history",
+    "summary": "List the undo history.",
+    "description": "Every edit made through the app, the API or a script is a named step. Opening or starting a project empties the history.",
+    "params": [],
+    "example": {
+      "name": "One clip added",
+      "argv": [
+        "project",
+        "history"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "undo",
+    "method": "project.undo",
+    "summary": "Undo the last step, or several.",
+    "description": "Takes back the newest steps of the history. Returns the history afterwards with `done`, the number of steps undone (0 when there was nothing to undo).",
+    "params": [
+      {
+        "name": "steps",
+        "flag": "steps",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many steps. More than there are does them all."
+      }
+    ],
+    "example": {
+      "name": "Take back adding a clip",
+      "argv": [
+        "project",
+        "undo"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "redo",
+    "method": "project.redo",
+    "summary": "Redo what was undone, one step or several.",
+    "description": "Returns the history afterwards with `done`, the number of steps redone. A new edit after an undo empties the redo list.",
+    "params": [
+      {
+        "name": "steps",
+        "flag": "steps",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many steps. More than there are does them all."
+      }
+    ],
+    "example": {
+      "name": "Bring back an undone clip",
+      "argv": [
+        "project",
+        "redo"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
     "verb": "get",
     "method": "project.get",
     "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",

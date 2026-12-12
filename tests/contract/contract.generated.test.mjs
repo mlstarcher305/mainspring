@@ -413,6 +413,27 @@ describe("export.cancel", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.cancel", { notAParam: 1 }, -32602)));
 });
 
+describe("project.history", () => {
+  test("example: One clip added", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "project.history", {}, {"undo":["Add clip"],"redo":[]}, ["/redo"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.history", { notAParam: 1 }, -32602)));
+});
+
+describe("project.undo", () => {
+  test("example: Take back adding a clip", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "project.undo", {}, {"undo":[],"redo":["Add clip"],"done":1}, ["/redo","/done"])));
+  test("emits project.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "project.undo", {}, "project.changed")));
+  test("emits tracks.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "project.undo", {}, "tracks.changed")));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "project.undo", {}, "clips.changed")));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.undo", { notAParam: 1 }, -32602)));
+});
+
+describe("project.redo", () => {
+  test("example: Bring back an undone clip", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"project.undo","params":{}}], (s) => expectResult(s, "project.redo", {}, {"undo":["Add clip"],"redo":[],"done":1}, ["/redo","/done"])));
+  test("emits project.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"project.undo","params":{}}], (s) => expectEvent(s, "project.redo", {}, "project.changed")));
+  test("emits tracks.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"project.undo","params":{}}], (s) => expectEvent(s, "project.redo", {}, "tracks.changed")));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"project.undo","params":{}}], (s) => expectEvent(s, "project.redo", {}, "clips.changed")));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.redo", { notAParam: 1 }, -32602)));
+});
+
 describe("project.get", () => {
   test("example: Read the project", () => withServer([], (s) => expectResult(s, "project.get", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.get", { notAParam: 1 }, -32602)));

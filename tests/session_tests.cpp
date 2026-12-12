@@ -1958,3 +1958,46 @@ TEST_CASE("quantize: notes move to the timeline's grid, by strength, with swing,
     q.grid = 0.0;
     CHECK(s.quantizeClip("t2", clip, q) == -1);
 }
+
+TEST_CASE("undo history: steps are listed by name and several can be undone or redone at once") {
+    using namespace signalbox;
+    Session s;
+    CHECK(s.history().undo.empty());
+    const std::string a = s.addMidiClip("t2", 0.0, 4.0);
+    const std::string b = s.addMidiClip("t2", 4.0, 4.0);
+    REQUIRE(s.setClipNotes("t2", a, {{0.1, 0.5, 60, 0.8f}}));
+    QuantizeOptions q;
+    REQUIRE(s.quantizeClip("t2", a, q) == 1);
+    auto clips = [&] { return s.state().tracks[1].clips; };
+    CHECK(s.history().undo == std::vector<std::string>{"Add clip", "Add clip", "Edit notes", "Quantize"});
+    CHECK(s.history().redo.empty());
+
+    // Back three steps in one go: only the first clip is left, with no notes.
+    CHECK(s.undoSteps(3) == 3);
+    REQUIRE(clips().size() == 1);
+    CHECK(clips()[0].notes.empty());
+    CHECK(s.history().undo == std::vector<std::string>{"Add clip"});
+    CHECK(s.history().redo == std::vector<std::string>{"Add clip", "Edit notes", "Quantize"});  // the next to redo first
+
+    // Forward two: the second clip and the unquantized note.
+    CHECK(s.redoSteps(2) == 2);
+    REQUIRE(clips().size() == 2);
+    REQUIRE(clips()[0].notes.size() == 1);
+    CHECK(clips()[0].notes[0].start == doctest::Approx(0.1));
+    // One at a time lands on the same states as the jump did.
+    CHECK(s.redo());
+    CHECK(clips()[0].notes[0].start == doctest::Approx(0.0));
+    CHECK(s.undo());
+    CHECK(clips()[0].notes[0].start == doctest::Approx(0.1));
+    CHECK(s.history().redo == std::vector<std::string>{"Quantize"});
+
+    // Asking for more than there is does them all; a new edit empties redo.
+    CHECK(s.undoSteps(99) == 3);
+    CHECK(clips().empty());
+    CHECK(s.redoSteps(99) == 4);
+    CHECK(s.undoSteps(1) == 1);
+    s.addMidiClip("t2", 8.0, 4.0);
+    CHECK(s.history().redo.empty());
+    CHECK(s.undoSteps(0) == 0);
+    (void)b;
+}

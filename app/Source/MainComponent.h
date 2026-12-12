@@ -181,6 +181,11 @@ private:
     // Punch on or off; switching it on takes the range dragged across the
     // lanes (or the selected clip), else the loop, else keeps its own.
     void togglePunch();
+    // The undo history as a menu: steps undone at the top, then where the
+    // project is now, then the steps that can be undone, newest first.
+    // Picking one goes straight to it.
+    juce::PopupMenu historyMenu();
+    void mouseDown(const juce::MouseEvent& e) override;
     void layoutToolbar(juce::Rectangle<int> bar);
     juce::PopupMenu menuNamed(const juce::String& name);
     juce::String commandStatus() const;  // changes whenever a menu tick or enable changes

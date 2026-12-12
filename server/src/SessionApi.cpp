@@ -758,6 +758,19 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     });
 
     // ---- project
+    auto historyJson = [this](int done) {
+        const auto h = session_.history();
+        json j = {{"undo", h.undo}, {"redo", h.redo}};
+        if (done >= 0) j["done"] = done;
+        return j;
+    };
+    api_.on("project.history", [historyJson](const json&, CallContext&) { return historyJson(-1); });
+    api_.on("project.undo", [this, historyJson](const json& p, CallContext&) {
+        return historyJson(session_.undoSteps(std::max(1, p.value("steps", 1))));
+    });
+    api_.on("project.redo", [this, historyJson](const json& p, CallContext&) {
+        return historyJson(session_.redoSteps(std::max(1, p.value("steps", 1))));
+    });
     api_.on("project.get", [this](const json& p, CallContext&) {
         return projectJson(session_.state(), p.value("document", false));
     });

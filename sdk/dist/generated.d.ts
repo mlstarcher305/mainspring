@@ -1309,6 +1309,15 @@ export interface WarpMarker {
     /** The moment, in seconds into the audio file. */
     time: number;
 }
+/** The undo history: the name of each step ("Move clip", "Quantize" ...). Up to 200 steps are kept. */
+export interface History {
+    /** The steps that can be undone, oldest first. The last one is what project.undo takes back. */
+    undo: string[];
+    /** What was undone, the next step to redo first. */
+    redo: string[];
+    /** After project.undo or project.redo: how many steps were done. */
+    done?: number;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -1871,6 +1880,22 @@ export type ExportStartResult = ExportStatus;
 export type ExportGetResult = ExportStatus;
 /** Result of export.cancel. */
 export type ExportCancelResult = ExportStatus;
+/** Result of project.history. */
+export type ProjectHistoryResult = History;
+/** Parameters of project.undo. */
+export interface ProjectUndoParams {
+    /** How many steps. More than there are does them all. */
+    steps?: number;
+}
+/** Result of project.undo. */
+export type ProjectUndoResult = History;
+/** Parameters of project.redo. */
+export interface ProjectRedoParams {
+    /** How many steps. More than there are does them all. */
+    steps?: number;
+}
+/** Result of project.redo. */
+export type ProjectRedoResult = History;
 /** Parameters of project.get. */
 export interface ProjectGetParams {
     /** True to include the full project document (the same JSON as project.json on disk). Default false. */
@@ -3561,6 +3586,18 @@ export interface Methods {
         params: Record<string, never>;
         result: ExportCancelResult;
     };
+    "project.history": {
+        params: Record<string, never>;
+        result: ProjectHistoryResult;
+    };
+    "project.undo": {
+        params: ProjectUndoParams;
+        result: ProjectUndoResult;
+    };
+    "project.redo": {
+        params: ProjectRedoParams;
+        result: ProjectRedoResult;
+    };
     "project.get": {
         params: ProjectGetParams;
         result: ProjectGetResult;
@@ -4824,6 +4861,23 @@ export declare class GeneratedApi {
         cancel: () => Promise<ExportCancelResult>;
     };
     readonly project: {
+        /**
+         * List the undo history.
+         * Every edit made through the app, the API or a script is a named step. Opening or starting a project empties the history.
+         */
+        history: () => Promise<ProjectHistoryResult>;
+        /**
+         * Undo the last step, or several.
+         * Takes back the newest steps of the history. Returns the history afterwards with `done`, the number of steps undone (0 when there was nothing to undo).
+         * Errors: ShowLocked.
+         */
+        undo: (params?: ProjectUndoParams) => Promise<ProjectUndoResult>;
+        /**
+         * Redo what was undone, one step or several.
+         * Returns the history afterwards with `done`, the number of steps redone. A new edit after an undo empties the redo list.
+         * Errors: ShowLocked.
+         */
+        redo: (params?: ProjectRedoParams) => Promise<ProjectRedoResult>;
         /**
          * Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
          */

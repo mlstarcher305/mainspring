@@ -3799,6 +3799,122 @@ await ms.export.cancel();
 }
 ```
 
+### project.history
+
+List the undo history. Every edit made through the app, the API or a script is a named step. Opening or starting a project empties the history.
+
+No parameters.
+
+Result: `History`
+
+OSC: not available.
+
+Example, One clip added (after clips.addMidi):
+
+```ts
+await ms.project.history();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.history",
+  "params": {}
+}
+```
+
+```json
+{
+  "undo": [
+    "Add clip"
+  ],
+  "redo": []
+}
+```
+
+### project.undo
+
+Undo the last step, or several. Takes back the newest steps of the history. Returns the history afterwards with `done`, the number of steps undone (0 when there was nothing to undo).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `steps` | `number` | no | How many steps. More than there are does them all. (≥ 1, ≤ 200) |
+
+Result: `History`
+
+Errors: 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `project.changed`, `tracks.changed`, `clips.changed`
+
+Example, Take back adding a clip (after clips.addMidi):
+
+```ts
+await ms.project.undo();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.undo",
+  "params": {}
+}
+```
+
+```json
+{
+  "undo": [],
+  "redo": [
+    "Add clip"
+  ],
+  "done": 1
+}
+```
+
+### project.redo
+
+Redo what was undone, one step or several. Returns the history afterwards with `done`, the number of steps redone. A new edit after an undo empties the redo list.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `steps` | `number` | no | How many steps. More than there are does them all. (≥ 1, ≤ 200) |
+
+Result: `History`
+
+Errors: 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `project.changed`, `tracks.changed`, `clips.changed`
+
+Example, Bring back an undone clip (after clips.addMidi, project.undo):
+
+```ts
+await ms.project.redo();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.redo",
+  "params": {}
+}
+```
+
+```json
+{
+  "undo": [
+    "Add clip"
+  ],
+  "redo": [],
+  "done": 1
+}
+```
+
 ### project.get
 
 Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
@@ -16157,6 +16273,21 @@ type WarpMarker = {
   quarter: number;
   /** The moment, in seconds into the audio file. */
   time: number;
+};
+```
+
+### History
+
+The undo history: the name of each step ("Move clip", "Quantize" ...). Up to 200 steps are kept.
+
+```ts
+type History = {
+  /** The steps that can be undone, oldest first. The last one is what project.undo takes back. */
+  undo: string[];
+  /** What was undone, the next step to redo first. */
+  redo: string[];
+  /** After project.undo or project.redo: how many steps were done. */
+  done?: number;
 };
 ```
 

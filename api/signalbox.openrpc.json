@@ -5935,6 +5935,186 @@
       "x-permission": "export"
     },
     {
+      "name": "project.history",
+      "summary": "List the undo history.",
+      "description": "Every edit made through the app, the API or a script is a named step. Opening or starting a project empties the history.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/History"
+        }
+      },
+      "x-osc": null,
+      "x-permission": "project",
+      "examples": [
+        {
+          "name": "One clip added",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "undo": [
+                "Add clip"
+              ],
+              "redo": []
+            }
+          },
+          "x-check": [
+            "/redo"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "project.undo",
+      "summary": "Undo the last step, or several.",
+      "description": "Takes back the newest steps of the history. Returns the history afterwards with `done`, the number of steps undone (0 when there was nothing to undo).",
+      "params": [
+        {
+          "name": "steps",
+          "description": "How many steps. More than there are does them all.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/History"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "project.changed",
+        "tracks.changed",
+        "clips.changed"
+      ],
+      "x-permission": "project",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Take back adding a clip",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "undo": [],
+              "redo": [
+                "Add clip"
+              ],
+              "done": 1
+            }
+          },
+          "x-check": [
+            "/redo",
+            "/done"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "project.redo",
+      "summary": "Redo what was undone, one step or several.",
+      "description": "Returns the history afterwards with `done`, the number of steps redone. A new edit after an undo empties the redo list.",
+      "params": [
+        {
+          "name": "steps",
+          "description": "How many steps. More than there are does them all.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/History"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "project.changed",
+        "tracks.changed",
+        "clips.changed"
+      ],
+      "x-permission": "project",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Bring back an undone clip",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            },
+            {
+              "method": "project.undo",
+              "params": {}
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "undo": [
+                "Add clip"
+              ],
+              "redo": [],
+              "done": 1
+            }
+          },
+          "x-check": [
+            "/redo",
+            "/done"
+          ]
+        }
+      ]
+    },
+    {
       "name": "project.get",
       "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
       "params": [
@@ -26540,6 +26720,35 @@
           }
         },
         "description": "A warp marker: pins a moment of an audio file to a content quarter of a tempo-following clip."
+      },
+      "History": {
+        "type": "object",
+        "required": [
+          "undo",
+          "redo"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "undo": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The steps that can be undone, oldest first. The last one is what project.undo takes back."
+          },
+          "redo": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What was undone, the next step to redo first."
+          },
+          "done": {
+            "type": "integer",
+            "description": "After project.undo or project.redo: how many steps were done."
+          }
+        },
+        "description": "The undo history: the name of each step (\"Move clip\", \"Quantize\" ...). Up to 200 steps are kept."
       }
     },
     "errors": {

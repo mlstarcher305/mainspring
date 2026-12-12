@@ -962,6 +962,52 @@ signalbox export cancel
 
 ## project
 
+### signalbox project history
+
+List the undo history.
+
+```
+signalbox project history
+```
+
+Example, one clip added:
+
+```sh
+signalbox project history
+```
+
+### signalbox project undo
+
+Undo the last step, or several.
+
+```
+signalbox project undo [--steps <integer>]
+```
+
+- `--steps` (integer): How many steps. More than there are does them all.
+
+Example, take back adding a clip:
+
+```sh
+signalbox project undo
+```
+
+### signalbox project redo
+
+Redo what was undone, one step or several.
+
+```
+signalbox project redo [--steps <integer>]
+```
+
+- `--steps` (integer): How many steps. More than there are does them all.
+
+Example, bring back an undone clip:
+
+```sh
+signalbox project redo
+```
+
 ### signalbox project get
 
 Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.

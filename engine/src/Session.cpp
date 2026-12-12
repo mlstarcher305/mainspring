@@ -2068,22 +2068,50 @@ void Session::endEdit() {
     lastEditLabel_.clear();
 }
 
-bool Session::undo() {
-    if (undo_.empty() || groupDepth_ > 0) return false;
-    UndoStep step = std::move(undo_.back());
-    undo_.pop_back();
-    redo_.push_back({step.label, toJson()});
-    applyProjectJson(step.json);
-    return true;
+bool Session::undo() { return undoSteps(1) == 1; }
+
+bool Session::redo() { return redoSteps(1) == 1; }
+
+Session::History Session::history() const {
+    History h;
+    for (const auto& s : undo_) h.undo.push_back(s.label);
+    for (auto it = redo_.rbegin(); it != redo_.rend(); ++it) h.redo.push_back(it->label);
+    return h;
 }
 
-bool Session::redo() {
-    if (redo_.empty() || groupDepth_ > 0) return false;
-    UndoStep step = std::move(redo_.back());
-    redo_.pop_back();
-    undo_.push_back({step.label, toJson()});
-    applyProjectJson(step.json);
-    return true;
+// Each undo step holds the project as it was before its edit, so the state
+// after undoing a step is the json of that step, and going back several
+// steps needs only the last one applied.
+int Session::undoSteps(int steps) {
+    if (groupDepth_ > 0) return 0;
+    steps = std::min(steps, static_cast<int>(undo_.size()));
+    if (steps <= 0) return 0;
+    std::string now = toJson(), target;
+    for (int i = 0; i < steps; ++i) {
+        UndoStep step = std::move(undo_.back());
+        undo_.pop_back();
+        redo_.push_back({step.label, std::move(now)});
+        now = step.json;
+        if (i == steps - 1) target = std::move(step.json);
+    }
+    applyProjectJson(target);
+    return steps;
+}
+
+int Session::redoSteps(int steps) {
+    if (groupDepth_ > 0) return 0;
+    steps = std::min(steps, static_cast<int>(redo_.size()));
+    if (steps <= 0) return 0;
+    std::string now = toJson(), target;
+    for (int i = 0; i < steps; ++i) {
+        UndoStep step = std::move(redo_.back());
+        redo_.pop_back();
+        undo_.push_back({step.label, std::move(now)});
+        now = step.json;
+        if (i == steps - 1) target = std::move(step.json);
+    }
+    applyProjectJson(target);
+    return steps;
 }
 
 // Brings the open project to the state in `text` by calling the ordinary
