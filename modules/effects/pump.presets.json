@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Four on the floor", "values": {} },
+    { "name": "Deep house pad", "values": { "depth": 0.95, "hold": 0.1, "release": 0.8, "curve": 0.5 } },
+    { "name": "Just a nudge", "values": { "depth": 0.3, "hold": 0.02, "release": 0.4, "curve": 0.2 } },
+    { "name": "Offbeat bass", "values": { "depth": 1, "hold": 0.45, "release": 0.1, "curve": 0.3 } },
+    { "name": "Eighth note throb", "values": { "division": 3, "depth": 0.6, "release": 0.7 } },
+    { "name": "Slow breath, every bar", "values": { "division": 0, "depth": 0.8, "hold": 0.05, "release": 0.95, "curve": 0.6 } },
+    { "name": "Sixteenth flutter", "values": { "division": 4, "depth": 0.5, "hold": 0, "release": 0.9, "curve": 0.3 } }
+  ]
+}

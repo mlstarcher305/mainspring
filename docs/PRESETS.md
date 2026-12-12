@@ -83,6 +83,7 @@ The bundled effects have them too:
 | Resonator | Major chord on drums, Minor, long, Open fifths, Deep octaves, Glass, Short and tuned, Seventh, strings only, Dark drone |
 | Shimmer | Halo, Cathedral organ, Open fifths, Floor underneath, Just a glint, Dark and slow, Plain reverb, All wet, for a send |
 | Spring | Amp tank, Surf, Dub snare, Short and dark, Tight slap, Long drip, All wet, for a send |
+| Pump | Four on the floor, Deep house pad, Just a nudge, Offbeat bass, Eighth note throb, Slow breath, every bar, Sixteenth flutter |
 | Reverb | Small room, Hall, Plate, Cathedral, Dark and long, Drum room, All wet, for a send |
 | Ring Mod | Bell, Robot voice, Tremolo, Shimmer, Slow beating, Metal, shifted up, Sinking, Wide clang |
 | Stutter | Sixteenths, Eighths, Buzz, Triplets, fading, Chopped, Backward eighths, Echo out, Under the band |

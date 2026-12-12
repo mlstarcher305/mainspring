@@ -749,6 +749,74 @@ TEST_SUITE("modules") {
         checkSpeed("exciter", ref);
     }
 
+    TEST_CASE("pump: the level drops on each beat of the track's tempo and comes back as hold, release and curve say") {
+        const auto in = sine(440.0, 4.0, 0.5);
+        const double full = rms(in, 1.0, 3.0);
+        auto pumped = [&](std::map<std::string, float> p, double bpm = 120.0) {
+            return render(*load("effects/pump.dsp", std::move(p)).processor, 4.0, &in, {}, bpm).audio;
+        };
+        // Depth 0 leaves the sound alone.
+        CHECK(rms(pumped({{"depth", 0.f}}), 1.0, 3.0) == doctest::Approx(full).epsilon(0.005));
+        // Every quarter at 120 BPM: down right after 2.0 s and 2.5 s, back up before the next beat.
+        const auto four = pumped({{"depth", 1.f}, {"hold", 0.1f}, {"release", 0.5f}});
+        CHECK(allFinite(four));
+        CHECK(rms(four, 2.01, 2.04) < full * 0.05);
+        CHECK(rms(four, 2.51, 2.54) < full * 0.05);
+        CHECK(rms(four, 2.40, 2.49) > full * 0.95);
+        CHECK(rms(four, 2.90, 2.99) > full * 0.95);
+        // At 60 BPM a quarter lasts a second: still down where the faster one was back up.
+        const auto slow = pumped({{"depth", 1.f}, {"hold", 0.1f}, {"release", 0.5f}}, 60.0);
+        CHECK(rms(slow, 2.01, 2.09) < full * 0.05);
+        CHECK(rms(slow, 2.70, 2.99) > full * 0.95);
+        CHECK(rms(slow, 2.51, 2.54) > full * 0.5);
+        // An eighth: twice as often.
+        const auto eighth = pumped({{"depth", 1.f}, {"division", 3.f}, {"hold", 0.1f}, {"release", 0.5f}});
+        CHECK(rms(eighth, 2.255, 2.27) < full * 0.05);
+        // Depth sets how far down it goes.
+        CHECK(rms(pumped({{"depth", 0.5f}, {"hold", 0.2f}}), 2.02, 2.08) == doctest::Approx(full * 0.5).epsilon(0.05));
+        // Hold keeps it down; a short release brings it back early.
+        CHECK(rms(pumped({{"depth", 1.f}, {"hold", 0.4f}}), 2.15, 2.19) < full * 0.02);
+        CHECK(rms(pumped({{"depth", 1.f}, {"hold", 0.f}, {"release", 0.2f}}), 2.15, 2.19) > full * 0.95);
+        // Curve: slow at first with it up, fast at first with it down.
+        const double early = rms(pumped({{"depth", 1.f}, {"hold", 0.f}, {"release", 1.f}, {"curve", 0.f}}), 2.10, 2.15);
+        const double late = rms(pumped({{"depth", 1.f}, {"hold", 0.f}, {"release", 1.f}, {"curve", 1.f}}), 2.10, 2.15);
+        CHECK(early > full * 0.5);
+        CHECK(late < full * 0.05);
+        // The drop does not click: no jump between two samples bigger than the tone's own.
+        double jump = 0.0;
+        for (size_t i = static_cast<size_t>(1.9 * kRate); i < static_cast<size_t>(2.1 * kRate); ++i)
+            jump = std::max(jump, double(std::abs(four.channels[0][i] - four.channels[0][i - 1])));
+        CHECK(jump < 0.06);
+
+        // It goes by where the clock is, not by when it was loaded: started half a beat in, the first drop
+        // comes at the next beat, a quarter of a second later.
+        {
+            auto m = load("effects/pump.dsp", {{"depth", 1.f}, {"hold", 0.2f}, {"release", 0.3f}});
+            m.processor->prepare(kRate, kBlock);
+            std::vector<float> l(kBlock), r(kBlock), heard;
+            float* audio[2] = {l.data(), r.data()};
+            for (int pos = 0; pos < static_cast<int>(0.6 * kRate); pos += kBlock) {
+                std::fill(l.begin(), l.end(), 0.5f);
+                std::fill(r.begin(), r.end(), 0.5f);
+                TimeInfo t;
+                t.sampleRate = kRate;
+                t.bpm = 120.0;
+                t.playing = true;
+                t.quarterPosition = 0.5 + pos / kRate * 2.0;
+                m.processor->process(audio, 2, kBlock, {}, t);
+                heard.insert(heard.end(), l.begin(), l.end());
+            }
+            CHECK(heard[static_cast<size_t>(0.2 * kRate)] > 0.49f);
+            CHECK(heard[static_cast<size_t>(0.3 * kRate)] < 0.01f);
+        }
+
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/pump.dsp").processor, 3.0, &ph, {}, 100.0);
+        CHECK(allFinite(ref.audio));
+        checkReference("pump", ref.audio);
+        checkSpeed("pump", ref);
+    }
+
     TEST_CASE("tremolo: the level rises and falls with the track's tempo, and pan makes the sides take turns") {
         const auto in = sine(440.0, 4.0, 0.5);
         const double full = rms(in, 1.0, 3.0);

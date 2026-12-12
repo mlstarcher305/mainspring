@@ -36,6 +36,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
+| Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
 | Overdrive | `modules/effects/overdrive.dsp` | Warmth to fuzz: drive into a soft ceiling, `bite` for a buzzier, lopsided edge, tone, level, mix |
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
@@ -369,6 +370,21 @@ hit into a build.
 | rate | 0.05 to 20 Hz | 5 | Cycles a second when sync is 0 |
 
 Each cycle starts open, so a synced tremolo lets the beat itself through and dips between beats.
+
+### Pump
+
+Ducks the sound on every beat and lets it swell back, so pads and bass get out of a kick drum's way. It goes by
+where the track's own clock is instead of listening to the kick, so it needs no routing and lands in the same
+place every time, also while the clock stands still. To duck under a sound that is not on the grid, use the
+Compressor with a key.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| division | Bar, Half, Quarter, Eighth, Sixteenth | Quarter | How often it ducks |
+| depth | 0 to 1 | 0.7 | How far the level drops; 1 is to silence |
+| hold | 0 to 0.5 | 0.05 | How long it stays down, as a part of the cycle |
+| release | 0.05 to 1 | 0.6 | How long it takes to come back, as a part of the cycle |
+| curve | 0 to 1 | 0.35 | How it comes back: 0 fast at first, 1 slow at first and then all at once |
 
 ### Overdrive
 
