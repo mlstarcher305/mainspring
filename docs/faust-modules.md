@@ -34,6 +34,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
 | Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
+| Rotary | `modules/effects/rotary.dsp` | A cabinet with a turning horn and drum: stop, slow or fast, with the wind-up between them, drive and two microphones |
 | Ring Mod | `modules/effects/ringmod.dsp` | Ring modulator and frequency shifter: bells, robots, shimmer and metal (mode, frequency, spread, mix) |
 | Resonator | `modules/effects/resonator.dsp` | Four tuned strings that ring a chord when sound passes through (note, chord, decay, tone, spread, mix) |
 | Pitch Shifter | `modules/effects/pitch.dsp` | Moves the sound up or down in pitch without changing its length (pitch, fine, grain, feedback, mix) |
@@ -298,6 +299,22 @@ The card shows a gain reduction meter for each part.
 | mix | 0 to 1 | 1 | 1 is the compressed sound, 0 the sound as it came |
 
 The splits do not glide, so turning one while sound plays can tick; set them, then work the thresholds.
+
+### Rotary
+
+A cabinet with turning speakers, for organs, guitars, electric pianos and voices. The top of the sound goes to
+a horn and the bottom to a drum; each gets louder and a touch sharp as it comes round. Changing speed takes a
+moment (the drum longer than the horn), and Stop holds both where they are.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| speed | Stop, Slow, Fast | Slow | Slow is under one turn a second, Fast nearly seven |
+| drive | 0 to 1 | 0.2 | How hard the cabinet's amplifier is pushed |
+| depth | 0 to 1 | 0.8 | How much the turning is heard |
+| spread | 0 to 1 | 1 | How far apart the two microphones are; 0 is mono |
+| mix | 0 to 1 | 1 | 1 is only the cabinet, 0 the sound as it came |
+
+Automate `speed` (or put it on a controller) to ride between slow and fast as an organist does.
 
 ### De-esser
 

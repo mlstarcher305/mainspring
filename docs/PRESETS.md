@@ -47,6 +47,7 @@ The bundled effects have them too:
 | Crush | Old sampler, Eight bit, Game console, Ringing, Buzz, A little dirt |
 | De-esser | Voice, Deep voice, Bright voice, Heavy, Tame the cymbals, Soften a harsh guitar |
 | Multiband | Gentle glue, Tight lows, Tame the top, Voice forward, Drum bus, Loud master, Parallel squash |
+| Rotary | Slow, Fast, Brake, Overdriven, Guitar swirl, Gentle keys, Mono cabinet |
 | Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
 | EQ | Flat, Rumble cut, Vocal presence, Warm, Bright, Telephone, Scoop the mids, Kick, thump and click |
 | Filter | Low-pass, Slow sweep over four bars, Wobble on the quarter, Eighth note chop, Thin it out, Radio, Whistling peak |

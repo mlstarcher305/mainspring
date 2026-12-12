@@ -629,6 +629,81 @@ TEST_SUITE("modules") {
         checkSpeed("phaser", ref);
     }
 
+    TEST_CASE("rotary: the horn and the drum turn at their own speeds, take a moment to change, and stop where they are") {
+        // How many times a second the level of one side rises through its average, from `from` to `to`.
+        auto turns = [](const AudioData& a, double from, double to, int ch = 0) {
+            std::vector<double> level;
+            for (double t = from; t < to - 0.005; t += 0.005) level.push_back(rms(a, t, t + 0.01, ch));
+            double mean = 0.0;
+            for (double v : level) mean += v / double(level.size());
+            int ups = 0;
+            for (size_t i = 1; i < level.size(); ++i)
+                if (level[i - 1] < mean && level[i] >= mean) ++ups;
+            return ups / (to - from);
+        };
+        auto swing = [](const AudioData& a, double from, double to, int ch = 0) {
+            double lo = 1e9, hi = 0.0;
+            for (double t = from; t < to - 0.01; t += 0.005) {
+                const double v = rms(a, t, t + 0.01, ch);
+                lo = std::min(lo, v);
+                hi = std::max(hi, v);
+            }
+            return hi / std::max(lo, 1e-9);
+        };
+        const auto high = sine(2000.0, 8.0, 0.3), low = sine(150.0, 12.0, 0.3);
+        const std::map<std::string, float> clean = {{"drive", 0.f}, {"depth", 1.f}};
+        auto with = [&](float speed) {
+            auto p = clean;
+            p["speed"] = speed;
+            return p;
+        };
+        // The horn: about 6.7 turns a second fast, under one slow.
+        auto fast = render(*load("effects/rotary.dsp", with(2.f)).processor, 8.0, &high);
+        CHECK(allFinite(fast.audio));
+        CHECK(turns(fast.audio, 5.0, 8.0) == doctest::Approx(6.7).epsilon(0.08));
+        CHECK(swing(fast.audio, 5.0, 8.0) > 2.0);
+        auto slow = render(*load("effects/rotary.dsp", with(1.f)).processor, 8.0, &high);
+        CHECK(turns(slow.audio, 3.0, 8.0) == doctest::Approx(0.8).epsilon(0.3));
+        // It starts at slow and winds up: the first second after loading at fast is not yet at speed.
+        CHECK(turns(fast.audio, 0.0, 1.0) < 6.0);
+        // The two microphones hear it half a turn apart: one is loud when the other is quiet.
+        double apart = 0.0;
+        for (double t = 5.0; t < 7.0; t += 0.01)
+            apart += std::abs(rms(fast.audio, t, t + 0.01, 0) - rms(fast.audio, t, t + 0.01, 1));
+        auto mono = with(2.f);
+        mono["spread"] = 0.f;
+        auto one = render(*load("effects/rotary.dsp", mono).processor, 8.0, &high);
+        double together = 0.0;
+        for (double t = 5.0; t < 7.0; t += 0.01)
+            together += std::abs(rms(one.audio, t, t + 0.01, 0) - rms(one.audio, t, t + 0.01, 1));
+        CHECK(apart > 1.0);
+        CHECK(together < apart * 0.01);
+        // The drum turns the bass more slowly and less deeply, and takes longer to get going.
+        auto bass = render(*load("effects/rotary.dsp", with(2.f)).processor, 12.0, &low);
+        CHECK(turns(bass.audio, 10.0, 12.0) == doctest::Approx(5.9).epsilon(0.1));
+        CHECK(swing(bass.audio, 10.0, 12.0) < swing(fast.audio, 5.0, 8.0));
+        CHECK(turns(bass.audio, 1.0, 2.0) < 4.0);
+        // Stopped, nothing moves.
+        auto stop = render(*load("effects/rotary.dsp", with(0.f)).processor, 8.0, &high);
+        CHECK(swing(stop.audio, 6.0, 8.0) < 1.02);
+        // Depth 0 leaves the level alone, and mix 0 is the sound as it came.
+        auto flat = with(2.f);
+        flat["depth"] = 0.f;
+        auto f = render(*load("effects/rotary.dsp", flat).processor, 8.0, &high);
+        CHECK(swing(f.audio, 5.0, 8.0) < 1.02);
+        auto dry = with(2.f);
+        dry["mix"] = 0.f;
+        auto d = render(*load("effects/rotary.dsp", dry).processor, 2.0, &high);
+        CHECK(rms(d.audio, 1.0, 2.0) == doctest::Approx(rms(high, 1.0, 2.0)).epsilon(0.005));
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/rotary.dsp", {{"speed", 2.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 1.0);
+        checkReference("rotary", ref.audio);
+        checkSpeed("rotary", ref);
+    }
+
     TEST_CASE("tremolo: the level rises and falls with the track's tempo, and pan makes the sides take turns") {
         const auto in = sine(440.0, 4.0, 0.5);
         const double full = rms(in, 1.0, 3.0);

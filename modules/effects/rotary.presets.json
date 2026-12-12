@@ -1,0 +1,55 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Slow",
+      "values": {}
+    },
+    {
+      "name": "Fast",
+      "values": {
+        "speed": 2
+      }
+    },
+    {
+      "name": "Brake",
+      "values": {
+        "speed": 0,
+        "drive": 0.3
+      }
+    },
+    {
+      "name": "Overdriven",
+      "values": {
+        "speed": 2,
+        "drive": 0.8
+      }
+    },
+    {
+      "name": "Guitar swirl",
+      "values": {
+        "speed": 1,
+        "drive": 0.1,
+        "depth": 1,
+        "mix": 0.6
+      }
+    },
+    {
+      "name": "Gentle keys",
+      "values": {
+        "speed": 1,
+        "drive": 0,
+        "depth": 0.5,
+        "mix": 0.7
+      }
+    },
+    {
+      "name": "Mono cabinet",
+      "values": {
+        "speed": 2,
+        "spread": 0,
+        "drive": 0.3
+      }
+    }
+  ]
+}
