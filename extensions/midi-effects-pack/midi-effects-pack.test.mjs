@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its six MIDI effects show up and load into a MIDI track', async () => {
+test('its seven MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Note echo', 'Ratchet', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Note echo', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -109,4 +109,35 @@ test('Ratchet: a note becomes a run of repeats on the clock, each started and en
   assert.ok(panic.some((m) => m[0] === 0x80 && m[1] === 38), 'the sounding repeat is ended');
   assert.deepEqual(panic[panic.length - 1].slice(0, 3), [0xb0, 123, 0]);
   for (let i = 0; i < 40; ++i) assert.deepEqual(fx.block([]), []);
+});
+
+test('Strum: notes that start together go out one after another, and each ends as late as it started', async () => {
+  const fx = await load('strum');
+  assert.deepEqual(fx.params.map((p) => p.id), ['time', 'direction']);
+  fx.set('time', 2);  // 96 samples at 48 kHz
+  // A chord written high to low is strummed from the bottom; a single note is not held back.
+  assert.deepEqual(fx.block([[0x90, 67, 100, 10], [0x90, 60, 90, 10], [0x90, 64, 80, 10], [0x90, 72, 70, 400]]), [
+    [0x90, 60, 90, 10],
+    [0x90, 64, 80, 106],
+    [0x90, 67, 100, 202],
+    [0x90, 72, 70, 400],
+  ]);
+  // The ends are as late as the starts were, so every note keeps its length.
+  assert.deepEqual(fx.block([[0x80, 67, 0, 0], [0x80, 60, 0, 0], [0x80, 64, 0, 0]]), [[0x80, 60, 0, 0], [0x80, 64, 0, 96], [0x80, 67, 0, 192]]);
+  // Down, and a strum longer than the block carries into the next one.
+  fx.set('direction', 1);
+  fx.set('time', 10);  // 480 samples
+  assert.deepEqual(fx.block([[0x90, 60, 100, 100], [0x90, 64, 100, 100], [0x90, 67, 100, 100]]), [[0x90, 67, 100, 100]]);
+  assert.deepEqual(fx.block([]), [[0x90, 64, 100, 68]]);
+  assert.deepEqual(fx.block([]), [[0x90, 60, 100, 36]]);
+  // All notes off forgets what was still to start and passes on.
+  fx.block([[0x90, 50, 100, 0], [0x90, 55, 100, 0]]);
+  const panic = fx.block([[0xb0, 123, 0, 0]]);
+  assert.deepEqual(panic.map((m) => m.slice(0, 2)), [[0xb0, 123]]);
+  assert.deepEqual(fx.block([]), []);
+  // Other messages pass at their own moment; a bend sent before a note still comes before it.
+  fx.set('time', 0);
+  const mixed = fx.block([[0xe0, 0, 64, 5], [0x90, 60, 100, 5], [0xb0, 1, 10, 5]]);
+  assert.deepEqual([...mixed].sort((x, y) => x[0] - y[0]), [[0x90, 60, 100, 5], [0xb0, 1, 10, 5], [0xe0, 0, 64, 5]]);
+  assert.ok(mixed.findIndex((m) => m[0] === 0xe0) < mixed.findIndex((m) => m[0] === 0x90));
 });

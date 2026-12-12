@@ -59,7 +59,8 @@ Anything that loads into a slot can be a MIDI effect once it says so:
   `"modules"` in `signalbox-extension.json`. An extension that only brings
   files needs no `"entry"` program. [extensions/midi-effects-pack](../extensions/midi-effects-pack/)
   is one: Transpose, Velocity, Note echo, Chord tones, Chance (notes play only some of the time, at
-  random pitches if you like) and Ratchet (each note becomes a quick run of repeats on the clock). Its effects appear in
+  random pitches if you like) Ratchet (each note becomes a quick run of repeats on the clock) and Strum (the notes of a chord start
+  one after another, live; the piano roll's Strum tool writes the same into the clip). Its effects appear in
   `midifx.catalog` and in Settings > Extensions while it is on.
 - **Plugins**: Audio Unit MIDI FX (`aumi`) and VST3 plugins with MIDI in and
   out but no audio out are hosted in the chain (desktop app; they run in
