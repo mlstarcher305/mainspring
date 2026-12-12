@@ -1281,10 +1281,16 @@ TEST_SUITE("modules") {
                     CHECK(allFinite(r.audio));
                     CHECK(rms(r.audio, 0.1, 0.4) > 0.003);
                     CHECK(peak(r.audio) <= 1.0);
+                } else {
+                    // An effect: a phrase goes through and comes out sane.
+                    const auto in = phrase(2.0);
+                    auto r = render(*m.processor, 2.0, &in);
+                    CHECK(allFinite(r.audio));
+                    CHECK(peak(r.audio) < 4.0);
                 }
             }
         }
-        CHECK(files >= 5);
+        CHECK(files >= 20);
     }
 
     TEST_CASE("limiter: nothing passes the ceiling, quiet sound is left alone, and it says how late it is") {

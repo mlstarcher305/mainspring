@@ -1,0 +1,39 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Quiet the gaps",
+      "values": {
+        "threshold": -45,
+        "range": -80,
+        "hold": 80,
+        "release": 200
+      }
+    },
+    {
+      "name": "Tight drum",
+      "values": {
+        "threshold": -30,
+        "hold": 30,
+        "release": 60
+      }
+    },
+    {
+      "name": "Turn down, not off",
+      "values": {
+        "threshold": -40,
+        "range": -15,
+        "hold": 100,
+        "release": 300
+      }
+    },
+    {
+      "name": "Chop the tail",
+      "values": {
+        "threshold": -20,
+        "hold": 0,
+        "release": 15
+      }
+    }
+  ]
+}

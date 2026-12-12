@@ -1,0 +1,53 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Jet",
+      "values": {}
+    },
+    {
+      "name": "Slow metal",
+      "values": {
+        "rate": 0.08,
+        "depth": 1,
+        "delay": 0.3,
+        "feedback": 0.85,
+        "spread": 0.5,
+        "mix": 1
+      }
+    },
+    {
+      "name": "Hollow",
+      "values": {
+        "rate": 0.2,
+        "depth": 0.8,
+        "delay": 0.6,
+        "feedback": -0.8,
+        "spread": 0.5,
+        "mix": 1
+      }
+    },
+    {
+      "name": "Fast warble",
+      "values": {
+        "rate": 5,
+        "depth": 0.15,
+        "delay": 2,
+        "feedback": 0.2,
+        "spread": 1,
+        "mix": 0.6
+      }
+    },
+    {
+      "name": "Thicken",
+      "values": {
+        "rate": 0.5,
+        "depth": 0.3,
+        "delay": 4,
+        "feedback": 0,
+        "spread": 1,
+        "mix": 0.5
+      }
+    }
+  ]
+}

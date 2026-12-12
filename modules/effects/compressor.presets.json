@@ -1,0 +1,72 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Gentle glue",
+      "values": {
+        "threshold": -16,
+        "ratio": 2,
+        "knee": 12,
+        "attack": 30,
+        "release": 250,
+        "makeup": 2
+      }
+    },
+    {
+      "name": "Vocal",
+      "values": {
+        "threshold": -22,
+        "ratio": 3.5,
+        "knee": 8,
+        "attack": 8,
+        "release": 120,
+        "makeup": 5
+      }
+    },
+    {
+      "name": "Bass hold",
+      "values": {
+        "threshold": -20,
+        "ratio": 5,
+        "knee": 6,
+        "attack": 25,
+        "release": 180,
+        "makeup": 4
+      }
+    },
+    {
+      "name": "Drum punch",
+      "values": {
+        "threshold": -18,
+        "ratio": 4,
+        "knee": 3,
+        "attack": 35,
+        "release": 90,
+        "makeup": 4
+      }
+    },
+    {
+      "name": "Smash, mixed in",
+      "values": {
+        "threshold": -35,
+        "ratio": 12,
+        "knee": 2,
+        "attack": 1,
+        "release": 80,
+        "makeup": 14,
+        "mix": 0.4
+      }
+    },
+    {
+      "name": "Catch the peaks",
+      "values": {
+        "threshold": -8,
+        "ratio": 10,
+        "knee": 2,
+        "attack": 0.5,
+        "release": 60,
+        "makeup": 0
+      }
+    }
+  ]
+}

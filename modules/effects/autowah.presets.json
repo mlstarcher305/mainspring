@@ -1,0 +1,53 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Funk guitar",
+      "values": {}
+    },
+    {
+      "name": "Quack",
+      "values": {
+        "sensitivity": 18,
+        "low": 350,
+        "range": 3.5,
+        "resonance": 0.85,
+        "attack": 4,
+        "release": 90
+      }
+    },
+    {
+      "name": "Slow and vocal",
+      "values": {
+        "sensitivity": 14,
+        "low": 250,
+        "range": 2.5,
+        "resonance": 0.7,
+        "attack": 60,
+        "release": 500
+      }
+    },
+    {
+      "name": "Bass bubble",
+      "values": {
+        "sensitivity": 16,
+        "low": 120,
+        "range": 3,
+        "resonance": 0.7,
+        "attack": 8,
+        "release": 120,
+        "mix": 0.7
+      }
+    },
+    {
+      "name": "Closes when loud",
+      "values": {
+        "sensitivity": 14,
+        "low": 300,
+        "range": 3,
+        "resonance": 0.5,
+        "direction": 1
+      }
+    }
+  ]
+}

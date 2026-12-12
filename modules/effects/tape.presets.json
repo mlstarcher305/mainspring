@@ -1,0 +1,41 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Light",
+      "values": {
+        "drive": 0.2,
+        "wow": 0.1,
+        "tone": 0.75
+      }
+    },
+    {
+      "name": "Warm",
+      "values": {}
+    },
+    {
+      "name": "Worn cassette",
+      "values": {
+        "drive": 0.55,
+        "wow": 0.75,
+        "tone": 0.3
+      }
+    },
+    {
+      "name": "Hot",
+      "values": {
+        "drive": 0.9,
+        "wow": 0.1,
+        "tone": 0.6
+      }
+    },
+    {
+      "name": "Wobble only",
+      "values": {
+        "drive": 0,
+        "wow": 1,
+        "tone": 1
+      }
+    }
+  ]
+}

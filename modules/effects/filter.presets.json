@@ -1,0 +1,62 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Low-pass",
+      "values": {}
+    },
+    {
+      "name": "Slow sweep over four bars",
+      "values": {
+        "cutoff": 900,
+        "resonance": 0.45,
+        "sweep": 2.5,
+        "division": 0
+      }
+    },
+    {
+      "name": "Wobble on the quarter",
+      "values": {
+        "cutoff": 500,
+        "resonance": 0.55,
+        "sweep": 2,
+        "division": 4
+      }
+    },
+    {
+      "name": "Eighth note chop",
+      "values": {
+        "cutoff": 400,
+        "resonance": 0.4,
+        "sweep": 3,
+        "division": 5
+      }
+    },
+    {
+      "name": "Thin it out",
+      "values": {
+        "mode": 2,
+        "cutoff": 600,
+        "resonance": 0.1
+      }
+    },
+    {
+      "name": "Radio",
+      "values": {
+        "mode": 1,
+        "cutoff": 1500,
+        "resonance": 0.35
+      }
+    },
+    {
+      "name": "Whistling peak",
+      "values": {
+        "cutoff": 1800,
+        "resonance": 0.9,
+        "sweep": 1.5,
+        "sync": 0,
+        "rate": 0.15
+      }
+    }
+  ]
+}

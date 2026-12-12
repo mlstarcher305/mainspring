@@ -1,0 +1,56 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Warm it up",
+      "values": {
+        "drive": 8,
+        "bite": 0.1,
+        "tone": 0.5
+      }
+    },
+    {
+      "name": "Crunch",
+      "values": {
+        "drive": 20,
+        "bite": 0.3,
+        "tone": 0.6
+      }
+    },
+    {
+      "name": "Fuzz",
+      "values": {
+        "drive": 42,
+        "bite": 0.9,
+        "tone": 0.45,
+        "level": -4
+      }
+    },
+    {
+      "name": "Bright edge",
+      "values": {
+        "drive": 14,
+        "bite": 0.5,
+        "tone": 0.9
+      }
+    },
+    {
+      "name": "Bass grit",
+      "values": {
+        "drive": 24,
+        "bite": 0.3,
+        "tone": 0.35,
+        "mix": 0.4
+      }
+    },
+    {
+      "name": "Dark and heavy",
+      "values": {
+        "drive": 36,
+        "bite": 0.2,
+        "tone": 0.2,
+        "level": -3
+      }
+    }
+  ]
+}

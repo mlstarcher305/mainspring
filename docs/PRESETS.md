@@ -27,6 +27,26 @@ the module starts. The same preset therefore always gives the same sound, whatev
 | Strings | Section, Slow pad, Bright ensemble, Solo line, Dark cellos, Glass |
 | Simple Synth | Start, Soft pad, Pluck, Hollow lead, Brass, Fat bass, Squelch |
 
+The bundled effects have them too:
+
+| Effect | Presets |
+| --- | --- |
+| Auto Wah | Funk guitar, Quack, Slow and vocal, Bass bubble, Closes when loud |
+| Chorus | Classic, Subtle width, Thick, Fast shimmer, Mono wobble |
+| Compressor | Gentle glue, Vocal, Bass hold, Drum punch, Smash, mixed in, Catch the peaks |
+| Crush | Old sampler, Eight bit, Game console, Ringing, Buzz, A little dirt |
+| Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
+| EQ | Flat, Rumble cut, Vocal presence, Warm, Bright, Telephone, Scoop the mids, Kick, thump and click |
+| Filter | Low-pass, Slow sweep over four bars, Wobble on the quarter, Eighth note chop, Thin it out, Radio, Whistling peak |
+| Flanger | Jet, Slow metal, Hollow, Fast warble, Thicken |
+| Gate | Quiet the gaps, Tight drum, Turn down, not off, Chop the tail |
+| Overdrive | Warm it up, Crunch, Fuzz, Bright edge, Bass grit, Dark and heavy |
+| Phaser | Slow sweep, Deep and ringing, Fast swirl, Barely there, Low growl |
+| Reverb | Small room, Hall, Plate, Cathedral, Dark and long, Drum room, All wet, for a send |
+| Tape | Light, Warm, Worn cassette, Hot, Wobble only |
+| Transient | Punch, Tight, Punch and tight, Soften, Bring up the room |
+| Tremolo | Eighths, Slow swell, Chopper, Triplet throb, Auto-pan, Fast pan, Amp tremolo |
+
 ## Where they are kept
 
 **Presets that come with a module** sit in one file beside it with the same name: for `organ.dsp` that is
