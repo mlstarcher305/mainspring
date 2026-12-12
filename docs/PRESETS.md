@@ -80,6 +80,7 @@ The bundled effects have them too:
 | Phaser | Slow sweep, Deep and ringing, Fast swirl, Barely there, Low growl |
 | Pitch Shifter | Fifth above, Octave up, Octave down, Two octaves down, Doubler, Climbing octaves, Sinking fifths, Chipmunk |
 | Resonator | Major chord on drums, Minor, long, Open fifths, Deep octaves, Glass, Short and tuned, Seventh, strings only, Dark drone |
+| Shimmer | Halo, Cathedral organ, Open fifths, Floor underneath, Just a glint, Dark and slow, Plain reverb, All wet, for a send |
 | Spring | Amp tank, Surf, Dub snare, Short and dark, Tight slap, Long drip, All wet, for a send |
 | Reverb | Small room, Hall, Plate, Cathedral, Dark and long, Drum room, All wet, for a send |
 | Ring Mod | Bell, Robot voice, Tremolo, Shimmer, Slow beating, Metal, shifted up, Sinking, Wide clang |

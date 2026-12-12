@@ -25,6 +25,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
 | Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
+| Shimmer | `modules/effects/shimmer.dsp` | Reverb whose tail climbs: what rings comes back an octave or a fifth higher, or an octave lower, again and again |
 | Grains | `modules/effects/grains.dsp` | Granular delay: the sound comes back as overlapping grains taken from different moments, pitched, reversed and spread |
 | Amp | `modules/effects/amp.dsp` | Guitar amplifier and speaker cabinet: clean to a roar, with bass, middle and treble and a choice of cabinet |
 | Stutter | `modules/effects/stutter.dsp` | Beat repeat: while switched on, the last slice of sound repeats on the track's clock |
@@ -452,6 +453,25 @@ For a smooth tail use Plate or Reverb.
 | size | 0 to 1 | 0.5 | How long the springs are: the gap before the first splash and between one and the next |
 | tone | 1000 to 8000 Hz | 4000 | How bright the springs are; a real tank has little above 4 kHz |
 | mix | 0 to 1 | 0.25 | 0 is the sound as it came, 1 only the springs (for use on a group fed by sends) |
+
+### Shimmer
+
+A reverb whose tail climbs. What comes out of the reverb is moved up an octave and sent back in, so a note is
+followed by the same note an octave higher, then two octaves, each more blurred than the last. With `shimmer`
+at 0 it is a plain reverb.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| length | 0 to 1 | 0.7 | How long the reverb rings |
+| shimmer | 0 to 1 | 0.5 | How much of the tail comes back at the interval |
+| interval | Octave up, Fifth up, Octave down | Octave up | Where it comes back. Fifths stack into open chords; an octave down grows a floor under the sound |
+| damping | 0 to 1 | 0.4 | How fast the top of the reverb dies |
+| glow | 1000 to 12000 Hz | 5000 | How bright the part that comes back is; lower keeps the climb from getting shrill |
+| low cut | 20 to 800 Hz | 150 | Takes the bottom out of the tail |
+| mix | 0 to 1 | 0.35 | 0 is the sound as it came, 1 only the reverb (for use on a group fed by sends) |
+
+The part that comes back is held under a ceiling, so the tail stays in bounds even with `shimmer` and `length`
+both at 1, and it always dies away once the sound going in stops.
 
 ### Grains
 

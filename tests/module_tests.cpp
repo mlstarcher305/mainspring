@@ -2722,6 +2722,46 @@ TEST_SUITE("modules") {
         checkSpeed("plate", ref);
     }
 
+    TEST_CASE("shimmer: the tail comes back at the interval, more with more shimmer, never runs away and dies when the sound stops") {
+        const auto tone = sine(220.0, 6.0, 0.25);
+        auto wet = [&](std::map<std::string, float> p) {
+            p["mix"] = 1.f;
+            return render(*load("effects/shimmer.dsp", std::move(p)).processor, 6.0, &tone).audio;
+        };
+        const auto none = wet({{"shimmer", 0.f}});
+        const auto some = wet({{"shimmer", 0.5f}});
+        const auto full = wet({{"shimmer", 1.f}});
+        CHECK(allFinite(full));
+        // An octave above the tone, and the octave above that, appear with shimmer.
+        CHECK(partialAt(some, 440.0, 0) > partialAt(none, 440.0, 0) * 10 + 1e-4);
+        CHECK(partialAt(full, 440.0, 0) > partialAt(some, 440.0, 0) * 1.3);
+        CHECK(partialAt(full, 880.0, 0) > partialAt(none, 880.0, 0) * 10 + 1e-5);
+        // A fifth up puts the sound seven semitones higher; an octave down, half as high.
+        const auto fifth = wet({{"shimmer", 1.f}, {"interval", 1.f}});
+        CHECK(partialAt(fifth, 220.0 * std::pow(2.0, 7.0 / 12.0), 0) > partialAt(none, 220.0 * std::pow(2.0, 7.0 / 12.0), 0) * 10 + 1e-4);
+        const auto down = wet({{"shimmer", 1.f}, {"interval", 2.f}, {"low cut", 20.f}});
+        CHECK(partialAt(down, 110.0, 0) > partialAt(none, 110.0, 0) * 10 + 1e-4);
+        // Everything turned up: it stays in bounds for as long as sound goes in.
+        const auto ph = phrase(8.0);
+        auto most = render(*load("effects/shimmer.dsp", {{"shimmer", 1.f}, {"length", 1.f}, {"damping", 0.f}, {"glow", 12000.f}, {"mix", 1.f}}).processor, 8.0, &ph).audio;
+        CHECK(allFinite(most));
+        CHECK(peak(most) < 4.0);
+        // And it dies away once the sound has stopped.
+        const auto hit = impulse(12.0);
+        auto after = render(*load("effects/shimmer.dsp", {{"shimmer", 1.f}, {"mix", 1.f}}).processor, 12.0, &hit).audio;
+        CHECK(rms(after, 0.1, 1.0) > 1e-4);
+        CHECK(rms(after, 11.0, 12.0) < rms(after, 0.1, 1.0) * 0.05);
+        // Mix 0 is the sound as it came.
+        const auto ph3 = phrase(3.0);
+        auto dry = render(*load("effects/shimmer.dsp", {{"mix", 0.f}}).processor, 3.0, &ph3);
+        CHECK(rms(dry.audio, 0.5, 3.0) == doctest::Approx(rms(ph3, 0.5, 3.0)).epsilon(0.001));
+
+        auto ref = render(*load("effects/shimmer.dsp").processor, 3.0, &ph3);
+        CHECK(allFinite(ref.audio));
+        checkReference("shimmer", ref.audio);
+        checkSpeed("shimmer", ref);
+    }
+
     TEST_CASE("spring: a tail that rings for its decay, chirps more with drip, has no top and differs between the sides") {
         const auto in = impulse(4.0);
         auto tail = [&](std::map<std::string, float> p) {

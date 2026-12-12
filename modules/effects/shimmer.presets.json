@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Halo", "values": {} },
+    { "name": "Cathedral organ", "values": { "length": 0.95, "shimmer": 0.75, "damping": 0.3, "glow": 7000, "mix": 0.45 } },
+    { "name": "Open fifths", "values": { "interval": 1, "length": 0.8, "shimmer": 0.6, "glow": 4000, "mix": 0.35 } },
+    { "name": "Floor underneath", "values": { "interval": 2, "length": 0.85, "shimmer": 0.7, "low cut": 60, "glow": 3000, "mix": 0.3 } },
+    { "name": "Just a glint", "values": { "length": 0.5, "shimmer": 0.25, "glow": 8000, "mix": 0.2 } },
+    { "name": "Dark and slow", "values": { "length": 0.9, "shimmer": 0.6, "damping": 0.8, "glow": 2000, "mix": 0.4 } },
+    { "name": "Plain reverb", "values": { "shimmer": 0, "length": 0.6, "mix": 0.25 } },
+    { "name": "All wet, for a send", "values": { "length": 0.8, "shimmer": 0.6, "mix": 1 } }
+  ]
+}
