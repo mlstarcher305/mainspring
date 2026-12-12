@@ -43,6 +43,7 @@ splitting and copying the clip keep the pattern. A linked copy follows the text.
 | `a/2` | Half as fast: its step spreads over two cycles. |
 | `a(3,8)` | A Euclidean rhythm: 3 hits spread over 8 steps. `a(3,8,2)` starts it two steps in. |
 | `a?` | Plays half the time. `a?0.2` is left out a fifth of the time. This sets the note's chance. |
+| `a^` | An accent: full velocity. `a^0.4` plays it at velocity 0.4 (above 0, up to 1). On a group it sets every note inside, and a mark nearer the note wins: `[sn sn^]^0.3` is a soft hit, then a loud one. |
 | `a@3` | Lasts three steps. |
 | `a _ _` | The same: `_` holds the step before. |
 | `a!3` | Three steps of `a`. A bare `!` repeats the step before. |
@@ -57,7 +58,7 @@ Words:
 - Chords: a note, `'`, and a chord type: `c4'maj`, `a3'min7`, `g'7`. The types are those of the
   [chord lane](CHORDS.md): maj, min, dim, aug, sus2, sus4, 6, m6, 7, maj7, m7, m7b5, dim7, 9.
 
-Each note lasts its whole step and has velocity 0.8. A pattern with turns or `/` needs several cycles to
+Each note lasts its whole step and has velocity 0.8 unless a `^` says otherwise. A pattern with turns or `/` needs several cycles to
 come round; the clip holds all of them, up to 64 cycles and 8192 notes.
 
 ## API
@@ -81,7 +82,6 @@ length you want, then call `clips.setPattern`.
 
 ## Not done yet
 
-- Velocity or accents in the notation.
 - Random choice (`a|b`), polymeter (`{a b c}%4`) and the functions of full TidalCycles (`every`, `rev`,
   `jux`). Only the mini-notation is here.
 - Note names that follow the clock's key or chords (scale degrees).

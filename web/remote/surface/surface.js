@@ -52,6 +52,43 @@ export function loopersOn(track) {
     .map((s) => ({ strip: track.id, stripName: track.name || track.id, slot: s.index }));
 }
 
+/** The tuners on a track: one entry per slot that holds the built-in Tuner. */
+export function tunersOn(track) {
+  return (track.slots ?? [])
+    .filter((s) => s.kind === 'builtin' && s.name === 'tuner')
+    .map((s) => ({ strip: track.id, stripName: track.name || track.id, slot: s.index }));
+}
+
+/** What a device shows now (mixer.readouts), by readout id. */
+export async function readReadouts(ms, device) {
+  const { readouts } = await ms.mixer.readouts({ strip: device.strip, slot: device.slot });
+  return Object.fromEntries(readouts.map((r) => [r.id, r]));
+}
+
+/** Where the cents needle sits across its bar, 0 (50 flat) to 1 (50 sharp). */
+export function centsPlace(cents) {
+  return Math.max(0, Math.min(1, ((Number.isFinite(cents) ? cents : 0) + 50) / 100));
+}
+
+/** Within this many cents counts as in tune on the surface. */
+export const IN_TUNE_CENTS = 5;
+
+/**
+ * Takes a looper's last dub out, or puts it back. `dub` is the looper's "dub" readout value
+ * (1 can undo, 2 undone). The control acts on a change (to 1 undoes, to 0 redoes), so it is
+ * moved to the other side first when it already sits where it has to end up.
+ */
+export async function undoLastDub(ms, looper, dub) {
+  const set = (value) => ms.mixer.setParameter({ strip: looper.strip, slot: looper.slot, id: 'undo', value });
+  if (dub === 1) {
+    const { parameters } = await ms.mixer.parameters({ strip: looper.strip, slot: looper.slot });
+    if (Math.round(parameters.find((p) => p.id === 'undo')?.value ?? 0) === 1) await set(0);
+    await set(1);
+  } else if (dub === 2) {
+    await set(0);
+  }
+}
+
 /** Everything the surface shows, in one read. */
 export async function readSurface(ms) {
   const [{ tracks }, mixer, transport, { clocks }, cueList] = await Promise.all([
@@ -68,7 +105,12 @@ export async function readSurface(ms) {
     const mode = parameters.find((p) => p.id === 'mode');
     loopers.push({ ...l, mode: mode ? Math.round(mode.value) : 0, modes: mode?.choices ?? ['Stop', 'Rec', 'Play', 'Dub'] });
   }
-  return { strips, loopers, transport, clocks, cues: cueList.cues, cueState: cueList.state };
+  const tuners = [];
+  for (const t of full.flatMap(tunersOn)) {
+    const { parameters } = await ms.mixer.parameters({ strip: t.strip, slot: t.slot });
+    tuners.push({ ...t, muted: (parameters.find((p) => p.id === 'mute')?.value ?? 0) >= 0.5 });
+  }
+  return { strips, loopers, tuners, transport, clocks, cues: cueList.cues, cueState: cueList.state };
 }
 
 /** Sets a strip's level in decibels. */

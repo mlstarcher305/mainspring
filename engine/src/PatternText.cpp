@@ -21,7 +21,7 @@ struct Fail {
 };
 
 struct Node {
-    enum Kind { Rest, Notes, Seq, Stack, Alt, Fast, Slow, Euclid, Chance };
+    enum Kind { Rest, Notes, Seq, Stack, Alt, Fast, Slow, Euclid, Chance, Velocity };
     Kind kind = Rest;
     std::vector<int> pitches;                    // Notes
     std::vector<std::unique_ptr<Node>> children;
@@ -29,6 +29,7 @@ struct Node {
     int n = 1;                                   // Fast, Slow: the factor; Euclid: steps
     int k = 0, rotate = 0;                       // Euclid: hits, rotation
     float chance = 1.0f;                         // Chance
+    float velocity = 1.0f;                       // Velocity
 };
 using NodePtr = std::unique_ptr<Node>;
 
@@ -270,7 +271,7 @@ private:
             std::string why;
             if (!wordPitches(word, node->pitches, why)) throw Fail{why, static_cast<int>(from)};
         }
-        // What follows, in any order: *n /n (k,n,r) ?p @w !n
+        // What follows, in any order: *n /n (k,n,r) ?p ^v @w !n
         for (;;) {
             if (at('*') || at('/')) {
                 const bool fast = at('*');
@@ -318,6 +319,20 @@ private:
                     const double drop = number("?");
                     if (drop < 0.0 || drop > 1.0) throw Fail{"The number after ? is from 0 to 1: how often the step is left out", static_cast<int>(numAt)};
                     outer->chance = static_cast<float>(1.0 - drop);
+                }
+                outer->children.push_back(std::move(node));
+                node = std::move(outer);
+            } else if (at('^')) {
+                // An accent (full velocity), or with a number that velocity.
+                ++pos_;
+                auto outer = std::make_unique<Node>();
+                outer->kind = Node::Velocity;
+                outer->velocity = 1.0f;
+                if (pos_ < s_.size() && (std::isdigit(static_cast<unsigned char>(s_[pos_])) != 0 || s_[pos_] == '.')) {
+                    const size_t numAt = pos_;
+                    const double v = number("^");
+                    if (!(v > 0.0) || v > 1.0) throw Fail{"The number after ^ is a velocity, above 0 and up to 1", static_cast<int>(numAt)};
+                    outer->velocity = static_cast<float>(v);
                 }
                 outer->children.push_back(std::move(node));
                 node = std::move(outer);
@@ -379,11 +394,10 @@ std::vector<bool> euclid(int k, int n) {
 struct Render {
     std::vector<ClipNote>& out;
     double cycleQuarters;
-    float velocity;
     bool full = false;
 
     // Plays `n` in cycle `cycle` over [t0, t1) (in cycles); only onsets inside [w0, w1) sound.
-    void run(const Node& n, int64_t cycle, double t0, double t1, double w0, double w1, float chance) {
+    void run(const Node& n, int64_t cycle, double t0, double t1, double w0, double w1, float chance, float velocity) {
         if (full || t1 <= w0 || t0 >= w1) return;
         const double d = t1 - t0;
         switch (n.kind) {
@@ -411,40 +425,44 @@ struct Render {
                 double at = t0;
                 for (size_t i = 0; i < n.children.size(); ++i) {
                     const double len = d * n.weights[i] / total;
-                    run(*n.children[i], cycle, at, at + len, w0, w1, chance);
+                    run(*n.children[i], cycle, at, at + len, w0, w1, chance, velocity);
                     at += len;
                 }
                 return;
             }
             case Node::Stack:
-                for (const auto& c : n.children) run(*c, cycle, t0, t1, w0, w1, chance);
+                for (const auto& c : n.children) run(*c, cycle, t0, t1, w0, w1, chance, velocity);
                 return;
             case Node::Alt: {
                 const auto count = static_cast<int64_t>(n.children.size());
                 if (count == 0) return;
-                run(*n.children[static_cast<size_t>(cycle % count)], cycle / count, t0, t1, w0, w1, chance);
+                run(*n.children[static_cast<size_t>(cycle % count)], cycle / count, t0, t1, w0, w1, chance, velocity);
                 return;
             }
             case Node::Fast:
                 for (int i = 0; i < n.n; ++i)
-                    run(*n.children[0], cycle * n.n + i, t0 + d * i / n.n, t0 + d * (i + 1) / n.n, w0, w1, chance);
+                    run(*n.children[0], cycle * n.n + i, t0 + d * i / n.n, t0 + d * (i + 1) / n.n, w0, w1, chance, velocity);
                 return;
             case Node::Slow: {
                 // One pass of the child lasts n cycles; this cycle shows the part of it that falls here.
                 const int64_t part = cycle % n.n;
                 const double from = t0 - d * static_cast<double>(part);
-                run(*n.children[0], cycle / n.n, from, from + d * n.n, std::max(w0, t0), std::min(w1, t1), chance);
+                run(*n.children[0], cycle / n.n, from, from + d * n.n, std::max(w0, t0), std::min(w1, t1), chance, velocity);
                 return;
             }
             case Node::Euclid: {
                 const std::vector<bool> hits = euclid(n.k, n.n);
                 for (int i = 0; i < n.n; ++i)
                     if (hits[static_cast<size_t>((i + n.rotate) % n.n)])
-                        run(*n.children[0], cycle, t0 + d * i / n.n, t0 + d * (i + 1) / n.n, w0, w1, chance);
+                        run(*n.children[0], cycle, t0 + d * i / n.n, t0 + d * (i + 1) / n.n, w0, w1, chance, velocity);
                 return;
             }
+            case Node::Velocity:
+                // The mark nearest the note wins: [a b^]^0.3 plays a soft and b loud.
+                run(*n.children[0], cycle, t0, t1, w0, w1, chance, n.velocity);
+                return;
             case Node::Chance:
-                run(*n.children[0], cycle, t0, t1, w0, w1, chance * n.chance);
+                run(*n.children[0], cycle, t0, t1, w0, w1, chance * n.chance, velocity);
                 return;
         }
     }
@@ -472,8 +490,8 @@ PatternNotes patternNotes(const std::string& text, double cycleQuarters, float v
         return r;
     }
     r.cycles = static_cast<int>(std::clamp<int64_t>(period(*root), 1, kMaxPatternCycles));
-    Render render{r.notes, cycleQuarters, std::clamp(velocity, 0.01f, 1.0f)};
-    for (int c = 0; c < r.cycles; ++c) render.run(*root, c, c, c + 1.0, c, c + 1.0, 1.0f);
+    Render render{r.notes, cycleQuarters};
+    for (int c = 0; c < r.cycles; ++c) render.run(*root, c, c, c + 1.0, c, c + 1.0, 1.0f, std::clamp(velocity, 0.01f, 1.0f));
     // A note held across the end of the last cycle stops there, where the pattern starts again.
     const double end = r.cycles * cycleQuarters;
     for (auto& n : r.notes) n.length = std::max(1e-4, std::min(n.length, end - n.start));

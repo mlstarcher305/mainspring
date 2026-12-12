@@ -245,18 +245,22 @@ every `hslider`, `vslider`, `nentry`, `button` and `checkbox`, by its label (exc
 Some devices have values to look at as well as values to set. `mixer.readouts { strip, slot }` lists them
 with what each reads now: `id`, `name`, `min`, `max`, `value` and a `unit` when there is one ("dB", "s").
 The device card draws each as a bar and re-reads it about 15 times a second; a readout whose range ends at
-zero (gain reduction, -40 to 0 dB) grows from the right, as a gain reduction meter does.
+zero (gain reduction, -40 to 0 dB) grows from the right, as a gain reduction meter does, and one that
+runs the same distance either side of zero (cents) grows from the middle. A readout that says one of a
+list of things (the Tuner's note) also has `text`, and the card shows that in place of a bar.
 
 | Device | Readouts |
 | --- | --- |
 | Compressor | `gain reduction`, -40 to 0 dB |
-| Looper | `position` (0 to 1 through the loop), `length` (seconds; 0 with no loop) |
+| Looper | `position` (0 to 1 through the loop), `length` (seconds; 0 with no loop), `dub` ("-", "Can undo" or "Undone") |
+| [Tuner](TUNER.md) | `note` (a name, in `text`), `cents` (-50 to 50), `frequency` (Hz) |
 | Any Faust module | one for each `hbargraph` or `vbargraph`, by its label, with the unit from `[unit:...]` |
 
 Readouts are not parameters: they cannot be set, automated, pinned or saved, and reading them is not
 an edit. A device with none gives an empty list, and so do plugins (AU, VST3 and CLAP) and racks for now.
 For device authors: a processor returns its list from `Processor::readouts()` and each value from
-`readout(index)`, which may be called on any thread while audio runs.
+`readout(index)`, which may be called on any thread while audio runs. `ReadoutInfo::names` gives the
+texts for a readout of the list kind.
 
 ## Delay compensation
 

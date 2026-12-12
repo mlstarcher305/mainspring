@@ -38,7 +38,8 @@ public:
     const char* name() const override { return "Looper"; }
     std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;
-    // "position" (0..1 through the loop) and "length" (seconds).
+    // "position" (0..1 through the loop), "length" (seconds) and "dub"
+    // (whether there is a last dub to take out, or one taken out).
     std::vector<ReadoutInfo> readouts() const override;
     float readout(int index) const override;
 

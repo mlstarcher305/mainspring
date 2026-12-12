@@ -56,9 +56,15 @@ struct Frame {
     float rms = 0.0f;
 };
 
-// One YIN estimate at x[i .. i + window + tauMax). Returns the period in
-// samples (0: none) and how unsure it is (0 a clean tone .. 1 noise).
-float yinPeriod(const float* x, int window, int tauMin, int tauMax, std::vector<float>& d, float& unsure) {
+float median(std::vector<float> v) {
+    if (v.empty()) return 0.0f;
+    std::nth_element(v.begin(), v.begin() + static_cast<long>(v.size() / 2), v.end());
+    return v[v.size() / 2];
+}
+
+}  // namespace
+
+float pitchPeriod(const float* x, int window, int tauMin, int tauMax, std::vector<float>& d, float& unsure) {
     d.assign(static_cast<size_t>(tauMax) + 1, 0.0f);
     for (int tau = 1; tau <= tauMax; ++tau) {
         float s = 0.0f;
@@ -97,14 +103,6 @@ float yinPeriod(const float* x, int window, int tauMin, int tauMax, std::vector<
     return static_cast<float>(best) + std::clamp(shift, -0.5f, 0.5f);
 }
 
-float median(std::vector<float> v) {
-    if (v.empty()) return 0.0f;
-    std::nth_element(v.begin(), v.begin() + static_cast<long>(v.size() / 2), v.end());
-    return v[v.size() / 2];
-}
-
-}  // namespace
-
 std::vector<HeardNote> detectMelody(const AudioData& audio, int64_t from, int64_t to, double sensitivity) {
     std::vector<HeardNote> out;
     const auto total = static_cast<int64_t>(audio.numFrames());
@@ -135,7 +133,7 @@ std::vector<HeardNote> detectMelody(const AudioData& audio, int64_t from, int64_
         loudest = std::max(loudest, f.rms);
         if (f.rms > 1e-5f) {
             float unsure = 1.0f;
-            const float period = yinPeriod(x.data() + i, window, tauMin, tauMax, d, unsure);
+            const float period = pitchPeriod(x.data() + i, window, tauMin, tauMax, d, unsure);
             if (unsure < unsureLimit && period > 0.0f)
                 f.midi = static_cast<float>(69.0 + 12.0 * std::log2(rate / period / 440.0));
         }

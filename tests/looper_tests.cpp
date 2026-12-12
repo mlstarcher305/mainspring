@@ -70,7 +70,9 @@ TEST_SUITE("looper") {
         CHECK(rig.looper.loopLength() == 50 * kBlock);
         // What it shows: the loop's length in seconds and the place in it.
         const auto shown = rig.looper.readouts();
-        REQUIRE(shown.size() == 2);
+        REQUIRE(shown.size() == 3);
+        CHECK(shown[2].id == "dub");
+        CHECK(rig.looper.readout(2) == 0.0f);
         CHECK(shown[0].id == "position");
         CHECK(shown[1].id == "length");
         CHECK(shown[1].unit == "s");
@@ -109,6 +111,25 @@ TEST_SUITE("looper") {
         CHECK(rig.out[2400] == doctest::Approx(0.625f * std::pow(10.0f, -6.0f / 20.0f)));
     }
 
+    TEST_CASE("going from Rec straight to Dub closes the loop and layers onto it") {
+        Rig rig;
+        rig.set(Looper::kSync, 0);
+        rig.set(Looper::kMode, Looper::Record);
+        rig.run(10, 0.25f);
+        rig.set(Looper::kMode, Looper::Overdub);
+        rig.run(10, 0.5f);
+        CHECK(rig.looper.mode() == Looper::Overdub);
+        CHECK(rig.looper.loopLength() == 10 * kBlock);
+        rig.set(Looper::kMode, Looper::Play);
+        rig.out.clear();
+        rig.run(10, 0.0f);
+        CHECK(rig.out[2400] == doctest::Approx(0.75f));
+        rig.set(Looper::kUndo, 1);  // back to the first recording
+        rig.out.clear();
+        rig.run(10, 0.0f);
+        CHECK(rig.out[2400] == doctest::Approx(0.25f));
+    }
+
     TEST_CASE("the last dub can be taken out and put back") {
         Rig rig;
         rig.set(Looper::kSync, 0);
@@ -131,6 +152,7 @@ TEST_SUITE("looper") {
         rig.set(Looper::kUndo, 1);
         CHECK(level() == doctest::Approx(0.25f));
         CHECK(rig.looper.canRedo());
+        CHECK(rig.looper.readout(2) == 2.0f);  // "Undone"
         rig.set(Looper::kUndo, 0);  // back to Keep: the dub is in again
         CHECK(level() == doctest::Approx(0.75f));
         // A second dub: undo goes back one dub, not to the first recording.

@@ -121,6 +121,9 @@ struct ReadoutInfo {
     float min = 0.0f;
     float max = 1.0f;
     std::string unit;  // "dB", "s", or empty
+    // For a readout that says one of a list of things (a tuner's note): the
+    // texts for min, min + 1, min + 2... A front end then shows the text.
+    std::vector<std::string> names;
 };
 
 // The audio another strip offers as a sidechain key: a track's signal after

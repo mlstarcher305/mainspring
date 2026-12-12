@@ -10,6 +10,7 @@
 //   c4 e4 <g4 b4>           g4 on one pass, b4 on the next
 //   [c4,e4,g4] ~ c4'min7    a stacked chord, a rest, a named chord
 //   bd(3,8) hh?             a Euclidean rhythm; a hat that plays half the time
+//   bd^ hh^0.4 hh           an accented kick, a soft hat, a hat at the usual velocity
 //
 // The text is turned into notes when it is set (an edit, like drawing
 // them), never while audio runs. See docs/PATTERNS.md for the whole notation.
@@ -34,7 +35,8 @@ constexpr int kMaxPatternCycles = 64;
 constexpr size_t kMaxPatternText = 2000;
 constexpr size_t kMaxPatternNotes = 8192;
 
-// The notes of `text`, one cycle lasting `cycleQuarters`. `velocity` is given to every note.
+// The notes of `text`, one cycle lasting `cycleQuarters`. `velocity` is given to every note
+// that has no ^ mark of its own (bd^ is an accent, bd^0.4 a soft hit).
 PatternNotes patternNotes(const std::string& text, double cycleQuarters, float velocity = 0.8f);
 
 }  // namespace signalbox

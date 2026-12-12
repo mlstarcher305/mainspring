@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Signalbox control surface: mix, cues and loopers from a tablet or phone.
+<!-- Signalbox control surface: mix, cues, loopers and tuners from a tablet or phone.
      Served by Signalbox at http://<computer>:7400/surface/
      SPDX-License-Identifier: MIT -->
 <html lang="en">
@@ -31,8 +31,8 @@
   .status { margin-left:auto; font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
   .dot { width:9px; height:9px; border-radius:50%; background:#6b6258; }
   .dot.open { background:var(--on); } .dot.connecting { background:var(--warn); }
-  nav { display:flex; gap:6px; padding:8px 12px 0; }
-  nav button { border-radius:10px 10px 0 0; border-bottom:none; padding:9px 16px; color:var(--muted); }
+  nav { display:flex; gap:6px; padding:8px 12px 0; overflow-x:auto; }
+  nav button { flex:1; border-radius:10px 10px 0 0; border-bottom:none; padding:9px 8px; color:var(--muted); white-space:nowrap; }
   nav button.sel { color:var(--fg); background:#26241f; }
   main { flex:1; min-height:0; overflow:auto; padding:12px; border-top:1px solid var(--line); }
   .msg { background:#3a2a1a; border:1px solid #6a4a2a; padding:10px 14px; font-size:14px; display:none; }
@@ -78,6 +78,24 @@
   .looper .modes button.sel[data-m="1"] { background:var(--hot); border-color:var(--hot); color:#fff; }
   .looper .modes button.sel[data-m="2"] { background:var(--on); border-color:var(--on); color:#10230f; }
   .looper .clear { margin-top:8px; width:100%; color:var(--muted); }
+  .looper .where { display:flex; align-items:center; gap:10px; margin-top:10px; }
+  .looper .bar { flex:1; height:10px; border-radius:5px; background:var(--line); overflow:hidden; }
+  .looper .bar i { display:block; height:100%; width:0; background:var(--accent); }
+  .looper .len { font-family:var(--mono); color:var(--muted); font-size:14px; min-width:52px; text-align:right; }
+  .looper .undo { margin-top:8px; width:100%; }
+
+  /* Tuners */
+  .tuner { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; text-align:center; }
+  .tuner h3 { margin:0 0 4px; font-size:15px; text-align:left; }
+  .tuner .note { font-size:96px; font-weight:700; line-height:1.1; }
+  .tuner.tuned .note { color:var(--on); }
+  .tuner .cents { font-family:var(--mono); color:var(--muted); font-size:18px; min-height:24px; }
+  .tuner .needle { position:relative; height:18px; border-radius:9px; background:var(--line); margin:10px 0; }
+  .tuner .needle::before { content:''; position:absolute; left:50%; top:-4px; bottom:-4px; width:2px; background:var(--muted); }
+  .tuner .needle i { position:absolute; top:0; bottom:0; width:14px; margin-left:-7px; border-radius:7px; background:var(--accent); left:50%; }
+  .tuner.tuned .needle i { background:var(--on); }
+  .tuner .mute { width:100%; padding:16px 0; font-size:18px; font-weight:600; }
+  .tuner .mute.sel { background:var(--hot); border-color:var(--hot); color:#fff; }
 
   /* Clocks */
   .clock { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; display:grid; grid-template-columns:1fr auto auto auto; gap:10px; align-items:center; }
@@ -100,18 +118,21 @@
   <button data-tab="mix" class="sel">Mix</button>
   <button data-tab="cues">Cues</button>
   <button data-tab="loopers">Loopers</button>
+  <button data-tab="tuner">Tuner</button>
   <button data-tab="clocks">Clocks</button>
 </nav>
 <main>
   <section id="mix" class="mix"></section>
   <section id="cues" hidden></section>
   <section id="loopers" hidden></section>
+  <section id="tuner" hidden></section>
   <section id="clocks" hidden></section>
 </main>
 
 <script type="module">
 import { connect } from '/sdk/index.js';
-import { MIN_DB, MAX_DB, gainToDb, formatDb, parseDb, meterFill, formatTime, readSurface, setLevel, setMuted, latestOnly } from './surface.js';
+import { MIN_DB, MAX_DB, gainToDb, formatDb, parseDb, meterFill, formatTime, readSurface, setLevel, setMuted, latestOnly,
+         readReadouts, centsPlace, undoLastDub, IN_TUNE_CENTS } from './surface.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -119,7 +140,7 @@ const token = params.get('token') ?? localStorage.getItem('signalbox.token') ?? 
 if (params.get('token')) localStorage.setItem('signalbox.token', params.get('token'));
 
 let ms;
-let model = { strips: [], loopers: [], cues: [], cueState: {}, clocks: [], transport: {} };
+let model = { strips: [], loopers: [], tuners: [], cues: [], cueState: {}, clocks: [], transport: {} };
 const stripEls = new Map();  // id -> { el, strip, dragging }
 let tab = localStorage.getItem('signalbox.surface.tab') || 'mix';
 
@@ -267,7 +288,10 @@ function renderLoopers() {
   for (const l of model.loopers) {
     const el = document.createElement('div');
     el.className = 'looper';
-    el.innerHTML = '<h3></h3><div class="modes"></div><button class="clear">Clear loop</button>';
+    el.innerHTML = '<h3></h3><div class="modes"></div><div class="where"><div class="bar"><i></i></div><span class="len"></span></div>'
+                 + '<button class="undo" disabled>Undo last dub</button><button class="clear">Clear loop</button>';
+    l.el = el;
+    el.querySelector('.undo').onclick = guard(() => undoLastDub(ms, l, l.dub ?? 0));
     el.querySelector('h3').textContent = `${l.stripName} · slot ${l.slot + 1}`;
     l.modes.forEach((name, m) => {
       const b = document.createElement('button');
@@ -287,6 +311,61 @@ function renderLoopers() {
     });
     box.append(el);
   }
+}
+
+// Where each loop is, its length and whether a dub can be undone: read while the tab shows.
+function paintLooper(l, r) {
+  if (!l.el) return;
+  l.dub = Math.round(r.dub?.value ?? 0);
+  const length = r.length?.value ?? 0;
+  l.el.querySelector('.bar i').style.width = `${(length > 0 ? r.position?.value ?? 0 : 0) * 100}%`;
+  l.el.querySelector('.len').textContent = length > 0 ? `${length.toFixed(1)} s` : '';
+  const undo = l.el.querySelector('.undo');
+  undo.disabled = l.dub === 0;
+  undo.textContent = l.dub === 2 ? 'Put the dub back' : 'Undo last dub';
+}
+
+// ---- tuners
+
+function renderTuners() {
+  const box = $('tuner');
+  if (!model.tuners.length) { box.innerHTML = '<div class="empty">No tuner yet. Add the Tuner effect to a track in Signalbox.</div>'; return; }
+  box.innerHTML = '';
+  for (const t of model.tuners) {
+    const el = document.createElement('div');
+    el.className = 'tuner';
+    el.innerHTML = '<h3></h3><div class="note">-</div><div class="needle"><i></i></div><div class="cents"></div><button class="mute">Mute while tuning</button>';
+    el.querySelector('h3').textContent = t.stripName;
+    const mute = el.querySelector('.mute');
+    mute.classList.toggle('sel', t.muted);
+    mute.onclick = guard(async () => {
+      await ms.mixer.setParameter({ strip: t.strip, slot: t.slot, id: 'mute', value: t.muted ? 0 : 1 });
+      t.muted = !t.muted;
+      mute.classList.toggle('sel', t.muted);
+    });
+    t.el = el;
+    box.append(el);
+  }
+}
+
+function paintTuner(t, r) {
+  if (!t.el) return;
+  const heard = (r.note?.value ?? -1) >= 0;
+  const cents = heard ? Math.round(r.cents?.value ?? 0) : 0;
+  t.el.querySelector('.note').textContent = heard ? r.note.text : '-';
+  t.el.querySelector('.cents').textContent = heard ? `${cents > 0 ? '+' : ''}${cents} cents · ${(r.frequency?.value ?? 0).toFixed(1)} Hz` : '';
+  t.el.querySelector('.needle i').style.left = `${centsPlace(cents) * 100}%`;
+  t.el.classList.toggle('tuned', heard && Math.abs(cents) <= IN_TUNE_CENTS);
+}
+
+async function pollReadouts() {
+  if (ms && !document.hidden) {
+    try {
+      if (tab === 'loopers') for (const l of model.loopers) paintLooper(l, await readReadouts(ms, l));
+      if (tab === 'tuner') for (const t of model.tuners) paintTuner(t, await readReadouts(ms, t));
+    } catch { /* the next round tries again */ }
+  }
+  setTimeout(pollReadouts, 100);
 }
 
 // ---- clocks
@@ -328,7 +407,7 @@ async function refresh() {
       next.strips.forEach((s) => { const e = stripEls.get(s.id); if (e?.held) s.db = e.strip.db; });
       model = next;
       renderTransport(model.transport);
-      renderMix(); renderCues(); renderLoopers(); renderClocks();
+      renderMix(); renderCues(); renderLoopers(); renderTuners(); renderClocks();
     } while (again);
   } catch (e) {
     showError(e.message);
@@ -365,6 +444,7 @@ async function start() {
     if (!e.held) e.strip.db = gainToDb(t.gain);
     paintStrip(e);
     if ((t.slots ?? []).some((sl) => sl.name === 'looper') !== model.loopers.some((l) => l.strip === t.id)) refreshSoon();
+    if ((t.slots ?? []).some((sl) => sl.name === 'tuner') !== model.tuners.some((x) => x.strip === t.id)) refreshSoon();
   });
   for (const ev of ['tracks.changed', 'mixer.changed', 'slot.changed', 'cues.changed', 'clocks.changed', 'project.changed'])
     ms.on(ev, refreshSoon);
@@ -372,6 +452,7 @@ async function start() {
   showTab(tab);
   await refresh();
   pollMeters();
+  pollReadouts();
 }
 
 start();

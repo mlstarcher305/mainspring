@@ -5,6 +5,7 @@
 #include "signalbox/Looper.h"
 
 #include "signalbox/Ltc.h"
+#include "signalbox/Tuner.h"
 
 #include <algorithm>
 #include <cmath>
@@ -133,13 +134,17 @@ std::vector<ParameterInfo> Looper::parameters() const {
 }
 
 std::vector<ReadoutInfo> Looper::readouts() const {
-    return {{"position", "Position", 0.0f, 1.0f, ""}, {"length", "Length", 0.0f, static_cast<float>(kMaxSeconds), "s"}};
+    return {{"position", "Position", 0.0f, 1.0f, "", {}},
+            {"length", "Length", 0.0f, static_cast<float>(kMaxSeconds), "s", {}},
+            // Whether the Last dub control has something to do.
+            {"dub", "Dub", 0.0f, 2.0f, "", {"-", "Can undo", "Undone"}}};
 }
 
 float Looper::readout(int index) const {
     const int64_t length = length_, position = position_;
     if (index == 0) return length > 0 ? std::clamp(static_cast<float>(position) / static_cast<float>(length), 0.0f, 1.0f) : 0.0f;
     if (index == 1) return static_cast<float>(static_cast<double>(length) / sampleRate_);
+    if (index == 2) return canUndo() ? 1.0f : canRedo() ? 2.0f : 0.0f;
     return 0.0f;
 }
 
@@ -167,8 +172,6 @@ void Looper::setParameter(int index, float value) {
 }
 
 void Looper::enter(Mode next, const TimeInfo& time) {
-    // Overdubbing onto nothing is recording.
-    if (next == Overdub && length_ == 0) next = Record;
     if (mode_ == Record && next != Record) {
         if (!fixed_) {
             // The recording ends here, and this is the loop.
@@ -176,6 +179,9 @@ void Looper::enter(Mode next, const TimeInfo& time) {
             position_ = 0;
         }
     }
+    // Overdubbing onto nothing is recording. (Asked after a recording closes, so
+    // going from Rec straight to Dub closes the loop and dubs onto it.)
+    if (next == Overdub && length_ == 0) next = Record;
     if (next == Record && mode_ != Record) {
         forgetTakes();
         position_ = 0;
@@ -288,12 +294,14 @@ void Looper::process(float* const* audio, int numChannels, int numFrames, std::s
 std::unique_ptr<Processor> makeBuiltinEffect(const std::string& name) {
     if (name == "looper") return std::make_unique<Looper>();
     if (name == "ltc") return std::make_unique<LtcOut>();
+    if (name == "tuner") return std::make_unique<Tuner>();
     return nullptr;
 }
 
 const std::vector<BuiltinEffectInfo>& builtinEffects() {
     static const std::vector<BuiltinEffectInfo> list = {
         {"looper", "Looper", "Records what passes through into a loop, plays it and layers more on top, in time with the track's clock."},
+        {"tuner", "Tuner", "Shows the note it hears and how many cents off it is. Mute silences the track while you tune."},
         {"ltc", "Timecode (LTC)", "Sends the timeline's time as an audio timecode signal while playing, for a lighting desk, video player or recorder."},
     };
     return list;
