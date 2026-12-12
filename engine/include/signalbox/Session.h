@@ -964,6 +964,10 @@ public:
     std::string addModulator(const std::string& strip, const std::string& type, std::string& error);
     bool removeModulator(const std::string& strip, const std::string& id, std::string& error);
     // Changes one setting ("rate", "depth", "on", "s3", ...).
+    // A modulator's own setting as a target, "mod:ID:SETTING" ("mod:m1:rate"): the setting's range and
+    // where it is set by hand. False when the strip has no such modulator or setting.
+    bool modTarget(const std::string& strip, const std::string& target, ParameterInfo& info, float& value,
+                   std::string* modName = nullptr) const;
     bool setModulatorSetting(const std::string& strip, const std::string& id, const std::string& setting, float value,
                              std::string& error);
     // Points a modulator at a target ("gain", "pan", "send:N", "param:SLOT:ID")

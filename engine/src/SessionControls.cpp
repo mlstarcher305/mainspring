@@ -241,6 +241,12 @@ struct SessionControls {
                 if (p.info.id == t.substr(colon + 1)) return p.value;
             return c.defaultValue;
         }
+        if (startsWith(t, "mod:")) {
+            // A setting of one of the strip's own modulators.
+            ParameterInfo info;
+            float value = c.defaultValue;
+            return s.modTarget(strip, t, info, value) ? value : c.defaultValue;
+        }
         if (startsWith(t, "readout:")) {
             // What a device shows (a meter): read from the device, never set.
             const auto colon = t.find(':', 8);
@@ -316,6 +322,11 @@ struct SessionControls {
             const auto colon = t.find(':', 7);
             if (colon == std::string::npos) return fail(error, "bad target " + t);
             return s.setMidiEffectParameter(strip, std::atoi(t.substr(7, colon - 7).c_str()), t.substr(colon + 1), v, error);
+        }
+        if (startsWith(t, "mod:")) {
+            const auto colon = t.find(':', 4);
+            if (colon == std::string::npos) return fail(error, "bad target " + t);
+            return s.setModulatorSetting(strip, t.substr(4, colon - 4), t.substr(colon + 1), v, error);
         }
         if (startsWith(t, "bypass:")) return s.setSlotBypass(strip, std::atoi(t.c_str() + 7), v >= 0.5f, error);
         if (startsWith(t, "mix:")) return s.setSlotMix(strip, std::atoi(t.c_str() + 4), v, error);
@@ -396,7 +407,7 @@ bool Session::setControl(const std::string& stripIn, const std::string& control,
     if (c.kind == "toggle") v = v >= (c.min + c.max) * 0.5f ? c.max : c.min;
     const std::string& t = c.target;
     const char* label = t == "gain" ? "Volume" : t == "pan" ? "Pan" : startsWith(t, "send:") ? "Send"
-                      : startsWith(t, "param:") || startsWith(t, "midifx:") ? "Parameter" : t == "mute" ? "Mute" : t == "solo" ? "Solo"
+                      : startsWith(t, "param:") || startsWith(t, "midifx:") ? "Parameter" : startsWith(t, "mod:") ? "Modulator" : t == "mute" ? "Mute" : t == "solo" ? "Solo"
                       : startsWith(t, "bypass:") ? "Bypass" : startsWith(t, "mix:") ? "Mix" : "Control";
     if (startsWith(t, "port:") || startsWith(t, "value:")) {
         // Ask the owner first, so a refused value leaves no undo step behind.
@@ -491,6 +502,21 @@ bool Session::pinControl(const std::string& stripIn, ControlSpec c, std::string&
             error = "no MIDI-effect parameter " + c.target + " on " + strip + " (see midifx.list)";
             return false;
         }
+    } else if (startsWith(c.target, "mod:")) {
+        // A setting of one of the strip's modulators (an LFO's rate).
+        ParameterInfo info;
+        float value = 0.0f;
+        std::string mod;
+        if (!modTarget(strip, c.target, info, value, &mod)) {
+            error = "no modulator setting " + c.target + " on " + strip + " (see mixer.modulators)";
+            return false;
+        }
+        if (c.label.empty()) c.label = mod + ": " + info.name;
+        if (c.min == 0.0f && c.max == 1.0f) {
+            c.min = info.min;
+            c.max = info.max > info.min ? info.max : info.min + 1.0f;
+            c.defaultValue = info.defaultValue;
+        }
     } else if (startsWith(c.target, "readout:")) {
         // A meter: one of the readouts of the device in that slot.
         const auto colon = c.target.find(':', 8);
@@ -527,7 +553,7 @@ bool Session::pinControl(const std::string& stripIn, ControlSpec c, std::string&
                !(c.target == "gain" || c.target == "pan" || c.target == "mute" || c.target == "solo" ||
                  c.target == "intensity" || startsWith(c.target, "send:"))) {
         error = "unknown target " + c.target +
-                " (param:SLOT:ID, midifx:INDEX:ID, readout:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME, value:NAME, gain, pan, mute, solo, intensity, send:N)";
+                " (param:SLOT:ID, midifx:INDEX:ID, mod:ID:SETTING, readout:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME, value:NAME, gain, pan, mute, solo, intensity, send:N)";
         return false;
     }
     if (c.id.empty()) c.id = c.target;

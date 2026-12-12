@@ -157,6 +157,79 @@ TEST_CASE("a modulator moves gain, pan and a device parameter on top of the hand
     CHECK_FALSE(s.setModulators("nope", {}, error));
 }
 
+TEST_CASE("a modulator's own settings are strip controls and automation lanes") {
+    Rig rig;
+    Session& s = rig.s;
+    std::string error;
+    REQUIRE(s.setGain("t2", 1.0f));
+    // A signal modulator: its output is its value, here taking the gain down by up to half.
+    REQUIRE_MESSAGE(s.setModulators("t2", {mod("signal", {{"value", 0.0f}}, {{"gain", -0.5f}})}, error), error);
+    StripInfo info;
+    auto gain = [&] {
+        REQUIRE(s.stripInfo("t2", info));
+        return info.gainNow;
+    };
+    run(s, 0.05);
+    CHECK(gain() == doctest::Approx(1.0f));
+
+    // As a strip control: pinned with the setting's name and range, set like any other.
+    ControlSpec spec;
+    spec.id = spec.target = "mod:m1:value";
+    REQUIRE_MESSAGE(s.pinControl("t2", spec, error), error);
+    const ControlInfo* pinned = nullptr;
+    auto controls = s.controls("t2");
+    for (const auto& c : controls)
+        if (c.spec.target == "mod:m1:value") pinned = &c;
+    REQUIRE(pinned);
+    CHECK(pinned->spec.label.find("signal 1") == 0);
+    CHECK(pinned->spec.max == doctest::Approx(1.0f));
+    REQUIRE_MESSAGE(s.setControl("t2", "mod:m1:value", 1.0f, error), error);
+    run(s, 0.05);
+    CHECK(gain() == doctest::Approx(0.5f));
+    CHECK(s.modulators("t2")[0].settings.at("value") == doctest::Approx(1.0f));
+    REQUIRE(s.setControl("t2", "mod:m1:value", 0.0f, error));
+
+    // As a lane: the value steps to 1 at the second quarter, and the hand value comes back at the start.
+    REQUIRE_MESSAGE(s.setAutomation("t2", "mod:m1:value", {{0.0, 0.0f, true, 0.0f}, {1.0, 1.0f, true, 0.0f}}, error), error);
+    s.play();
+    run(s, 0.25);
+    CHECK(gain() == doctest::Approx(1.0f));
+    run(s, 0.5);  // past the second quarter at 120 BPM
+    CHECK(gain() == doctest::Approx(0.5f));
+    // The setting itself is where the hand left it: the lane plays over it.
+    CHECK(s.modulators("t2")[0].settings.at("value") == doctest::Approx(0.0f));
+    // A move by hand while the lane plays takes over until automation is re-enabled.
+    REQUIRE(s.setModulatorSetting("t2", "m1", "value", 0.5f, error));
+    run(s, 0.05);
+    CHECK(gain() == doctest::Approx(0.75f));
+    REQUIRE(s.reenableAutomation("t2", "mod:m1:value"));
+    run(s, 0.05);
+    CHECK(gain() == doctest::Approx(0.5f));
+    s.stop();
+    s.stop();
+    run(s, 0.05);
+    CHECK(gain() == doctest::Approx(1.0f));
+
+    // What the modulator has no setting for, or a value out of range, is refused.
+    CHECK_FALSE(s.setAutomation("t2", "mod:m1:wobble", {{0.0, 0.0f, false, 0.0f}}, error));
+    CHECK_FALSE(s.setAutomation("t2", "mod:m9:value", {{0.0, 0.0f, false, 0.0f}}, error));
+    CHECK_FALSE(s.setAutomation("t2", "mod:m1:value", {{0.0, 7.0f, false, 0.0f}}, error));
+    spec.id = spec.target = "mod:m1:wobble";
+    CHECK_FALSE(s.pinControl("t2", spec, error));
+
+    // The lane is saved; removing the modulator takes its lane and its control along.
+    Session again;
+    again.prepare(48000.0, 256, 0, 2);
+    REQUIRE_MESSAGE(again.loadJson(s.toJson(), "", error), error);
+    REQUIRE(again.stripInfo("t2", info));
+    REQUIRE(info.automation.size() == 1);
+    CHECK(info.automation[0].target == "mod:m1:value");
+    REQUIRE(s.removeModulator("t2", "m1", error));
+    REQUIRE(s.stripInfo("t2", info));
+    CHECK(info.automation.empty());
+    for (const auto& c : s.controls("t2")) CHECK(c.spec.target != "mod:m1:value");
+}
+
 TEST_CASE("modulators are saved with the project, undoable, and follow their slot") {
     Rig rig;
     Session& s = rig.s;

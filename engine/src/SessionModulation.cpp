@@ -144,9 +144,14 @@ std::unique_ptr<ModulationSet> SessionMixer::modulation(Session& s, const Ref& r
         if (!modTypeFrom(info.type, mod.type)) continue;
         // Defaults, then what the modulator sets.
         mod.values.numSteps = mod.type == ModType::Steps ? info.steps : 0;
+        // A setting an automation lane is playing takes the lane's value.
+        const auto now = s.mixer_->autoNow.find(id);
         for (const auto& p : modSettings(mod.type, info.steps)) {
             const auto it = info.settings.find(p.id);
-            const float v = it != info.settings.end() ? it->second : p.defaultValue;
+            float v = it != info.settings.end() ? it->second : p.defaultValue;
+            if (now != s.mixer_->autoNow.end())
+                if (const auto lane = now->second.find("mod:" + info.id + ":" + p.id); lane != now->second.end())
+                    v = std::clamp(lane->second, p.min, p.max);
             if (p.id == "on") mod.on = v >= 0.5f;
             else if (p.id == "depth") mod.depth = v;
             else mod.values.set(p.id, v);
@@ -308,6 +313,19 @@ bool Session::setModulators(const std::string& strip, std::vector<ModulatorInfo>
     EditScope editScope(*this, "Modulation");
     r.model->modulators = std::move(tidied);
     r.model->nextModId = nextId;
+    // Lanes and strip controls of a modulator that is gone go with it.
+    auto gone = [&](const std::string& target) {
+        if (target.rfind("mod:", 0) != 0) return false;
+        ParameterInfo info;
+        float value = 0.0f;
+        return !modTarget(strip, target, info, value);
+    };
+    std::erase_if(r.model->lanes, [&](const auto& l) { return gone(l.target); });
+    std::erase_if(r.model->overridden, [&](const auto& t) { return gone(t); });
+    if (auto now = mixer_->autoNow.find(self); now != mixer_->autoNow.end())
+        std::erase_if(now->second, [&](const auto& v) { return gone(v.first); });
+    if (auto pinned = mixer_->pinned.find(self); pinned != mixer_->pinned.end())
+        std::erase_if(pinned->second, [&](const auto& c) { return gone(c.target); });
     SessionMixer::push(*this, strip);
     markDirty();
     notify(SessionEvent::Kind::Mixer, self);
@@ -355,11 +373,38 @@ bool Session::setModulatorSetting(const std::string& strip, const std::string& i
         return false;
     }
     // Like a device's parameter: no undo step of its own.
+    const auto had = it->settings.find(setting);
+    const float was = had != it->settings.end() ? had->second : info->defaultValue;
     it->settings[setting] = std::clamp(value, info->min, info->max);
+    // A lane of this setting is written to, or steps back until re-enabled, as for any control moved by hand.
+    handMoved(strip, "mod:" + id + ":" + setting, it->settings[setting], was);
     SessionMixer::push(*this, strip);
     markDirty();
     notify(SessionEvent::Kind::Mixer, r.bus ? r.bus->id : strip);
     return true;
+}
+
+bool Session::modTarget(const std::string& strip, const std::string& target, ParameterInfo& info, float& value,
+                        std::string* modName) const {
+    if (target.rfind("mod:", 0) != 0) return false;
+    const auto colon = target.find(':', 4);
+    if (colon == std::string::npos || colon == 4 || colon + 1 >= target.size()) return false;
+    const std::string id = target.substr(4, colon - 4), setting = target.substr(colon + 1);
+    const SessionMixer::Ref r = SessionMixer::find(const_cast<Session&>(*this), strip);
+    if (!r.model) return false;
+    const auto it = std::find_if(r.model->modulators.begin(), r.model->modulators.end(), [&](const ModulatorInfo& m) { return m.id == id; });
+    if (it == r.model->modulators.end()) return false;
+    ModType type = ModType::Lfo;
+    if (!modTypeFrom(it->type, type)) return false;
+    for (const auto& p : modSettings(type, it->steps))
+        if (p.id == setting) {
+            info = p;
+            const auto v = it->settings.find(setting);
+            value = v != it->settings.end() ? v->second : p.defaultValue;
+            if (modName) *modName = !it->name.empty() ? it->name : it->type + " " + it->id.substr(1);
+            return true;
+        }
+    return false;
 }
 
 bool Session::routeModulator(const std::string& strip, const std::string& id, const std::string& target, float amount,
