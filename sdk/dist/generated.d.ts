@@ -282,6 +282,10 @@ export interface Extension {
     permissions: Permission[];
     /** Asked for by the manifest since the install and not allowed yet (see extensions.grant). The extension runs without them. */
     pendingPermissions?: Permission[];
+    /** What it has done with its permissions: the permissions it has called on at least once since it was installed. One that never shows up here is one it asks for and has not needed so far. Kept across restarts; a permission the manifest stops asking for is dropped. */
+    usedPermissions?: Permission[];
+    /** What it has done with its permissions: calls refused with 1009 because the permission was not allowed, counted by permission and method since the extension was last allowed something or the app started. At most 24 different ones are kept. */
+    refusedCalls?: RefusedCall[];
     /** URL path of its panel page, or empty if it has none. */
     panel: string;
     /** Pages of its panel that the app shows as views in its side rails, bottom dock or a floating panel (manifest "views"). */
@@ -869,6 +873,10 @@ export interface LibraryItem {
     permissions: Permission[];
     /** Extensions: permissions asked for since the install and not allowed yet (see extensions.grant). */
     pendingPermissions?: Permission[];
+    /** Extensions: the permissions it has called on at least once since it was installed. One that never shows up here is one it asks for and has not needed so far. Kept across restarts; a permission the manifest stops asking for is dropped. */
+    usedPermissions?: Permission[];
+    /** Extensions: calls refused with 1009 because the permission was not allowed, counted by permission and method since the extension was last allowed something or the app started. At most 24 different ones are kept. */
+    refusedCalls?: RefusedCall[];
     /** Devices it works with: an extension's, from its manifest, and the same list on the track types and kinds it registered. */
     hardware: string[];
     /** Extensions: how to use it, from its manifest. */
@@ -1456,6 +1464,14 @@ export interface Readout {
     unit?: string;
     /** For a readout that says one of a list of things (the Tuner's note): the text for the value now, such as "A4", or "-" for none. Left out for plain numbers. */
     text?: string;
+}
+/** A method an extension called without the permission it needs. */
+export interface RefusedCall {
+    permission: Permission;
+    /** The API method it called. */
+    method: string;
+    /** How many times. */
+    calls: number;
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -3034,7 +3050,7 @@ export interface MixerSetSlotSidechainParams {
     strip: StripId;
     /** Track slots 0 (instrument) and up, bus slots 0 and up. */
     slot: number;
-    /** The id of the track to listen to, or "" for none. */
+    /** The id of the track to listen to, "in:N" for audio input N, or "" for none. */
     source: string;
 }
 /** Result of mixer.setSlotSidechain. */
@@ -5373,8 +5389,8 @@ export declare class GeneratedApi {
          */
         setSlotMix: (params: MixerSetSlotMixParams) => Promise<MixerSetSlotMixResult>;
         /**
-         * Make a slot's effect listen to another track (sidechain).
-         * Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. Sources are tracks; a track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.
+         * Make a slot's effect listen to another track or to an audio input (sidechain).
+         * Connects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. A source is a track, or a hardware audio input written `in:1` up to `in:32`: what comes in on that input keys the device directly, with no track needed, so a talk microphone can duck the music (an input the audio device does not have is silence). A track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.
          * Errors: NotFound, InvalidValue.
          */
         setSlotSidechain: (params: MixerSetSlotSidechainParams) => Promise<MixerSetSlotSidechainResult>;

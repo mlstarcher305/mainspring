@@ -203,6 +203,69 @@ struct Tap final : Processor {
     std::vector<float> seen;
 };
 
+TEST_CASE("sidechain: a device can listen to a hardware input, such as a talk microphone") {
+    Session s;
+    Ducker* ducker = nullptr;
+    s.registerSlotLoader("ducker", [&](const SlotSpec&, double, int) {
+        SlotLoadResult r;
+        auto p = std::make_unique<Ducker>();
+        ducker = p.get();
+        r.processor = std::move(p);
+        return r;
+    }, true);
+    s.prepare(48000.0, 256, 2, 2);
+    std::string error;
+    REQUIRE(s.setSlot("t1", 1, {"ducker", "", "", "", ""}));
+    REQUIRE(ducker);
+    REQUIRE_MESSAGE(s.setSlotSidechain("t1", 1, "in:2", error), error);
+    StripInfo info;
+    REQUIRE(s.stripInfo("t1", info));
+    CHECK(info.slotSidechain[1] == "in:2");
+
+    // Input 1 is silent, input 2 carries a ramp: the device hears input 2, sample for sample.
+    std::vector<float> in1(256, 0.0f), in2(256), l(256), r(256);
+    const float* ins[2] = {in1.data(), in2.data()};
+    float* outs[2] = {l.data(), r.data()};
+    std::vector<float> sent;
+    for (int b = 0; b < 8; ++b) {
+        for (int i = 0; i < 256; ++i) in2[static_cast<size_t>(i)] = static_cast<float>(b * 256 + i + 1) / 4096.0f;
+        if (b >= 4) sent.insert(sent.end(), in2.begin(), in2.end());
+        if (b == 4) ducker->heard.clear();
+        s.process(ins, 2, outs, 2, 256);
+    }
+    CHECK(ducker->keyed);
+    CHECK(ducker->heard == sent);
+
+    // An input the device does not have is silence, not a crash.
+    REQUIRE_MESSAGE(s.setSlotSidechain("t1", 1, "in:7", error), error);
+    for (int b = 0; b < 4; ++b) s.process(ins, 2, outs, 2, 256);
+    ducker->heard.clear();
+    s.process(ins, 2, outs, 2, 256);
+    REQUIRE(ducker->heard.size() == 256);
+    CHECK(std::all_of(ducker->heard.begin(), ducker->heard.end(), [](float v) { return v == 0.0f; }));
+
+    // Groups can listen to an input too; names that are not inputs are refused.
+    REQUIRE_MESSAGE(s.setSlotSidechain("main", 0, "in:1", error), error);
+    CHECK_FALSE(s.setSlotSidechain("t1", 1, "in:0", error));
+    CHECK_FALSE(s.setSlotSidechain("t1", 1, "in:33", error));
+    CHECK_FALSE(s.setSlotSidechain("t1", 1, "in:x", error));
+    CHECK(error.find("in:1") != std::string::npos);
+    CHECK(Session::keyInput("in:12") == 12);
+    CHECK(Session::keyInput("t2") == 0);
+
+    // It is saved with the project.
+    Session s2;
+    s2.registerSlotLoader("ducker", [](const SlotSpec&, double, int) {
+        SlotLoadResult r;
+        r.processor = std::make_unique<Ducker>();
+        return r;
+    }, true);
+    s2.prepare(48000.0, 256, 2, 2);
+    REQUIRE(s2.loadJson(s.toJson(), "", error));
+    REQUIRE(s2.stripInfo("t1", info));
+    CHECK(info.slotSidechain[1] == "in:7");
+}
+
 TEST_CASE("sidechain: a device hears another track's signal, block for block, whatever the track order") {
     Session s;
     Ducker* ducker = nullptr;

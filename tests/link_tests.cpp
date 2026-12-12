@@ -22,14 +22,18 @@ TEST_SUITE("link") {
         const std::string clock = s.state().clocks[0].id;
         REQUIRE(s.setTempo(clock, 133.0));
         REQUIRE(s.setExternalClock(clock));
-        const ExternalTime t = link.read(256, 48000.0);
+        // Link passes a tempo between its threads in its own time: give it up to two seconds.
+        ExternalTime t = link.read(256, 48000.0);
+        for (int i = 0; i < 400 && t.bpm != doctest::Approx(133.0); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            t = link.read(256, 48000.0);
+        }
         CHECK(t.valid);
         CHECK(t.bpm == doctest::Approx(133.0));
         // A tempo set here goes to the Link session, and back to the clock.
         REQUIRE(s.setTempo(clock, 101.0));
         std::vector<float> l(256), r(256);
         float* o[2] = {l.data(), r.data()};
-        // Link passes the change between its threads in its own time: give it up to two seconds.
         double bpm = 0;
         for (int i = 0; i < 400 && bpm != doctest::Approx(101.0); ++i) {
             s.process(nullptr, 0, o, 2, 256);

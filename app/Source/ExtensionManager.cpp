@@ -450,9 +450,13 @@ public:
             if (perms.empty()) text = "Only listen: it asks for no permissions.";
             const json waiting = example ? json::array() : item.value("pendingPermissions", json::array());
             auto isWaiting = [&](const json& p) { return std::find(waiting.begin(), waiting.end(), p) != waiting.end(); };
+            // What it asks for and has never called on is worth knowing before trusting it with more.
+            const json used = item.value("usedPermissions", json::array());
+            auto isUsed = [&](const json& p) { return example || std::find(used.begin(), used.end(), p) != used.end(); };
             for (const auto& p : perms)
                 if (!isWaiting(p))
-                    text << juce::String(juce::CharPointer_UTF8("\xe2\x80\xa2 ")) << ExtensionManager::describePermission(p.get<std::string>()) << "\n";
+                    text << juce::String(juce::CharPointer_UTF8("\xe2\x80\xa2 ")) << ExtensionManager::describePermission(p.get<std::string>())
+                         << (isUsed(p) ? "" : " (not used so far)") << "\n";
             if (text.isEmpty()) text = "Only listen, for now.";
             para(text.trimEnd(), T().text, T().smallFontSize + 1.0f);
             if (!waiting.empty()) {
@@ -461,6 +465,18 @@ public:
                 for (const auto& p : waiting)
                     more << juce::String(juce::CharPointer_UTF8("\xe2\x80\xa2 ")) << ExtensionManager::describePermission(p.get<std::string>()) << "\n";
                 para(more.trimEnd(), T().text, T().smallFontSize + 1.0f);
+            }
+            const json refused = example ? json::array() : item.value("refusedCalls", json::array());
+            if (!refused.empty()) {
+                heading("It tried without permission");
+                juce::String lines;
+                for (const auto& c : refused) {
+                    const int calls = c.value("calls", 1);
+                    lines << juce::String(juce::CharPointer_UTF8("\xe2\x80\xa2 ")) << str(c, "method");
+                    if (calls > 1) lines << " (" << calls << " times)";
+                    lines << "\n";
+                }
+                para(lines.trimEnd(), T().textDim, T().smallFontSize + 1.0f);
             }
         }
         const juce::String path = example ? examplePath : str(item, "path");

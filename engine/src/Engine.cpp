@@ -862,6 +862,11 @@ void Engine::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     for (int i = 0; i < n; ++i)
         if (clocks_[static_cast<size_t>(i)].isLinked()) clocks_[static_cast<size_t>(i)].resetForSampleRate(sampleRate);
     activeClocks_.store(n);
+    silence_.assign(static_cast<size_t>(std::max(1, maxBlockSize)), 0.0f);
+    for (size_t i = 0; i < inKeyPtrs_.size(); ++i) {
+        inKeyPtrs_[i] = {silence_.data(), silence_.data()};
+        inKeyTaps_[i] = {inKeyPtrs_[i].data(), 2};
+    }
     for (auto& t : owned_) t->prepare(sampleRate, maxBlockSize, numChannels);
     mixer_.prepare(sampleRate, maxBlockSize, numChannels);
     publishClockViews();
@@ -1479,6 +1484,11 @@ void Engine::renderSpan(const TrackList& list, float* const* out, int numChannel
     const float* inPtrs[32];
     const int nIn = std::min(numInputs, 32);
     for (int c = 0; c < nIn; ++c) inPtrs[c] = in[c] + offset;
+    // The same inputs as sidechain keys, for effects that listen to one.
+    for (int c = 0; c < kMaxKeyInputs; ++c) {
+        const float* p = c < nIn && in[c] ? inPtrs[c] : silence_.data();
+        inKeyPtrs_[static_cast<size_t>(c)] = {p, p};
+    }
     spanMidi_.clear();
     for (const auto& m : midiIn) {
         const int o = m.offset - offset;

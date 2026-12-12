@@ -78,6 +78,10 @@ track" disconnects the key and the device goes back to listening to itself.
 - The key is the source track **after its own effects and before its fader**. Mute the source, or pull its
   fader all the way down, and it still keys: a silent "ghost" kick can pump a whole mix.
 - Any track that makes or holds sound can be a key. Devices on groups can listen to a track too.
+- An **audio input** can be a key as well: choose it under "An audio input" in the same menu (`in:1`,
+  `in:2`, ... from the API). The device hears what comes in on that input directly, so no track is
+  needed. A Compressor on the Main group listening to the talk microphone's input turns the music down
+  whenever someone speaks. An input the audio device does not have is silence.
 - The source always renders first, so the device hears the very same block of audio, with no delay,
   wherever the two tracks sit in the track list. A track cannot listen to itself, and a loop (A listens to
   B, B listens to A) is refused.
@@ -94,7 +98,7 @@ Which devices take a key:
 | AU and VST3 plugins | Plugins with a sidechain input bus get the key there (not when run sandboxed in their own process). Turn on "external sidechain" in the plugin if it has such a switch |
 | Racks | A rack takes a key when a device inside it does; every such device hears the same key |
 
-From the API: `mixer.setSlotSidechain` with `{ strip, slot, source }`; `mixer.strip` reports `slotSidechain`
+From the API: `mixer.setSlotSidechain` with `{ strip, slot, source }` (a track id, or `in:N` for an input); `mixer.strip` reports `slotSidechain`
 (the source per slot) and `slotTakesSidechain` (whether the device there listens to one).
 
 ```js
@@ -306,5 +310,5 @@ for `mixer.*` and `export` for `export.*` (exports also need to run on the same 
 
 ## Not yet
 
-Sidechain keys taken from a group or from a hardware input, OSC learn, and
+Sidechain keys taken from a group, OSC learn, and
 per-bus delay compensation display in the arrange view.

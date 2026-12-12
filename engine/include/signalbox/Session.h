@@ -905,7 +905,11 @@ public:
     // "" disconnects it. Refused when it would make a loop of tracks
     // listening to each other. The setting stays with the slot whether or
     // not what is loaded there uses it (StripInfo::slotTakesSidechain).
+    // A source written "in:3" is hardware audio input 3 instead (in:1 up to
+    // in:32): a talk microphone can duck the music without being on a track.
     bool setSlotSidechain(const std::string& strip, int slot, const std::string& source, std::string& error);
+    // The input a key source names ("in:3" gives 3), or 0 when it names a track.
+    static int keyInput(const std::string& source);
 
     // ---- modulation (SessionModulation.cpp; docs/MODULATION.md)
     // Modulators on a track or group move its gain, pan, sends and any

@@ -271,6 +271,16 @@ public:
     static constexpr int kMaxClocks = 64;
     // How deep a chain of sidechains can go (A keys B, B keys C, ...).
     static constexpr int kMaxRenderPasses = 16;
+    // Hardware inputs that can be a sidechain key (inputs 1 to this many).
+    static constexpr int kMaxKeyInputs = 32;
+
+    // A hardware input as a sidechain key: what comes in on audio input
+    // `input` (1 is the first) during the block being rendered, on both
+    // channels of the key, and silence when the device has no such input.
+    // Good for as long as the engine lives. Null outside 1..kMaxKeyInputs.
+    const KeyTap* inputKeyTap(int input) const {
+        return input >= 1 && input <= kMaxKeyInputs ? &inKeyTaps_[static_cast<size_t>(input - 1)] : nullptr;
+    }
 
     Engine();
     ~Engine();
@@ -590,6 +600,10 @@ private:
         std::atomic<double> ratio{1.0};
     };
     std::array<ClockAtomics, kMaxClocks> views_;
+
+    std::array<std::array<const float*, 2>, kMaxKeyInputs> inKeyPtrs_{};
+    std::array<KeyTap, kMaxKeyInputs> inKeyTaps_{};
+    std::vector<float> silence_;  // a block of zeros, for inputs that are not there
 
     std::mutex setupMutex_;
     bool prepared_ = false;

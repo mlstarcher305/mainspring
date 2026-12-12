@@ -290,6 +290,27 @@ struct ExtensionHost::Ext {
             if (!granted.count(p)) out.push_back(p);
         return out;
     }
+    // What it has done with them: the permissions it has called on at least
+    // once (kept in the extensions file), and the calls refused since it was
+    // last allowed something, by permission and method.
+    std::set<std::string> used;
+    struct Refused {
+        std::string permission, method;
+        int calls = 0;
+    };
+    std::vector<Refused> refused;
+    static constexpr size_t kMaxRefused = 24;
+    json refusedJson() const {
+        json out = json::array();
+        for (const auto& r : refused) out.push_back({{"permission", r.permission}, {"method", r.method}, {"calls", r.calls}});
+        return out;
+    }
+    std::vector<std::string> usedInOrder() const {
+        std::vector<std::string> out;
+        for (const auto& p : m.permissions)
+            if (used.count(p)) out.push_back(p);
+        return out;
+    }
     TokenScope scope() const {
         const auto a = allowed();
         return {m.id, {a.begin(), a.end()}};
@@ -300,6 +321,7 @@ struct ExtensionHost::Ext {
     std::vector<std::string> reviewManifest(const std::vector<std::string>& pendingBefore) {
         std::set<std::string> asked(m.permissions.begin(), m.permissions.end());
         for (auto it = granted.begin(); it != granted.end();) it = asked.count(*it) ? std::next(it) : granted.erase(it);
+        for (auto it = used.begin(); it != used.end();) it = asked.count(*it) ? std::next(it) : used.erase(it);
         std::vector<std::string> fresh;
         for (const auto& p : pending())
             if (std::find(pendingBefore.begin(), pendingBefore.end(), p) == pendingBefore.end()) fresh.push_back(p);
@@ -362,6 +384,27 @@ std::string joined(const std::vector<std::string>& words) {
 }
 }  // namespace
 
+void ExtensionHost::permissionUse(const std::string& id, const std::string& permission, const std::string& method, bool allowed) {
+    auto it = exts_.find(id);
+    if (it == exts_.end()) return;
+    Ext& e = *it->second;
+    if (allowed) {
+        // Only the first use is news: it is written down and the lists are sent again.
+        if (!e.used.insert(permission).second) return;
+        save();
+        changed(e);
+        return;
+    }
+    for (auto& r : e.refused)
+        if (r.permission == permission && r.method == method) {
+            ++r.calls;
+            return;
+        }
+    if (e.refused.size() >= Ext::kMaxRefused) return;
+    e.refused.push_back({permission, method, 1});
+    changed(e);
+}
+
 json ExtensionHost::toJson(const Ext& e) const {
     return {{"id", e.m.id},
             {"name", e.m.name},
@@ -373,6 +416,8 @@ json ExtensionHost::toJson(const Ext& e) const {
             {"restarts", e.restarts},
             {"permissions", e.m.permissions},
             {"pendingPermissions", e.pending()},
+            {"usedPermissions", e.usedInOrder()},
+            {"refusedCalls", e.refusedJson()},
             {"panel", e.m.panel.empty() ? std::string() : "/extensions/" + e.m.id + "/"},
             {"views", viewsJson(e.m.id, e.m)},
             {"hardware", e.m.hardware},
@@ -461,6 +506,10 @@ void ExtensionHost::hostLine(const Ext& e, const std::string& line) {
 }
 
 void ExtensionHost::bind(Api& api) {
+    api.setPermissionUse([this](const std::string& id, const std::string& permission, const std::string& method, bool allowed) {
+        permissionUse(id, permission, method, allowed);
+    });
+
     api.on("extensions.list", [this](const json&, CallContext&) { return json{{"extensions", list()}}; });
 
     api.on("extensions.install", [this](const json& p, CallContext&) {
@@ -589,6 +638,7 @@ void ExtensionHost::bind(Api& api) {
         bool any = false;
         for (const auto& w : wanted) any = e.granted.insert(w).second || any;
         if (any) {
+            e.refused.clear();
             hostLine(e, "allowed: " + joined(wanted));
             save();
             if (e.pid > 0) {
@@ -974,7 +1024,7 @@ void ExtensionHost::stopAll() {
 void ExtensionHost::save() const {
     if (options_.registryFile.empty() || options_.registryFile == "-") return;
     json j = {{"extensions", json::array()}};
-    for (const auto& [id, e] : exts_) j["extensions"].push_back({{"path", e->path.string()}, {"enabled", e->enabled}, {"granted", e->granted}});
+    for (const auto& [id, e] : exts_) j["extensions"].push_back({{"path", e->path.string()}, {"enabled", e->enabled}, {"granted", e->granted}, {"used", e->used}});
     std::error_code ec;
     fs::create_directories(fs::path(options_.registryFile).parent_path(), ec);
     const std::string tmp = options_.registryFile + ".tmp";
@@ -1010,6 +1060,10 @@ void ExtensionHost::load() {
             } else {
                 e->granted = {e->m.permissions.begin(), e->m.permissions.end()};
             }
+            if (item.contains("used") && item["used"].is_array())
+                for (const auto& u : item["used"])
+                    if (u.is_string() && std::find(e->m.permissions.begin(), e->m.permissions.end(), u.get<std::string>()) != e->m.permissions.end())
+                        e->used.insert(u.get<std::string>());
             e->stamp = folderStamp(*e);
             e->nextScanMs = nowMs() + 1000;
             const std::string id = e->m.id;
