@@ -137,7 +137,7 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     pattern_.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::plain));
     pattern_.setTextToShowWhenEmpty("bd*2 [~ sn] hh*4", T().textDim);
     pattern_.setTooltip("Steps share one cycle. ~ rest, [a b] subdivide, a,b together, <a b> take turns, a|b one by chance, s1 s3 s5 steps of the key, *2 faster, /2 slower, (3,8) "
-                        "Euclidean, ? sometimes, ^ accent, ^0.4 velocity, @3 longer, !3 repeat, _ hold. Drum names (bd sn hh oh cp), notes (c4 eb3) or numbers.");
+                        "Euclidean, {a b c}%4 polymeter, ? sometimes, ^ accent, ^0.4 velocity, @3 longer, !3 repeat, _ hold. Drum names (bd sn hh oh cp), notes (c4 eb3) or numbers.");
     pattern_.onTextChange = [this] { applyPattern(); };
     pattern_.onReturnKey = [this] { grabKeyboardFocus(); };
     pattern_.onEscapeKey = [this] { grabKeyboardFocus(); };

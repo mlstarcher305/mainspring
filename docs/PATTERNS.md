@@ -43,6 +43,7 @@ splitting and copying the clip keep the pattern. A linked copy follows the text.
 | `a*3` | Three times in its step. |
 | `a/2` | Half as fast: its step spreads over two cycles. |
 | `a(3,8)` | A Euclidean rhythm: 3 hits spread over 8 steps. `a(3,8,2)` starts it two steps in. |
+| `{a b c}%4` | A polymeter: each cycle takes the next 4 steps, going round the 3 again and again, so the pattern comes round after 3 cycles. With no `%n` the first layer sets the pace: `{bd sn hh, c4 e4}` plays three steps a cycle and the two notes drift against the drums. Steps in `{ }` all last one step (no `_` or `@`); a `[group]` is one step. |
 | `a?` | Plays half the time. `a?0.2` is left out a fifth of the time. This sets the note's chance. |
 | `a^` | An accent: full velocity. `a^0.4` plays it at velocity 0.4 (above 0, up to 1). On a group it sets every note inside, and a mark nearer the note wins: `[sn sn^]^0.3` is a soft hit, then a loud one. |
 | `a@3` | Lasts three steps. |
@@ -96,7 +97,6 @@ length you want, then call `clips.setPattern`.
 
 ## Not done yet
 
-- Polymeter (`{a b c}%4`) and the functions of full TidalCycles (`every`, `rev`, `jux`). Only the
-  mini-notation is here.
+- The functions of full TidalCycles (`every`, `rev`, `jux`). Only the mini-notation is here.
 - Steps that follow the chords along the clock (they follow the key).
 - Patterns for controller lanes and for signal tracks.

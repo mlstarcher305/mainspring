@@ -98,6 +98,37 @@ TEST_CASE("pattern text: faster, slower, turns, holds, repeats and Euclidean rhy
     CHECK(slow.notes[0].length == doctest::Approx(1.5));
 }
 
+TEST_CASE("pattern text: {a b c}%4 is a polymeter, steps that go round at their own length") {
+    // Four steps a cycle from three: each cycle starts one step further on, round again after three.
+    const auto poly = patternNotes("{bd sn hh}%4", 4.0);
+    REQUIRE(poly.ok);
+    CHECK(poly.cycles == 3);
+    CHECK(shape("{bd sn hh}%4") == "0:36 4:38 8:42 12:36 16:38 20:42 24:36 28:38 32:42 36:36 40:38 44:42");
+    // With no %n the first layer sets the pace, and the layers after a comma keep to it.
+    CHECK(shape("{bd sn}") == "0:36 8:38");
+    const auto two = patternNotes("{bd sn hh, c4 e4}", 3.0);
+    CHECK(two.cycles == 2);
+    std::vector<int> melody;
+    for (const auto& n : two.notes)
+        if (n.pitch >= 60) melody.push_back(n.pitch);
+    CHECK(melody == std::vector<int>{60, 64, 60, 64, 60, 64});
+    CHECK(two.notes.size() == 12);
+    // A group in square brackets is one step; turns inside move on each time round.
+    CHECK(shape("{[bd bd] sn}%2") == "0:36 4:36 8:38");
+    CHECK(patternNotes("{bd <sn cp>}%2", 4.0).cycles == 2);
+    CHECK(shape("{bd <sn cp>}%2") == "0:36 8:38 16:36 24:39");
+    // It is a step like any other.
+    CHECK(shape("bd {hh oh}%4") == "0:36 8:42 10:46 12:42 14:46");
+    CHECK(shape("{}") == "");
+    CHECK(shape("{bd sn hh}%4*2").substr(0, 22) == "0:36 2:38 4:42 6:36 8:");
+
+    CHECK(patternNotes("{bd sn", 4.0).error == "'{' is never closed");
+    CHECK(patternNotes("bd sn}", 4.0).error == "'}' closes nothing");
+    CHECK_FALSE(patternNotes("{bd _ sn}", 4.0).ok);
+    CHECK_FALSE(patternNotes("{bd sn}%0", 4.0).ok);
+    CHECK_FALSE(patternNotes("{bd sn}%", 4.0).ok);
+}
+
 TEST_CASE("pattern text: ? gives a note a chance, as drum steps have") {
     const auto p = patternNotes("hh hh? hh?0.75 [hh hh]?", 4.0);
     REQUIRE(p.notes.size() == 5);
