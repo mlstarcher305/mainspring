@@ -112,6 +112,8 @@ public:
                     if (p.contains("choices") && p["choices"].is_array())
                         for (const auto& c : p["choices"])
                             if (c.is_string()) info.choices.push_back(c.get<std::string>());
+                    if (p.contains("unit") && p["unit"].is_string()) info.unit = p["unit"].get<std::string>();
+                    if (p.contains("mid") && p["mid"].is_number()) info.mid = p["mid"].get<float>();
                     params_.push_back(info);
                 }
             }

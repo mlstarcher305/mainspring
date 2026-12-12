@@ -313,12 +313,6 @@ float ArrangeView::AutoLane::fromNorm(float n) const {
 
 juce::String ArrangeView::AutoLane::format(float v) const {
     if (range_.toggle) return v >= (range_.lo + range_.hi) * 0.5f ? "On" : "Off";
-    if (range_.unit == "dB" && !range_.direct) return v <= 1e-5f ? juce::String("-inf dB") : juce::String(20.0f * std::log10(v), 1) + " dB";
-    if (target_ == "pan") {
-        const int p = juce::roundToInt(v * 100.0f);
-        return p == 0 ? juce::String("C") : p < 0 ? "L" + juce::String(-p) : "R" + juce::String(p);
-    }
-    if (range_.unit == "%") return juce::String(juce::roundToInt(v * 100.0f)) + "%";
     if (range_.direct) {
         ParameterInfo info;
         info.min = range_.lo;
@@ -327,6 +321,12 @@ juce::String ArrangeView::AutoLane::format(float v) const {
         info.unit = range_.unit.toStdString();
         return formatParameter(info, v);
     }
+    if (range_.unit == "dB" && !range_.direct) return v <= 1e-5f ? juce::String("-inf dB") : juce::String(20.0f * std::log10(v), 1) + " dB";
+    if (target_ == "pan") {
+        const int p = juce::roundToInt(v * 100.0f);
+        return p == 0 ? juce::String("C") : p < 0 ? "L" + juce::String(-p) : "R" + juce::String(p);
+    }
+    if (range_.unit == "%") return juce::String(juce::roundToInt(v * 100.0f)) + "%";
     return juce::String(v, std::abs(range_.hi - range_.lo) >= 100.0f ? 0 : 2) + (range_.unit.isEmpty() ? "" : " " + range_.unit);
 }
 

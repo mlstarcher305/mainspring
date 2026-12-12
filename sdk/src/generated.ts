@@ -1210,6 +1210,10 @@ export interface MidiEffectParam {
   value: number;
   /** For list parameters (an arpeggiator's pattern): the names of values 0, 1, 2 ... */
   choices?: string[];
+  /** What the number is in (ms, %, st ...), when the effect says. The value is already in this unit. */
+  unit?: string;
+  /** The value to put at the middle of a knob, when the effect asks for one. Left out when steps are even. */
+  mid?: number;
 }
 
 /** One effect in a track's MIDI-effect chain, which changes notes on their way to the instrument (clips, live playing and the pattern alike). Index 0 is the first the notes meet. */

@@ -1058,11 +1058,11 @@ public:
                 ControlSpec spec;
                 spec.id = spec.target = "midifx:" + std::to_string(index_) + ":" + p.info.id;
                 spec.label = p.info.name;
-                spec.min = p.info.min;
-                spec.max = p.info.max > p.info.min ? p.info.max : p.info.min + 1.0f;
-                spec.defaultValue = p.info.defaultValue;
+                spec.rangeFrom(p.info);
                 c.slider = std::make_unique<ControlSlider>();
                 c.slider->configure(spec, false);
+                if (!p.info.unit.empty())
+                    c.slider->textFromValueFunction = [info = p.info](double v) { return formatParameter(info, v); };
                 auto* s = c.slider.get();
                 s->onValueChange = [s, set] { set(static_cast<float>(s->getValue())); };
                 const float def = p.info.defaultValue;
