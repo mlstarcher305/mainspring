@@ -35,6 +35,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
 | Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
 | Rotary | `modules/effects/rotary.dsp` | A cabinet with a turning horn and drum: stop, slow or fast, with the wind-up between them, drive and two microphones |
+| Exciter | `modules/effects/exciter.dsp` | Adds overtones above the top of the sound, for air and presence an EQ cannot give: frequency, drive, amount, listen |
 | Ring Mod | `modules/effects/ringmod.dsp` | Ring modulator and frequency shifter: bells, robots, shimmer and metal (mode, frequency, spread, mix) |
 | Resonator | `modules/effects/resonator.dsp` | Four tuned strings that ring a chord when sound passes through (note, chord, decay, tone, spread, mix) |
 | Pitch Shifter | `modules/effects/pitch.dsp` | Moves the sound up or down in pitch without changing its length (pitch, fine, grain, feedback, mix) |
@@ -315,6 +316,21 @@ moment (the drum longer than the horn), and Stop holds both where they are.
 | mix | 0 to 1 | 1 | 1 is only the cabinet, 0 the sound as it came |
 
 Automate `speed` (or put it on a controller) to ride between slow and fast as an organist does.
+
+### Exciter
+
+Takes the top of the sound aside, pushes it until it grows new overtones above itself, and adds a little of
+only those back. It opens up a dull voice or an old sample where an EQ has nothing to turn up.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| frequency | 1000 to 10000 Hz | 3000 | Only what is above this is used to make overtones |
+| drive | 0 to 1 | 0.5 | How hard that part is pushed: more drive, more overtones |
+| amount | 0 to 1 | 0.3 | How much of the new overtones is added; 0 leaves the sound exactly as it came |
+| listen | Off, On | Off | On plays only what is being added |
+
+Turn `listen` on, set `frequency` and `drive` until what you hear is bright but not gritty, turn it off and
+bring `amount` up from zero until you miss it when the effect is bypassed.
 
 ### De-esser
 

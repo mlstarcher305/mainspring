@@ -704,6 +704,50 @@ TEST_SUITE("modules") {
         checkSpeed("rotary", ref);
     }
 
+    TEST_CASE("exciter: overtones are added above what is there, only from the top of the sound, and listen plays them alone") {
+        const std::map<std::string, float> set = {{"frequency", 1500.f}, {"drive", 0.5f}, {"amount", 0.5f}};
+        // A tone above the frequency grows overtones an octave and more above itself, and stays as loud.
+        const auto top = sine(2500.0, 1.0, 0.3);
+        auto r = render(*load("effects/exciter.dsp", set).processor, 1.0, &top);
+        CHECK(allFinite(r.audio));
+        CHECK(partialAt(top, 5000.0) < 1e-4);
+        CHECK(partialAt(r.audio, 5000.0) > 0.01);
+        CHECK(partialAt(r.audio, 7500.0) > 0.003);
+        CHECK(partialAt(r.audio, 2500.0) == doctest::Approx(0.3).epsilon(0.25));
+        CHECK(peak(r.audio) < 1.0);
+        // More drive, more overtones; amount 0 adds nothing at all.
+        auto more = set;
+        more["drive"] = 1.f;
+        auto less = set;
+        less["drive"] = 0.f;
+        auto hot = render(*load("effects/exciter.dsp", more).processor, 1.0, &top);
+        auto cool = render(*load("effects/exciter.dsp", less).processor, 1.0, &top);
+        CHECK(partialAt(hot.audio, 7500.0) > partialAt(cool.audio, 7500.0) * 1.5);
+        auto none = set;
+        none["amount"] = 0.f;
+        auto n = render(*load("effects/exciter.dsp", none).processor, 1.0, &top);
+        for (size_t i = 0; i < top.numFrames(); i += 97) CHECK(n.audio.channels[0][i] == doctest::Approx(top.channels[0][i]).epsilon(1e-5));
+        // A tone well below the frequency is left alone.
+        const auto body = sine(150.0, 1.0, 0.5);
+        auto b = render(*load("effects/exciter.dsp", set).processor, 1.0, &body);
+        CHECK(partialAt(b.audio, 150.0) == doctest::Approx(0.5).epsilon(0.01));
+        CHECK(partialAt(b.audio, 300.0) < 0.002);
+        CHECK(partialAt(b.audio, 450.0) < 0.002);
+        // Listen: only what is added, so the tone itself is mostly gone and the overtones are as before.
+        auto hear = set;
+        hear["listen"] = 1.f;
+        auto l = render(*load("effects/exciter.dsp", hear).processor, 1.0, &top);
+        CHECK(partialAt(l.audio, 2500.0) < 0.3 * 0.5);
+        CHECK(partialAt(l.audio, 5000.0) == doctest::Approx(partialAt(r.audio, 5000.0)).epsilon(0.02));
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/exciter.dsp").processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 1.0);
+        checkReference("exciter", ref.audio);
+        checkSpeed("exciter", ref);
+    }
+
     TEST_CASE("tremolo: the level rises and falls with the track's tempo, and pan makes the sides take turns") {
         const auto in = sine(440.0, 4.0, 0.5);
         const double full = rms(in, 1.0, 3.0);
