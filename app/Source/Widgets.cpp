@@ -22,11 +22,12 @@ juce::String formatControl(const ControlSpec& c, double v) {
         if (!c.unit.empty()) text << (c.unit == "%" ? "" : " ") << juce::String(c.unit);
         return text;
     }
-    if (c.unit == "dB") {
+    if (c.gainInDb()) {
         if (v <= 0.00001) return "-inf dB";
         const double db = 20.0 * std::log10(v);
         return (db > 0.05 ? "+" : "") + juce::String(db, 1) + " dB";
     }
+    if (c.unit == "dB") return (v > 0.05 ? "+" : "") + juce::String(v, 1) + " dB";
     if (c.target == "pan" && c.unit.empty()) {
         if (std::abs(v) < 0.005) return "C";
         return juce::String(std::round(std::abs(v) * 100.0)) + (v < 0 ? " L" : " R");
@@ -69,7 +70,7 @@ void askSliderValue(juce::Slider& slider, const juce::String& title, std::functi
 
 double parseControl(const ControlSpec& c, const juce::String& text) {
     const auto t = text.trim();
-    if (c.unit == "dB") {
+    if (c.gainInDb()) {
         if (t.containsIgnoreCase("inf")) return 0.0;
         return std::pow(10.0, t.retainCharacters("-+0123456789.").getDoubleValue() / 20.0);
     }
@@ -450,7 +451,7 @@ double ControlNumber::fromDisplay(double d) const {
 
 void ControlNumber::configure(const ControlSpec& c) {
     spec_ = c;
-    db_ = c.unit == "dB";
+    db_ = c.gainInDb();
     if (db_) {
         const double top = c.max > 0 ? 20.0 * std::log10(static_cast<double>(c.max)) : 0.0;
         setRange(kFloorDb, std::max(0.0, top), 0.5, 0.1);

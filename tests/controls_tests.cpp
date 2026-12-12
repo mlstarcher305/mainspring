@@ -783,7 +783,12 @@ TEST_CASE("A pinned parameter takes its range, unit and middle, and a controller
     REQUIRE(t);
     CHECK(t->spec.min == -60.0f);
     CHECK_FALSE(t->spec.skewed());  // -1 inside the range is not a middle
-    CHECK(t->spec.unit.empty());    // "dB" on a control would mean a gain shown in dB
+    CHECK(t->spec.unit == "dB");
+    CHECK(t->spec.plain);           // the value is the number of dB, not a gain to convert
+    CHECK_FALSE(t->spec.gainInDb());
+    const auto* fader = find(s.controls("t1"), "gain");
+    REQUIRE(fader);
+    CHECK(fader->spec.gainInDb());
     const auto* c = find(s.controls("t1"), "param:1:cutoff");
     REQUIRE(c);
     CHECK(c->spec.unit == "Hz");

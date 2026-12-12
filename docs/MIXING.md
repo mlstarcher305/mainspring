@@ -154,7 +154,9 @@ Every control change goes through undo, can be automated by its target, and is t
 knob, fader or button for **MIDI learn**: move a knob on a MIDI controller and it moves that control from
 then on (`mixer.learn` does the same from the API). Learned controls are saved with the project.
 The same menu has **Type a value...** on every knob of a strip, of a device card and of a device inside a
-rack: `30 L` for a pan, `-6 dB` for a send, `2 kHz` for a cutoff.
+rack: `30 L` for a pan, `-6 dB` for a send, `2 kHz` for a cutoff. A pinned parameter that is in dB (a
+compressor's threshold) shows and takes that number of dB; over the API its control has `unit: "dB"` and
+`plain: true`, which tells it apart from a gain, whose value is linear and only shown in dB.
 
 A MIDI controller hears back as well. When something else moves a learned control (the mouse, automation,
 undo, another controller), Signalbox sends the same control change, on the same channel, with the

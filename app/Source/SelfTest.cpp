@@ -347,6 +347,8 @@ void runValueTextTests() {
     ControlSpec t;
     t.rangeFrom(threshold);
     check(formatParameter(threshold, -18.0) == "-18.0 dB", "a parameter in dB reads as that many dB");
+    check(t.unit == "dB" && t.plain && formatControl(t, -18.0) == "-18.0 dB" && formatControl(t, 3.0) == "+3.0 dB",
+          "a control pinned from a parameter in dB reads as that many dB");
     check(std::abs(parseControl(t, "-24 dB") + 24.0) < 1e-6 && !t.skewed(),
           "a typed threshold is that many dB, and its knob turns evenly");
 }

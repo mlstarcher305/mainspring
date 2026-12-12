@@ -127,19 +127,23 @@ struct ControlSpec {
     std::string id;     // unique on the strip; default: the target
     std::string label;  // default: from the target
     std::string kind = "knob";  // "fader", "knob" or "toggle"
-    std::string unit;   // "dB" (value is a linear gain shown in dB), "%", "Hz", "rpm", ... or ""
+    std::string unit;   // "dB" (value is a linear gain shown in dB, unless `plain`), "%", "Hz", "rpm", ... or ""
+    bool plain = false; // with unit "dB": the value already is the number of dB (a threshold), not a gain
+    bool gainInDb() const { return unit == "dB" && !plain && kind != "meter"; }
     float min = 0.0f, max = 1.0f, defaultValue = 0.0f;
     float mid = kNoMid;  // value at the middle of the travel (for skewed ranges); kNoMid or outside the range: linear
     bool skewed() const { return mid > min && mid < max; }
-    // Takes range, default and middle from a parameter. The unit comes too,
-    // except "dB": on a control that means a gain shown in dB, and a
-    // parameter's value already is the number of dB.
+    // Takes range, default, middle and unit from a parameter. A parameter in
+    // dB already holds the number of dB, so the control is marked `plain`.
     void rangeFrom(const ParameterInfo& p) {
         min = p.min;
         max = p.max > p.min ? p.max : p.min + 1.0f;
         defaultValue = p.defaultValue;
         mid = p.mid;
-        if (unit.empty() && p.unit != "dB") unit = p.unit;
+        if (unit.empty()) {
+            unit = p.unit;
+            plain = unit == "dB";
+        }
     }
     std::string target;  // gain, pan, mute, solo, intensity, send:N, param:SLOT:ID, port:PORT:NAME, value:NAME
     bool main = false;   // the strip's main fader

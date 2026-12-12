@@ -5877,7 +5877,11 @@ export const tools = [
             "unit": {
               "type": "string",
               "maxLength": 20,
-              "description": "dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty."
+              "description": "dB (the value is a linear gain, shown in dB, unless plain is true), %, Hz, rpm, ... or empty."
+            },
+            "plain": {
+              "type": "boolean",
+              "description": "With unit dB: the value already is the number of dB (a compressor's threshold), not a linear gain. Set for you when a pinned parameter is in dB."
             },
             "min": {
               "type": "number"
@@ -5994,7 +5998,11 @@ export const tools = [
               "unit": {
                 "type": "string",
                 "maxLength": 20,
-                "description": "dB (the value is a linear gain, shown in dB), %, Hz, rpm, ... or empty."
+                "description": "dB (the value is a linear gain, shown in dB, unless plain is true), %, Hz, rpm, ... or empty."
+              },
+              "plain": {
+                "type": "boolean",
+                "description": "With unit dB: the value already is the number of dB (a compressor's threshold), not a linear gain. Set for you when a pinned parameter is in dB."
               },
               "min": {
                 "type": "number"
