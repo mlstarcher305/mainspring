@@ -11,6 +11,8 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Drums | `modules/instruments/drums.dsp` | Eight synthesized drums on the General MIDI drum notes (36 kick, 38 snare, 42 hat ...); Track > New Drum Track uses it |
 | Electric Piano | `modules/instruments/keys.dsp` | FM electric piano: round when played softly, barking when played hard, with a bell at the start of each note and a sway between the sides, 12 voices |
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
+| Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
+| Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -27,6 +29,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
+| Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 
 Want to hear them before opening the app? The Mac download has short renders of each one in
 `modules/renders/` (the same files the automated tests compare against).
@@ -108,6 +111,39 @@ Each note's own pressure and timbre (from an MPE controller or a clip's note lan
 
 An organ note holds its level for as long as the key is down, and velocity only sets how loud the click and
 the percussion are. Automate `rotary` between 1 and 2 for the classic speed change.
+
+### Bass
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| shape | 0 to 1 | 0 | 0 = sawtooth, 1 = square |
+| sub | 0 to 1 | 0.4 | A sine an octave below, for weight |
+| glide | 0 to 1 s | 0.06 | How long the pitch takes to slide to the next note |
+| cutoff | 30 to 8000 Hz | 180 | Where the filter rests |
+| resonance | 0 to 1 | 0.5 | A peak at the cutoff; high values squelch |
+| envelope | 0 to 7 octaves | 3.5 | How far each note opens the filter |
+| decay | 0.02 to 4 s | 0.25 | How fast the filter closes again |
+| accent | 0 to 1 | 0.5 | How much harder notes open the filter further and play louder; at 0 velocity changes nothing |
+| release | 0.005 to 2 s | 0.05 | How fast a note stops when the key comes up |
+| drive | 0 to 1 | 0.3 | Pushes the sound into a soft ceiling |
+| volume | -60 to 6 dB | -9 | Output level |
+
+The Bass plays one note at a time. Write notes that overlap in the piano roll and the pitch slides from one
+to the next; leave a gap and each note starts on its own pitch.
+
+### Strings
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| attack | 0.005 to 4 s | 0.25 | How slowly a note swells in |
+| release | 0.01 to 8 s | 0.8 | How long it lingers after the key comes up |
+| brightness | 0 to 1 | 0.5 | 0 = dark and soft, 1 = bright and buzzy |
+| octave | 0 to 1 | 0.3 | How much of the octave above is mixed in |
+| detune | 0 to 40 cents | 8 | How far apart the two waves of a note are |
+| ensemble | 0 to 1 | 0.8 | 0 = the plain waves, 1 = the full section |
+| volume | -60 to 6 dB | -12 | Output level |
+
+Each note's own pressure swells and brightens that note; timbre brightens or darkens it.
 
 ### EQ
 
@@ -227,6 +263,16 @@ Both sides open and close together, from the louder of the two.
 | release | 10 to 2000 ms | 150 | How fast it falls back |
 | direction | 0 or 1 | 0 | 0 = opens when louder, 1 = closes when louder |
 | mix | 0 to 1 | 1 | 0 = the original only, 1 = the filtered sound only |
+
+### Transient Shaper
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| attack | -15 to 15 dB | 0 | How much louder or quieter the start of each hit is |
+| sustain | -15 to 15 dB | 0 | How much louder or quieter the tail of each hit is |
+| gain | -24 to 12 dB | 0 | Output level |
+
+It compares how fast the level is rising and falling, so it treats quiet and loud hits the same.
 
 ### Utility
 

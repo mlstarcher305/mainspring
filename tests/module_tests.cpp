@@ -1072,6 +1072,166 @@ TEST_SUITE("modules") {
         checkSpeed("auto wah", ref);
     }
 
+    TEST_CASE("bass: one note at a time, the pitch slides between held notes, and the filter snaps shut") {
+        auto m = load("instruments/bass.dsp", {{"sub", 0.f}, {"drive", 0.f}});
+        CHECK(m.voices == 1);
+        CHECK(m.processor->isInstrument());
+        auto r = render(*m.processor, 2.0, nullptr, {{0.25, 1.0, 45, 110}});
+        const auto& a = r.audio;
+        CHECK(allFinite(a));
+        CHECK(rms(a, 0.0, 0.24) < 1e-6);
+        CHECK(pitchOf(a, 0.5, 0.9, 40, 500) == doctest::Approx(110.0).epsilon(0.02));
+        CHECK(rms(a, 1.5, 2.0) < 1e-4);
+        CHECK(peak(a) < 1.0);
+
+        // How much of the sound sits above the note itself.
+        auto bright = [](const AudioData& x, double from, double to) {
+            const auto first = static_cast<size_t>(from * kRate);
+            double hi = 0.0, all = 0.0, prev = first > 0 ? x.channels[0][first - 1] : 0.0;
+            for (size_t i = first; i < static_cast<size_t>(to * kRate); ++i) {
+                const double v = x.channels[0][i];
+                hi += (v - prev) * (v - prev);
+                all += v * v;
+                prev = v;
+            }
+            return hi / std::max(all, 1e-12);
+        };
+        // The start of a note is brighter than what follows, and a hard note opens further than a soft one.
+        CHECK(bright(a, 0.25, 0.28) > bright(a, 0.7, 0.9) * 3.0);
+        auto soft = render(*load("instruments/bass.dsp", {{"sub", 0.f}, {"drive", 0.f}, {"accent", 1.f}}).processor, 1.0, nullptr, {{0.1, 0.9, 45, 20}});
+        auto hard = render(*load("instruments/bass.dsp", {{"sub", 0.f}, {"drive", 0.f}, {"accent", 1.f}}).processor, 1.0, nullptr, {{0.1, 0.9, 45, 127}});
+        CHECK(bright(hard.audio, 0.1, 0.2) > bright(soft.audio, 0.1, 0.2) * 1.5);
+        CHECK(rms(hard.audio, 0.3, 0.8) > rms(soft.audio, 0.3, 0.8) * 2.0);
+        // With no accent, velocity changes nothing.
+        auto softFlat = render(*load("instruments/bass.dsp", {{"accent", 0.f}}).processor, 1.0, nullptr, {{0.1, 0.9, 45, 20}});
+        auto hardFlat = render(*load("instruments/bass.dsp", {{"accent", 0.f}}).processor, 1.0, nullptr, {{0.1, 0.9, 45, 127}});
+        CHECK(rms(hardFlat.audio, 0.3, 0.8) == doctest::Approx(rms(softFlat.audio, 0.3, 0.8)).epsilon(0.01));
+
+        // A second note played over the first takes over: one pitch at a time. With a long
+        // glide the pitch is still on its way a moment later; with none it is there at once.
+        auto second = [&](float glide) {
+            auto x = render(*load("instruments/bass.dsp", {{"sub", 0.f}, {"drive", 0.f}, {"glide", glide}, {"cutoff", 2000.f}, {"shape", 1.f}}).processor,
+                            2.0, nullptr, {{0.1, 1.0, 45, 100}, {0.8, 1.9, 57, 100}});
+            CHECK(allFinite(x.audio));
+            return std::pair<double, double>{pitchOf(x.audio, 0.85, 0.95, 40, 500), pitchOf(x.audio, 1.5, 1.8, 40, 500)};
+        };
+        const auto jump = second(0.f), slid = second(0.6f);
+        CHECK(jump.first == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(jump.second == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(slid.first > 115.0);
+        CHECK(slid.first < 200.0);
+        CHECK(slid.second == doctest::Approx(220.0).epsilon(0.02));
+        // The first note's key coming up while the second is held does not stop the sound.
+        auto over = render(*load("instruments/bass.dsp").processor, 2.0, nullptr, {{0.1, 1.0, 45, 100}, {0.8, 1.9, 57, 100}});
+        CHECK(rms(over.audio, 1.2, 1.8) > 0.01);
+
+        auto def = load("instruments/bass.dsp");
+        auto d = render(*def.processor, 3.0, nullptr, {{0.25, 0.7, 33}, {0.75, 1.2, 45}, {1.1, 1.6, 40}, {1.75, 2.4, 36, 127}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("bass", d.audio);
+        checkSpeed("bass", d);
+    }
+
+    TEST_CASE("strings: notes swell in and linger, the ensemble spreads them, and chords stay under full scale") {
+        auto m = load("instruments/strings.dsp", {{"ensemble", 0.f}, {"detune", 0.f}, {"octave", 0.f}});
+        CHECK(m.voices == 12);
+        CHECK(m.processor->isInstrument());
+        auto r = render(*m.processor, 4.0, nullptr, {{0.25, 2.0, 69, 100}});
+        const auto& a = r.audio;
+        CHECK(allFinite(a));
+        CHECK(rms(a, 0.0, 0.24) < 1e-6);
+        CHECK(pitchOf(a, 1.0, 1.8) == doctest::Approx(440.0).epsilon(0.02));
+        // It swells in over the attack and lingers over the release.
+        CHECK(rms(a, 0.26, 0.31) < rms(a, 1.0, 1.8) * 0.3);
+        CHECK(rms(a, 2.1, 2.3) > rms(a, 1.0, 1.8) * 0.3);
+        CHECK(rms(a, 3.8, 4.0) < rms(a, 1.0, 1.8) * 0.01);
+        // Plain, both sides are the same.
+        auto sidesApart = [](const AudioData& x) {
+            double d = 0.0;
+            for (size_t i = x.numFrames() / 4; i < x.numFrames() / 2; ++i) d = std::max(d, std::abs(double(x.channels[0][i]) - x.channels[1][i]));
+            return d;
+        };
+        CHECK(sidesApart(a) < 1e-6);
+        auto wide = render(*load("instruments/strings.dsp").processor, 4.0, nullptr, {{0.25, 2.0, 69, 100}});
+        CHECK(sidesApart(wide.audio) > 0.01);
+        CHECK(pitchOf(wide.audio, 1.0, 1.8) == doctest::Approx(440.0).epsilon(0.03));
+
+        // Brighter means more above the note.
+        auto bright = [](float amount) {
+            auto x = render(*load("instruments/strings.dsp", {{"brightness", amount}, {"ensemble", 0.f}}).processor, 2.0, nullptr, {{0.1, 1.9, 57, 100}});
+            double hi = 0.0, all = 0.0, prev = 0.0;
+            for (size_t i = static_cast<size_t>(1.0 * kRate); i < static_cast<size_t>(1.8 * kRate); ++i) {
+                const double v = x.audio.channels[0][i];
+                hi += (v - prev) * (v - prev);
+                all += v * v;
+                prev = v;
+            }
+            return hi / all;
+        };
+        CHECK(bright(1.f) > bright(0.f) * 5.0);
+
+        // Ten notes at full tilt stay under full scale.
+        std::vector<Note> chord;
+        for (int key : {36, 43, 48, 52, 55, 60, 64, 67, 72, 76}) chord.push_back({0.1, 2.5, key, 127});
+        auto big = render(*load("instruments/strings.dsp", {{"brightness", 1.f}, {"octave", 1.f}, {"volume", 6.f}}).processor, 3.0, nullptr, chord);
+        CHECK(allFinite(big.audio));
+        CHECK(peak(big.audio) <= 1.0);
+        checkSpeed("strings (10 voices)", big);
+
+        auto def = load("instruments/strings.dsp");
+        auto d = render(*def.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.2, 2.2, 60}, {1.2, 2.2, 64}, {1.2, 2.2, 67}});
+        checkReference("strings", d.audio);
+    }
+
+    TEST_CASE("transient shaper: attack moves the start of a hit, sustain moves its tail, and at zero it leaves sound alone") {
+        // Two drum-like hits: a tone that starts at once and dies away over a few hundred milliseconds.
+        AudioData in;
+        in.sampleRate = kRate;
+        in.channels.assign(2, std::vector<float>(static_cast<size_t>(2.0 * kRate), 0.0f));
+        for (size_t i = 0; i < in.numFrames(); ++i) {
+            const double t = double(i) / kRate;
+            double s = 0.0;
+            for (double at : {0.2, 1.2})
+                if (t >= at) s += 0.5 * std::exp(-(t - at) * 8.0) * std::sin(2 * std::numbers::pi * 180.0 * (t - at));
+            in.channels[0][i] = in.channels[1][i] = static_cast<float>(s);
+        }
+        auto run = [&](std::map<std::string, float> params) { return render(*load("effects/transient.dsp", std::move(params)).processor, 2.0, &in).audio; };
+        auto start = [](const AudioData& a) { return rms(a, 1.2, 1.22); };
+        auto tail = [](const AudioData& a) { return rms(a, 1.45, 1.6); };
+
+        auto same = run({});
+        double worst = 0.0;
+        for (size_t i = 0; i < in.numFrames(); ++i) worst = std::max(worst, std::abs(double(same.channels[0][i]) - in.channels[0][i]));
+        CHECK(worst < 1e-5);
+
+        auto punchy = run({{"attack", 12.f}});
+        CHECK(start(punchy) > start(in) * 2.0);
+        CHECK(tail(punchy) == doctest::Approx(tail(in)).epsilon(0.15));
+        auto softer = run({{"attack", -12.f}});
+        CHECK(start(softer) < start(in) * 0.6);
+        CHECK(tail(softer) == doctest::Approx(tail(in)).epsilon(0.15));
+
+        auto tight = run({{"sustain", -12.f}});
+        CHECK(tail(tight) < tail(in) * 0.5);
+        CHECK(start(tight) == doctest::Approx(start(in)).epsilon(0.15));
+        auto ringing = run({{"sustain", 12.f}});
+        CHECK(tail(ringing) > tail(in) * 1.8);
+
+        // It works the same on a quiet hit as on a loud one.
+        AudioData quiet = in;
+        for (auto& ch : quiet.channels)
+            for (auto& v : ch) v *= 0.05f;
+        auto quietPunchy = render(*load("effects/transient.dsp", {{"attack", 12.f}}).processor, 2.0, &quiet).audio;
+        CHECK(start(quietPunchy) / start(quiet) == doctest::Approx(start(punchy) / start(in)).epsilon(0.05));
+        CHECK(allFinite(punchy));
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/transient.dsp", {{"attack", 6.f}, {"sustain", -6.f}}).processor, 2.0, &p);
+        CHECK(allFinite(ref.audio));
+        checkReference("transient", ref.audio);
+        checkSpeed("transient shaper", ref);
+    }
+
     TEST_CASE("limiter: nothing passes the ceiling, quiet sound is left alone, and it says how late it is") {
         const double ceiling = std::pow(10.0, -1.0 / 20.0);
         const auto loud = phrase(2.0);
