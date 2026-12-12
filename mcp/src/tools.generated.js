@@ -527,6 +527,13 @@ export const tools = [
                   "11",
                   "m11",
                   "13",
+                  "69",
+                  "7b9",
+                  "7#9",
+                  "7#11",
+                  "7b13",
+                  "7b5",
+                  "7#5",
                   "none"
                 ],
                 "description": "A chord by name. `none` is a stretch with no chord."

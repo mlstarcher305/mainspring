@@ -13358,7 +13358,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   name: string;
 };</pre></section>
 <section class="m" id="type-ChordType"><h3>ChordType</h3><p class="desc">A chord by name. `none` is a stretch with no chord.</p>
-<pre>type ChordType = &quot;maj&quot; | &quot;min&quot; | &quot;dim&quot; | &quot;aug&quot; | &quot;sus2&quot; | &quot;sus4&quot; | &quot;6&quot; | &quot;m6&quot; | &quot;7&quot; | &quot;maj7&quot; | &quot;m7&quot; | &quot;m7b5&quot; | &quot;dim7&quot; | &quot;9&quot; | &quot;maj9&quot; | &quot;m9&quot; | &quot;add9&quot; | &quot;7sus4&quot; | &quot;11&quot; | &quot;m11&quot; | &quot;13&quot; | &quot;none&quot;;</pre></section>
+<pre>type ChordType = &quot;maj&quot; | &quot;min&quot; | &quot;dim&quot; | &quot;aug&quot; | &quot;sus2&quot; | &quot;sus4&quot; | &quot;6&quot; | &quot;m6&quot; | &quot;7&quot; | &quot;maj7&quot; | &quot;m7&quot; | &quot;m7b5&quot; | &quot;dim7&quot; | &quot;9&quot; | &quot;maj9&quot; | &quot;m9&quot; | &quot;add9&quot; | &quot;7sus4&quot; | &quot;11&quot; | &quot;m11&quot; | &quot;13&quot; | &quot;69&quot; | &quot;7b9&quot; | &quot;7#9&quot; | &quot;7#11&quot; | &quot;7b13&quot; | &quot;7b5&quot; | &quot;7#5&quot; | &quot;none&quot;;</pre></section>
 <section class="m" id="type-ChordChange"><h3>ChordChange</h3>
 <pre>type ChordChange = {
   /** Where the chord starts, in quarters from the clock's start. It lasts until the next one. */

@@ -18310,7 +18310,7 @@ type ClockKey = {
 A chord by name. `none` is a stretch with no chord.
 
 ```ts
-type ChordType = "maj" | "min" | "dim" | "aug" | "sus2" | "sus4" | "6" | "m6" | "7" | "maj7" | "m7" | "m7b5" | "dim7" | "9" | "maj9" | "m9" | "add9" | "7sus4" | "11" | "m11" | "13" | "none";
+type ChordType = "maj" | "min" | "dim" | "aug" | "sus2" | "sus4" | "6" | "m6" | "7" | "maj7" | "m7" | "m7b5" | "dim7" | "9" | "maj9" | "m9" | "add9" | "7sus4" | "11" | "m11" | "13" | "69" | "7b9" | "7#9" | "7#11" | "7b13" | "7b5" | "7#5" | "none";
 ```
 
 ### ChordChange

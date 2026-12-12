@@ -709,6 +709,24 @@ TEST_SUITE("midifx") {
         CHECK_FALSE(parseChordName("C/E", root, type));  // the form with no bass refuses it
         for (const char* name : {"Cmaj9", "Cm9", "Cadd9", "C7sus4", "C11", "Cm11", "C13", "C-9", "CM9", "C7sus"})
             CHECK_MESSAGE(parseChordName(name, root, type, bass), name);
+        // Altered chords, and 6/9, whose slash is part of the type.
+        for (const char* name : {"C7b9", "C7#9", "C7#11", "C7b13", "C7b5", "C7#5", "Caug7", "C7-9", "C6/9", "C69"})
+            CHECK_MESSAGE(parseChordName(name, root, type, bass), name);
+        REQUIRE(parseChordName("Bb6/9", root, type, bass));
+        CHECK(root == 10);
+        CHECK(type == "69");
+        CHECK(bass == -1);
+        REQUIRE(parseChordName("C6/9/E", root, type, bass));
+        CHECK(type == "69");
+        CHECK(bass == 4);
+        REQUIRE(parseChordName("F#7b9/A#", root, type, bass));
+        CHECK(root == 6);
+        CHECK(type == "7b9");
+        CHECK(bass == 10);
+        CHECK(chordName(0, "69") == "C6/9");
+        CHECK(chordName(0, "69", 4) == "C6/9/E");
+        CHECK(parseChordName("C6/9", root, type));  // no bass, so the short form takes it
+        CHECK(findChord("7#9")->mask == ((1u << 0) | (1u << 3) | (1u << 4) | (1u << 7) | (1u << 10)));
         CHECK(chordName(0, "maj", 4) == "C/E");
         CHECK(chordName(2, "m7", 7) == "Dm7/G");
         CHECK(chordName(0, "maj", 0) == "C");

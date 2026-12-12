@@ -51,7 +51,7 @@ signalbox clocks set-chords A '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,
 
 - `at` is in quarters from the clock's start. `root` is 0 for C up to 11 for B.
 - Types: `maj`, `min`, `dim`, `aug`, `sus2`, `sus4`, `6`, `m6`, `7`, `maj7`, `m7`, `m7b5`, `dim7`, `9`,
-  `maj9`, `m9`, `add9`, `7sus4`, `11`, `m11`, `13`, and `none` for a stretch with no chord. The list lives in `engine/include/signalbox/Scales.h`.
+  `maj9`, `m9`, `add9`, `7sus4`, `11`, `m11`, `13`, `69`, `7b9`, `7#9`, `7#11`, `7b13`, `7b5`, `7#5`, and `none` for a stretch with no chord. The list lives in `engine/include/signalbox/Scales.h`.
 - The list replaces the one before; an empty list clears it. Two chords at one place keep the later one, and a
   chord that repeats the one before it is dropped.
 - `bass` (optional, 0 to 11) makes a slash chord: the note underneath when it is not the root.
@@ -75,7 +75,7 @@ signalbox clocks write-chords A "C Am F G7"
   bar of its own. A bar is as long as the clock's meter makes it at `at` (default 0).
 - A chord is a root (`C`, `F#`, `Bb`) and a type from the list above, written as on a chart (`Am`, `F#m7`,
   `Bbmaj7`, `Gsus4`, `Bdim`). Other common spellings work too: `min` and `-` for minor, `M7` for maj7, `+`
-  for aug, `sus` for sus4. A slash chord names the note underneath after a `/`: `C/E`, `Dm7/G`. `N.C.` is a stretch with no chord and `%` holds the chord before it.
+  for aug, `sus` for sus4. A slash chord names the note underneath after a `/`: `C/E`, `Dm7/G`. Altered chords are written `G7b9`, `E7#9`, `C7#11`, `A7b13`, and six nine is `C6/9` (its slash belongs to the type, so `C6/9/E` puts E underneath). `N.C.` is a stretch with no chord and `%` holds the chord before it.
 - Chords already inside the stretch the text covers are replaced and the rest stay. When chords follow
   further along, a chord the stretch cuts into picks up again where the text ends; typed past the last
   chord, the last typed chord holds. It is one undo step.
@@ -92,5 +92,4 @@ A chord type this version does not know is left out on load.
 
 ## Not yet
 
-- Altered chords (`7b9`, `7#11`) and `6/9`.
 - Plugins and WebAssembly modules do not receive the chords.

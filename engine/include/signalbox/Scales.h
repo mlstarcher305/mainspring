@@ -53,7 +53,7 @@ struct ChordDef {
     uint16_t mask;       // bit n: n semitones above the root is a chord tone
 };
 
-inline constexpr std::array<ChordDef, 22> kChords = {{
+inline constexpr std::array<ChordDef, 29> kChords = {{
     {"maj", "Major", "", scale_detail::bits({0, 4, 7})},
     {"min", "Minor", "m", scale_detail::bits({0, 3, 7})},
     {"dim", "Diminished", "dim", scale_detail::bits({0, 3, 6})},
@@ -75,6 +75,13 @@ inline constexpr std::array<ChordDef, 22> kChords = {{
     {"11", "Eleventh", "11", scale_detail::bits({0, 2, 4, 5, 7, 10})},
     {"m11", "Minor eleventh", "m11", scale_detail::bits({0, 2, 3, 5, 7, 10})},
     {"13", "Thirteenth", "13", scale_detail::bits({0, 2, 4, 7, 9, 10})},
+    {"69", "Six nine", "6/9", scale_detail::bits({0, 2, 4, 7, 9})},
+    {"7b9", "Seventh flat nine", "7b9", scale_detail::bits({0, 1, 4, 7, 10})},
+    {"7#9", "Seventh sharp nine", "7#9", scale_detail::bits({0, 3, 4, 7, 10})},
+    {"7#11", "Seventh sharp eleven", "7#11", scale_detail::bits({0, 4, 6, 7, 10})},
+    {"7b13", "Seventh flat thirteen", "7b13", scale_detail::bits({0, 4, 7, 8, 10})},
+    {"7b5", "Seventh flat five", "7b5", scale_detail::bits({0, 4, 6, 10})},
+    {"7#5", "Seventh sharp five", "7#5", scale_detail::bits({0, 4, 8, 10})},
     // No chord from here on, until the next one.
     {"none", "No chord", "N.C.", 0},
 }};
