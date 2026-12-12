@@ -162,6 +162,83 @@ TEST_CASE("a drum loop comes out as kick, snare and hat notes") {
     }
 }
 
+// A sung note: a steady level, and a pitch that wobbles `depth` semitones five times a second.
+void sung(AudioData& a, double at, double seconds, int midi, double depth) {
+    const auto start = static_cast<size_t>(at * a.sampleRate);
+    const auto n = static_cast<size_t>(seconds * a.sampleRate);
+    double phase = 0.0;
+    for (size_t i = 0; i < n && start + i < a.channels[0].size(); ++i) {
+        const double t = static_cast<double>(i) / a.sampleRate;
+        const double f = hz(midi) * std::pow(2.0, depth * std::sin(kTwoPi * 5.0 * t) / 12.0);
+        phase += kTwoPi * f / a.sampleRate;
+        const double env = std::min(1.0, t / 0.01) * std::min(1.0, (seconds - t) / 0.03);
+        for (auto& ch : a.channels) ch[start + i] += static_cast<float>(0.4 * env * (std::sin(phase) + 0.4 * std::sin(2 * phase)));
+    }
+}
+
+TEST_CASE("the pitch that moves inside a note is heard as its bend") {
+    AudioData a = blank(3.0);
+    sung(a, 0.2, 1.0, 69, 0.5);  // vibrato, half a semitone each way
+    sung(a, 1.6, 1.0, 64, 0.0);  // held straight
+    const auto notes = detectMelody(a, 0, static_cast<int64_t>(a.numFrames()));
+    REQUIRE(notes.size() == 2);
+    CHECK(notes[0].pitch == 69);
+    CHECK(notes[1].pitch == 64);
+    REQUIRE(notes[0].bend.size() > 8);
+    float up = 0.0f, down = 0.0f;
+    for (size_t i = 0; i < notes[0].bend.size(); ++i) {
+        const auto& b = notes[0].bend[i];
+        up = std::max(up, b.semitones);
+        down = std::min(down, b.semitones);
+        CHECK(b.frame >= notes[0].start);
+        CHECK(b.frame <= notes[0].end);
+        if (i > 0) CHECK(b.frame > notes[0].bend[i - 1].frame);
+    }
+    CHECK(up > 0.35f);
+    CHECK(up < 0.65f);
+    CHECK(down < -0.35f);
+    CHECK(down > -0.65f);
+    CHECK(notes[0].bend.size() <= 256);
+    CHECK(notes[1].bend.empty());
+
+    // In a session: "expressive" gives the notes their bends, "melody" leaves them plain.
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "signalbox-audio-to-midi-bends";
+    fs::create_directories(dir);
+    const std::string file = (dir / "sung.wav").string();
+    REQUIRE(writeWav(file, a));
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    std::string error;
+    const std::string audio = s.addTrack("audio");
+    const std::string clip = s.addAudioClip(audio, file, 0.0, error);
+    REQUIRE_MESSAGE(!clip.empty(), error);
+    Session::ClipToMidi made;
+    REQUIRE_MESSAGE(s.clipToMidi(audio, clip, "expressive", "", 0.5, made, error), error);
+    auto madeNotes = [&] {
+        for (const auto& t : s.state().tracks)
+            if (t.id == made.track) return t.clips.at(0).notes;
+        return std::vector<ClipNote>{};
+    };
+    auto bent = madeNotes();
+    REQUIRE(bent.size() == 2);
+    REQUIRE(bent[0].expression.size() > 8);
+    float widest = 0.0f;
+    for (size_t i = 0; i < bent[0].expression.size(); ++i) {
+        const auto& e = bent[0].expression[i];
+        CHECK(e.kind == NoteExpression::Bend);
+        CHECK(e.at >= 0.0);
+        CHECK(e.at <= bent[0].length + 1e-9);
+        if (i > 0) CHECK(e.at > bent[0].expression[i - 1].at);
+        widest = std::max(widest, std::abs(e.value));
+    }
+    CHECK(widest > 0.35f);
+    CHECK(bent[1].expression.empty());
+    REQUIRE_MESSAGE(s.clipToMidi(audio, clip, "melody", "", 0.5, made, error), error);
+    for (const auto& n : madeNotes()) CHECK(n.expression.empty());
+    fs::remove_all(dir);
+}
+
 TEST_CASE("an audio clip converts to a MIDI clip in the same place, in one undo step") {
     namespace fs = std::filesystem;
     const fs::path dir = fs::temp_directory_path() / "signalbox-audio-to-midi";

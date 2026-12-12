@@ -17,6 +17,14 @@ struct HeardNote {
     int64_t end = 0;
     int pitch = 60;
     float velocity = 0.8f;
+    // How the pitch moved inside the note (vibrato, a scoop, drift): source frames and semitones away from
+    // `pitch`, thinned to the points that matter. Empty when it stayed within a tenth of a semitone.
+    // Filled by detectMelody only.
+    struct Bend {
+        int64_t frame = 0;
+        float semitones = 0.0f;
+    };
+    std::vector<Bend> bend;
 };
 
 // The notes of a single melodic line (a voice, a bass, a lead) in source

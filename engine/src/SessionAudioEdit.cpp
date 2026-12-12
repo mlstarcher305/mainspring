@@ -209,8 +209,8 @@ bool Session::clipToMidi(const std::string& trackId, const std::string& clipId, 
         error = "no audio clip '" + clipId + "' on track '" + trackId + "'";
         return false;
     }
-    if (mode != "melody" && mode != "drums") {
-        error = "mode is melody (one note at a time) or drums";
+    if (mode != "melody" && mode != "drums" && mode != "expressive") {
+        error = "mode is melody (one note at a time), expressive (a melody with each note's pitch movement) or drums";
         return false;
     }
     if (!toTrack.empty()) {
@@ -250,6 +250,14 @@ bool Session::clipToMidi(const std::string& trackId, const std::string& clipId, 
         n.length = std::max(1.0 / 64.0, end - n.start);
         n.pitch = heard[i].pitch;
         n.velocity = heard[i].velocity;
+        if (mode == "expressive") {
+            // The pitch movement heard inside the note becomes the note's own bend.
+            for (const auto& b : heard[i].bend) {
+                const double at = std::clamp(quarterOf(b.frame) - n.start, 0.0, n.length);
+                if (!n.expression.empty() && at <= n.expression.back().at) continue;
+                n.expression.push_back({at, NoteExpression::Bend, b.semitones});
+            }
+        }
         if (n.start < length) notes.push_back(n);
     }
     const double start = clip.start;

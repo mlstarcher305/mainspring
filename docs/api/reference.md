@@ -7947,13 +7947,13 @@ await ms.clips.transients({ track: "bells", clip: "nope" });
 
 ### clips.toMidi
 
-Write the notes heard in an audio clip as a MIDI clip. Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody, a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.
+Write the notes heard in an audio clip as a MIDI clip. Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode expressive is melody that also gives each note the pitch movement heard inside it (vibrato, a scoop, drift) as the note's own bend, as an MPE controller would have played it. Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody (expressive too), a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `mode` | `"melody" \| "drums"` | no | melody (one note at a time) or drums. (one of "melody", "drums") |
+| `mode` | `"melody" \| "expressive" \| "drums"` | no | melody (one note at a time), expressive (melody with each note's pitch movement as its own bend) or drums. (one of "melody", "expressive", "drums") |
 | `toTrack` | `TrackId` | no | A track that holds notes, to put the clip on. Left out: a new track. (1 to 64 characters) |
 | `sensitivity` | `number` | no | 0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too. (≥ 0, ≤ 1) |
 

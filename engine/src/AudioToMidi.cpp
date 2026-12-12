@@ -183,8 +183,15 @@ std::vector<HeardNote> detectMelody(const AudioData& audio, int64_t from, int64_
             const float centre = median(open.pitches);
             // Another pitch: only when the next frame agrees, so a slide's
             // one odd frame does not cut the note.
-            const bool moved = std::abs(f.midi - centre) > 0.7f && i + 1 < frames.size() && frames[i + 1].midi > 0.0f &&
-                               std::abs(frames[i + 1].midi - f.midi) < 0.7f;
+            bool moved = std::abs(f.midi - centre) > 0.7f && i + 1 < frames.size() && frames[i + 1].midi > 0.0f &&
+                         std::abs(frames[i + 1].midi - f.midi) < 0.7f;
+            if (moved) {
+                // Vibrato swings away and comes back: over the next fifth of a second (a whole swing of a
+                // slow vibrato) the pitch has to sit somewhere else, or this is still the same note.
+                std::vector<float> ahead;
+                for (size_t j = i; j < frames.size() && j < i + 20 && frames[j].midi > 0.0f; ++j) ahead.push_back(frames[j].midi);
+                moved = std::abs(median(ahead) - centre) > 0.6f;
+            }
             // The same pitch struck again: the level fell and jumps back up.
             const bool struck = static_cast<int>(i - open.first) >= minFrames && open.dip < open.peak * 0.5f && f.rms > open.dip * 2.2f &&
                                 f.rms > open.peak * 0.5f;
@@ -217,6 +224,33 @@ std::vector<HeardNote> detectMelody(const AudioData& audio, int64_t from, int64_
         if (!out.empty()) out.back().end = std::min(out.back().end, h.start);
         h.pitch = std::clamp(n.pitch, 0, 127);
         h.velocity = std::clamp(std::sqrt(n.peak / std::max(top, 1e-9f)), 0.1f, 1.0f);
+        // The pitch inside the note, against the note it was rounded to: each frame smoothed with its
+        // neighbours, then only the points where it has moved a twentieth of a semitone since the last one.
+        std::vector<std::pair<size_t, float>> curve;
+        for (size_t i = n.first; i <= n.last; ++i)
+            if (frames[i].midi > 0.0f) curve.emplace_back(i, frames[i].midi - static_cast<float>(n.pitch));
+        // The first and last frames of a note listen partly to what is outside it: left out when there is enough without them.
+        if (curve.size() > 12) curve = {curve.begin() + 2, curve.end() - 3};
+        float widest = 0.0f;
+        for (size_t i = 0; i < curve.size(); ++i) {
+            const float a = curve[i > 0 ? i - 1 : i].second, b = curve[i].second, c = curve[i + 1 < curve.size() ? i + 1 : i].second;
+            const float smooth = std::clamp(std::max(std::min(a, b), std::min(std::max(a, b), c)), -2.0f, 2.0f);  // the middle of three
+            widest = std::max(widest, std::abs(smooth));
+            const int64_t frame = std::clamp<int64_t>(from + (static_cast<int64_t>(curve[i].first) * hop + window / 2) * factor, h.start, to);
+            if (h.bend.empty() || std::abs(smooth - h.bend.back().semitones) >= 0.05f || i + 1 == curve.size()) {
+                if (!h.bend.empty() && h.bend.back().frame >= frame) continue;
+                h.bend.push_back({h.bend.empty() ? h.start : frame, smooth});
+            }
+        }
+        if (widest < 0.1f) h.bend.clear();
+        if (h.bend.size() > 256) {
+            // Very long notes: every other point until it fits.
+            while (h.bend.size() > 256) {
+                std::vector<HeardNote::Bend> half;
+                for (size_t i = 0; i < h.bend.size(); i += 2) half.push_back(h.bend[i]);
+                h.bend = std::move(half);
+            }
+        }
         if (h.end > h.start) out.push_back(h);
     }
     return out;

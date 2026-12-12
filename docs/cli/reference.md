@@ -1992,7 +1992,7 @@ signalbox clips to-midi <track> <clip> [--mode <string>] [--to-track <string>] [
 
 - `<track>` (string): The track's id.
 - `<clip>` (string): The clip's id.
-- `--mode` ("melody" | "drums"): melody (one note at a time) or drums.
+- `--mode` ("melody" | "expressive" | "drums"): melody (one note at a time), expressive (melody with each note's pitch movement as its own bend) or drums.
 - `--to-track` (string): A track that holds notes, to put the clip on. Left out: a new track.
 - `--sensitivity` (number): 0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too.
 
