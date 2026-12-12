@@ -13889,7 +13889,7 @@ await ms.midifx.add({ track: "bells", kind: "builtin", name: "arpeggiator" });
       "id": "pattern",
       "name": "Pattern",
       "min": 0,
-      "max": 4,
+      "max": 7,
       "default": 0,
       "value": 0,
       "choices": [
@@ -13897,14 +13897,17 @@ await ms.midifx.add({ track: "bells", kind: "builtin", name: "arpeggiator" });
         "Down",
         "Up and down",
         "Random",
-        "As played"
+        "As played",
+        "Converge",
+        "Diverge",
+        "Thumb"
       ]
     },
     {
       "id": "rate",
       "name": "Rate",
       "min": 0,
-      "max": 5,
+      "max": 9,
       "default": 3,
       "value": 3,
       "choices": [
@@ -13913,7 +13916,11 @@ await ms.midifx.add({ track: "bells", kind: "builtin", name: "arpeggiator" });
         "1/8 triplet",
         "1/16",
         "1/16 triplet",
-        "1/32"
+        "1/32",
+        "1/2",
+        "1/8 dotted",
+        "1/16 dotted",
+        "1/32 triplet"
       ]
     },
     {
@@ -13943,6 +13950,14 @@ await ms.midifx.add({ track: "bells", kind: "builtin", name: "arpeggiator" });
         "Off",
         "On"
       ]
+    },
+    {
+      "id": "swing",
+      "name": "Swing",
+      "min": 0,
+      "max": 0.75,
+      "default": 0,
+      "value": 0
     }
   ]
 }

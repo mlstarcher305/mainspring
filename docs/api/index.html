@@ -10477,7 +10477,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;id&quot;: &quot;pattern&quot;,
       &quot;name&quot;: &quot;Pattern&quot;,
       &quot;min&quot;: 0,
-      &quot;max&quot;: 4,
+      &quot;max&quot;: 7,
       &quot;default&quot;: 0,
       &quot;value&quot;: 0,
       &quot;choices&quot;: [
@@ -10485,14 +10485,17 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
         &quot;Down&quot;,
         &quot;Up and down&quot;,
         &quot;Random&quot;,
-        &quot;As played&quot;
+        &quot;As played&quot;,
+        &quot;Converge&quot;,
+        &quot;Diverge&quot;,
+        &quot;Thumb&quot;
       ]
     },
     {
       &quot;id&quot;: &quot;rate&quot;,
       &quot;name&quot;: &quot;Rate&quot;,
       &quot;min&quot;: 0,
-      &quot;max&quot;: 5,
+      &quot;max&quot;: 9,
       &quot;default&quot;: 3,
       &quot;value&quot;: 3,
       &quot;choices&quot;: [
@@ -10501,7 +10504,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
         &quot;1/8 triplet&quot;,
         &quot;1/16&quot;,
         &quot;1/16 triplet&quot;,
-        &quot;1/32&quot;
+        &quot;1/32&quot;,
+        &quot;1/2&quot;,
+        &quot;1/8 dotted&quot;,
+        &quot;1/16 dotted&quot;,
+        &quot;1/32 triplet&quot;
       ]
     },
     {
@@ -10531,6 +10538,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
         &quot;Off&quot;,
         &quot;On&quot;
       ]
+    },
+    {
+      &quot;id&quot;: &quot;swing&quot;,
+      &quot;name&quot;: &quot;Swing&quot;,
+      &quot;min&quot;: 0,
+      &quot;max&quot;: 0.75,
+      &quot;default&quot;: 0,
+      &quot;value&quot;: 0
     }
   ]
 }</pre></div></div>
