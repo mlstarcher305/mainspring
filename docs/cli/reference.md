@@ -725,12 +725,90 @@ signalbox clips quantize <track> <clip> [--grid <number>] [--strength <number>] 
 - `--strength` (number): How far each note moves toward its line: 1 lands on it, 0.5 goes halfway.
 - `--swing` (number): Every second grid line sits this share of a step late. 0 is straight; 0.3333 puts it on the triplet.
 - `--ends` (boolean): Also move note ends to the grid. A note is never made shorter than one step.
-- `--notes` (json): Indices into the clip's notes to quantize. Leave out for every note.
+- `--notes` (json): Indices into the clip's notes to glide. Leave out for every note.
 
 Example, sixteenths:
 
 ```sh
 signalbox clips quantize drums c1 --grid 0.25
+```
+
+### signalbox clips glide
+
+Slide each note of a MIDI clip into the note after it.
+
+```
+signalbox clips glide <track> <clip> [--glide <number>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--glide` (number): How long the slide takes, in quarters, at the end of each note.
+- `--notes` (json): Indices into the clip's notes to strum; only these count as chords. Leave out for every note.
+
+Example, join a three-note line:
+
+```sh
+signalbox clips glide drums c1
+```
+
+### signalbox clips legato
+
+Make each note of a MIDI clip last until the next one starts.
+
+```
+signalbox clips legato <track> <clip> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--notes` (json): Indices into the clip's notes to work on; only these count as the line. Leave out for every note.
+
+Example, close the gaps in a line:
+
+```sh
+signalbox clips legato drums c1
+```
+
+### signalbox clips humanize
+
+Loosen the timing and velocity of a MIDI clip's notes.
+
+```
+signalbox clips humanize <track> <clip> [--timing <number>] [--velocity <number>] [--seed <integer>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--timing` (number): The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm.
+- `--velocity` (number): The furthest a velocity moves, either way.
+- `--seed` (integer): A number that fixes the chance: the same seed on the same notes gives the same result.
+- `--notes` (json): Indices into the clip's notes to humanize. Leave out for every note.
+
+Example, loosen two hits:
+
+```sh
+signalbox clips humanize drums c1 --seed 7
+```
+
+### signalbox clips strum
+
+Strum the chords of a MIDI clip.
+
+```
+signalbox clips strum <track> <clip> [--step <number>] [--down] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--step` (number): Quarters between one note of a chord and the next: 0.0625 is a sixty-fourth note.
+- `--down` (boolean): Strum from the highest note down.
+- `--notes` (json): Indices into the clip's notes to strum; only these count as chords. Leave out for every note.
+
+Example, strum a C major chord:
+
+```sh
+signalbox clips strum drums c1
 ```
 
 ### signalbox clips move

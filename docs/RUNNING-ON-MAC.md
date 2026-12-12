@@ -188,7 +188,7 @@ reverb, written in Faust. Load an effect with **FX > Slot N > Faust file...**. L
    appears without any UI code. Drag a card by its name onto another slot to reorder the chain.
 5. **Piano roll.** In the lane at the bottom, pick **Mod wheel** or **Pitch bend** and drag to draw
    (right-drag erases). Choose a scale (for example C Major): rows outside it are shaded and new notes land on
-   it. **Tools** has quantize, humanize, legato, fit to scale and chords. Notes from the track's other clips
+   it. **Tools** has quantize, humanize, legato, fit to scale, chords, strum and glide. Notes from the track's other clips
    show faintly; double-click one to edit that clip.
 6. **Themes.** **Settings > Appearance** switches between Dark, Light and Flare; **New theme from this one...**
    copies the current one into `~/.signalbox/themes`, and saving the file there restyles the app live.

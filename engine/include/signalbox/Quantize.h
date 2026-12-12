@@ -32,4 +32,33 @@ double quantizeTarget(double q, const QuantizeOptions& options);
 // many notes changed.
 int quantizeNotes(std::vector<ClipNote>& notes, const QuantizeOptions& options, const std::vector<int>& which = {});
 
+// Glides: gives each note a bend of its own that slides, over its last
+// `glide` quarters (at most its second half), to the pitch of the note that
+// follows it, the way a singer or a fretless bass joins two notes. The note
+// that follows is the one among `which` (all notes when empty) that starts
+// next, within a quarter of a quarter after this one ends; of several
+// starting together, the nearest in pitch. A note's earlier bend is
+// replaced. Notes with nothing to slide to, or more than the bend range (48
+// semitones) away, are left alone. Returns how many notes changed.
+int glideNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double glide = 0.25);
+
+// Legato: each note lasts until the next one starts (the next start after
+// its own among the notes looked at), so a line has no gaps and no overlaps.
+// The last notes keep their length. Returns how many notes changed.
+int legatoNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {});
+
+// Humanize: moves each start up to `timing` quarters earlier or later and
+// each velocity up to `velocity` up or down (kept from 0.05 to 1), by
+// chance. The same `seed` gives the same result. Starts never go below 0.
+// Returns how many notes changed.
+int humanizeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double timing = 0.02, float velocity = 0.08f,
+                  uint32_t seed = 1);
+
+// Strums: where two or more of the notes start together (a chord), each
+// starts `step` quarters after the one below it (above it when `down`), the
+// way a hand crosses the strings. The notes still end where they ended, and
+// none is made shorter than `step`, so a very short chord is strummed as far
+// as it has room. Returns how many notes changed.
+int strumNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double step = 0.0625, bool down = false);
+
 }  // namespace signalbox

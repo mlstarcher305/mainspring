@@ -1,16 +1,19 @@
 {
   "id": "org.signalbox.midi-effects-pack",
   "name": "MIDI effects pack",
-  "version": "0.2.0",
-  "description": "Four MIDI effects for the MIDI effects chain: Transpose, Velocity (scale, range and humanize), Note echo and Chord tones (notes move to the chord or key of the clock).",
-  "usage": "Open a MIDI track's devices, click + in MIDI effects, and pick Transpose, Velocity, Note echo or Chord tones. They run in the track's MIDI effects chain in front of the instrument, on live playing and on clips.",
+  "version": "0.3.0",
+  "description": "Seven MIDI effects for the MIDI effects chain: Transpose, Velocity (scale, range and humanize), Note echo, Chord tones (notes move to the chord or key of the clock), Chance (notes play some of the time, at random pitches), Ratchet (each note becomes a quick run of repeats) and Strum (the notes of a chord start one after another).",
+  "usage": "Open a MIDI track's devices, click + in MIDI effects, and pick Transpose, Velocity, Note echo, Chord tones, Chance, Ratchet or Strum. They run in the track's MIDI effects chain in front of the instrument, on live playing and on clips.",
   "licence": "MIT",
   "api": "^0.1",
   "modules": [
     "modules/transpose.wasm",
     "modules/velocity.wasm",
     "modules/echo.wasm",
-    "modules/chord-tones.wasm"
+    "modules/chord-tones.wasm",
+    "modules/chance.wasm",
+    "modules/ratchet.wasm",
+    "modules/strum.wasm"
   ],
   "signature": null
 }

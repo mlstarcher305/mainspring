@@ -4,6 +4,7 @@
 #include "signalbox/Tuning.h"
 #include "signalbox/api/SessionApi.h"
 
+#include <random>
 #include <algorithm>
 #include <cmath>
 
@@ -892,6 +893,52 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (p.contains("notes") && which.empty()) return json{{"changed", 0}, {"clip", clipById(t, c)}};
         const int changed = session_.quantizeClip(t, c, o, which);
         if (changed < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.glide", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);  // throws NotFound
+        std::vector<int> which;
+        if (p.contains("notes"))
+            for (const auto& i : p["notes"]) which.push_back(i.get<int>());
+        if (p.contains("notes") && which.empty()) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const int changed = session_.glideClip(t, c, p.value("glide", 0.25), which);
+        if (changed < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.legato", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);  // throws NotFound
+        std::vector<int> which;
+        if (p.contains("notes"))
+            for (const auto& i : p["notes"]) which.push_back(i.get<int>());
+        if (p.contains("notes") && which.empty()) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const int changed = session_.legatoClip(t, c, which);
+        if (changed < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.humanize", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);  // throws NotFound
+        std::vector<int> which;
+        if (p.contains("notes"))
+            for (const auto& i : p["notes"]) which.push_back(i.get<int>());
+        if (p.contains("notes") && which.empty()) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        // Without a seed every call is different.
+        const uint32_t seed = p.contains("seed") ? p["seed"].get<uint32_t>() : std::random_device{}();
+        const int changed = session_.humanizeClip(t, c, p.value("timing", 0.02), p.value("velocity", 0.08f), seed, which);
+        if (changed < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.strum", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);  // throws NotFound
+        std::vector<int> which;
+        if (p.contains("notes"))
+            for (const auto& i : p["notes"]) which.push_back(i.get<int>());
+        if (p.contains("notes") && which.empty()) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const int changed = session_.strumClip(t, c, p.value("step", 0.0625), p.value("down", false), which);
+        if (changed < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip, or step is not above 0");
         return json{{"changed", changed}, {"clip", clipById(t, c)}};
     });
     api_.on("clips.setControls", [this, clipEdit](const json& p, CallContext&) {

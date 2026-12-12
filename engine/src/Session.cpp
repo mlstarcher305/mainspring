@@ -1795,6 +1795,63 @@ int Session::quantizeClip(const std::string& trackId, const std::string& clipId,
     return changed;
 }
 
+int Session::editClipNotes(const std::string& trackId, const std::string& clipId, const char* undoName,
+                           const std::function<int(std::vector<ClipNote>&)>& edit) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi) return -1;
+    auto notes = c->notes;
+    const int changed = edit(notes);
+    if (changed <= 0) return changed;  // nothing changed: no undo step
+    EditScope editScope(*this, undoName);
+    c->notes = std::move(notes);
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return changed;
+}
+
+int Session::legatoClip(const std::string& trackId, const std::string& clipId, const std::vector<int>& which) {
+    return editClipNotes(trackId, clipId, "Legato", [&](std::vector<ClipNote>& notes) { return legatoNotes(notes, which); });
+}
+
+int Session::humanizeClip(const std::string& trackId, const std::string& clipId, double timing, float velocity, uint32_t seed,
+                          const std::vector<int>& which) {
+    if (!std::isfinite(timing) || !std::isfinite(velocity) || timing < 0.0 || velocity < 0.0f) return -1;
+    return editClipNotes(trackId, clipId, "Humanize",
+                         [&](std::vector<ClipNote>& notes) { return humanizeNotes(notes, which, timing, velocity, seed); });
+}
+
+int Session::strumClip(const std::string& trackId, const std::string& clipId, double step, bool down, const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi || !(step > 0.0) || !std::isfinite(step)) return -1;
+    auto notes = c->notes;
+    const int changed = strumNotes(notes, which, step, down);
+    if (changed == 0) return 0;  // no chords: no undo step
+    EditScope editScope(*this, "Strum");
+    c->notes = std::move(notes);
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return changed;
+}
+
+int Session::glideClip(const std::string& trackId, const std::string& clipId, double glide, const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi || !std::isfinite(glide)) return -1;
+    auto notes = c->notes;
+    const int changed = glideNotes(notes, which, glide);
+    if (changed == 0) return 0;  // nothing to join: no undo step
+    EditScope editScope(*this, "Glide");
+    c->notes = std::move(notes);
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return changed;
+}
+
 bool Session::setClipControls(const std::string& trackId, const std::string& clipId,
                               std::vector<ClipControl> controls) {
     TrackModel* m = findModel(trackId);

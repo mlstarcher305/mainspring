@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace signalbox {
 
@@ -51,6 +52,133 @@ int quantizeNotes(std::vector<ClipNote>& notes, const QuantizeOptions& o, const 
         unique.erase(std::unique(unique.begin(), unique.end()), unique.end());
         for (int i : unique)
             if (i >= 0 && i < static_cast<int>(notes.size())) one(notes[static_cast<size_t>(i)]);
+    }
+    return changed;
+}
+
+int glideNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double glide) {
+    std::vector<size_t> chosen;
+    if (which.empty()) {
+        for (size_t i = 0; i < notes.size(); ++i) chosen.push_back(i);
+    } else {
+        for (int i : which)
+            if (i >= 0 && static_cast<size_t>(i) < notes.size()) chosen.push_back(static_cast<size_t>(i));
+    }
+    int changed = 0;
+    for (size_t i : chosen) {
+        auto& n = notes[i];
+        const double end = n.start + n.length;
+        // The next start after this note's own, if it comes while the note still sounds or just after.
+        const ClipNote* next = nullptr;
+        for (size_t j : chosen) {
+            const auto& o = notes[j];
+            if (j == i || o.start <= n.start + 1e-9 || o.start < n.start + n.length * 0.5 || o.start > end + 0.25) continue;
+            if (!next || o.start < next->start - 1e-9 ||
+                (o.start < next->start + 1e-9 && std::abs(o.pitch - n.pitch) < std::abs(next->pitch - n.pitch)))
+                next = &o;
+        }
+        if (!next || next->pitch == n.pitch || std::abs(next->pitch - n.pitch) > static_cast<int>(NoteExpression::kBendRange)) continue;
+        const double from = std::max(n.length * 0.5, n.length - std::max(glide, 0.0));
+        std::vector<NoteExpression> expression;
+        for (const auto& p : n.expression)
+            if (p.kind != NoteExpression::Bend) expression.push_back(p);
+        expression.push_back({from, NoteExpression::Bend, 0.0f});
+        expression.push_back({n.length, NoteExpression::Bend, static_cast<float>(next->pitch - n.pitch)});
+        tidyExpression(expression);
+        if (expression == n.expression) continue;
+        n.expression = std::move(expression);
+        ++changed;
+    }
+    return changed;
+}
+
+int strumNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double step, bool down) {
+    if (!(step > 0.0) || !std::isfinite(step)) return 0;
+    std::vector<size_t> chosen;
+    if (which.empty()) {
+        for (size_t i = 0; i < notes.size(); ++i) chosen.push_back(i);
+    } else {
+        for (int i : which)
+            if (i >= 0 && static_cast<size_t>(i) < notes.size()) chosen.push_back(static_cast<size_t>(i));
+    }
+    // By start, then in the order the hand crosses them.
+    std::sort(chosen.begin(), chosen.end(), [&](size_t a, size_t b) {
+        if (std::abs(notes[a].start - notes[b].start) > 1e-6) return notes[a].start < notes[b].start;
+        if (notes[a].pitch != notes[b].pitch) return down ? notes[a].pitch > notes[b].pitch : notes[a].pitch < notes[b].pitch;
+        return a < b;
+    });
+    chosen.erase(std::unique(chosen.begin(), chosen.end()), chosen.end());
+    int changed = 0;
+    for (size_t g = 0; g < chosen.size();) {
+        size_t end = g + 1;
+        while (end < chosen.size() && std::abs(notes[chosen[end]].start - notes[chosen[g]].start) <= 1e-6) ++end;
+        for (size_t k = g + 1; k < end; ++k) {
+            auto& n = notes[chosen[k]];
+            // As late as its place in the chord asks, while a step of it is left to sound.
+            const double late = std::min(static_cast<double>(k - g) * step, n.length - step);
+            if (!(late > 1e-9)) continue;
+            n.start += late;
+            n.length -= late;
+            // What the note carries over its length starts with it.
+            for (auto& p : n.expression) p.at = std::max(0.0, p.at - late);
+            ++changed;
+        }
+        g = end;
+    }
+    return changed;
+}
+
+namespace {
+std::vector<size_t> chosenNotes(const std::vector<ClipNote>& notes, const std::vector<int>& which) {
+    std::vector<size_t> chosen;
+    if (which.empty()) {
+        for (size_t i = 0; i < notes.size(); ++i) chosen.push_back(i);
+    } else {
+        for (int i : which)
+            if (i >= 0 && static_cast<size_t>(i) < notes.size()) chosen.push_back(static_cast<size_t>(i));
+    }
+    return chosen;
+}
+}  // namespace
+
+int legatoNotes(std::vector<ClipNote>& notes, const std::vector<int>& which) {
+    const auto chosen = chosenNotes(notes, which);
+    std::vector<double> starts;
+    for (size_t i : chosen) starts.push_back(notes[i].start);
+    std::sort(starts.begin(), starts.end());
+    int changed = 0;
+    for (size_t i : chosen) {
+        const auto next = std::upper_bound(starts.begin(), starts.end(), notes[i].start + 1e-9);
+        if (next == starts.end()) continue;
+        const double length = *next - notes[i].start;
+        if (std::abs(length - notes[i].length) < 1e-9) continue;
+        notes[i].length = length;
+        ++changed;
+    }
+    return changed;
+}
+
+int humanizeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double timing, float velocity, uint32_t seed) {
+    if (!std::isfinite(timing) || !std::isfinite(velocity)) return 0;
+    timing = std::max(0.0, timing);
+    velocity = std::max(0.0f, velocity);
+    // A small generator of its own, so a seed gives the same notes on every machine.
+    uint32_t state = seed * 2654435761u + 0x9E3779B9u;
+    auto unit = [&] {  // -1..1
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return static_cast<double>(state) / 2147483648.0 - 1.0;
+    };
+    int changed = 0;
+    for (size_t i : chosenNotes(notes, which)) {
+        auto& n = notes[i];
+        const double start = std::max(0.0, n.start + unit() * timing);
+        const float vel = std::clamp(n.velocity + static_cast<float>(unit()) * velocity, 0.05f, 1.0f);
+        if (start == n.start && vel == n.velocity) continue;
+        n.start = start;
+        n.velocity = vel;
+        ++changed;
     }
     return changed;
 }

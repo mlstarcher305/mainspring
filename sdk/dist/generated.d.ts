@@ -1960,12 +1960,84 @@ export interface ClipsQuantizeParams {
     swing?: number;
     /** Also move note ends to the grid. A note is never made shorter than one step. */
     ends?: boolean;
-    /** Indices into the clip's notes to quantize. Leave out for every note. */
+    /** Indices into the clip's notes to glide. Leave out for every note. */
     notes?: number[];
 }
 /** Result of clips.quantize. */
 export type ClipsQuantizeResult = {
     /** How many notes moved or changed length. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.glide. */
+export interface ClipsGlideParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How long the slide takes, in quarters, at the end of each note. */
+    glide?: number;
+    /** Indices into the clip's notes to strum; only these count as chords. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.glide. */
+export type ClipsGlideResult = {
+    /** How many notes got a new bend. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.legato. */
+export interface ClipsLegatoParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Indices into the clip's notes to work on; only these count as the line. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.legato. */
+export type ClipsLegatoResult = {
+    /** How many notes changed length. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.humanize. */
+export interface ClipsHumanizeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm. */
+    timing?: number;
+    /** The furthest a velocity moves, either way. */
+    velocity?: number;
+    /** A number that fixes the chance: the same seed on the same notes gives the same result. */
+    seed?: number;
+    /** Indices into the clip's notes to humanize. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.humanize. */
+export type ClipsHumanizeResult = {
+    /** How many notes changed. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.strum. */
+export interface ClipsStrumParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Quarters between one note of a chord and the next: 0.0625 is a sixty-fourth note. */
+    step?: number;
+    /** Strum from the highest note down. */
+    down?: boolean;
+    /** Indices into the clip's notes to strum; only these count as chords. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.strum. */
+export type ClipsStrumResult = {
+    /** How many notes now start later. */
     changed: number;
     clip: Clip;
 };
@@ -4092,6 +4164,22 @@ export interface Methods {
         params: ClipsQuantizeParams;
         result: ClipsQuantizeResult;
     };
+    "clips.glide": {
+        params: ClipsGlideParams;
+        result: ClipsGlideResult;
+    };
+    "clips.legato": {
+        params: ClipsLegatoParams;
+        result: ClipsLegatoResult;
+    };
+    "clips.humanize": {
+        params: ClipsHumanizeParams;
+        result: ClipsHumanizeResult;
+    };
+    "clips.strum": {
+        params: ClipsStrumParams;
+        result: ClipsStrumResult;
+    };
     "clips.move": {
         params: ClipsMoveParams;
         result: ClipsMoveResult;
@@ -5189,6 +5277,30 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         quantize: (params: ClipsQuantizeParams) => Promise<ClipsQuantizeResult>;
+        /**
+         * Slide each note of a MIDI clip into the note after it.
+         * Gives each note a bend of its own (note expression, MPE) over its last `glide` quarters, at most its second half, that lands on the pitch of the note that follows, the way a singer or a fretless bass joins two notes. The note that follows is the next to start among the chosen notes, as this one ends or up to a sixteenth after; of several starting together, the nearest in pitch. A note's earlier bend is replaced; notes with nothing to slide to are left alone. One undo step ("Glide"); nothing is recorded when no note changes.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        glide: (params: ClipsGlideParams) => Promise<ClipsGlideResult>;
+        /**
+         * Make each note of a MIDI clip last until the next one starts.
+         * Sets each note's length so it ends where the next note starts (the next start after its own among the notes looked at), so a line has no gaps and no overlaps. Notes of a chord all reach the next start; the last notes keep their length. One undo step ("Legato"); nothing is recorded when no note changes.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        legato: (params: ClipsLegatoParams) => Promise<ClipsLegatoResult>;
+        /**
+         * Loosen the timing and velocity of a MIDI clip's notes.
+         * Moves each note's start a little earlier or later and its velocity a little up or down, by chance, so a line drawn on the grid sounds played. Starts never go below 0 and velocities stay from 0.05 to 1. Give `seed` to get the same result every time; without it every call differs. One undo step ("Humanize").
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        humanize: (params: ClipsHumanizeParams) => Promise<ClipsHumanizeResult>;
+        /**
+         * Strum the chords of a MIDI clip.
+         * Where two or more notes start together, each starts `step` quarters after the one below it (above it with `down`), the way a hand crosses the strings. The notes still end where they ended, and none is made shorter than `step`. Single notes are left alone. One undo step ("Strum"); nothing is recorded when there are no chords.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        strum: (params: ClipsStrumParams) => Promise<ClipsStrumResult>;
         /**
          * Move a clip.
          * A clip dropped inside an earlier clip on its lane lands at that clip's end. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.

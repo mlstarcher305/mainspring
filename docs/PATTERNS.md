@@ -37,6 +37,7 @@ splitting and copying the clip keep the pattern. A linked copy follows the text.
 | `a b c` | Steps: each gets an equal share of the cycle. |
 | `~` | A rest. |
 | `[a b]` | A group: its steps fit into one step. Groups nest. |
+| `a b . c d e` | A dot on its own splits the steps into groups, so there are fewer brackets to write: this is `[a b] [c d e]`. |
 | `a , b` | Together: `[c4,e4,g4]` is a chord; `bd bd, hh hh hh` runs two layers over the same cycle. |
 | `<a b c>` | Turns: one of them each cycle. |
 | `a \| b` | By chance: one of them each cycle. `hh [bd\|sn]` puts a kick or a snare after the hat; `bd bd \| sn sn sn` picks between two whole runs. The choice is fixed when the text is read: the clip holds eight cycles of it, then comes round. |

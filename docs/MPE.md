@@ -86,6 +86,15 @@ curve of every note that has one; selected notes are brighter and show their poi
 Moving, copying, splitting and linking notes keeps their expression. A note made shorter keeps points past
 its end; they are not played.
 
+**Glide.** The tools menu has "Glide: slide each note into the next". Each selected note (or every note)
+gets a bend over its last sixteenth that lands on the pitch of the note after it, the way a singer or a
+fretless bass joins two notes. It needs the next note to start as this one ends, or within a sixteenth after.
+Run it on a bass line or a lead and the notes join; the bend lane shows what it drew, and you can redraw
+any of it there.
+
+From the API it is `clips.glide {track, clip, glide?, notes?}` (`signalbox clips glide drums c1`); `glide` is
+how long the slide takes in quarters, a sixteenth unless given.
+
 ## API and project file
 
 `clips.addMidi` and `clips.setNotes` take notes with `expression`:

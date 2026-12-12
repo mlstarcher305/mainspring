@@ -1600,6 +1600,9 @@ void PianoRoll::showTools() {
     m.addItem(4, "Humanize timing and velocity");
     m.addItem(5, "Legato: each note lasts until the next");
     m.addItem(6, "Fit to the scale", hasScale);
+    m.addItem(9, "Glide: slide each note into the next");
+    m.addItem(10, "Strum chords upward");
+    m.addItem(11, "Strum chords downward");
     for (size_t i = 0; i < chords().size(); ++i)
         chordMenu.addItem(100 + static_cast<int>(i), chords()[i].name, i > 0 || hasScale);
     m.addSubMenu("Add a chord on each note", chordMenu);
@@ -1637,6 +1640,15 @@ void PianoRoll::showTools() {
             self.commitControls(list);
             return;
         }
+        if (r == 9) {
+            // Each note bends to the next one's pitch over its last sixteenth (MPE note bends).
+            self.session_.glideClip(self.trackId_, self.clipId_, 0.25, std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r == 10 || r == 11) {
+            self.session_.strumClip(self.trackId_, self.clipId_, 0.0625, r == 11, std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
         if (r == 1 || r == 2 || r == 3) {
             self.quantize(r == 2 ? 0.5 : 1.0, r == 3);
             return;
@@ -1648,13 +1660,7 @@ void PianoRoll::showTools() {
                 n.velocity = std::clamp(n.velocity + (rnd.nextFloat() * 2.0f - 1.0f) * 0.08f, 0.05f, 1.0f);
             }
         } else if (r == 5) {
-            std::vector<double> starts;
-            for (size_t i : which) starts.push_back(notes[i].start);
-            std::sort(starts.begin(), starts.end());
-            for (size_t i : which) {
-                auto next = std::upper_bound(starts.begin(), starts.end(), notes[i].start + 1e-9);
-                if (next != starts.end()) notes[i].length = *next - notes[i].start;
-            }
+            legatoNotes(notes, std::vector<int>(self.selected_.begin(), self.selected_.end()));
         } else if (r == 6) {
             for (size_t i : which) notes[i].pitch = self.toScale(notes[i].pitch);
         } else if (r >= 100 && r - 100 < static_cast<int>(chords().size())) {
