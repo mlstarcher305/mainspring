@@ -1672,6 +1672,41 @@ TEST_SUITE("modules") {
         checkSpeed("transient shaper", ref);
     }
 
+    TEST_CASE("the bundled modules name their choices") {
+        auto choices = [](const std::string& module, const std::string& id) {
+            auto m = load(module);
+            for (const auto& p : m.processor->parameters())
+                if (p.id == id) return p.choices;
+            FAIL(module << " has no parameter " << id);
+            return std::vector<std::string>{};
+        };
+        CHECK(choices("effects/filter.dsp", "mode") == std::vector<std::string>{"Low-pass", "Band-pass", "High-pass"});
+        CHECK(choices("effects/filter.dsp", "division").size() == 6);
+        CHECK(choices("effects/delay.dsp", "division").size() == 6);
+        CHECK(choices("effects/tremolo.dsp", "division").size() == 6);
+        CHECK(choices("effects/ringmod.dsp", "mode") == std::vector<std::string>{"Ring", "Shift up", "Shift down"});
+        CHECK(choices("effects/resonator.dsp", "chord").size() == 7);
+        CHECK(choices("effects/freeze.dsp", "freeze") == std::vector<std::string>{"Off", "On"});
+        CHECK(choices("instruments/organ.dsp", "rotary") == std::vector<std::string>{"Still", "Slow", "Fast"});
+        CHECK(choices("instruments/sampler.dsp", "one shot") == std::vector<std::string>{"Off", "On"});
+        // Every whole-number control with a short range has names, in every bundled module.
+        for (const auto& entry : fs::recursive_directory_iterator(SIGNALBOX_MODULES_DIR)) {
+            if (entry.path().extension() != ".dsp") continue;
+            const std::string rel = fs::relative(entry.path(), SIGNALBOX_MODULES_DIR).string();
+            std::ifstream f(entry.path());
+            std::stringstream ss;
+            ss << f.rdbuf();
+            if (ss.str().find("nentry(") == std::string::npos) continue;
+            CAPTURE(rel);
+            auto m = load(rel);
+            size_t named = 0;
+            for (const auto& p : m.processor->parameters()) named += p.choices.empty() ? 0 : 1;
+            size_t entries = 0;
+            for (size_t at = ss.str().find("nentry("); at != std::string::npos; at = ss.str().find("nentry(", at + 1)) ++entries;
+            CHECK(named >= entries);
+        }
+    }
+
     TEST_CASE("the presets that come with a module name its own parameters, in range, and sound") {
         int files = 0;
         for (const auto& entry : fs::recursive_directory_iterator(SIGNALBOX_MODULES_DIR)) {

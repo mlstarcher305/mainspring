@@ -20,7 +20,7 @@ import("stdfaust.lib");
 // click, but starts right at its value instead of fading in from zero.
 glide(t) = si.smooth(ba.tau2pole(t) * 1');
 
-mode      = nentry("[1]mode", 0, 0, 2, 1);
+mode      = nentry("[1]mode [style:menu{'Ring':0;'Shift up':1;'Shift down':2}]", 0, 0, 2, 1);
 frequency = hslider("[2]frequency [unit:Hz] [scale:log]", 200, 0.1, 5000, 0.1) : glide(0.03);
 spread    = hslider("[3]spread", 0, 0, 1, 0.01) : glide(0.03);
 mix       = hslider("[4]mix", 1, 0, 1, 0.01) : glide(0.02);

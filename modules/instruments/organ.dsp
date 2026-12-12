@@ -43,11 +43,11 @@ bar1f = hslider("[08]drawbar 1 1-3", 0, 0, 8, 1);
 bar1  = hslider("[09]drawbar 1", 0, 0, 8, 1);
 
 percussion = hslider("[10]percussion", 0, 0, 1, 0.01);
-percPitch  = nentry("[11]perc pitch", 0, 0, 1, 1);
+percPitch  = nentry("[11]perc pitch [style:menu{'Octave':0;'Octave and fifth':1}]", 0, 0, 1, 1);
 click      = hslider("[12]click", 0.2, 0, 1, 0.01);
 vibrato    = hslider("[13]vibrato", 0, 0, 1, 0.01) : glide(0.05);
-chorus     = nentry("[14]chorus", 0, 0, 1, 1) : glide(0.05);
-rotary     = nentry("[15]rotary", 0, 0, 2, 1);
+chorus     = nentry("[14]chorus [style:menu{'Off':0;'On':1}]", 0, 0, 1, 1) : glide(0.05);
+rotary     = nentry("[15]rotary [style:menu{'Still':0;'Slow':1;'Fast':2}]", 0, 0, 2, 1);
 drive      = hslider("[16]drive", 0.2, 0, 1, 0.01) : glide(0.03);
 volume     = hslider("[17]volume [unit:dB]", -9, -60, 6, 0.1) : ba.db2linear : glide(0.02);
 

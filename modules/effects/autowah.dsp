@@ -27,7 +27,7 @@ range       = hslider("[3]range [unit:oct]", 3, 0, 5, 0.01) : glide(0.03);
 resonance   = hslider("[4]resonance", 0.6, 0, 1, 0.01) : glide(0.03);
 attack      = hslider("[5]attack [unit:ms]", 10, 1, 200, 0.1) * 0.001;
 release     = hslider("[6]release [unit:ms]", 150, 10, 2000, 1) * 0.001;
-direction   = nentry("[7]direction", 0, 0, 1, 1);
+direction   = nentry("[7]direction [style:menu{'Opens':0;'Closes':1}]", 0, 0, 1, 1);
 mix         = hslider("[8]mix", 1, 0, 1, 0.01) : glide(0.02);
 
 // How loud it is now, 0 to 1, from the louder side.

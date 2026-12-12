@@ -24,7 +24,7 @@ frequency = hslider("[1]frequency [unit:Hz] [scale:log]", 6000, 2000, 12000, 1) 
 threshold = hslider("[2]threshold [unit:dB]", -30, -60, 0, 0.1);
 range     = hslider("[3]range [unit:dB]", 12, 0, 24, 0.1);
 release   = hslider("[4]release [unit:ms]", 60, 10, 500, 1) * 0.001;
-listen    = nentry("[5]listen", 0, 0, 1, 1);
+listen    = nentry("[5]listen [style:menu{'Off':0;'On':1}]", 0, 0, 1, 1);
 
 // The two parts. Added back together they are as loud as the original at
 // every pitch.

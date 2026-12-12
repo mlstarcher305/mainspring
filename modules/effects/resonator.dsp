@@ -22,7 +22,7 @@ import("stdfaust.lib");
 glide(t) = si.smooth(ba.tau2pole(t) * 1');
 
 note   = hslider("[1]note", 48, 24, 84, 1);
-chord  = nentry("[2]chord", 2, 0, 6, 1);
+chord  = nentry("[2]chord [style:menu{'Octaves':0;'Fifths':1;'Major':2;'Minor':3;'Fourth and fifth':4;'Seventh':5;'Minor seventh':6}]", 2, 0, 6, 1);
 decay  = hslider("[3]decay [unit:s]", 2, 0.1, 10, 0.01);
 tone   = hslider("[4]tone", 0.6, 0, 1, 0.01);
 spread = hslider("[5]spread", 0.7, 0, 1, 0.01) : glide(0.02);

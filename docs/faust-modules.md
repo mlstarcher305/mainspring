@@ -417,6 +417,12 @@ or a clock-aware effect:
   track's own clock: `[signalbox:bpm]` (tempo), `[signalbox:playing]` (0 or 1), `[signalbox:beat]` (position
   in quarter notes) and `[signalbox:barbeat]` (quarter notes since the last bar line). See `bpm` in
   `delay.dsp`. Modules written with the older `[mainspring:...]` tags still work. Add `[hidden:1]` so it does not show up as a knob.
+- **Choices with names.** A control that picks one of a few things gets a drop-down on the device card when
+  it names them, the way Faust itself does:
+  `mode = nentry("mode [style:menu{'Low-pass':0;'Band-pass':1;'High-pass':2}]", 0, 0, 2, 1);`. There must be
+  a name for every whole number from 0 to the control's top. A `checkbox` is "Off" and "On" without being
+  told. The names come back as `choices` from `mixer.parameters`; presets and automation still use the
+  numbers. See `filter.dsp`.
 - **Latency.** A module that delays its output on purpose (a look-ahead limiter) says by how much with
   `declare latency_sec "0.005";` or `declare latency_frames "240";`. Signalbox then lines the other tracks
   up with it, as it does for plugins. See `limiter.dsp`.
