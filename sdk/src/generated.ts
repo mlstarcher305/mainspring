@@ -1435,6 +1435,17 @@ export interface History {
   done?: number;
 }
 
+/** A project template: a project to start a new one from. */
+export interface Template {
+  /** What project.new takes. */
+  id: string;
+  name: string;
+  /** One line on what it holds. Built-in templates have one. */
+  description?: string;
+  /** True for the ones that come with Signalbox; false for the person's own, which are project folders in the templates folder. */
+  builtin: boolean;
+}
+
 // ---------------------------------------------------------------- methods
 
 /** Parameters of session.hello. */
@@ -2129,8 +2140,30 @@ export interface ProjectGetParams {
 /** Result of project.get. */
 export type ProjectGetResult = ProjectState;
 
+/** Parameters of project.new. */
+export interface ProjectNewParams {
+  /** A template's id from project.templates. Leave out for an empty project. */
+  template?: string;
+}
+
 /** Result of project.new. */
 export type ProjectNewResult = ProjectState;
+
+/** Result of project.templates. */
+export type ProjectTemplatesResult = {
+  templates: Template[];
+};
+
+/** Parameters of project.saveTemplate. */
+export interface ProjectSaveTemplateParams {
+  /** The template's name. Letters, digits, spaces, - and _ are kept; anything else becomes _. */
+  name: string;
+  /** Overwrite a template of the same name. */
+  replace?: boolean;
+}
+
+/** Result of project.saveTemplate. */
+export type ProjectSaveTemplateResult = Template;
 
 /** Parameters of project.save. */
 export interface ProjectSaveParams {
@@ -3915,7 +3948,9 @@ export interface Methods {
   "project.undo": { params: ProjectUndoParams; result: ProjectUndoResult };
   "project.redo": { params: ProjectRedoParams; result: ProjectRedoResult };
   "project.get": { params: ProjectGetParams; result: ProjectGetResult };
-  "project.new": { params: Record<string, never>; result: ProjectNewResult };
+  "project.new": { params: ProjectNewParams; result: ProjectNewResult };
+  "project.templates": { params: Record<string, never>; result: ProjectTemplatesResult };
+  "project.saveTemplate": { params: ProjectSaveTemplateParams; result: ProjectSaveTemplateResult };
   "project.save": { params: ProjectSaveParams; result: ProjectSaveResult };
   "project.open": { params: ProjectOpenParams; result: ProjectOpenResult };
   "theme.list": { params: Record<string, never>; result: ThemeListResult };
@@ -4149,7 +4184,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.get","project.new","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.join","clips.duplicate","clips.setLoop","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.setParameter","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.join","clips.duplicate","clips.setLoop","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
@@ -4766,11 +4801,22 @@ export class GeneratedApi {
      */
     get: (params?: ProjectGetParams): Promise<ProjectGetResult> => this.caller.call("project.get", params ?? {}),
     /**
-     * Start a new, empty project: one clock, one audio track, one MIDI track.
-     * Unsaved changes in the current project are lost.
-     * Errors: ShowLocked.
+     * Start a new project: empty, or from a template.
+     * With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.
+     * Errors: NotFound, Failed, ShowLocked.
      */
-    new: (): Promise<ProjectNewResult> => this.caller.call("project.new", {}),
+    new: (params?: ProjectNewParams): Promise<ProjectNewResult> => this.caller.call("project.new", params ?? {}),
+    /**
+     * List the project templates.
+     * The built-in templates first, then the person's own by name. A person's template with a built-in's id stands in for it.
+     */
+    templates: (): Promise<ProjectTemplatesResult> => this.caller.call("project.templates", {}),
+    /**
+     * Save the open project as a template.
+     * Writes a copy of the project, audio included, into the templates folder (~/.signalbox/templates). The open project stays the project it was: its folder and its unsaved state do not change. Only from programs on this computer.
+     * Errors: Failed, LocalOnly.
+     */
+    saveTemplate: (params: ProjectSaveTemplateParams): Promise<ProjectSaveTemplateResult> => this.caller.call("project.saveTemplate", params ?? {}),
     /**
      * Save the project to a folder on this computer.
      * Only from programs on this computer.

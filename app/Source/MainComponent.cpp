@@ -886,6 +886,10 @@ void MainComponent::showCommandPalette() {
             entries.push_back({juce::String(l.value("name", id)), "Layout", {}, !showShown_, [this, id] { applyLayout(id); }});
         }
     }
+    for (const auto& t : session_->templates())
+        entries.push_back({"New from " + juce::String(t.name), "Template", {}, !showShown_, [this, id = t.id] { newFromTemplate(id); }});
+    if (!session_->templateFolder().empty())
+        entries.push_back({"Save as Template", "File", {}, true, [this] { saveAsTemplate(); }});
     for (const auto& mk : session_->markers()) {
         const double at = mk.seconds;
         entries.push_back({"Go to " + juce::String(mk.name.empty() ? mk.id : mk.name), "Marker", {}, true,
@@ -2493,6 +2497,59 @@ void MainComponent::newProject() {
     confirmUnsaved(go);
 }
 
+void MainComponent::newFromTemplate(const std::string& id) {
+    if (showShown_) return;
+    auto go = [safe = juce::Component::SafePointer<MainComponent>(this), id] {
+        if (!safe) return;
+        safe->editors_.clear();
+        std::string error;
+        if (safe->session_->newFromTemplate(id, error))
+            safe->log("New project from the template " + juce::String(id) + ".");
+        else
+            safe->log("Could not start from the template " + juce::String(id) + ": " + juce::String(error));
+    };
+    confirmUnsaved(go);
+}
+
+void MainComponent::saveAsTemplate(bool replace, juce::String preset) {
+    if (replace) {
+        std::string error;
+        if (session_->saveTemplate(preset.toStdString(), true, error))
+            log("Saved the template " + preset + ". It is in File > New from Template.");
+        else
+            log("Couldn't save the template: " + juce::String(error));
+        return;
+    }
+    auto* w = new juce::AlertWindow("Save as template", "A name for this template. It goes in File > New from Template.",
+                                    juce::MessageBoxIconType::NoIcon, this);
+    w->addTextEditor("name", preset);
+    w->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    w->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<MainComponent>(this), w](int r) {
+        const auto name = w->getTextEditorContents("name").trim();
+        if (!safe || r != 1 || name.isEmpty()) return;
+        std::string error, id;
+        if (safe->session_->saveTemplate(name.toStdString(), false, error, &id)) {
+            safe->log("Saved the template " + juce::String(id) + ". It is in File > New from Template.");
+            return;
+        }
+        if (juce::String(error).contains("already")) {
+            auto options = juce::MessageBoxOptions()
+                               .withIconType(juce::MessageBoxIconType::QuestionIcon)
+                               .withTitle("Replace the template?")
+                               .withMessage("There is a template called " + name + " already.")
+                               .withButton("Replace", 1)
+                               .withButton("Cancel", 0)
+                               .withAssociatedComponent(safe.getComponent());
+            juce::AlertWindow::showAsync(options, [safe, name](int result) {
+                if (safe && result == 1) safe->saveAsTemplate(true, name);
+            });
+            return;
+        }
+        safe->log("Couldn't save the template: " + juce::String(error));
+    }), true);
+}
+
 void MainComponent::openProject() {
     confirmUnsaved([safe = juce::Component::SafePointer<MainComponent>(this)] {
         if (safe) safe->chooseProjectToOpen();
@@ -3126,9 +3183,28 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
             });
         }
         m.addSubMenu("Open Recent", recent, !recent_.isEmpty());
+        juce::PopupMenu fromTemplate;
+        bool ownHeader = false;
+        for (const auto& t : session_->templates()) {
+            if (!t.builtin && !ownHeader) {
+                fromTemplate.addSeparator();
+                ownHeader = true;
+            }
+            fromTemplate.addItem(juce::String(t.name), !showShown_, false, [this, id = t.id] { newFromTemplate(id); });
+        }
+        if (!session_->templateFolder().empty()) {
+            fromTemplate.addSeparator();
+            fromTemplate.addItem("Show Templates Folder", [this] {
+                juce::File dir(session_->templateFolder());
+                dir.createDirectory();
+                dir.revealToUser();
+            });
+        }
+        m.addSubMenu("New from Template", fromTemplate);
         m.addSeparator();
         m.addCommandItem(c, cmdSave);
         m.addCommandItem(c, cmdSaveAs);
+        m.addItem("Save as Template...", !session_->templateFolder().empty(), false, [this] { saveAsTemplate(); });
         m.addSeparator();
         m.addCommandItem(c, cmdImport);
         m.addCommandItem(c, cmdFindMissing);

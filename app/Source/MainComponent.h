@@ -193,6 +193,8 @@ private:
     juce::PopupMenu menuNamed(const juce::String& name);
     juce::String commandStatus() const;  // changes whenever a menu tick or enable changes
     void newProject();
+    void newFromTemplate(const std::string& id);
+    void saveAsTemplate(bool replace = false, juce::String preset = {});
     void openProject();
     void saveProject(bool saveAs, std::function<void()> then = {});
     void chooseFaustFile(const std::string& trackId, int slot);

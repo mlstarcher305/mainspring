@@ -1026,16 +1026,49 @@ signalbox project get
 
 ### signalbox project new
 
-Start a new, empty project: one clock, one audio track, one MIDI track.
+Start a new project: empty, or from a template.
 
 ```
-signalbox project new
+signalbox project new [--template <string>]
 ```
+
+- `--template` (string): A template's id from project.templates. Leave out for an empty project.
 
 Example, new project:
 
 ```sh
 signalbox project new
+```
+
+### signalbox project templates
+
+List the project templates.
+
+```
+signalbox project templates
+```
+
+Example, the built-in templates:
+
+```sh
+signalbox project templates
+```
+
+### signalbox project save-template
+
+Save the open project as a template. Only from this computer.
+
+```
+signalbox project save-template <name> [--replace]
+```
+
+- `<name>` (string): The template's name. Letters, digits, spaces, - and _ are kept; anything else becomes _.
+- `--replace` (boolean): Overwrite a template of the same name.
+
+Example, keep this setup:
+
+```sh
+signalbox project save-template 'My band'
 ```
 
 ### signalbox project save

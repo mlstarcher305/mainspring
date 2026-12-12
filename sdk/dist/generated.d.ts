@@ -1318,6 +1318,16 @@ export interface History {
     /** After project.undo or project.redo: how many steps were done. */
     done?: number;
 }
+/** A project template: a project to start a new one from. */
+export interface Template {
+    /** What project.new takes. */
+    id: string;
+    name: string;
+    /** One line on what it holds. Built-in templates have one. */
+    description?: string;
+    /** True for the ones that come with Signalbox; false for the person's own, which are project folders in the templates folder. */
+    builtin: boolean;
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -1903,8 +1913,26 @@ export interface ProjectGetParams {
 }
 /** Result of project.get. */
 export type ProjectGetResult = ProjectState;
+/** Parameters of project.new. */
+export interface ProjectNewParams {
+    /** A template's id from project.templates. Leave out for an empty project. */
+    template?: string;
+}
 /** Result of project.new. */
 export type ProjectNewResult = ProjectState;
+/** Result of project.templates. */
+export type ProjectTemplatesResult = {
+    templates: Template[];
+};
+/** Parameters of project.saveTemplate. */
+export interface ProjectSaveTemplateParams {
+    /** The template's name. Letters, digits, spaces, - and _ are kept; anything else becomes _. */
+    name: string;
+    /** Overwrite a template of the same name. */
+    replace?: boolean;
+}
+/** Result of project.saveTemplate. */
+export type ProjectSaveTemplateResult = Template;
 /** Parameters of project.save. */
 export interface ProjectSaveParams {
     /** The project folder; created if needed. Holds project.json and an audio folder. */
@@ -3603,8 +3631,16 @@ export interface Methods {
         result: ProjectGetResult;
     };
     "project.new": {
-        params: Record<string, never>;
+        params: ProjectNewParams;
         result: ProjectNewResult;
+    };
+    "project.templates": {
+        params: Record<string, never>;
+        result: ProjectTemplatesResult;
+    };
+    "project.saveTemplate": {
+        params: ProjectSaveTemplateParams;
+        result: ProjectSaveTemplateResult;
     };
     "project.save": {
         params: ProjectSaveParams;
@@ -4883,11 +4919,22 @@ export declare class GeneratedApi {
          */
         get: (params?: ProjectGetParams) => Promise<ProjectGetResult>;
         /**
-         * Start a new, empty project: one clock, one audio track, one MIDI track.
-         * Unsaved changes in the current project are lost.
-         * Errors: ShowLocked.
+         * Start a new project: empty, or from a template.
+         * With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.
+         * Errors: NotFound, Failed, ShowLocked.
          */
-        new: () => Promise<ProjectNewResult>;
+        new: (params?: ProjectNewParams) => Promise<ProjectNewResult>;
+        /**
+         * List the project templates.
+         * The built-in templates first, then the person's own by name. A person's template with a built-in's id stands in for it.
+         */
+        templates: () => Promise<ProjectTemplatesResult>;
+        /**
+         * Save the open project as a template.
+         * Writes a copy of the project, audio included, into the templates folder (~/.signalbox/templates). The open project stays the project it was: its folder and its unsaved state do not change. Only from programs on this computer.
+         * Errors: Failed, LocalOnly.
+         */
+        saveTemplate: (params: ProjectSaveTemplateParams) => Promise<ProjectSaveTemplateResult>;
         /**
          * Save the project to a folder on this computer.
          * Only from programs on this computer.

@@ -223,6 +223,14 @@ struct SessionState {
 // A named place on the timeline ("Verse", "Chorus"), in seconds from the
 // start, so it means the same on every clock. Saved as "markers" in
 // project.json, sorted by time.
+// A project template: see Session::templates().
+struct TemplateInfo {
+    std::string id;    // built-in: its file name; a person's: the folder's name
+    std::string name;
+    std::string description;
+    bool builtin = false;
+};
+
 struct MarkerInfo {
     std::string id;
     std::string name;
@@ -696,6 +704,21 @@ public:
     // Not part of undo, and setting it doesn't mark the project edited.
     const std::string& uiJson() const { return uiJson_; }
     void setUiJson(const std::string& text) { uiJson_ = text; }
+    // ---- project templates (SessionTemplates.cpp). A template is a project
+    // to start a new one from. Built-in ones are project documents the host
+    // registers; a person's own are project folders (<name>.signalbox, audio
+    // included) in the templates folder.
+    void setTemplateFolder(const std::string& folder);  // empty: no folder (nothing to list or save)
+    const std::string& templateFolder() const { return templateFolder_; }
+    // `jsonText` is a project document; its "template" object gives the name and description.
+    void addBuiltinTemplate(const std::string& id, const std::string& jsonText);
+    std::vector<TemplateInfo> templates() const;  // built-in first, then the person's by name
+    // Starts a new, unsaved project from a template (like newProject: the undo history starts empty).
+    bool newFromTemplate(const std::string& id, std::string& error);
+    // Saves the open project as a template called `name` without changing
+    // which project is open. `replace` overwrites one of the same name.
+    bool saveTemplate(const std::string& name, bool replace, std::string& error, std::string* id = nullptr);
+
     // ---- markers (SessionMarkers.cpp). Undoable; ids are "m1", "m2", ...
     const std::vector<MarkerInfo>& markers() const { return markers_; }
     // Adds one; an empty name picks the next free letter ("A", "B", ...). Returns its id.
@@ -1238,6 +1261,8 @@ private:
     int trackCounter_ = 0, clockCounter_ = 0, clipCounter_ = 0, takeCounter_ = 0;
     std::string projectPath_;
     std::string scratchDir_;
+    std::string templateFolder_;
+    std::vector<std::pair<TemplateInfo, std::string>> builtinTemplates_;
     bool dirty_ = false;
     uint64_t generation_ = 1;
 

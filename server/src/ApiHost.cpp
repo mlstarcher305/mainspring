@@ -1,6 +1,7 @@
 // Signalbox - a time-based platform for sending and receiving signals.
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "SignalboxTemplates.h"  // generated: kBuiltinTemplates
 #include "signalbox/api/ApiHost.h"
 
 #include <sys/stat.h>
@@ -81,6 +82,18 @@ ApiHost::ApiHost(Session& session, Options options) : session_(session), options
     else if (!options_.themesDir.empty())
         layoutsDir = (std::filesystem::path(options_.themesDir).parent_path() / "layouts").string();
     layouts_ = std::make_unique<LayoutStore>(LayoutStore::Options{layoutsDir});
+    // Project templates: the built-in ones, and the person's own beside the themes: <themes>/../templates.
+    for (const auto& t : kBuiltinTemplates) {
+        const std::string id = std::filesystem::path(t.file).stem().string();
+        session_.addBuiltinTemplate(id, t.text);
+    }
+    if (options_.themesDir == "-") {
+        session_.setTemplateFolder({});
+    } else if (!options_.themesDir.empty()) {
+        session_.setTemplateFolder((std::filesystem::path(options_.themesDir).parent_path() / "templates").string());
+    } else if (const char* home = std::getenv("HOME")) {
+        session_.setTemplateFolder((std::filesystem::path(home) / ".signalbox" / "templates").string());
+    }
     if (options_.tokenFile.empty()) options_.tokenFile = defaultTokenFile();
     if (options_.kindsDir.empty()) options_.kindsDir = defaultKindsDir();
     if (options_.kindsDir == "-") options_.kindsDir.clear();

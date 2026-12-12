@@ -443,7 +443,22 @@ describe("project.new", () => {
   test("example: New project", () => withServer([], (s) => expectResult(s, "project.new", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path","/dirty"])));
   test("emits project.changed", () => withServer([], (s) => expectEvent(s, "project.new", {}, "project.changed")));
   test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "project.new", {}, "tracks.changed")));
+  test("example: From the song starter", () => withServer([], (s) => expectResult(s, "project.new", {"template":"song-starter"}, {"path":"","dirty":false,"sampleRate":48000}, ["/path","/dirty"])));
+  test("emits project.changed", () => withServer([], (s) => expectEvent(s, "project.new", {"template":"song-starter"}, "project.changed")));
+  test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "project.new", {"template":"song-starter"}, "tracks.changed")));
+  test("example: An unknown template is not found", () => withServer([], (s) => expectError(s, "project.new", {"template":"nope"}, 1001)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.new", { notAParam: 1 }, -32602)));
+});
+
+describe("project.templates", () => {
+  test("example: The built-in templates", () => withServer([], (s) => expectResult(s, "project.templates", {}, {"templates":[{"id":"recording-session","name":"Recording session","description":"Four audio tracks, the metronome on and a one-bar count-in.","builtin":true},{"id":"song-starter","name":"Song starter","description":"Drums, bass, keys and two audio tracks at 120 BPM.","builtin":true}]}, ["/templates/0/id","/templates/1/name"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.templates", { notAParam: 1 }, -32602)));
+});
+
+describe("project.saveTemplate", () => {
+  test("example: Keep this setup", () => withServer([], (s) => expectResult(s, "project.saveTemplate", {"name":"My band"}, {"id":"My band","name":"My band","builtin":false}, ["/id","/builtin"])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.saveTemplate", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.saveTemplate", { notAParam: 1 }, -32602)));
 });
 
 describe("project.save", () => {

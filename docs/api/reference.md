@@ -3952,13 +3952,15 @@ await ms.project.get();
 
 ### project.new
 
-Start a new, empty project: one clock, one audio track, one MIDI track. Unsaved changes in the current project are lost.
+Start a new project: empty, or from a template. With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.
 
-No parameters.
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `template` | `string` | no | A template's id from project.templates. Leave out for an empty project. (1 to 200 characters) |
 
 Result: `ProjectState`
 
-Errors: 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1006 Failed (A file operation failed; the message says why.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
 OSC: not available.
 
@@ -3984,6 +3986,136 @@ await ms.project.new();
   "path": "",
   "dirty": false,
   "sampleRate": 48000
+}
+```
+
+Example, From the song starter:
+
+```ts
+await ms.project.new({ template: "song-starter" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.new",
+  "params": {
+    "template": "song-starter"
+  }
+}
+```
+
+```json
+{
+  "path": "",
+  "dirty": false,
+  "sampleRate": 48000
+}
+```
+
+Example, An unknown template is not found:
+
+```ts
+await ms.project.new({ template: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.new",
+  "params": {
+    "template": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### project.templates
+
+List the project templates. The built-in templates first, then the person's own by name. A person's template with a built-in's id stands in for it.
+
+No parameters.
+
+Result: `{ templates: Template[]; }`
+
+OSC: not available.
+
+Example, The built-in templates:
+
+```ts
+await ms.project.templates();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.templates",
+  "params": {}
+}
+```
+
+```json
+{
+  "templates": [
+    {
+      "id": "recording-session",
+      "name": "Recording session",
+      "description": "Four audio tracks, the metronome on and a one-bar count-in.",
+      "builtin": true
+    },
+    {
+      "id": "song-starter",
+      "name": "Song starter",
+      "description": "Drums, bass, keys and two audio tracks at 120 BPM.",
+      "builtin": true
+    }
+  ]
+}
+```
+
+### project.saveTemplate
+
+Save the open project as a template. Writes a copy of the project, audio included, into the templates folder (~/.signalbox/templates). The open project stays the project it was: its folder and its unsaved state do not change. Only from programs on this computer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `name` | `string` | yes | The template's name. Letters, digits, spaces, - and _ are kept; anything else becomes _. (1 to 100 characters) |
+| `replace` | `boolean` | no | Overwrite a template of the same name. |
+
+Result: `Template`
+
+Errors: 1006 Failed (A file operation failed; the message says why.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Example, Keep this setup:
+
+```ts
+await ms.project.saveTemplate({ name: "My band" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.saveTemplate",
+  "params": {
+    "name": "My band"
+  }
+}
+```
+
+```json
+{
+  "id": "My band",
+  "name": "My band",
+  "builtin": false
 }
 ```
 
@@ -16288,6 +16420,22 @@ type History = {
   redo: string[];
   /** After project.undo or project.redo: how many steps were done. */
   done?: number;
+};
+```
+
+### Template
+
+A project template: a project to start a new one from.
+
+```ts
+type Template = {
+  /** What project.new takes. */
+  id: string;
+  name: string;
+  /** One line on what it holds. Built-in templates have one. */
+  description?: string;
+  /** True for the ones that come with Signalbox; false for the person's own, which are project folders in the templates folder. */
+  builtin: boolean;
 };
 ```
 

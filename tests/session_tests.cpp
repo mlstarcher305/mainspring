@@ -2016,3 +2016,65 @@ TEST_CASE("fuzzy matching: letters in order, word starts and runs score higher")
     CHECK(fuzzyScore("quan", "Quantize") > fuzzyScore("quan", "Launch Quantize"));
     CHECK(fuzzyScore("metro", "Metronome") > fuzzyScore("metro", "Meter Options"));
 }
+
+TEST_CASE("templates: built-in and saved templates start a new unsaved project, saving one leaves the project as it was") {
+    using namespace signalbox;
+    const auto dir = tempDir("templates");
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    s.addBuiltinTemplate("starter", R"({"format":"signalbox-project","version":1,
+        "template":{"name":"Starter","description":"One MIDI track."},
+        "clocks":[{"id":"A","bpm":96,"meter":[3,4]}],
+        "tracks":[{"id":"t1","name":"Keys","kind":"midi","clock":"A"}]})");
+    // No folder: the built-in is listed, nothing can be saved.
+    std::string error;
+    REQUIRE(s.templates().size() == 1);
+    CHECK(s.templates()[0].name == "Starter");
+    CHECK(s.templates()[0].description == "One MIDI track.");
+    CHECK(s.templates()[0].builtin);
+    CHECK_FALSE(s.saveTemplate("Mine", false, error));
+
+    REQUIRE_MESSAGE(s.newFromTemplate("starter", error), error);
+    CHECK(s.state().tracks.size() == 1);
+    CHECK(s.state().tracks[0].name == "Keys");
+    CHECK(s.state().projectPath.empty());
+    CHECK_FALSE(s.state().dirty);
+    CHECK_FALSE(s.newFromTemplate("nothing", error));
+
+    // Save the project, change it, then save it as a template: the project
+    // keeps its folder and its unsaved change.
+    s.setTemplateFolder((dir / "templates").string());
+    REQUIRE_MESSAGE(s.save((dir / "Song.signalbox").string(), error), error);
+    const std::string t = s.addTrack(TrackKind::Midi, "Bass");
+    s.addMidiClip(t, 0.0, 4.0, {{0.0, 0.5, 40, 0.8f}});
+    const std::string path = s.state().projectPath;
+    std::string id;
+    REQUIRE_MESSAGE(s.saveTemplate("  My / band ", false, error, &id), error);
+    CHECK(id == "My _ band");
+    CHECK(s.state().projectPath == path);
+    CHECK(s.state().dirty);
+    CHECK(fs::exists(dir / "templates" / "My _ band.signalbox" / "project.json"));
+    CHECK_FALSE(s.saveTemplate("My _ band", false, error));
+    CHECK(error.find("already") != std::string::npos);
+    CHECK(s.saveTemplate("My _ band", true, error));
+    CHECK_FALSE(s.saveTemplate("  ", false, error));
+
+    const auto list = s.templates();
+    REQUIRE(list.size() == 2);
+    CHECK(list[0].id == "starter");
+    CHECK(list[1].id == "My _ band");
+    CHECK_FALSE(list[1].builtin);
+
+    Session o;
+    o.prepare(kRate, kBlock, 0, 2);
+    o.setTemplateFolder((dir / "templates").string());
+    REQUIRE_MESSAGE(o.newFromTemplate("My _ band", error), error);
+    REQUIRE(o.state().tracks.size() == 2);
+    CHECK(o.state().tracks[1].name == "Bass");
+    CHECK(o.state().tracks[1].clips.size() == 1);
+    CHECK(o.state().projectPath.empty());
+    CHECK_FALSE(o.state().dirty);
+    // A path is not a template id.
+    CHECK_FALSE(o.newFromTemplate("../Song", error));
+    fs::remove_all(dir);
+}
