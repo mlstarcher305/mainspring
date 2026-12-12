@@ -97,6 +97,7 @@ void SyncDevices::save() const {
     o->setProperty("timecodeFps", s.timecodeFps);
     o->setProperty("timecodeOffset", s.timecodeOffset);
     o->setProperty("timecodeIn", s.timecodeIn);
+    o->setProperty("ltcInput", s.ltcInput);
     const auto f = settingsFile();
     f.getParentDirectory().createDirectory();
     f.replaceWithText(juce::JSON::toString(juce::var(o)));
@@ -111,6 +112,7 @@ void SyncDevices::restore() {
     session_.setExternalClock(v["link"].toString().toStdString());
     session_.setTimecodeOut(static_cast<int>(v.getProperty("timecodeFps", 0)), static_cast<double>(v.getProperty("timecodeOffset", 0.0)));
     session_.setTimecodeIn(static_cast<bool>(v.getProperty("timecodeIn", false)));
+    session_.setLtcInput(static_cast<int>(v.getProperty("ltcInput", 0)));
 }
 
 juce::String SyncDevices::summary() const {
@@ -119,7 +121,7 @@ juce::String SyncDevices::summary() const {
     if (!s.externalClock.empty()) parts.add("Link");
     if (!s.midiClockIn.empty()) parts.add("MIDI in");
     if (!s.midiClockOut.empty() && outId_.isNotEmpty()) parts.add("MIDI out");
-    if (s.timecodeIn) parts.add("timecode in");
+    if (s.timecodeIn || s.ltcInput > 0) parts.add("timecode in");
     if (s.timecodeFps > 0 && outId_.isNotEmpty()) parts.add("timecode out");
     return parts.isEmpty() ? juce::String("Sync") : "Sync: " + parts.joinIntoString(", ");
 }
@@ -200,6 +202,17 @@ void SyncDevices::showMenu(juce::Component& anchor) {
     tcIn.addItem("Follow with the transport", true, s.timecodeIn, [setTcIn] { setTcIn(true); });
     addStarts(tcIn);
     menu.addSubMenu("Follow MIDI timecode in", tcIn);
+    // Timecode as audio (LTC) on one of the audio interface's inputs.
+    juce::PopupMenu ltcIn;
+    auto setLtcIn = [this, after](int input) {
+        session_.setLtcInput(input);
+        after();
+    };
+    ltcIn.addItem("Off", true, s.ltcInput == 0, [setLtcIn] { setLtcIn(0); });
+    for (int input = 1; input <= std::max(8, s.ltcInput); ++input)
+        ltcIn.addItem("Input " + juce::String(input), true, s.ltcInput == input, [setLtcIn, input] { setLtcIn(input); });
+    addStarts(ltcIn);
+    menu.addSubMenu("Follow timecode on an audio input (LTC)", ltcIn);
     menu.addSubMenu("Send MIDI timecode", tc);
     if (!s.timecodeInHeard.empty())
         menu.addItem("Timecode arriving: " + juce::String(s.timecodeInHeard) + " at " + juce::String(s.timecodeInFps, s.timecodeInFps == 29.97 ? 2 : 0) +

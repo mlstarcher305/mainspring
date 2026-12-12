@@ -40,6 +40,14 @@ void Looper::prepare(double sampleRate, int) {
     fixed_ = false;
 }
 
+bool Looper::copyLoop(std::vector<float>& left, std::vector<float>& right) const {
+    const int64_t n = length_;
+    if (n <= 0 || mode_ == Record || n > capacity_) return false;
+    left.assign(loop_[0].begin(), loop_[0].begin() + n);
+    right.assign(loop_[1].begin(), loop_[1].begin() + n);
+    return true;
+}
+
 void Looper::reset() {
     // Transport stops and locates leave the loop alone: it is a live thing.
 }

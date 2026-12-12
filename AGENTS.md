@@ -42,7 +42,7 @@ Hard rules:
 
 ## Other standing rules
 
-- "Extensions" is the user-facing word for everything people add. "Plugins" means third-party AU and VST3
+- "Extensions" is the user-facing word for everything people add. "Plugins" means third-party AU, VST3 and CLAP
   only.
 - No permanently visible instruction text in the app. Use tooltips and short empty states.
 - Channel volume is a dB number field, not a fader.

@@ -3297,7 +3297,7 @@
         },
         {
           "name": "kind",
-          "description": "What to load: \"builtin\" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot.",
+          "description": "What to load: \"builtin\" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3, Audio Unit or CLAP plugin the app's scan found, by pluginId, desktop app only), \"clap\" (a CLAP plugin by the path of its .clap file, see docs/PLUGINS.md), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot.",
           "required": true,
           "schema": {
             "$ref": "#/components/schemas/SlotKind"
@@ -3323,7 +3323,7 @@
         },
         {
           "name": "path",
-          "description": "A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as \"38 snare\" or \"D2 snare\" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer.",
+          "description": "A .dsp file (kind faust), a .wasm file (kind wasm), a .clap file (kind clap), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as \"38 snare\" or \"D2 snare\" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer.",
           "required": false,
           "schema": {
             "type": "string",
@@ -3332,7 +3332,7 @@
         },
         {
           "name": "pluginId",
-          "description": "The plugin's identifier, for kind plugin.",
+          "description": "The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded.",
           "required": false,
           "schema": {
             "type": "string",
@@ -4887,7 +4887,7 @@
         },
         {
           "name": "pluginId",
-          "description": "The plugin's identifier, for kind plugin.",
+          "description": "The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded.",
           "required": false,
           "schema": {
             "type": "string",
@@ -8633,6 +8633,7 @@
               "timecodeFps": 0,
               "timecodeOffsetSeconds": 0,
               "timecodeIn": false,
+              "ltcInput": 0,
               "timecodeInHeard": null,
               "timecodeInFps": 0
             }
@@ -8707,6 +8708,16 @@
             "type": "boolean"
           },
           "description": "Follow incoming MIDI timecode with the transport."
+        },
+        {
+          "name": "ltcInput",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "description": "Follow timecode arriving as audio (LTC) on this hardware input, 1 for the first; 0 turns it off."
         }
       ],
       "result": {
@@ -8745,6 +8756,7 @@
               "timecodeFps": 0,
               "timecodeOffsetSeconds": 0,
               "timecodeIn": false,
+              "ltcInput": 0,
               "timecodeInHeard": null,
               "timecodeInFps": 0
             }
@@ -8777,6 +8789,7 @@
               "timecodeFps": 25,
               "timecodeOffsetSeconds": 3600,
               "timecodeIn": false,
+              "ltcInput": 0,
               "timecodeInHeard": null,
               "timecodeInFps": 0
             }
@@ -8806,6 +8819,33 @@
               "timecodeFps": 0,
               "timecodeOffsetSeconds": 0,
               "timecodeIn": true,
+              "ltcInput": 0,
+              "timecodeInHeard": null,
+              "timecodeInFps": 0
+            }
+          }
+        },
+        {
+          "name": "Follow timecode as audio (LTC) on the second input",
+          "params": [
+            {
+              "name": "ltcInput",
+              "value": 2
+            }
+          ],
+          "result": {
+            "name": "sync",
+            "value": {
+              "midiClockOut": "",
+              "midiClockIn": "",
+              "link": "",
+              "linkAvailable": false,
+              "linkPeers": 0,
+              "midiClockInBpm": 0,
+              "timecodeFps": 0,
+              "timecodeOffsetSeconds": 0,
+              "timecodeIn": false,
+              "ltcInput": 2,
               "timecodeInHeard": null,
               "timecodeInFps": 0
             }
@@ -12215,6 +12255,102 @@
                 "start": 0,
                 "length": 4
               }
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.fromLooper",
+      "summary": "Keep a Looper's loop as an audio clip.",
+      "description": "Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "slot",
+          "description": "The slot the Looper is in (1 and up).",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "toTrack",
+          "description": "An audio track to put the clip on. Left out: the looper's track if it is an audio track, else a new audio track.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "start",
+          "description": "Where the clip starts, in quarters on the track's clock. Left out: the bar line at or before the playhead.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "track",
+            "clip"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "track": {
+              "$ref": "#/components/schemas/TrackId",
+              "description": "The track the clip is on."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed",
+        "tracks.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "A slot without a Looper has no loop to keep",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "slot",
+              "value": 1
             }
           ],
           "x-error": 1004
@@ -20360,7 +20496,7 @@
         },
         {
           "name": "pluginId",
-          "description": "The plugin's identifier, for kind plugin.",
+          "description": "The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded.",
           "required": false,
           "schema": {
             "type": "string",
@@ -20643,7 +20779,7 @@
         },
         {
           "name": "pluginId",
-          "description": "The plugin's identifier, for kind plugin.",
+          "description": "The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded.",
           "required": false,
           "schema": {
             "type": "string",
@@ -24799,7 +24935,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Optional features this server has: \"faust\" (live-coded Faust in slots) and \"plugins\" (VST3 and Audio Unit hosting)."
+            "description": "Optional features this server has: \"faust\" (live-coded Faust in slots) and \"plugins\" (VST3, Audio Unit and scanned CLAP plugins, in the desktop app), \"wasm\" (WebAssembly modules) and \"clap\" (CLAP plugins by file path)."
           },
           "local": {
             "type": "boolean",
@@ -25209,6 +25345,7 @@
           "faust",
           "plugin",
           "wasm",
+          "clap",
           "drums",
           "rack"
         ]
@@ -26277,6 +26414,7 @@
           "timecodeFps",
           "timecodeOffsetSeconds",
           "timecodeIn",
+          "ltcInput",
           "timecodeInHeard",
           "timecodeInFps"
         ],
@@ -26327,12 +26465,18 @@
             "type": "boolean",
             "description": "The transport follows MIDI timecode arriving on any MIDI input: it plays from where the sender is, jumps when it is more than two frames away, pauses when the timecode stops and goes where a full-frame message says. timecodeOffsetSeconds is the time of day at the start of the timeline for both directions."
           },
+          "ltcInput": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64,
+            "description": "The hardware audio input on which timecode as audio (LTC) is followed, 1 for the first; 0 when off. The transport follows it the way it follows MIDI timecode: it plays once two frames in a row agree, jumps when more than two frames away and pauses when the timecode stops. Any rate (24, 25, 29.97 drop, 30) is read from the signal. See docs/SYNC.md."
+          },
           "timecodeInHeard": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The timecode last heard while following, as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off."
+            "description": "The timecode last heard while following (MIDI timecode or LTC), as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off."
           },
           "timecodeInFps": {
             "type": "number",

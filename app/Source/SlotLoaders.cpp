@@ -1,6 +1,10 @@
 // Signalbox - a time-based platform for sending and receiving signals.
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "ClapFormat.h"
+#if SIGNALBOX_WITH_CLAP
+#include "signalbox/ClapModule.h"
+#endif
 #include "SlotLoaders.h"
 
 #include "HostedPlugin.h"
@@ -70,6 +74,17 @@ void registerSlotLoaders(Session& session, juce::AudioPluginFormatManager& forma
         return SlotLoadResult{std::move(w.processor), w.error};
     });
 #endif
+#if SIGNALBOX_WITH_CLAP
+    // A CLAP plugin named by its file and CLAP id (what the headless daemon
+    // takes too); the plugin browser uses kind "plugin" for every format.
+    session.registerSlotLoader(
+        "clap",
+        [](const SlotSpec& spec, double sampleRate, int maxBlock) {
+            auto c = loadClapPlugin(spec.path, spec.pluginId, sampleRate, maxBlock);
+            return SlotLoadResult{std::move(c.processor), c.error};
+        },
+        true);
+#endif
     session.registerSlotLoader(
         "plugin",
         [&formats, &scanner](const SlotSpec& spec, double sampleRate, int maxBlock) {
@@ -77,6 +92,20 @@ void registerSlotLoaders(Session& session, juce::AudioPluginFormatManager& forma
             const auto types = scanner.list().getTypes();
             for (const auto& d : types) {
                 if (d.createIdentifierString() != juce::String(spec.pluginId)) continue;
+#if SIGNALBOX_WITH_CLAP
+                if (d.pluginFormatName == ClapFormat::kName) {
+                    // CLAP plugins run in Signalbox's own host (in this process).
+                    const auto id = ClapFormat::clapIdOf(d);
+                    if (id.empty()) {
+                        r.error = ("could not load " + d.name + ": its file no longer holds it").toStdString();
+                        return r;
+                    }
+                    auto c = loadClapPlugin(d.fileOrIdentifier.toStdString(), id, sampleRate, maxBlock);
+                    r.processor = std::move(c.processor);
+                    r.error = c.error;
+                    return r;
+                }
+#endif
                 if (spec.sandbox) {
                     r.processor = SandboxedPlugin::create(d, sampleRate, maxBlock, r.error);
                     return r;

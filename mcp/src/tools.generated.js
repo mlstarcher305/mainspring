@@ -1196,10 +1196,11 @@ export const tools = [
             "faust",
             "plugin",
             "wasm",
+            "clap",
             "drums",
             "rack"
           ],
-          "description": "What to load: \"builtin\" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot."
+          "description": "What to load: \"builtin\" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3, Audio Unit or CLAP plugin the app's scan found, by pluginId, desktop app only), \"clap\" (a CLAP plugin by the path of its .clap file, see docs/PLUGINS.md), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot."
         },
         "name": {
           "type": "string",
@@ -1214,12 +1215,12 @@ export const tools = [
         "path": {
           "type": "string",
           "maxLength": 4096,
-          "description": "A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as \"38 snare\" or \"D2 snare\" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer."
+          "description": "A .dsp file (kind faust), a .wasm file (kind wasm), a .clap file (kind clap), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as \"38 snare\" or \"D2 snare\" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer."
         },
         "pluginId": {
           "type": "string",
           "maxLength": 1000,
-          "description": "The plugin's identifier, for kind plugin."
+          "description": "The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded."
         },
         "sandbox": {
           "type": "boolean",
@@ -1827,6 +1828,7 @@ export const tools = [
             "faust",
             "plugin",
             "wasm",
+            "clap",
             "drums",
             "rack"
           ],
@@ -1850,7 +1852,7 @@ export const tools = [
         "pluginId": {
           "type": "string",
           "maxLength": 1000,
-          "description": "The plugin's identifier, for kind plugin."
+          "description": "The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded."
         }
       },
       "required": [
@@ -3058,6 +3060,12 @@ export const tools = [
         "timecodeIn": {
           "type": "boolean",
           "description": "Follow incoming MIDI timecode with the transport."
+        },
+        "ltcInput": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64,
+          "description": "Follow timecode arriving as audio (LTC) on this hardware input, 1 for the first; 0 turns it off."
         }
       },
       "required": [],
@@ -4139,6 +4147,49 @@ export const tools = [
       "required": [
         "track",
         "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_fromLooper",
+    "method": "clips.fromLooper",
+    "description": "Keep a Looper's loop as an audio clip.\n\nWrites what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "The slot the Looper is in (1 and up)."
+        },
+        "toTrack": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "An audio track to put the clip on. Left out: the looper's track if it is an audio track, else a new audio track."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where the clip starts, in quarters on the track's clock. Left out: the bar line at or before the playhead."
+        }
+      },
+      "required": [
+        "track",
+        "slot"
       ],
       "additionalProperties": false
     },
@@ -7628,7 +7679,7 @@ export const tools = [
         "pluginId": {
           "type": "string",
           "maxLength": 1000,
-          "description": "The plugin's identifier, for kind plugin."
+          "description": "The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded."
         },
         "sandbox": {
           "type": "boolean",
@@ -7694,7 +7745,7 @@ export const tools = [
         "pluginId": {
           "type": "string",
           "maxLength": 1000,
-          "description": "The plugin's identifier, for kind plugin."
+          "description": "The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded."
         },
         "sandbox": {
           "type": "boolean",

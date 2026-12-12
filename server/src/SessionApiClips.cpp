@@ -242,6 +242,17 @@ void SessionApi::bindClips() {
             throw ApiError(errc::InvalidValue, error);
         return json{{"track", made.track}, {"clip", clipById(made.track, made.clip)}, {"notes", made.notes}};
     });
+    api_.on("clips.fromLooper", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>();
+        track(session_.state(), json(t));
+        const std::string to = p.value("toTrack", std::string());
+        if (!to.empty()) track(session_.state(), json(to));
+        Session::ClipRef made;
+        std::string error;
+        if (!session_.looperToClip(t, p["slot"].get<int>(), to, p.contains("start") ? p["start"].get<double>() : -1.0, made, error))
+            throw ApiError(errc::InvalidValue, error);
+        return json{{"track", made.track}, {"clip", clipById(made.track, made.clip)}};
+    });
     api_.on("clips.slice", [this, pieces](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);

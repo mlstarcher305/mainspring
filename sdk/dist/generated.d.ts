@@ -15,7 +15,7 @@ export interface Hello {
     apiVersion: string;
     /** The engine's sample rate in Hz. */
     sampleRate: number;
-    /** Optional features this server has: "faust" (live-coded Faust in slots) and "plugins" (VST3 and Audio Unit hosting). */
+    /** Optional features this server has: "faust" (live-coded Faust in slots) and "plugins" (VST3, Audio Unit and scanned CLAP plugins, in the desktop app), "wasm" (WebAssembly modules) and "clap" (CLAP plugins by file path). */
     capabilities: string[];
     /** True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed. */
     local: boolean;
@@ -122,7 +122,7 @@ export type TrackKind = string;
 export type MonitorMode = "off" | "auto" | "on";
 /** How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way. */
 export type ClipPlayer = "stretch" | "varispeed";
-export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack";
+export type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "clap" | "drums" | "rack";
 export interface TrackSummary {
     id: TrackId;
     name: string;
@@ -442,7 +442,9 @@ export interface SyncState {
     timecodeOffsetSeconds: number;
     /** The transport follows MIDI timecode arriving on any MIDI input: it plays from where the sender is, jumps when it is more than two frames away, pauses when the timecode stops and goes where a full-frame message says. timecodeOffsetSeconds is the time of day at the start of the timeline for both directions. */
     timecodeIn: boolean;
-    /** The timecode last heard while following, as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
+    /** The hardware audio input on which timecode as audio (LTC) is followed, 1 for the first; 0 when off. The transport follows it the way it follows MIDI timecode: it plays once two frames in a row agree, jumps when more than two frames away and pauses when the timecode stops. Any rate (24, 25, 29.97 drop, 30) is read from the signal. See docs/SYNC.md. */
+    ltcInput: number;
+    /** The timecode last heard while following (MIDI timecode or LTC), as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
     timecodeInHeard: string | null;
     /** The rate of the timecode heard: 24, 25, 29.97 (drop frame) or 30. 0 when none. */
     timecodeInFps: number;
@@ -1761,15 +1763,15 @@ export interface SlotsSetParams {
     track: TrackId;
     /** 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. */
     slot: number;
-    /** What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. */
+    /** What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3, Audio Unit or CLAP plugin the app's scan found, by pluginId, desktop app only), "clap" (a CLAP plugin by the path of its .clap file, see docs/PLUGINS.md), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. */
     kind: SlotKind;
     /** Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module. */
     name?: string;
     /** Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. */
     code?: string;
-    /** A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. */
+    /** A .dsp file (kind faust), a .wasm file (kind wasm), a .clap file (kind clap), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. */
     path?: string;
-    /** The plugin's identifier, for kind plugin. */
+    /** The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. */
     pluginId?: string;
     /** For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux. */
     sandbox?: boolean;
@@ -1914,7 +1916,7 @@ export interface MixerSetBusSlotParams {
     code?: string;
     /** A .dsp file on this computer, for kind faust. Only from programs on this computer. */
     path?: string;
-    /** The plugin's identifier, for kind plugin. */
+    /** The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. */
     pluginId?: string;
 }
 /** Result of mixer.setBusSlot. */
@@ -2276,6 +2278,8 @@ export interface SyncSetParams {
     timecodeOffsetSeconds?: number;
     /** Follow incoming MIDI timecode with the transport. */
     timecodeIn?: boolean;
+    /** Follow timecode arriving as audio (LTC) on this hardware input, 1 for the first; 0 turns it off. */
+    ltcInput?: number;
 }
 /** Result of sync.set. */
 export type SyncSetResult = SyncState;
@@ -2608,6 +2612,23 @@ export type ClipsToMidiResult = {
     clip: Clip;
     /** How many notes were written. */
     notes: number;
+};
+/** Parameters of clips.fromLooper. */
+export interface ClipsFromLooperParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The slot the Looper is in (1 and up). */
+    slot: number;
+    /** An audio track to put the clip on. Left out: the looper's track if it is an audio track, else a new audio track. */
+    toTrack?: TrackId;
+    /** Where the clip starts, in quarters on the track's clock. Left out: the bar line at or before the playhead. */
+    start?: number;
+}
+/** Result of clips.fromLooper. */
+export type ClipsFromLooperResult = {
+    /** The track the clip is on. */
+    track: TrackId;
+    clip: Clip;
 };
 /** Parameters of clips.slice. */
 export interface ClipsSliceParams {
@@ -3446,7 +3467,7 @@ export interface MidifxAddParams {
     code?: string;
     /** A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. */
     path?: string;
-    /** The plugin's identifier, for kind plugin. */
+    /** The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. */
     pluginId?: string;
     /** For plugins: run it in its own process (see slots.set). */
     sandbox?: boolean;
@@ -3467,7 +3488,7 @@ export interface MidifxSetParams {
     code?: string;
     /** A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. */
     path?: string;
-    /** The plugin's identifier, for kind plugin. */
+    /** The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. */
     pluginId?: string;
     /** For plugins: run it in its own process (see slots.set). */
     sandbox?: boolean;
@@ -4203,6 +4224,10 @@ export interface Methods {
     "clips.toMidi": {
         params: ClipsToMidiParams;
         result: ClipsToMidiResult;
+    };
+    "clips.fromLooper": {
+        params: ClipsFromLooperParams;
+        result: ClipsFromLooperResult;
     };
     "clips.slice": {
         params: ClipsSliceParams;
@@ -5125,6 +5150,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         toMidi: (params: ClipsToMidiParams) => Promise<ClipsToMidiResult>;
+        /**
+         * Keep a Looper's loop as an audio clip.
+         * Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        fromLooper: (params: ClipsFromLooperParams) => Promise<ClipsFromLooperResult>;
         /**
          * Cut a clip into pieces.
          * Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.

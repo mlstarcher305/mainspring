@@ -638,6 +638,14 @@ public:
     struct ClipRef {
         std::string track, clip;
     };
+    // Keeps what a Looper in a track's slot holds as an audio clip (and a
+    // WAV file in the project's audio folder): on `toTrack`, or on the
+    // looper's own track when that is an audio track, or else on a new audio
+    // track. The clip starts at `start` (quarters; negative: the bar line at
+    // or before the playhead) and follows the tempo from the tempo it was
+    // looped at. The looper keeps its loop. One undo step.
+    bool looperToClip(const std::string& trackId, int slot, const std::string& toTrack, double start, ClipRef& out,
+                      std::string& error);
     // Linked clips: MIDI clips that share one set of notes, controller points
     // and loop length, so an edit to one is an edit to all (a chorus written
     // once). Each keeps its own place, length, offset, name and mute.
@@ -950,11 +958,14 @@ public:
         int timecodeFps = 0;        // MIDI timecode out: 24, 25 or 30 frames a second; 0 is off
         double timecodeOffset = 0;  // the time of day at the timeline's start, in seconds
         bool timecodeIn = false;    // the transport follows incoming MIDI timecode
+        int ltcInput = 0;           // the hardware input timecode as audio (LTC) is followed on; 0 is off
         std::string timecodeInHeard;  // the timecode last heard, "hh:mm:ss:ff" (";ff" for drop frame); "" when none
         double timecodeInFps = 0;     // its rate: 24, 25, 29.97 or 30; 0 when none
     };
     // Follow MIDI timecode arriving on any MIDI input. The timeline's start is the offset of setTimecodeOut.
     void setTimecodeIn(bool on);
+    // Follow LTC (timecode as audio) on a hardware input, 1 to 64; 0 turns it off.
+    bool setLtcInput(int input);
     // MIDI timecode goes to the same device as MIDI clock out.
     bool setTimecodeOut(int fps, double offsetSeconds);
     bool setMidiClockOut(const std::string& clock);

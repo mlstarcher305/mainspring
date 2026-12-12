@@ -10,6 +10,7 @@
 
 #include "signalbox/Session.h"
 #include "signalbox/AudioToMidi.h"
+#include "signalbox/Looper.h"
 #include "signalbox/Transients.h"
 
 namespace fs = std::filesystem;
@@ -282,6 +283,84 @@ bool Session::clipToMidi(const std::string& trackId, const std::string& clipId, 
                 clipsChanged(*tm);
             }
     out.notes = static_cast<int>(notes.size());
+    return true;
+}
+
+bool Session::looperToClip(const std::string& trackId, int slot, const std::string& toTrack, double start, ClipRef& out,
+                           std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    if (!m) {
+        error = "no track '" + trackId + "'";
+        return false;
+    }
+    const auto* looper = dynamic_cast<const Looper*>(slotProcessor(trackId, slot));
+    if (!looper) {
+        error = "slot " + std::to_string(slot) + " of '" + trackId + "' holds no Looper";
+        return false;
+    }
+    if (!toTrack.empty()) {
+        const TrackModel* t = findModel(toTrack);
+        if (!t) {
+            error = "no track '" + toTrack + "'";
+            return false;
+        }
+        if (t->kind != "audio") {
+            error = "the loop needs an audio track, and '" + toTrack + "' is not one";
+            return false;
+        }
+    }
+    auto audio = std::make_shared<AudioData>();
+    audio->sampleRate = sampleRate_;
+    audio->channels.resize(2);
+    if (!looper->copyLoop(audio->channels[0], audio->channels[1])) {
+        error = looper->mode() == Looper::Record ? "the loop is still being recorded: close it first (Play or Dub)" : "the looper holds no loop yet";
+        return false;
+    }
+    if (audio->channels[0] == audio->channels[1]) audio->channels.pop_back();  // a mono source stays mono
+
+    const std::string dir = projectPath_.empty() ? scratchDir_ : (fs::path(projectPath_) / "audio").string();
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    const std::string stem = fileSafe(m->name) + " loop";
+    std::string file;
+    for (int n = 1;; ++n) {
+        file = (fs::path(dir) / (stem + (n > 1 ? " " + std::to_string(n) : "") + ".wav")).string();
+        if (!fs::exists(file, ec)) break;
+    }
+    if (!writeWav(file, *audio, 32)) {
+        error = "could not write " + file;
+        return false;
+    }
+    const std::string clock = m->clock;
+    const std::string name = m->name;
+    const bool ownTrack = m->kind == "audio";
+    if (start < 0) {
+        start = quarterAt(clock, samplesToSeconds(engine_->position()));
+        if (const ClockModel* cm = findClockModel(clock); cm && cm->map) start = cm->map->barStartAtOrBefore(start + 1e-6);
+    }
+
+    EditScope editScope(*this, "Loop to clip");
+    out = {};
+    out.track = !toTrack.empty() ? toTrack : ownTrack ? trackId : addTrack("audio", name + " loop", clock);
+    if (out.track.empty()) {
+        error = "could not add a track for the loop";
+        return false;
+    }
+    out.clip = addAudioClip(out.track, file, start, error);
+    if (out.clip.empty()) return false;
+    // It follows the tempo from here on: looped at today's tempo, it stays in time when the tempo moves.
+    if (TrackModel* tm = findModel(out.track))
+        for (auto& c : tm->clips)
+            if (c.id == out.clip && !c.stretch) {
+                const double bpm = tempoAt(tm->clock, start);
+                const double end = quarterAt(tm->clock, secondsAt(tm->clock, start) + static_cast<double>(c.sourceFrames) / sampleRate_);
+                if (bpm > 0 && std::abs(tempoAt(tm->clock, std::max(start, end - 1e-6)) - bpm) < 1e-6) {
+                    c.stretch = true;
+                    c.sourceBpm = bpm;
+                    c.length = end - start;
+                    clipsChanged(*tm);
+                }
+            }
     return true;
 }
 

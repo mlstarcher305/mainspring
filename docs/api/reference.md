@@ -2161,11 +2161,11 @@ Put an instrument or effect in a track's slot, or empty it. Loading happens in t
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. (≥ 0, ≤ 127) |
-| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "drums", "rack") |
+| `kind` | `SlotKind` | yes | What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3, Audio Unit or CLAP plugin the app's scan found, by pluginId, desktop app only), "clap" (a CLAP plugin by the path of its .clap file, see docs/PLUGINS.md), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "clap", "drums", "rack") |
 | `name` | `string` | no | Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. (up to 1000000 characters) |
-| `path` | `string` | no | A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. (up to 4096 characters) |
-| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `path` | `string` | no | A .dsp file (kind faust), a .wasm file (kind wasm), a .clap file (kind clap), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. (up to 4096 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. (up to 1000 characters) |
 | `sandbox` | `boolean` | no | For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux. |
 
 Result: `SlotState`
@@ -3076,11 +3076,11 @@ Put an effect in one of a bus's insert slots, or empty it. Unlike track slots, b
 |---|---|---|---|
 | `bus` | `BusId` | yes | The bus. (1 to 64 characters) |
 | `slot` | `number` | yes | 0 and up, in order. A slot past the end of the chain grows it (to at most 127). (≥ 0, ≤ 127) |
-| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "drums", "rack") |
+| `kind` | `SlotKind` | yes | "faust", "plugin", "builtin", or "" to empty the slot. (one of "", "builtin", "faust", "plugin", "wasm", "clap", "drums", "rack") |
 | `name` | `string` | no | A display name, or the built-in name. (up to 200 characters) |
 | `code` | `string` | no | Faust source code, for kind faust. (up to 200000 characters) |
 | `path` | `string` | no | A .dsp file on this computer, for kind faust. Only from programs on this computer. (up to 4096 characters) |
-| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. (up to 1000 characters) |
 
 Result: `Bus`
 
@@ -5774,6 +5774,7 @@ await ms.sync.get();
   "timecodeFps": 0,
   "timecodeOffsetSeconds": 0,
   "timecodeIn": false,
+  "ltcInput": 0,
   "timecodeInHeard": null,
   "timecodeInFps": 0
 }
@@ -5791,6 +5792,7 @@ Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, 
 | `timecodeFps` | `0 \| 24 \| 25 \| 30` | no | Send MIDI timecode for the timeline at this many frames a second; 0 turns it off. (one of 0, 24, 25, 30) |
 | `timecodeOffsetSeconds` | `number` | no | The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00). (≥ 0, < 86400) |
 | `timecodeIn` | `boolean` | no | Follow incoming MIDI timecode with the transport. |
+| `ltcInput` | `number` | no | Follow timecode arriving as audio (LTC) on this hardware input, 1 for the first; 0 turns it off. (≥ 0, ≤ 64) |
 
 Result: `SyncState`
 
@@ -5826,6 +5828,7 @@ await ms.sync.set({ midiClockOut: "a" });
   "timecodeFps": 0,
   "timecodeOffsetSeconds": 0,
   "timecodeIn": false,
+  "ltcInput": 0,
   "timecodeInHeard": null,
   "timecodeInFps": 0
 }
@@ -5860,6 +5863,7 @@ await ms.sync.set({ timecodeFps: 25, timecodeOffsetSeconds: 3600 });
   "timecodeFps": 25,
   "timecodeOffsetSeconds": 3600,
   "timecodeIn": false,
+  "ltcInput": 0,
   "timecodeInHeard": null,
   "timecodeInFps": 0
 }
@@ -5893,6 +5897,41 @@ await ms.sync.set({ timecodeIn: true });
   "timecodeFps": 0,
   "timecodeOffsetSeconds": 0,
   "timecodeIn": true,
+  "ltcInput": 0,
+  "timecodeInHeard": null,
+  "timecodeInFps": 0
+}
+```
+
+Example, Follow timecode as audio (LTC) on the second input:
+
+```ts
+await ms.sync.set({ ltcInput: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "sync.set",
+  "params": {
+    "ltcInput": 2
+  }
+}
+```
+
+```json
+{
+  "midiClockOut": "",
+  "midiClockIn": "",
+  "link": "",
+  "linkAvailable": false,
+  "linkPeers": 0,
+  "midiClockInBpm": 0,
+  "timecodeFps": 0,
+  "timecodeOffsetSeconds": 0,
+  "timecodeIn": false,
+  "ltcInput": 2,
   "timecodeInHeard": null,
   "timecodeInFps": 0
 }
@@ -7801,6 +7840,47 @@ await ms.clips.toMidi({ track: "bells", clip: "c1" });
   "params": {
     "track": "bells",
     "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clips.fromLooper
+
+Keep a Looper's loop as an audio clip. Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `slot` | `number` | yes | The slot the Looper is in (1 and up). (≥ 0, ≤ 127) |
+| `toTrack` | `TrackId` | no | An audio track to put the clip on. Left out: the looper's track if it is an audio track, else a new audio track. (1 to 64 characters) |
+| `start` | `number` | no | Where the clip starts, in quarters on the track's clock. Left out: the bar line at or before the playhead. (≥ 0) |
+
+Result: `{ /** The track the clip is on. */ track: TrackId; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `tracks.changed`
+
+Example, A slot without a Looper has no loop to keep:
+
+```ts
+await ms.clips.fromLooper({ track: "bells", slot: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.fromLooper",
+  "params": {
+    "track": "bells",
+    "slot": 1
   }
 }
 ```
@@ -13064,7 +13144,7 @@ Add a MIDI effect to a track: an arpeggiator, a chord, a scale, a Wasm MIDI effe
 | `name` | `string` | no | Built-in effect name, or a display name for a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | The module's bytes in base64, for kind wasm. (up to 1000000 characters) |
 | `path` | `string` | no | A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
-| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. (up to 1000 characters) |
 | `sandbox` | `boolean` | no | For plugins: run it in its own process (see slots.set). |
 
 Result: `MidiEffect`
@@ -13243,7 +13323,7 @@ Replace the MIDI effect in one place of a track's chain. Keeps its place and byp
 | `name` | `string` | no | Built-in effect name, or a display name for a WebAssembly module. (up to 200 characters) |
 | `code` | `string` | no | The module's bytes in base64, for kind wasm. (up to 1000000 characters) |
 | `path` | `string` | no | A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. (up to 4096 characters) |
-| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. (up to 1000 characters) |
+| `pluginId` | `string` | no | The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. (up to 1000 characters) |
 | `sandbox` | `boolean` | no | For plugins: run it in its own process (see slots.set). |
 
 Result: `MidiEffect`
@@ -16072,7 +16152,7 @@ type Hello = {
   apiVersion: string;
   /** The engine's sample rate in Hz. */
   sampleRate: number;
-  /** Optional features this server has: "faust" (live-coded Faust in slots) and "plugins" (VST3 and Audio Unit hosting). */
+  /** Optional features this server has: "faust" (live-coded Faust in slots) and "plugins" (VST3, Audio Unit and scanned CLAP plugins, in the desktop app), "wasm" (WebAssembly modules) and "clap" (CLAP plugins by file path). */
   capabilities: string[];
   /** True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed. */
   local: boolean;
@@ -16243,7 +16323,7 @@ type ClipPlayer = "stretch" | "varispeed";
 ### SlotKind
 
 ```ts
-type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack";
+type SlotKind = "" | "builtin" | "faust" | "plugin" | "wasm" | "clap" | "drums" | "rack";
 ```
 
 ### TrackSummary
@@ -16696,7 +16776,9 @@ type SyncState = {
   timecodeOffsetSeconds: number;
   /** The transport follows MIDI timecode arriving on any MIDI input: it plays from where the sender is, jumps when it is more than two frames away, pauses when the timecode stops and goes where a full-frame message says. timecodeOffsetSeconds is the time of day at the start of the timeline for both directions. */
   timecodeIn: boolean;
-  /** The timecode last heard while following, as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
+  /** The hardware audio input on which timecode as audio (LTC) is followed, 1 for the first; 0 when off. The transport follows it the way it follows MIDI timecode: it plays once two frames in a row agree, jumps when more than two frames away and pauses when the timecode stops. Any rate (24, 25, 29.97 drop, 30) is read from the signal. See docs/SYNC.md. */
+  ltcInput: number;
+  /** The timecode last heard while following (MIDI timecode or LTC), as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
   timecodeInHeard: string | null;
   /** The rate of the timecode heard: 24, 25, 29.97 (drop frame) or 30. 0 when none. */
   timecodeInFps: number;

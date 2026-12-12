@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <optional>
 
+#include "ClapFormat.h"
 #include "HostedPlugin.h"
 #include "PluginCatalog.h"
 #include "Importer.h"
@@ -21,6 +22,8 @@
 #include "PluginSandbox.h"
 #include "PluginScanner.h"
 #include "SelfTest.h"
+#include "SlotLoaders.h"
+#include "signalbox/Session.h"
 #include "signalbox/Engine.h"
 #include "signalbox/Instruments.h"
 #include "signalbox/Scene.h"
@@ -224,6 +227,47 @@ void runSandboxTests(juce::AudioPluginFormatManager& formats, const juce::Plugin
 #endif
 }
 
+// CLAP plugins come through the same scanner and the same "plugin" slot as
+// VST3 and Audio Units (only when a .clap file was given to the self-test).
+void runClapTests(PluginScanner& scanner, const juce::StringArray& paths) {
+#if SIGNALBOX_WITH_CLAP
+    juce::String file;
+    for (const auto& p : paths)
+        if (p.endsWithIgnoreCase(".clap")) file = p;
+    if (file.isEmpty()) return;
+    std::optional<juce::PluginDescription> gain, sine;
+    for (const auto& d : scanner.list().getTypes())
+        if (d.pluginFormatName == "CLAP" && d.fileOrIdentifier == file) (d.isInstrument ? sine : gain) = d;
+    check(gain && sine, "the scanner finds both plugins in a CLAP file, in its helper process");
+    if (!gain || !sine) return;
+    check(gain->name == "Test Gain" && gain->manufacturerName == "Signalbox tests" && !gain->isInstrument,
+          "a CLAP effect is listed with its name and maker");
+    check(PluginCatalog::idOf(*gain) != PluginCatalog::idOf(*sine), "two plugins in one CLAP file get different ids");
+    check(ClapFormat::clapIdOf(*sine) == "org.signalbox.test.sine", "a listed CLAP plugin leads back to its CLAP id");
+
+    Session session;
+    registerSlotLoaders(session, scanner.formats(), scanner);
+    session.prepare(48000.0, 256, 0, 2);
+    SlotSpec spec;
+    spec.kind = "plugin";
+    spec.pluginId = PluginCatalog::idOf(*gain).toStdString();
+    session.setSlot("t2", 1, spec);
+    std::vector<float> l(256), r(256);
+    float* out[2] = {l.data(), r.data()};
+    std::string loaded;
+    for (int i = 0; i < 400 && loaded.empty(); ++i) {
+        juce::Thread::sleep(2);
+        session.process(nullptr, 0, out, 2, 256);
+        session.idle();
+        for (const auto& t : session.state().tracks)
+            if (t.id == "t2" && t.slots.size() > 1) loaded = t.slots[1].loadedName;
+    }
+    check(loaded == "Test Gain", "a CLAP plugin loads into a plugin slot (loaded \"" + juce::String(loaded) + "\")");
+#else
+    juce::ignoreUnused(scanner, paths);
+#endif
+}
+
 // Settings > Plugins: blocked plugins keep why, can be tried again, and the
 // catalog (turned off, formats, folders, recents, presets) survives a restart.
 void runCatalogTests(PluginScanner& scanner, const PluginScanner::Result& scan, const juce::PluginDescription& delay,
@@ -271,8 +315,8 @@ void runCatalogTests(PluginScanner& scanner, const PluginScanner::Result& scan, 
 
     // Rescan everything, first with VST3 turned off: none of its plugins are checked.
     scanner.forgetAll();
-    const auto skipped = scanner.scan(paths, false, {}, {}, {"VST3"});
-    check(skipped.scanned == 0 && scanner.list().getNumTypes() == 0, "a scan with VST3 turned off checks no VST3 plugins");
+    const auto skipped = scanner.scan(paths, false, {}, {}, {"VST3", "CLAP"});
+    check(skipped.scanned == 0 && scanner.list().getNumTypes() == 0, "a scan with VST3 and CLAP turned off checks none of their plugins");
     const auto full = scanner.scan(paths, false);
     check(full.scanned > 0 && scanner.list().getNumTypes() > 0, "after forgetting everything, a scan finds the plugins again");
 }
@@ -336,7 +380,7 @@ int runSelfTest(const juce::StringArray& args) {
 #endif
 
     juce::AudioPluginFormatManager formats;
-    juce::addDefaultFormatsToManager(formats);
+    addPluginFormats(formats);
     const auto cache = juce::File::createTempFile(".xml");
     PluginScanner scanner(formats, cache);
     const auto result = scanner.scan(paths, false, [](const juce::String& s) { std::printf("  %s\n", s.toRawUTF8()); });
@@ -366,6 +410,7 @@ int runSelfTest(const juce::StringArray& args) {
           "the plugin on track B was told 90 BPM in every block (saw " + juce::String(b.minBpm) + " to " +
               juce::String(b.maxBpm) + ")");
 
+    runClapTests(scanner, paths);
     runSandboxTests(formats, delayDesc, a.onsets);
     runCatalogTests(scanner, result, delayDesc, paths);
     runLibraryTests(delayDesc);

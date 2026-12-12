@@ -36,12 +36,22 @@ for some bars, choose Dub or Play during your last bar. The loop closes on the b
 
 - The loop plays whether or not the transport runs. Stop and locate leave it alone.
 - The loop holds up to two minutes and lives in memory only. It is not saved with the project, and it
-  is lost when the audio device's sample rate changes. To keep a loop, record the track.
+  is lost when the audio device's sample rate changes. To keep a loop, turn it into a clip (below).
 - A loop made at one tempo does not follow later tempo changes.
 - The loop's ends fade for 3 ms so the loop point does not click.
+
+## Keeping a loop
+
+Open the Looper's menu on its device card and choose **Keep the loop as a clip**. The loop is written
+to an audio file in the project's audio folder and placed as a clip at the bar the playhead is in: on
+the looper's own track when that is an audio track, otherwise on a new audio track next to it. The clip
+is as long as the loop and follows the tempo from then on. The looper keeps playing its loop, so set it
+to Stop or Clear once the clip plays, or you hear both. It is one undo step, and it is not offered
+while the first pass is still being recorded.
 
 ## For agents
 
 Set parameters with the same calls as any device parameter (`mixer.setParameter`, see the API
 reference). The parameter says what was asked for; with Sync on, the change takes effect at the next
-bar line. There is no call that reads the loop's audio or its length.
+bar line. `clips.fromLooper { track, slot, toTrack?, start? }` keeps the loop as an audio clip and
+returns the clip, whose length tells you how long the loop is.

@@ -98,6 +98,115 @@ std::vector<LtcFrame> ltcDecode(const float* audio, int64_t numSamples, double s
     return out;
 }
 
+void LtcReader::bit(uint8_t b) {
+    bits_[static_cast<size_t>(at_)] = b;
+    at_ = (at_ + 1) % 80;
+    if (count_ < 80) ++count_;
+}
+
+int LtcReader::feed(const float* audio, int numFrames, double sampleRate, std::array<Frame, 8>& out) {
+    int found = 0;
+    // A bit lasts between 1/2400 s (30 frames a second) and 1/1920 s (24);
+    // half of one is always shorter than 1/3000 s, a whole one never is.
+    const double shortest = sampleRate / 6000.0, split = sampleRate / 3000.0, longest = sampleRate / 1500.0;
+    const float decay = static_cast<float>(std::exp(-1.0 / (sampleRate * 0.05)));
+    for (int i = 0; i < numFrames; ++i, ++now_) {
+        const float v = audio[i];
+        const float mag = std::abs(v);
+        peak_ = std::max(mag, peak_ * decay);
+        if (mag < std::max(0.002f, peak_ * 0.2f)) continue;  // inside the edge, or silence
+        const bool h = v > 0;
+        if (!known_) {
+            known_ = true;
+            high_ = h;
+            continue;
+        }
+        if (h == high_) continue;
+        high_ = h;
+        const double gap = lastEdge_ < 0 ? 0.0 : static_cast<double>(now_ - lastEdge_);
+        lastEdge_ = now_;
+        if (gap < shortest || gap > longest) {  // not timecode, or a pause: start over
+            count_ = 0;
+            half_ = false;
+            lastFrameEnd_ = -1;
+            continue;
+        }
+        if (gap >= split) {
+            half_ = false;
+            bit(0);
+        } else if (half_) {
+            half_ = false;
+            bit(1);
+        } else {
+            half_ = true;
+            continue;
+        }
+        if (count_ < 80) continue;
+        // at_ is the oldest bit, so the frame's bit k is bits_[(at_ + k) % 80].
+        auto b = [&](int k) { return bits_[static_cast<size_t>((at_ + k) % 80)]; };
+        bool sync = true;
+        for (int k = 0; k < 16 && sync; ++k) sync = b(64 + k) == kSync[k];
+        if (!sync) continue;
+        auto num = [&](int from, int n) {
+            int value = 0;
+            for (int k = 0; k < n; ++k) value |= b(from + k) << k;
+            return value;
+        };
+        Frame f;
+        f.offset = i;
+        f.time = {num(48, 4) + 10 * num(56, 2), num(32, 4) + 10 * num(40, 3), num(16, 4) + 10 * num(24, 3), num(0, 4) + 10 * num(8, 2)};
+        if (lastFrameEnd_ >= 0) {
+            const double fps = sampleRate / static_cast<double>(now_ - lastFrameEnd_);
+            f.rate = fps < 24.5 ? 0 : fps < 27.0 ? 1 : b(10) ? 2 : 3;
+        }
+        lastFrameEnd_ = now_;
+        count_ = 0;  // the next frame needs its own 80 bits
+        if (f.time.hours < 24 && f.time.minutes < 60 && f.time.seconds < 60 && f.time.frames < 30 && found < static_cast<int>(out.size()))
+            out[static_cast<size_t>(found++)] = f;
+    }
+    return found;
+}
+
+LtcFollower::Action LtcFollower::frame(const Timecode& time, int rate, int64_t deviceSample, double offsetSeconds,
+                                       double positionSeconds, bool playing) {
+    Action a;
+    lastFrame_ = deviceSample;
+    if (rate < 0) {  // the first frame after a pause: the speed is not known yet
+        lastSeconds_ = -1.0;
+        return a;
+    }
+    const double frameSeconds = timecodeFrameSeconds(rate);
+    const double seconds = timecodeSeconds(time, rate);
+    const bool inARow = lastSeconds_ >= 0 && rate == rate_ && std::abs(seconds - (lastSeconds_ + frameSeconds)) < frameSeconds * 0.5;
+    lastSeconds_ = seconds;
+    last_ = time;
+    rate_ = rate;
+    heard_ = true;
+    if (!inARow) return a;  // one frame alone could be noise, or the sender jumping
+    // The frame that just ended was `time`; now it is one frame later.
+    const double target = seconds + frameSeconds - offsetSeconds;
+    if (target < 0) return a;  // before the start of the timeline
+    running_ = true;
+    if (!playing) {
+        a.kind = Action::Kind::PlayFrom;
+        a.seconds = target;
+    } else if (std::abs(positionSeconds - target) > 2.0 * frameSeconds) {
+        a.kind = Action::Kind::Locate;
+        a.seconds = target;
+    }
+    return a;
+}
+
+LtcFollower::Action LtcFollower::idle(int64_t deviceSample, double sampleRate, bool playing) {
+    Action a;
+    // A frame takes at most 1/24 s; a tenth of a second without one means the sender stopped.
+    if (!running_ || lastFrame_ < 0 || deviceSample - lastFrame_ < static_cast<int64_t>(sampleRate * 0.1)) return a;
+    running_ = false;
+    lastSeconds_ = -1.0;
+    if (playing) a.kind = Action::Kind::Pause;
+    return a;
+}
+
 void LtcOut::prepare(double sampleRate, int) {
     sampleRate_ = sampleRate > 0 ? sampleRate : 48000.0;
     // Edges take about 40 microseconds, as the standard asks, instead of one sample.

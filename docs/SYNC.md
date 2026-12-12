@@ -99,7 +99,26 @@ MIDI. **Timecode (LTC)** is a built-in effect that makes that signal:
 While the transport plays it sends the timeline's time, each frame starting on the exact sample the
 timeline reaches it, and it follows jumps and loops. Stopped, it is silent, which readers take as
 "stopped". Over the API it is a slot like any other: `slots.set` with `kind: "builtin"`,
-`name: "ltc"`. There is no drop-frame rate, and Signalbox does not read LTC yet (use MIDI timecode in).
+`name: "ltc"`. There is no drop-frame rate when sending.
+
+### Following LTC
+
+Signalbox also follows LTC that arrives on an input of the audio interface, from a tape machine, a
+video deck, a lighting desk or another computer: **Sync > Follow timecode on an audio input (LTC)** and
+pick the input the cable is on. **Timeline starts at** in the same menu says which time of day is the
+start of the timeline (it is shared with MIDI timecode).
+
+It behaves like MIDI timecode in. The transport starts once two frames in a row agree (about a tenth of
+a second), on the sample the timecode says; it jumps when it is more than two frames away, and pauses
+when the timecode has been silent for a tenth of a second. The rate is read from the signal: 24, 25,
+30 and 29.97 drop frame all work, at any level from a few millivolts up and either polarity. Timecode
+running backwards or far off speed (shuttling tape) is ignored until it plays normally again. As with
+MIDI timecode, it jumps into place instead of bending its speed to a drifting sender, so both ends
+should run from the same word clock for long takes. While it is on, MIDI clock in only sets the tempo.
+
+No track is needed for this and the input does not have to be record-armed. Over the API:
+`sync.set { ltcInput: 2 }` (0 turns it off); `sync.get` reports `timecodeInHeard` and `timecodeInFps`
+for whichever timecode is followed.
 
 ## MIDI out per track
 
@@ -121,7 +140,8 @@ await sb.tracks.setMidiOutput({ track: "bells", device: "IAC Driver Bus 1", chan
 ```js
 await sb.sync.set({ midiClockOut: "A", link: "" });
 const s = await sb.sync.get();  // { midiClockOut, midiClockIn, link, linkAvailable, linkPeers, midiClockInBpm,
-                                //   timecodeFps, timecodeOffsetSeconds }
+                                //   timecodeFps, timecodeOffsetSeconds, timecodeIn, ltcInput,
+                                //   timecodeInHeard, timecodeInFps }
 await sb.sync.set({ timecodeFps: 25, timecodeOffsetSeconds: 3600 });  // MTC at 25 fps from 01:00:00:00
 ```
 

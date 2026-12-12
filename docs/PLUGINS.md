@@ -1,6 +1,7 @@
 # Plugins
 
-"Plugins" in Signalbox means third-party VST3 plugins and Audio Units.
+"Plugins" in Signalbox means third-party VST3 plugins, Audio Units and CLAP
+plugins.
 Everything else people add (track types, Faust and Wasm sounds, themes,
 extensions) is an extension, managed in Settings > Extensions.
 
@@ -29,13 +30,57 @@ submenu per vendor.
 - **Problems**: plugins a scan blocked, with what happened (crashed, hung,
   opened but held nothing usable), when, and how many tries. Try selected
   again or try all again after updating a plugin.
-- **Formats and folders**: turn VST3 or Audio Units on or off (off = not
+- **Formats and folders**: turn VST3, Audio Units or CLAP on or off (off = not
   scanned and not listed). Search the standard folders or not, and add extra
   folders (an external drive, a portable folder, your own builds). Audio
   Units have no folders: macOS lists every installed Audio Unit itself.
 - **Scan for new plugins** checks only new or changed files. **Rescan
   everything** forgets earlier results, blocks included, and checks all.
   A scan also drops plugins that were uninstalled.
+
+## CLAP plugins
+
+[CLAP](https://cleveraudio.org) is an open plugin format (MIT licence); many
+free and commercial instruments and effects ship as `.clap` files. Signalbox
+finds them in the standard folders (`~/Library/Audio/Plug-Ins/CLAP` and
+`/Library/Audio/Plug-Ins/CLAP` on macOS, `~/.clap` and `/usr/lib/clap` on
+Linux, plus anything in `$CLAP_PATH`) and in your extra folders. After a scan
+they sit beside VST3s and Audio Units everywhere: the library, the slot
+menus, Settings > Plugins, favorites, presets. One `.clap` file can hold
+several plugins; each is listed on its own.
+
+What works: stereo and mono instruments and effects, notes (CLAP note events
+or MIDI, whichever the plugin takes), parameters as knobs on the device card
+(a stepped parameter with up to 32 named steps becomes a drop-down), so
+automation, modulation and MIDI learn work as for any device; state saved
+with the project; reported latency; the track's own tempo, meter and
+position.
+
+Not yet: the plugin's own window (the device card is its interface), extra
+inputs such as a sidechain, per-note expression, and running in its own
+process (a CLAP plugin always runs inside Signalbox; scanning still happens
+in the helper process, so a plugin that crashes while it is scanned is
+blocked like any other).
+
+For agents and scripts there are two ways to load one:
+
+```sh
+# Any plugin the app's scan found, whatever its format (desktop app):
+signalbox slots set t1 1 plugin --plugin-id "<identifier>"
+# A CLAP plugin straight from its file; also works in the headless signalboxd:
+signalbox slots set t1 1 clap --path ~/.clap/Reverb.clap --plugin-id com.example.reverb
+```
+
+`--plugin-id` is the plugin's CLAP id; left out, the file's first plugin
+loads. Kind `clap` is refused for callers on another computer and for
+extensions, because a plugin is a native program. `session.hello` lists the
+capability `clap` when the build has CLAP hosting (CMake option
+`SIGNALBOX_WITH_CLAP`, on by default).
+
+Code: `clap/` (the host, no JUCE: `signalbox/ClapModule.h`),
+`app/Source/ClapFormat.*` (how the scanner and catalog see CLAP files).
+Tests: `clap.host` (two test plugins in `tests/clap/TestPlugins.cpp`) and
+the CLAP checks in `host.plugins`.
 
 ## Presets
 

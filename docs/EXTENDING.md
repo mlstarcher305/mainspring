@@ -37,7 +37,7 @@ a MIDI effect.
 
 These are **modules**: one Faust (`.dsp`) or WebAssembly (`.wasm`) file each, sandboxed, loaded on the audio
 thread. A module has parameters, and Signalbox draws them as knobs on the device card, automates them,
-MIDI-learns them and saves them, with no extra work. Third-party AU and VST3 **plugins** fill the same three
+MIDI-learns them and saves them, with no extra work. Third-party AU, VST3 and CLAP **plugins** fill the same three
 roles.
 
 | Kind | Is | Put it in | Loads with | Read |

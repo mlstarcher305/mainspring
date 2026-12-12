@@ -92,7 +92,7 @@ was grown or shrunk; then `"slotCount"` (1 to 128) gives the length, and files w
 Groups and buses save their chain as the length of their `slots` list. `kind` picks what loads it:
 `"builtin"` (with `name`: `synth`, `click` or `test-tone`), `"faust"` (with `path` to a `.dsp` file, reloaded
 when it changes if `watch` is true, or inline `code`), `"plugin"` (with `plugin`, the plugin's identifier
-string, and `name`). A slot may also carry `state`: the processor's own settings as text (for a plugin,
+string, and `name`), `"clap"` (with `path` to a `.clap` file and `plugin`, the CLAP id). A slot may also carry `state`: the processor's own settings as text (for a plugin,
 its state blob in base64), saved on every save and handed back when it loads.
 
 **Clips.** Positions are in quarter notes **on the track's own clock**, so a clip stays on its bar when that

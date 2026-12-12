@@ -79,3 +79,17 @@ if(SIGNALBOX_WITH_WASM)
   target_compile_definitions(signalbox-wasm-tests PRIVATE SIGNALBOX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
   add_test(NAME wasm.modules COMMAND signalbox-wasm-tests)
 endif()
+
+if(SIGNALBOX_WITH_CLAP)
+  # Two tiny CLAP plugins in one file, for the host tests.
+  add_library(signalbox-test-clap MODULE clap/TestPlugins.cpp)
+  target_include_directories(signalbox-test-clap SYSTEM PRIVATE ${SIGNALBOX_CLAP_INCLUDE})
+  set_target_properties(signalbox-test-clap PROPERTIES PREFIX "" OUTPUT_NAME "signalbox-test" SUFFIX ".clap"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/clap" CXX_VISIBILITY_PRESET hidden)
+  add_executable(signalbox-clap-tests main.cpp clap_tests.cpp)
+  target_link_libraries(signalbox-clap-tests PRIVATE signalbox::clap doctest::doctest Threads::Threads)
+  target_compile_definitions(signalbox-clap-tests PRIVATE
+    SIGNALBOX_TEST_CLAP="${CMAKE_CURRENT_BINARY_DIR}/clap/signalbox-test.clap")
+  add_dependencies(signalbox-clap-tests signalbox-test-clap)
+  add_test(NAME clap.host COMMAND signalbox-clap-tests)
+endif()

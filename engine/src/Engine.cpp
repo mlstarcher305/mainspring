@@ -1554,6 +1554,7 @@ void Engine::process(const float* const* in, int numInputs, float* const* out, i
     midiOut_.clear();
     followMidiClock(midiIn);
     followMidiTimecode(midiIn, numFrames);
+    followLtc(in, numInputs, numFrames);
     followExternalClock(numFrames);
 
     // A new cue plan: forget what was queued for the old one and find where
@@ -1855,7 +1856,7 @@ void Engine::followMidiClock(std::span<const MidiEvent> midiIn) {
                 }
                 break;
             case K::Locate: {
-                if (timecodeIn_.load(std::memory_order_relaxed)) break;  // timecode says where
+                if (followsTimecode()) break;  // timecode says where
                 // The timeline sample where this clock reaches the quarter.
                 const TimeMap* map = clock.map();
                 const double secs = map ? map->secondsAt(a.value) : a.value * 60.0 / clock.bpm();
@@ -1865,10 +1866,10 @@ void Engine::followMidiClock(std::span<const MidiEvent> midiIn) {
                 break;
             }
             case K::Play:
-                if (!timecodeIn_.load(std::memory_order_relaxed)) applyCommand(Command{CommandType::Play}, pos);
+                if (!followsTimecode()) applyCommand(Command{CommandType::Play}, pos);
                 break;
             case K::Pause:
-                if (!timecodeIn_.load(std::memory_order_relaxed)) pauseInPlace();
+                if (!followsTimecode()) pauseInPlace();
                 break;
             case K::None:
                 break;
@@ -1882,24 +1883,11 @@ void Engine::followMidiTimecode(std::span<const MidiEvent> midiIn, int numFrames
     if (on != timecodeInWas_) {
         timecodeFollower_.reset();
         timecodeInWas_ = on;
-        timecodeHeard_.store(-1, std::memory_order_relaxed);
+        if (ltcIn_.load(std::memory_order_relaxed) <= 0) timecodeHeard_.store(-1, std::memory_order_relaxed);
     }
     if (!on) return;
     const double offset = timecodeOffset_.load(std::memory_order_relaxed);
-    using K = MidiTimecodeFollower::Action::Kind;
-    auto act = [&](const MidiTimecodeFollower::Action& a, int at) {
-        if (a.kind == K::None) return;
-        const int64_t pos = position_.load(std::memory_order_relaxed);
-        if (a.kind == K::Pause || a.kind == K::PauseAt) pauseInPlace();
-        if (a.kind != K::Pause) {
-            // The block starts `at` samples before the message, so it starts that much earlier on the timeline.
-            const bool moving = a.kind == K::PlayFrom || (a.kind == K::Locate && playing_.load(std::memory_order_relaxed));
-            Command c{CommandType::Locate};
-            c.s0 = std::max<int64_t>(0, static_cast<int64_t>(std::llround(a.seconds * sampleRate_)) - (moving ? at : 0));
-            applyCommand(c, pos);
-        }
-        if (a.kind == K::PlayFrom) applyCommand(Command{CommandType::Play}, position_.load(std::memory_order_relaxed));
-    };
+    auto act = [&](const MidiTimecodeFollower::Action& a, int at) { applyTimecodeAction(a, at); };
     for (const auto& m : midiIn) {
         if (m.status != 0xF1 && m.status != 0xF0 && m.status != 0xF7) continue;
         const bool playing = playing_.load(std::memory_order_relaxed);
@@ -1912,6 +1900,50 @@ void Engine::followMidiTimecode(std::span<const MidiEvent> midiIn, int numFrames
     if (timecodeFollower_.receiving()) {
         const Timecode t = timecodeFollower_.heard();
         timecodeHeard_.store((timecodeFollower_.rateCode() << 24) | (t.hours << 18) | (t.minutes << 12) | (t.seconds << 6) | t.frames,
+                             std::memory_order_relaxed);
+    }
+}
+
+void Engine::applyTimecodeAction(const MidiTimecodeFollower::Action& a, int at) {
+    using K = MidiTimecodeFollower::Action::Kind;
+    if (a.kind == K::None) return;
+    const int64_t pos = position_.load(std::memory_order_relaxed);
+    if (a.kind == K::Pause || a.kind == K::PauseAt) pauseInPlace();
+    if (a.kind != K::Pause) {
+        // The block starts `at` samples before the message, so it starts that much earlier on the timeline.
+        const bool moving = a.kind == K::PlayFrom || (a.kind == K::Locate && playing_.load(std::memory_order_relaxed));
+        Command c{CommandType::Locate};
+        c.s0 = std::max<int64_t>(0, static_cast<int64_t>(std::llround(a.seconds * sampleRate_)) - (moving ? at : 0));
+        applyCommand(c, pos);
+    }
+    if (a.kind == K::PlayFrom) applyCommand(Command{CommandType::Play}, position_.load(std::memory_order_relaxed));
+}
+
+void Engine::followLtc(const float* const* in, int numInputs, int numFrames) {
+    const int input = ltcIn_.load(std::memory_order_relaxed);
+    if (input != ltcInWas_) {
+        ltcReader_.reset();
+        ltcFollower_.reset();
+        ltcInWas_ = input;
+        if (!timecodeIn_.load(std::memory_order_relaxed)) timecodeHeard_.store(-1, std::memory_order_relaxed);
+    }
+    if (input <= 0) return;
+    if (in && input <= numInputs && in[input - 1]) {
+        const double offset = timecodeOffset_.load(std::memory_order_relaxed);
+        std::array<LtcReader::Frame, 8> frames;
+        const int n = ltcReader_.feed(in[input - 1], numFrames, sampleRate_, frames);
+        for (int i = 0; i < n; ++i) {
+            const auto& f = frames[static_cast<size_t>(i)];
+            const bool playing = playing_.load(std::memory_order_relaxed);
+            const int64_t pos = position_.load(std::memory_order_relaxed);
+            const double seconds = static_cast<double>(playing ? pos + f.offset : pos) / sampleRate_;
+            applyTimecodeAction(ltcFollower_.frame(f.time, f.rate, deviceSamples_ + f.offset, offset, seconds, playing), f.offset);
+        }
+    }
+    applyTimecodeAction(ltcFollower_.idle(deviceSamples_ + numFrames, sampleRate_, playing_.load(std::memory_order_relaxed)), 0);
+    if (ltcFollower_.receiving()) {
+        const Timecode t = ltcFollower_.heard();
+        timecodeHeard_.store((ltcFollower_.rateCode() << 24) | (t.hours << 18) | (t.minutes << 12) | (t.seconds << 6) | t.frames,
                              std::memory_order_relaxed);
     }
 }

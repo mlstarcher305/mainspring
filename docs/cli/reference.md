@@ -574,11 +574,11 @@ signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [-
 
 - `<track>` (string): The track's id.
 - `<slot>` (integer): 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between.
-- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack"): What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "clap" | "drums" | "rack"): What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3, Audio Unit or CLAP plugin the app's scan found, by pluginId, desktop app only), "clap" (a CLAP plugin by the path of its .clap file, see docs/PLUGINS.md), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot.
 - `--name` (string): Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module.
 - `--code` (string): Faust source code, for kind faust; or the module's bytes in base64, for kind wasm.
-- `--path` (string): A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer.
-- `--plugin-id` (string): The plugin's identifier, for kind plugin.
+- `--path` (string): A .dsp file (kind faust), a .wasm file (kind wasm), a .clap file (kind clap), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer.
+- `--plugin-id` (string): The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded.
 - `--sandbox` (boolean): For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux.
 
 Example, put the synth on the drums:
@@ -792,11 +792,11 @@ signalbox mixer set-bus-slot <bus> <slot> <kind> [--name <string>] [--code <stri
 
 - `<bus>` (string): The bus.
 - `<slot>` (integer): 0 and up, in order. A slot past the end of the chain grows it (to at most 127).
-- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack"): "faust", "plugin", "builtin", or "" to empty the slot.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "clap" | "drums" | "rack"): "faust", "plugin", "builtin", or "" to empty the slot.
 - `--name` (string): A display name, or the built-in name.
 - `--code` (string): Faust source code, for kind faust.
 - `--path` (string): A .dsp file on this computer, for kind faust. Only from programs on this computer.
-- `--plugin-id` (string): The plugin's identifier, for kind plugin.
+- `--plugin-id` (string): The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded.
 
 Example, empty a slot:
 
@@ -1485,7 +1485,7 @@ signalbox sync get
 Choose which clocks send MIDI clock, follow MIDI clock and follow Ableton Link, and set MIDI timecode out. Leave a field out to keep it.
 
 ```
-signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--link <string>] [--timecode-fps <integer>] [--timecode-offset-seconds <number>] [--timecode-in]
+signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--link <string>] [--timecode-fps <integer>] [--timecode-offset-seconds <number>] [--timecode-in] [--ltc-input <integer>]
 ```
 
 - `--midi-clock-out` (string): Clock to send as MIDI clock.
@@ -1494,6 +1494,7 @@ signalbox sync set [--midi-clock-out <string>] [--midi-clock-in <string>] [--lin
 - `--timecode-fps` (0 | 24 | 25 | 30): Send MIDI timecode for the timeline at this many frames a second; 0 turns it off.
 - `--timecode-offset-seconds` (number): The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00).
 - `--timecode-in` (boolean): Follow incoming MIDI timecode with the transport.
+- `--ltc-input` (integer): Follow timecode arriving as audio (LTC) on this hardware input, 1 for the first; 0 turns it off.
 
 Example, send clock A as MIDI clock:
 
@@ -1947,6 +1948,19 @@ Example, turn a bell sample into its note on a new track:
 ```sh
 signalbox clips to-midi bells c1
 ```
+
+### signalbox clips from-looper
+
+Keep a Looper's loop as an audio clip.
+
+```
+signalbox clips from-looper <track> <slot> [--to-track <string>] [--start <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<slot>` (integer): The slot the Looper is in (1 and up).
+- `--to-track` (string): An audio track to put the clip on. Left out: the looper's track if it is an audio track, else a new audio track.
+- `--start` (number): Where the clip starts, in quarters on the track's clock. Left out: the bar line at or before the playhead.
 
 ### signalbox clips slice
 
@@ -3288,7 +3302,7 @@ signalbox midifx add <track> <kind> [--index <integer>] [--name <string>] [--cod
 - `--name` (string): Built-in effect name, or a display name for a WebAssembly module.
 - `--code` (string): The module's bytes in base64, for kind wasm.
 - `--path` (string): A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer.
-- `--plugin-id` (string): The plugin's identifier, for kind plugin.
+- `--plugin-id` (string): The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded.
 - `--sandbox` (boolean): For plugins: run it in its own process (see slots.set).
 
 Example, arpeggiate the bells:
@@ -3311,7 +3325,7 @@ signalbox midifx set <track> <index> <kind> [--name <string>] [--code <string>] 
 - `--name` (string): Built-in effect name, or a display name for a WebAssembly module.
 - `--code` (string): The module's bytes in base64, for kind wasm.
 - `--path` (string): A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer.
-- `--plugin-id` (string): The plugin's identifier, for kind plugin.
+- `--plugin-id` (string): The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded.
 - `--sandbox` (boolean): For plugins: run it in its own process (see slots.set).
 
 Example, swap the arpeggiator for a chord:

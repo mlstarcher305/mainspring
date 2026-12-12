@@ -112,6 +112,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.normalize">clips.normalize</a>
 <a href="#clips.transients">clips.transients</a>
 <a href="#clips.toMidi">clips.toMidi</a>
+<a href="#clips.fromLooper">clips.fromLooper</a>
 <a href="#clips.slice">clips.slice</a>
 <a href="#clips.peaks">clips.peaks</a>
 <a href="#clips.setControls">clips.setControls</a>
@@ -2177,11 +2178,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3 or Audio Unit by pluginId, desktop app only), &quot;rack&quot; (chains of devices side by side; name &quot;audio&quot; or &quot;instrument&quot; for a new one, code for a saved one, see racks.get), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;drums&quot;, &quot;rack&quot;)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>What to load: &quot;builtin&quot; (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), &quot;faust&quot; (Faust code), &quot;wasm&quot; (a WebAssembly module, see docs/WASM.md), &quot;plugin&quot; (a VST3, Audio Unit or CLAP plugin the app's scan found, by pluginId, desktop app only), &quot;clap&quot; (a CLAP plugin by the path of its .clap file, see docs/PLUGINS.md), &quot;rack&quot; (chains of devices side by side; name &quot;audio&quot; or &quot;instrument&quot; for a new one, code for a saved one, see racks.get), or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;clap&quot;, &quot;drums&quot;, &quot;rack&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Built-in name (synth, sampler, click, tone, looper, ltc), or a display name for Faust code or a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust; or the module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
-<tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as &quot;38 snare&quot; or &quot;D2 snare&quot; picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
-<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
+<tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file (kind faust), a .wasm file (kind wasm), a .clap file (kind clap), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as &quot;38 snare&quot; or &quot;D2 snare&quot; picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
+<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
 <tr><td><code>sandbox</code></td><td><code>boolean</code></td><td>For plugins: run it in its own process, so a crash or a hang there cannot take Signalbox down (the slot goes silent, or passes audio through for an effect, until it is loaded again). Adds no latency, a little CPU per block. Desktop app on macOS and Linux.</td></tr>
 </table>
 <div>Result: <code><a href="#type-SlotState">SlotState</a></code></div>
@@ -3788,6 +3789,30 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
+<section class="m" id="clips.fromLooper"><h3>clips.fromLooper</h3><p class="sum">Keep a Looper's loop as an audio clip.</p>
+<p class="desc">Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>The slot the Looper is in (1 and up). <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>toTrack</code></td><td><code>TrackId</code></td><td>An audio track to put the clip on. Left out: the looper's track if it is an audio track, else a new audio track. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>start</code></td><td><code>number</code></td><td>Where the clip starts, in quarters on the track's clock. Left out: the bar line at or before the playhead. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The track the clip is on. */ track: TrackId; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A slot without a Looper has no loop to keep</div>
+<pre>await ms.clips.fromLooper({ track: &quot;bells&quot;, slot: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.fromLooper&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;slot&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
 <section class="m" id="clips.slice"><h3>clips.slice</h3><p class="sum">Cut a clip into pieces.</p>
 <p class="desc">Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
@@ -4336,11 +4361,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>bus</code> <span class="req">required</span></td><td><code>BusId</code></td><td>The bus. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>slot</code> <span class="req">required</span></td><td><code>number</code></td><td>0 and up, in order. A slot past the end of the chain grows it (to at most 127). <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
-<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>&quot;faust&quot;, &quot;plugin&quot;, &quot;builtin&quot;, or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;drums&quot;, &quot;rack&quot;)</span></td></tr>
+<tr><td><code>kind</code> <span class="req">required</span></td><td><code>SlotKind</code></td><td>&quot;faust&quot;, &quot;plugin&quot;, &quot;builtin&quot;, or &quot;&quot; to empty the slot. <span style="color:var(--muted)">(one of &quot;&quot;, &quot;builtin&quot;, &quot;faust&quot;, &quot;plugin&quot;, &quot;wasm&quot;, &quot;clap&quot;, &quot;drums&quot;, &quot;rack&quot;)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>A display name, or the built-in name. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>Faust source code, for kind faust. <span style="color:var(--muted)">(up to 200000 characters)</span></td></tr>
 <tr><td><code>path</code></td><td><code>string</code></td><td>A .dsp file on this computer, for kind faust. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
-<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
+<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Bus">Bus</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1003</code> Capability unavailable, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
@@ -8240,6 +8265,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;timecodeFps&quot;: 0,
   &quot;timecodeOffsetSeconds&quot;: 0,
   &quot;timecodeIn&quot;: false,
+  &quot;ltcInput&quot;: 0,
   &quot;timecodeInHeard&quot;: null,
   &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
@@ -8253,6 +8279,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>timecodeFps</code></td><td><code>0 | 24 | 25 | 30</code></td><td>Send MIDI timecode for the timeline at this many frames a second; 0 turns it off. <span style="color:var(--muted)">(one of 0, 24, 25, 30)</span></td></tr>
 <tr><td><code>timecodeOffsetSeconds</code></td><td><code>number</code></td><td>The time of day at the start of the timeline, in seconds (3600 for 01:00:00:00). <span style="color:var(--muted)">(≥ 0, &lt; 86400)</span></td></tr>
 <tr><td><code>timecodeIn</code></td><td><code>boolean</code></td><td>Follow incoming MIDI timecode with the transport.</td></tr>
+<tr><td><code>ltcInput</code></td><td><code>number</code></td><td>Follow timecode arriving as audio (LTC) on this hardware input, 1 for the first; 0 turns it off. <span style="color:var(--muted)">(≥ 0, ≤ 64)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-SyncState">SyncState</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
@@ -8276,6 +8303,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;timecodeFps&quot;: 0,
   &quot;timecodeOffsetSeconds&quot;: 0,
   &quot;timecodeIn&quot;: false,
+  &quot;ltcInput&quot;: 0,
   &quot;timecodeInHeard&quot;: null,
   &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
@@ -8300,6 +8328,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;timecodeFps&quot;: 25,
   &quot;timecodeOffsetSeconds&quot;: 3600,
   &quot;timecodeIn&quot;: false,
+  &quot;ltcInput&quot;: 0,
   &quot;timecodeInHeard&quot;: null,
   &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
@@ -8323,6 +8352,31 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;timecodeFps&quot;: 0,
   &quot;timecodeOffsetSeconds&quot;: 0,
   &quot;timecodeIn&quot;: true,
+  &quot;ltcInput&quot;: 0,
+  &quot;timecodeInHeard&quot;: null,
+  &quot;timecodeInFps&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Follow timecode as audio (LTC) on the second input</div>
+<pre>await ms.sync.set({ ltcInput: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;sync.set&quot;,
+  &quot;params&quot;: {
+    &quot;ltcInput&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;midiClockOut&quot;: &quot;&quot;,
+  &quot;midiClockIn&quot;: &quot;&quot;,
+  &quot;link&quot;: &quot;&quot;,
+  &quot;linkAvailable&quot;: false,
+  &quot;linkPeers&quot;: 0,
+  &quot;midiClockInBpm&quot;: 0,
+  &quot;timecodeFps&quot;: 0,
+  &quot;timecodeOffsetSeconds&quot;: 0,
+  &quot;timecodeIn&quot;: false,
+  &quot;ltcInput&quot;: 2,
   &quot;timecodeInHeard&quot;: null,
   &quot;timecodeInFps&quot;: 0
 }</pre></div></div>
@@ -9850,7 +9904,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>name</code></td><td><code>string</code></td><td>Built-in effect name, or a display name for a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>The module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
 <tr><td><code>path</code></td><td><code>string</code></td><td>A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
-<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
+<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
 <tr><td><code>sandbox</code></td><td><code>boolean</code></td><td>For plugins: run it in its own process (see slots.set).</td></tr>
 </table>
 <div>Result: <code><a href="#type-MidiEffect">MidiEffect</a></code></div>
@@ -9995,7 +10049,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>name</code></td><td><code>string</code></td><td>Built-in effect name, or a display name for a WebAssembly module. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
 <tr><td><code>code</code></td><td><code>string</code></td><td>The module's bytes in base64, for kind wasm. <span style="color:var(--muted)">(up to 1000000 characters)</span></td></tr>
 <tr><td><code>path</code></td><td><code>string</code></td><td>A .wasm file on this computer. Reloaded when the file changes. Only from programs on this computer. <span style="color:var(--muted)">(up to 4096 characters)</span></td></tr>
-<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
+<tr><td><code>pluginId</code></td><td><code>string</code></td><td>The plugin's identifier, for kind plugin. For kind clap, the plugin's CLAP id (such as com.example.reverb); left out, the file's first plugin is loaded. <span style="color:var(--muted)">(up to 1000 characters)</span></td></tr>
 <tr><td><code>sandbox</code></td><td><code>boolean</code></td><td>For plugins: run it in its own process (see slots.set).</td></tr>
 </table>
 <div>Result: <code><a href="#type-MidiEffect">MidiEffect</a></code></div>
@@ -11750,7 +11804,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   apiVersion: string;
   /** The engine's sample rate in Hz. */
   sampleRate: number;
-  /** Optional features this server has: &quot;faust&quot; (live-coded Faust in slots) and &quot;plugins&quot; (VST3 and Audio Unit hosting). */
+  /** Optional features this server has: &quot;faust&quot; (live-coded Faust in slots) and &quot;plugins&quot; (VST3, Audio Unit and scanned CLAP plugins, in the desktop app), &quot;wasm&quot; (WebAssembly modules) and &quot;clap&quot; (CLAP plugins by file path). */
   capabilities: string[];
   /** True when you connected from the same computer, so file methods (project.save, project.open, clips.addAudio, Faust from a path) are allowed. */
   local: boolean;
@@ -11865,7 +11919,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-ClipPlayer"><h3>ClipPlayer</h3><p class="desc">How a track plays audio clips that follow the tempo. stretch keeps their pitch while the tempo moves (the time stretcher). varispeed plays them faster or slower like tape, so pitch follows speed; on a varispeed track new audio clips follow the tempo from the start. Clips at their own speed play the same either way.</p>
 <pre>type ClipPlayer = &quot;stretch&quot; | &quot;varispeed&quot;;</pre></section>
 <section class="m" id="type-SlotKind"><h3>SlotKind</h3>
-<pre>type SlotKind = &quot;&quot; | &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot; | &quot;wasm&quot; | &quot;drums&quot; | &quot;rack&quot;;</pre></section>
+<pre>type SlotKind = &quot;&quot; | &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot; | &quot;wasm&quot; | &quot;clap&quot; | &quot;drums&quot; | &quot;rack&quot;;</pre></section>
 <section class="m" id="type-TrackSummary"><h3>TrackSummary</h3>
 <pre>type TrackSummary = {
   id: TrackId;
@@ -12202,7 +12256,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   timecodeOffsetSeconds: number;
   /** The transport follows MIDI timecode arriving on any MIDI input: it plays from where the sender is, jumps when it is more than two frames away, pauses when the timecode stops and goes where a full-frame message says. timecodeOffsetSeconds is the time of day at the start of the timeline for both directions. */
   timecodeIn: boolean;
-  /** The timecode last heard while following, as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
+  /** The hardware audio input on which timecode as audio (LTC) is followed, 1 for the first; 0 when off. The transport follows it the way it follows MIDI timecode: it plays once two frames in a row agree, jumps when more than two frames away and pauses when the timecode stops. Any rate (24, 25, 29.97 drop, 30) is read from the signal. See docs/SYNC.md. */
+  ltcInput: number;
+  /** The timecode last heard while following (MIDI timecode or LTC), as hh:mm:ss:ff (hh:mm:ss;ff for drop frame). Null when none has arrived or following is off. */
   timecodeInHeard: string | null;
   /** The rate of the timecode heard: 24, 25, 29.97 (drop frame) or 30. 0 when none. */
   timecodeInFps: number;

@@ -31,6 +31,9 @@
 #if SIGNALBOX_WITH_WASM
 #include "signalbox/WasmModule.h"
 #endif
+#if SIGNALBOX_WITH_CLAP
+#include "signalbox/ClapModule.h"
+#endif
 #include "signalbox/Session.h"
 #include "signalbox/api/ApiHost.h"
 #include "signalbox/api/Protocol.h"
@@ -122,6 +125,13 @@ int main(int argc, char** argv) {
     });
     capabilities.push_back("wasm");
 #endif
+#if SIGNALBOX_WITH_CLAP
+    session.registerSlotLoader("clap", [](const SlotSpec& spec, double sampleRate, int maxBlock) {
+        auto c = loadClapPlugin(spec.path, spec.pluginId, sampleRate, maxBlock);
+        return SlotLoadResult{std::move(c.processor), c.error};
+    });
+    capabilities.push_back("clap");
+#endif
     session.prepare(kSampleRate, kBlock, 0, 2);
     if (scenePath.empty()) scenePath = (fs::path(www) / "examples" / "api-demo.json").string();
     if (scenePath != "-") {
@@ -198,6 +208,9 @@ int main(int argc, char** argv) {
         const auto now = std::chrono::steady_clock::now();
         if (now - lastIdle >= std::chrono::milliseconds(25)) {
             session.idle();
+#if SIGNALBOX_WITH_CLAP
+            clapIdle();
+#endif
             lastIdle = now;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(5));

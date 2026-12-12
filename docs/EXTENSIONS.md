@@ -216,8 +216,9 @@ instrument. Kinds:
   Faust answer error 1003. An instrument declares
   `declare options "[midi:on][nvoices:8]";` and reads `freq`, `gain` and
   `gate`. See `extensions/step-sequencer/panel/drums.dsp`.
-- `plugin`: a scanned AU or VST3 by `pluginId`, when the build has plugin
-  hosting.
+- `plugin`: a scanned AU, VST3 or CLAP plugin by `pluginId`, when the build
+  has plugin hosting. (Kind `clap`, a CLAP plugin by file path, is not open to
+  extensions.)
 
 ## Panels
 
@@ -302,7 +303,7 @@ imported by `main.js` (`import ... from './panel/x.js'`).
 ## Managing what's installed
 
 "Extensions" is the word for everything people add to Signalbox. ("Plugins"
-means third-party Audio Units and VST3s only; they have their own page in
+means third-party Audio Units, VST3s and CLAP plugins only; they have their own page in
 Settings.) **Settings > Extensions** shows all of it on one page, grouped by
 what it adds:
 
