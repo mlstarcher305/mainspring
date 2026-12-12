@@ -18,6 +18,7 @@ controller, or an AI agent. This page gets you started. The full reference is ge
 | Reference docs, generated | `docs/api/` | MIT |
 | Contract tests, generated: one per example, event, OSC route and invalid call | `tests/contract/` | MIT |
 | Phone remote page (the M5 demo) | `web/remote/` | MIT |
+| Control surface page (mix, cues, loopers; see [SURFACE.md](SURFACE.md)) | `web/remote/surface/` | MIT |
 | The `signalbox` command, commands generated from the schema | `cli/` (`@signalbox/cli`) | MIT |
 | MCP server for AI agents, tools generated from the schema | `mcp/` (`@signalbox/mcp`) | MIT |
 

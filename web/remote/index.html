@@ -60,7 +60,7 @@
 <div id="clocks"></div>
 <div class="tracks"><h2>Tracks</h2><div id="tracks"></div></div>
 <div class="tracks" id="ext-box" hidden><h2>Extensions</h2><div id="extensions"></div></div>
-<footer>Built on the public API · <a href="/docs/">API reference</a></footer>
+<footer><a id="surface" href="/surface/">Control surface (mix, cues, loopers)</a> · Built on the public API · <a href="/docs/">API reference</a></footer>
 
 <script type="module">
 import { connect, SignalboxError } from '/sdk/index.js';
@@ -69,6 +69,8 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const token = params.get('token') ?? localStorage.getItem('signalbox.token') ?? undefined;
 if (params.get('token')) localStorage.setItem('signalbox.token', params.get('token'));
+
+document.getElementById('surface').href = '/surface/' + location.search;
 
 const clocks = new Map();   // id -> { state, el }
 let playing = false;
