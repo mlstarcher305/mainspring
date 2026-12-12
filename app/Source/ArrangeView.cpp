@@ -5,6 +5,7 @@
 #include "signalbox/Scales.h"
 #include "ArrangeAutomation.h"
 #include "Snap.h"
+#include "TimelineWheel.h"
 #include "BrowserView.h"
 #include "Importer.h"
 #include "TrackMidiOut.h"
@@ -242,8 +243,9 @@ public:
     }
 
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
-        owner_.zoom(w.deltaY > 0 ? 1.25f : 0.8f, e.position.x);
+        owner_.timelineWheel(e, w, e.position.x, true);
     }
+    void mouseMagnify(const juce::MouseEvent& e, float scale) override { owner_.zoom(scale, e.position.x); }
 
 private:
     enum class Mode { Locate, New, ResizeStart, ResizeEnd, Move };
@@ -482,8 +484,9 @@ public:
     }
 
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
-        owner_.zoom(w.deltaY > 0 ? 1.25f : 0.8f, e.position.x);
+        owner_.timelineWheel(e, w, e.position.x, true);
     }
+    void mouseMagnify(const juce::MouseEvent& e, float scale) override { owner_.zoom(scale, e.position.x); }
 
 private:
     int chordAt(float x) const {
@@ -686,8 +689,9 @@ public:
     }
 
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
-        owner_.zoom(w.deltaY > 0 ? 1.25f : 0.8f, e.position.x);
+        owner_.timelineWheel(e, w, e.position.x, true);
     }
+    void mouseMagnify(const juce::MouseEvent& e, float scale) override { owner_.zoom(scale, e.position.x); }
 
     // Starts renaming a marker in place.
     void rename(const MarkerInfo& m) {
@@ -1671,14 +1675,10 @@ public:
     }
 
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
-        if (e.mods.isCommandDown() || e.mods.isCtrlDown()) {
-            owner_.zoom(w.deltaY > 0 ? 1.25f : 0.8f, e.position.x - laneLeftF());
-        } else if (std::abs(w.deltaX) > std::abs(w.deltaY)) {
-            owner_.hScroll_.setCurrentRangeStart(owner_.viewStart_ - w.deltaX * 400.0 / owner_.pixelsPerSecond_);
-        } else {
+        if (!owner_.timelineWheel(e, w, e.position.x - laneLeftF(), false))
             Component::mouseWheelMove(e, w);  // vertical: let the viewport scroll
-        }
     }
+    void mouseMagnify(const juce::MouseEvent& e, float scale) override { owner_.zoom(scale, e.position.x - laneLeftF()); }
 
     int rowIndex_ = 0;
     // How deep in groups the track sits, and those groups' colours, outermost first.
@@ -2324,12 +2324,11 @@ public:
     }
 
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
-        if (e.mods.isCommandDown() || e.mods.isCtrlDown())
-            owner_.zoom(w.deltaY > 0 ? 1.25f : 0.8f, e.position.x - static_cast<float>(owner_.laneLeft()));
-        else if (std::abs(w.deltaX) > std::abs(w.deltaY))
-            owner_.hScroll_.setCurrentRangeStart(owner_.viewStart_ - w.deltaX * 400.0 / owner_.pixelsPerSecond_);
-        else
+        if (!owner_.timelineWheel(e, w, e.position.x - static_cast<float>(owner_.laneLeft()), false))
             Component::mouseWheelMove(e, w);
+    }
+    void mouseMagnify(const juce::MouseEvent& e, float scale) override {
+        owner_.zoom(scale, e.position.x - static_cast<float>(owner_.laneLeft()));
     }
 
     static constexpr int kGuide = 6;
@@ -3015,11 +3014,45 @@ void ArrangeView::scrollBarMoved(juce::ScrollBar*, double newRangeStart) {
 }
 
 void ArrangeView::zoom(float factor, float anchorX) {
+    if (!(factor > 0.0f) || !std::isfinite(factor)) return;
+    // A pointer over the track headers zooms around the lanes' nearest edge.
+    anchorX = juce::jlimit(0.0f, static_cast<float>(std::max(0, laneWidth())), anchorX);
     const double anchor = xToSeconds(anchorX);
     pixelsPerSecond_ = juce::jlimit(2.0, 800.0, pixelsPerSecond_ * factor);
     viewStart_ = std::max(0.0, anchor - anchorX / pixelsPerSecond_);
     updateScrollRange();
     scrollBarMoved(&hScroll_, viewStart_);
+}
+
+bool ArrangeView::timelineWheel(const juce::MouseEvent& e, const juce::MouseWheelDetails& w, float laneX, bool plainZooms) {
+    wheel::Input in;
+    in.deltaX = w.deltaX;
+    in.deltaY = w.deltaY;
+    in.smooth = w.isSmooth;
+    in.inertial = w.isInertial;
+    in.command = e.mods.isCommandDown() || e.mods.isCtrlDown();
+    in.alt = e.mods.isAltDown();
+    in.shift = e.mods.isShiftDown();
+    in.plainZooms = plainZooms;
+    const auto act = wheel::decide(in);
+    switch (act.kind) {
+        case wheel::Action::Kind::Zoom: zoom(static_cast<float>(act.zoomFactor), laneX); return true;
+        case wheel::Action::Kind::Scroll:
+            hScroll_.setCurrentRangeStart(viewStart_ + act.scroll * 400.0 / pixelsPerSecond_);
+            return true;
+        case wheel::Action::Kind::None: return true;
+        case wheel::Action::Kind::Pass: break;
+    }
+    return false;
+}
+
+void ArrangeView::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) {
+    const auto p = e.getEventRelativeTo(this);
+    timelineWheel(p, w, p.position.x - static_cast<float>(laneLeft()), false);
+}
+
+void ArrangeView::mouseMagnify(const juce::MouseEvent& e, float scale) {
+    zoom(scale, e.getEventRelativeTo(this).position.x - static_cast<float>(laneLeft()));
 }
 
 void ArrangeView::resized() {

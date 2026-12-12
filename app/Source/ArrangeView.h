@@ -77,6 +77,9 @@ public:
     void paint(juce::Graphics& g) override;
     void paintOverChildren(juce::Graphics& g) override;
     bool keyPressed(const juce::KeyPress& key) override;
+    // The wheel or a pinch over empty space below the tracks.
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override;
+    void mouseMagnify(const juce::MouseEvent& e, float scale) override;
 
     // Files dragged from the browser or the desktop: onto a track's lane to
     // put them there, below the tracks for new ones.
@@ -265,6 +268,13 @@ private:
     double xToSeconds(float x) const { return viewStart_ + x / pixelsPerSecond_; }
     float secondsToX(double s) const { return static_cast<float>((s - viewStart_) * pixelsPerSecond_); }
     void zoom(float factor, float anchorX);
+    // The scroll wheel and trackpad over the timeline (docs/ZOOM.md):
+    // Cmd/Ctrl or Alt + wheel zooms around the pointer, Shift + wheel or a
+    // sideways swipe scrolls in time. With `plainZooms` (ruler, marker and
+    // chord lanes) the bare wheel zooms too. `laneX` is the pointer's x from
+    // the lanes' left edge. Returns false for a plain vertical wheel, which
+    // the caller passes on so the track list scrolls.
+    bool timelineWheel(const juce::MouseEvent& e, const juce::MouseWheelDetails& w, float laneX, bool plainZooms);
     // The clock whose bars the ruler shows and loops snap to: the selected
     // track's, else the first one.
     std::string referenceClock() const;
