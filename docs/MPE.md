@@ -79,6 +79,9 @@ curve of every note that has one; selected notes are brighter and show their poi
   semitones; hold Alt for free values and a finer step.
 - Right-drag removes the points under the drag.
 - Tools > Clear this lane's note expression clears that type on the selected notes (or all).
+- A note with a bend also shows it in the grid, whatever lane is open: a line over the note that follows
+  where its pitch really goes, one row for a semitone, so a scoop starts below the note and a vibrato
+  wavers around it.
 
 Moving, copying, splitting and linking notes keeps their expression. A note made shorter keeps points past
 its end; they are not played.
@@ -102,7 +105,7 @@ In the project file a note stores it by type, as pairs of time and value:
 
 ## Not done yet
 
-- Bends drawn on the note itself in the grid; the lane is the only editor.
+- Editing a bend on the note itself in the grid: the grid shows it, the lane edits it.
 - MPE zones other than the lower zone.
 - Expression into Faust and WebAssembly instruments (they receive the MIDI but the bundled ones do not use
   it).

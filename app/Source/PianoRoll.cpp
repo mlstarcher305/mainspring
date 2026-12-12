@@ -877,6 +877,29 @@ void PianoRoll::paint(juce::Graphics& g) {
         g.fillEllipse(r.getX() - 2.0f, v.getBottom() - h - 2.0f, 7.0f, 4.0f);
     }
 
+    // Where each bent note's pitch really goes: a line through the grid, a row for a semitone, over the notes.
+    {
+        juce::Graphics::ScopedSaveState clip(g);
+        g.reduceClipRegion(area);
+        for (size_t i = 0; i < clip_.notes.size(); ++i) {
+            const auto& n = clip_.notes[i];
+            bool bent = false;
+            for (const auto& p : n.expression) bent = bent || (p.kind == NoteExpression::Bend && p.value != 0.0f);
+            if (!bent) continue;
+            const float mid = pitchToY(n.pitch) + rowH() * 0.5f;
+            auto yOf = [&](float semitones) { return mid - semitones * rowH(); };
+            juce::Path line;
+            line.startNewSubPath(quarterToX(n.start), yOf(expressionAt(n.expression, NoteExpression::Bend, 0.0, 0.0f)));
+            for (const auto& p : n.expression)
+                if (p.kind == NoteExpression::Bend && p.at > 0.0 && p.at < n.length) line.lineTo(quarterToX(n.start + p.at), yOf(p.value));
+            line.lineTo(quarterToX(n.start + n.length), yOf(expressionAt(n.expression, NoteExpression::Bend, n.length, 0.0f)));
+            g.setColour(juce::Colours::black.withAlpha(0.55f));
+            g.strokePath(line, juce::PathStrokeType(3.0f));
+            g.setColour(selected_.count(static_cast<int>(i)) > 0 ? T().text : T().noteSelected.brighter(0.6f));
+            g.strokePath(line, juce::PathStrokeType(1.4f));
+        }
+    }
+
     if (playContent_ >= 0) {
         g.setColour(T().playhead);
         g.fillRect(juce::Rectangle<float>(quarterToX(playContent_) - 0.5f, static_cast<float>(area.getY()), 1.5f,
