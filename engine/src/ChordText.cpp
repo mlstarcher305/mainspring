@@ -14,6 +14,12 @@
 namespace signalbox {
 
 bool parseChordName(std::string_view text, int& root, std::string& type) {
+    int bass = -1;
+    return parseChordName(text, root, type, bass) && bass < 0;
+}
+
+bool parseChordName(std::string_view text, int& root, std::string& type, int& bass) {
+    bass = -1;
     while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front()))) text.remove_prefix(1);
     while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) text.remove_suffix(1);
     if (text.empty()) return false;
@@ -23,19 +29,33 @@ bool parseChordName(std::string_view text, int& root, std::string& type) {
         return true;
     }
     static constexpr int kLetters[7] = {9, 11, 0, 2, 4, 5, 7};  // A B C D E F G
-    const char letter = static_cast<char>(std::toupper(static_cast<unsigned char>(text.front())));
-    if (letter < 'A' || letter > 'G') return false;
-    int r = kLetters[letter - 'A'];
-    text.remove_prefix(1);
-    // "b" is a flat only straight after the letter; sharps and flats may also be the real signs.
-    auto eat = [&](std::string_view sign, int by) {
-        if (text.substr(0, sign.size()) != sign) return false;
-        text.remove_prefix(sign.size());
-        r += by;
+    // A note: a letter, then "b" as a flat only straight after it; sharps and
+    // flats may also be the real signs. Takes it off the front of `from`.
+    auto note = [&](std::string_view& from, int& n) {
+        if (from.empty()) return false;
+        const char letter = static_cast<char>(std::toupper(static_cast<unsigned char>(from.front())));
+        if (letter < 'A' || letter > 'G') return false;
+        n = kLetters[letter - 'A'];
+        from.remove_prefix(1);
+        auto eat = [&](std::string_view sign, int by) {
+            if (from.substr(0, sign.size()) != sign) return false;
+            from.remove_prefix(sign.size());
+            n = ((n + by) % 12 + 12) % 12;
+            return true;
+        };
+        if (!eat("#", 1) && !eat("\xe2\x99\xaf", 1) && !eat("b", -1)) eat("\xe2\x99\xad", -1);
         return true;
     };
-    if (!eat("#", 1) && !eat("\xe2\x99\xaf", 1) && !eat("b", -1)) eat("\xe2\x99\xad", -1);
-    static const std::array<std::pair<std::string_view, const char*>, 34> kSpellings = {{
+    int r = 0;
+    if (!note(text, r)) return false;
+    // A slash chord: the bass note after the last "/" ("6/9" is not written here).
+    int under = -1;
+    if (const auto slash = text.rfind('/'); slash != std::string_view::npos) {
+        std::string_view low = text.substr(slash + 1);
+        if (!note(low, under) || !low.empty()) return false;
+        text = text.substr(0, slash);
+    }
+    static const std::array<std::pair<std::string_view, const char*>, 49> kSpellings = {{
         {"", "maj"},        {"M", "maj"},       {"maj", "maj"},     {"major", "maj"},
         {"m", "min"},       {"min", "min"},     {"minor", "min"},   {"-", "min"},
         {"dim", "dim"},     {"o", "dim"},       {"\xc2\xb0", "dim"},
@@ -48,11 +68,19 @@ bool parseChordName(std::string_view text, int& root, std::string& type) {
         {"m7b5", "m7b5"},   {"\xc3\xb8", "m7b5"}, {"min7b5", "m7b5"},
         {"dim7", "dim7"},   {"o7", "dim7"},
         {"9", "9"},
+        {"maj9", "maj9"},   {"M9", "maj9"},     {"\xce\x94" "9", "maj9"},
+        {"m9", "m9"},       {"min9", "m9"},     {"-9", "m9"},
+        {"add9", "add9"},   {"add2", "add9"},
+        {"7sus4", "7sus4"}, {"7sus", "7sus4"},
+        {"11", "11"},
+        {"m11", "m11"},     {"min11", "m11"},   {"-11", "m11"},
+        {"13", "13"},
     }};
     for (const auto& [spelling, id] : kSpellings)
         if (text == spelling) {
             root = ((r % 12) + 12) % 12;
             type = id;
+            bass = under == root ? -1 : under;
             return true;
         }
     return false;
@@ -109,8 +137,8 @@ bool parseChordText(std::string_view text, double at, double barQuarters, std::v
             if (bar[i] == "%") continue;  // the chord before holds
             ChordPoint p;
             p.quarter = barStart + each * static_cast<double>(i);
-            if (!parseChordName(bar[i], p.root, p.type)) {
-                error = "'" + bar[i] + "' is not a chord (try C, F#m7, Bbmaj7, Gsus4, N.C.)";
+            if (!parseChordName(bar[i], p.root, p.type, p.bass)) {
+                error = "'" + bar[i] + "' is not a chord (try C, F#m7, Bbmaj7, Gsus4, C/E, N.C.)";
                 chords.clear();
                 return false;
             }

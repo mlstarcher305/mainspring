@@ -1427,15 +1427,17 @@ export interface ClockKey {
     name: string;
 }
 /** A chord by name. `none` is a stretch with no chord. */
-export type ChordType = "maj" | "min" | "dim" | "aug" | "sus2" | "sus4" | "6" | "m6" | "7" | "maj7" | "m7" | "m7b5" | "dim7" | "9" | "none";
+export type ChordType = "maj" | "min" | "dim" | "aug" | "sus2" | "sus4" | "6" | "m6" | "7" | "maj7" | "m7" | "m7b5" | "dim7" | "9" | "maj9" | "m9" | "add9" | "7sus4" | "11" | "m11" | "13" | "none";
 export interface ChordChange {
     /** Where the chord starts, in quarters from the clock's start. It lasts until the next one. */
     at: number;
     /** The root note: 0 is C, 11 is B. */
     root: number;
     type: ChordType;
-    /** The chord as written on a chart, for example "F#m7". Given in results; ignored in requests. */
+    /** The chord as written on a chart, for example "F#m7" or "C/E". Given in results; ignored in requests. */
     name?: string;
+    /** For a slash chord, the note under the chord when it is not the root: 0 is C, 11 is B ("C/E" has 4). It counts as a chord tone. Left out, or -1, for none. */
+    bass?: number;
 }
 export interface NoteExpressionPoint {
     /** Quarters from the note's start. */
@@ -4917,7 +4919,7 @@ export declare class GeneratedApi {
         setChords: (params: ClocksSetChordsParams) => Promise<ClocksSetChordsResult>;
         /**
          * Write chords along a clock by name.
-         * Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`); slash chords are not. The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.
+         * Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         writeChords: (params: ClocksWriteChordsParams) => Promise<ClocksWriteChordsResult>;

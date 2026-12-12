@@ -53,7 +53,7 @@ struct ChordDef {
     uint16_t mask;       // bit n: n semitones above the root is a chord tone
 };
 
-inline constexpr std::array<ChordDef, 15> kChords = {{
+inline constexpr std::array<ChordDef, 22> kChords = {{
     {"maj", "Major", "", scale_detail::bits({0, 4, 7})},
     {"min", "Minor", "m", scale_detail::bits({0, 3, 7})},
     {"dim", "Diminished", "dim", scale_detail::bits({0, 3, 6})},
@@ -68,6 +68,13 @@ inline constexpr std::array<ChordDef, 15> kChords = {{
     {"m7b5", "Half diminished", "m7b5", scale_detail::bits({0, 3, 6, 10})},
     {"dim7", "Diminished seventh", "dim7", scale_detail::bits({0, 3, 6, 9})},
     {"9", "Ninth", "9", scale_detail::bits({0, 2, 4, 7, 10})},
+    {"maj9", "Major ninth", "maj9", scale_detail::bits({0, 2, 4, 7, 11})},
+    {"m9", "Minor ninth", "m9", scale_detail::bits({0, 2, 3, 7, 10})},
+    {"add9", "Added ninth", "add9", scale_detail::bits({0, 2, 4, 7})},
+    {"7sus4", "Seventh sus 4", "7sus4", scale_detail::bits({0, 5, 7, 10})},
+    {"11", "Eleventh", "11", scale_detail::bits({0, 2, 4, 5, 7, 10})},
+    {"m11", "Minor eleventh", "m11", scale_detail::bits({0, 2, 3, 5, 7, 10})},
+    {"13", "Thirteenth", "13", scale_detail::bits({0, 2, 4, 7, 9, 10})},
     // No chord from here on, until the next one.
     {"none", "No chord", "N.C.", 0},
 }};
@@ -83,21 +90,39 @@ struct ChordPoint {
     double quarter = 0.0;
     int root = 0;  // 0-11, C = 0
     std::string type = "maj";  // a ChordDef id
+    // The note under the chord when it is not the root ("C/E" has 4), 0-11,
+    // or -1 for none. It counts as a chord tone.
+    int bass = -1;
     bool operator==(const ChordPoint&) const = default;
 };
 
-// As written on a chart: "F#m7", "N.C.".
-inline std::string chordName(int root, std::string_view type) {
+// As written on a chart: "F#m7", "C/E", "N.C.".
+inline std::string chordName(int root, std::string_view type, int bass = -1) {
     const ChordDef* def = findChord(type);
     if (!def) return {};
     if (def->mask == 0) return def->suffix;
-    return std::string(kNoteNames[static_cast<size_t>(((root % 12) + 12) % 12)]) + def->suffix;
+    std::string name = std::string(kNoteNames[static_cast<size_t>(((root % 12) + 12) % 12)]) + def->suffix;
+    if (bass >= 0 && bass % 12 != ((root % 12) + 12) % 12) name += std::string("/") + kNoteNames[static_cast<size_t>(bass % 12)];
+    return name;
 }
 
-// Reads a chord as written on a chart ("F#m7", "Bb", "Asus4", "N.C."): the
-// root as a letter with an optional # or b, then the type. The usual other
-// spellings are understood too (min, -, M7, +, sus, ...). False for anything
-// else, slash chords included.
+// A chord's tones as bits above its root, the bass note of a slash chord
+// included. 0 for "no chord" and for a type nobody knows.
+inline uint16_t chordTones(const ChordPoint& c) {
+    const ChordDef* def = findChord(c.type);
+    if (!def || def->mask == 0) return 0;
+    uint16_t mask = def->mask;
+    if (c.bass >= 0) mask = static_cast<uint16_t>(mask | (1u << (((c.bass - c.root) % 12 + 12) % 12)));
+    return mask;
+}
+
+// Reads a chord as written on a chart ("F#m7", "Bb", "Asus4", "C/E",
+// "N.C."): the root as a letter with an optional # or b, then the type, then
+// for a slash chord "/" and the bass note. The usual other spellings are
+// understood too (min, -, M7, +, sus, ...). `bass` is -1 without a slash.
+// False for anything else.
+bool parseChordName(std::string_view text, int& root, std::string& type, int& bass);
+// The same for callers with no use for a bass note: a slash chord is false.
 bool parseChordName(std::string_view text, int& root, std::string& type);
 
 // Reads a line of chords into places along a clock. Bars are separated by

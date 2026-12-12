@@ -21,8 +21,17 @@ test('clocks.writeChords reads a line of chords into bars', () =>
 
       // A word that is not a chord is named and nothing changes.
       await assert.rejects(ms.clocks.writeChords({ clock: clock.id, text: 'C Hm7' }), (e) => e.code === 1004 && /'Hm7'/.test(e.message));
-      await assert.rejects(ms.clocks.writeChords({ clock: clock.id, text: 'C/E' }), (e) => e.code === 1004);
+      await assert.rejects(ms.clocks.writeChords({ clock: clock.id, text: 'C/Em' }), (e) => e.code === 1004);
       assert.equal((await ms.clocks.list()).clocks[0].chords.length, 6);
+
+      // Slash chords carry their bass note, and bigger chords have names.
+      got = await ms.clocks.writeChords({ clock: clock.id, text: 'C/E G13', at: bar * 6 });
+      assert.deepEqual(got.chords.slice(-2).map((c) => [c.name, c.type, c.bass]), [['C/E', 'maj', 4], ['G13', '13', undefined]]);
+      got = await ms.clocks.setChords({ clock: clock.id, chords: [{ at: 0, root: 2, type: 'm7', bass: 7 }, { at: 4, root: 5, type: 'maj9' }] });
+      assert.deepEqual(got.chords.map((c) => c.name), ['Dm7/G', 'Fmaj9']);
+      await assert.rejects(ms.clocks.setChords({ clock: clock.id, chords: [{ at: 0, root: 0, type: 'maj', bass: 12 }] }));
+      await ms.project.undo();
+      await ms.project.undo();
 
       // One undo step for each call.
       await ms.project.undo();

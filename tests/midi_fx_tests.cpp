@@ -684,4 +684,65 @@ TEST_SUITE("midifx") {
         CHECK(s.state().clocks[0].chords.empty());
     }
 
+    TEST_CASE("chords: slash chords name the note underneath, and bigger chords have names") {
+        int root = -1, bass = -1;
+        std::string type;
+        REQUIRE(parseChordName("C/E", root, type, bass));
+        CHECK(root == 0);
+        CHECK(type == "maj");
+        CHECK(bass == 4);
+        REQUIRE(parseChordName("Dm7/G", root, type, bass));
+        CHECK(root == 2);
+        CHECK(type == "m7");
+        CHECK(bass == 7);
+        REQUIRE(parseChordName("F#m/C#", root, type, bass));
+        CHECK(bass == 1);
+        REQUIRE(parseChordName("Abmaj9/Bb", root, type, bass));
+        CHECK(root == 8);
+        CHECK(type == "maj9");
+        CHECK(bass == 10);
+        REQUIRE(parseChordName("C/C", root, type, bass));  // the root underneath is no slash chord
+        CHECK(bass == -1);
+        CHECK_FALSE(parseChordName("C/", root, type, bass));
+        CHECK_FALSE(parseChordName("C/H", root, type, bass));
+        CHECK_FALSE(parseChordName("C/Em", root, type, bass));
+        CHECK_FALSE(parseChordName("C/E", root, type));  // the form with no bass refuses it
+        for (const char* name : {"Cmaj9", "Cm9", "Cadd9", "C7sus4", "C11", "Cm11", "C13", "C-9", "CM9", "C7sus"})
+            CHECK_MESSAGE(parseChordName(name, root, type, bass), name);
+        CHECK(chordName(0, "maj", 4) == "C/E");
+        CHECK(chordName(2, "m7", 7) == "Dm7/G");
+        CHECK(chordName(0, "maj", 0) == "C");
+        CHECK(chordName(0, "none", 4) == "N.C.");
+        // E is a chord tone of C already; under D minor, G is added.
+        CHECK(chordTones({0.0, 0, "maj", 4}) == findChord("maj")->mask);
+        CHECK(chordTones({0.0, 2, "min", 7}) == (findChord("min")->mask | (1u << 5)));
+        CHECK(chordTones({0.0, 0, "none", 4}) == 0);
+
+        Session s;
+        s.prepare(48000.0, 256, 0, 2);
+        std::string error;
+        double end = 0.0;
+        REQUIRE_MESSAGE(s.writeChords("A", "C/E | Dm7/G | Fmaj9 | G13", 0.0, end, error), error);
+        auto chords = s.state().clocks[0].chords;
+        REQUIRE(chords.size() == 4);
+        CHECK(chords[0] == ChordPoint{0.0, 0, "maj", 4});
+        CHECK(chords[1] == ChordPoint{4.0, 2, "m7", 7});
+        CHECK(chords[2] == ChordPoint{8.0, 5, "maj9"});
+        CHECK(chords[3] == ChordPoint{12.0, 7, "13"});
+        // The same chord over another bass note is a new chord; over the same one it says nothing new.
+        REQUIRE(s.setChords("A", {{0.0, 0, "maj"}, {4.0, 0, "maj", 4}, {8.0, 0, "maj", 4}, {12.0, 0, "maj", 0}}, error));
+        chords = s.state().clocks[0].chords;
+        REQUIRE(chords.size() == 3);
+        CHECK(chords[1].bass == 4);
+        CHECK(chords[2] == ChordPoint{12.0, 0, "maj"});
+        CHECK_FALSE(s.setChords("A", {{0.0, 0, "maj", 12}}, error));
+
+        // Saved and loaded.
+        const std::string saved = s.toJson();
+        Session again;
+        again.prepare(48000.0, 256, 0, 2);
+        REQUIRE_MESSAGE(again.loadJson(saved, "", error), error);
+        CHECK(again.state().clocks[0].chords == chords);
+    }
+
 }

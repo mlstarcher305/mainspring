@@ -1420,7 +1420,7 @@
     {
       "name": "clocks.writeChords",
       "summary": "Write chords along a clock by name.",
-      "description": "Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`); slash chords are not. The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.",
+      "description": "Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.",
       "params": [
         {
           "name": "clock",
@@ -30103,6 +30103,13 @@
           "m7b5",
           "dim7",
           "9",
+          "maj9",
+          "m9",
+          "add9",
+          "7sus4",
+          "11",
+          "m11",
+          "13",
           "none"
         ],
         "description": "A chord by name. `none` is a stretch with no chord."
@@ -30132,7 +30139,13 @@
           },
           "name": {
             "type": "string",
-            "description": "The chord as written on a chart, for example \"F#m7\". Given in results; ignored in requests."
+            "description": "The chord as written on a chart, for example \"F#m7\" or \"C/E\". Given in results; ignored in requests."
+          },
+          "bass": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 11,
+            "description": "For a slash chord, the note under the chord when it is not the root: 0 is C, 11 is B (\"C/E\" has 4). It counts as a chord tone. Left out, or -1, for none."
           }
         }
       },
