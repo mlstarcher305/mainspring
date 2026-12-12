@@ -1,6 +1,6 @@
 # MIDI effects pack
 
-An extension that brings sound modules instead of a program: four WebAssembly
+An extension that brings sound modules instead of a program: six WebAssembly
 MIDI effects that show up in every MIDI track's MIDI effects menu while the
 extension is on.
 
@@ -10,6 +10,8 @@ extension is on.
 | Velocity | Scales velocities, keeps them in a range, and adds random variation ("Humanize"). |
 | Chord tones | Moves each note to the nearest note of the chord playing on the track's clock, or of the clock's key. Shows how a module reads the key and chords (`sb_harmony`). |
 | Note echo | Repeats each note a few times on the track's clock, quieter each time, optionally moving in pitch. |
+| Chance | Lets each note through only some of the time ("Plays"), moves the ones that play by a random interval ("Random pitch") and sends some up an octave. A note that was left out never gets its note-off either. |
+| Ratchet | Plays each note as a run of 2 to 8 repeats an eighth, sixteenth, sixteenth triplet or thirty-second apart on the track's clock, fading as it goes; "How often" makes only some notes roll. |
 
 The C sources are next to the `.wasm` files. Each is about 50 lines and uses
 [signalbox-midi.h](modules/signalbox-midi.h). Build one with:
