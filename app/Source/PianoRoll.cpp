@@ -801,6 +801,16 @@ void PianoRoll::paint(juce::Graphics& g) {
             g.setColour(T().gridBar.withAlpha(0.5f));
             g.drawHorizontalLine(static_cast<int>(y + rowHeight_), static_cast<float>(area.getX()),
                                  static_cast<float>(area.getRight()));
+        } else if (tuning_.active() && rowHeight_ >= 9.0f) {
+            // In a tuning, how many cents the key sits from the nearest of the twelve usual notes.
+            const double sounds = tuning_.pitch(p);
+            const int cents = static_cast<int>(std::lround((sounds - std::round(sounds)) * 100.0));
+            if (cents != 0) {
+                g.setColour(darkKey(p) ? T().keyWhite.withAlpha(0.75f) : T().keyBlack.withAlpha(0.75f));
+                g.setFont(juce::FontOptions(std::min(9.5f, rowHeight_)));
+                g.drawText((cents > 0 ? "+" : "") + juce::String(cents), juce::Rectangle<float>(2.0f, y, kKeysWidth - 6.0f, rowHeight_ - 1.0f),
+                           juce::Justification::right);
+            }
         }
     }
     // The tones of each chord along the clock, tinted over the stretch the
