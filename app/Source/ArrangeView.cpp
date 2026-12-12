@@ -191,6 +191,11 @@ public:
 
     void mouseDown(const juce::MouseEvent& e) override {
         downSeconds_ = std::max(0.0, owner_.xToSeconds(e.position.x));
+        menu_ = e.mods.isPopupMenu();
+        if (menu_) {
+            owner_.timelineMenu(downSeconds_, e.mods.isAltDown());
+            return;
+        }
         mode_ = hit(e);
         const auto& t = owner_.state_.transport;
         loopStart_ = t.loopStartSeconds;
@@ -199,7 +204,7 @@ public:
     }
 
     void mouseDrag(const juce::MouseEvent& e) override {
-        if (e.getDistanceFromDragStart() < 3) return;
+        if (menu_ || e.getDistanceFromDragStart() < 3) return;
         auto& s = owner_.host_.session();
         if (!editing_) {
             editing_ = true;
@@ -236,7 +241,7 @@ public:
             editing_ = false;
             s.endEdit();
         }
-        if (e.getDistanceFromDragStart() >= 3) return;
+        if (std::exchange(menu_, false) || e.getDistanceFromDragStart() >= 3) return;
         if (mode_ == Mode::Move) s.setLoop(!enabled_, loopStart_, loopEnd_);  // click the loop: on or off
         else if (mode_ == Mode::Locate || mode_ == Mode::New) s.locateSeconds(owner_.snapSeconds(downSeconds_, e.mods.isAltDown()));
     }
@@ -266,6 +271,7 @@ private:
     Mode mode_ = Mode::Locate;
     double downSeconds_ = 0.0, loopStart_ = 0.0, loopEnd_ = 0.0;
     bool enabled_ = false, editing_ = false;
+    bool menu_ = false;  // this press opened the right-click menu
 };
 
 // ------------------------------------------------------------------ chords lane
@@ -630,16 +636,7 @@ public:
         if (!m) {
             selected_.clear();
             repaint();
-            if (e.mods.isPopupMenu()) {
-                juce::PopupMenu menu;
-                menu.addItem("Chord lane", true, owner_.chordLane_->isVisible(), [safe = juce::Component::SafePointer<ArrangeView>(&owner_)] {
-                    if (!safe) return;
-                    safe->chordsWanted_ = !safe->chordLane_->isVisible();
-                    safe->chordsHidden_ = !safe->chordsWanted_;
-                    safe->showChordLane();
-                });
-                menu.showMenuAsync({});
-            }
+            if (e.mods.isPopupMenu()) owner_.timelineMenu(std::max(0.0, owner_.xToSeconds(e.position.x)), e.mods.isAltDown());
             return;
         }
         selected_ = m->id;
@@ -1500,7 +1497,7 @@ public:
                 return;
             }
             if (e.mods.isPopupMenu()) {
-                clipMenu(clip, warpAt(clip, r, p));
+                clipMenu(clip, warpAt(clip, r, p), owner_.snapQuarter(info_.clock, session().quarterAt(info_.clock, owner_.xToSeconds(p.x)), e.mods.isAltDown()));
                 return;
             }
             dragClip_ = clip.id;
@@ -1516,6 +1513,12 @@ public:
             return;
         }
         owner_.selectOnly({});
+        if (e.mods.isPopupMenu()) {
+            // An empty spot: what can happen at this moment on this track. A time selection stays.
+            owner_.repaint();
+            owner_.timelineMenu(std::max(0.0, owner_.xToSeconds(p.x)), e.mods.isAltDown(), id_);
+            return;
+        }
         selDown_ = owner_.xToSeconds(p.x);
         owner_.repaint();
     }
@@ -1830,10 +1833,13 @@ private:
     }
 
 
-    void clipMenu(const Clip& c, int warpMarker = -1) {
+    // `clickQuarter` is where it was right-clicked (snapped), for "Split here".
+    void clipMenu(const Clip& c, int warpMarker = -1, double clickQuarter = -1.0) {
         juce::PopupMenu m;
         const double playQ = session().quarterAt(info_.clock, owner_.state_.transport.positionSeconds);
         const double end = clipEndQuarter(session(), info_.clock, c);
+        m.addItem(12, "Copy");
+        m.addItem(13, "Split here", clickQuarter > c.start + 1e-6 && clickQuarter < end - 1e-6);
         m.addItem(3, "Split at playhead", playQ > c.start && playQ < end);
         m.addItem(30, "Join selected clips", owner_.canJoin());
         m.addItem(4, "Duplicate after");
@@ -1917,10 +1923,17 @@ private:
         if (c.type == Clip::Type::Audio) m.addItem(2, "File: " + juce::String(c.file), false);
         juce::Component::SafePointer<TrackRow> safe(this);
         const Clip clip = c;
-        m.showMenuAsync({}, [safe, clip, playQ, end, compRange, compA, compB, warpMarker](int r) {
+        m.showMenuAsync({}, [safe, clip, playQ, end, compRange, compA, compB, warpMarker, clickQuarter](int r) {
             if (!safe) return;
             Session& s = safe->session();
             const std::string t = safe->id_;
+            if (r == 12) safe->owner_.copySelectedClip();
+            if (r == 13) {
+                // Every selected clip is cut at the same moment, as with the split tool.
+                std::vector<Session::ClipRef> cut{{t, clip.id}};
+                if (safe->owner_.isSelected(clip.id)) cut = safe->owner_.selectedClipRefs();
+                s.splitClipsAt(cut, {s.secondsAt(safe->info_.clock, clickQuarter)});
+            }
             if (r >= 50 && r <= 54) safe->owner_.warpAction(t, clip.id, r - 50, warpMarker, playQ);
             if (r == 20) s.setClipMuted(t, clip.id, !clip.muted);
             if (r == 21) {
@@ -3754,7 +3767,7 @@ bool ArrangeView::copySelectedClip() {
     return false;
 }
 
-bool ArrangeView::pasteClip() {
+bool ArrangeView::pasteClip(double atSeconds) {
     if (locked_ || !clipboard_) return false;
     Session& s = host_.session();
     const Clip& c = clipboard_->clip;
@@ -3769,7 +3782,7 @@ bool ArrangeView::pasteClip() {
     }
     if (!target) target = source;
     if (!target) return false;
-    const double at = s.quarterAt(target->clock, snapSeconds(state_.transport.positionSeconds, false));
+    const double at = s.quarterAt(target->clock, atSeconds >= 0.0 ? atSeconds : snapSeconds(state_.transport.positionSeconds, false));
     std::string id;
     if (midi) {
         id = s.addMidiClip(target->id, at, c.length, c.notes);
@@ -3817,6 +3830,87 @@ void ArrangeView::addMarkerAtPlayhead() {
     if (locked_) return;
     host_.session().addMarker(state_.transport.positionSeconds);
     markerLane_->repaint();
+}
+
+void ArrangeView::timelineMenu(double seconds, bool free, const std::string& trackId) {
+    const double at = snapSeconds(std::max(0.0, seconds), free);
+    const bool open = !locked_;
+    const TrackInfo* track = nullptr;
+    for (const auto& t : state_.tracks)
+        if (t.id == trackId) track = &t;
+    // One bar of the reference clock from `from`, for a loop that has no other end yet.
+    auto barFrom = [this](double from, int direction) {
+        auto& s = host_.session();
+        const auto clock = referenceClock();
+        const ClockInfo* c = findClock(state_, clock);
+        if (!c || !c->map) return std::max(0.0, from + direction * 2.0);
+        const double q = s.quarterAt(clock, from);
+        return std::max(0.0, s.secondsAt(clock, q + direction * c->map->meterAt(q).quartersPerBar()));
+    };
+    const auto& tr = state_.transport;
+    const bool hasLoop = tr.loopEndSeconds > tr.loopStartSeconds;
+    auto safe = juce::Component::SafePointer<ArrangeView>(this);
+
+    juce::PopupMenu m;
+    m.addItem("Add marker here", open, false, [safe, at] {
+        if (!safe) return;
+        safe->host_.session().addMarker(at);
+        safe->markerLane_->repaint();
+    });
+    m.addItem("Move the playhead here", [safe, at] {
+        if (safe) safe->host_.session().locateSeconds(at);
+    });
+    if (track) {
+        m.addSeparator();
+        m.addItem("Paste here", open && canPaste(), false, [safe, at, id = track->id] {
+            if (!safe) return;
+            safe->selectedTrack_ = id;
+            safe->pasteClip(at);
+        });
+        if (track->holdsType("midi")) {
+            m.addItem("New MIDI clip here", open, false, [safe, seconds, id = track->id, clock = track->clock] {
+                if (!safe) return;
+                auto& s = safe->host_.session();
+                const ClockInfo* c = findClock(safe->state_, clock);
+                if (!c || !c->map) return;
+                const double start = std::max(0.0, c->map->barStartAtOrBefore(s.quarterAt(clock, seconds)));
+                safe->selectedClip_ = s.addMidiClip(id, start, c->map->nextBarAtOrAfter(start + 1e-6) - start);
+                safe->repaint();
+            });
+        }
+    }
+    m.addSeparator();
+    m.addItem("Set loop start here", [safe, at, barFrom, hasLoop, tr] {
+        if (!safe) return;
+        const double end = hasLoop && tr.loopEndSeconds > at + 1e-3 ? tr.loopEndSeconds : barFrom(at, 1);
+        safe->host_.session().setLoop(hasLoop ? tr.loopEnabled : true, at, end);
+    });
+    m.addItem("Set loop end here", at > 1e-3, false, [safe, at, barFrom, hasLoop, tr] {
+        if (!safe) return;
+        const double start = hasLoop && tr.loopStartSeconds < at - 1e-3 ? tr.loopStartSeconds : barFrom(at, -1);
+        safe->host_.session().setLoop(hasLoop ? tr.loopEnabled : true, start, at);
+    });
+    if (hasTimeSelection()) {
+        m.addItem("Loop the time selection", [safe, a = selStart_, b = selEnd_] {
+            if (!safe) return;
+            safe->host_.session().setLoop(true, a, b);
+            safe->clearTimeSelection();
+        });
+    }
+    m.addItem("Loop", hasLoop, hasLoop && tr.loopEnabled, [safe, tr] {
+        if (safe) safe->host_.session().setLoop(!tr.loopEnabled, tr.loopStartSeconds, tr.loopEndSeconds);
+    });
+    m.addSeparator();
+    m.addItem("Chord lane", true, chordLane_->isVisible(), [safe] {
+        if (!safe) return;
+        safe->chordsWanted_ = !safe->chordLane_->isVisible();
+        safe->chordsHidden_ = !safe->chordsWanted_;
+        safe->showChordLane();
+    });
+    m.addItem("Zoom to fit", [safe] {
+        if (safe) safe->zoomToFit();
+    });
+    m.showMenuAsync(juce::PopupMenu::Options().withMousePosition());
 }
 
 bool ArrangeView::jumpToMarker(int direction) {

@@ -153,8 +153,9 @@ public:
     // Copy and paste: copy keeps the selected clip; paste puts it at the
     // playhead on the selected track (or its own track) and moves the playhead
     // to the pasted clip's end, so pressing paste again lays copies end to end.
+    // `atSeconds` >= 0 pastes there instead of at the playhead (a lane's menu).
     bool copySelectedClip();
-    bool pasteClip();
+    bool pasteClip(double atSeconds = -1.0);
     bool canPaste() const { return clipboard_.has_value(); }
     // Zoom (the View menu): by a factor around the playhead, or the whole song.
     void zoomBy(float factor);
@@ -297,6 +298,10 @@ private:
     std::optional<double> recordingFrom() const;
     // The playhead, red and heavier while recording.
     void paintPlayhead(juce::Graphics& g, float height) const;
+    // The right-click menu for a moment on the timeline: the ruler, an empty
+    // spot in the markers lane, or an empty spot on a track's lane (`trackId`).
+    // `seconds` is where the pointer was; `free` (Alt) skips snapping.
+    void timelineMenu(double seconds, bool free, const std::string& trackId = {});
 
     ArrangeHost& host_;
     SessionState state_;
