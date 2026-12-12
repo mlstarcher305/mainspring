@@ -2451,23 +2451,27 @@ TEST_SUITE("modules") {
         checkSpeed("transient shaper", ref);
     }
 
-    TEST_CASE("every bundled effect says what kind it is") {
-        const std::set<std::string> kinds{"Dynamics", "EQ and filter", "Distortion", "Delay and reverb", "Modulation", "Pitch and voice", "Performance", "Utility"};
-        std::set<std::string> used;
-        for (const auto& entry : fs::directory_iterator(fs::path(SIGNALBOX_MODULES_DIR) / "effects")) {
-            if (entry.path().extension() != ".dsp") continue;
-            CAPTURE(entry.path().filename().string());
-            std::ifstream f(entry.path());
-            std::stringstream ss;
-            ss << f.rdbuf();
-            const std::string text = ss.str(), key = "declare category \"";
-            const auto at = text.find(key);
-            REQUIRE(at != std::string::npos);
-            const std::string kind = text.substr(at + key.size(), text.find('"', at + key.size()) - at - key.size());
-            CHECK(kinds.count(kind) == 1);
-            used.insert(kind);
+    TEST_CASE("every bundled effect and instrument says what kind it is") {
+        const std::map<std::string, std::set<std::string>> kindsOf{
+            {"effects", {"Dynamics", "EQ and filter", "Distortion", "Delay and reverb", "Modulation", "Pitch and voice", "Performance", "Utility"}},
+            {"instruments", {"Synth", "Keys", "Bass", "Pad", "Percussion", "Sampler"}}};
+        for (const auto& [folder, kinds] : kindsOf) {
+            std::set<std::string> used;
+            for (const auto& entry : fs::directory_iterator(fs::path(SIGNALBOX_MODULES_DIR) / folder)) {
+                if (entry.path().extension() != ".dsp") continue;
+                CAPTURE(entry.path().filename().string());
+                std::ifstream f(entry.path());
+                std::stringstream ss;
+                ss << f.rdbuf();
+                const std::string text = ss.str(), key = "declare category \"";
+                const auto at = text.find(key);
+                REQUIRE(at != std::string::npos);
+                const std::string kind = text.substr(at + key.size(), text.find('"', at + key.size()) - at - key.size());
+                CHECK(kinds.count(kind) == 1);
+                used.insert(kind);
+            }
+            CHECK(used == kinds);
         }
-        CHECK(used == kinds);
     }
 
     TEST_CASE("the bundled modules name their choices") {

@@ -714,6 +714,9 @@ or a clock-aware effect:
   menus instead of at the top level, shows the kind beside its name in the Library, and lets the Library's
   search find it by it. The bundled effects use Dynamics, EQ and filter, Distortion, Delay and reverb,
   Modulation, Pitch and voice, Performance and Utility; use one of those or a name of your own.
+  An instrument can say its kind the same way: it shows in the Library and is found by search ("pad" finds
+  Strings, Drone and Choir), while the instrument menus stay one list. The bundled instruments use Synth,
+  Keys, Bass, Pad, Percussion and Sampler.
   `library.list` returns it as `category`.
   The last five sounds picked from a menu or dropped from the Library are also listed under "Recently used"
   at the foot of the instrument and effect menus, and under Recent in the Library.

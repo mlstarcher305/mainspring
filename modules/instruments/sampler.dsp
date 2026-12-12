@@ -11,6 +11,7 @@
 // `root` to the note the sample was recorded at.
 
 declare name "Simple Sampler";
+declare category "Sampler";
 declare options "[midi:on][nvoices:8]";
 
 import("stdfaust.lib");

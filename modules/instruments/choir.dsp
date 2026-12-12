@@ -18,6 +18,7 @@
 //   volume    output level in dB
 
 declare name "Choir";
+declare category "Pad";
 declare options "[midi:on][nvoices:8]";
 declare description "Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads";
 

@@ -1951,7 +1951,8 @@ void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int 
         spec.name = m.value("name", std::string());
         spec.path = m.value("path", std::string());
         const auto category = m.value("category", std::string());
-        (category.empty() ? menu : kinds[category]).addItem(baseId + static_cast<int>(specs.size()), juce::String(spec.name));
+        // Instruments stay in one list: there are few, and a synth should be a click away.
+        (category.empty() || instruments ? menu : kinds[category]).addItem(baseId + static_cast<int>(specs.size()), juce::String(spec.name));
         specs.push_back(spec);
     }
     for (auto& [title, sub] : kinds) menu.addSubMenu(juce::String(title), sub);

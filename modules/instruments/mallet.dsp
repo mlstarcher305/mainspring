@@ -16,6 +16,7 @@
 //   volume    output level in dB
 
 declare name "Mallets";
+declare category "Percussion";
 declare options "[midi:on][nvoices:12]";
 
 import("stdfaust.lib");
