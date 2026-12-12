@@ -19,6 +19,10 @@ the module starts. The same preset therefore always gives the same sound, whatev
 
 **Back to how it starts** puts every knob of the module back to its default, also one undo step.
 
+**Halfway to** lists the same presets, and picking one moves every knob half of the way from where it is to
+that preset: a sound between the two. Pick it again to go half of what is left. Switches and lists change
+over to the preset's.
+
 **Vary a little** moves every knob a small random way from where it is, for a variation of the sound you
 have; **Surprise me** moves them anywhere, for a new one. Each is one undo step, so a roll you do not like is
 one Cmd-Z away. Switches and lists stay as they are, and so do the knobs for loudness (volume, level, gain,
@@ -110,7 +114,7 @@ cannot hold `/ \ : * ? " < > |`.
 | Call | Does |
 | --- | --- |
 | `mixer.presets {strip, slot}` | Lists the presets (`name`, and `source`: `module` or `user`) and says whether the slot can save any (`canSave`) |
-| `mixer.applyPreset {strip, slot, name}` | Sets the parameters, one undo step; answers how many values the module took |
+| `mixer.applyPreset {strip, slot, name, amount}` | Sets the parameters, one undo step; answers how many values the module took. With `amount` under 1 every knob goes only that part of the way from where it is to the preset |
 | `mixer.savePreset {strip, slot, name}` | Writes the current values to the presets folder |
 | `mixer.removePreset {strip, slot, name}` | Moves one of your own presets to `~/.signalbox/removed` |
 | `mixer.resetParameters {strip, slot}` | Puts every parameter back to its default, one undo step. Works for any device with parameters, plugins and built-ins included |

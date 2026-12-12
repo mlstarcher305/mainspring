@@ -1174,12 +1174,13 @@ signalbox mixer presets bells 0
 Set a slot's parameters from one of its presets.
 
 ```
-signalbox mixer apply-preset <strip> <slot> <name>
+signalbox mixer apply-preset <strip> <slot> <name> [--amount <number>]
 ```
 
 - `<strip>` (string): A track id, a bus id or "master".
 - `<slot>` (integer): The slot: 0 (instrument) and up on tracks, 0 and up on buses.
 - `<name>` (string): The preset's name, from mixer.presets.
+- `--amount` (number): How far to go, 0 to 1. Left out or 1: the preset itself. Less: every knob moves that part of its travel from where it is towards the preset (0.5 is halfway between the two sounds), and switches and lists change over from a half up.
 
 ### signalbox mixer save-preset
 

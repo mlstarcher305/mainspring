@@ -1651,6 +1651,38 @@ int Session::setParameters(const std::string& strip, int slot, const std::map<st
     return named;
 }
 
+namespace {
+
+// Where a value is along its knob's travel, 0..1 (a curved knob by its curve), and back.
+float skewOf(const ParameterInfo& info) {
+    return info.skewed() ? std::log(0.5f) / std::log((info.mid - info.min) / (info.max - info.min)) : 1.0f;
+}
+float travelOf(const ParameterInfo& info, float value) {
+    return std::pow(std::clamp((value - info.min) / (info.max - info.min), 0.0f, 1.0f), skewOf(info));
+}
+float valueAt(const ParameterInfo& info, float travel) {
+    return info.min + (info.max - info.min) * std::pow(std::clamp(travel, 0.0f, 1.0f), 1.0f / skewOf(info));
+}
+
+}  // namespace
+
+std::map<std::string, float> blendedParameters(const std::vector<ParameterValueInfo>& now, const std::map<std::string, float>& preset, float amount) {
+    std::map<std::string, float> out;
+    amount = std::isfinite(amount) ? std::clamp(amount, 0.0f, 1.0f) : 1.0f;
+    for (const auto& p : now) {
+        const auto& info = p.info;
+        const auto named = preset.find(info.id);
+        const float to = named != preset.end() && std::isfinite(named->second) ? std::clamp(named->second, info.min, info.max) : info.defaultValue;
+        if (!info.choices.empty() || !(info.max > info.min)) {
+            out[info.id] = amount >= 0.5f ? to : p.value;
+            continue;
+        }
+        const float from = travelOf(info, p.value);
+        out[info.id] = amount >= 1.0f ? to : valueAt(info, from + (travelOf(info, to) - from) * amount);
+    }
+    return out;
+}
+
 std::map<std::string, float> variedParameters(const std::vector<ParameterValueInfo>& now, float amount, std::uint32_t seed) {
     std::map<std::string, float> out;
     amount = std::isfinite(amount) ? std::clamp(amount, 0.0f, 1.0f) : 0.0f;
@@ -1672,12 +1704,7 @@ std::map<std::string, float> variedParameters(const std::vector<ParameterValueIn
         bool loudness = false;
         for (const char* word : kLoudness) loudness = loudness || name.find(word) != std::string::npos;
         if (loudness) continue;
-        const float span = info.max - info.min;
-        // Where the knob is along its travel, 0..1; a curved knob by its curve.
-        const float skew = info.skewed() ? std::log(0.5f) / std::log((info.mid - info.min) / span) : 1.0f;
-        const float at = std::pow(std::clamp((p.value - info.min) / span, 0.0f, 1.0f), skew);
-        const float to = std::clamp(at + next() * amount, 0.0f, 1.0f);
-        out[info.id] = info.min + span * std::pow(to, 1.0f / skew);
+        out[info.id] = valueAt(info, travelOf(info, p.value) + next() * amount);
     }
     return out;
 }

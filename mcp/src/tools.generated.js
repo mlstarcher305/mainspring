@@ -2772,7 +2772,7 @@ export const tools = [
   {
     "name": "mixer_applyPreset",
     "method": "mixer.applyPreset",
-    "description": "Set a slot's parameters from one of its presets.\n\nEvery parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters. It can be called straight after slots.set, while the module is still loading: the values are kept with the slot and are there when the module arrives (`set` then counts the values kept).\n\nCan fail with: 1001 Not found.",
+    "description": "Set a slot's parameters from one of its presets.\n\nEvery parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters. It can be called straight after slots.set, while the module is still loading: the values are kept with the slot and are there when the module arrives (`set` then counts the values kept). With amount under 1 the knobs go only part of the way, which makes a sound between the one you have and the preset; set then counts every parameter that was placed.\n\nCan fail with: 1001 Not found.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2793,6 +2793,12 @@ export const tools = [
           "minLength": 1,
           "maxLength": 80,
           "description": "The preset's name, from mixer.presets."
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How far to go, 0 to 1. Left out or 1: the preset itself. Less: every knob moves that part of its travel from where it is towards the preset (0.5 is halfway between the two sounds), and switches and lists change over from a half up."
         }
       },
       "required": [

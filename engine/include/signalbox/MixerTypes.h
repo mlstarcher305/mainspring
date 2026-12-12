@@ -68,6 +68,13 @@ struct ParameterValueInfo {
 // a roll of the dice never jumps in level.
 std::map<std::string, float> variedParameters(const std::vector<ParameterValueInfo>& now, float amount, std::uint32_t seed);
 
+// Values part of the way from where a device's knobs are to a preset:
+// `amount` 0 is where they are, 1 the preset, 0.5 halfway along each knob's
+// travel (along its curve when it has one). `preset` holds the values the
+// preset names; a parameter it does not name heads for its default. A
+// parameter that picks one of a few things changes over at a half.
+std::map<std::string, float> blendedParameters(const std::vector<ParameterValueInfo>& now, const std::map<std::string, float>& preset, float amount);
+
 // A readout of the device in a slot and what it reads now.
 struct ReadoutValueInfo {
     int slot = 0;
