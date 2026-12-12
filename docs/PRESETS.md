@@ -35,6 +35,7 @@ like anything else in the Library. They only show while you are searching, becau
 | Strings | Section, Slow pad, Bright ensemble, Solo line, Dark cellos, Glass |
 | Simple Synth | Start, Soft pad, Pluck, Hollow lead, Brass, Fat bass, Squelch |
 | Drone | Slow bed, Pure, Deep hum, Glass organ, Breath, Unsteady, Twenty second swell |
+| Mallets | Marimba, Soft marimba, Xylophone, Vibraphone, Motor vibraphone, Glockenspiel, Music box, Kalimba |
 
 The bundled effects have them too:
 

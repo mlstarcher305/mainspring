@@ -14,6 +14,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
+| Mallets | `modules/instruments/mallet.dsp` | Struck bars and tines: marimba, vibraphone (with its motor), glockenspiel and kalimba, from a soft mallet to a hard one, 12 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -90,6 +91,24 @@ Each track has one Faust slot for now, so one module per track.
 The default sample is `modules/samples/bell-c4.wav`, a short bell synthesized for Signalbox. To use your own,
 put a WAV (mono or stereo; 16-bit, 24-bit or 32-bit float) in `modules/samples` or next to `sampler.dsp`, change
 `'bell-c4.wav'` in the `soundfile(...)` line to its name (or a full path), save, and set `root note`.
+
+### Mallets
+
+Marimba, vibraphone, glockenspiel and kalimba. Each note is four pure tones at the pitches that kind of bar
+rings at, the high ones fading first, with a short knock from the mallet. High notes ring for less time than
+low ones, and a harder hit is brighter.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| bar | Marimba, Vibraphone, Glockenspiel, Kalimba | Marimba | What is struck: which pitches ring above the note and how long they last |
+| hardness | 0 to 1 | 0.5 | A soft mallet is round; a hard one is bright, with a click |
+| decay | 0.1 to 8 s | 1.2 | How long a middle C rings. Metal rings longer than wood at the same setting (vibraphone six times, glockenspiel four) |
+| release | 0.01 to 4 s | 0.4 | How fast a note stops when the key comes up |
+| tremolo | 0 to 1 | 0 | The vibraphone's motor: how deeply the sound pulses |
+| speed | 0.5 to 12 Hz | 5 | How fast it pulses |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressure and timbre on a note (MPE) make that note brighter, like a harder mallet.
 
 ### Electric Piano
 

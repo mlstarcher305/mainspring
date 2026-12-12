@@ -1151,6 +1151,69 @@ TEST_SUITE("modules") {
         checkSpeed("electric piano (3 voices)", d);
     }
 
+    TEST_CASE("mallets: each bar rings at its own pitches, high ones die first, metal outlasts wood and a hard mallet is brighter") {
+        auto m = load("instruments/mallet.dsp");
+        CHECK(m.voices == 12);
+        CHECK(m.processor->isInstrument());
+        // One A at 440 Hz, cut to the stretch from `from` to `to` seconds.
+        auto strike = [](std::map<std::string, float> params, double seconds = 2.0, int velocity = 100) {
+            return render(*load("instruments/mallet.dsp", std::move(params)).processor, seconds, nullptr,
+                          {{0.1, seconds - 0.1, 69, velocity}});
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        auto marimba = strike({});
+        CHECK(allFinite(marimba.audio));
+        CHECK(rms(marimba.audio, 0.0, 0.09) < 1e-6);
+        CHECK(peak(marimba.audio) < 1.0);
+        CHECK(pitchOf(marimba.audio, 0.15, 0.4) == doctest::Approx(440.0).epsilon(0.02));
+        // A marimba bar's second pitch is two octaves up; a glockenspiel's is not.
+        const auto early = part(marimba.audio, 0.1, 0.2);
+        CHECK(partialAt(early, 1760.0) > partialAt(early, 440.0) * 0.05);
+        CHECK(partialAt(early, 1760.0) > partialAt(early, 1212.6) * 5.0);
+        auto glock = strike({{"bar", 2.f}});
+        const auto glockEarly = part(glock.audio, 0.1, 0.2);
+        CHECK(partialAt(glockEarly, 1212.6) > partialAt(glockEarly, 440.0) * 0.1);
+        CHECK(partialAt(glockEarly, 1212.6) > partialAt(glockEarly, 1760.0) * 5.0);
+        // The high pitch is gone while the note itself still rings.
+        const auto late = part(marimba.audio, 0.5, 0.6);
+        CHECK(partialAt(late, 1760.0) / partialAt(late, 440.0) < partialAt(early, 1760.0) / partialAt(early, 440.0) * 0.3);
+        // Wood is nearly silent after a second and a half; metal is not.
+        auto vibes = strike({{"bar", 1.f}});
+        CHECK(rms(marimba.audio, 1.5, 1.8) < rms(marimba.audio, 0.15, 0.3) * 0.05);
+        CHECK(rms(vibes.audio, 1.5, 1.8) > rms(vibes.audio, 0.15, 0.3) * 0.1);
+        // Letting go stops the note.
+        auto let = render(*load("instruments/mallet.dsp", {{"bar", 1.f}, {"release", 0.05f}}).processor, 2.0, nullptr, {{0.1, 0.5, 69, 100}});
+        CHECK(rms(let.audio, 1.0, 1.3) < rms(vibes.audio, 1.0, 1.3) * 0.01);
+        // A hard mallet wakes the high pitches.
+        const auto soft = part(strike({{"hardness", 0.f}}).audio, 0.1, 0.2);
+        const auto hard = part(strike({{"hardness", 1.f}}).audio, 0.1, 0.2);
+        CHECK(partialAt(hard, 1760.0) / partialAt(hard, 440.0) > partialAt(soft, 1760.0) / partialAt(soft, 440.0) * 3.0);
+        // The motor pulses the level about five times a second.
+        auto motor = strike({{"bar", 1.f}, {"tremolo", 1.f}, {"decay", 8.f}});
+        int dips = 0;
+        bool low = false;
+        for (double t = 0.3; t < 1.3; t += 0.01) {
+            const double now = rms(motor.audio, t, t + 0.01, 0), still = rms(vibes.audio, t, t + 0.01, 0);
+            const bool under = now < still * 0.35;
+            if (under && !low) ++dips;
+            low = under;
+        }
+        CHECK(dips >= 4);
+        CHECK(dips <= 6);
+
+        auto def = load("instruments/mallet.dsp");
+        auto d = render(*def.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("mallet", d.audio);
+        checkSpeed("mallets (3 voices)", d);
+    }
+
     TEST_CASE("organ: each drawbar is its own pure tone, notes hold steady, and the speaker moves the sound") {
         // The level of one pure tone in a stretch of the left side.
         auto partial = [](const AudioData& a, double hz, double from, double to) {
