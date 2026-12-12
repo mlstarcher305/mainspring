@@ -676,6 +676,8 @@ or a clock-aware effect:
   search find it by it. The bundled effects use Dynamics, EQ and filter, Distortion, Delay and reverb,
   Modulation, Pitch and voice, Performance and Utility; use one of those or a name of your own.
   `library.list` returns it as `category`.
+  The last five sounds picked from a menu or dropped from the Library are also listed under "Recently used"
+  at the foot of the instrument and effect menus, and under Recent in the Library.
 - **Instruments.** Add `declare options "[midi:on][nvoices:8]";` and name three controls `freq` (Hz), `gain`
   (0 to 1, from velocity) and `gate` (a `button`, 1 while the key is held). Signalbox then plays one copy of
   `process` per note, mixes them, and runs `effect = ...;` (if you define one) once on the mix. If `effect` does not

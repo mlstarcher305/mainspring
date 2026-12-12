@@ -422,6 +422,28 @@ void runLibraryTests(const juce::PluginDescription& delay) {
               reread.recent().size() == 1 && reread.matches(fx, "delays sync"),
           "favorites, tags and recents are saved and searchable");
     file.deleteFile();
+
+    // The sounds used lately, for the foot of the add menus: effects and instruments apart, newest first, presets left out.
+    const auto usedFile = juce::File::createTempFile(".json");
+    {
+        LibraryStore store(usedFile);
+        const auto echo = LibraryItem::module("Echo", juce::File("/sounds/echo.dsp"), "faust", false);
+        const auto keys = LibraryItem::module("Keys", juce::File("/sounds/keys.dsp"), "faust", true);
+        store.noteUsed(echo);
+        juce::Thread::sleep(3);
+        store.noteUsed(keys);
+        juce::Thread::sleep(3);
+        store.noteUsed(LibraryItem::presetOf(plate, "Vocal plate", {}));
+        juce::Thread::sleep(3);
+        store.noteUsed(plate);
+        juce::Thread::sleep(3);
+        store.noteUsed(LibraryItem::fromFile(juce::File("/sounds/hit.wav")));
+        const auto effects = store.recentModules(false, 5), instruments = store.recentModules(true, 5);
+        check(effects.size() == 2 && effects[0].name == "Plate" && effects[1].name == "Echo" && instruments.size() == 1 &&
+                  instruments[0].name == "Keys" && store.recentModules(false, 1).size() == 1,
+              "the sounds used lately are listed newest first, effects and instruments apart, without presets or files");
+    }
+    usedFile.deleteFile();
 }
 
 int runSelfTest(const juce::StringArray& args) {
