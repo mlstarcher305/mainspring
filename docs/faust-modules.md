@@ -25,6 +25,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
 | Grains | `modules/effects/grains.dsp` | Granular delay: the sound comes back as overlapping grains taken from different moments, pitched, reversed and spread |
 | Amp | `modules/effects/amp.dsp` | Guitar amplifier and speaker cabinet: clean to a roar, with bass, middle and treble and a choice of cabinet |
+| Stutter | `modules/effects/stutter.dsp` | Beat repeat: while switched on, the last slice of sound repeats on the track's clock |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
@@ -444,6 +445,23 @@ before Spring and Rotary.
 | presence | 0 to 1 | 0.3 | An edge at the very top of the speaker's range |
 | cabinet | Small, open back; Big, closed back; None | Small, open back | The speaker. None sends the amp out bare, for a cabinet of your own after it |
 | level | -24 to 12 dB | 0 | Output level |
+
+### Stutter
+
+Beat repeat. Switch `repeat` on and the slice of sound that just played, one note length on the track's own
+clock, plays again and again; switch it off and the sound carries on. Change `length` while it runs for a
+build-up (eighths, sixteenths, thirty-seconds). It is made to be switched while playing: right-click
+`repeat` on the device card and pick MIDI learn to put it on a pad or a foot switch, or draw it as an
+automation lane.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| repeat | Off, On | Off | On while the slice should repeat |
+| length | Quarter, Eighth, Eighth triplet, Sixteenth, Thirty-second, Sixty-fourth | Sixteenth | How long the slice is; a sixty-fourth is a buzz with a pitch of its own |
+| direction | Forward, Backward | Forward | Which way the slice plays |
+| gate | 0.05 to 1 | 1 | How much of each slice sounds; less than 1 leaves gaps |
+| decay | 0 to 1 | 0 | Each repeat is this much quieter than the one before, so a held repeat fades like an echo |
+| mix | 0 to 1 | 1 | 1 is only the repeats while on; less lets the sound through under them |
 
 ### De-esser
 

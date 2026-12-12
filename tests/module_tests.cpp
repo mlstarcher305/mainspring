@@ -1261,6 +1261,106 @@ TEST_SUITE("modules") {
         checkSpeed("vocoder", ref);
     }
 
+    TEST_CASE("stutter: the last slice repeats on the clock while it is on, then the sound carries on") {
+        // At 120 beats a minute an eighth is 0.25 s. A click at 0.9 s, and a tone from 2.5 s on.
+        AudioData in = sine(440.0, 4.0, 0.25);
+        for (auto& ch : in.channels) {
+            for (size_t i = 0; i < static_cast<size_t>(2.5 * kRate); ++i) ch[i] = 0.0f;
+            for (size_t i = static_cast<size_t>(0.9 * kRate); i < static_cast<size_t>(0.9 * kRate) + 48; ++i) ch[i] = 0.8f;
+        }
+        // Sets `repeat` to 1 from `on` seconds to `off` seconds.
+        auto run = [&](std::map<std::string, float> set, double on, double off) {
+            if (!set.count("length")) set["length"] = 1.f;
+            auto m = load("effects/stutter.dsp", std::move(set));
+            int index = -1;
+            const auto params = m.processor->parameters();
+            for (size_t i = 0; i < params.size(); ++i)
+                if (params[i].id == "repeat") index = static_cast<int>(i);
+            REQUIRE(index >= 0);
+            auto* p = m.processor.get();
+            return render(*p, 4.0, &in, {}, 120.0, nullptr, [p, index, on, off](double t) {
+                p->setParameter(index, t >= on && t < off ? 1.0f : 0.0f);
+            }).audio;
+        };
+        // When the loudest moment between two times comes, in seconds; -1 for silence.
+        auto clickAt = [](const AudioData& a, double from, double to) {
+            size_t best = 0;
+            float top = 0.0f;
+            for (size_t i = static_cast<size_t>(from * kRate); i < static_cast<size_t>(to * kRate); ++i)
+                if (std::abs(a.channels[0][i]) > top) {
+                    top = std::abs(a.channels[0][i]);
+                    best = i;
+                }
+            return top > 0.01f ? double(best) / kRate : -1.0;
+        };
+
+        // Off, it changes nothing.
+        const auto idle = run({}, 9.0, 9.0);
+        double diff = 0.0;
+        for (size_t i = 0; i < idle.numFrames(); ++i) diff = std::max(diff, double(std::abs(idle.channels[0][i] - in.channels[0][i])));
+        CHECK(diff < 1e-6);
+
+        // On from 1.0 s to 2.0 s: the eighth before it (0.75 to 1.0 s, the click 0.15 s in) plays four more times.
+        const auto on = run({}, 1.0, 2.0);
+        CHECK(allFinite(on));
+        const double first = clickAt(on, 1.0, 1.25);
+        MESSAGE("the click comes back at " << first << " s");
+        REQUIRE(first > 0.0);
+        CHECK(first == doctest::Approx(1.15).epsilon(0.02));  // the switch is heard at the next block
+        for (int k = 1; k < 4; ++k) CHECK(clickAt(on, 1.0 + 0.25 * k, 1.25 + 0.25 * k) == doctest::Approx(first + 0.25 * k).epsilon(0.0005));
+        CHECK(peak(on) == doctest::Approx(0.8).epsilon(0.01));
+        // Switched off, the repeats stop and what is coming in is heard again.
+        CHECK(clickAt(on, 2.05, 2.45) < 0.0);
+        CHECK(rms(on, 2.6, 4.0) == doctest::Approx(rms(in, 2.6, 4.0)).epsilon(0.001));
+        // While on, what comes in is not heard: here the tone, with the switch on over its start.
+        const auto over = run({}, 2.3, 3.0);
+        CHECK(rms(over, 2.55, 2.95) < 1e-4);
+        CHECK(rms(over, 3.1, 4.0) == doctest::Approx(rms(in, 3.1, 4.0)).epsilon(0.001));
+        // ... unless mix lets it through under the repeats.
+        CHECK(rms(run({{"mix", 0.5f}}, 2.3, 3.0), 2.55, 2.95) == doctest::Approx(rms(in, 2.55, 2.95) * 0.5).epsilon(0.02));
+
+        // A sixteenth is half as long: the slice from 0.875 s, the click 0.025 s in, eight times.
+        const auto fast = run({{"length", 3.f}}, 1.0, 2.0);
+        const double f0 = clickAt(fast, 1.0, 1.125);
+        REQUIRE(f0 > 0.0);
+        CHECK(f0 == doctest::Approx(1.025).epsilon(0.02));
+        CHECK(clickAt(fast, 1.125, 1.25) == doctest::Approx(f0 + 0.125).epsilon(0.0005));
+        // Backward, the click is as far from the start of each repeat as it was from the end of the slice:
+        // 0.1 s, give or take the block the switch waited for. The repeats are still an eighth apart.
+        const auto back = run({{"direction", 1.f}}, 1.0, 2.0);
+        const double b0 = clickAt(back, 1.0, 1.25);
+        CHECK(b0 > 1.098);
+        CHECK(b0 < 1.115);
+        CHECK(clickAt(back, b0 + 0.2, b0 + 0.3) == doctest::Approx(b0 + 0.25).epsilon(0.0005));
+        // A short gate cuts the later part of each slice, where the click is.
+        CHECK(clickAt(run({{"gate", 0.5f}}, 1.0, 2.0), 1.0, 2.0) < 0.0);
+        // Decay: each repeat is that much quieter.
+        const auto fading = run({{"decay", 0.5f}}, 1.0, 2.0);
+        auto top = [](const AudioData& a, double from, double to) {
+            float t = 0.0f;
+            for (size_t i = static_cast<size_t>(from * kRate); i < static_cast<size_t>(to * kRate); ++i) t = std::max(t, std::abs(a.channels[0][i]));
+            return double(t);
+        };
+        CHECK(top(fading, 1.0, 1.25) == doctest::Approx(0.8).epsilon(0.01));
+        CHECK(top(fading, 1.25, 1.5) == doctest::Approx(0.4).epsilon(0.01));
+        CHECK(top(fading, 1.5, 1.75) == doctest::Approx(0.2).epsilon(0.01));
+
+        // The reference: a phrase with the last sixteenth of every other beat repeated for a beat.
+        const auto ph = phrase(3.0);
+        auto m = load("effects/stutter.dsp");
+        int index = -1;
+        const auto params = m.processor->parameters();
+        for (size_t i = 0; i < params.size(); ++i)
+            if (params[i].id == "repeat") index = static_cast<int>(i);
+        auto* p = m.processor.get();
+        auto ref = render(*p, 3.0, &ph, {}, 120.0, nullptr, [p, index](double t) {
+            p->setParameter(index, std::fmod(t, 1.0) >= 0.5 ? 1.0f : 0.0f);
+        });
+        CHECK(allFinite(ref.audio));
+        checkReference("stutter", ref.audio);
+        checkSpeed("stutter", ref);
+    }
+
     TEST_CASE("freeze: holds the last moment of sound until it is let go") {
         // A note for a second, then nothing.
         AudioData in = sine(440.0, 4.0, 0.5);
