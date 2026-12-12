@@ -100,6 +100,8 @@ export interface ClockState {
     chords?: ChordChange[];
     /** Key changes after the start, in order. Present only when there are any. */
     keyChanges?: KeyChange[];
+    /** Present when the clock has a tuning other than twelve equal steps. */
+    tuning?: ClockTuning;
 }
 export interface ClockPosition {
     id: ClockId;
@@ -1490,6 +1492,17 @@ export interface KeyChange {
     /** The key as people say it, such as "D Major". In results only. */
     name?: string;
 }
+/** The tuning notes on a clock play in. */
+export interface ClockTuning {
+    /** The preset's id, when the tuning is one of clocks.tunings. */
+    id?: string;
+    /** The preset's name, a Scala file's description, or the name given with the cents. */
+    name: string;
+    /** The key that keeps its usual pitch. */
+    root: number;
+    /** The steps of one period above the root; the last is the period. */
+    cents: number[];
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -1614,6 +1627,31 @@ export interface ClocksSetKeyParams {
 }
 /** Result of clocks.setKey. */
 export type ClocksSetKeyResult = ClockState;
+/** Parameters of clocks.setTuning. */
+export interface ClocksSetTuningParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** The id of a tuning from clocks.tunings, such as just, meantone, 19equal or bohlen-pierce. */
+    preset?: string;
+    /** The steps of one period above the root, in cents, rising; the last is the period. [100, 200, ... 1200] is twelve equal steps. */
+    cents?: number[];
+    /** The text of a Scala scale file (.scl). */
+    scala?: string;
+    /** The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz. */
+    root?: number;
+    /** A name to show for `cents`. A preset is shown by its own name and a Scala file by its description. */
+    name?: string;
+}
+/** Result of clocks.setTuning. */
+export type ClocksSetTuningResult = ClockState;
+/** Result of clocks.tunings. */
+export type ClocksTuningsResult = {
+    tunings: {
+        id: string;
+        name: string;
+        cents: number[];
+    }[];
+};
 /** Parameters of clocks.setKeyChanges. */
 export interface ClocksSetKeyChangesParams {
     /** The clock's id. */
@@ -3929,6 +3967,14 @@ export interface Methods {
         params: ClocksSetKeyParams;
         result: ClocksSetKeyResult;
     };
+    "clocks.setTuning": {
+        params: ClocksSetTuningParams;
+        result: ClocksSetTuningResult;
+    };
+    "clocks.tunings": {
+        params: Record<string, never>;
+        result: ClocksTuningsResult;
+    };
     "clocks.setKeyChanges": {
         params: ClocksSetKeyChangesParams;
         result: ClocksSetKeyChangesResult;
@@ -4959,6 +5005,17 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setKey: (params: ClocksSetKeyParams) => Promise<ClocksSetKeyResult>;
+        /**
+         * Set or clear the tuning of a clock.
+         * A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. The notes of every clip on the clock's tracks then play at the nearest key to their tuned pitch, each on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. Notes played live from a keyboard are not retuned. It is one undo step and is saved with the project.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setTuning: (params: ClocksSetTuningParams) => Promise<ClocksSetTuningResult>;
+        /**
+         * List the tunings that come with Signalbox.
+         * The presets clocks.setTuning takes by id: just intonation, historical temperaments, equal divisions of the octave and Bohlen-Pierce. Each comes with its steps in cents, so a program can show or change them and send the result as `cents`.
+         */
+        tunings: () => Promise<ClocksTuningsResult>;
         /**
          * Set the key changes along a clock.
          * The key from `clocks.setKey` holds from the clock's start. Each change here takes over from its place on: Scale MIDI effects whose Key is set to Clock follow the key in force at each note. A change with no scale is a stretch with no key. The list replaces the one before and an empty list clears it; two changes at one place keep the later one, and a change that repeats the key before it is dropped. It is one undo step and is saved with the project.

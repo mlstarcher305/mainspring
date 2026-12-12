@@ -58,6 +58,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setTempo">clocks.setTempo</a>
 <a href="#clocks.setMeter">clocks.setMeter</a>
 <a href="#clocks.setKey">clocks.setKey</a>
+<a href="#clocks.setTuning">clocks.setTuning</a>
+<a href="#clocks.tunings">clocks.tunings</a>
 <a href="#clocks.setKeyChanges">clocks.setKeyChanges</a>
 <a href="#clocks.setChords">clocks.setChords</a>
 <a href="#clocks.writeChords">clocks.writeChords</a>
@@ -443,6 +445,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-Readout">Readout</a>
 <a href="#type-RefusedCall">RefusedCall</a>
 <a href="#type-KeyChange">KeyChange</a>
+<a href="#type-ClockTuning">ClockTuning</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -1083,6 +1086,110 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;scale&quot;: &quot;minor&quot;,
     &quot;name&quot;: &quot;D Minor&quot;
   }
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.setTuning"><h3>clocks.setTuning</h3><p class="sum">Set or clear the tuning of a clock.</p>
+<p class="desc">A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. The notes of every clip on the clock's tracks then play at the nearest key to their tuned pitch, each on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. Notes played live from a keyboard are not retuned. It is one undo step and is saved with the project.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>preset</code></td><td><code>string</code></td><td>The id of a tuning from clocks.tunings, such as just, meantone, 19equal or bohlen-pierce. <span style="color:var(--muted)">(up to 100 characters)</span></td></tr>
+<tr><td><code>cents</code></td><td><code>number[]</code></td><td>The steps of one period above the root, in cents, rising; the last is the period. [100, 200, ... 1200] is twelve equal steps. <span style="color:var(--muted)">(at least 1 item, each &gt; 0, ≤ 12000)</span></td></tr>
+<tr><td><code>scala</code></td><td><code>string</code></td><td>The text of a Scala scale file (.scl). <span style="color:var(--muted)">(up to 65536 characters)</span></td></tr>
+<tr><td><code>root</code></td><td><code>number</code></td><td>The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>A name to show for `cents`. A preset is shown by its own name and a Scala file by its description. <span style="color:var(--muted)">(up to 100 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put clock a in quarter tones around A 440</div>
+<pre>await ms.clocks.setTuning({ clock: &quot;a&quot;, preset: &quot;24equal&quot;, root: 69 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.setTuning&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;preset&quot;: &quot;24equal&quot;,
+    &quot;root&quot;: 69
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;tuning&quot;: {
+    &quot;id&quot;: &quot;24equal&quot;,
+    &quot;name&quot;: &quot;24 equal steps (quarter tones)&quot;,
+    &quot;root&quot;: 69,
+    &quot;cents&quot;: [
+      50,
+      100,
+      150,
+      200,
+      250,
+      300,
+      350,
+      400,
+      450,
+      500,
+      550,
+      600,
+      650,
+      700,
+      750,
+      800,
+      850,
+      900,
+      950,
+      1000,
+      1050,
+      1100,
+      1150,
+      1200
+    ]
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.tunings"><h3>clocks.tunings</h3><p class="sum">List the tunings that come with Signalbox.</p>
+<p class="desc">The presets clocks.setTuning takes by id: just intonation, historical temperaments, equal divisions of the octave and Bohlen-Pierce. Each comes with its steps in cents, so a program can show or change them and send the result as `cents`.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ tunings: { id: string; name: string; cents: number[]; }[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Just intonation comes first</div>
+<pre>await ms.clocks.tunings();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.tunings&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;tunings&quot;: [
+    {
+      &quot;id&quot;: &quot;just&quot;,
+      &quot;name&quot;: &quot;Just intonation&quot;,
+      &quot;cents&quot;: [
+        111.731285,
+        203.910002,
+        315.641287,
+        386.313714,
+        498.044999,
+        590.223716,
+        701.955001,
+        813.686286,
+        884.358713,
+        1017.596288,
+        1088.268715,
+        1200
+      ]
+    }
+  ]
 }</pre></div></div>
 </section>
 <section class="m" id="clocks.setKeyChanges"><h3>clocks.setKeyChanges</h3><p class="sum">Set the key changes along a clock.</p>
@@ -12057,6 +12164,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   chords?: ChordChange[];
   /** Key changes after the start, in order. Present only when there are any. */
   keyChanges?: KeyChange[];
+  /** Present when the clock has a tuning other than twelve equal steps. */
+  tuning?: ClockTuning;
 };</pre></section>
 <section class="m" id="type-ClockPosition"><h3>ClockPosition</h3>
 <pre>type ClockPosition = {
@@ -13496,6 +13605,17 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   scale?: ScaleId;
   /** The key as people say it, such as &quot;D Major&quot;. In results only. */
   name?: string;
+};</pre></section>
+<section class="m" id="type-ClockTuning"><h3>ClockTuning</h3><p class="desc">The tuning notes on a clock play in.</p>
+<pre>type ClockTuning = {
+  /** The preset's id, when the tuning is one of clocks.tunings. */
+  id?: string;
+  /** The preset's name, a Scala file's description, or the name given with the cents. */
+  name: string;
+  /** The key that keeps its usual pitch. */
+  root: number;
+  /** The steps of one period above the root; the last is the period. */
+  cents: number[];
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

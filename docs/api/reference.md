@@ -909,6 +909,142 @@ await ms.clocks.setKey({ clock: "a", root: 2, scale: "minor" });
 }
 ```
 
+### clocks.setTuning
+
+Set or clear the tuning of a clock. A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. The notes of every clip on the clock's tracks then play at the nearest key to their tuned pitch, each on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. Notes played live from a keyboard are not retuned. It is one undo step and is saved with the project.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `preset` | `string` | no | The id of a tuning from clocks.tunings, such as just, meantone, 19equal or bohlen-pierce. (up to 100 characters) |
+| `cents` | `number[]` | no | The steps of one period above the root, in cents, rising; the last is the period. [100, 200, ... 1200] is twelve equal steps. (at least 1 item, each > 0, ≤ 12000) |
+| `scala` | `string` | no | The text of a Scala scale file (.scl). (up to 65536 characters) |
+| `root` | `number` | no | The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz. (≥ 0, ≤ 127) |
+| `name` | `string` | no | A name to show for `cents`. A preset is shown by its own name and a Scala file by its description. (up to 100 characters) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Put clock a in quarter tones around A 440:
+
+```ts
+await ms.clocks.setTuning({ clock: "a", preset: "24equal", root: 69 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.setTuning",
+  "params": {
+    "clock": "a",
+    "preset": "24equal",
+    "root": 69
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "tuning": {
+    "id": "24equal",
+    "name": "24 equal steps (quarter tones)",
+    "root": 69,
+    "cents": [
+      50,
+      100,
+      150,
+      200,
+      250,
+      300,
+      350,
+      400,
+      450,
+      500,
+      550,
+      600,
+      650,
+      700,
+      750,
+      800,
+      850,
+      900,
+      950,
+      1000,
+      1050,
+      1100,
+      1150,
+      1200
+    ]
+  }
+}
+```
+
+### clocks.tunings
+
+List the tunings that come with Signalbox. The presets clocks.setTuning takes by id: just intonation, historical temperaments, equal divisions of the octave and Bohlen-Pierce. Each comes with its steps in cents, so a program can show or change them and send the result as `cents`.
+
+No parameters.
+
+Result: `{ tunings: { id: string; name: string; cents: number[]; }[]; }`
+
+OSC: not available.
+
+Example, Just intonation comes first:
+
+```ts
+await ms.clocks.tunings();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.tunings",
+  "params": {}
+}
+```
+
+```json
+{
+  "tunings": [
+    {
+      "id": "just",
+      "name": "Just intonation",
+      "cents": [
+        111.731285,
+        203.910002,
+        315.641287,
+        386.313714,
+        498.044999,
+        590.223716,
+        701.955001,
+        813.686286,
+        884.358713,
+        1017.596288,
+        1088.268715,
+        1200
+      ]
+    }
+  ]
+}
+```
+
 ### clocks.setKeyChanges
 
 Set the key changes along a clock. The key from `clocks.setKey` holds from the clock's start. Each change here takes over from its place on: Scale MIDI effects whose Key is set to Clock follow the key in force at each note. A change with no scale is a stretch with no key. The list replaces the one before and an empty list clears it; two changes at one place keep the later one, and a change that repeats the key before it is dropped. It is one undo step and is saved with the project.
@@ -16477,6 +16613,8 @@ type ClockState = {
   chords?: ChordChange[];
   /** Key changes after the start, in order. Present only when there are any. */
   keyChanges?: KeyChange[];
+  /** Present when the clock has a tuning other than twelve equal steps. */
+  tuning?: ClockTuning;
 };
 ```
 
@@ -18506,6 +18644,23 @@ type KeyChange = {
   scale?: ScaleId;
   /** The key as people say it, such as "D Major". In results only. */
   name?: string;
+};
+```
+
+### ClockTuning
+
+The tuning notes on a clock play in.
+
+```ts
+type ClockTuning = {
+  /** The preset's id, when the tuning is one of clocks.tunings. */
+  id?: string;
+  /** The preset's name, a Scala file's description, or the name given with the cents. */
+  name: string;
+  /** The key that keeps its usual pitch. */
+  root: number;
+  /** The steps of one period above the root; the last is the period. */
+  cents: number[];
 };
 ```
 

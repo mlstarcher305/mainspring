@@ -538,6 +538,90 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "set-tuning",
+    "method": "clocks.setTuning",
+    "summary": "Set or clear the tuning of a clock.",
+    "description": "A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. The notes of every clip on the clock's tracks then play at the nearest key to their tuned pitch, each on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. Notes played live from a keyboard are not retuned. It is one undo step and is saved with the project.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "preset",
+        "flag": "preset",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The id of a tuning from clocks.tunings, such as just, meantone, 19equal or bohlen-pierce."
+      },
+      {
+        "name": "cents",
+        "flag": "cents",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The steps of one period above the root, in cents, rising; the last is the period. [100, 200, ... 1200] is twelve equal steps."
+      },
+      {
+        "name": "scala",
+        "flag": "scala",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The text of a Scala scale file (.scl)."
+      },
+      {
+        "name": "root",
+        "flag": "root",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A name to show for `cents`. A preset is shown by its own name and a Scala file by its description."
+      }
+    ],
+    "example": {
+      "name": "Put clock a in quarter tones around A 440",
+      "argv": [
+        "clocks",
+        "set-tuning",
+        "a",
+        "--preset",
+        "24equal",
+        "--root",
+        "69"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
+    "verb": "tunings",
+    "method": "clocks.tunings",
+    "summary": "List the tunings that come with Signalbox.",
+    "description": "The presets clocks.setTuning takes by id: just intonation, historical temperaments, equal divisions of the octave and Bohlen-Pierce. Each comes with its steps in cents, so a program can show or change them and send the result as `cents`.",
+    "params": [],
+    "example": {
+      "name": "Just intonation comes first",
+      "argv": [
+        "clocks",
+        "tunings"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-key-changes",
     "method": "clocks.setKeyChanges",
     "summary": "Set the key changes along a clock.",

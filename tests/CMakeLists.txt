@@ -17,6 +17,7 @@ add_executable(signalbox-engine-tests
   spectrum_tests.cpp
   audio_to_midi_tests.cpp
   pattern_tests.cpp
+  tuning_tests.cpp
   modulation_tests.cpp
   kinds_tests.cpp
   groups_tests.cpp

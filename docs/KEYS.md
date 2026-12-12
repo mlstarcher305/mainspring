@@ -3,6 +3,9 @@
 Every clock can have a **key**: a root note and a scale. It belongs to the clock, next to tempo and meter,
 because everything on a clock plays together. Two clocks can be in two keys.
 
+Where the keys themselves sound (just intonation, 19 steps to the octave, Scala files) is the clock's
+[tuning](TUNING.md), set from the same button.
+
 The key changes no notes by itself, with one exception below. It is a fact about the project that other things read:
 
 - **Scale MIDI effects** have a Key setting. On `Clock`, the effect moves every note to the nearest note of
@@ -92,5 +95,4 @@ at a sample inside the block (the spans live in the clock's `TimeMap`, `keyAt(qu
 
 - A pattern clip in steps of the key is read in one key, the one where it starts (as the piano roll shows
   one key per clip). A clip that runs across a key change does not change key halfway: split it there.
-- Tunings other than twelve-tone equal temperament.
 - Plugins do not receive the key. WebAssembly modules do: export `sb_harmony` ([WASM.md](WASM.md)).

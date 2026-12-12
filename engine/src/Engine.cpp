@@ -548,14 +548,16 @@ void tidyExpression(std::vector<NoteExpression>& points) {
     if (points.size() > 4096) points.resize(4096);
 }
 
-void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvents, float bendRange) {
+void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvents, float bendRange, const Tuning* tuning) {
     if (!(bendRange >= 1.0f)) bendRange = NoteExpression::kBendRange;
     if (!(c.length > 0) || !std::isfinite(c.length)) return;
     auto full = [&] { return out.size() + 2 > maxEvents; };
     // Note expression (MPE): when any note of the clip has some, every note
     // plays on a member channel of its own (2 to 16) with its bend, pressure
     // and timbre sent on that channel. The channel free the longest is taken.
-    bool mpe = false;
+    // A tuning works the same way: each note is bent to where the tuning puts it.
+    const bool tuned = tuning && tuning->active();
+    bool mpe = tuned;
     for (const auto& n : c.notes) mpe = mpe || !n.expression.empty();
     std::array<double, 15> freeAt;
     freeAt.fill(-1e18);
@@ -565,12 +567,12 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvent
         lsb = static_cast<uint8_t>(v & 0x7F);
         msb = static_cast<uint8_t>(v >> 7);
     };
-    auto expression = [&](const ClipNote& n, uint8_t ch, int kind, double on, double off) {
+    auto expression = [&](const ClipNote& n, uint8_t ch, int kind, double on, double off, float detune) {
         auto send = [&](double at, float value) {
             if (full()) return;
             if (kind == NoteExpression::Bend) {
                 uint8_t lsb = 0, msb = 0;
-                bendBytes(value, lsb, msb);
+                bendBytes(value + detune, lsb, msb);
                 out.push_back({at, static_cast<uint8_t>(0xE0 | ch), lsb, msb});
             } else {
                 const auto v = static_cast<uint8_t>(std::lround(std::clamp(value, 0.0f, 1.0f) * 127.0f));
@@ -605,7 +607,11 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvent
         if (!(on >= 0 && on < c.length) || full()) return;
         const double off = std::min({on + std::max(n.length, 1e-6), limit, c.length});
         const auto vel = static_cast<uint8_t>(std::clamp(static_cast<int>(n.velocity * 127.0f + 0.5f), 1, 127));
-        const auto pitch = static_cast<uint8_t>(std::clamp(n.pitch, 0, 127));
+        // In a tuning the note plays the key nearest to its pitch, and its bend carries the rest.
+        const double sounds = tuned ? std::clamp(tuning->pitch(n.pitch), 0.0, 127.0) : static_cast<double>(n.pitch);
+        const int key = std::clamp(static_cast<int>(std::lround(sounds)), 0, 127);
+        const auto detune = static_cast<float>(sounds - key);
+        const auto pitch = static_cast<uint8_t>(key);
         const auto chance = static_cast<uint8_t>(std::clamp(static_cast<int>(n.chance * 255.0f + 0.5f), 0, 255));
         uint8_t ch = 0;
         if (mpe) {
@@ -614,7 +620,7 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvent
                 if (freeAt[i] < freeAt[pick]) pick = i;
             freeAt[pick] = off;
             ch = static_cast<uint8_t>(pick + 1);
-            for (int kind : {NoteExpression::Bend, NoteExpression::Pressure, NoteExpression::Timbre}) expression(n, ch, kind, on, off);
+            for (int kind : {NoteExpression::Bend, NoteExpression::Pressure, NoteExpression::Timbre}) expression(n, ch, kind, on, off, detune);
         }
         out.push_back({on, static_cast<uint8_t>(0x90 | ch), pitch, vel, chance});
         out.push_back({off, static_cast<uint8_t>(0x80 | ch), pitch, 0, 255});
@@ -692,7 +698,7 @@ double warpQuarterAt(const std::vector<WarpPoint>& warp, double sampleRate, doub
     return lo->quarter + x * (hi->quarter - lo->quarter);
 }
 
-std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Groove& groove, float bendRange) {
+std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Groove& groove, float bendRange, const Tuning* tuning) {
     auto set = std::make_unique<ClipSet>();
     std::vector<Event> local;
     for (const auto& c : clips) {
@@ -700,7 +706,8 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Gr
         if (c.type == Clip::Type::Midi) {
             local.clear();
             if (set->events.size() >= kMaxEvents) continue;
-            midiEvents(c, local, kMaxEvents - set->events.size(), bendRange);
+            midiEvents(c, local, kMaxEvents - set->events.size(), bendRange, tuning);
+            if (tuning && tuning->active() && !c.notes.empty()) set->mpe = true;
             for (const auto& n : c.notes) set->mpe = set->mpe || !n.expression.empty();
             for (auto e : local) {
                 e.quarter = groove.warp(e.quarter + c.start);
@@ -834,9 +841,9 @@ void Engine::moveTrack(int from, int to) {
     publishTracks();
 }
 
-void Engine::setTrackClips(int index, const std::vector<Clip>& clips, const Groove& groove) {
+void Engine::setTrackClips(int index, const std::vector<Clip>& clips, const Groove& groove, const Tuning* tuning) {
     if (index < 0 || index >= numTracks()) return;
-    auto set = ClipSet::build(clips, groove, static_cast<float>(track(index).mpeBendRange.load(std::memory_order_relaxed)));
+    auto set = ClipSet::build(clips, groove, static_cast<float>(track(index).mpeBendRange.load(std::memory_order_relaxed)), tuning);
     for (const auto& r : set->regions)
         if (r.stretch) {
             track(index).ensureStretch();

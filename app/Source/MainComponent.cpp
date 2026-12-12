@@ -131,16 +131,21 @@ public:
         keyRoot_ = c.keyRoot;
         keyScale_ = c.keyScale;
         keyChanges_ = c.keyChanges;
+        tuning_ = c.tuning;
         // Where a key change made here would go: the start of the bar the playhead is in.
         barStart_ = c.map ? c.map->barStartAtOrBefore(std::max(0.0, c.quarter)) : 0.0;
         // The button shows the key in force where the playhead is.
         const auto [nowRoot, nowScale] = c.keyAt(std::max(0.0, c.quarter));
         const ScaleDef* def = findScale(nowScale);
-        const juce::String keyText = def ? juce::String(kNoteNames[static_cast<size_t>(nowRoot)]) + " " + def->name : juce::String("No key");
+        juce::String keyText = def ? juce::String(kNoteNames[static_cast<size_t>(nowRoot)]) + " " + def->name : juce::String("No key");
+        // A clock in a tuning says so with a mark; the tooltip names it.
+        if (tuning_.active()) keyText += juce::String::fromUTF8(" \xe2\x89\x88");
         if (key_.getButtonText() != keyText) key_.setButtonText(keyText);
-        key_.setTooltip(keyChanges_.empty() ? juce::String("The key of everything on this clock")
-                                            : "The key here. This clock has " + juce::String(static_cast<int>(keyChanges_.size())) +
-                                                  (keyChanges_.size() == 1 ? " key change" : " key changes"));
+        juce::String tip = keyChanges_.empty() ? juce::String("The key of everything on this clock")
+                                               : "The key here. This clock has " + juce::String(static_cast<int>(keyChanges_.size())) +
+                                                     (keyChanges_.size() == 1 ? " key change" : " key changes");
+        if (tuning_.active()) tip += ". Tuning: " + tuningName(tuning_) + " from " + keyName(tuning_.root);
+        key_.setTooltip(tip);
         num_.setSelectedId(c.baseMeter.numerator, juce::dontSendNotification);
         den_.setSelectedId(c.baseMeter.denominator, juce::dontSendNotification);
         const int changes = static_cast<int>(c.tempos.size() + c.meters.size()) - 2;
@@ -241,9 +246,27 @@ private:
         m.addSeparator();
         m.addSubMenu("Change key from this bar", here, barStart_ > 0.0);
         m.addItem(2, "Remove the key changes", !keyChanges_.empty());
+        // The tuning: where the keys sound. Clips on this clock's tracks play in it.
+        juce::PopupMenu tuning, tuningRoots;
+        tuning.addItem(500, "Twelve equal steps", true, !tuning_.active());
+        tuning.addSeparator();
+        const auto& presets = tuningPresets();
+        for (size_t i = 0; i < presets.size(); ++i)
+            tuning.addItem(501 + static_cast<int>(i), presets[i].name, true, tuning_.active() && tuning_.name == presets[i].id);
+        tuning.addSeparator();
+        tuning.addItem(590, "Scala file...", true, tuning_.active() && !findTuning(tuning_.name));
+        for (int i = 0; i < 12; ++i)
+            tuningRoots.addItem(600 + i, kNoteNames[static_cast<size_t>(i)], true, tuning_.active() && tuning_.root % 12 == i);
+        tuning.addSubMenu("Laid out from", tuningRoots, tuning_.active());
+        m.addSeparator();
+        m.addSubMenu("Tuning", tuning);
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(key_),
                         [safe = juce::Component::SafePointer<ClockRow>(this)](int r) {
                             if (!safe || r <= 0) return;
+                            if (r >= 500) {
+                                safe->chooseTuning(r);
+                                return;
+                            }
                             if (r == 2 || r == 3 || r >= 300) {
                                 std::vector<KeyChange> changes = safe->keyChanges_;
                                 if (r == 2) changes.clear();
@@ -278,9 +301,60 @@ private:
                         });
     }
 
+    static juce::String tuningName(const Tuning& t) {
+        const TuningPreset* preset = findTuning(t.name);
+        return preset ? juce::String(preset->name) : t.name.empty() ? juce::String("Custom") : juce::String(t.name);
+    }
+    static juce::String keyName(int key) { return juce::String(kNoteNames[static_cast<size_t>(((key % 12) + 12) % 12)]) + juce::String(key / 12 - 1); }
+
+    void setTuning(Tuning t) {
+        std::string error;
+        if (!owner_.session_->setClockTuning(id_, std::move(t), error)) owner_.log("Couldn't set the tuning: " + juce::String(error));
+    }
+
+    void chooseTuning(int r) {
+        // A new tuning starts from the root of the clock's key (or middle C); a change of tuning keeps the root.
+        const int root = tuning_.active() ? tuning_.root : 60 + (keyScale_.empty() ? 0 : keyRoot_);
+        if (r == 500) {
+            setTuning({});
+        } else if (r >= 600 && r < 612) {
+            Tuning t = tuning_;
+            t.root = 60 + (r - 600);
+            setTuning(std::move(t));
+        } else if (r == 590) {
+            owner_.chooser_ = std::make_unique<juce::FileChooser>("Choose a Scala scale file", juce::File(), "*.scl");
+            owner_.chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                         [safe = juce::Component::SafePointer<ClockRow>(this), root](const juce::FileChooser& fc) {
+                                             const juce::File file = fc.getResult();
+                                             if (!safe || !file.existsAsFile()) return;
+                                             if (file.getSize() > 1024 * 1024) {
+                                                 safe->owner_.log("That is not a Scala scale file: it is too large");
+                                                 return;
+                                             }
+                                             Tuning t;
+                                             std::string error;
+                                             if (!parseScala(file.loadFileAsString().toStdString(), t, error)) {
+                                                 safe->owner_.log("Couldn't read " + file.getFileName() + ": " + juce::String(error));
+                                                 return;
+                                             }
+                                             if (t.name.empty()) t.name = file.getFileNameWithoutExtension().toStdString();
+                                             t.root = root;
+                                             safe->setTuning(std::move(t));
+                                         });
+        } else if (r > 500 && r <= 500 + static_cast<int>(tuningPresets().size())) {
+            const auto& preset = tuningPresets()[static_cast<size_t>(r - 501)];
+            Tuning t;
+            t.name = preset.id;
+            t.cents = preset.cents;
+            t.root = root;
+            setTuning(std::move(t));
+        }
+    }
+
     MainComponent& owner_;
     std::string id_;
     std::vector<std::string> others_;
+    Tuning tuning_;
     int keyRoot_ = 0;
     std::string keyScale_;
     std::vector<KeyChange> keyChanges_;

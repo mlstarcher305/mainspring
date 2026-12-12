@@ -206,6 +206,8 @@ struct ClockInfo {
     std::string keyScale;
     // Key changes after the start, by quarter; each holds until the next.
     std::vector<KeyChange> keyChanges;
+    // The tuning notes on this clock play in (see Tuning.h); not active = twelve equal steps.
+    Tuning tuning;
     // The chords along the clock, by quarter; each lasts until the next.
     std::vector<ChordPoint> chords;
     // The key in force at a quarter: root, and the scale id ("" = none).
@@ -430,6 +432,10 @@ public:
     // from Scales.h. An empty scale clears the key. Scale effects set to
     // follow the clock use it, and the piano roll shows it.
     bool setClockKey(const std::string& clock, int root, const std::string& scale, std::string& error);
+    // The tuning of everything on a clock (see Tuning.h): the notes of its tracks' clips play where the
+    // tuning puts them, each on a channel of its own with a bend, the way notes with expression do. A
+    // tuning that is not active goes back to twelve equal steps. Notes played live are not retuned.
+    bool setClockTuning(const std::string& clock, Tuning tuning, std::string& error);
     // Key changes along a clock: from each one's quarter (more than 0) on,
     // that key holds; an empty scale is a stretch with no key. The key from
     // setClockKey holds from the start. The whole list is replaced; an empty
@@ -1291,6 +1297,7 @@ private:
         int keyRoot = 0;
         std::string keyScale;  // a scale id; empty = no key
         std::vector<KeyChange> keyChanges;  // sorted, quarter > 0
+        Tuning tuning;
         std::vector<ChordPoint> chords;  // sorted by quarter
         void rebuildMap();
     };

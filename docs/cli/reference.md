@@ -273,6 +273,41 @@ Example, put clock a in D minor:
 signalbox clocks set-key a --root 2 --scale minor
 ```
 
+### signalbox clocks set-tuning
+
+Set or clear the tuning of a clock.
+
+```
+signalbox clocks set-tuning <clock> [--preset <string>] [--cents <json>] [--scala <string>] [--root <integer>] [--name <string>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--preset` (string): The id of a tuning from clocks.tunings, such as just, meantone, 19equal or bohlen-pierce.
+- `--cents` (json): The steps of one period above the root, in cents, rising; the last is the period. [100, 200, ... 1200] is twelve equal steps.
+- `--scala` (string): The text of a Scala scale file (.scl).
+- `--root` (integer): The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz.
+- `--name` (string): A name to show for `cents`. A preset is shown by its own name and a Scala file by its description.
+
+Example, put clock a in quarter tones around A 440:
+
+```sh
+signalbox clocks set-tuning a --preset 24equal --root 69
+```
+
+### signalbox clocks tunings
+
+List the tunings that come with Signalbox.
+
+```
+signalbox clocks tunings
+```
+
+Example, just intonation comes first:
+
+```sh
+signalbox clocks tunings
+```
+
 ### signalbox clocks set-key-changes
 
 Set the key changes along a clock.

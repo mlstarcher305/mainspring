@@ -1,6 +1,7 @@
 // Signalbox - a time-based platform for sending and receiving signals.
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "signalbox/Tuning.h"
 #include "signalbox/api/SessionApi.h"
 
 #include <algorithm>
@@ -78,6 +79,16 @@ json SessionApi::clockJson(const ClockInfo& c) {
         j["key"] = {{"root", c.keyRoot},
                     {"scale", c.keyScale},
                     {"name", std::string(kNoteNames[static_cast<size_t>(c.keyRoot)]) + " " + def->name}};
+    if (c.tuning.active()) {
+        json cents = json::array();
+        for (double v : c.tuning.cents) cents.push_back(round6(v));
+        j["tuning"] = {{"name", c.tuning.name}, {"root", c.tuning.root}, {"cents", cents}};
+        // A preset is saved under its id and shown by its name.
+        if (const TuningPreset* preset = findTuning(c.tuning.name)) {
+            j["tuning"]["id"] = preset->id;
+            j["tuning"]["name"] = preset->name;
+        }
+    }
     if (!c.keyChanges.empty()) {
         json changes = json::array();
         for (const auto& k : c.keyChanges) {
@@ -533,6 +544,38 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (!session_.setClockKey(id, p.value("root", 0), scale, error))
             throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
         return clockJson(clock(session_.state(), p["clock"]));
+    });
+    api_.on("clocks.setTuning", [this](const json& p, CallContext&) {
+        const std::string id = clock(session_.state(), p["clock"]).id;
+        const int given = (p.contains("preset") ? 1 : 0) + (p.contains("cents") ? 1 : 0) + (p.contains("scala") ? 1 : 0);
+        if (given > 1) throw ApiError(errc::InvalidValue, "give one of preset, cents or scala", json{{"clock", id}});
+        Tuning tuning;
+        std::string error;
+        if (p.contains("preset")) {
+            const std::string name = p["preset"].get<std::string>();
+            const TuningPreset* preset = findTuning(name);
+            if (!preset) throw ApiError(errc::NotFound, "no tuning '" + name + "' (see clocks.tunings)", json{{"preset", name}});
+            tuning.name = preset->id;
+            tuning.cents = preset->cents;
+        } else if (p.contains("cents")) {
+            for (const auto& v : p["cents"]) tuning.cents.push_back(v.get<double>());
+            tuning.name = p.value("name", std::string("Custom"));
+        } else if (p.contains("scala")) {
+            if (!parseScala(p["scala"].get<std::string>(), tuning, error)) throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
+            if (tuning.name.empty()) tuning.name = "Scala file";
+        }
+        tuning.root = p.value("root", 60);
+        if (!session_.setClockTuning(id, std::move(tuning), error)) throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
+        return clockJson(clock(session_.state(), p["clock"]));
+    });
+    api_.on("clocks.tunings", [](const json&, CallContext&) {
+        json list = json::array();
+        for (const auto& t : tuningPresets()) {
+            json cents = json::array();
+            for (double v : t.cents) cents.push_back(round6(v));
+            list.push_back({{"id", t.id}, {"name", t.name}, {"cents", cents}});
+        }
+        return json{{"tunings", list}};
     });
     api_.on("clocks.setKeyChanges", [this](const json& p, CallContext&) {
         const std::string id = clock(session_.state(), p["clock"]).id;

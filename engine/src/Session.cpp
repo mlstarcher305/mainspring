@@ -562,6 +562,18 @@ void Session::pushKey(const ClockModel& c) {
 void Session::clockKeyFromJson(const json& c, ClockModel& cm) {
     cm.keyRoot = 0;
     cm.keyScale.clear();
+    cm.tuning = {};
+    if (c.contains("tuning") && c["tuning"].is_object() && c["tuning"].contains("cents") && c["tuning"]["cents"].is_array()) {
+        Tuning t;
+        for (const auto& v : c["tuning"]["cents"])
+            if (v.is_number()) t.cents.push_back(v.get<double>());
+        // A tuning that does not hold together is dropped, so the file still opens.
+        if (Tuning::problem(t.cents).empty()) {
+            t.name = c["tuning"].value("name", std::string());
+            t.root = std::clamp(c["tuning"].value("root", 60), 0, 127);
+            cm.tuning = std::move(t);
+        }
+    }
     if (!c.contains("key") || !c["key"].is_object()) return;
     const std::string scale = c["key"].value("scale", std::string());
     // A scale this version does not know is dropped, so a newer file opens.
@@ -757,6 +769,31 @@ bool Session::setClockKey(const std::string& clock, int root, const std::string&
     return true;
 }
 
+bool Session::setClockTuning(const std::string& clock, Tuning tuning, std::string& error) {
+    ClockModel* c = findClockModel(clock);
+    if (!c) {
+        error = "no clock '" + clock + "'";
+        return false;
+    }
+    error = Tuning::problem(tuning.cents);
+    if (!error.empty()) return false;
+    if (tuning.root < 0 || tuning.root > 127) {
+        error = "the root of a tuning is a key from 0 to 127";
+        return false;
+    }
+    if (!tuning.active()) tuning = {};
+    if (tuning.name.size() > 100) tuning.name.resize(100);
+    if (tuning == c->tuning) return true;
+    EditScope editScope(*this, tuning.active() ? "Tuning" : "Twelve equal steps");
+    c->tuning = std::move(tuning);
+    // Every track on the clock plays its clips in the new tuning.
+    for (auto& t : tracks_)
+        if (t.clock == c->id) pushClips(t);
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
+}
+
 std::shared_ptr<const TimeMap> Session::clockMap(const std::string& clock) const {
     const ClockModel* c = findClockModel(clock);
     return c ? c->map : nullptr;
@@ -869,6 +906,7 @@ SessionState Session::state() const {
         ci.keyRoot = c.keyRoot;
         ci.keyScale = c.keyScale;
         ci.keyChanges = c.keyChanges;
+        ci.tuning = c.tuning;
         ci.chords = c.chords;
         ci.numerator = v.numerator;
         ci.denominator = v.denominator;
@@ -1363,6 +1401,7 @@ bool Session::setTrackClock(const std::string& id, const std::string& clock) {
     m->clock = clock;
     renderPatterns(*m, intact);
     engine_->track(engineTrack(id)).setClockIndex(ci);
+    pushClips(*m);  // its notes play in the new clock's tuning
     SessionMixer::pushModulationOf(*this, id);  // lanes followed from here play on the new clock
     notify(SessionEvent::Kind::Track, id);
     markDirty();
@@ -1650,7 +1689,9 @@ void Session::pushClips(TrackModel& m) {
             met = met || (o.id != c.id && o.lane == c.lane && o.type == Clip::Type::Audio && !o.muted && std::fabs(o.start - end) < 1e-6);
         if (!met || c.stretch || c.muted) c.crossfade = 0.0;
     }
-    engine_->setTrackClips(idx, m.frozen ? std::vector<Clip>{*m.frozen} : m.clips, m.frozen ? Groove{} : m.groove);
+    const ClockModel* clock = findClockModel(m.clock);
+    engine_->setTrackClips(idx, m.frozen ? std::vector<Clip>{*m.frozen} : m.clips, m.frozen ? Groove{} : m.groove,
+                           clock && !m.frozen ? &clock->tuning : nullptr);
 }
 
 std::string Session::addMidiClip(const std::string& trackId, double start, double length,
@@ -2568,6 +2609,10 @@ void Session::applyProjectJson(const std::string& text) {
             std::string ignored;
             setClockKey(id, wanted.keyRoot, wanted.keyScale, ignored);
         }
+        if (wanted.tuning != cm->tuning) {
+            std::string ignored;
+            setClockTuning(id, wanted.tuning, ignored);
+        }
         keyChangesFromJson(c, wanted);
         if (wanted.keyChanges != cm->keyChanges) {
             std::string ignored;
@@ -2816,6 +2861,7 @@ std::string Session::toJson() const {
         json cj = {{"id", c.id}, {"bpm", c.bpm}, {"meter", {c.meter.numerator, c.meter.denominator}}};
         if (!c.linkedTo.empty()) cj["link"] = {{"to", c.linkedTo}, {"ratio", c.ratio}};
         if (!c.keyScale.empty()) cj["key"] = {{"root", c.keyRoot}, {"scale", c.keyScale}};
+        if (c.tuning.active()) cj["tuning"] = {{"name", c.tuning.name}, {"root", c.tuning.root}, {"cents", c.tuning.cents}};
         if (!c.keyChanges.empty()) {
             json changes = json::array();
             for (const auto& k : c.keyChanges) {
@@ -3347,7 +3393,10 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
             next->track(static_cast<int>(i)).frozen.store(true);
             next->setTrackClips(static_cast<int>(i), {*m.frozen});
         } else {
-            next->setTrackClips(static_cast<int>(i), m.clips, m.groove);
+            const Tuning* tuning = nullptr;
+            for (const auto& c : clocks)
+                if (c.id == m.clock) tuning = &c.tuning;
+            next->setTrackClips(static_cast<int>(i), m.clips, m.groove, tuning);
         }
     }
     if (loopEnd > loopStart)
