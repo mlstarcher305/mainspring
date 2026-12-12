@@ -147,6 +147,8 @@ void SessionApi::bindControls() {
             for (const auto& p : modSettings(t, t == ModType::Steps ? 8 : 0)) {
                 json sj = {{"id", p.id}, {"name", p.name}, {"min", r6(p.min)}, {"max", r6(p.max)}, {"default", r6(p.defaultValue)}};
                 if (!p.choices.empty()) sj["choices"] = p.choices;
+                if (!p.unit.empty()) sj["unit"] = p.unit;
+                if (p.skewed()) sj["mid"] = r6(p.mid);
                 settings.push_back(sj);
             }
             types.push_back({{"type", name}, {"name", modTypeTitle(t)}, {"settings", settings}});

@@ -22,6 +22,8 @@ modulator moves the sound around that value, so taking the modulator away puts e
 Every type has `on` and `depth` (0 to 1, scales everything it moves). `mixer.modulatorTypes` lists each
 type's other settings with ranges and defaults. These are the same six types that move a rack's macros
 ([RACKS.md](RACKS.md)); the code is shared (`engine/include/signalbox/Modulator.h`).
+A setting with a unit says so (`unit`: Hz for a rate, ms for a time), and rates and times carry a `mid`: the
+value at the middle of their knob, so the low end of the range is not squeezed into the first few degrees.
 
 A modulator locked to tempo follows its strip's own clock, so two tracks on different clocks can each have
 an LFO in time with their own bars.

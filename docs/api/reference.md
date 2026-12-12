@@ -19176,6 +19176,10 @@ type ModulatorType = {
     default: number;
     /** For a setting that picks one of a few things: their names, for values 0, 1, 2... */
     choices?: string[];
+    /** What the number is in (Hz, ms), when it has a unit. */
+    unit?: string;
+    /** The value to put at the middle of a knob, for a setting heard as ratios (a rate, a time). Left out when steps are even. */
+    mid?: number;
   }[];
 };
 ```

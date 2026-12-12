@@ -78,8 +78,8 @@ std::vector<ParameterInfo> modSettings(ModType t, int steps) {
     ps.push_back(param("on", "On", 0.0f, 1.0f, 1.0f));
     ps.push_back(param("depth", "Depth", 0.0f, 1.0f, 1.0f));
     auto timing = [&] {
-        ps.push_back(choice("sync", "Sync", {"Free (Hz)", "Tempo"}, 1));
-        ps.push_back(param("rate", "Rate (Hz)", 0.01f, 40.0f, 1.0f));
+        ps.push_back(choice("sync", "Sync", {"Free", "Tempo"}, 1));
+        ps.push_back(inUnit(param("rate", "Rate", 0.01f, 40.0f, 1.0f), "Hz", 2.0f));
         ps.push_back(choice("division", "Division", kDivisionNames, 4));
     };
     switch (t) {
@@ -99,14 +99,14 @@ std::vector<ParameterInfo> modSettings(ModType t, int steps) {
                 ps.push_back(param("s" + std::to_string(i + 1), "Step " + std::to_string(i + 1), 0.0f, 1.0f, i % 2 == 0 ? 1.0f : 0.3f));
             break;
         case ModType::Envelope:
-            ps.push_back(param("attack", "Attack (ms)", 0.0f, 5000.0f, 10.0f));
-            ps.push_back(param("decay", "Decay (ms)", 0.0f, 5000.0f, 300.0f));
+            ps.push_back(inUnit(param("attack", "Attack", 0.0f, 5000.0f, 10.0f), "ms", 500.0f));
+            ps.push_back(inUnit(param("decay", "Decay", 0.0f, 5000.0f, 300.0f), "ms", 500.0f));
             ps.push_back(param("sustain", "Sustain", 0.0f, 1.0f, 0.6f));
-            ps.push_back(param("release", "Release (ms)", 0.0f, 10000.0f, 500.0f));
+            ps.push_back(inUnit(param("release", "Release", 0.0f, 10000.0f, 500.0f), "ms", 1000.0f));
             break;
         case ModType::Follower:
-            ps.push_back(param("attack", "Attack (ms)", 0.0f, 1000.0f, 10.0f));
-            ps.push_back(param("release", "Release (ms)", 0.0f, 5000.0f, 200.0f));
+            ps.push_back(inUnit(param("attack", "Attack", 0.0f, 1000.0f, 10.0f), "ms", 100.0f));
+            ps.push_back(inUnit(param("release", "Release", 0.0f, 5000.0f, 200.0f), "ms", 500.0f));
             ps.push_back(param("gain", "Gain", 0.0f, 8.0f, 1.0f));
             break;
         case ModType::Signal:

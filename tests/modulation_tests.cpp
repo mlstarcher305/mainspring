@@ -432,3 +432,38 @@ TEST_CASE("a follower on a track moves the intensity of a group of lights") {
 }
 
 }
+
+TEST_CASE("Modulator settings say what their numbers are in, and rates and times turn by ratio") {
+    auto setting = [](ModType type, const std::string& id) {
+        for (const auto& p : modSettings(type, 0))
+            if (p.id == id) return p;
+        FAIL("no setting " << id);
+        return ParameterInfo{};
+    };
+    const auto rate = setting(ModType::Lfo, "rate");
+    CHECK(rate.name == "Rate");
+    CHECK(rate.unit == "Hz");
+    CHECK(rate.mid == doctest::Approx(2.0f));
+    const auto release = setting(ModType::Envelope, "release");
+    CHECK(release.name == "Release");
+    CHECK(release.unit == "ms");
+    CHECK(release.mid == doctest::Approx(1000.0f));
+    CHECK(setting(ModType::Follower, "attack").unit == "ms");
+    CHECK(setting(ModType::Lfo, "depth").unit.empty());
+    CHECK_FALSE(setting(ModType::Lfo, "depth").skewed());
+
+    // Pinned to the strip, a modulator's rate keeps its unit and its middle.
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    std::string error;
+    const std::string id = s.addModulator("t2", "lfo", error);
+    REQUIRE_MESSAGE(!id.empty(), error);
+    ControlSpec c;
+    c.target = "mod:" + id + ":rate";
+    REQUIRE_MESSAGE(s.pinControl("t2", c, error), error);
+    for (const auto& x : s.controls("t2"))
+        if (x.spec.target == c.target) {
+            CHECK(x.spec.unit == "Hz");
+            CHECK(x.spec.mid == doctest::Approx(2.0f));
+        }
+}
