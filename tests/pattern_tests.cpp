@@ -107,6 +107,29 @@ TEST_CASE("pattern text: ? gives a note a chance, as drum steps have") {
     CHECK(p.notes[4].chance == doctest::Approx(0.5f));
 }
 
+TEST_CASE("pattern text: ^ accents a step or sets its velocity") {
+    const auto p = patternNotes("bd^ hh hh^0.4 [sn sn^]^0.3 hh*2^.5", 5.0);
+    REQUIRE(p.ok);
+    REQUIRE(p.notes.size() == 7);
+    CHECK(p.notes[0].velocity == doctest::Approx(1.0f));   // an accent
+    CHECK(p.notes[1].velocity == doctest::Approx(0.8f));   // as before
+    CHECK(p.notes[2].velocity == doctest::Approx(0.4f));
+    CHECK(p.notes[3].velocity == doctest::Approx(0.3f));   // from the group
+    CHECK(p.notes[4].velocity == doctest::Approx(1.0f));   // its own mark wins
+    CHECK(p.notes[5].velocity == doctest::Approx(0.5f));
+    CHECK(p.notes[6].velocity == doctest::Approx(0.5f));
+    // With a chance and a hold, in any order.
+    const auto q = patternNotes("c4^0.6?@3 e4", 4.0);
+    REQUIRE(q.notes.size() == 2);
+    CHECK(q.notes[0].velocity == doctest::Approx(0.6f));
+    CHECK(q.notes[0].chance == doctest::Approx(0.5f));
+    CHECK(q.notes[0].length == doctest::Approx(3.0));
+    const auto bad = patternNotes("bd^1.5", 4.0);
+    CHECK_FALSE(bad.ok);
+    CHECK(bad.errorAt == 3);
+    CHECK_FALSE(patternNotes("bd^0", 4.0).ok);
+}
+
 TEST_CASE("pattern text: what cannot be read says why and where") {
     auto bad = [](const std::string& text, int at, const char* part) {
         const auto p = patternNotes(text, 4.0);
