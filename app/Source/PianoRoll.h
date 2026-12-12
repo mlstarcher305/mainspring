@@ -70,7 +70,7 @@ public:
     static constexpr int kVelocityHeight = 72;
 
 private:
-    enum class Drag { None, Move, Resize, Box, Velocity, Controller, Zoom, Lane };
+    enum class Drag { None, Move, Resize, Box, Velocity, Controller, Expression, Zoom, Lane };
 
     juce::Rectangle<int> gridArea() const;
     juce::Rectangle<int> velocityArea() const;
@@ -90,7 +90,12 @@ private:
     juce::Rectangle<float> noteBounds(const ClipNote& n) const;
     void commit(std::vector<ClipNote> notes, const char* groupLabel = nullptr);
     void commitControls(std::vector<ClipControl> controls);
-    int laneController() const;  // -1: velocity
+    int laneController() const;  // -1: velocity; below that a note's own expression (see laneExpression)
+    int laneExpression() const;  // NoteExpression kind the lane shows (bend, pressure, timbre), or -1
+    void drawExpression(juce::Graphics& g);
+    // The notes a drag in an expression lane shapes: the selected ones, or those sounding where it began.
+    std::vector<int> expressionTargets(double quarter) const;
+    std::vector<int> expressionDrag_;
     bool inScale(int pitch) const;
     int toScale(int pitch) const;  // nearest pitch in the scale
     int scaleMask() const;         // the notes of the chosen scale as bits above its root; 0 = none

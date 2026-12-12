@@ -9,6 +9,7 @@
 #include <doctest/doctest.h>
 #include <vector>
 
+#include "signalbox/Instruments.h"
 #include "signalbox/Loudness.h"
 #include "signalbox/Session.h"
 #include "signalbox/Slot.h"
@@ -697,6 +698,201 @@ TEST_CASE("MIDI clips play controller points: CC, pitch bend and pressure, loope
     for (const auto& t : s.state().tracks)
         for (const auto& c : t.clips)
             if (c.id == clip) CHECK(c.controls.empty());
+}
+
+TEST_CASE("note expression: a clip with any plays each note on a channel of its own (MPE)") {
+    Clip c;
+    c.length = 4.0;
+    // Two notes sounding together; the second glides up two semitones over a quarter and is pressed harder.
+    ClipNote plain{0.0, 2.0, 60, 1.0f};
+    ClipNote bent{0.5, 1.0, 64, 1.0f};
+    bent.expression = {{1.0, NoteExpression::Bend, 2.0f}, {0.0, NoteExpression::Bend, 0.0f},
+                       {0.0, NoteExpression::Pressure, 0.25f}, {0.5, NoteExpression::Pressure, 1.0f}};
+    tidyExpression(bent.expression);
+    CHECK(bent.expression.front().kind == NoteExpression::Bend);
+    CHECK(bent.expression.back().at == doctest::Approx(1.0));
+    CHECK(expressionAt(bent.expression, NoteExpression::Bend, 0.5, 0.0f) == doctest::Approx(1.0f));
+    CHECK(expressionAt(bent.expression, NoteExpression::Timbre, 0.5, 0.5f) == doctest::Approx(0.5f));
+
+    c.notes = {plain};
+    std::vector<ClipSet::Event> ev;
+    ClipSet::midiEvents(c, ev);
+    for (const auto& e : ev) CHECK((e.status & 0x0F) == 0);  // no expression: channel 1 as before
+    CHECK(ev.size() == 2);
+
+    c.notes = {plain, bent};
+    ev.clear();
+    ClipSet::midiEvents(c, ev);
+    int chPlain = -1, chBent = -1;
+    for (const auto& e : ev) {
+        if ((e.status & 0xF0) == 0x90 && e.pitch == 60) chPlain = e.status & 0x0F;
+        if ((e.status & 0xF0) == 0x90 && e.pitch == 64) chBent = e.status & 0x0F;
+    }
+    CHECK(chPlain > 0);
+    CHECK(chBent > 0);
+    CHECK(chPlain != chBent);
+    // The bend climbs on the bent note's channel only, from the centre to 2/48 of the way up.
+    std::vector<int> bends;
+    double lastBendAt = 0.0;
+    for (const auto& e : ev) {
+        if ((e.status & 0xF0) != 0xE0) continue;
+        const int v = e.pitch | (e.velocity << 7);
+        if ((e.status & 0x0F) == chPlain) CHECK(v == 8192);
+        else {
+            CHECK((e.status & 0x0F) == chBent);
+            bends.push_back(v);
+            lastBendAt = e.quarter;
+        }
+    }
+    REQUIRE(bends.size() > 8);
+    CHECK(bends.front() == 8192);
+    CHECK(std::is_sorted(bends.begin(), bends.end()));
+    CHECK(bends.back() == doctest::Approx(8192.0 + 8191.0 * 2.0 / 48.0).epsilon(0.001));
+    CHECK(lastBendAt < 1.5);  // nothing after the note ends
+    // Pressure starts at a quarter and reaches the top; timbre rests in the middle.
+    int firstPressure = -1, topPressure = 0;
+    for (const auto& e : ev) {
+        if (e.status == (0xD0 | chBent)) {
+            if (firstPressure < 0) firstPressure = e.pitch;
+            topPressure = std::max<int>(topPressure, e.pitch);
+        }
+        if (e.status == (0xB0 | chBent)) {
+            CHECK(e.pitch == 74);
+            CHECK(e.velocity == 64);
+        }
+    }
+    CHECK(firstPressure == 32);
+    CHECK(topPressure == 127);
+
+    // Sixteen notes at once still each get a channel from 2 to 16, never channel 1.
+    c.notes.clear();
+    for (int i = 0; i < 20; ++i) {
+        ClipNote n{i * 0.1, 0.05, 40 + i, 1.0f};
+        n.expression = {{0.0, NoteExpression::Bend, 1.0f}};
+        c.notes.push_back(n);
+    }
+    ev.clear();
+    ClipSet::midiEvents(c, ev);
+    std::vector<int> order;
+    for (const auto& e : ev)
+        if ((e.status & 0xF0) == 0x90) order.push_back(e.status & 0x0F);
+    REQUIRE(order.size() == 20);
+    for (int i = 0; i < 15; ++i) CHECK(order[static_cast<size_t>(i)] == i + 1);  // round the channels in turn
+    CHECK(order[15] == 1);
+}
+
+TEST_CASE("note expression plays to the instrument, is saved with the project and undoes") {
+    Session s;
+    Spy* spy = nullptr;
+    s.registerSlotLoader("spy", [&spy](const SlotSpec&, double, int) {
+        SlotLoadResult r;
+        auto p = std::make_unique<Spy>();
+        spy = p.get();
+        r.processor = std::move(p);
+        return r;
+    }, true);
+    s.prepare(48000.0, 256, 0, 2);
+    REQUIRE(s.setSlot("t2", 0, {"spy", "", "", "", ""}));
+    const std::string clip = s.addMidiClip("t2", 0.0, 4.0, {{0.0, 1.0, 60, 1.0f}, {0.0, 1.0, 67, 1.0f}});
+    REQUIRE_FALSE(clip.empty());
+    ClipNote low{0.0, 1.0, 60, 1.0f};
+    ClipNote high{0.0, 1.0, 67, 1.0f};
+    high.expression = {{0.5, NoteExpression::Bend, 99.0f}, {0.0, NoteExpression::Bend, 0.0f}, {0.0, NoteExpression::Timbre, 2.0f}};
+    REQUIRE(s.setClipNotes("t2", clip, {low, high}));
+    auto notesOf = [&](const Session& x) {
+        for (const auto& t : x.state().tracks)
+            for (const auto& c : t.clips)
+                if (c.id == clip) return c.notes;
+        return std::vector<ClipNote>{};
+    };
+    auto same = [](const std::vector<ClipNote>& a, const std::vector<ClipNote>& b) {
+        if (a.size() != b.size()) return false;
+        for (size_t i = 0; i < a.size(); ++i)
+            if (a[i].pitch != b[i].pitch || a[i].start != b[i].start || a[i].expression != b[i].expression) return false;
+        return true;
+    };
+    auto notes = notesOf(s);
+    REQUIRE(notes.size() == 2);
+    REQUIRE(notes[1].expression.size() == 3);
+    CHECK(notes[1].expression[2].value == doctest::Approx(48.0f));  // held to the range
+    CHECK(notes[1].expression[1].value == doctest::Approx(1.0f));   // timbre 0..1
+
+    std::string error;
+    Session s2;
+    s2.prepare(48000.0, 256, 0, 2);
+    REQUIRE(s2.loadJson(s.toJson(), "", error));
+    CHECK(same(notesOf(s2), notes));
+
+    s.play();
+    run(s, 0.6);
+    REQUIRE(spy);
+    int chLow = -1, chHigh = -1, topBend = 0;
+    bool bendBeforeNote = false, sawNote = false;
+    for (const auto& e : spy->events) {
+        if ((e.status & 0xF0) == 0x90 && e.data1 == 60) chLow = e.status & 0x0F;
+        if ((e.status & 0xF0) == 0x90 && e.data1 == 67) {
+            chHigh = e.status & 0x0F;
+            sawNote = true;
+        }
+        if ((e.status & 0xF0) == 0xE0 && !sawNote) bendBeforeNote = true;
+    }
+    CHECK(chLow > 0);
+    CHECK(chHigh > 0);
+    CHECK(chLow != chHigh);
+    CHECK(bendBeforeNote);  // a channel is put right before its note starts
+    for (const auto& e : spy->events)
+        if (e.status == (0xE0 | chHigh)) topBend = std::max(topBend, e.data1 | (e.data2 << 7));
+    CHECK(topBend == 16383);
+    // Stopping quiets every member channel and puts its bend back.
+    spy->events.clear();
+    s.stop();
+    run(s, 0.05);
+    int resets = 0, allOff = 0;
+    for (const auto& e : spy->events) {
+        if ((e.status & 0xF0) == 0xE0 && (e.data1 | (e.data2 << 7)) == 8192) ++resets;
+        if ((e.status & 0xF0) == 0xB0 && e.data1 == 123) ++allOff;
+    }
+    CHECK(resets >= 15);
+    CHECK(allOff >= 15);
+
+    CHECK(s.undo());
+    for (const auto& n : notesOf(s)) CHECK(n.expression.empty());
+    CHECK(s.redo());
+    CHECK(same(notesOf(s), notes));
+}
+
+TEST_CASE("the built-in synth bends each expressive note by itself") {
+    // The pitch heard, from upward zero crossings over the last part of a render.
+    auto pitchOf = [](std::vector<MidiEvent> events) {
+        SimpleSynth synth;
+        synth.prepare(48000.0, 256);
+        std::vector<float> l(256), r(256), all;
+        float* out[2] = {l.data(), r.data()};
+        TimeInfo time;
+        for (int block = 0; block < 96; ++block) {
+            std::fill(l.begin(), l.end(), 0.0f);
+            std::fill(r.begin(), r.end(), 0.0f);
+            synth.process(out, 2, 256, block == 0 ? std::span<const MidiEvent>(events) : std::span<const MidiEvent>(), time);
+            if (block >= 48) all.insert(all.end(), l.begin(), l.end());
+        }
+        int crossings = 0;
+        for (size_t i = 1; i < all.size(); ++i)
+            if (all[i - 1] < 0.0f && all[i] >= 0.0f) ++crossings;
+        return crossings * 48000.0 / static_cast<double>(all.size());
+    };
+    const double a3 = pitchOf({{0, 0x90, 57, 100}});
+    const double a4 = pitchOf({{0, 0x90, 69, 100}});
+    CHECK(a3 == doctest::Approx(220.0).epsilon(0.03));
+    CHECK(a4 == doctest::Approx(440.0).epsilon(0.03));
+    // On a member channel a bend of a quarter of the way up is 12 of 48 semitones.
+    const int quarterUp = 8192 + 8191 / 4;
+    CHECK(pitchOf({{0, 0xE1, static_cast<uint8_t>(quarterUp & 0x7F), static_cast<uint8_t>(quarterUp >> 7)}, {0, 0x91, 57, 100}}) ==
+          doctest::Approx(a4).epsilon(0.02));
+    // A bend on another channel leaves the note alone.
+    CHECK(pitchOf({{0, 0xE2, static_cast<uint8_t>(quarterUp & 0x7F), static_cast<uint8_t>(quarterUp >> 7)}, {0, 0x91, 57, 100}}) ==
+          doctest::Approx(a3).epsilon(0.02));
+    // On channel 1 the wheel moves two semitones at full throw, as keyboards expect.
+    CHECK(pitchOf({{0, 0xE0, 0x7F, 0x7F}, {0, 0x90, 57, 100}}) == doctest::Approx(220.0 * std::pow(2.0, 2.0 / 12.0)).epsilon(0.02));
 }
 
 }  // TEST_SUITE

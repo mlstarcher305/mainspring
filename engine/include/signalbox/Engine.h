@@ -210,6 +210,7 @@ private:
     std::vector<float*> bufferPtrs_;
     KeyTap keyTap_;
     std::vector<MidiEvent> midi_;
+    bool mpeUsed_ = false;  // a clip set with note expression has played since the last stop
 
     // Last fired pattern event as (absolute quarter, index) so nothing fires
     // twice when a tempo change shifts the sample mapping.

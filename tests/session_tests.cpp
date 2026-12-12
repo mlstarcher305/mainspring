@@ -320,6 +320,57 @@ TEST_SUITE("session") {
         CHECK(c.notes[0].velocity == doctest::Approx(100.0 / 127.0));
     }
 
+    TEST_CASE("an MPE take keeps each note's own bend, pressure and timbre") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys");  // 120 BPM: 24000 samples a quarter
+        s.setArmed(t, true);
+        OfflineDevice dev{s};
+        s.record(true);
+        dev.run(kBlock);
+        // Two fingers on channels 2 and 3, as an MPE controller sends them.
+        dev.midiNext.push_back({0, 0x91, 60, 100});
+        dev.midiNext.push_back({1, 0x92, 67, 100});
+        dev.run(12000);
+        const int up = 8192 + 8192 / 48;  // one semitone of 48
+        dev.midiNext.push_back({0, 0xE1, static_cast<uint8_t>(up & 0x7F), static_cast<uint8_t>(up >> 7)});
+        dev.midiNext.push_back({1, 0xD2, 127, 0});
+        dev.midiNext.push_back({2, 0xB1, 74, 127});
+        dev.midiNext.push_back({3, 0xB0, 1, 127});  // the mod wheel on the main channel stays a clip controller
+        dev.run(12000);
+        dev.midiNext.push_back({0, 0x81, 60, 0});
+        dev.midiNext.push_back({0, 0x82, 67, 0});
+        dev.run(static_cast<int64_t>(kRate) / 2);
+        s.stop();
+        dev.run(kBlock);
+        const auto st = s.state();
+        const auto it = std::find_if(st.tracks.begin(), st.tracks.end(), [&](const TrackInfo& x) { return x.id == t; });
+        REQUIRE(it != st.tracks.end());
+        REQUIRE(it->clips.size() == 1);
+        const Clip& c = it->clips[0];
+        REQUIRE(c.notes.size() == 2);
+        REQUIRE(c.controls.size() == 1);
+        CHECK(c.controls[0].cc == 1);
+        const ClipNote& low = c.notes[0].pitch == 60 ? c.notes[0] : c.notes[1];
+        const ClipNote& high = c.notes[0].pitch == 60 ? c.notes[1] : c.notes[0];
+        auto last = [](const ClipNote& n, int kind) {
+            float v = -100.0f;
+            double at = -1.0;
+            for (const auto& p : n.expression)
+                if (p.kind == kind) {
+                    v = p.value;
+                    at = p.at;
+                }
+            return std::pair<float, double>{v, at};
+        };
+        CHECK(last(low, NoteExpression::Bend).first == doctest::Approx(1.0f).epsilon(0.01));
+        CHECK(last(low, NoteExpression::Bend).second == doctest::Approx(0.5).epsilon(0.05));
+        CHECK(last(low, NoteExpression::Timbre).first == doctest::Approx(1.0f));
+        CHECK(last(low, NoteExpression::Pressure).first == doctest::Approx(0.0f));
+        CHECK(last(high, NoteExpression::Pressure).first == doctest::Approx(1.0f));
+        CHECK(last(high, NoteExpression::Bend).second < 0.0);  // the other finger's bend did not touch it
+    }
+
     TEST_CASE("takes being recorded can be drawn while they grow") {
         Session s;
         s.prepare(kRate, kBlock, 2, 2);

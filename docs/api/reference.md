@@ -15665,6 +15665,8 @@ type Note = {
   velocity?: number;
   /** How likely the note is to play each time it comes round (drum machine probability). Default 1, always. */
   chance?: number;
+  /** The note's own expression (MPE): values move in a straight line between points of the same type and hold after the last. A clip with any plays every note on a MIDI channel of its own (2 to 16), so each bends by itself. Left out for a plain note. */
+  expression?: NoteExpressionPoint[];
 };
 ```
 
@@ -17417,6 +17419,19 @@ type ChordChange = {
   type: ChordType;
   /** The chord as written on a chart, for example "F#m7". Given in results; ignored in requests. */
   name?: string;
+};
+```
+
+### NoteExpressionPoint
+
+```ts
+type NoteExpressionPoint = {
+  /** Quarters from the note's start. */
+  at: number;
+  /** `bend` is the note's pitch bend, `pressure` how hard it is pressed, `timbre` its brightness (MIDI CC 74). */
+  type: "bend" | "pressure" | "timbre";
+  /** Bend: semitones, -48 to 48. Pressure: 0 to 1. Timbre: 0 to 1, 0.5 in the middle. */
+  value: number;
 };
 ```
 

@@ -15,7 +15,7 @@ namespace {
 bool sameNotes(const std::vector<ClipNote>& a, const std::vector<ClipNote>& b) {
     return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](const ClipNote& x, const ClipNote& y) {
                return x.start == y.start && x.length == y.length && x.pitch == y.pitch && x.velocity == y.velocity &&
-                      x.chance == y.chance;
+                      x.chance == y.chance && x.expression == y.expression;
            });
 }
 bool sameControls(const std::vector<ClipControl>& a, const std::vector<ClipControl>& b) {

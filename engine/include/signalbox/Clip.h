@@ -13,6 +13,20 @@
 namespace signalbox {
 
 // A note inside a MIDI clip, in quarters from the clip start.
+// A point of one note's own expression (MPE): how its pitch bends, how hard
+// it is pressed or how its timbre moves while it sounds. `at` is in quarters
+// from the note's start; values move in a straight line between points of
+// the same kind and hold after the last.
+struct NoteExpression {
+    enum Kind { Bend = 0, Pressure = 1, Timbre = 2 };
+    double at = 0.0;
+    int kind = Bend;
+    // Bend: semitones (-48..48). Pressure: 0..1. Timbre (MIDI CC 74): 0..1, 0.5 in the middle.
+    float value = 0.0f;
+    bool operator==(const NoteExpression&) const = default;
+    static constexpr float kBendRange = 48.0f;
+};
+
 struct ClipNote {
     double start = 0.0;
     double length = 0.5;
@@ -21,7 +35,30 @@ struct ClipNote {
     // How likely it is to play each time it comes round, 0..1 (drum machine
     // probability). 1 always plays.
     float chance = 1.0f;
+    // The note's own expression, sorted by time. A clip with any plays every
+    // note on a MIDI channel of its own (MPE), so each can bend by itself.
+    std::vector<NoteExpression> expression;
 };
+
+// Puts a note's expression in order (by time; at one time bend, pressure,
+// timbre) and its values in range. Points before the note starts move to its start.
+void tidyExpression(std::vector<NoteExpression>& points);
+
+// The value of one kind of expression at `at` quarters into a note; `rest` when it has no points of that kind.
+inline float expressionAt(const std::vector<NoteExpression>& points, int kind, double at, float rest) {
+    const NoteExpression* before = nullptr;
+    for (const auto& p : points) {
+        if (p.kind != kind) continue;
+        if (p.at <= at) {
+            before = &p;
+            continue;
+        }
+        if (!before) return p.value;
+        const double span = p.at - before->at;
+        return span > 0.0 ? before->value + (p.value - before->value) * static_cast<float>((at - before->at) / span) : p.value;
+    }
+    return before ? before->value : rest;
+}
 
 // A controller value inside a MIDI clip, in quarters from the clip start:
 // a MIDI control change (cc 0..127, value 0..1 of 0..127), pitch bend
@@ -196,6 +233,8 @@ struct ClipSet {
     // At most this many MIDI events on one track; past it, later notes are
     // dropped rather than let a tiny loop on a long clip eat all memory.
     static constexpr size_t kMaxEvents = size_t{1} << 21;
+    // True when a clip plays notes on channels of their own (note expression).
+    bool mpe = false;
 
     // The note events one MIDI clip produces, in quarters from the clip start,
     // up to `maxEvents` of them.

@@ -42,6 +42,8 @@ struct LaneChoice {
 };
 constexpr int kAdaptiveGrid = 100;  // the grid menu's id for Adaptive
 
+constexpr int kNoteLane = -2;       // lane codes -2, -3, -4: a note's own bend, pressure, timbre
+
 const LaneChoice kLanes[] = {{"Velocity", -1},
                              {"Pitch bend", ClipControl::kPitchBend},
                              {"Mod wheel (CC 1)", 1},
@@ -54,7 +56,12 @@ const LaneChoice kLanes[] = {{"Velocity", -1},
                              {"Release (CC 72)", 72},
                              {"Attack (CC 73)", 73},
                              {"Brightness (CC 74)", 74},
-                             {"Pressure", ClipControl::kPressure}};
+                             {"Pressure", ClipControl::kPressure},
+                             {"Note bend", kNoteLane - NoteExpression::Bend},
+                             {"Note pressure", kNoteLane - NoteExpression::Pressure},
+                             {"Note timbre", kNoteLane - NoteExpression::Timbre}};
+// How far up or down the note bend lane reaches, in semitones.
+constexpr float kBendLaneRange = 12.0f;
 
 // The scale menu: nothing, the clock's key, then every scale by name.
 constexpr int kNoScale = 1, kClockKey = 2, kFirstScale = 3;
@@ -90,7 +97,7 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     int laneId = 1;
     for (const auto& l : kLanes) lane_.addItem(l.name, laneId++);
     lane_.setSelectedId(1, juce::dontSendNotification);
-    lane_.setTooltip("What the lane at the bottom shows and draws: velocity, or a controller");
+    lane_.setTooltip("What the lane at the bottom shows and draws: velocity, a controller, or the selected notes' own bend, pressure and timbre (MPE)");
     lane_.onChange = [this] { repaint(); };
     addAndMakeVisible(lane_);
     for (int i = 0; i < 12; ++i) root_.addItem(kRoots[i], i + 1);
@@ -697,8 +704,9 @@ void PianoRoll::paint(juce::Graphics& g) {
     }
 
     drawGhosts(g);
-    const bool velocityLane = laneController() < 0;
-    if (!velocityLane) drawController(g);
+    const bool velocityLane = laneController() == -1;
+    if (laneExpression() >= 0) drawExpression(g);
+    else if (!velocityLane) drawController(g);
 
     // Notes.
     for (size_t i = 0; i < clip_.notes.size(); ++i) {
@@ -782,6 +790,9 @@ void PianoRoll::paint(juce::Graphics& g) {
     g.setFont(juce::FontOptions(10.0f));
     const int laneIndex = std::clamp(lane_.getSelectedId() - 1, 0, static_cast<int>(std::size(kLanes)) - 1);
     const juce::String laneName = laneIndex == 0 ? juce::String("velocity")
+                                  : laneExpression() == NoteExpression::Bend ? juce::String("note bend")
+                                  : laneExpression() == NoteExpression::Pressure ? juce::String("note pr.")
+                                  : laneExpression() == NoteExpression::Timbre ? juce::String("timbre")
                                   : kLanes[laneIndex].cc == ClipControl::kPitchBend ? juce::String("bend")
                                   : kLanes[laneIndex].cc == ClipControl::kPressure  ? juce::String("press.")
                                                                                      : "CC " + juce::String(kLanes[laneIndex].cc);
@@ -851,7 +862,11 @@ void PianoRoll::mouseDown(const juce::MouseEvent& e) {
         return;
     }
     if (velocityArea().toFloat().contains(e.position)) {
-        if (laneController() >= 0) {
+        if (laneExpression() >= 0) {
+            expressionDrag_ = expressionTargets(xToQuarter(e.position.x));
+            if (expressionDrag_.empty()) return;
+            drag_ = Drag::Expression;
+        } else if (laneController() >= 0) {
             drag_ = Drag::Controller;
             dragControls_ = clip_.controls;
         } else {
@@ -930,6 +945,47 @@ void PianoRoll::mouseDrag(const juce::MouseEvent& e) {
             lastVelocity_ = vel;
             commit(notes);
         }
+        return;
+    }
+    if (drag_ == Drag::Expression) {
+        beginDrag("Draw note expression");
+        const int kind = laneExpression();
+        const auto v = velocityArea().toFloat().reduced(0, 3);
+        const double step = free ? 1.0 / 64.0 : gridStep() / 4.0;
+        const double qa = std::max(0.0, std::min(xToQuarter(dragFrom_.x), xToQuarter(e.position.x)));
+        const double qb = std::max(0.0, std::max(xToQuarter(dragFrom_.x), xToQuarter(e.position.x)));
+        // Height to value: bend in semitones around the middle (whole ones unless Alt), the others 0..1.
+        auto valueAt = [&](float y) {
+            const float t = std::clamp((v.getBottom() - y) / v.getHeight(), 0.0f, 1.0f);
+            if (kind != NoteExpression::Bend) return t;
+            const float semis = (t * 2.0f - 1.0f) * kBendLaneRange;
+            return free ? semis : std::round(semis);
+        };
+        const float va = valueAt(dragFrom_.y), vb = valueAt(e.position.y);
+        const bool leftToRight = e.position.x >= dragFrom_.x;
+        auto notes = dragOriginal_;
+        for (int i : expressionDrag_) {
+            if (i < 0 || i >= static_cast<int>(notes.size())) continue;
+            auto& n = notes[static_cast<size_t>(i)];
+            // The part of the drag that falls inside this note, in quarters from its start.
+            const double a = std::max(0.0, qa - n.start), b = std::min(n.length, qb - n.start);
+            if (b < a) continue;
+            const double from = std::floor(a / step) * step, to = std::floor(b / step) * step;
+            n.expression.erase(std::remove_if(n.expression.begin(), n.expression.end(),
+                                              [&](const NoteExpression& x) {
+                                                  return x.kind == kind && x.at >= from - 1e-9 && x.at < to + step - 1e-9;
+                                              }),
+                               n.expression.end());
+            if (!e.mods.isPopupMenu()) {
+                for (double q = from; q <= to + 1e-9; q += step) {
+                    const double t = qb > qa ? std::clamp((n.start + q - qa) / (qb - qa), 0.0, 1.0) : 1.0;
+                    const float val = leftToRight ? va + (vb - va) * static_cast<float>(t) : vb + (va - vb) * static_cast<float>(t);
+                    n.expression.push_back({q, kind, val});
+                }
+            }
+            tidyExpression(n.expression);
+        }
+        commit(notes);
         return;
     }
     if (drag_ == Drag::Controller) {
@@ -1204,6 +1260,55 @@ bool PianoRoll::inScale(int pitch) const { return signalbox::inScale(pitch, scal
 
 int PianoRoll::toScale(int pitch) const { return signalbox::toScale(pitch, scaleRoot(), static_cast<uint16_t>(scaleMask())); }
 
+int PianoRoll::laneExpression() const {
+    const int code = laneController();
+    return code <= kNoteLane ? kNoteLane - code : -1;
+}
+
+std::vector<int> PianoRoll::expressionTargets(double quarter) const {
+    std::vector<int> out;
+    for (int i : selected_)
+        if (i >= 0 && i < static_cast<int>(clip_.notes.size())) out.push_back(i);
+    if (!out.empty()) return out;
+    for (size_t i = 0; i < clip_.notes.size(); ++i)
+        if (quarter >= clip_.notes[i].start && quarter < clip_.notes[i].start + clip_.notes[i].length) out.push_back(static_cast<int>(i));
+    return out;
+}
+
+void PianoRoll::drawExpression(juce::Graphics& g) {
+    const int kind = laneExpression();
+    const auto v = velocityArea().toFloat().reduced(0, 3);
+    const float rest = kind == NoteExpression::Timbre ? 0.5f : 0.0f;
+    auto yOf = [&](float value) {
+        const float t = kind == NoteExpression::Bend ? 0.5f + 0.5f * std::clamp(value / kBendLaneRange, -1.0f, 1.0f) : std::clamp(value, 0.0f, 1.0f);
+        return v.getBottom() - t * v.getHeight();
+    };
+    if (kind != NoteExpression::Pressure) {
+        g.setColour(T().gridBeat);
+        g.drawHorizontalLine(static_cast<int>(yOf(rest)), v.getX(), v.getRight());
+    }
+    // Each note's curve over its own length; selected notes on top and brighter.
+    for (int pass = 0; pass < 2; ++pass)
+        for (size_t i = 0; i < clip_.notes.size(); ++i) {
+            const auto& n = clip_.notes[i];
+            const bool sel = selected_.count(static_cast<int>(i)) > 0;
+            if (sel != (pass == 1)) continue;
+            bool any = false;
+            for (const auto& p : n.expression) any = any || p.kind == kind;
+            if (!any && !sel) continue;
+            juce::Path line;
+            line.startNewSubPath(quarterToX(n.start), yOf(expressionAt(n.expression, kind, 0.0, rest)));
+            for (const auto& p : n.expression)
+                if (p.kind == kind && p.at > 0.0 && p.at < n.length) line.lineTo(quarterToX(n.start + p.at), yOf(p.value));
+            line.lineTo(quarterToX(n.start + n.length), yOf(expressionAt(n.expression, kind, n.length, rest)));
+            g.setColour((sel ? T().noteSelected : T().note).withAlpha(any ? 1.0f : 0.45f));
+            g.strokePath(line, juce::PathStrokeType(sel ? 1.8f : 1.2f));
+            if (!sel) continue;
+            for (const auto& p : n.expression)
+                if (p.kind == kind && p.at <= n.length) g.fillEllipse(quarterToX(n.start + p.at) - 2.0f, yOf(p.value) - 2.0f, 4.0f, 4.0f);
+        }
+}
+
 void PianoRoll::commitControls(std::vector<ClipControl> controls) {
     std::stable_sort(controls.begin(), controls.end(), [](const ClipControl& a, const ClipControl& b) { return a.quarter < b.quarter; });
     clip_.controls = controls;
@@ -1292,7 +1397,8 @@ void PianoRoll::showTools() {
         chordMenu.addItem(100 + static_cast<int>(i), chords()[i].name, i > 0 || hasScale);
     m.addSubMenu("Add a chord on each note", chordMenu);
     m.addSeparator();
-    m.addItem(7, "Clear this lane's controller points", laneController() >= 0);
+    if (laneExpression() >= 0) m.addItem(7, "Clear this lane's note expression");
+    else m.addItem(7, "Clear this lane's controller points", laneController() >= 0);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(tools_), [safe = juce::Component::SafePointer<PianoRoll>(this)](int r) {
         if (!safe || r <= 0 || !safe->hasClip_) return;
         auto& self = *safe;
@@ -1302,6 +1408,15 @@ void PianoRoll::showTools() {
             if (self.selected_.empty() || self.selected_.count(static_cast<int>(i))) which.push_back(i);
         const double step = self.gridStep();
         auto q = [&](double x) { return std::round(x / step) * step; };
+        if (r == 7 && self.laneExpression() >= 0) {
+            const int kind = self.laneExpression();
+            for (size_t i : which)
+                notes[i].expression.erase(std::remove_if(notes[i].expression.begin(), notes[i].expression.end(),
+                                                         [&](const NoteExpression& x) { return x.kind == kind; }),
+                                          notes[i].expression.end());
+            self.commit(notes);
+            return;
+        }
         if (r == 7) {
             auto list = self.clip_.controls;
             const int cc = self.laneController();

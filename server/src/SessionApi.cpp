@@ -31,9 +31,17 @@ MonitorMode monitorFrom(const std::string& s) {
 std::vector<ClipNote> notesFrom(const json& arr) {
     std::vector<ClipNote> notes;
     notes.reserve(arr.size());
-    for (const auto& n : arr)
+    for (const auto& n : arr) {
         notes.push_back({n["start"].get<double>(), n["length"].get<double>(), n["pitch"].get<int>(),
                          n.value("velocity", 0.8f), n.value("chance", 1.0f)});
+        if (n.contains("expression"))
+            for (const auto& p : n["expression"]) {
+                const std::string type = p["type"].get<std::string>();
+                const int kind = type == "bend" ? NoteExpression::Bend : type == "pressure" ? NoteExpression::Pressure : NoteExpression::Timbre;
+                notes.back().expression.push_back({p["at"].get<double>(), kind, p["value"].get<float>()});
+            }
+        tidyExpression(notes.back().expression);
+    }
     return notes;
 }
 
@@ -106,6 +114,13 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
     for (const auto& n : c.notes) {
         json nj = {{"start", n.start}, {"length", n.length}, {"pitch", n.pitch}, {"velocity", round6(n.velocity)}};
         if (n.chance < 1.0f) nj["chance"] = round6(n.chance);
+        if (!n.expression.empty()) {
+            static const char* const kinds[] = {"bend", "pressure", "timbre"};
+            json expr = json::array();
+            for (const auto& p : n.expression)
+                expr.push_back({{"at", p.at}, {"type", kinds[std::clamp(p.kind, 0, 2)]}, {"value", round6(p.value)}});
+            nj["expression"] = expr;
+        }
         notes.push_back(nj);
     }
     double length = c.length;
