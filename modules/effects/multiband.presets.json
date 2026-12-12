@@ -1,0 +1,94 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Gentle glue",
+      "values": {
+        "low threshold": -20,
+        "mid threshold": -20,
+        "high threshold": -22,
+        "ratio": 2
+      }
+    },
+    {
+      "name": "Tight lows",
+      "values": {
+        "low threshold": -30,
+        "mid threshold": -6,
+        "high threshold": -6,
+        "ratio": 4,
+        "attack": 25,
+        "release": 120
+      }
+    },
+    {
+      "name": "Tame the top",
+      "values": {
+        "low threshold": -6,
+        "mid threshold": -10,
+        "high threshold": -32,
+        "ratio": 4,
+        "attack": 3,
+        "release": 80,
+        "high split": 5000
+      }
+    },
+    {
+      "name": "Voice forward",
+      "values": {
+        "low split": 160,
+        "high split": 4000,
+        "low threshold": -28,
+        "mid threshold": -22,
+        "high threshold": -26,
+        "ratio": 3,
+        "low gain": -2,
+        "mid gain": 2
+      }
+    },
+    {
+      "name": "Drum bus",
+      "values": {
+        "low split": 120,
+        "high split": 4500,
+        "low threshold": -22,
+        "mid threshold": -20,
+        "high threshold": -24,
+        "ratio": 4,
+        "attack": 30,
+        "release": 100,
+        "low gain": 1.5,
+        "high gain": 1
+      }
+    },
+    {
+      "name": "Loud master",
+      "values": {
+        "low threshold": -26,
+        "mid threshold": -26,
+        "high threshold": -28,
+        "ratio": 2.5,
+        "attack": 20,
+        "release": 200,
+        "low gain": 2,
+        "mid gain": 2,
+        "high gain": 2.5
+      }
+    },
+    {
+      "name": "Parallel squash",
+      "values": {
+        "low threshold": -40,
+        "mid threshold": -40,
+        "high threshold": -40,
+        "ratio": 8,
+        "attack": 5,
+        "release": 90,
+        "low gain": 4,
+        "mid gain": 4,
+        "high gain": 4,
+        "mix": 0.35
+      }
+    }
+  ]
+}

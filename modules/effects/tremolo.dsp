@@ -27,8 +27,8 @@ bpm = hslider("bpm [signalbox:bpm] [hidden:1]", 120, 20, 400, 0.01);
 depth    = hslider("[1]depth", 0.6, 0, 1, 0.01) : glide(0.02);
 shape    = hslider("[2]shape", 0, 0, 1, 0.01) : glide(0.02);
 pan      = hslider("[3]pan", 0, 0, 1, 0.01) : glide(0.02);
-sync     = nentry("[4]sync", 1, 0, 1, 1);
-division = nentry("[5]division", 3, 0, 5, 1);
+sync     = nentry("[4]sync [style:menu{'Off':0;'On':1}]", 1, 0, 1, 1);
+division = nentry("[5]division [style:menu{'Bar':0;'Half':1;'Quarter':2;'Eighth':3;'Eighth triplet':4;'Sixteenth':5}]", 3, 0, 5, 1);
 freeHz   = hslider("[6]rate [unit:Hz]", 5, 0.05, 20, 0.01);
 
 quarters = ba.selectn(6, division, 4, 2, 1, 0.5, 1 / 3, 0.25);

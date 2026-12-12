@@ -23,12 +23,12 @@ glide(t) = si.smooth(ba.tau2pole(t) * 1');
 // Filled in by Signalbox before every block with the track's tempo.
 bpm = hslider("bpm [signalbox:bpm] [hidden:1]", 120, 20, 400, 0.01);
 
-mode      = nentry("[1]mode", 0, 0, 2, 1);
+mode      = nentry("[1]mode [style:menu{'Low-pass':0;'Band-pass':1;'High-pass':2}]", 0, 0, 2, 1);
 cutoff    = hslider("[2]cutoff [unit:Hz] [scale:log]", 1200, 30, 18000, 1) : glide(0.03);
 resonance = hslider("[3]resonance", 0.3, 0, 1, 0.01) : glide(0.03);
 sweep     = hslider("[4]sweep [unit:oct]", 0, 0, 4, 0.01) : glide(0.05);
-sync      = nentry("[5]sync", 1, 0, 1, 1);
-division  = nentry("[6]division", 2, 0, 5, 1);
+sync      = nentry("[5]sync [style:menu{'Off':0;'On':1}]", 1, 0, 1, 1);
+division  = nentry("[6]division [style:menu{'4 bars':0;'2 bars':1;'Bar':2;'Half':3;'Quarter':4;'Eighth':5}]", 2, 0, 5, 1);
 freeHz    = hslider("[7]rate [unit:Hz]", 0.5, 0.02, 10, 0.01);
 
 quarters = ba.selectn(6, division, 16, 8, 4, 2, 1, 0.5);

@@ -254,6 +254,65 @@ TEST_SUITE("faust") {
         CHECK(hertz({bend3}) == doctest::Approx(466.16).epsilon(0.005));
     }
 
+    TEST_CASE("a control that picks one of a few things carries their names") {
+        const std::string code =
+            "import(\"stdfaust.lib\");\n"
+            "mode = nentry(\"[1]mode [style:menu{'Low-pass':0;'Band-pass':1;'High-pass':2}]\", 1, 0, 2, 1);\n"
+            "pick = nentry(\"[2]pick [style:radio{'B':1;'A':0}]\", 0, 0, 1, 1);\n"
+            "on = checkbox(\"[3]on\");\n"
+            "short = nentry(\"[4]short [style:menu{'Only':0;'Two':1}]\", 0, 0, 2, 1);\n"
+            "gaps = nentry(\"[5]gaps [style:menu{'Zero':0;'Two':2}]\", 0, 0, 1, 1);\n"
+            "plain = hslider(\"[6]plain [style:knob]\", 0.5, 0, 1, 0.01);\n"
+            "process = _ * (mode + pick + on + short + gaps + plain);\n";
+        auto r = compileFaust(code, "choices", 48000.0);
+        REQUIRE_MESSAGE(r.processor, r.error);
+        const auto params = r.processor->parameters();
+        auto choices = [&](const std::string& id) {
+            for (const auto& p : params)
+                if (p.id == id) return p.choices;
+            FAIL("no parameter " << id);
+            return std::vector<std::string>{};
+        };
+        CHECK(choices("mode") == std::vector<std::string>{"Low-pass", "Band-pass", "High-pass"});
+        // Names go by their numbers, whatever order they are written in.
+        CHECK(choices("pick") == std::vector<std::string>{"A", "B"});
+        CHECK(choices("on") == std::vector<std::string>{"Off", "On"});
+        // Names that do not cover the range, or skip a number, are left out.
+        CHECK(choices("short").empty());
+        CHECK(choices("gaps").empty());
+        CHECK(choices("plain").empty());
+        // The names are not part of the parameter's id.
+        for (const auto& p : params) CHECK(p.id.find('[') == std::string::npos);
+    }
+
+    TEST_CASE("a control carries its unit, and a log scale puts the geometric middle at the middle") {
+        const std::string code =
+            "import(\"stdfaust.lib\");\n"
+            "cutoff = hslider(\"[1]cutoff [unit:Hz] [scale:log]\", 1000, 20, 20000, 1);\n"
+            "threshold = hslider(\"[2]threshold [unit:dB]\", -18, -60, 0, 0.1);\n"
+            "around = hslider(\"[3]around [scale:log]\", 0, -1, 1, 0.01);\n"
+            "plain = hslider(\"[4]plain\", 0.5, 0, 1, 0.01);\n"
+            "process = fi.lowpass(1, cutoff) * ba.db2linear(threshold) * (1 + around) * plain;\n";
+        auto r = compileFaust(code, "units", 48000.0);
+        REQUIRE_MESSAGE(r.processor, r.error);
+        auto param = [&](const std::string& id) {
+            for (const auto& p : r.processor->parameters())
+                if (p.id == id) return p;
+            FAIL("no parameter " << id);
+            return ParameterInfo{};
+        };
+        CHECK(param("cutoff").unit == "Hz");
+        CHECK(param("cutoff").skewed());
+        CHECK(param("cutoff").mid == doctest::Approx(632.46).epsilon(0.001));
+        // A range across -1 is not a skewed one (the old "no middle" was -1).
+        CHECK(param("threshold").unit == "dB");
+        CHECK_FALSE(param("threshold").skewed());
+        // A log scale needs a range above zero.
+        CHECK_FALSE(param("around").skewed());
+        CHECK(param("plain").unit.empty());
+        CHECK_FALSE(param("plain").skewed());
+    }
+
     TEST_CASE("an instrument's effect runs once on the mixed voices, and one that does not compile is reported") {
         const std::string voice = "import(\"stdfaust.lib\");\ndeclare nvoices \"4\";\n"
                                   "freq = hslider(\"freq\", 440, 20, 20000, 0.01);\ngate = button(\"gate\");\n"

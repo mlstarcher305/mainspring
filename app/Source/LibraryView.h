@@ -30,6 +30,7 @@ public:
     struct Host {
         std::function<juce::Array<juce::PluginDescription>()> plugins;  // the scanned plugins to show
         std::function<std::vector<LibraryItem>()> modules;              // Faust and Wasm sounds turned on
+        std::function<std::vector<LibraryItem>(const LibraryItem&)> presets;  // the presets of one of those sounds
         std::function<void(const LibraryItem&)> activate;               // onto the selected track
         std::function<void()> managePlugins;                            // Settings page for plugins
         std::function<void()> manageSounds;                             // Settings > Extensions > Sounds

@@ -27,6 +27,8 @@ json SessionApi::midiEffectJson(const MidiEffectInfo& fx) {
                    {"default", round6(p.info.defaultValue)},
                    {"value", round6(p.value)}};
         if (!p.info.choices.empty()) pj["choices"] = p.info.choices;
+        if (!p.info.unit.empty()) pj["unit"] = p.info.unit;
+        if (p.info.skewed()) pj["mid"] = round6(p.info.mid);
         params.push_back(pj);
     }
     json j = {{"index", fx.index},     {"kind", fx.spec.kind}, {"name", fx.spec.name}, {"loaded", fx.loadedName},

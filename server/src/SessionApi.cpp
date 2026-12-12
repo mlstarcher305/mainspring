@@ -1473,6 +1473,8 @@ json SessionApi::parameterJson(const ParameterValueInfo& v) {
     json j = {{"slot", v.slot},          {"id", v.info.id},  {"name", v.info.name}, {"min", round6(v.info.min)},
               {"max", round6(v.info.max)}, {"default", round6(v.info.defaultValue)}, {"value", round6(v.value)}};
     if (!v.info.choices.empty()) j["choices"] = v.info.choices;
+    if (!v.info.unit.empty()) j["unit"] = v.info.unit;
+    if (v.info.skewed()) j["mid"] = round6(v.info.mid);
     return j;
 }
 

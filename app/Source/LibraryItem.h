@@ -5,6 +5,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <map>
 #include <optional>
 
 #include "signalbox/Session.h"
@@ -33,6 +34,10 @@ struct LibraryItem {
     bool instrument = false;   // Plugin, Module, Builtin: an instrument, not an effect
     bool midiEffect = false;   // goes in the MIDI-effect chain, in front of the instrument
     juce::String detail;       // what the browser shows next to the name (vendor, format, folder)
+    // A preset of a sound module: the module loads, then these values are
+    // set and every other parameter goes to where it starts.
+    juce::String preset;
+    std::map<std::string, float> presetValues;
 
     static constexpr const char* kDragPrefix = "signalbox-item:";
 
@@ -74,6 +79,16 @@ struct LibraryItem {
         return i;
     }
 
+    // One preset of a sound module, as a thing of its own to find and drop.
+    static LibraryItem presetOf(const LibraryItem& module, const juce::String& presetName, std::map<std::string, float> values) {
+        auto i = module;
+        i.preset = presetName;
+        i.presetValues = std::move(values);
+        i.name = presetName;
+        i.detail = module.name + " preset";
+        return i;
+    }
+
     // "synth" or "click".
     static LibraryItem builtin(const juce::String& builtinName, const juce::String& displayName) {
         LibraryItem i;
@@ -102,7 +117,7 @@ struct LibraryItem {
         switch (kind) {
             case Kind::File: return "file:" + file.getFullPathName();
             case Kind::Plugin: return "plugin:" + juce::String(spec.pluginId);
-            case Kind::Module: return "module:" + file.getFullPathName();
+            case Kind::Module: return "module:" + file.getFullPathName() + (preset.isEmpty() ? juce::String() : "#" + preset);
             case Kind::Builtin: return "builtin:" + juce::String(spec.name);
         }
         return {};
@@ -124,6 +139,12 @@ struct LibraryItem {
         o->setProperty("midiEffect", midiEffect);
         o->setProperty("code", juce::String(spec.code));
         o->setProperty("detail", detail);
+        if (preset.isNotEmpty()) {
+            o->setProperty("preset", preset);
+            auto* values = new juce::DynamicObject();
+            for (const auto& [id, value] : presetValues) values->setProperty(juce::Identifier(juce::String(id)), value);
+            o->setProperty("presetValues", juce::var(values));
+        }
         return juce::var(o);
     }
 
@@ -146,6 +167,10 @@ struct LibraryItem {
         i.midiEffect = static_cast<bool>(v.getProperty("midiEffect", false));
         i.spec.code = v.getProperty("code", "").toString().toStdString();
         i.detail = v.getProperty("detail", "").toString();
+        i.preset = v.getProperty("preset", "").toString();
+        if (auto* values = v.getProperty("presetValues", juce::var()).getDynamicObject())
+            for (const auto& p : values->getProperties())
+                if (p.value.isDouble() || p.value.isInt() || p.value.isInt64()) i.presetValues[p.name.toString().toStdString()] = static_cast<float>(static_cast<double>(p.value));
         return i;
     }
 

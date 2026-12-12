@@ -454,7 +454,7 @@ describe("mixer.setAutomationEnabled", () => {
 });
 
 describe("mixer.parameters", () => {
-  test("example: The bells' synth parameters", () => withServer([], (s) => expectResult(s, "mixer.parameters", {"strip":"bells","slot":0}, {"parameters":[{"slot":0,"id":"tone","name":"Tone","min":0,"max":1,"default":0.25,"value":0.25},{"slot":0,"id":"release","name":"Release (s)","min":0.01,"max":2,"default":0.12,"value":0.12}]}, ["/parameters/0/id"])));
+  test("example: The bells' synth parameters", () => withServer([], (s) => expectResult(s, "mixer.parameters", {"strip":"bells","slot":0}, {"parameters":[{"slot":0,"id":"tone","name":"Tone","min":0,"max":1,"default":0.25,"value":0.25},{"slot":0,"id":"release","name":"Release","min":0.01,"max":2,"default":0.12,"value":0.12,"unit":"s","mid":0.15}]}, ["/parameters/0/id"])));
   test("over OSC: The bells' synth parameters", () => withServer([], (s) => expectOscAccepted(s, "mixer.parameters", ["bells",0])));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.parameters", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.parameters", { notAParam: 1 }, -32602)));

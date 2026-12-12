@@ -17,6 +17,14 @@ can be undone by moving it back.
 A preset sets every parameter of the module: the ones it names get its values, and the rest go back to where
 the module starts. The same preset therefore always gives the same sound, whatever the knobs were before.
 
+### Finding a preset in the Library
+
+Type in the Library's search box, in **Instruments** or **Effects**, and a **Presets** group lists every
+preset whose own name or whose sound's name matches: "organ" shows the Organ and all its presets, "jazz"
+finds the one. A preset there is a thing of its own. Double-click it or drag it onto a track, a slot or a
+group, and its sound loads with the preset already set, as one undo step. Presets can be starred and tagged
+like anything else in the Library. They only show while you are searching, because there are a lot of them.
+
 ## What comes with Signalbox
 
 | Module | Presets |
@@ -27,6 +35,7 @@ the module starts. The same preset therefore always gives the same sound, whatev
 | Strings | Section, Slow pad, Bright ensemble, Solo line, Dark cellos, Glass |
 | Simple Synth | Start, Soft pad, Pluck, Hollow lead, Brass, Fat bass, Squelch |
 | Drone | Slow bed, Pure, Deep hum, Glass organ, Breath, Unsteady, Twenty second swell |
+| Mallets | Marimba, Soft marimba, Xylophone, Vibraphone, Motor vibraphone, Glockenspiel, Music box, Kalimba |
 
 The bundled effects have them too:
 
@@ -37,6 +46,7 @@ The bundled effects have them too:
 | Compressor | Gentle glue, Vocal, Bass hold, Drum punch, Smash, mixed in, Catch the peaks |
 | Crush | Old sampler, Eight bit, Game console, Ringing, Buzz, A little dirt |
 | De-esser | Voice, Deep voice, Bright voice, Heavy, Tame the cymbals, Soften a harsh guitar |
+| Multiband | Gentle glue, Tight lows, Tame the top, Voice forward, Drum bus, Loud master, Parallel squash |
 | Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
 | EQ | Flat, Rumble cut, Vocal presence, Warm, Bright, Telephone, Scoop the mids, Kick, thump and click |
 | Filter | Low-pass, Slow sweep over four bars, Wobble on the quarter, Eighth note chop, Thin it out, Radio, Whistling peak |
@@ -96,10 +106,21 @@ signalbox mixer apply-preset t2 0 Gospel
 A slot that holds something other than a module file (a built-in, a plugin, Faust code typed in) lists no
 presets and cannot save one.
 
+A module loads in the background, but a program does not have to wait for it: `slots.set` followed at once
+by `mixer.applyPreset` works. The values are kept with the slot and are there when the module arrives.
+
+```sh
+signalbox slots set t2 0 faust --path modules/instruments/organ.dsp
+signalbox mixer apply-preset t2 0 Jazz
+```
+
 ## For people changing the code
 
 `Session::setParameters` (engine) sets a preset's values as one undo step. The calls live in
 `server/src/ApiHostPresets.cpp`; the app's menu (`MainComponent::addModulePresetItems`) uses the same calls.
+`api::modulePresets` lists a module file's presets for anyone who needs them without a slot; the Library uses
+it to make a `LibraryItem` of each preset (`LibraryItem::presetOf`), and a drop of one goes through
+`Session::pasteDevice` so the sound and its values arrive as one step.
 Tests: `tests/contract/presets.test.mjs`, the engine test "a preset sets several parameters as one undo
 step", and the modules test that checks every `.presets.json` beside a bundled module against the module's
 real parameters.

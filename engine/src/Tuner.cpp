@@ -47,7 +47,7 @@ void Tuner::reset() {
 
 std::vector<ParameterInfo> Tuner::parameters() const {
     std::vector<ParameterInfo> ps;
-    ps.push_back({"reference", "A4 (Hz)", 415.0f, 466.0f, 440.0f, {}});
+    ps.push_back(inUnit({"reference", "A4", 415.0f, 466.0f, 440.0f, {}}, "Hz"));
     ParameterInfo mute;
     mute.id = "mute";
     mute.name = "Mute";

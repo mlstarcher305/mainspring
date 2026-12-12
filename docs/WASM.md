@@ -71,6 +71,13 @@ The `sb_meta` JSON:
   MIDI, and its output replaces the track's audio.
 - `params` ids should stay the same between versions of the module, because
   automation and saved values find parameters by id.
+- A parameter may say what its number is in with `"unit": "ms"` (or Hz, dB, %,
+  st ...); the unit is shown after the value on the device card and comes back
+  from `mixer.parameters` and `midifx.list`. The value is already in that
+  unit: 25 with unit ms is 25 ms, 50 with unit % is 50%.
+- `"mid": 632` puts that value at the middle of the knob, for a range heard
+  as ratios (a frequency from 20 to 20000). Controllers and automation lanes
+  follow it too.
 
 Rules the host enforces:
 

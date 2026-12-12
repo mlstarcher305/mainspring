@@ -82,7 +82,11 @@ private:
     void changeListenerCallback(juce::ChangeBroadcaster*) override { refresh(); }
     void rebuild() {
         std::vector<LibraryItemList::Group> shown;
-        for (const auto& g : groups_) shown.push_back({g.title, filtered(g.items, search_)});
+        for (const auto& g : groups_) {
+            // Presets are many: they come up when searched for, by their own name or their sound's.
+            if (g.whenSearching && search_.isEmpty()) continue;
+            shown.push_back({g.title, filtered(g.items, search_)});
+        }
         list_.setEmptyText(search_.isEmpty() ? empty_ : "Nothing matches \"" + search_ + "\".");
         list_.setGroups(std::move(shown));
     }
@@ -196,6 +200,13 @@ LibraryView::LibraryView(Host host) : host_(std::move(host)) {
         sortByName(out);
         return out;
     };
+    auto presetItems = [this, moduleItems](bool instruments) {
+        std::vector<LibraryItem> out;
+        if (host_.presets)
+            for (const auto& m : moduleItems(instruments))
+                for (auto& p : host_.presets(m)) out.push_back(std::move(p));
+        return out;
+    };
     // MIDI effects (arpeggiator, chord, ...): they go in front of a MIDI
     // track's instrument wherever they are dropped on it.
     auto midiEffectItems = [this] {
@@ -225,16 +236,17 @@ LibraryView::LibraryView(Host host) : host_(std::move(host)) {
                 },
                 20});
     addSection({"instruments", "Instruments",
-                [this, pluginItems, moduleItems] {
+                [this, pluginItems, moduleItems, presetItems] {
                     return std::make_unique<ItemsSection>(
-                        [pluginItems, moduleItems] {
+                        [pluginItems, moduleItems, presetItems] {
                             return std::vector<LibraryItemList::Group>{
                                 {"Built in",
                                  {LibraryItem::builtin("synth", "Synth"),
                                   LibraryItem::builtinDevice("drums", "Drum Machine", "Drum Machine", "boom", true, false),
                                   LibraryItem::builtin("click", "Click")}},
                                 {"Signalbox sounds", moduleItems(true)},
-                                {"Plugins", pluginItems(true)}};
+                                {"Plugins", pluginItems(true)},
+                                {"Presets", presetItems(true), true}};
                         },
                         "No instruments yet.", false,
                         [this](juce::PopupMenu& m) {
@@ -244,16 +256,17 @@ LibraryView::LibraryView(Host host) : host_(std::move(host)) {
                 },
                 30});
     addSection({"effects", "Effects",
-                [this, pluginItems, moduleItems, midiEffectItems] {
+                [this, pluginItems, moduleItems, midiEffectItems, presetItems] {
                     return std::make_unique<ItemsSection>(
-                        [pluginItems, moduleItems, midiEffectItems] {
+                        [pluginItems, moduleItems, midiEffectItems, presetItems] {
                             std::vector<LibraryItem> builtIn;
                             for (const auto& b : builtinEffects())
                                 builtIn.push_back(LibraryItem::builtinDevice("builtin", juce::String(b.name), juce::String(b.title), {}, false, false));
                             return std::vector<LibraryItemList::Group>{{"Built in", builtIn},
                                                                        {"MIDI effects", midiEffectItems()},
                                                                        {"Signalbox sounds", moduleItems(false)},
-                                                                       {"Plugins", pluginItems(false)}};
+                                                                       {"Plugins", pluginItems(false)},
+                                                                       {"Presets", presetItems(false), true}};
                         },
                         "No effects yet. Scan plugins in Settings, or turn on sounds in Settings > Extensions.", false,
                         [this](juce::PopupMenu& m) {

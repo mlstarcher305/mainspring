@@ -1,0 +1,72 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Marimba",
+      "values": {}
+    },
+    {
+      "name": "Soft marimba",
+      "values": {
+        "hardness": 0.15,
+        "decay": 1.6
+      }
+    },
+    {
+      "name": "Xylophone",
+      "values": {
+        "hardness": 0.9,
+        "decay": 0.45,
+        "release": 0.2
+      }
+    },
+    {
+      "name": "Vibraphone",
+      "values": {
+        "bar": 1,
+        "hardness": 0.35,
+        "decay": 1.5,
+        "release": 0.25
+      }
+    },
+    {
+      "name": "Motor vibraphone",
+      "values": {
+        "bar": 1,
+        "hardness": 0.3,
+        "decay": 1.8,
+        "release": 0.3,
+        "tremolo": 0.6,
+        "speed": 5.5
+      }
+    },
+    {
+      "name": "Glockenspiel",
+      "values": {
+        "bar": 2,
+        "hardness": 0.8,
+        "decay": 1.2,
+        "release": 1.5
+      }
+    },
+    {
+      "name": "Music box",
+      "values": {
+        "bar": 2,
+        "hardness": 0.4,
+        "decay": 0.6,
+        "release": 1.0,
+        "volume": -12
+      }
+    },
+    {
+      "name": "Kalimba",
+      "values": {
+        "bar": 3,
+        "hardness": 0.6,
+        "decay": 1.0,
+        "release": 0.8
+      }
+    }
+  ]
+}

@@ -5,6 +5,7 @@
 #include "Snap.h"
 
 #include "Theme.h"
+#include "Widgets.h"
 #include "signalbox/Modulator.h"
 
 #include <algorithm>
@@ -248,22 +249,22 @@ void ArrangeView::AutoLane::readRange() {
     if (t == "gain" || startsWith(t, "send:")) {
         range_ = {0.0f, 4.0f, 1.0f, false, "dB"};
     } else if (t == "pan") {
-        range_ = {-1.0f, 1.0f, -1.0f, false, ""};
+        range_ = {-1.0f, 1.0f, kNoMid, false, ""};
     } else if (t == "mute" || startsWith(t, "bypass:")) {
-        range_ = {0.0f, 1.0f, -1.0f, true, ""};
+        range_ = {0.0f, 1.0f, kNoMid, true, ""};
     } else if (t == "intensity" || startsWith(t, "mix:")) {
-        range_ = {0.0f, 1.0f, -1.0f, false, "%"};
+        range_ = {0.0f, 1.0f, kNoMid, false, "%"};
     } else if (startsWith(t, "param:")) {
         const auto colon = t.find(':', 6);
         if (colon != std::string::npos)
             for (const auto& p : session().parameters(strip_, std::atoi(t.substr(6, colon - 6).c_str())))
                 if (p.info.id == t.substr(colon + 1) && p.info.max > p.info.min)
-                    range_ = {p.info.min, p.info.max, -1.0f, false, ""};
+                    range_ = {p.info.min, p.info.max, p.info.mid, false, juce::String(p.info.unit), true};
     } else if (startsWith(t, "mod:")) {
         ParameterInfo info;
         float value = 0.0f;
         if (session().modTarget(strip_, t, info, value) && info.max > info.min)
-            range_ = {info.min, info.max, -1.0f, info.choices.size() == 2 || info.id == "on", ""};
+            range_ = {info.min, info.max, info.mid, info.choices.size() == 2 || info.id == "on", juce::String(info.unit), true};
     } else if (startsWith(t, "midifx:")) {
         const auto colon = t.find(':', 7);
         if (colon != std::string::npos)
@@ -271,11 +272,11 @@ void ArrangeView::AutoLane::readRange() {
                 if (fx.index == std::atoi(t.substr(7, colon - 7).c_str()))
                     for (const auto& p : fx.params)
                         if (p.info.id == t.substr(colon + 1) && p.info.max > p.info.min)
-                            range_ = {p.info.min, p.info.max, -1.0f, !p.info.choices.empty() && p.info.choices.size() == 2, ""};
+                            range_ = {p.info.min, p.info.max, p.info.mid, !p.info.choices.empty() && p.info.choices.size() == 2, juce::String(p.info.unit), true};
     } else {
         for (const auto& c : session().controls(strip_))
             if (c.spec.target == t && c.spec.max > c.spec.min)
-                range_ = {c.spec.min, c.spec.max, c.spec.mid > c.spec.min && c.spec.mid < c.spec.max ? c.spec.mid : -1.0f,
+                range_ = {c.spec.min, c.spec.max, c.spec.skewed() ? c.spec.mid : kNoMid,
                           c.spec.kind == "toggle", juce::String(c.spec.unit)};
     }
     // Points outside the range (a parameter that changed) still show.
@@ -312,7 +313,15 @@ float ArrangeView::AutoLane::fromNorm(float n) const {
 
 juce::String ArrangeView::AutoLane::format(float v) const {
     if (range_.toggle) return v >= (range_.lo + range_.hi) * 0.5f ? "On" : "Off";
-    if (range_.unit == "dB") return v <= 1e-5f ? juce::String("-inf dB") : juce::String(20.0f * std::log10(v), 1) + " dB";
+    if (range_.direct) {
+        ParameterInfo info;
+        info.min = range_.lo;
+        info.max = range_.hi;
+        info.mid = range_.centre;
+        info.unit = range_.unit.toStdString();
+        return formatParameter(info, v);
+    }
+    if (range_.unit == "dB" && !range_.direct) return v <= 1e-5f ? juce::String("-inf dB") : juce::String(20.0f * std::log10(v), 1) + " dB";
     if (target_ == "pan") {
         const int p = juce::roundToInt(v * 100.0f);
         return p == 0 ? juce::String("C") : p < 0 ? "L" + juce::String(-p) : "R" + juce::String(p);
@@ -453,7 +462,7 @@ void ArrangeView::AutoLane::paint(juce::Graphics& g) {
             if (bar % barStep == 0) g.drawVerticalLine(static_cast<int>(xOfQuarter(map.barQuarter(bar))), 0.0f, h);
     }
     // The centre line (0 dB, pan centre) as a guide.
-    if (range_.centre > range_.lo || target_ == "pan") {
+    if ((range_.centre > range_.lo && range_.centre < range_.hi) || target_ == "pan") {
         g.setColour(t.border.withAlpha(0.6f));
         g.drawHorizontalLine(static_cast<int>(yOfValue(target_ == "pan" ? 0.0f : range_.centre)), static_cast<float>(lane.getX()), w);
     }

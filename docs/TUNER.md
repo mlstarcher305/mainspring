@@ -23,7 +23,7 @@ From the API: `slots.set { track, slot, kind: "builtin", name: "tuner" }`.
 
 | Control | Id | Values | What it does |
 | --- | --- | --- | --- |
-| A4 (Hz) | `reference` | 415 to 466, default 440 | The pitch of the A above middle C that the notes are measured from. |
+| A4 | `reference` | 415 to 466, default 440 | The pitch of the A above middle C that the notes are measured from. |
 | Mute | `mute` | 0 Off, 1 On | On silences the track after the Tuner while it keeps listening, for tuning on stage. Like every control it can be tied to a foot switch with MIDI learn. |
 
 ## What to know

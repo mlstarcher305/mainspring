@@ -21,6 +21,7 @@ public:
     struct Group {
         juce::String title;  // empty: no heading
         std::vector<LibraryItem> items;
+        bool whenSearching = false;  // shown only while something is typed in the search box
     };
 
     LibraryItemList();

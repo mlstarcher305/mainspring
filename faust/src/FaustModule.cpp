@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <mutex>
 #include <vector>
 
@@ -210,6 +211,14 @@ public:
 
     void declare(FAUSTFLOAT* zone, const char* key, const char* value) override {
         if (zone && key && std::string(key) == "unit") units_[zone] = value ? value : "";
+        // Faust's own way to name the settings of a control that picks one
+        // of a few things: [style:menu{'Low':0;'High':1}] (or radio{...}).
+        if (zone && key && value && std::string(key) == "style") {
+            auto names = choiceNames(value);
+            if (!names.empty()) choices_[zone] = std::move(names);
+        }
+        // [scale:log]: a knob whose middle is the geometric middle of its range.
+        if (zone && key && value && std::string(key) == "scale" && std::string(value) == "log") log_.push_back(zone);
         if (zone && isClockKey(key)) skip_.push_back(zone);
     }
     void addHorizontalBargraph(const char* label, FAUSTFLOAT* zone, FAUSTFLOAT min, FAUSTFLOAT max) override {
@@ -219,7 +228,10 @@ public:
         addReadout(label, zone, min, max);
     }
     void addButton(const char* label, FAUSTFLOAT* zone) override { add(label, zone, 0, 0, 1); }
-    void addCheckButton(const char* label, FAUSTFLOAT* zone) override { add(label, zone, 0, 0, 1); }
+    void addCheckButton(const char* label, FAUSTFLOAT* zone) override {
+        if (zone && !choices_.count(zone)) choices_[zone] = {"Off", "On"};
+        add(label, zone, 0, 0, 1);
+    }
     void addVerticalSlider(const char* label, FAUSTFLOAT* zone, FAUSTFLOAT init, FAUSTFLOAT min, FAUSTFLOAT max,
                            FAUSTFLOAT) override {
         add(label, zone, init, min, max);
@@ -252,10 +264,54 @@ private:
                 p.zones.push_back(zone);
                 return;
             }
-        params_.push_back({{label, label, min, max, init}, {zone}});
+        ParameterInfo info{label, label, min, max, init, {}};
+        // Names count only when there is one for every whole number from 0 to the top.
+        if (const auto named = choices_.find(zone); named != choices_.end() && std::abs(min) < 1e-6f &&
+                                                    std::abs(static_cast<float>(named->second.size()) - (max + 1.0f)) < 1e-6f)
+            info.choices = named->second;
+        if (const auto unit = units_.find(zone); unit != units_.end()) info.unit = unit->second;
+        if (std::find(log_.begin(), log_.end(), zone) != log_.end() && min > 0.0f && max > min)
+            info.mid = std::sqrt(min * max);
+        params_.push_back({std::move(info), {zone}});
     }
+    // The names in "menu{'A':0;'B':1}", in the order of their numbers; empty
+    // unless the numbers are exactly 0, 1, 2... once each.
+    static std::vector<std::string> choiceNames(const std::string& style) {
+        const auto open = style.find('{');
+        const auto close = style.rfind('}');
+        if (open == std::string::npos || close == std::string::npos || close < open) return {};
+        const std::string kind = style.substr(0, open);
+        if (kind != "menu" && kind != "radio") return {};
+        std::map<int, std::string> byNumber;
+        size_t at = open + 1;
+        while (at < close) {
+            const auto q1 = style.find('\'', at);
+            if (q1 == std::string::npos || q1 >= close) break;
+            const auto q2 = style.find('\'', q1 + 1);
+            if (q2 == std::string::npos || q2 >= close) return {};
+            const auto colon = style.find(':', q2);
+            if (colon == std::string::npos || colon >= close) return {};
+            auto end = style.find(';', colon);
+            if (end == std::string::npos || end > close) end = close;
+            char* rest = nullptr;
+            const std::string number = style.substr(colon + 1, end - colon - 1);
+            const double v = std::strtod(number.c_str(), &rest);
+            if (rest == number.c_str() || std::abs(v - std::round(v)) > 1e-9 || v < 0 || v > 127) return {};
+            if (!byNumber.emplace(static_cast<int>(v), style.substr(q1 + 1, q2 - q1 - 1)).second) return {};
+            at = end + 1;
+        }
+        std::vector<std::string> names;
+        for (const auto& [number, name] : byNumber) {
+            if (number != static_cast<int>(names.size()) || name.empty()) return {};
+            names.push_back(name);
+        }
+        return names;
+    }
+
     std::vector<ModuleParam>& params_;
+    std::map<FAUSTFLOAT*, std::vector<std::string>> choices_;
     std::vector<FAUSTFLOAT*> skip_;
+    std::vector<FAUSTFLOAT*> log_;
     std::map<FAUSTFLOAT*, std::string> units_;
 };
 

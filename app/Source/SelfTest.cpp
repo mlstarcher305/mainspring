@@ -23,6 +23,7 @@
 #include "PluginScanner.h"
 #include "SelfTest.h"
 #include "SlotLoaders.h"
+#include "Widgets.h"
 #include "signalbox/Session.h"
 #include "signalbox/Engine.h"
 #include "signalbox/Instruments.h"
@@ -323,6 +324,27 @@ void runCatalogTests(PluginScanner& scanner, const PluginScanner::Result& scan, 
 
 }  // namespace
 
+// What a knob says and what typing into "Type a value..." means.
+void runValueTextTests() {
+    ParameterInfo cutoff{"cutoff", "Cutoff", 20.0f, 20000.0f, 1000.0f, {}};
+    cutoff.unit = "Hz";
+    cutoff.mid = 632.4555f;
+    ControlSpec knob;
+    knob.rangeFrom(cutoff);
+    check(formatParameter(cutoff, 440.0) == "440 Hz" && formatParameter(cutoff, 2000.0) == "2.00 kHz",
+          "a frequency reads in Hz, and in kHz from 1000 up");
+    check(std::abs(parseControl(knob, "2 kHz") - 2000.0) < 1e-6 && std::abs(parseControl(knob, "440") - 440.0) < 1e-6 &&
+              std::abs(parseControl(knob, "1.2k") - 1200.0) < 1e-6,
+          "a typed frequency is taken in Hz, or in kHz with a k");
+    ParameterInfo threshold{"threshold", "Threshold", -60.0f, 0.0f, -18.0f, {}};
+    threshold.unit = "dB";
+    ControlSpec t;
+    t.rangeFrom(threshold);
+    check(formatParameter(threshold, -18.0) == "-18.0 dB", "a parameter in dB reads as that many dB");
+    check(std::abs(parseControl(t, "-24 dB") + 24.0) < 1e-6 && !t.skewed(),
+          "a typed threshold is that many dB, and its knob turns evenly");
+}
+
 // The library: drags carry items whole, drops land where they fit, and the
 // store keeps favorites and tags.
 void runLibraryTests(const juce::PluginDescription& delay) {
@@ -352,6 +374,24 @@ void runLibraryTests(const juce::PluginDescription& delay) {
           "an instrument dropped on an audio track makes a new MIDI track with it");
     const auto again = importer.importItem(LibraryItem::builtin("click", "Click"), synthTrack, 0.0);
     check(again == synthTrack && slotOf(synthTrack, 0).name == "click", "an instrument dropped on a MIDI track replaces its instrument");
+
+    // A preset of a sound is an item of its own: it carries its values through a drag, and a drop sets them.
+    auto synthItem = LibraryItem::builtin("synth", "Synth");
+    synthItem.kind = LibraryItem::Kind::Module;
+    synthItem.file = juce::File("/sounds/synth.dsp");
+    const auto presetItem = LibraryItem::presetOf(synthItem, "Soft", {{"release", 0.75f}});
+    juce::DragAndDropTarget::SourceDetails presetDrag(presetItem.toDrag(), nullptr, {});
+    const auto presetBack = LibraryItem::fromDrag(presetDrag);
+    check(presetBack && presetBack->preset == "Soft" && presetBack->presetValues.size() == 1 &&
+              std::abs(presetBack->presetValues.at("release") - 0.75f) < 1e-6f && presetBack->key() != synthItem.key() &&
+              presetBack->key() == presetItem.key(),
+          "a preset dragged from the library arrives with its values, under a key of its own");
+    const auto presetTrack = importer.importItem(*presetBack, synthTrack, 0.0);
+    bool presetSet = false;
+    for (const auto& p : session.parameters(presetTrack, 0))
+        if (p.info.id == "release") presetSet = std::abs(p.value - 0.75f) < 1e-4f;
+    check(presetTrack == synthTrack && slotOf(synthTrack, 0).name == "synth" && presetSet,
+          "a preset dropped on a track loads its sound and sets its values");
 
     const auto file = juce::File::createTempFile(".json");
     {
@@ -414,6 +454,7 @@ int runSelfTest(const juce::StringArray& args) {
     runSandboxTests(formats, delayDesc, a.onsets);
     runCatalogTests(scanner, result, delayDesc, paths);
     runLibraryTests(delayDesc);
+    runValueTextTests();
 
     std::printf("%s (%d failure%s)\n", failures ? "SELF-TEST FAILED" : "SELF-TEST PASSED", failures,
                 failures == 1 ? "" : "s");
