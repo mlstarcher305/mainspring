@@ -14,6 +14,10 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
+| Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
+| Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
+| Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock |
+| Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 
 Want to hear them before opening the app? The Mac download has short renders of each one in
 `modules/renders/` (the same files the automated tests compare against).
@@ -130,6 +134,9 @@ or a clock-aware effect:
   track's own clock: `[signalbox:bpm]` (tempo), `[signalbox:playing]` (0 or 1), `[signalbox:beat]` (position
   in quarter notes) and `[signalbox:barbeat]` (quarter notes since the last bar line). See `bpm` in
   `delay.dsp`. Modules written with the older `[mainspring:...]` tags still work. Add `[hidden:1]` so it does not show up as a knob.
+- **Latency.** A module that delays its output on purpose (a look-ahead limiter) says by how much with
+  `declare latency_sec "0.005";` or `declare latency_frames "240";`. Signalbox then lines the other tracks
+  up with it, as it does for plugins. See `limiter.dsp`.
 - **Samples.** `soundfile("name [url:{'file.wav'}]", 2)` loads WAV files from the `.dsp` file's folder, then
   from `modules/samples`. A file that cannot be found plays silence; the build will report it once the app
   shows module warnings.
