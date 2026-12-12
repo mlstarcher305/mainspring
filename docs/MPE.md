@@ -107,5 +107,5 @@ In the project file a note stores it by type, as pairs of time and value:
 
 - Editing a bend on the note itself in the grid: the grid shows it, the lane edits it.
 - MPE zones other than the lower zone.
-- Expression into Faust and WebAssembly instruments (they receive the MIDI but the bundled ones do not use
-  it).
+- Pressure and timbre into Faust instruments and the sampler (they follow each note's bend, in the track's
+  bend range), and any expression into the bundled WebAssembly instruments.

@@ -126,7 +126,9 @@ or a clock-aware effect:
 - **Instruments.** Add `declare options "[midi:on][nvoices:8]";` and name three controls `freq` (Hz), `gain`
   (0 to 1, from velocity) and `gate` (a `button`, 1 while the key is held). Signalbox then plays one copy of
   `process` per note, mixes them, and runs `effect = ...;` (if you define one) once on the mix. An instrument
-  must have no audio inputs. Notes start on the exact sample they are scheduled for.
+  must have no audio inputs. Notes start on the exact sample they are scheduled for. Each voice's `freq`
+  follows the pitch bend of its note's channel, so [tunings](TUNING.md) and [note bends](MPE.md) work with
+  no code in the module.
 - **Sidechain.** An effect whose `process` has more than two inputs takes a key on inputs 3 and 4:
   `process(l, r, keyL, keyR) = ...`. The device card then shows a sidechain button to pick the track it
   listens to. Until one is picked, the key inputs carry the track's own audio. See `compressor.dsp`.

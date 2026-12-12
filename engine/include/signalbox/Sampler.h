@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "signalbox/ChannelBends.h"
 #include "signalbox/Processor.h"
 #include "signalbox/Wav.h"
 
@@ -63,17 +64,21 @@ private:
         int note = -1;
         double position = 0.0;
         double increment = 1.0;
+        double baseIncrement = 1.0;  // before any bend
+        int channel = 0;
         float gain = 0.0f;
         float env = 0.0f;
         int stage = 0;  // 0 idle, 1 attack, 2 held, 3 release
         uint32_t age = 0;
     };
 
-    void noteOn(int note, float velocity);
+    void noteOn(int note, float velocity, int channel);
+    void bendVoices(int channel);
     void noteOff(int note);
     void render(float* const* audio, int numChannels, int start, int end);
     int zoneFor(int note) const;
 
+    ChannelBends bends_;
     std::vector<Zone> zones_;
     bool kit_ = false;
     std::array<int, 128> zoneByNote_{};

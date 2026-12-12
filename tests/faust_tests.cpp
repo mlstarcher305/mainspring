@@ -218,4 +218,39 @@ TEST_SUITE("faust") {
             }
         }
     }
+
+    TEST_CASE("a Faust instrument's voices follow the pitch bend of their own channel") {
+        auto r = compileFaust("import(\"stdfaust.lib\");\ndeclare nvoices \"4\";\n"
+                              "freq = hslider(\"freq\", 440, 20, 20000, 0.01);\ngate = button(\"gate\");\n"
+                              "gain = hslider(\"gain\", 1, 0, 1, 0.01);\nprocess = os.osc(freq) * gate * gain <: _, _;\n",
+                              "sine", 48000);
+        REQUIRE_MESSAGE(r.processor, r.error);
+        r.processor->prepare(48000, 512);
+        // Rising zero crossings over a second of blocks give the frequency.
+        auto hertz = [&](std::vector<MidiEvent> first) {
+            int crossings = 0;
+            float last = 0.0f;
+            for (int block = 0; block < 94; ++block) {
+                Stereo s(512);
+                r.processor->process(s.ptrs.data(), 2, 512, block == 0 ? std::span<const MidiEvent>(first) : std::span<const MidiEvent>(), {});
+                if (block < 4) continue;  // let the note settle
+                for (float v : s.l) {
+                    if (last <= 0.0f && v > 0.0f) ++crossings;
+                    last = v;
+                }
+            }
+            return crossings * 48000.0 / (90 * 512.0);
+        };
+        const MidiEvent on2{0, 0x91, 69, 100}, off2{0, 0x81, 69, 0}, on3{0, 0x92, 69, 100}, off3{0, 0x82, 69, 0};
+        CHECK(hertz({on2}) == doctest::Approx(440.0).epsilon(0.005));
+        // One semitone up on channel 2 at the starting range of 48: 8192 / 48 = 171 steps.
+        const int v = 8192 + 171;
+        const MidiEvent bend{0, 0xE1, static_cast<uint8_t>(v & 0x7F), static_cast<uint8_t>(v >> 7)};
+        CHECK(hertz({off2, bend, on2}) == doctest::Approx(466.16).epsilon(0.005));
+        // Channel 3 has no bend, so its note stays put while channel 2's is bent.
+        CHECK(hertz({off2, on3}) == doctest::Approx(440.0).epsilon(0.005));
+        // A bend that arrives while the note is held moves it.
+        const MidiEvent bend3{0, 0xE2, static_cast<uint8_t>(v & 0x7F), static_cast<uint8_t>(v >> 7)};
+        CHECK(hertz({bend3}) == doctest::Approx(466.16).epsilon(0.005));
+    }
 }

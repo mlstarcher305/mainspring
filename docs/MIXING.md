@@ -352,4 +352,4 @@ for `mixer.*` and `export` for `export.*` (exports also need to run on the same 
 
 ## Not yet
 
-Per-bus delay compensation display in the arrange view, and sending values back to MIDI controllers.
+Per-bus delay compensation display in the arrange view.
