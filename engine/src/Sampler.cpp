@@ -214,7 +214,7 @@ int Sampler::zoneFor(int note) const {
     return kit_ ? zoneByNote_[static_cast<size_t>(note)] : 0;
 }
 
-void Sampler::noteOn(int note, float velocity) {
+void Sampler::noteOn(int note, float velocity, int channel) {
     const int z = zoneFor(note);
     if (z < 0) return;
     const Zone& zone = zones_[static_cast<size_t>(z)];
@@ -229,12 +229,22 @@ void Sampler::noteOn(int note, float velocity) {
     const double semis = (kit_ ? 0.0 : note - root_) + tune_ / 100.0;
     v->zone = z;
     v->note = note;
-    v->increment = std::pow(2.0, semis / 12.0) * zone.audio->sampleRate / sampleRate_;
+    v->channel = channel;
+    v->baseIncrement = std::pow(2.0, semis / 12.0) * zone.audio->sampleRate / sampleRate_;
+    // A kit plays each sound at its own pitch, so bends and tunings pass it by.
+    v->increment = kit_ ? v->baseIncrement : v->baseIncrement * std::pow(2.0, bends_.semitones(channel) / 12.0);
     v->position = static_cast<double>(start_) * static_cast<double>(zone.audio->numFrames());
     v->gain = 1.0f - velocityAmount_ + velocityAmount_ * velocity;
     v->env = 0.0f;
     v->stage = 1;
     v->age = ++ageCounter_;
+}
+
+void Sampler::bendVoices(int channel) {
+    if (kit_) return;
+    for (auto& v : voices_)
+        if (v.stage != 0 && (channel == 0 || v.channel == channel))
+            v.increment = v.baseIncrement * std::pow(2.0, bends_.semitones(v.channel) / 12.0);
 }
 
 void Sampler::noteOff(int note) {
@@ -291,11 +301,14 @@ void Sampler::process(float* const* audio, int numChannels, int numFrames, std::
         const int at = std::clamp(e.offset, 0, numFrames);
         render(audio, numChannels, cursor, at);
         cursor = at;
-        if (e.isNoteOn()) noteOn(e.data1, static_cast<float>(e.data2) / 127.0f);
+        if (e.isNoteOn()) noteOn(e.data1, static_cast<float>(e.data2) / 127.0f, e.status & 0x0F);
         else if (e.isNoteOff()) noteOff(e.data1);
-        else if ((e.status & 0xF0) == 0xB0 && (e.data1 == 120 || e.data1 == 123))
+        else if ((e.status & 0xF0) == 0xB0 && (e.data1 == 120 || e.data1 == 123)) {
             for (auto& v : voices_)
                 if (v.stage == 1 || v.stage == 2) v.stage = 3;  // all sound / notes off
+        } else if (const int bent = bends_.handle(e); bent >= 0) {
+            bendVoices(bent);
+        }
     }
     render(audio, numChannels, cursor, numFrames);
 }

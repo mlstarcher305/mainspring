@@ -101,6 +101,8 @@ private:
     json lastPending_;  // the quantized locate or stop last announced
     json kindJson(const TrackKindDef& d) const;
     std::string kindsFolder_;
+    // OSC learn: what each learned address last sent or was sent, so only changes go back to the controller.
+    std::map<std::string, float> oscSent_;
     json controlsJson(const std::string& strip) const;  // throws NotFound
     json groupJson(const std::string& id) const;        // throws NotFound
     static json groupToJson(const GroupInfo& g);

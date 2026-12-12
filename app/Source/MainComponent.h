@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "SyncDevices.h"
+#include "ControlFeedback.h"
 #include "TrackMidiOut.h"
 #include "ArrangeView.h"
 #include "BrowserView.h"
@@ -327,6 +328,7 @@ private:
     // Control changes for MIDI learn and learned controls (message thread).
     class ControlInput;
     std::unique_ptr<ControlInput> controlInput_;
+    ControlFeedback controlFeedback_;  // tells controllers where learned controls stand
     std::unique_ptr<juce::FileChooser> chooser_;
     std::unique_ptr<juce::FileLogger> sessionLog_;
     juce::uint32 startedMs_ = 0;

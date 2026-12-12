@@ -1,0 +1,11 @@
+{
+  "id": "org.signalbox.dawproject",
+  "name": "DAWproject import and export",
+  "version": "0.1.0",
+  "description": "Brings a .dawproject file (the open exchange format written by Bitwig Studio, Studio One and Cubase) in as new tracks on a clock of their own, or writes the tracks here out as one.",
+  "usage": "Out of the box it imports a small example song as new tracks, then stops. To import your own, press Show in Finder, put your .dawproject file in that folder and set file in config.json to its name; it imports as soon as you save. To write this project out instead, set export in config.json to a file name. Tracks already imported are left alone.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["clocks", "tracks", "clips"]
+}

@@ -1,0 +1,53 @@
+// A clock's tuning over the API: presets, cents, Scala text, and what is refused.
+// SPDX-License-Identifier: MIT
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { withServer } from './harness.mjs';
+
+const ok = async (s, name, params) => {
+  const reply = await s.rpc(name, params);
+  assert.equal(reply.error, undefined, `${name}: ${JSON.stringify(reply.error)}`);
+  return reply.result;
+};
+
+test('a tuning is set by preset, by cents or from a Scala file, and cleared', () =>
+  withServer([], async (s) => {
+    const { tunings } = await ok(s, 'clocks.tunings', {});
+    assert.ok(tunings.length >= 10);
+    for (const t of tunings) {
+      assert.ok(t.cents.length >= 1, t.id);
+      for (let i = 1; i < t.cents.length; ++i) assert.ok(t.cents[i] > t.cents[i - 1], `${t.id} rises`);
+    }
+    assert.equal(tunings.find((t) => t.id === '19equal').cents.length, 19);
+
+    let clock = await ok(s, 'clocks.setTuning', { clock: 'a', preset: 'meantone' });
+    assert.equal(clock.tuning.id, 'meantone');
+    assert.equal(clock.tuning.name, 'Quarter-comma meantone');
+    assert.equal(clock.tuning.root, 60);
+    assert.ok(Math.abs(clock.tuning.cents[3] - 386.313714) < 1e-5, 'pure major third');
+    // The other clock is left alone, and clocks.get and clocks.list show the tuning.
+    assert.equal((await ok(s, 'clocks.get', { clock: 'b' })).tuning, undefined);
+    assert.equal((await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === 'a').tuning.id, 'meantone');
+
+    clock = await ok(s, 'clocks.setTuning', { clock: 'a', cents: [240, 480, 720, 960, 1200], root: 62, name: 'Slendro-ish' });
+    assert.deepEqual(clock.tuning, { name: 'Slendro-ish', root: 62, cents: [240, 480, 720, 960, 1200] });
+
+    clock = await ok(s, 'clocks.setTuning', { clock: 'a', scala: '! test.scl\nPure fifths and a third\n3\n5/4\n3/2\n2/1\n' });
+    assert.equal(clock.tuning.name, 'Pure fifths and a third');
+    assert.equal(clock.tuning.cents.length, 3);
+    assert.ok(Math.abs(clock.tuning.cents[1] - 701.955001) < 1e-5);
+
+    // One undo step each; with nothing given the clock is back in twelve equal steps.
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'clocks.get', { clock: 'a' })).tuning.name, 'Slendro-ish');
+    clock = await ok(s, 'clocks.setTuning', { clock: 'a' });
+    assert.equal(clock.tuning, undefined);
+
+    // Refused: an unknown preset, steps that fall, two ways at once, a broken Scala file.
+    assert.equal((await s.rpc('clocks.setTuning', { clock: 'a', preset: 'nope' })).error.code, 1001);
+    assert.ok((await s.rpc('clocks.setTuning', { clock: 'a', cents: [200, 100] })).error);
+    assert.ok((await s.rpc('clocks.setTuning', { clock: 'a', preset: 'just', cents: [1200] })).error);
+    const broken = await s.rpc('clocks.setTuning', { clock: 'a', scala: 'name\n3\n100.0\n' });
+    assert.match(broken.error.message, /3 notes but has 1/);
+    assert.equal((await ok(s, 'clocks.get', { clock: 'a' })).tuning, undefined);
+  }));

@@ -273,6 +273,41 @@ Example, put clock a in D minor:
 signalbox clocks set-key a --root 2 --scale minor
 ```
 
+### signalbox clocks set-tuning
+
+Set or clear the tuning of a clock.
+
+```
+signalbox clocks set-tuning <clock> [--preset <string>] [--cents <json>] [--scala <string>] [--root <integer>] [--name <string>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--preset` (string): The id of a tuning from clocks.tunings, such as just, meantone, 19equal or bohlen-pierce.
+- `--cents` (json): The steps of one period above the root, in cents, rising; the last is the period. [100, 200, ... 1200] is twelve equal steps.
+- `--scala` (string): The text of a Scala scale file (.scl).
+- `--root` (integer): The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz.
+- `--name` (string): A name to show for `cents`. A preset is shown by its own name and a Scala file by its description.
+
+Example, put clock a in quarter tones around A 440:
+
+```sh
+signalbox clocks set-tuning a --preset 24equal --root 69
+```
+
+### signalbox clocks tunings
+
+List the tunings that come with Signalbox.
+
+```
+signalbox clocks tunings
+```
+
+Example, just intonation comes first:
+
+```sh
+signalbox clocks tunings
+```
+
 ### signalbox clocks set-key-changes
 
 Set the key changes along a clock.
@@ -1614,13 +1649,13 @@ signalbox clips split-at '[1]' --tracks '["bells"]'
 
 ### signalbox clips link
 
-Link MIDI clips so they share their notes.
+Link clips so they share their content.
 
 ```
 signalbox clips link <clips>
 ```
 
-- `<clips>` (json): Two or more MIDI clips. The first one's notes become everyone's.
+- `<clips>` (json): Two or more MIDI clips, or two or more audio clips of one file. The first one's content becomes everyone's.
 
 Example, make the second clip a linked copy of the first:
 
@@ -1630,7 +1665,7 @@ signalbox clips link '[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2
 
 ### signalbox clips unlink
 
-Unlink clips so each keeps its own notes.
+Unlink clips so each keeps its own content.
 
 ```
 signalbox clips unlink <clips>
@@ -1992,7 +2027,7 @@ signalbox clips to-midi <track> <clip> [--mode <string>] [--to-track <string>] [
 
 - `<track>` (string): The track's id.
 - `<clip>` (string): The clip's id.
-- `--mode` ("melody" | "drums"): melody (one note at a time) or drums.
+- `--mode` ("melody" | "expressive" | "drums"): melody (one note at a time), expressive (melody with each note's pitch movement as its own bend) or drums.
 - `--to-track` (string): A track that holds notes, to put the clip on. Left out: a new track.
 - `--sensitivity` (number): 0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too.
 
@@ -2518,7 +2553,7 @@ signalbox mixer remove-group g1
 
 ### signalbox mixer learn
 
-MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.
+Learn: the next MIDI control change or OSC message Signalbox receives will move this control. No strip cancels.
 
 ```
 signalbox mixer learn [--strip <string>] [--control <string>]
@@ -2531,6 +2566,23 @@ Example, learn the bells' fader:
 
 ```sh
 signalbox mixer learn --strip bells --control gain
+```
+
+### signalbox mixer osc-control
+
+Move the control that has learned an OSC address, or teach the address to the control that is waiting to learn.
+
+```
+signalbox mixer osc-control <address> [--value <number>]
+```
+
+- `<address>` (string): The OSC address, starting with a slash.
+- `--value` (number): Where the fader is, from 0 to 1. A button sends 1 for down and 0 for up.
+
+Example, a fader nothing has learned yet:
+
+```sh
+signalbox mixer osc-control /1/fader1 --value 0.5
 ```
 
 ### signalbox mixer unlearn
@@ -2592,13 +2644,13 @@ signalbox mixer loudness --strip main
 
 ### signalbox mixer spectrum
 
-Read the spectrum of the mix outputs or of a sum group, now.
+Read the spectrum of the mix outputs, a sum group or a track, now.
 
 ```
 signalbox mixer spectrum [--strip <string>] [--bands <integer>]
 ```
 
-- `--strip` (string): "mix" (the default) for the mix outputs, or a sum group's id.
+- `--strip` (string): "mix" (the default) for the mix outputs, a sum group's id or a track's id.
 - `--bands` (integer): How many bands, 8 to 256 (other values are brought into that range).
 
 Example, eight bands of the main group before playing:

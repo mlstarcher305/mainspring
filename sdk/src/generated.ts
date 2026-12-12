@@ -115,6 +115,8 @@ export interface ClockState {
   chords?: ChordChange[];
   /** Key changes after the start, in order. Present only when there are any. */
   keyChanges?: KeyChange[];
+  /** Present when the clock has a tuning other than twelve equal steps. */
+  tuning?: ClockTuning;
 }
 
 export interface ClockPosition {
@@ -277,7 +279,7 @@ export interface Clip {
   crossfade?: number;
   /** Tempo-following audio clips: warp markers (clips.setWarp), in order. Left out when there are none. */
   warp?: WarpMarker[];
-  /** MIDI clips with the same link share their notes, controller points and loop length (see clips.link). Left out for a clip on its own. */
+  /** Clips with the same link share their content (see clips.link): notes, controller points and loop length for MIDI clips, gain and gain envelope for audio clips. Left out for a clip on its own. */
   link?: string;
   /** Set on a MIDI clip written as a text pattern (see clips.setPattern): its notes come from the text. Left out for a clip whose notes were drawn, recorded or edited by hand. */
   pattern?: ClipPattern;
@@ -416,7 +418,7 @@ export interface AutomationPoint {
   curve?: number;
 }
 
-/** What a lane moves: gain, pan, mute, send:N (a send's level), param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters), played with the audio; or intensity (groups), mix:SLOT, bypass:SLOT, midifx:INDEX:ID (a parameter of a MIDI effect in a track's chain, by its place and the parameter's id; see midifx.list), port:PORT:NAME or value:NAME (any control a strip shows, see mixer.controls), set as the playhead moves (about 50 times a second). */
+/** What a lane moves: gain, pan, mute, send:N (a send's level), param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters), played with the audio; or intensity (groups), mix:SLOT, bypass:SLOT, midifx:INDEX:ID (a parameter of a MIDI effect in a track's chain, by its place and the parameter's id; see midifx.list), mod:ID:SETTING (a setting of one of the strip's own modulators, such as mod:m1:rate; see mixer.modulators), port:PORT:NAME or value:NAME (any control a strip shows, see mixer.controls), set as the playhead moves (about 50 times a second). */
 export type AutomationTarget = string;
 
 export interface AutomationLane {
@@ -683,7 +685,7 @@ export interface ControlSpec {
   default?: number;
   /** The value at the middle of the travel, for skewed ranges. */
   mid?: number;
-  /** What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, midifx:INDEX:ID (a parameter of the MIDI effect at that place in the track's chain; it follows the effect when the chain changes), bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout. */
+  /** What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, midifx:INDEX:ID (a parameter of the MIDI effect at that place in the track's chain; it follows the effect when the chain changes), mod:ID:SETTING (a setting of one of the strip's own modulators, such as an LFO's rate: mod:m1:rate; it goes when the modulator is removed), bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout. */
   target: string;
   /** The strip's main fader. */
   main?: boolean;
@@ -1359,7 +1361,7 @@ export interface DrumPad {
   velocity?: number;
   /** Samples: where playing starts, as a fraction of the file. */
   start?: number;
-  /** Why its sample does not play; empty when fine. */
+  /** Why its sample does not play, or which of its effects did not load and why; empty when fine. */
   error?: string;
   /** The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error. */
   light: "empty" | "ready" | "playing" | "muted" | "error";
@@ -1367,6 +1369,8 @@ export interface DrumPad {
   hits: number;
   /** Sounds of this pad ringing now. */
   playing: number;
+  /** Effects only this pad's sound goes through, in order, before it joins the other pads. Left out when it has none. The parameters of effect K (from 1) on pad N (from 1) are the slot's parameters "pN.fxK.<id>": read them with mixer.parameters, set them with mixer.setParameter. */
+  effects?: PadEffect[];
 }
 
 /** A drum rack: the instrument of drum machine and drum rack tracks (slot kind drums). Its kit is saved with the project; files of it (format signalbox-drums) are presets. */
@@ -1423,6 +1427,8 @@ export interface DrumPadChange {
   velocity?: number;
   /** Samples: where playing starts, as a fraction of the file. */
   start?: number;
+  /** The pad's own effects, in order; this list replaces the one it has ([] takes them all away). An effect that stays in the list is kept loaded with its values. See docs/DRUMS.md. */
+  effects?: PadEffect[];
 }
 
 export interface DrumPadLight {
@@ -1621,6 +1627,34 @@ export interface KeyChange {
   name?: string;
 }
 
+/** The tuning notes on a clock play in. */
+export interface ClockTuning {
+  /** The preset's id, when the tuning is one of clocks.tunings. */
+  id?: string;
+  /** The preset's name, a Scala file's description, or the name given with the cents. */
+  name: string;
+  /** The key that keeps its usual pitch. */
+  root: number;
+  /** The steps of one period above the root; the last is the period. */
+  cents: number[];
+}
+
+/** An audio effect on one drum pad: what slots.set would load into an insert slot. */
+export interface PadEffect {
+  /** As for slots.set. Only audio effects go on a pad. */
+  kind: "builtin" | "faust" | "plugin" | "wasm" | "clap" | "rack";
+  /** Built-in name, or a display name for Faust code or a WebAssembly module. */
+  name?: string;
+  /** Faust source code, a WebAssembly module in base64, or a rack's JSON. */
+  code?: string;
+  /** A .dsp, .wasm or .clap file. Only from programs on this computer. */
+  path?: string;
+  /** The plugin's identifier, for kind plugin or clap. */
+  pluginId?: string;
+  /** For plugins: run it in its own process. */
+  sandbox?: boolean;
+}
+
 // ---------------------------------------------------------------- methods
 
 /** Parameters of session.hello. */
@@ -1774,6 +1808,34 @@ export interface ClocksSetKeyParams {
 
 /** Result of clocks.setKey. */
 export type ClocksSetKeyResult = ClockState;
+
+/** Parameters of clocks.setTuning. */
+export interface ClocksSetTuningParams {
+  /** The clock's id. */
+  clock: ClockId;
+  /** The id of a tuning from clocks.tunings, such as just, meantone, 19equal or bohlen-pierce. */
+  preset?: string;
+  /** The steps of one period above the root, in cents, rising; the last is the period. [100, 200, ... 1200] is twelve equal steps. */
+  cents?: number[];
+  /** The text of a Scala scale file (.scl). */
+  scala?: string;
+  /** The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz. */
+  root?: number;
+  /** A name to show for `cents`. A preset is shown by its own name and a Scala file by its description. */
+  name?: string;
+}
+
+/** Result of clocks.setTuning. */
+export type ClocksSetTuningResult = ClockState;
+
+/** Result of clocks.tunings. */
+export type ClocksTuningsResult = {
+  tunings: {
+    id: string;
+    name: string;
+    cents: number[];
+  }[];
+};
 
 /** Parameters of clocks.setKeyChanges. */
 export interface ClocksSetKeyChangesParams {
@@ -2721,7 +2783,7 @@ export type ClipsSplitAtResult = {
 
 /** Parameters of clips.link. */
 export interface ClipsLinkParams {
-  /** Two or more MIDI clips. The first one's notes become everyone's. */
+  /** Two or more MIDI clips, or two or more audio clips of one file. The first one's content becomes everyone's. */
   clips: {
     track: TrackId;
     clip: ClipId;
@@ -3029,8 +3091,8 @@ export interface ClipsToMidiParams {
   track: TrackId;
   /** The clip's id. */
   clip: ClipId;
-  /** melody (one note at a time) or drums. */
-  mode?: "melody" | "drums";
+  /** melody (one note at a time), expressive (melody with each note's pitch movement as its own bend) or drums. */
+  mode?: "melody" | "expressive" | "drums";
   /** A track that holds notes, to put the clip on. Left out: a new track. */
   toTrack?: TrackId;
   /** 0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too. */
@@ -3419,6 +3481,23 @@ export type MixerLearnResult = {
   control?: string;
 };
 
+/** Parameters of mixer.oscControl. */
+export interface MixerOscControlParams {
+  /** The OSC address, starting with a slash. */
+  address: string;
+  /** Where the fader is, from 0 to 1. A button sends 1 for down and 0 for up. */
+  value?: number;
+}
+
+/** Result of mixer.oscControl. */
+export type MixerOscControlResult = {
+  address: string;
+  /** A control was waiting and now follows this address. */
+  learned: boolean;
+  /** A control that follows this address moved. */
+  moved: boolean;
+};
+
 /** Parameters of mixer.unlearn. */
 export interface MixerUnlearnParams {
   /** The strip. */
@@ -3459,7 +3538,7 @@ export type MixerLoudnessResult = {
 
 /** Parameters of mixer.spectrum. */
 export interface MixerSpectrumParams {
-  /** "mix" (the default) for the mix outputs, or a sum group's id. */
+  /** "mix" (the default) for the mix outputs, a sum group's id or a track's id. */
   strip?: StripId;
   /** How many bands, 8 to 256 (other values are brought into that range). */
   bands?: number;
@@ -4412,6 +4491,8 @@ export interface Methods {
   "clocks.setTempo": { params: ClocksSetTempoParams; result: ClocksSetTempoResult };
   "clocks.setMeter": { params: ClocksSetMeterParams; result: ClocksSetMeterResult };
   "clocks.setKey": { params: ClocksSetKeyParams; result: ClocksSetKeyResult };
+  "clocks.setTuning": { params: ClocksSetTuningParams; result: ClocksSetTuningResult };
+  "clocks.tunings": { params: Record<string, never>; result: ClocksTuningsResult };
   "clocks.setKeyChanges": { params: ClocksSetKeyChangesParams; result: ClocksSetKeyChangesResult };
   "clocks.setChords": { params: ClocksSetChordsParams; result: ClocksSetChordsResult };
   "clocks.writeChords": { params: ClocksWriteChordsParams; result: ClocksWriteChordsResult };
@@ -4543,6 +4624,7 @@ export interface Methods {
   "mixer.updateGroup": { params: MixerUpdateGroupParams; result: MixerUpdateGroupResult };
   "mixer.removeGroup": { params: MixerRemoveGroupParams; result: MixerRemoveGroupResult };
   "mixer.learn": { params: MixerLearnParams; result: MixerLearnResult };
+  "mixer.oscControl": { params: MixerOscControlParams; result: MixerOscControlResult };
   "mixer.unlearn": { params: MixerUnlearnParams; result: MixerUnlearnResult };
   "mixer.meters": { params: Record<string, never>; result: MixerMetersResult };
   "mixer.resetMeters": { params: MixerResetMetersParams; result: MixerResetMetersResult };
@@ -4711,7 +4793,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.setKeyChanges","clocks.setChords","clocks.writeChords","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.readouts","mixer.setParameter","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.grant","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.fromLooper","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.setTuning","clocks.tunings","clocks.setKeyChanges","clocks.setChords","clocks.writeChords","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.readouts","mixer.setParameter","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.grant","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.fromLooper","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.oscControl","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
@@ -4813,6 +4895,17 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     setKey: (params: ClocksSetKeyParams): Promise<ClocksSetKeyResult> => this.caller.call("clocks.setKey", params ?? {}),
+    /**
+     * Set or clear the tuning of a clock.
+     * A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. It is one undo step and is saved with the project.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    setTuning: (params: ClocksSetTuningParams): Promise<ClocksSetTuningResult> => this.caller.call("clocks.setTuning", params ?? {}),
+    /**
+     * List the tunings that come with Signalbox.
+     * The presets clocks.setTuning takes by id: just intonation, historical temperaments, equal divisions of the octave and Bohlen-Pierce. Each comes with its steps in cents, so a program can show or change them and send the result as `cents`.
+     */
+    tunings: (): Promise<ClocksTuningsResult> => this.caller.call("clocks.tunings", {}),
     /**
      * Set the key changes along a clock.
      * The key from `clocks.setKey` holds from the clock's start. Each change here takes over from its place on: Scale MIDI effects whose Key is set to Clock follow the key in force at each note. A change with no scale is a stretch with no key. The list replaces the one before and an empty list clears it; two changes at one place keep the later one, and a change that repeats the key before it is dropped. It is one undo step and is saved with the project.
@@ -4997,14 +5090,14 @@ export class GeneratedApi {
      */
     splitAt: (params: ClipsSplitAtParams): Promise<ClipsSplitAtResult> => this.caller.call("clips.splitAt", params ?? {}),
     /**
-     * Link MIDI clips so they share their notes.
-     * Linked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.
+     * Link clips so they share their content.
+     * Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     link: (params: ClipsLinkParams): Promise<ClipsLinkResult> => this.caller.call("clips.link", params ?? {}),
     /**
-     * Unlink clips so each keeps its own notes.
-     * Each listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.
+     * Unlink clips so each keeps its own content.
+     * Each listed clip leaves its link with the notes (or, for an audio clip, the gain and envelope) it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.
      * Errors: NotFound, ShowLocked.
      */
     unlink: (params: ClipsUnlinkParams): Promise<ClipsUnlinkResult> => this.caller.call("clips.unlink", params ?? {}),
@@ -5034,7 +5127,7 @@ export class GeneratedApi {
     setLoop: (params: ClipsSetLoopParams): Promise<ClipsSetLoopResult> => this.caller.call("clips.setLoop", params ?? {}),
     /**
      * Write a MIDI clip as a text pattern.
-     * Turns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 <g4 b4>`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) note numbers, or steps of the clock's key (`s1 s3 s5`; `s1'` is the key's own chord on that step, `s5'7` its seventh; C major with no key). Patterns in steps are read again when the key changes. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `<a b>` takes turns each cycle, `a|b` takes one of them each cycle by chance (fixed when the text is read; eight cycles are written), `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a^` is an accent and `a^0.4` a velocity, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.
+     * Turns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 <g4 b4>`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`, `{bd sn hh}%4`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) note numbers, or steps of the clock's key (`s1 s3 s5`; `s1'` is the key's own chord on that step, `s5'7` its seventh; C major with no key). Patterns in steps are read again when the key changes. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `<a b>` takes turns each cycle, `a|b` takes one of them each cycle by chance (fixed when the text is read; eight cycles are written), `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a^` is an accent and `a^0.4` a velocity, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     setPattern: (params: ClipsSetPatternParams): Promise<ClipsSetPatternResult> => this.caller.call("clips.setPattern", params ?? {}),
@@ -5124,7 +5217,7 @@ export class GeneratedApi {
     transients: (params: ClipsTransientsParams): Promise<ClipsTransientsResult> => this.caller.call("clips.transients", params ?? {}),
     /**
      * Write the notes heard in an audio clip as a MIDI clip.
-     * Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody, a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.
+     * Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode expressive is melody that also gives each note the pitch movement heard inside it (vibrato, a scoop, drift) as the note's own bend, as an MPE controller would have played it, and joins two notes connected by a slide into one bent note. Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits, an open hi-hat (46) or crash cymbal (49) when a bright hit rings on, or a low, mid or high tom (45, 47, 50) when it rings at a clear pitch. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody (expressive too), a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     toMidi: (params: ClipsToMidiParams): Promise<ClipsToMidiResult> => this.caller.call("clips.toMidi", params ?? {}),
@@ -5277,10 +5370,15 @@ export class GeneratedApi {
      */
     removeGroup: (params: MixerRemoveGroupParams): Promise<MixerRemoveGroupResult> => this.caller.call("mixer.removeGroup", params ?? {}),
     /**
-     * MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.
+     * Learn: the next MIDI control change or OSC message Signalbox receives will move this control. No strip cancels.
      * Errors: NotFound, ShowLocked.
      */
     learn: (params?: MixerLearnParams): Promise<MixerLearnResult> => this.caller.call("mixer.learn", params ?? {}),
+    /**
+     * Move the control that has learned an OSC address, or teach the address to the control that is waiting to learn.
+     * OSC learn. Any OSC message Signalbox receives at an address that is not one of its own (so not under `/signalbox/`) arrives here with its first number as the value: a fader on a phone or tablet layout sends `/1/fader1 0.5`, say. While a control is waiting to learn (`mixer.learn`, or MIDI learn in the app) the address becomes its source, in place of any MIDI controller it had. After that a value from 0 to 1 moves the control over its whole range, and a toggle is on from 0.5 up. Learned addresses are saved with the project, show as `osc /1/fader1` in `mixer.controls`, and `mixer.unlearn` forgets them. Call this method directly to move learned controls from an extension.
+     */
+    oscControl: (params: MixerOscControlParams): Promise<MixerOscControlResult> => this.caller.call("mixer.oscControl", params ?? {}),
     /**
      * Forget the MIDI control learned for a control.
      * Errors: NotFound, ShowLocked.
@@ -5303,8 +5401,8 @@ export class GeneratedApi {
      */
     loudness: (params?: MixerLoudnessParams): Promise<MixerLoudnessResult> => this.caller.call("mixer.loudness", params ?? {}),
     /**
-     * Read the spectrum of the mix outputs or of a sum group, now.
-     * How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.
+     * Read the spectrum of the mix outputs, a sum group or a track, now.
+     * How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. A track's spectrum is taken after its effects and before its fader, so it does not move with the volume. Vca groups have no spectrum.
      * Errors: NotFound.
      */
     spectrum: (params?: MixerSpectrumParams): Promise<MixerSpectrumResult> => this.caller.call("mixer.spectrum", params ?? {}),
@@ -5993,7 +6091,7 @@ export class GeneratedApi {
     set: (params: DrumsSetParams): Promise<DrumsSetResult> => this.caller.call("drums.set", params ?? {}),
     /**
      * Change one pad: what it plays, its note, name, colour, choke group or sound.
-     * Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.
+     * Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only. effects replaces the pad's own effect chain; each effect passes the same checks as slots.set.
      * Errors: NotFound, InvalidValue.
      */
     setPad: (params: DrumsSetPadParams): Promise<DrumsSetPadResult> => this.caller.call("drums.setPad", params ?? {}),

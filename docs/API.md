@@ -47,7 +47,7 @@ await ms.transport.play();
 ```
 
 Over OSC (UDP port 7401): `/signalbox/transport/play`, `/signalbox/clocks/setTempo "a" 140.0`. Each method's
-OSC address and argument order is in the reference.
+OSC address and argument order is in the reference. Any other address can be learned by a control: see "OSC" under MIDI learn in [MIXING.md](MIXING.md).
 
 A runnable example: `node examples/api/follow-clocks.mjs`. Step-by-step tutorials are in
 [guides/](guides/README.md), and [guides/use-with-ai-agents.md](guides/use-with-ai-agents.md) connects

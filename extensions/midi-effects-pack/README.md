@@ -1,6 +1,6 @@
 # MIDI effects pack
 
-An extension that brings sound modules instead of a program: three WebAssembly
+An extension that brings sound modules instead of a program: four WebAssembly
 MIDI effects that show up in every MIDI track's MIDI effects menu while the
 extension is on.
 
@@ -8,6 +8,7 @@ extension is on.
 | --- | --- |
 | Transpose | Moves notes by semitones and octaves; note-offs follow the notes they end. |
 | Velocity | Scales velocities, keeps them in a range, and adds random variation ("Humanize"). |
+| Chord tones | Moves each note to the nearest note of the chord playing on the track's clock, or of the clock's key. Shows how a module reads the key and chords (`sb_harmony`). |
 | Note echo | Repeats each note a few times on the track's clock, quieter each time, optionally moving in pitch. |
 
 The C sources are next to the `.wasm` files. Each is about 50 lines and uses

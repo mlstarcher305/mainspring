@@ -241,6 +241,12 @@ struct SessionControls {
                 if (p.info.id == t.substr(colon + 1)) return p.value;
             return c.defaultValue;
         }
+        if (startsWith(t, "mod:")) {
+            // A setting of one of the strip's own modulators.
+            ParameterInfo info;
+            float value = c.defaultValue;
+            return s.modTarget(strip, t, info, value) ? value : c.defaultValue;
+        }
         if (startsWith(t, "readout:")) {
             // What a device shows (a meter): read from the device, never set.
             const auto colon = t.find(':', 8);
@@ -317,6 +323,11 @@ struct SessionControls {
             if (colon == std::string::npos) return fail(error, "bad target " + t);
             return s.setMidiEffectParameter(strip, std::atoi(t.substr(7, colon - 7).c_str()), t.substr(colon + 1), v, error);
         }
+        if (startsWith(t, "mod:")) {
+            const auto colon = t.find(':', 4);
+            if (colon == std::string::npos) return fail(error, "bad target " + t);
+            return s.setModulatorSetting(strip, t.substr(4, colon - 4), t.substr(colon + 1), v, error);
+        }
         if (startsWith(t, "bypass:")) return s.setSlotBypass(strip, std::atoi(t.c_str() + 7), v >= 0.5f, error);
         if (startsWith(t, "mix:")) return s.setSlotMix(strip, std::atoi(t.c_str() + 4), v, error);
         if (k == Kind::Track) {
@@ -369,7 +380,7 @@ std::vector<ControlInfo> Session::controls(const std::string& stripIn) const {
                 if (p.id == c.id) info.source = "pinned";
         for (const auto& l : mixer_->learned)
             if (l.strip == strip && l.control == c.id)
-                info.learned = "ch" + std::to_string(l.channel) + " cc" + std::to_string(l.cc);
+                info.learned = l.osc.empty() ? "ch" + std::to_string(l.channel) + " cc" + std::to_string(l.cc) : "osc " + l.osc;
         out.push_back(std::move(info));
     }
     return out;
@@ -396,7 +407,7 @@ bool Session::setControl(const std::string& stripIn, const std::string& control,
     if (c.kind == "toggle") v = v >= (c.min + c.max) * 0.5f ? c.max : c.min;
     const std::string& t = c.target;
     const char* label = t == "gain" ? "Volume" : t == "pan" ? "Pan" : startsWith(t, "send:") ? "Send"
-                      : startsWith(t, "param:") || startsWith(t, "midifx:") ? "Parameter" : t == "mute" ? "Mute" : t == "solo" ? "Solo"
+                      : startsWith(t, "param:") || startsWith(t, "midifx:") ? "Parameter" : startsWith(t, "mod:") ? "Modulator" : t == "mute" ? "Mute" : t == "solo" ? "Solo"
                       : startsWith(t, "bypass:") ? "Bypass" : startsWith(t, "mix:") ? "Mix" : "Control";
     if (startsWith(t, "port:") || startsWith(t, "value:")) {
         // Ask the owner first, so a refused value leaves no undo step behind.
@@ -491,6 +502,21 @@ bool Session::pinControl(const std::string& stripIn, ControlSpec c, std::string&
             error = "no MIDI-effect parameter " + c.target + " on " + strip + " (see midifx.list)";
             return false;
         }
+    } else if (startsWith(c.target, "mod:")) {
+        // A setting of one of the strip's modulators (an LFO's rate).
+        ParameterInfo info;
+        float value = 0.0f;
+        std::string mod;
+        if (!modTarget(strip, c.target, info, value, &mod)) {
+            error = "no modulator setting " + c.target + " on " + strip + " (see mixer.modulators)";
+            return false;
+        }
+        if (c.label.empty()) c.label = mod + ": " + info.name;
+        if (c.min == 0.0f && c.max == 1.0f) {
+            c.min = info.min;
+            c.max = info.max > info.min ? info.max : info.min + 1.0f;
+            c.defaultValue = info.defaultValue;
+        }
     } else if (startsWith(c.target, "readout:")) {
         // A meter: one of the readouts of the device in that slot.
         const auto colon = c.target.find(':', 8);
@@ -527,7 +553,7 @@ bool Session::pinControl(const std::string& stripIn, ControlSpec c, std::string&
                !(c.target == "gain" || c.target == "pan" || c.target == "mute" || c.target == "solo" ||
                  c.target == "intensity" || startsWith(c.target, "send:"))) {
         error = "unknown target " + c.target +
-                " (param:SLOT:ID, midifx:INDEX:ID, readout:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME, value:NAME, gain, pan, mute, solo, intensity, send:N)";
+                " (param:SLOT:ID, midifx:INDEX:ID, mod:ID:SETTING, readout:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME, value:NAME, gain, pan, mute, solo, intensity, send:N)";
         return false;
     }
     if (c.id.empty()) c.id = c.target;
@@ -818,17 +844,23 @@ bool Session::unlearnControl(const std::string& stripIn, const std::string& cont
     return true;
 }
 
-bool Session::handleMidiControl(int channel, int cc, int value) {
+// A learned source (a MIDI controller or an OSC address) arrived at `pos`
+// (0 to 1): learn it if a control is waiting, else move what it is bound to.
+static bool sameSource(const SessionMixer::Learned& x, int channel, int cc, const std::string& osc) {
+    return osc.empty() ? (x.osc.empty() && x.channel == channel && x.cc == cc) : x.osc == osc;
+}
+
+bool Session::handleLearnedSource(int channel, int cc, const std::string& osc, float pos) {
     auto& l = mixer_->learned;
     if (!learning_.first.empty()) {
-        // One control per CC, one CC per control.
+        // One control per source, one source per control.
         l.erase(std::remove_if(l.begin(), l.end(),
                                [&](const auto& x) {
-                                   return (x.channel == channel && x.cc == cc) ||
+                                   return sameSource(x, channel, cc, osc) ||
                                           (x.strip == learning_.first && x.control == learning_.second);
                                }),
                 l.end());
-        l.push_back({learning_.first, learning_.second, channel, cc});
+        l.push_back({learning_.first, learning_.second, osc.empty() ? channel : 1, osc.empty() ? cc : 0, osc});
         const std::string strip = learning_.first;
         learning_ = {};
         markDirty();
@@ -836,16 +868,16 @@ bool Session::handleMidiControl(int channel, int cc, int value) {
         return true;
     }
     bool moved = false;
+    pos = std::clamp(pos, 0.0f, 1.0f);
     for (const auto& x : std::vector<SessionMixer::Learned>(l)) {
-        if (x.channel != channel || x.cc != cc) continue;
+        if (!sameSource(x, channel, cc, osc)) continue;
         for (const auto& c : SessionControls::all(*this, x.strip)) {
             if (c.id != x.control) continue;
             float v;
             if (c.kind == "toggle") {
-                v = value >= 64 ? c.max : c.min;
+                v = pos >= 0.5f ? c.max : c.min;
             } else {
                 // Skewed ranges keep their middle at the middle of the knob.
-                const float pos = static_cast<float>(std::clamp(value, 0, 127)) / 127.0f;
                 if (c.mid > c.min && c.mid < c.max) {
                     const float k = std::log(0.5f) / std::log((c.mid - c.min) / (c.max - c.min));
                     v = c.min + (c.max - c.min) * std::pow(pos, 1.0f / k);
@@ -858,6 +890,50 @@ bool Session::handleMidiControl(int channel, int cc, int value) {
         }
     }
     return moved;
+}
+
+// Where a control stands, as the 0..1 a learned source would send to put it there: the inverse of what
+// handleLearnedSource does with a position.
+static float sourcePosition(const ControlSpec& c, float value) {
+    const float t = std::clamp((value - c.min) / (c.max - c.min), 0.0f, 1.0f);
+    if (c.kind == "toggle") return t >= 0.5f ? 1.0f : 0.0f;
+    if (c.mid > c.min && c.mid < c.max) {
+        const float k = std::log(0.5f) / std::log((c.mid - c.min) / (c.max - c.min));
+        return std::pow(t, k);
+    }
+    return t;
+}
+
+std::vector<std::pair<std::string, float>> Session::oscControlPositions() const {
+    std::vector<std::pair<std::string, float>> out;
+    for (const auto& x : mixer_->learned) {
+        if (x.osc.empty()) continue;
+        for (const auto& v : controls(x.strip))
+            if (v.spec.id == x.control && v.spec.max > v.spec.min) out.emplace_back(x.osc, sourcePosition(v.spec, v.value));
+    }
+    return out;
+}
+
+std::vector<Session::MidiControlPosition> Session::midiControlPositions() const {
+    std::vector<MidiControlPosition> out;
+    for (const auto& x : mixer_->learned) {
+        if (!x.osc.empty()) continue;
+        for (const auto& v : controls(x.strip))
+            if (v.spec.id == x.control && v.spec.max > v.spec.min)
+                out.push_back({x.channel, x.cc, static_cast<int>(std::lround(sourcePosition(v.spec, v.value) * 127.0f))});
+    }
+    return out;
+}
+
+bool Session::handleMidiControl(int channel, int cc, int value) {
+    // 64 and up is "on" for a toggle: 64/127 is just past the middle.
+    const int v = std::clamp(value, 0, 127);
+    return handleLearnedSource(channel, cc, {}, static_cast<float>(v) / 127.0f);
+}
+
+bool Session::handleOscControl(const std::string& address, float value) {
+    if (address.empty() || address[0] != '/' || address.size() > 200 || !std::isfinite(value)) return false;
+    return handleLearnedSource(0, 0, address, value);
 }
 
 // ------------------------------------------------------------------ meters
@@ -925,6 +1001,9 @@ bool Session::spectrum(const std::string& strip, int bands, SpectrumInfo& out) c
         sp = &engine_->mixer().spectrum();
     } else if (const BusModel* b = mixer_->group(strip); b && b->key >= 0) {
         if (Bus* bus = engine_->mixer().bus(b->key)) sp = &bus->spectrum;
+    } else if (const int idx = engineTrack(strip); idx >= 0) {
+        // A track: after its inserts, before its fader, so the picture does not move with the volume.
+        sp = &engine_->track(idx).spectrum;
     }
     if (!sp) return false;
     auto read = sp->read(std::clamp(bands, 8, 256));
@@ -967,7 +1046,8 @@ void Session::controlsToJson(json& j) const {
     if (!mixer_->values.empty()) j["values"] = mixer_->values;
     json learned = json::array();
     for (const auto& l : mixer_->learned)
-        learned.push_back({{"strip", l.strip}, {"control", l.control}, {"channel", l.channel}, {"cc", l.cc}});
+        if (l.osc.empty()) learned.push_back({{"strip", l.strip}, {"control", l.control}, {"channel", l.channel}, {"cc", l.cc}});
+        else learned.push_back({{"strip", l.strip}, {"control", l.control}, {"osc", l.osc}});
     if (!learned.empty()) j["learn"] = learned;
 }
 
@@ -988,7 +1068,7 @@ void Session::controlsFromJson(const json& j) {
     if (j.contains("learn") && j["learn"].is_array())
         for (const auto& l : j["learn"])
             mx.learned.push_back({l.value("strip", ""), l.value("control", ""), std::clamp(l.value("channel", 1), 1, 16),
-                                  std::clamp(l.value("cc", 0), 0, 127)});
+                                  std::clamp(l.value("cc", 0), 0, 127), l.value("osc", "")});
 }
 
 

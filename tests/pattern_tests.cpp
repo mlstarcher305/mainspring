@@ -98,6 +98,37 @@ TEST_CASE("pattern text: faster, slower, turns, holds, repeats and Euclidean rhy
     CHECK(slow.notes[0].length == doctest::Approx(1.5));
 }
 
+TEST_CASE("pattern text: {a b c}%4 is a polymeter, steps that go round at their own length") {
+    // Four steps a cycle from three: each cycle starts one step further on, round again after three.
+    const auto poly = patternNotes("{bd sn hh}%4", 4.0);
+    REQUIRE(poly.ok);
+    CHECK(poly.cycles == 3);
+    CHECK(shape("{bd sn hh}%4") == "0:36 4:38 8:42 12:36 16:38 20:42 24:36 28:38 32:42 36:36 40:38 44:42");
+    // With no %n the first layer sets the pace, and the layers after a comma keep to it.
+    CHECK(shape("{bd sn}") == "0:36 8:38");
+    const auto two = patternNotes("{bd sn hh, c4 e4}", 3.0);
+    CHECK(two.cycles == 2);
+    std::vector<int> melody;
+    for (const auto& n : two.notes)
+        if (n.pitch >= 60) melody.push_back(n.pitch);
+    CHECK(melody == std::vector<int>{60, 64, 60, 64, 60, 64});
+    CHECK(two.notes.size() == 12);
+    // A group in square brackets is one step; turns inside move on each time round.
+    CHECK(shape("{[bd bd] sn}%2") == "0:36 4:36 8:38");
+    CHECK(patternNotes("{bd <sn cp>}%2", 4.0).cycles == 2);
+    CHECK(shape("{bd <sn cp>}%2") == "0:36 8:38 16:36 24:39");
+    // It is a step like any other.
+    CHECK(shape("bd {hh oh}%4") == "0:36 8:42 10:46 12:42 14:46");
+    CHECK(shape("{}") == "");
+    CHECK(shape("{bd sn hh}%4*2").substr(0, 22) == "0:36 2:38 4:42 6:36 8:");
+
+    CHECK(patternNotes("{bd sn", 4.0).error == "'{' is never closed");
+    CHECK(patternNotes("bd sn}", 4.0).error == "'}' closes nothing");
+    CHECK_FALSE(patternNotes("{bd _ sn}", 4.0).ok);
+    CHECK_FALSE(patternNotes("{bd sn}%0", 4.0).ok);
+    CHECK_FALSE(patternNotes("{bd sn}%", 4.0).ok);
+}
+
 TEST_CASE("pattern text: ? gives a note a chance, as drum steps have") {
     const auto p = patternNotes("hh hh? hh?0.75 [hh hh]?", 4.0);
     REQUIRE(p.notes.size() == 5);
@@ -389,6 +420,71 @@ TEST_CASE("a pattern in steps is read again when its clock's key changes") {
     REQUIRE(s.setClockKey(clock, 0, "", error));
     CHECK(pitches(edited) == std::vector<int>{60, 64, 67});
     CHECK(pitches(steps) == std::vector<int>{60, 64, 67});
+}
+
+TEST_CASE("a pattern in steps is read in the key where its clip starts") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    std::string error;
+    const std::string first = s.addMidiClip("t2", 0.0, 4.0, {});
+    const std::string later = s.addMidiClip("t2", 8.0, 4.0, {});
+    const std::string names = s.addMidiClip("t2", 12.0, 4.0, {});
+    REQUIRE(s.setClipPattern("t2", first, "s1 s3 s5", 0.0, error));
+    REQUIRE(s.setClipPattern("t2", later, "s1 s3 s5", 0.0, error));
+    REQUIRE(s.setClipPattern("t2", names, "c4 e4 g4", 0.0, error));
+    auto clip = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                if (c.id == id) return c;
+        return Clip{};
+    };
+    auto pitches = [&](const std::string& id) {
+        std::vector<int> v;
+        for (const auto& n : clip(id).notes) v.push_back(n.pitch);
+        return v;
+    };
+    const std::vector<int> cMajor{60, 64, 67}, dMinor{62, 65, 69}, aMajor{69, 73, 76};
+    const std::string clock = s.state().clocks.front().id;
+
+    // D minor from quarter 8: only the clip that starts there is read again.
+    REQUIRE_MESSAGE(s.setKeyChanges(clock, {{8.0, 2, "minor"}}, error), error);
+    CHECK(pitches(first) == cMajor);
+    CHECK(pitches(later) == dMinor);
+    CHECK(clip(later).pattern == "s1 s3 s5");
+    CHECK(pitches(names) == cMajor);
+    REQUIRE(s.undo());
+    CHECK(pitches(later) == cMajor);
+    REQUIRE(s.redo());
+    CHECK(pitches(later) == dMinor);
+
+    // Moving a clip across the change reads it in the key it lands in, and keeps its text.
+    REQUIRE(s.moveClip("t2", first, 16.0));
+    CHECK(pitches(first) == dMinor);
+    CHECK(clip(first).pattern == "s1 s3 s5");
+    REQUIRE(s.moveClip("t2", first, 0.0));
+    CHECK(pitches(first) == cMajor);
+    CHECK(clip(first).pattern == "s1 s3 s5");
+
+    // The key at the start changes only what starts before the key change.
+    REQUIRE_MESSAGE(s.setClockKey(clock, 9, "major", error), error);
+    CHECK(pitches(first) == aMajor);
+    CHECK(pitches(later) == dMinor);
+
+    // A pattern set after the change is read in that key at once.
+    const std::string fresh = s.addMidiClip("t2", 20.0, 4.0, {});
+    REQUIRE(s.setClipPattern("t2", fresh, "s1'", 0.0, error));
+    CHECK(pitches(fresh) == dMinor);
+
+    // Notes edited by hand still end the pattern, wherever the clip sits.
+    auto notes = clip(later).notes;
+    notes[0].pitch = 61;
+    REQUIRE(s.setClipNotes("t2", later, notes));
+    CHECK(clip(later).pattern.empty());
+
+    // Taking the key changes away brings every pattern back to the clock's key.
+    REQUIRE(s.setKeyChanges(clock, {}, error));
+    CHECK(pitches(fresh) == aMajor);
+    CHECK(pitches(first) == aMajor);
 }
 
 }  // TEST_SUITE

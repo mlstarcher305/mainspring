@@ -358,6 +358,87 @@ TEST_SUITE("clipops") {
         CHECK(error.find("nothing to bounce") != std::string::npos);
     }
 
+    TEST_CASE("linked audio clips of one file share their gain and gain envelope") {
+        Session s;
+        prepared(s);
+        const std::string file = tonesFile(2.0);
+        const std::string other = tonesFile(1.0);
+        std::string error;
+        const std::string a = s.addAudioClip("rec", file, 0.0, error);
+        const std::string b = s.addAudioClip("rec", file, 8.0, error);
+        const std::string c = s.addAudioClip("rec", file, 16.0, error);
+        const std::string d = s.addAudioClip("rec", other, 24.0, error);
+        REQUIRE(!d.empty());
+        auto clip = [&](const std::string& id) {
+            const auto st = s.state();
+            for (const auto& x : find(st, "rec")->clips)
+                if (x.id == id) return x;
+            return Clip{};
+        };
+        const std::string midi = find(s.state(), "keys")->clips.at(0).id;
+
+        // What cannot link: another file, or a MIDI clip with an audio clip.
+        CHECK_FALSE(s.linkClips({{"rec", a}, {"rec", d}}, error));
+        CHECK(error.find("same file") != std::string::npos);
+        CHECK_FALSE(s.linkClips({{"rec", a}, {"keys", midi}}, error));
+        CHECK_FALSE(s.linkClips({{"keys", midi}, {"rec", a}}, error));
+        CHECK(clip(a).link.empty());
+
+        // The first clip's gain becomes everyone's; each keeps its own trim and fades.
+        REQUIRE(s.setClipGain("rec", a, 0.5f));
+        REQUIRE(s.trimClip("rec", b, 8.5, 9.5));
+        REQUIRE(s.setClipFades("rec", c, 0.1, 0.2));
+        const auto trimmed = clip(b);
+        REQUIRE_MESSAGE(s.linkClips({{"rec", a}, {"rec", b}, {"rec", c}}, error), error);
+        CHECK(clip(b).gain == doctest::Approx(0.5f));
+        CHECK(clip(c).gain == doctest::Approx(0.5f));
+        CHECK(clip(b).sourceOffset == trimmed.sourceOffset);
+        CHECK(clip(b).sourceFrames == trimmed.sourceFrames);
+        CHECK(clip(c).fadeOut == doctest::Approx(0.2));
+        CHECK(clip(a).fadeOut == doctest::Approx(0.0));
+        REQUIRE(s.undo());  // linking is one step, the gain goes back with it
+        CHECK(clip(a).link.empty());
+        CHECK(clip(b).gain == doctest::Approx(1.0f));
+        REQUIRE(s.redo());
+
+        // An edit to any of them is an edit to all.
+        REQUIRE(s.setClipGain("rec", c, 0.25f));
+        CHECK(clip(a).gain == doctest::Approx(0.25f));
+        CHECK(clip(b).gain == doctest::Approx(0.25f));
+        REQUIRE(s.setClipEnvelope("rec", b, {{0.0, 1.0f}, {0.5, 0.2f}, {1.0, 1.0f}}, error));
+        CHECK(clip(a).envelope.size() == 3);
+        CHECK(clip(c).envelope.at(1).gain == doctest::Approx(0.2f));
+        CHECK(clip(d).envelope.empty());
+        REQUIRE(s.undo());
+        CHECK(clip(a).envelope.empty());
+        CHECK(clip(c).envelope.empty());
+        REQUIRE(s.redo());
+        REQUIRE(s.setClipFades("rec", a, 0.3, 0.0));  // fades are not shared
+        CHECK(clip(b).fadeIn == doctest::Approx(0.0));
+        CHECK(clip(c).fadeIn == doctest::Approx(0.1));
+
+        // Saved and opened again.
+        {
+            Session again;
+            prepared(again);
+            REQUIRE(again.loadJson(s.toJson(), "", error));
+            CHECK(again.linkedClips("rec", a).size() == 3);
+            REQUIRE(again.setClipGain("rec", a, 0.75f));
+            const auto st = again.state();
+            for (const auto& x : find(st, "rec")->clips)
+                if (x.id == b || x.id == c) CHECK(x.gain == doctest::Approx(0.75f));
+        }
+
+        // A clip that plays another sound now leaves the link; one left alone is unlinked too.
+        REQUIRE(s.unlinkClips({{"rec", c}}));
+        CHECK(s.linkedClips("rec", a).size() == 2);
+        REQUIRE_MESSAGE(s.reverseClip("rec", b, error), error);
+        CHECK(clip(b).link.empty());
+        CHECK(clip(a).link.empty());
+        REQUIRE(s.setClipGain("rec", a, 1.0f));
+        CHECK(clip(b).gain == doctest::Approx(0.25f));
+    }
+
     TEST_CASE("linked clips share their notes: an edit to one, on any track, is an edit to all") {
         Session s;
         prepared(s);

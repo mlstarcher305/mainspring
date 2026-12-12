@@ -193,6 +193,7 @@ bool Server::start(std::string* error) {
         if (error) *error = "API server: " + err;
         return false;
     }
+    loadOscState();
     if (options_.oscPort >= 0) {
         oscFd_ = bindSocket(SOCK_DGRAM, options_.allowRemote, options_.oscPort, boundOscPort_, err);
         if (oscFd_ < 0) {
@@ -580,6 +581,63 @@ void Server::handleWsFrames(Connection& c) {
     }
 }
 
+void Server::loadOscState() {
+    if (options_.oscStateFile.empty()) return;
+    std::ifstream in(options_.oscStateFile);
+    if (!in) return;
+    const json j = json::parse(in, nullptr, false);
+    if (!j.is_object() || !j.contains("replyPorts") || !j["replyPorts"].is_object()) return;
+    for (const auto& [peer, port] : j["replyPorts"].items()) {
+        if (!port.is_number_integer() || peer.empty() || peer.size() > 64 || oscReplyPorts_.size() >= 64) continue;
+        const int p = port.get<int>();
+        if (p > 0 && p <= 65535) oscReplyPorts_[peer] = p;
+    }
+}
+
+void Server::saveOscState() const {
+    if (options_.oscStateFile.empty()) return;
+    json ports = json::object();
+    for (const auto& [peer, port] : oscReplyPorts_) ports[peer] = port;
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(options_.oscStateFile).parent_path(), ec);
+    std::ofstream out(options_.oscStateFile, std::ios::trunc);
+    if (out) out << json{{"replyPorts", ports}}.dump(2) << "\n";
+    else log("Could not write " + options_.oscStateFile);
+}
+
+void Server::rememberOscController(::sockaddr_storage addr, unsigned len, const std::string& peer) {
+    if (auto reply = oscReplyPorts_.find(peer); reply != oscReplyPorts_.end()) {
+        if (addr.ss_family == AF_INET) reinterpret_cast<sockaddr_in&>(addr).sin_port = htons(static_cast<uint16_t>(reply->second));
+        else if (addr.ss_family == AF_INET6) reinterpret_cast<sockaddr_in6&>(addr).sin6_port = htons(static_cast<uint16_t>(reply->second));
+    }
+    const auto* bytes = reinterpret_cast<const uint8_t*>(&addr);
+    OscController mine{peer, std::vector<uint8_t>(bytes, bytes + len)};
+    std::lock_guard lock(mutex_);
+    // The one heard from last goes to the back; the ninth pushes out the one silent longest.
+    std::erase_if(oscControllers_, [&](const auto& c) { return c.addr == mine.addr; });
+    if (oscControllers_.size() >= 8) oscControllers_.erase(oscControllers_.begin());
+    oscControllers_.push_back(std::move(mine));
+}
+
+int Server::sendOscToControllers(const std::string& address, float value) {
+    if (oscFd_ < 0) return 0;
+    OscMessage m;
+    m.address = address;
+    m.args.emplace_back(value);
+    const std::string packet = encodeOscMessage(m);
+    std::vector<OscController> to;
+    {
+        std::lock_guard lock(mutex_);
+        to = oscControllers_;
+    }
+    int sent = 0;
+    for (const auto& c : to)
+        if (::sendto(oscFd_, packet.data(), packet.size(), 0, reinterpret_cast<const sockaddr*>(c.addr.data()),
+                     static_cast<socklen_t>(c.addr.size())) == static_cast<ssize_t>(packet.size()))
+            ++sent;
+    return sent;
+}
+
 void Server::readOsc() {
     uint8_t buf[65536];
     for (;;) {
@@ -609,14 +667,51 @@ void Server::readOsc() {
                 log("Ignored OSC from " + peer + ": send /signalbox/pair <token> first");
                 continue;
             }
-            const MethodInfo* method = api_.schema().methodForOscAddress(m.address);
-            if (!method) {
-                log("Unknown OSC address " + m.address + " from " + peer);
+            if (m.address == "/signalbox/reply") {
+                // Where this controller listens, when that is not the port it sends from (0: the sending port).
+                int port = -1;
+                if (!m.args.empty()) {
+                    if (const auto* i = std::get_if<int32_t>(&m.args[0])) port = *i;
+                    else if (const auto* f = std::get_if<float>(&m.args[0])) port = static_cast<int>(*f);
+                }
+                if (port < 0 || port > 65535) {
+                    log("OSC /signalbox/reply from " + peer + " needs a port from 0 to 65535");
+                    continue;
+                }
+                {
+                    std::lock_guard lock(mutex_);
+                    std::erase_if(oscControllers_, [&](const auto& c) { return c.peer == peer; });
+                }
+                if (port == 0) oscReplyPorts_.erase(peer);
+                else oscReplyPorts_[peer] = port;
+                saveOscState();
+                rememberOscController(addr, len, peer);
+                log("OSC replies to " + peer + " go to " + (port == 0 ? std::string("the port it sends from") : "port " + std::to_string(port)));
                 continue;
             }
+            const MethodInfo* method = api_.schema().methodForOscAddress(m.address);
             json params;
             std::string err;
-            if (!oscToParams(*method, m, params, err)) {
+            if (!method) {
+                // Not one of the API's own addresses: a controller's fader or button, for OSC learn.
+                // Its first number is the value (a button with no argument counts as pressed).
+                float value = 1.0f;
+                bool usable = m.address.rfind("/signalbox/", 0) != 0;
+                if (!m.args.empty()) {
+                    if (const auto* f = std::get_if<float>(&m.args[0])) value = *f;
+                    else if (const auto* i = std::get_if<int32_t>(&m.args[0])) value = static_cast<float>(*i);
+                    else if (const auto* b = std::get_if<bool>(&m.args[0])) value = *b ? 1.0f : 0.0f;
+                    else usable = false;
+                }
+                method = usable ? api_.schema().method("mixer.oscControl") : nullptr;
+                if (!method) {
+                    log("Unknown OSC address " + m.address + " from " + peer);
+                    continue;
+                }
+                params = {{"address", m.address}, {"value", value}};
+                // Remembered so values can be sent back to it (see sendOscToControllers).
+                rememberOscController(addr, len, peer);
+            } else if (!oscToParams(*method, m, params, err)) {
                 if (!err.empty()) log("OSC " + m.address + " " + err);
                 continue;
             }

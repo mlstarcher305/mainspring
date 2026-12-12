@@ -538,6 +538,90 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "set-tuning",
+    "method": "clocks.setTuning",
+    "summary": "Set or clear the tuning of a clock.",
+    "description": "A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. It is one undo step and is saved with the project.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "preset",
+        "flag": "preset",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The id of a tuning from clocks.tunings, such as just, meantone, 19equal or bohlen-pierce."
+      },
+      {
+        "name": "cents",
+        "flag": "cents",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The steps of one period above the root, in cents, rising; the last is the period. [100, 200, ... 1200] is twelve equal steps."
+      },
+      {
+        "name": "scala",
+        "flag": "scala",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The text of a Scala scale file (.scl)."
+      },
+      {
+        "name": "root",
+        "flag": "root",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A name to show for `cents`. A preset is shown by its own name and a Scala file by its description."
+      }
+    ],
+    "example": {
+      "name": "Put clock a in quarter tones around A 440",
+      "argv": [
+        "clocks",
+        "set-tuning",
+        "a",
+        "--preset",
+        "24equal",
+        "--root",
+        "69"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
+    "verb": "tunings",
+    "method": "clocks.tunings",
+    "summary": "List the tunings that come with Signalbox.",
+    "description": "The presets clocks.setTuning takes by id: just intonation, historical temperaments, equal divisions of the octave and Bohlen-Pierce. Each comes with its steps in cents, so a program can show or change them and send the result as `cents`.",
+    "params": [],
+    "example": {
+      "name": "Just intonation comes first",
+      "argv": [
+        "clocks",
+        "tunings"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-key-changes",
     "method": "clocks.setKeyChanges",
     "summary": "Set the key changes along a clock.",
@@ -3351,8 +3435,8 @@ export const commands = [
     "namespace": "clips",
     "verb": "link",
     "method": "clips.link",
-    "summary": "Link MIDI clips so they share their notes.",
-    "description": "Linked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.",
+    "summary": "Link clips so they share their content.",
+    "description": "Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.",
     "params": [
       {
         "name": "clips",
@@ -3360,7 +3444,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "json",
-        "description": "Two or more MIDI clips. The first one's notes become everyone's."
+        "description": "Two or more MIDI clips, or two or more audio clips of one file. The first one's content becomes everyone's."
       }
     ],
     "example": {
@@ -3376,8 +3460,8 @@ export const commands = [
     "namespace": "clips",
     "verb": "unlink",
     "method": "clips.unlink",
-    "summary": "Unlink clips so each keeps its own notes.",
-    "description": "Each listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.",
+    "summary": "Unlink clips so each keeps its own content.",
+    "description": "Each listed clip leaves its link with the notes (or, for an audio clip, the gain and envelope) it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.",
     "params": [
       {
         "name": "clips",
@@ -3548,7 +3632,7 @@ export const commands = [
     "verb": "set-pattern",
     "method": "clips.setPattern",
     "summary": "Write a MIDI clip as a text pattern.",
-    "description": "Turns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 <g4 b4>`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) note numbers, or steps of the clock's key (`s1 s3 s5`; `s1'` is the key's own chord on that step, `s5'7` its seventh; C major with no key). Patterns in steps are read again when the key changes. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `<a b>` takes turns each cycle, `a|b` takes one of them each cycle by chance (fixed when the text is read; eight cycles are written), `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a^` is an accent and `a^0.4` a velocity, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.",
+    "description": "Turns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 <g4 b4>`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`, `{bd sn hh}%4`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) note numbers, or steps of the clock's key (`s1 s3 s5`; `s1'` is the key's own chord on that step, `s5'7` its seventh; C major with no key). Patterns in steps are read again when the key changes. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `<a b>` takes turns each cycle, `a|b` takes one of them each cycle by chance (fixed when the text is read; eight cycles are written), `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a^` is an accent and `a^0.4` a velocity, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.",
     "params": [
       {
         "name": "track",
@@ -4233,7 +4317,7 @@ export const commands = [
     "verb": "to-midi",
     "method": "clips.toMidi",
     "summary": "Write the notes heard in an audio clip as a MIDI clip.",
-    "description": "Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody, a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.",
+    "description": "Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode expressive is melody that also gives each note the pitch movement heard inside it (vibrato, a scoop, drift) as the note's own bend, as an MPE controller would have played it, and joins two notes connected by a slide into one bent note. Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits, an open hi-hat (46) or crash cymbal (49) when a bright hit rings on, or a low, mid or high tom (45, 47, 50) when it rings at a clear pitch. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody (expressive too), a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.",
     "params": [
       {
         "name": "track",
@@ -4259,9 +4343,10 @@ export const commands = [
         "type": "string",
         "enum": [
           "melody",
+          "expressive",
           "drums"
         ],
-        "description": "melody (one note at a time) or drums."
+        "description": "melody (one note at a time), expressive (melody with each note's pitch movement as its own bend) or drums."
       },
       {
         "name": "toTrack",
@@ -5391,7 +5476,7 @@ export const commands = [
     "namespace": "mixer",
     "verb": "learn",
     "method": "mixer.learn",
-    "summary": "MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.",
+    "summary": "Learn: the next MIDI control change or OSC message Signalbox receives will move this control. No strip cancels.",
     "params": [
       {
         "name": "strip",
@@ -5419,6 +5504,41 @@ export const commands = [
         "bells",
         "--control",
         "gain"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "osc-control",
+    "method": "mixer.oscControl",
+    "summary": "Move the control that has learned an OSC address, or teach the address to the control that is waiting to learn.",
+    "description": "OSC learn. Any OSC message Signalbox receives at an address that is not one of its own (so not under `/signalbox/`) arrives here with its first number as the value: a fader on a phone or tablet layout sends `/1/fader1 0.5`, say. While a control is waiting to learn (`mixer.learn`, or MIDI learn in the app) the address becomes its source, in place of any MIDI controller it had. After that a value from 0 to 1 moves the control over its whole range, and a toggle is on from 0.5 up. Learned addresses are saved with the project, show as `osc /1/fader1` in `mixer.controls`, and `mixer.unlearn` forgets them. Call this method directly to move learned controls from an extension.",
+    "params": [
+      {
+        "name": "address",
+        "flag": "address",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The OSC address, starting with a slash."
+      },
+      {
+        "name": "value",
+        "flag": "value",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Where the fader is, from 0 to 1. A button sends 1 for down and 0 for up."
+      }
+    ],
+    "example": {
+      "name": "A fader nothing has learned yet",
+      "argv": [
+        "mixer",
+        "osc-control",
+        "/1/fader1",
+        "--value",
+        "0.5"
       ]
     }
   },
@@ -5514,8 +5634,8 @@ export const commands = [
     "namespace": "mixer",
     "verb": "spectrum",
     "method": "mixer.spectrum",
-    "summary": "Read the spectrum of the mix outputs or of a sum group, now.",
-    "description": "How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.",
+    "summary": "Read the spectrum of the mix outputs, a sum group or a track, now.",
+    "description": "How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. A track's spectrum is taken after its effects and before its fader, so it does not move with the volume. Vca groups have no spectrum.",
     "params": [
       {
         "name": "strip",
@@ -5523,7 +5643,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "string",
-        "description": "\"mix\" (the default) for the mix outputs, or a sum group's id."
+        "description": "\"mix\" (the default) for the mix outputs, a sum group's id or a track's id."
       },
       {
         "name": "bands",
@@ -8064,7 +8184,7 @@ export const commands = [
     "verb": "set-pad",
     "method": "drums.setPad",
     "summary": "Change one pad: what it plays, its note, name, colour, choke group or sound.",
-    "description": "Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.",
+    "description": "Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only. effects replaces the pad's own effect chain; each effect passes the same checks as slots.set.",
     "params": [
       {
         "name": "track",

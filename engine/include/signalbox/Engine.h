@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "signalbox/Spectrum.h"
 #include "signalbox/AudioRing.h"
 #include "signalbox/Clip.h"
 #include "signalbox/Clock.h"
@@ -146,6 +147,10 @@ public:
     // offers as a key. Good from prepare() for as long as the track lives.
     const KeyTap* keyTap() const { return &keyTap_; }
 
+    // The newest stretch of the same signal (after the inserts, before the
+    // fader), for a spectrum analyzer.
+    Spectrum spectrum;
+
     // Peak level of the last block after inserts and gain (for meters).
     std::atomic<float> peak{0.0f};
     // Peak of the live audio input over the last block, before anything else
@@ -218,6 +223,7 @@ private:
     int lastClock_ = -1;
     bool wasFrozen_ = false;
     int bendRangeSent_ = 48;  // the bend range the instrument was last told
+    bool mpeAnnounced_ = false;  // the MPE layout was told for the clips now on the track
     bool wasPlaying_ = false;
     std::array<uint16_t, 128> outHeld_{};  // per pitch, a bit per channel sent a note-on
     int outPort_ = -1;                     // the port those notes went to
@@ -233,6 +239,11 @@ private:
     std::vector<float*> bufferPtrs_;
     KeyTap keyTap_;
     std::vector<MidiEvent> midi_;
+    // The clock's tuning, applied to everything the track plays (see Retuner).
+    Retuner retuner_;
+    std::vector<MidiEvent> retuned_;
+    bool tuned_ = false;
+    std::array<float, 128> tunedPitch_{};
     bool mpeUsed_ = false;  // a clip set with note expression has played since the last stop
 
     // Last fired pattern event as (absolute quarter, index) so nothing fires
@@ -297,7 +308,7 @@ public:
     void removeTrack(int index);
     // Moves a track to a new position in the track list.
     void moveTrack(int from, int to);
-    void setTrackClips(int index, const std::vector<Clip>& clips, const Groove& groove = {});
+    void setTrackClips(int index, const std::vector<Clip>& clips, const Groove& groove = {}, const Tuning* tuning = nullptr);
     // Arming allocates the track's record buffer the first time.
     void setTrackArmed(int index, bool armed);
     void prepare(double sampleRate, int maxBlockSize, int numChannels = 2);

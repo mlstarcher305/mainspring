@@ -137,7 +137,7 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     pattern_.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::plain));
     pattern_.setTextToShowWhenEmpty("bd*2 [~ sn] hh*4", T().textDim);
     pattern_.setTooltip("Steps share one cycle. ~ rest, [a b] subdivide, a,b together, <a b> take turns, a|b one by chance, s1 s3 s5 steps of the key, *2 faster, /2 slower, (3,8) "
-                        "Euclidean, ? sometimes, ^ accent, ^0.4 velocity, @3 longer, !3 repeat, _ hold. Drum names (bd sn hh oh cp), notes (c4 eb3) or numbers.");
+                        "Euclidean, {a b c}%4 polymeter, ? sometimes, ^ accent, ^0.4 velocity, @3 longer, !3 repeat, _ hold. Drum names (bd sn hh oh cp), notes (c4 eb3) or numbers.");
     pattern_.onTextChange = [this] { applyPattern(); };
     pattern_.onReturnKey = [this] { grabKeyboardFocus(); };
     pattern_.onEscapeKey = [this] { grabKeyboardFocus(); };
@@ -309,6 +309,10 @@ bool PianoRoll::update(const SessionState& state) {
             }
             if (c.chords != chords_) {
                 chords_ = c.chords;
+                repaint();
+            }
+            if (c.tuning != tuning_) {
+                tuning_ = c.tuning;
                 repaint();
             }
             barQuarters_ = m.quartersPerBar();
@@ -771,14 +775,14 @@ void PianoRoll::paint(juce::Graphics& g) {
     g.reduceClipRegion(0, area.getY(), getWidth(), area.getHeight());
     for (int p = topPitch_; p >= lowPitch; --p) {
         const float y = pitchToY(p);
-        g.setColour(isBlack(p) ? T().panel : T().panelAlt);
+        g.setColour(darkKey(p) ? T().panel : T().panelAlt);
         const auto row = juce::Rectangle<float>(static_cast<float>(area.getX()), y, static_cast<float>(area.getWidth()), rowHeight_);
         g.fillRect(row);
         if (scaleMask() != 0) {
             g.setColour(inScale(p) ? T().scaleRow : T().window.withAlpha(0.35f));
             g.fillRect(row);
         }
-        g.setColour(isBlack(p) ? T().keyBlack : T().keyWhite);
+        g.setColour(darkKey(p) ? T().keyBlack : T().keyWhite);
         g.fillRect(juce::Rectangle<float>(0.0f, y, kKeysWidth - 2.0f, rowHeight_ - 1.0f));
         if (drums_ && rowHeight_ >= 7.0f) {
             const auto named = padNames_.find(p);
@@ -790,13 +794,23 @@ void PianoRoll::paint(juce::Graphics& g) {
                            juce::Justification::left);
             }
         }
-        if (p % 12 == 0) {
+        if (namedKey(p)) {
             g.setColour(juce::Colours::black);
             g.setFont(juce::FontOptions(std::min(11.0f, rowHeight_)));
-            g.drawText(pitchName(p), juce::Rectangle<float>(2.0f, y, kKeysWidth - 6.0f, rowHeight_), juce::Justification::right);
+            g.drawText(keyName(p), juce::Rectangle<float>(2.0f, y, kKeysWidth - 6.0f, rowHeight_), juce::Justification::right);
             g.setColour(T().gridBar.withAlpha(0.5f));
             g.drawHorizontalLine(static_cast<int>(y + rowHeight_), static_cast<float>(area.getX()),
                                  static_cast<float>(area.getRight()));
+        } else if (tuning_.active() && rowHeight_ >= 9.0f) {
+            // In a tuning, how many cents the key sits from the nearest of the twelve usual notes.
+            const double sounds = tuning_.pitch(p);
+            const int cents = static_cast<int>(std::lround((sounds - std::round(sounds)) * 100.0));
+            if (cents != 0) {
+                g.setColour(darkKey(p) ? T().keyWhite.withAlpha(0.75f) : T().keyBlack.withAlpha(0.75f));
+                g.setFont(juce::FontOptions(std::min(9.5f, rowHeight_)));
+                g.drawText((cents > 0 ? "+" : "") + juce::String(cents), juce::Rectangle<float>(2.0f, y, kKeysWidth - 6.0f, rowHeight_ - 1.0f),
+                           juce::Justification::right);
+            }
         }
     }
     // The tones of each chord along the clock, tinted over the stretch the
@@ -875,6 +889,29 @@ void PianoRoll::paint(juce::Graphics& g) {
         g.setColour(sel ? T().noteSelected : T().note);
         g.fillRect(juce::Rectangle<float>(r.getX(), v.getBottom() - h, 3.0f, h));
         g.fillEllipse(r.getX() - 2.0f, v.getBottom() - h - 2.0f, 7.0f, 4.0f);
+    }
+
+    // Where each bent note's pitch really goes: a line through the grid, a row for a semitone, over the notes.
+    {
+        juce::Graphics::ScopedSaveState clip(g);
+        g.reduceClipRegion(area);
+        for (size_t i = 0; i < clip_.notes.size(); ++i) {
+            const auto& n = clip_.notes[i];
+            bool bent = false;
+            for (const auto& p : n.expression) bent = bent || (p.kind == NoteExpression::Bend && p.value != 0.0f);
+            if (!bent) continue;
+            const float mid = pitchToY(n.pitch) + rowH() * 0.5f;
+            auto yOf = [&](float semitones) { return mid - semitones * rowH(); };
+            juce::Path line;
+            line.startNewSubPath(quarterToX(n.start), yOf(expressionAt(n.expression, NoteExpression::Bend, 0.0, 0.0f)));
+            for (const auto& p : n.expression)
+                if (p.kind == NoteExpression::Bend && p.at > 0.0 && p.at < n.length) line.lineTo(quarterToX(n.start + p.at), yOf(p.value));
+            line.lineTo(quarterToX(n.start + n.length), yOf(expressionAt(n.expression, NoteExpression::Bend, n.length, 0.0f)));
+            g.setColour(juce::Colours::black.withAlpha(0.55f));
+            g.strokePath(line, juce::PathStrokeType(3.0f));
+            g.setColour(selected_.count(static_cast<int>(i)) > 0 ? T().text : T().noteSelected.brighter(0.6f));
+            g.strokePath(line, juce::PathStrokeType(1.4f));
+        }
     }
 
     if (playContent_ >= 0) {
@@ -1396,6 +1433,25 @@ bool PianoRoll::keyPressed(const juce::KeyPress& key) {
 int PianoRoll::laneController() const {
     const int i = std::clamp(lane_.getSelectedId() - 1, 0, static_cast<int>(std::size(kLanes)) - 1);
     return kLanes[i].cc;
+}
+
+bool PianoRoll::darkKey(int pitch) const {
+    if (!tuning_.active() || tuning_.cents.size() == 12) return isBlack(pitch);
+    // The first key of each period is always light, so it can carry its name.
+    if (namedKey(pitch)) return false;
+    return isBlack(static_cast<int>(std::lround(tuning_.pitch(pitch))));
+}
+
+bool PianoRoll::namedKey(int pitch) const {
+    if (!tuning_.active() || tuning_.cents.size() == 12) return pitch % 12 == 0;
+    const int n = static_cast<int>(tuning_.cents.size());
+    return (((pitch - tuning_.root) % n) + n) % n == 0;
+}
+
+juce::String PianoRoll::keyName(int pitch) const {
+    if (!tuning_.active() || tuning_.cents.size() == 12) return pitchName(pitch);
+    // Named for the note it sounds nearest to.
+    return pitchName(static_cast<int>(std::lround(tuning_.pitch(pitch))));
 }
 
 int PianoRoll::scaleMask() const {

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/FaustModule.h"
+#include "signalbox/ChannelBends.h"
 
 #include <algorithm>
 #include <chrono>
@@ -313,6 +314,7 @@ public:
 
     void reset() override {
         if (poly_) poly_->allNotesOff(true);
+        bends_.reset();
         dsp_->instanceClear();
     }
     bool isInstrument() const override { return poly_ != nullptr; }
@@ -387,10 +389,27 @@ private:
         const int channel = e.status & 0x0F;
         if (e.isNoteOn()) {
             poly_->keyOn(channel, e.data1, e.data2);
+            if (bends_.semitones(channel) != 0.0f) bendVoices(channel);
         } else if (e.isNoteOff()) {
             poly_->keyOff(channel, e.data1, e.data2);
         } else if ((e.status & 0xF0) == 0xB0 && (e.data1 == 120 || e.data1 == 123)) {
             poly_->allNotesOff(e.data1 == 120);
+        } else if (const int bent = bends_.handle(e); bent >= 0) {
+            bendVoices(bent);
+        }
+    }
+
+    // Gives the held notes of a channel (0: of every channel) the pitch
+    // their bends ask for. This is what lets a tuning and MPE note bends
+    // reach a Faust instrument: each voice gets its own frequency.
+    void bendVoices(int channel) {
+        for (auto* v : poly_->fVoiceTable) {
+            if (v->fCurNote < 0 || (channel != 0 && v->fChannel != channel)) continue;
+            const double key = static_cast<double>(v->fCurNote) + static_cast<double>(bends_.semitones(v->fChannel));
+            for (const auto& path : v->fFreqPath) {
+                const bool asKey = path.size() >= 4 && path.compare(path.size() - 4, 4, "/key") == 0;
+                v->setParamValue(path, static_cast<FAUSTFLOAT>(asKey ? key : dsp_voice::midiToFreq(key)));
+            }
         }
     }
 
@@ -435,6 +454,7 @@ private:
     std::vector<interpreter_dsp_factory*> factories_;
     std::unique_ptr<::dsp> dsp_;
     mydsp_poly* poly_;
+    ChannelBends bends_;
     std::string name_;
     double latencySeconds_ = 0.0;
     int latencyFrames_ = 0;

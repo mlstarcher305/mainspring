@@ -35,8 +35,9 @@ std::pair<int, int> slotListChange(const std::vector<SlotSpec>& from, const std:
 // Drum racks (SessionDrums.cpp): the loader of slot kind "drums", and
 // changing a loaded one in place (false when `p` is not a drum rack or the
 // kit is unusable, so the slot loads afresh).
-SlotLoadResult loadDrumSlot(const SlotSpec& spec);
-bool applyDrumSlot(Processor* p, const SlotSpec& spec);
+// `load` loads the effects on pads.
+SlotLoadResult loadDrumSlot(const SlotSpec& spec, const DrumRack::LoadEffect& load);
+bool applyDrumSlot(Processor* p, const SlotSpec& spec, const DrumRack::LoadEffect& load);
 
 // The most slots a track or group may have (instrument and inserts).
 inline constexpr size_t kMaxStripSlots = 128;
@@ -154,6 +155,8 @@ struct SessionMixer {
     struct Learned {
         std::string strip, control;
         int channel = 1, cc = 0;
+        // An OSC address instead of a MIDI controller ("/1/fader1"); empty for MIDI.
+        std::string osc;
     };
     std::vector<Learned> learned;
 

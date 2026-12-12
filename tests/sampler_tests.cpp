@@ -188,4 +188,35 @@ TEST_CASE("a track loads the sampler from a path, and says when it can't") {
     fs::remove_all(dir);
 }
 
+TEST_CASE("a pitch bend on a note's channel changes the pitch it plays at, as a tuning needs") {
+    const fs::path dir = tempDir();
+    writeFlat(dir / "tone-c4.wav", 4000, 0.5f);
+    std::string error;
+    auto s = Sampler::load((dir / "tone-c4.wav").string(), error);
+    REQUIRE_MESSAGE(s, error);
+    const int frames = 8192;
+    s->prepare(kRate, frames);
+    auto count = [&](std::vector<MidiEvent> events) {
+        std::vector<float> l(static_cast<size_t>(frames)), r(static_cast<size_t>(frames));
+        float* out[2] = {l.data(), r.data()};
+        s->process(out, 2, frames, events, TimeInfo{});
+        int n = 0;
+        for (float v : l)
+            if (std::abs(v) > 1e-6f) ++n;
+        return n;
+    };
+    // Channel 2, bend range 48 until told otherwise: a quarter of the way up is an octave.
+    const MidiEvent up{0, 0xE1, 0, 64 + 16}, on{0, 0x91, 60, 127};
+    CHECK(std::abs(count({up, on}) - 2000) <= 3);
+    // The range comes from RPN 0; with 24, the same bend is a fifth plus a tone less: half an octave.
+    const MidiEvent rpnM{0, 0xB1, 101, 0}, rpnL{0, 0xB1, 100, 0}, range{0, 0xB1, 6, 24};
+    CHECK(std::abs(count({rpnM, rpnL, range, on}) - static_cast<int>(4000 / std::sqrt(2.0))) <= 3);
+    // A note on another channel is left alone, and a bend while a note sounds moves it.
+    const MidiEvent other{0, 0x92, 60, 127};
+    CHECK(std::abs(count({other}) - 4000) <= 3);
+    const MidiEvent late{1000, 0xE2, 0, 64 + 32};  // an octave at range 24, after 1000 samples
+    CHECK(std::abs(count({other, late}) - 2500) <= 3);
+    fs::remove_all(dir);
+}
+
 }  // TEST_SUITE

@@ -1,6 +1,9 @@
 // Linked clips: MIDI clips that share one set of notes. Each keeps its own
 // place, length, offset, name and mute; the notes, controller points and loop
 // length are the same in all of them, and an edit to one is an edit to all.
+// Audio clips of one file link too: they share their gain and gain envelope
+// (both belong to the sound, not to where a clip sits), and keep their own
+// trim, fades, speed and warp markers.
 //
 // Every clip edit ends in pushClips(), so that is where a change is noticed:
 // the clip whose content no longer matches what its link held was the one
@@ -23,15 +26,28 @@ bool sameControls(const std::vector<ClipControl>& a, const std::vector<ClipContr
                return x.quarter == y.quarter && x.cc == y.cc && x.value == y.value;
            });
 }
-bool linkable(const Clip& c) { return c.type == Clip::Type::Midi; }
+bool sameEnvelope(const std::vector<GainPoint>& a, const std::vector<GainPoint>& b) {
+    return a.size() == b.size() &&
+           std::equal(a.begin(), a.end(), b.begin(), [](const GainPoint& x, const GainPoint& y) { return x.time == y.time && x.gain == y.gain; });
+}
+bool isAudio(const Clip& c) { return c.type == Clip::Type::Audio; }
+bool linkable(const Clip&) { return true; }
+// Two audio clips play the same sound: one file, or one recording not saved yet.
+bool sameSource(const Clip& a, const Clip& b) { return (a.audio && a.audio == b.audio) || (!a.file.empty() && a.file == b.file); }
 }  // namespace
 
 bool Session::LinkContent::holds(const Clip& c) const {
+    if (isAudio(c)) return gain == c.gain && sameEnvelope(envelope, c.envelope);
     return loopLength == c.loopLength && pattern == c.pattern && patternCycle == c.patternCycle && sameNotes(notes, c.notes) &&
            sameControls(controls, c.controls);
 }
 
 void Session::LinkContent::take(const Clip& c) {
+    if (isAudio(c)) {
+        gain = c.gain;
+        envelope = c.envelope;
+        return;
+    }
     notes = c.notes;
     controls = c.controls;
     loopLength = c.loopLength;
@@ -40,6 +56,11 @@ void Session::LinkContent::take(const Clip& c) {
 }
 
 void Session::LinkContent::give(Clip& c) const {
+    if (isAudio(c)) {
+        c.gain = gain;
+        c.envelope = envelope;
+        return;
+    }
     c.notes = notes;
     c.controls = controls;
     c.loopLength = loopLength;
@@ -55,6 +76,8 @@ void Session::rememberLinks() {
     for (const auto& t : tracks_)
         for (const auto& c : t.clips)
             if (!c.link.empty() && linkable(c)) ++members[c.link];
+    // A link is of one sort: the first clip found says which, and audio clips must play the same sound.
+    std::map<std::string, const Clip*> first;
     for (auto& t : tracks_)
         for (auto& c : t.clips) {
             if (c.link.empty()) continue;
@@ -62,15 +85,43 @@ void Session::rememberLinks() {
                 c.link.clear();
                 continue;
             }
-            if (!links_.count(c.link)) links_[c.link].take(c);
+            auto [it, isNew] = first.try_emplace(c.link, &c);
+            if (!isNew && (isAudio(*it->second) != isAudio(c) || (isAudio(c) && !sameSource(*it->second, c)))) {
+                c.link.clear();
+                continue;
+            }
+            if (isNew) links_[c.link].take(c);
         }
+    // Dropping a misfit can leave a clip alone in its link.
+    members.clear();
+    for (const auto& t : tracks_)
+        for (const auto& c : t.clips)
+            if (!c.link.empty()) ++members[c.link];
+    for (auto& t : tracks_)
+        for (auto& c : t.clips)
+            if (!c.link.empty() && members[c.link] < 2) {
+                links_.erase(c.link);
+                c.link.clear();
+            }
 }
 
 void Session::syncLinks(TrackModel& m) {
     if (applying_) return;
     std::vector<TrackModel*> others;
+    bool left = false;
     for (auto& c : m.clips) {
         if (c.link.empty() || !linkable(c)) continue;
+        if (isAudio(c)) {
+            // An audio clip that plays another sound now (it was reversed, bounced or joined) leaves its link.
+            bool shared = false;
+            for (const auto& t : tracks_)
+                for (const auto& o : t.clips) shared = shared || (o.link == c.link && o.id != c.id && isAudio(o) && sameSource(o, c));
+            if (!shared) {
+                c.link.clear();
+                left = true;
+                continue;
+            }
+        }
         auto it = links_.find(c.link);
         if (it == links_.end()) {
             links_[c.link].take(c);
@@ -85,6 +136,7 @@ void Session::syncLinks(TrackModel& m) {
                 if (&t != &m && std::find(others.begin(), others.end(), &t) == others.end()) others.push_back(&t);
             }
     }
+    if (left) rememberLinks();  // the clip it left behind may be alone now
     for (TrackModel* t : others) {
         pushClips(*t);
         notify(SessionEvent::Kind::Clips, t->id);
@@ -103,15 +155,23 @@ bool Session::linkClips(const std::vector<ClipRef>& refs, std::string& error) {
             error = "no clip '" + r.clip + "' on track '" + r.track + "'";
             return false;
         }
-        if (!linkable(*clip)) {
-            error = "Only MIDI clips link: '" + r.clip + "' is audio";
+        if (isAudio(*clip) && !clip->audio) {
+            error = "'" + r.clip + "' has no audio to share";
+            return false;
+        }
+        if (!found.empty() && isAudio(*found.front().second) != isAudio(*clip)) {
+            error = "A link holds MIDI clips or audio clips, not both";
+            return false;
+        }
+        if (!found.empty() && isAudio(*clip) && !sameSource(*found.front().second, *clip)) {
+            error = "Linked audio clips play the same file: '" + r.clip + "' plays another";
             return false;
         }
         const bool twice = std::any_of(found.begin(), found.end(), [&](const auto& f) { return f.second == clip; });
         if (!twice) found.push_back({m, clip});
     }
     if (found.size() < 2) {
-        error = "Linking takes two or more MIDI clips";
+        error = "Linking takes two or more clips";
         return false;
     }
     EditScope editScope(*this, "Link clips");

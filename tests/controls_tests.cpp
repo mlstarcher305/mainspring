@@ -740,6 +740,92 @@ TEST_CASE("MIDI learn binds the next controller to a control") {
     CHECK_FALSE(s.handleMidiControl(1, 7, 0));
 }
 
+TEST_CASE("Controls that follow a MIDI controller report where they stand") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    CHECK(s.midiControlPositions().empty());
+    s.learnControl("t2", "gain");
+    REQUIRE(s.handleMidiControl(3, 21, 0));
+    s.learnControl("t2", "mute");
+    REQUIRE(s.handleMidiControl(3, 22, 0));
+    s.learnControl("t1", "gain");
+    REQUIRE(s.handleOscControl("/fader", 0.0f));  // an OSC source is not a MIDI one
+
+    const auto at = [&](int cc) {
+        for (const auto& p : s.midiControlPositions())
+            if (p.channel == 3 && p.cc == cc) return p.value;
+        return -1;
+    };
+    REQUIRE(s.midiControlPositions().size() == 2);
+    // What a controller sent is what comes back, at every step of its travel.
+    for (int v = 0; v <= 127; ++v) {
+        REQUIRE(s.handleMidiControl(3, 21, v));
+        CHECK(at(21) == v);
+    }
+    // A change from somewhere else moves the fader: unity gain is the middle.
+    std::string error;
+    REQUIRE(s.setControl("t2", "gain", 1.0f, error));
+    CHECK(at(21) == 64);
+    REQUIRE(s.setControl("t2", "gain", 0.0f, error));
+    CHECK(at(21) == 0);
+    // A button is lit or dark.
+    CHECK(at(22) == 0);
+    REQUIRE(s.setControl("t2", "mute", 1.0f, error));
+    CHECK(at(22) == 127);
+    REQUIRE(s.undo());
+    CHECK(at(22) == 0);
+    CHECK(s.unlearnControl("t2", "gain"));
+    CHECK(at(21) == -1);
+}
+
+TEST_CASE("OSC learn binds the next OSC address to a control") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    CHECK_FALSE(s.handleOscControl("/1/fader1", 0.5f));  // nothing follows it yet
+    s.learnControl("t2", "gain");
+    CHECK_FALSE(s.handleOscControl("fader", 0.5f));  // not an address
+    CHECK(s.learning().first == "t2");
+    CHECK(s.handleOscControl("/1/fader1", 0.2f));  // learned, not moved
+    CHECK(s.learning().first.empty());
+    CHECK(find(s.controls("t2"), "gain")->learned == "osc /1/fader1");
+    CHECK(s.handleOscControl("/1/fader1", 1.0f));
+    CHECK(s.state().tracks[1].gain == doctest::Approx(4.0f));
+    CHECK(s.handleOscControl("/1/fader1", 0.5f));  // the middle of the travel is unity gain
+    CHECK(s.state().tracks[1].gain == doctest::Approx(1.0f).epsilon(0.03));
+    CHECK(s.handleOscControl("/1/fader1", 7.0f));  // out of range is the end of the travel
+    CHECK(s.state().tracks[1].gain == doctest::Approx(4.0f));
+    CHECK_FALSE(s.handleOscControl("/1/fader2", 0.5f));  // another address
+    CHECK_FALSE(s.handleMidiControl(1, 0, 64));  // and no MIDI controller came with it
+
+    // A toggle is on from the middle up.
+    s.learnControl("t2", "mute");
+    CHECK(s.handleOscControl("/1/toggle1", 1.0f));
+    CHECK(s.handleOscControl("/1/toggle1", 1.0f));
+    CHECK(s.state().tracks[1].muted);
+    CHECK(s.handleOscControl("/1/toggle1", 0.0f));
+    CHECK_FALSE(s.state().tracks[1].muted);
+
+    // Learning a MIDI controller for the same control replaces the address, and the other way round.
+    s.learnControl("t2", "gain");
+    CHECK(s.handleMidiControl(1, 7, 10));
+    CHECK(find(s.controls("t2"), "gain")->learned == "ch1 cc7");
+    CHECK_FALSE(s.handleOscControl("/1/fader1", 0.5f));
+    s.learnControl("t2", "gain");
+    CHECK(s.handleOscControl("/1/fader1", 0.5f));
+    CHECK_FALSE(s.handleMidiControl(1, 7, 64));
+
+    // Saved with the project.
+    std::string error;
+    Session again;
+    again.prepare(48000.0, 256, 0, 2);
+    REQUIRE(again.loadJson(s.toJson(), "", error));
+    CHECK(find(again.controls("t2"), "gain")->learned == "osc /1/fader1");
+    CHECK(again.handleOscControl("/1/fader1", 1.0f));
+    CHECK(again.state().tracks[1].gain == doctest::Approx(4.0f));
+    CHECK(again.unlearnControl("t2", "gain"));
+    CHECK_FALSE(again.handleOscControl("/1/fader1", 0.0f));
+}
+
 TEST_CASE("meters show peak, RMS and clipping; loudness is measured on the mix outputs") {
     Session s;
     s.prepare(48000.0, 256, 0, 2);
@@ -1105,6 +1191,24 @@ TEST_CASE("MPE bend range: a track's setting scales the bends, is told to the in
     s.play();
     run(s, 0.2);
     CHECK(ranges() == std::vector<int>(15, 24));  // told again as play starts on a clip with expression
+    {
+        // The MPE layout goes first: RPN 6 on channel 1 with 15 member channels, then the ranges.
+        int layoutAt = -1, firstRangeAt = -1, layouts = 0;
+        for (size_t i = 0; i + 2 < spy->events.size(); ++i) {
+            const auto& a = spy->events[i];
+            const auto& b = spy->events[i + 1];
+            const auto& c3 = spy->events[i + 2];
+            if (a.status == 0xB0 && a.data1 == 101 && a.data2 == 0 && b.status == 0xB0 && b.data1 == 100 && b.data2 == 6 &&
+                c3.status == 0xB0 && c3.data1 == 6 && c3.data2 == 15) {
+                ++layouts;
+                if (layoutAt < 0) layoutAt = static_cast<int>(i);
+            }
+            if (firstRangeAt < 0 && (a.status & 0xF0) == 0xB0 && (a.status & 0x0F) != 0 && a.data1 == 6) firstRangeAt = static_cast<int>(i);
+        }
+        CHECK(layouts == 1);
+        CHECK(layoutAt >= 0);
+        CHECK(layoutAt < firstRangeAt);
+    }
     CHECK(bendSent() == doctest::Approx(8191 / 2).epsilon(0.01));
     s.stop();
     s.stop();

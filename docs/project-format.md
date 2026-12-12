@@ -251,3 +251,7 @@ and to `.git/config` (or with `git config`):
     name = Signalbox project merge
     driver = signalbox project merge %O %A %B --out %A
 ```
+
+## Other programs
+
+To move a song to or from Bitwig Studio, Studio One or Cubase, see [DAWPROJECT.md](DAWPROJECT.md).

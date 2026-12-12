@@ -1,0 +1,80 @@
+# Tuning
+
+A clock can have a **tuning**: where each key sounds when it is not the usual twelve equal steps to the
+octave. Just intonation, old keyboard temperaments, 19 or 31 steps to the octave, quarter tones,
+Bohlen-Pierce, or any scale from a Scala file. Everything the clock's tracks play is in it: clips, what
+their MIDI effects make of them, and the notes you play on a keyboard.
+
+The tuning belongs to the clock, like the [key](KEYS.md), so two clocks can run side by side in two tunings.
+
+## In the app
+
+Click the key button on a clock's strip and open **Tuning**:
+
+- **Twelve equal steps** is the usual tuning (no tuning).
+- The presets: Just intonation, Pythagorean, Quarter-comma meantone, Werckmeister III, Kirnberger III, 5, 7,
+  19, 22, 24, 31 and 53 equal steps, and Bohlen-Pierce.
+- **Scala file...** loads a `.scl` file. Thousands of scales are published in that format.
+- **Laid out from** picks the note the tuning starts on. That note keeps its usual pitch and the others
+  are measured from it. A new tuning starts from the root of the clock's key, or from C.
+
+A clock in a tuning shows ≈ after its key, and the tooltip names the tuning.
+
+## How the keys are laid out
+
+A tuning is a list of steps above its root, in cents, the last one being the period (1200 for an octave).
+A tuning with twelve steps keeps the keyboard as it is and moves each note a little. A tuning with another
+number of steps repeats every that many keys: in 19 equal steps the octave is 19 keys up, and in a
+five-note scale every key is a scale note and the octave is five keys up.
+
+The piano roll follows: in a tuning with other than twelve steps each key is drawn light or dark by the
+note it sounds nearest to, and the key where the tuning starts again carries the name of the note it
+sounds (C4, C5 and so on), so the octaves are easy to find. Every other key shows how many cents it sits from
+the nearest of the twelve usual notes (+14, -31) once the rows are tall enough to read, in any tuning.
+
+## What plays it
+
+Signalbox plays a tuned note as the nearest ordinary key plus a small pitch bend, with each note on a MIDI
+channel of its own. That is MPE, the way [notes with their own bends](MPE.md) play. The tuning is applied
+last, just before the instrument, so clips and MIDI effects (arpeggiator, chord, scale) keep working with
+the notes as written.
+
+- The built-in synth plays it as written.
+- The built-in synth, the sampler (when it plays one file across the keys) and every Faust instrument follow
+  the tuning with nothing to set up: each voice takes the bend of its own channel. A sampler kit and the
+  drum machine play each sound at its own pitch, so a tuning passes them by.
+- AU, VST3 and CLAP instruments need MPE turned on, with the same bend range as the track (48 semitones
+  unless you changed it). An instrument without MPE hears one channel's bend for all its notes and will
+  sound wrong on chords.
+- A MIDI output to hardware sends the same channels; set the output to "Channel: as played".
+- Drum machines and samplers that map sounds to keys should stay on a clock without a tuning: in a tuning
+  a note may play a neighbouring key.
+
+## From the API
+
+```js
+await sb.clocks.setTuning({ clock: 'a', preset: '19equal' });
+await sb.clocks.setTuning({ clock: 'a', preset: 'just', root: 62 });        // pure intervals from D
+await sb.clocks.setTuning({ clock: 'a', cents: [240, 480, 720, 960, 1200], name: 'Five equal' });
+await sb.clocks.setTuning({ clock: 'a', scala: fs.readFileSync('bayati.scl', 'utf8') });
+await sb.clocks.setTuning({ clock: 'a' });                                    // twelve equal steps again
+const { tunings } = await sb.clocks.tunings();                                // the presets, with their cents
+```
+
+```sh
+signalbox clocks set-tuning a --preset meantone
+signalbox clocks set-tuning a --cents '[200, 400, 700, 900, 1200]' --root 57
+signalbox clocks tunings
+```
+
+- `root` is a key number (60 is middle C, 69 the A at 440 Hz). Default 60.
+- The clock's state has `tuning: {id?, name, root, cents}` while it has one. Setting a tuning is one undo step.
+- In the project file a clock stores `"tuning": {"name": "19equal", "root": 60, "cents": [...]}`. The cents
+  are always written, so a file opens the same when a preset changes or does not exist.
+
+## Not yet
+
+- More than 15 notes at once share channels, so very thick chords can go out of tune for a moment.
+- A change of tuning ends the notes that are sounding.
+- WebAssembly instruments get the same MIDI, but the bundled ones do not follow per-channel bends.
+- Tunings that change along the clock, and Scala keyboard mappings (`.kbm`).

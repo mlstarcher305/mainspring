@@ -469,6 +469,80 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_setTuning",
+    "method": "clocks.setTuning",
+    "description": "Set or clear the tuning of a clock.\n\nA clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. It is one undo step and is saved with the project.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put clock a in quarter tones around A 440): {\"clock\":\"a\",\"preset\":\"24equal\",\"root\":69}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "preset": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "The id of a tuning from clocks.tunings, such as just, meantone, 19equal or bohlen-pierce."
+        },
+        "cents": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 512,
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 12000
+          },
+          "description": "The steps of one period above the root, in cents, rising; the last is the period. [100, 200, ... 1200] is twelve equal steps."
+        },
+        "scala": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The text of a Scala scale file (.scl)."
+        },
+        "root": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "default": 60,
+          "description": "The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "A name to show for `cents`. A preset is shown by its own name and a Scala file by its description."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clocks_tunings",
+    "method": "clocks.tunings",
+    "description": "List the tunings that come with Signalbox.\n\nThe presets clocks.setTuning takes by id: just intonation, historical temperaments, equal divisions of the octave and Bohlen-Pierce. Each comes with its steps in cents, so a program can show or change them and send the result as `cents`.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_setKeyChanges",
     "method": "clocks.setKeyChanges",
     "description": "Set the key changes along a clock.\n\nThe key from `clocks.setKey` holds from the clock's start. Each change here takes over from its place on: Scale MIDI effects whose Key is set to Clock follow the key in force at each note. A change with no scale is a stretch with no key. The list replaces the one before and an empty list clears it; two changes at one place keep the later one, and a change that repeats the key before it is dropped. It is one undo step and is saved with the project.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Go up a tone at bar 9 of clock a): {\"clock\":\"a\",\"changes\":[{\"at\":32,\"root\":2,\"scale\":\"major\"}]}",
@@ -3400,7 +3474,7 @@ export const tools = [
   {
     "name": "clips_link",
     "method": "clips.link",
-    "description": "Link MIDI clips so they share their notes.\n\nLinked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Make the second clip a linked copy of the first): {\"clips\":[{\"track\":\"bells\",\"clip\":\"c1\"},{\"track\":\"bells\",\"clip\":\"c2\"}]}",
+    "description": "Link clips so they share their content.\n\nLinked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Make the second clip a linked copy of the first): {\"clips\":[{\"track\":\"bells\",\"clip\":\"c1\"},{\"track\":\"bells\",\"clip\":\"c2\"}]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3430,7 +3504,7 @@ export const tools = [
           },
           "minItems": 2,
           "maxItems": 4096,
-          "description": "Two or more MIDI clips. The first one's notes become everyone's."
+          "description": "Two or more MIDI clips, or two or more audio clips of one file. The first one's content becomes everyone's."
         }
       },
       "required": [
@@ -3447,7 +3521,7 @@ export const tools = [
   {
     "name": "clips_unlink",
     "method": "clips.unlink",
-    "description": "Unlink clips so each keeps its own notes.\n\nEach listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (A clip that is not linked is left alone): {\"clips\":[{\"track\":\"bells\",\"clip\":\"c1\"}]}",
+    "description": "Unlink clips so each keeps its own content.\n\nEach listed clip leaves its link with the notes (or, for an audio clip, the gain and envelope) it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (A clip that is not linked is left alone): {\"clips\":[{\"track\":\"bells\",\"clip\":\"c1\"}]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3631,7 +3705,7 @@ export const tools = [
   {
     "name": "clips_setPattern",
     "method": "clips.setPattern",
-    "description": "Write a MIDI clip as a text pattern.\n\nTurns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 <g4 b4>`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) note numbers, or steps of the clock's key (`s1 s3 s5`; `s1'` is the key's own chord on that step, `s5'7` its seventh; C major with no key). Patterns in steps are read again when the key changes. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `<a b>` takes turns each cycle, `a|b` takes one of them each cycle by chance (fixed when the text is read; eight cycles are written), `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a^` is an accent and `a^0.4` a velocity, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Kick and snare, turn about, over four quarters): {\"track\":\"bells\",\"clip\":\"c1\",\"pattern\":\"bd sn bd sn\",\"cycle\":4}",
+    "description": "Write a MIDI clip as a text pattern.\n\nTurns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 <g4 b4>`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`, `{bd sn hh}%4`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) note numbers, or steps of the clock's key (`s1 s3 s5`; `s1'` is the key's own chord on that step, `s5'7` its seventh; C major with no key). Patterns in steps are read again when the key changes. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `<a b>` takes turns each cycle, `a|b` takes one of them each cycle by chance (fixed when the text is read; eight cycles are written), `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a^` is an accent and `a^0.4` a velocity, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Kick and snare, turn about, over four quarters): {\"track\":\"bells\",\"clip\":\"c1\",\"pattern\":\"bd sn bd sn\",\"cycle\":4}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4276,7 +4350,7 @@ export const tools = [
   {
     "name": "clips_toMidi",
     "method": "clips.toMidi",
-    "description": "Write the notes heard in an audio clip as a MIDI clip.\n\nListens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody, a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Turn a bell sample into its note on a new track): {\"track\":\"bells\",\"clip\":\"c1\"}",
+    "description": "Write the notes heard in an audio clip as a MIDI clip.\n\nListens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode expressive is melody that also gives each note the pitch movement heard inside it (vibrato, a scoop, drift) as the note's own bend, as an MPE controller would have played it, and joins two notes connected by a slide into one bent note. Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits, an open hi-hat (46) or crash cymbal (49) when a bright hit rings on, or a low, mid or high tom (45, 47, 50) when it rings at a clear pitch. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody (expressive too), a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Turn a bell sample into its note on a new track): {\"track\":\"bells\",\"clip\":\"c1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4296,10 +4370,11 @@ export const tools = [
           "type": "string",
           "enum": [
             "melody",
+            "expressive",
             "drums"
           ],
           "default": "melody",
-          "description": "melody (one note at a time) or drums."
+          "description": "melody (one note at a time), expressive (melody with each note's pitch movement as its own bend) or drums."
         },
         "toTrack": {
           "type": "string",
@@ -5394,7 +5469,7 @@ export const tools = [
               "type": "string",
               "minLength": 1,
               "maxLength": 300,
-              "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, midifx:INDEX:ID (a parameter of the MIDI effect at that place in the track's chain; it follows the effect when the chain changes), bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout."
+              "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, midifx:INDEX:ID (a parameter of the MIDI effect at that place in the track's chain; it follows the effect when the chain changes), mod:ID:SETTING (a setting of one of the strip's own modulators, such as an LFO's rate: mod:m1:rate; it goes when the modulator is removed), bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout."
             },
             "main": {
               "type": "boolean",
@@ -5511,7 +5586,7 @@ export const tools = [
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 300,
-                "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, midifx:INDEX:ID (a parameter of the MIDI effect at that place in the track's chain; it follows the effect when the chain changes), bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout."
+                "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, midifx:INDEX:ID (a parameter of the MIDI effect at that place in the track's chain; it follows the effect when the chain changes), mod:ID:SETTING (a setting of one of the strip's own modulators, such as an LFO's rate: mod:m1:rate; it goes when the modulator is removed), bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout."
               },
               "main": {
                 "type": "boolean",
@@ -5711,7 +5786,7 @@ export const tools = [
   {
     "name": "mixer_learn",
     "method": "mixer.learn",
-    "description": "MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Learn the bells' fader): {\"strip\":\"bells\",\"control\":\"gain\"}",
+    "description": "Learn: the next MIDI control change or OSC message Signalbox receives will move this control. No strip cancels.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Learn the bells' fader): {\"strip\":\"bells\",\"control\":\"gain\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5729,6 +5804,38 @@ export const tools = [
         }
       },
       "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_oscControl",
+    "method": "mixer.oscControl",
+    "description": "Move the control that has learned an OSC address, or teach the address to the control that is waiting to learn.\n\nOSC learn. Any OSC message Signalbox receives at an address that is not one of its own (so not under `/signalbox/`) arrives here with its first number as the value: a fader on a phone or tablet layout sends `/1/fader1 0.5`, say. While a control is waiting to learn (`mixer.learn`, or MIDI learn in the app) the address becomes its source, in place of any MIDI controller it had. After that a value from 0 to 1 moves the control over its whole range, and a toggle is on from 0.5 up. Learned addresses are saved with the project, show as `osc /1/fader1` in `mixer.controls`, and `mixer.unlearn` forgets them. Call this method directly to move learned controls from an extension.\n\nExample (A fader nothing has learned yet): {\"address\":\"/1/fader1\",\"value\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "The OSC address, starting with a slash."
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1,
+          "description": "Where the fader is, from 0 to 1. A button sends 1 for down and 0 for up."
+        }
+      },
+      "required": [
+        "address"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -5834,7 +5941,7 @@ export const tools = [
   {
     "name": "mixer_spectrum",
     "method": "mixer.spectrum",
-    "description": "Read the spectrum of the mix outputs or of a sum group, now.\n\nHow much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.\n\nCan fail with: 1001 Not found.\n\nExample (Eight bands of the main group before playing): {\"strip\":\"main\",\"bands\":8}",
+    "description": "Read the spectrum of the mix outputs, a sum group or a track, now.\n\nHow much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. A track's spectrum is taken after its effects and before its fader, so it does not move with the volume. Vca groups have no spectrum.\n\nCan fail with: 1001 Not found.\n\nExample (Eight bands of the main group before playing): {\"strip\":\"main\",\"bands\":8}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5842,7 +5949,7 @@ export const tools = [
           "type": "string",
           "minLength": 1,
           "maxLength": 64,
-          "description": "\"mix\" (the default) for the mix outputs, or a sum group's id."
+          "description": "\"mix\" (the default) for the mix outputs, a sum group's id or a track's id."
         },
         "bands": {
           "type": "integer",
@@ -8819,6 +8926,57 @@ export const tools = [
                     "minimum": 0,
                     "maximum": 0.95,
                     "description": "Samples: where playing starts, as a fraction of the file."
+                  },
+                  "effects": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind"
+                      ],
+                      "description": "An audio effect on one drum pad: what slots.set would load into an insert slot.",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "builtin",
+                            "faust",
+                            "plugin",
+                            "wasm",
+                            "clap",
+                            "rack"
+                          ],
+                          "description": "As for slots.set. Only audio effects go on a pad."
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "Built-in name, or a display name for Faust code or a WebAssembly module."
+                        },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 1000000,
+                          "description": "Faust source code, a WebAssembly module in base64, or a rack's JSON."
+                        },
+                        "path": {
+                          "type": "string",
+                          "maxLength": 4096,
+                          "description": "A .dsp, .wasm or .clap file. Only from programs on this computer."
+                        },
+                        "pluginId": {
+                          "type": "string",
+                          "maxLength": 1000,
+                          "description": "The plugin's identifier, for kind plugin or clap."
+                        },
+                        "sandbox": {
+                          "type": "boolean",
+                          "description": "For plugins: run it in its own process."
+                        }
+                      }
+                    },
+                    "description": "The pad's own effects, in order; this list replaces the one it has ([] takes them all away). An effect that stays in the list is kept loaded with its values. See docs/DRUMS.md."
                   }
                 },
                 "description": "Pad settings to change; leave out what stays."
@@ -8846,7 +9004,7 @@ export const tools = [
   {
     "name": "drums_setPad",
     "method": "drums.setPad",
-    "description": "Change one pad: what it plays, its note, name, colour, choke group or sound.\n\nLeave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Rename the clap and put it in choke group 2): {\"track\":\"bells\",\"pad\":3,\"change\":{\"name\":\"Big clap\",\"choke\":2}}",
+    "description": "Change one pad: what it plays, its note, name, colour, choke group or sound.\n\nLeave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only. effects replaces the pad's own effect chain; each effect passes the same checks as slots.set.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Rename the clap and put it in choke group 2): {\"track\":\"bells\",\"pad\":3,\"change\":{\"name\":\"Big clap\",\"choke\":2}}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -8995,6 +9153,57 @@ export const tools = [
               "minimum": 0,
               "maximum": 0.95,
               "description": "Samples: where playing starts, as a fraction of the file."
+            },
+            "effects": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "description": "An audio effect on one drum pad: what slots.set would load into an insert slot.",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "builtin",
+                      "faust",
+                      "plugin",
+                      "wasm",
+                      "clap",
+                      "rack"
+                    ],
+                    "description": "As for slots.set. Only audio effects go on a pad."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Built-in name, or a display name for Faust code or a WebAssembly module."
+                  },
+                  "code": {
+                    "type": "string",
+                    "maxLength": 1000000,
+                    "description": "Faust source code, a WebAssembly module in base64, or a rack's JSON."
+                  },
+                  "path": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "description": "A .dsp, .wasm or .clap file. Only from programs on this computer."
+                  },
+                  "pluginId": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "The plugin's identifier, for kind plugin or clap."
+                  },
+                  "sandbox": {
+                    "type": "boolean",
+                    "description": "For plugins: run it in its own process."
+                  }
+                }
+              },
+              "description": "The pad's own effects, in order; this list replaces the one it has ([] takes them all away). An effect that stays in the list is kept loaded with its values. See docs/DRUMS.md."
             }
           },
           "description": "What to change."

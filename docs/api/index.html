@@ -58,6 +58,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setTempo">clocks.setTempo</a>
 <a href="#clocks.setMeter">clocks.setMeter</a>
 <a href="#clocks.setKey">clocks.setKey</a>
+<a href="#clocks.setTuning">clocks.setTuning</a>
+<a href="#clocks.tunings">clocks.tunings</a>
 <a href="#clocks.setKeyChanges">clocks.setKeyChanges</a>
 <a href="#clocks.setChords">clocks.setChords</a>
 <a href="#clocks.writeChords">clocks.writeChords</a>
@@ -143,6 +145,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.updateGroup">mixer.updateGroup</a>
 <a href="#mixer.removeGroup">mixer.removeGroup</a>
 <a href="#mixer.learn">mixer.learn</a>
+<a href="#mixer.oscControl">mixer.oscControl</a>
 <a href="#mixer.unlearn">mixer.unlearn</a>
 <a href="#mixer.meters">mixer.meters</a>
 <a href="#mixer.resetMeters">mixer.resetMeters</a>
@@ -442,6 +445,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-Readout">Readout</a>
 <a href="#type-RefusedCall">RefusedCall</a>
 <a href="#type-KeyChange">KeyChange</a>
+<a href="#type-ClockTuning">ClockTuning</a>
+<a href="#type-PadEffect">PadEffect</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -1082,6 +1087,110 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;scale&quot;: &quot;minor&quot;,
     &quot;name&quot;: &quot;D Minor&quot;
   }
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.setTuning"><h3>clocks.setTuning</h3><p class="sum">Set or clear the tuning of a clock.</p>
+<p class="desc">A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. It is one undo step and is saved with the project.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>preset</code></td><td><code>string</code></td><td>The id of a tuning from clocks.tunings, such as just, meantone, 19equal or bohlen-pierce. <span style="color:var(--muted)">(up to 100 characters)</span></td></tr>
+<tr><td><code>cents</code></td><td><code>number[]</code></td><td>The steps of one period above the root, in cents, rising; the last is the period. [100, 200, ... 1200] is twelve equal steps. <span style="color:var(--muted)">(at least 1 item, each &gt; 0, ≤ 12000)</span></td></tr>
+<tr><td><code>scala</code></td><td><code>string</code></td><td>The text of a Scala scale file (.scl). <span style="color:var(--muted)">(up to 65536 characters)</span></td></tr>
+<tr><td><code>root</code></td><td><code>number</code></td><td>The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz. <span style="color:var(--muted)">(≥ 0, ≤ 127)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>A name to show for `cents`. A preset is shown by its own name and a Scala file by its description. <span style="color:var(--muted)">(up to 100 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put clock a in quarter tones around A 440</div>
+<pre>await ms.clocks.setTuning({ clock: &quot;a&quot;, preset: &quot;24equal&quot;, root: 69 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.setTuning&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;preset&quot;: &quot;24equal&quot;,
+    &quot;root&quot;: 69
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;tuning&quot;: {
+    &quot;id&quot;: &quot;24equal&quot;,
+    &quot;name&quot;: &quot;24 equal steps (quarter tones)&quot;,
+    &quot;root&quot;: 69,
+    &quot;cents&quot;: [
+      50,
+      100,
+      150,
+      200,
+      250,
+      300,
+      350,
+      400,
+      450,
+      500,
+      550,
+      600,
+      650,
+      700,
+      750,
+      800,
+      850,
+      900,
+      950,
+      1000,
+      1050,
+      1100,
+      1150,
+      1200
+    ]
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.tunings"><h3>clocks.tunings</h3><p class="sum">List the tunings that come with Signalbox.</p>
+<p class="desc">The presets clocks.setTuning takes by id: just intonation, historical temperaments, equal divisions of the octave and Bohlen-Pierce. Each comes with its steps in cents, so a program can show or change them and send the result as `cents`.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ tunings: { id: string; name: string; cents: number[]; }[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Just intonation comes first</div>
+<pre>await ms.clocks.tunings();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.tunings&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;tunings&quot;: [
+    {
+      &quot;id&quot;: &quot;just&quot;,
+      &quot;name&quot;: &quot;Just intonation&quot;,
+      &quot;cents&quot;: [
+        111.731285,
+        203.910002,
+        315.641287,
+        386.313714,
+        498.044999,
+        590.223716,
+        701.955001,
+        813.686286,
+        884.358713,
+        1017.596288,
+        1088.268715,
+        1200
+      ]
+    }
+  ]
 }</pre></div></div>
 </section>
 <section class="m" id="clocks.setKeyChanges"><h3>clocks.setKeyChanges</h3><p class="sum">Set the key changes along a clock.</p>
@@ -2826,11 +2935,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
-<section class="m" id="clips.link"><h3>clips.link</h3><p class="sum">Link MIDI clips so they share their notes.</p>
-<p class="desc">Linked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.</p>
+<section class="m" id="clips.link"><h3>clips.link</h3><p class="sum">Link clips so they share their content.</p>
+<p class="desc">Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>clips</code> <span class="req">required</span></td><td><code>{ track: TrackId; clip: ClipId; }[]</code></td><td>Two or more MIDI clips. The first one's notes become everyone's. <span style="color:var(--muted)">(at least 2 items)</span></td></tr>
+<tr><td><code>clips</code> <span class="req">required</span></td><td><code>{ track: TrackId; clip: ClipId; }[]</code></td><td>Two or more MIDI clips, or two or more audio clips of one file. The first one's content becomes everyone's. <span style="color:var(--muted)">(at least 2 items)</span></td></tr>
 </table>
 <div>Result: <code>{ /** The id the linked clips now share. */ link: string; /** Every clip in the link, including ones that were in it before. */ clips: { track: TrackId; clip: ClipId; }[]; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
@@ -2887,8 +2996,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
-<section class="m" id="clips.unlink"><h3>clips.unlink</h3><p class="sum">Unlink clips so each keeps its own notes.</p>
-<p class="desc">Each listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.</p>
+<section class="m" id="clips.unlink"><h3>clips.unlink</h3><p class="sum">Unlink clips so each keeps its own content.</p>
+<p class="desc">Each listed clip leaves its link with the notes (or, for an audio clip, the gain and envelope) it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>clips</code> <span class="req">required</span></td><td><code>{ track: TrackId; clip: ClipId; }[]</code></td><td>The clips to unlink. <span style="color:var(--muted)">(at least 1 item)</span></td></tr>
@@ -3102,7 +3211,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="clips.setPattern"><h3>clips.setPattern</h3><p class="sum">Write a MIDI clip as a text pattern.</p>
-<p class="desc">Turns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 &lt;g4 b4&gt;`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) note numbers, or steps of the clock's key (`s1 s3 s5`; `s1'` is the key's own chord on that step, `s5'7` its seventh; C major with no key). Patterns in steps are read again when the key changes. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `&lt;a b&gt;` takes turns each cycle, `a|b` takes one of them each cycle by chance (fixed when the text is read; eight cycles are written), `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a^` is an accent and `a^0.4` a velocity, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.</p>
+<p class="desc">Turns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 &lt;g4 b4&gt;`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`, `{bd sn hh}%4`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) note numbers, or steps of the clock's key (`s1 s3 s5`; `s1'` is the key's own chord on that step, `s5'7` its seventh; C major with no key). Patterns in steps are read again when the key changes. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `&lt;a b&gt;` takes turns each cycle, `a|b` takes one of them each cycle by chance (fixed when the text is read; eight cycles are written), `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a^` is an accent and `a^0.4` a velocity, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -3847,12 +3956,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="clips.toMidi"><h3>clips.toMidi</h3><p class="sum">Write the notes heard in an audio clip as a MIDI clip.</p>
-<p class="desc">Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody, a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.</p>
+<p class="desc">Listens to an audio clip and adds a MIDI clip with what it hears, at the same place and of the same length. Mode melody follows one note at a time (a voice, a bass, a lead; about 40 Hz to 1500 Hz; chords are not understood). Mode expressive is melody that also gives each note the pitch movement heard inside it (vibrato, a scoop, drift) as the note's own bend, as an MPE controller would have played it, and joins two notes connected by a slide into one bent note. Mode drums turns each hit into a kick (note 36), snare (38) or closed hi-hat (42) by where its energy sits, an open hi-hat (46) or crash cymbal (49) when a bright hit rings on, or a low, mid or high tom (45, 47, 50) when it rings at a clear pitch. The notes go on toTrack, or on a new track when it is left out: a MIDI track for a melody (expressive too), a trigger track with the Drum Machine for drums. The audio clip stays as it is. One undo step.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>mode</code></td><td><code>&quot;melody&quot; | &quot;drums&quot;</code></td><td>melody (one note at a time) or drums. <span style="color:var(--muted)">(one of &quot;melody&quot;, &quot;drums&quot;)</span></td></tr>
+<tr><td><code>mode</code></td><td><code>&quot;melody&quot; | &quot;expressive&quot; | &quot;drums&quot;</code></td><td>melody (one note at a time), expressive (melody with each note's pitch movement as its own bend) or drums. <span style="color:var(--muted)">(one of &quot;melody&quot;, &quot;expressive&quot;, &quot;drums&quot;)</span></td></tr>
 <tr><td><code>toTrack</code></td><td><code>TrackId</code></td><td>A track that holds notes, to put the clip on. Left out: a new track. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>sensitivity</code></td><td><code>number</code></td><td>0 keeps only clear, loud notes and strong hits; 1 takes quiet ones too. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
 </table>
@@ -5837,7 +5946,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/removeGroup &quot;g1&quot;</pre>
 </section>
-<section class="m" id="mixer.learn"><h3>mixer.learn</h3><p class="sum">MIDI learn: the next MIDI control change Signalbox receives will move this control. No strip cancels.</p>
+<section class="m" id="mixer.learn"><h3>mixer.learn</h3><p class="sum">Learn: the next MIDI control change or OSC message Signalbox receives will move this control. No strip cancels.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/learn strip control</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code></td><td><code>StripId</code></td><td>The strip; leave out to cancel learning. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -5862,6 +5971,31 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;control&quot;: &quot;gain&quot;
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/learn &quot;bells&quot; &quot;gain&quot;</pre>
+</section>
+<section class="m" id="mixer.oscControl"><h3>mixer.oscControl</h3><p class="sum">Move the control that has learned an OSC address, or teach the address to the control that is waiting to learn.</p>
+<p class="desc">OSC learn. Any OSC message Signalbox receives at an address that is not one of its own (so not under `/signalbox/`) arrives here with its first number as the value: a fader on a phone or tablet layout sends `/1/fader1 0.5`, say. While a control is waiting to learn (`mixer.learn`, or MIDI learn in the app) the address becomes its source, in place of any MIDI controller it had. After that a value from 0 to 1 moves the control over its whole range, and a toggle is on from 0.5 up. Learned addresses are saved with the project, show as `osc /1/fader1` in `mixer.controls`, and `mixer.unlearn` forgets them. Call this method directly to move learned controls from an extension.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>address</code> <span class="req">required</span></td><td><code>string</code></td><td>The OSC address, starting with a slash. <span style="color:var(--muted)">(2 to 200 characters)</span></td></tr>
+<tr><td><code>value</code></td><td><code>number</code></td><td>Where the fader is, from 0 to 1. A button sends 1 for down and 0 for up. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+</table>
+<div>Result: <code>{ address: string; /** A control was waiting and now follows this address. */ learned: boolean; /** A control that follows this address moved. */ moved: boolean; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A fader nothing has learned yet</div>
+<pre>await ms.mixer.oscControl({ address: &quot;/1/fader1&quot;, value: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.oscControl&quot;,
+  &quot;params&quot;: {
+    &quot;address&quot;: &quot;/1/fader1&quot;,
+    &quot;value&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;address&quot;: &quot;/1/fader1&quot;,
+  &quot;learned&quot;: false,
+  &quot;moved&quot;: false
+}</pre></div></div>
 </section>
 <section class="m" id="mixer.unlearn"><h3>mixer.unlearn</h3><p class="sum">Forget the MIDI control learned for a control.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/unlearn strip control</span><span class="tag">sends mixer.changed</span></div>
@@ -6010,11 +6144,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/loudness &quot;drums&quot;</pre>
 </section>
-<section class="m" id="mixer.spectrum"><h3>mixer.spectrum</h3><p class="sum">Read the spectrum of the mix outputs or of a sum group, now.</p>
-<p class="desc">How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.</p>
+<section class="m" id="mixer.spectrum"><h3>mixer.spectrum</h3><p class="sum">Read the spectrum of the mix outputs, a sum group or a track, now.</p>
+<p class="desc">How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. A track's spectrum is taken after its effects and before its fader, so it does not move with the volume. Vca groups have no spectrum.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>strip</code></td><td><code>StripId</code></td><td>&quot;mix&quot; (the default) for the mix outputs, or a sum group's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>strip</code></td><td><code>StripId</code></td><td>&quot;mix&quot; (the default) for the mix outputs, a sum group's id or a track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>bands</code></td><td><code>number</code></td><td>How many bands, 8 to 256 (other values are brought into that range).</td></tr>
 </table>
 <div>Result: <code>{ /** &quot;mix&quot; or the group's id. */ strip: string; /** The engine's sample rate, Hz. */ sampleRate: number; /** The centre of each band, Hz, low to high. */ frequencies: number[]; /** The level of each band, dBFS (-120 for nothing). */ levels: number[]; }</code></div>
@@ -6054,15 +6188,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     -120
   ]
 }</pre></div></div>
-<div class="lbl" style="margin-top:14px;font-weight:600">A track has no spectrum</div>
-<pre>await ms.mixer.spectrum({ strip: &quot;drums&quot; });</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">A strip that is not there has no spectrum</div>
+<pre>await ms.mixer.spectrum({ strip: &quot;nope&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
 <pre>{
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;mixer.spectrum&quot;,
   &quot;params&quot;: {
-    &quot;strip&quot;: &quot;drums&quot;
+    &quot;strip&quot;: &quot;nope&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
@@ -11185,7 +11319,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/drums/set &quot;bells&quot; &quot;nope&quot;</pre>
 </section>
 <section class="m" id="drums.setPad"><h3>drums.setPad</h3><p class="sum">Change one pad: what it plays, its note, name, colour, choke group or sound.</p>
-<p class="desc">Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only.</p>
+<p class="desc">Leave out what stays. Sound values (tune ... start) are the slot's parameters, so they change like mixer.setParameter (and stop automation of them from playing until re-enabled, as any hand move does). Giving a source of sample with a path, or of synth with a model, starts the pad from that voice's own sound unless sound values are given too. A path is local only. effects replaces the pad's own effect chain; each effect passes the same checks as slots.set.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -11255,6 +11389,46 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;hits&quot;: 0,
   &quot;playing&quot;: 0,
   &quot;tune&quot;: -3
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put a tuner on the kick alone <span style="font-weight:400">(after slots.set)</span></div>
+<pre>await ms.drums.setPad({ track: &quot;bells&quot;, pad: 0, change: {effects: [{kind: &quot;builtin&quot;, name: &quot;tuner&quot;}]} });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;drums.setPad&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;pad&quot;: 0,
+    &quot;change&quot;: {
+      &quot;effects&quot;: [
+        {
+          &quot;kind&quot;: &quot;builtin&quot;,
+          &quot;name&quot;: &quot;tuner&quot;
+        }
+      ]
+    }
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;index&quot;: 0,
+  &quot;bank&quot;: 0,
+  &quot;row&quot;: 0,
+  &quot;column&quot;: 0,
+  &quot;note&quot;: 36,
+  &quot;label&quot;: &quot;Kick&quot;,
+  &quot;shade&quot;: &quot;#e11d48&quot;,
+  &quot;source&quot;: &quot;synth&quot;,
+  &quot;model&quot;: &quot;kick&quot;,
+  &quot;character&quot;: &quot;analog&quot;,
+  &quot;light&quot;: &quot;ready&quot;,
+  &quot;hits&quot;: 0,
+  &quot;playing&quot;: 0,
+  &quot;effects&quot;: [
+    {
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;tuner&quot;
+    }
+  ]
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">No pad 40 in one bank <span style="font-weight:400">(after slots.set)</span></div>
 <pre>await ms.drums.setPad({ track: &quot;bells&quot;, pad: 40, change: {tune: 1} });</pre>
@@ -12031,6 +12205,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   chords?: ChordChange[];
   /** Key changes after the start, in order. Present only when there are any. */
   keyChanges?: KeyChange[];
+  /** Present when the clock has a tuning other than twelve equal steps. */
+  tuning?: ClockTuning;
 };</pre></section>
 <section class="m" id="type-ClockPosition"><h3>ClockPosition</h3>
 <pre>type ClockPosition = {
@@ -12189,7 +12365,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   crossfade?: number;
   /** Tempo-following audio clips: warp markers (clips.setWarp), in order. Left out when there are none. */
   warp?: WarpMarker[];
-  /** MIDI clips with the same link share their notes, controller points and loop length (see clips.link). Left out for a clip on its own. */
+  /** Clips with the same link share their content (see clips.link): notes, controller points and loop length for MIDI clips, gain and gain envelope for audio clips. Left out for a clip on its own. */
   link?: string;
   /** Set on a MIDI clip written as a text pattern (see clips.setPattern): its notes come from the text. Left out for a clip whose notes were drawn, recorded or edited by hand. */
   pattern?: ClipPattern;
@@ -12322,7 +12498,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** Bend of the ramp to the next point: 0 (the default) is a straight line, above 0 starts slowly and speeds up, below 0 starts fast and eases in. */
   curve?: number;
 };</pre></section>
-<section class="m" id="type-AutomationTarget"><h3>AutomationTarget</h3><p class="desc">What a lane moves: gain, pan, mute, send:N (a send's level), param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters), played with the audio; or intensity (groups), mix:SLOT, bypass:SLOT, midifx:INDEX:ID (a parameter of a MIDI effect in a track's chain, by its place and the parameter's id; see midifx.list), port:PORT:NAME or value:NAME (any control a strip shows, see mixer.controls), set as the playhead moves (about 50 times a second).</p>
+<section class="m" id="type-AutomationTarget"><h3>AutomationTarget</h3><p class="desc">What a lane moves: gain, pan, mute, send:N (a send's level), param:SLOT:ID (a parameter of the processor in a slot, by its id; see mixer.parameters), played with the audio; or intensity (groups), mix:SLOT, bypass:SLOT, midifx:INDEX:ID (a parameter of a MIDI effect in a track's chain, by its place and the parameter's id; see midifx.list), mod:ID:SETTING (a setting of one of the strip's own modulators, such as mod:m1:rate; see mixer.modulators), port:PORT:NAME or value:NAME (any control a strip shows, see mixer.controls), set as the playhead moves (about 50 times a second).</p>
 <pre>type AutomationTarget = string;</pre></section>
 <section class="m" id="type-AutomationLane"><h3>AutomationLane</h3>
 <pre>type AutomationLane = {
@@ -12579,7 +12755,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   default?: number;
   /** The value at the middle of the travel, for skewed ranges. */
   mid?: number;
-  /** What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, midifx:INDEX:ID (a parameter of the MIDI effect at that place in the track's chain; it follows the effect when the chain changes), bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout. */
+  /** What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, midifx:INDEX:ID (a parameter of the MIDI effect at that place in the track's chain; it follows the effect when the chain changes), mod:ID:SETTING (a setting of one of the strip's own modulators, such as an LFO's rate: mod:m1:rate; it goes when the modulator is removed), bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout. */
   target: string;
   /** The strip's main fader. */
   main?: boolean;
@@ -13222,7 +13398,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   velocity?: number;
   /** Samples: where playing starts, as a fraction of the file. */
   start?: number;
-  /** Why its sample does not play; empty when fine. */
+  /** Why its sample does not play, or which of its effects did not load and why; empty when fine. */
   error?: string;
   /** The pad's state for a light on a pad controller: empty (off), ready (dim in its colour), playing (bright), muted, error. */
   light: &quot;empty&quot; | &quot;ready&quot; | &quot;playing&quot; | &quot;muted&quot; | &quot;error&quot;;
@@ -13230,6 +13406,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   hits: number;
   /** Sounds of this pad ringing now. */
   playing: number;
+  /** Effects only this pad's sound goes through, in order, before it joins the other pads. Left out when it has none. The parameters of effect K (from 1) on pad N (from 1) are the slot's parameters &quot;pN.fxK.&lt;id&gt;&quot;: read them with mixer.parameters, set them with mixer.setParameter. */
+  effects?: PadEffect[];
 };</pre></section>
 <section class="m" id="type-DrumKit"><h3>DrumKit</h3><p class="desc">A drum rack: the instrument of drum machine and drum rack tracks (slot kind drums). Its kit is saved with the project; files of it (format signalbox-drums) are presets.</p>
 <pre>type DrumKit = {
@@ -13284,6 +13462,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   velocity?: number;
   /** Samples: where playing starts, as a fraction of the file. */
   start?: number;
+  /** The pad's own effects, in order; this list replaces the one it has ([] takes them all away). An effect that stays in the list is kept loaded with its values. See docs/DRUMS.md. */
+  effects?: PadEffect[];
 };</pre></section>
 <section class="m" id="type-DrumPadLight"><h3>DrumPadLight</h3>
 <pre>type DrumPadLight = {
@@ -13470,6 +13650,32 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   scale?: ScaleId;
   /** The key as people say it, such as &quot;D Major&quot;. In results only. */
   name?: string;
+};</pre></section>
+<section class="m" id="type-ClockTuning"><h3>ClockTuning</h3><p class="desc">The tuning notes on a clock play in.</p>
+<pre>type ClockTuning = {
+  /** The preset's id, when the tuning is one of clocks.tunings. */
+  id?: string;
+  /** The preset's name, a Scala file's description, or the name given with the cents. */
+  name: string;
+  /** The key that keeps its usual pitch. */
+  root: number;
+  /** The steps of one period above the root; the last is the period. */
+  cents: number[];
+};</pre></section>
+<section class="m" id="type-PadEffect"><h3>PadEffect</h3><p class="desc">An audio effect on one drum pad: what slots.set would load into an insert slot.</p>
+<pre>type PadEffect = {
+  /** As for slots.set. Only audio effects go on a pad. */
+  kind: &quot;builtin&quot; | &quot;faust&quot; | &quot;plugin&quot; | &quot;wasm&quot; | &quot;clap&quot; | &quot;rack&quot;;
+  /** Built-in name, or a display name for Faust code or a WebAssembly module. */
+  name?: string;
+  /** Faust source code, a WebAssembly module in base64, or a rack's JSON. */
+  code?: string;
+  /** A .dsp, .wasm or .clap file. Only from programs on this computer. */
+  path?: string;
+  /** The plugin's identifier, for kind plugin or clap. */
+  pluginId?: string;
+  /** For plugins: run it in its own process. */
+  sandbox?: boolean;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

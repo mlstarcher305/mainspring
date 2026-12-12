@@ -206,6 +206,8 @@ struct ClockInfo {
     std::string keyScale;
     // Key changes after the start, by quarter; each holds until the next.
     std::vector<KeyChange> keyChanges;
+    // The tuning notes on this clock play in (see Tuning.h); not active = twelve equal steps.
+    Tuning tuning;
     // The chords along the clock, by quarter; each lasts until the next.
     std::vector<ChordPoint> chords;
     // The key in force at a quarter: root, and the scale id ("" = none).
@@ -430,6 +432,10 @@ public:
     // from Scales.h. An empty scale clears the key. Scale effects set to
     // follow the clock use it, and the piano roll shows it.
     bool setClockKey(const std::string& clock, int root, const std::string& scale, std::string& error);
+    // The tuning of everything on a clock (see Tuning.h): what its tracks play (clips, MIDI effects, live
+    // notes) sounds where the tuning puts it, each note on a channel of its own with a bend, the way notes
+    // with expression do. A tuning that is not active goes back to twelve equal steps.
+    bool setClockTuning(const std::string& clock, Tuning tuning, std::string& error);
     // Key changes along a clock: from each one's quarter (more than 0) on,
     // that key holds; an empty scale is a stretch with no key. The key from
     // setClockKey holds from the start. The whole list is replaced; an empty
@@ -958,6 +964,10 @@ public:
     std::string addModulator(const std::string& strip, const std::string& type, std::string& error);
     bool removeModulator(const std::string& strip, const std::string& id, std::string& error);
     // Changes one setting ("rate", "depth", "on", "s3", ...).
+    // A modulator's own setting as a target, "mod:ID:SETTING" ("mod:m1:rate"): the setting's range and
+    // where it is set by hand. False when the strip has no such modulator or setting.
+    bool modTarget(const std::string& strip, const std::string& target, ParameterInfo& info, float& value,
+                   std::string* modName = nullptr) const;
     bool setModulatorSetting(const std::string& strip, const std::string& id, const std::string& setting, float value,
                              std::string& error);
     // Points a modulator at a target ("gain", "pan", "send:N", "param:SLOT:ID")
@@ -1106,9 +1116,24 @@ public:
     void learnControl(const std::string& strip, const std::string& control);
     bool unlearnControl(const std::string& strip, const std::string& control);
     std::pair<std::string, std::string> learning() const { return learning_; }
+    // Where every control that follows an OSC address stands now, as the 0..1 that address would send to put
+    // it there (for sending the value back to the controller).
+    std::vector<std::pair<std::string, float>> oscControlPositions() const;
+    // The same for controls that follow a MIDI controller: the control change that would put each where it
+    // stands now (for motor faders, LED rings and lit buttons).
+    struct MidiControlPosition {
+        int channel = 1;  // 1..16
+        int cc = 0;
+        int value = 0;  // 0..127
+    };
+    std::vector<MidiControlPosition> midiControlPositions() const;
     // A MIDI control change from any input (channel 1..16, value 0..127).
     // Returns true when it moved a control or was learned.
     bool handleMidiControl(int channel, int cc, int value);
+    // The same for OSC: a message at an address that is not one of the API's
+    // own, with a value from 0 to 1. While learning it becomes the control's
+    // source; after that it moves the control over its whole range.
+    bool handleOscControl(const std::string& address, float value);
     std::vector<StripMeter> meters() const;
     LoudnessInfo loudness() const;  // the mix outputs
     // Loudness of the mix outputs (strip "", "mix") or of a sum group (by id;
@@ -1184,6 +1209,7 @@ private:
     void controlsFromJson(const nlohmann::json& mixer);
     std::function<bool(const std::string&, const std::string&, float)> controlHook_;
     std::pair<std::string, std::string> learning_;
+    bool handleLearnedSource(int channel, int cc, const std::string& osc, float pos);
     std::string uiJson_ = "{}";
     std::vector<MarkerInfo> markers_;
     int markerCounter_ = 0;
@@ -1275,6 +1301,7 @@ private:
         int keyRoot = 0;
         std::string keyScale;  // a scale id; empty = no key
         std::vector<KeyChange> keyChanges;  // sorted, quarter > 0
+        Tuning tuning;
         std::vector<ChordPoint> chords;  // sorted by quarter
         void rebuildMap();
     };
@@ -1366,6 +1393,9 @@ private:
         double loopLength = 0.0;
         std::string pattern;
         double patternCycle = 0.0;
+        // Audio clips share their gain and gain envelope instead.
+        float gain = 1.0f;
+        std::vector<GainPoint> envelope;
         bool holds(const Clip& c) const;
         void take(const Clip& c);
         void give(Clip& c) const;
@@ -1376,9 +1406,13 @@ private:
     // Drops the pattern text of clips whose notes no longer come from it (they were edited by hand).
     void checkPatterns(TrackModel& m);
     // The key a track's patterns read their scale steps in: its clock's, or C major.
-    struct PatternKey patternKey(const std::string& clock) const;
-    // After a track's key changed from `was`: its pattern clips are read again in the new one.
-    void renderPatterns(TrackModel& m, const struct PatternKey& was);
+    // The key a pattern clip's steps are read in: the clock's key where the clip starts.
+    struct PatternKey patternKey(const std::string& clock, double quarter) const;
+    std::vector<struct PatternKey> patternKeys(const std::string& clock) const;  // every key along the clock, and none
+    // Pattern clips whose notes are still the ones their text makes; taken before a key edit, given to
+    // renderPatterns after it.
+    std::vector<std::string> intactPatterns(const TrackModel& m) const;
+    void renderPatterns(TrackModel& m, const std::vector<std::string>& intact);
     std::string newClipId();
     void clipsChanged(TrackModel& m);
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;
@@ -1498,6 +1532,8 @@ private:
     void pruneAudioCache();
 
     std::map<std::string, LoaderEntry> loaders_;
+    // Loads an effect on a drum pad with the same loaders as slots.
+    DrumRack::LoadEffect padEffectLoader(double sampleRate, int maxBlock);
     std::map<int, std::function<void(const SessionEvent&)>> listeners_;
     int nextListener_ = 1;
 

@@ -167,7 +167,7 @@ export async function expectEvent(s, name, paramsIn, event) {
   assert.equal(err, null, `${event} does not match the schema at ${err?.path}: ${err?.message}`);
 }
 
-function oscMessage(address, args) {
+export function oscMessage(address, args) {
   const pad = (b) => Buffer.concat([b, Buffer.alloc(4 - (b.length % 4))]);
   let tags = ',';
   const body = [];

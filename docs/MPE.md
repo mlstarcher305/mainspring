@@ -31,6 +31,10 @@ A clip without any expression plays exactly as before, on channel 1.
 What follows it:
 
 - The built-in synth bends each note by itself, swells with pressure and opens its filter with timbre.
+- A track with expressive notes announces the layout first, with the MPE Configuration Message (RPN 6 on
+  channel 1 saying 15 member channels): when such notes first appear on the track and each time play starts
+  on them. Instruments and hardware that switch to MPE on that message need no setting by hand; others
+  ignore it. The bend range follows it, because the message resets the receiver's range.
 - AU and VST3 instruments receive the channels as sent. Turn MPE on in the instrument and set its bend range
   to 48 semitones, or set the track's bend range to the instrument's.
 - MIDI effects keep each note's channel.
@@ -75,6 +79,9 @@ curve of every note that has one; selected notes are brighter and show their poi
   semitones; hold Alt for free values and a finer step.
 - Right-drag removes the points under the drag.
 - Tools > Clear this lane's note expression clears that type on the selected notes (or all).
+- A note with a bend also shows it in the grid, whatever lane is open: a line over the note that follows
+  where its pitch really goes, one row for a semitone, so a scoop starts below the note and a vibrato
+  wavers around it.
 
 Moving, copying, splitting and linking notes keeps their expression. A note made shorter keeps points past
 its end; they are not played.
@@ -98,7 +105,7 @@ In the project file a note stores it by type, as pairs of time and value:
 
 ## Not done yet
 
-- Bends drawn on the note itself in the grid; the lane is the only editor.
-- MPE zones other than the lower zone, and sending the MPE configuration message.
-- Expression into Faust and WebAssembly instruments (they receive the MIDI but the bundled ones do not use
-  it).
+- Editing a bend on the note itself in the grid: the grid shows it, the lane edits it.
+- MPE zones other than the lower zone.
+- Pressure and timbre into Faust instruments and the sampler (they follow each note's bend, in the track's
+  bend range), and any expression into the bundled WebAssembly instruments.

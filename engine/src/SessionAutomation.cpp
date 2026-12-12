@@ -118,6 +118,11 @@ struct SessionAutomation {
             return 0.0f;
         }
         if (startsWith(t, "midifx:")) return s.midiFxHand(id, t);
+        if (startsWith(t, "mod:")) {
+            ParameterInfo info;
+            float value = 0.0f;
+            return s.modTarget(id, t, info, value) ? value : 0.0f;
+        }
         if (startsWith(t, "param:")) {
             const auto colon = t.find(':', 6);
             if (colon == std::string::npos) return 0.0f;
@@ -166,6 +171,16 @@ struct SessionAutomation {
             s.playMidiFx(id, t, nullptr);
             return;
         }
+        if (startsWith(t, "mod:")) {
+            const auto colon = t.find(':', 4);
+            ParameterInfo info;
+            float was = 0.0f;
+            if (colon == std::string::npos || !s.modTarget(id, t, info, was)) return;
+            for (auto& mod : m.modulators)
+                if (mod.id == t.substr(4, colon - 4)) mod.settings[t.substr(colon + 1)] = std::clamp(v, info.min, info.max);
+            SessionMixer::push(s, id);
+            return;
+        }
         if (startsWith(t, "param:")) {
             m.params[t.substr(6)] = v;
         } else if (startsWith(t, "mix:")) {
@@ -204,6 +219,9 @@ struct SessionAutomation {
             s.notify(SessionEvent::Kind::Mixer, id);
         } else if (startsWith(t, "midifx:")) {
             s.playMidiFx(id, t, &v);
+        } else if (startsWith(t, "mod:")) {
+            // The strip's modulation is built again with the lane's value (SessionMixer::modulation).
+            SessionMixer::push(s, id);
         }
         // intensity: read through SessionMixer::intensityOf by the signal pump.
     }
@@ -515,7 +533,8 @@ void Session::automationIdle() {
             if (!SessionAutomation::active(*this, id, *r.model, l.target)) {
                 if (last.erase(l.target)) {
                     // The hand values again.
-                    if (startsWith(l.target, "mix:") || startsWith(l.target, "bypass:")) SessionMixer::push(*this, id);
+                    if (startsWith(l.target, "mix:") || startsWith(l.target, "bypass:") || startsWith(l.target, "mod:"))
+                        SessionMixer::push(*this, id);
                     else if (startsWith(l.target, "midifx:")) playMidiFx(id, l.target, nullptr);
                 }
                 continue;

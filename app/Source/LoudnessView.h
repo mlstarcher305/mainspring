@@ -79,6 +79,8 @@ private:
     juce::TextButton target_, reset_{"Reset"};
     LoudnessInfo info_;
     bool valid_ = false;
+    bool trackChosen_ = false;  // a track is shown: spectrum only
+    void paintSpectrum(juce::Graphics& g, juce::Rectangle<int> area);
     // A minute of history, 10 readings a second: short-term and momentary.
     static constexpr int kHistory = 600;
     std::array<float, kHistory> shortHistory_{}, momentaryHistory_{};

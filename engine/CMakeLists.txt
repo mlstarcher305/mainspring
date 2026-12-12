@@ -23,6 +23,7 @@ add_library(signalbox_engine STATIC
   src/Ltc.cpp
   src/Tuner.cpp
     src/ChordText.cpp
+    src/Tuning.cpp
   src/MidiEffects.cpp
   src/Modulator.cpp
   src/Sampler.cpp

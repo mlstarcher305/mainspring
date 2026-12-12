@@ -120,6 +120,18 @@ describe("clocks.setKey", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setKey", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.setTuning", () => {
+  test("example: Put clock a in quarter tones around A 440", () => withServer([], (s) => expectResult(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tuning":{"id":"24equal","name":"24 equal steps (quarter tones)","root":69,"cents":[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200]}}, ["/tuning"])));
+  test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, "clocks.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.setTuning", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setTuning", { notAParam: 1 }, -32602)));
+});
+
+describe("clocks.tunings", () => {
+  test("example: Just intonation comes first", () => withServer([], (s) => expectResult(s, "clocks.tunings", {}, {"tunings":[{"id":"just","name":"Just intonation","cents":[111.731285,203.910002,315.641287,386.313714,498.044999,590.223716,701.955001,813.686286,884.358713,1017.596288,1088.268715,1200]}]}, ["/tunings/0/id","/tunings/0/cents"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.tunings", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.setKeyChanges", () => {
   test("example: Go up a tone at bar 9 of clock a", () => withServer([], (s) => expectResult(s, "clocks.setKeyChanges", {"clock":"a","changes":[{"at":32,"root":2,"scale":"major"}]}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"keyChanges":[{"at":32,"root":2,"scale":"major","name":"D Major"}]}, [])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setKeyChanges", {"clock":"a","changes":[{"at":32,"root":2,"scale":"major"}]}, "clocks.changed")));
@@ -1097,6 +1109,12 @@ describe("mixer.learn", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.learn", { notAParam: 1 }, -32602)));
 });
 
+describe("mixer.oscControl", () => {
+  test("example: A fader nothing has learned yet", () => withServer([], (s) => expectResult(s, "mixer.oscControl", {"address":"/1/fader1","value":0.5}, {"address":"/1/fader1","learned":false,"moved":false}, [])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.oscControl", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.oscControl", { notAParam: 1 }, -32602)));
+});
+
 describe("mixer.unlearn", () => {
   test("example: Nothing learned", () => withServer([], (s) => expectError(s, "mixer.unlearn", {"strip":"bells","control":"gain"}, 1001)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.unlearn", {}, -32602)));
@@ -1125,7 +1143,7 @@ describe("mixer.loudness", () => {
 
 describe("mixer.spectrum", () => {
   test("example: Eight bands of the main group before playing", () => withServer([], (s) => expectResult(s, "mixer.spectrum", {"strip":"main","bands":8}, {"strip":"main","sampleRate":48000,"frequencies":[30.8,73,173.2,410.7,973.9,2309.6,5476.8,12987.6],"levels":[-120,-120,-120,-120,-120,-120,-120,-120]}, ["/strip","/levels","/frequencies/0","/frequencies/7"])));
-  test("example: A track has no spectrum", () => withServer([], (s) => expectError(s, "mixer.spectrum", {"strip":"drums"}, 1001)));
+  test("example: A strip that is not there has no spectrum", () => withServer([], (s) => expectError(s, "mixer.spectrum", {"strip":"nope"}, 1001)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.spectrum", { notAParam: 1 }, -32602)));
 });
 
@@ -1639,6 +1657,7 @@ describe("drums.set", () => {
 describe("drums.setPad", () => {
   test("example: Rename the clap and put it in choke group 2", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectResult(s, "drums.setPad", {"track":"bells","pad":3,"change":{"name":"Big clap","choke":2}}, {"index":3,"bank":0,"row":0,"column":3,"note":39,"label":"Big clap","name":"Big clap","shade":"#eab308","source":"synth","model":"clap","choke":2,"light":"ready","hits":0,"playing":0}, ["/label","/choke","/row","/column"])));
   test("example: Tune the kick down", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectResult(s, "drums.setPad", {"track":"bells","pad":0,"change":{"tune":-3}}, {"index":0,"bank":0,"row":0,"column":0,"note":36,"label":"Kick","shade":"#e11d48","source":"synth","model":"kick","character":"analog","light":"ready","hits":0,"playing":0,"tune":-3}, ["/tune"])));
+  test("example: Put a tuner on the kick alone", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectResult(s, "drums.setPad", {"track":"bells","pad":0,"change":{"effects":[{"kind":"builtin","name":"tuner"}]}}, {"index":0,"bank":0,"row":0,"column":0,"note":36,"label":"Kick","shade":"#e11d48","source":"synth","model":"kick","character":"analog","light":"ready","hits":0,"playing":0,"effects":[{"kind":"builtin","name":"tuner"}]}, ["/effects/0/name"])));
   test("example: No pad 40 in one bank", () => withServer([{"method":"slots.set","params":{"track":"bells","slot":0,"kind":"drums","code":"boom"}}], (s) => expectError(s, "drums.setPad", {"track":"bells","pad":40,"change":{"tune":1}}, 1001)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "drums.setPad", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "drums.setPad", { notAParam: 1 }, -32602)));

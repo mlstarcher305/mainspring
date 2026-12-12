@@ -68,8 +68,10 @@ void Track::prepare(double sampleRate, int maxBlockSize, int numChannels) {
     bufferPtrs_.resize(numChannels);
     for (int c = 0; c < numChannels; ++c) bufferPtrs_[c] = buffers_[c].data();
     keyTap_ = {bufferPtrs_.data(), numChannels};
+    spectrum.prepare(sampleRate);
     midi_.clear();
     midi_.reserve(1024);
+    retuned_.reserve(4096);
     instrument_.prepare(sampleRate, maxBlockSize, numChannels);
     midiFx_.prepare(sampleRate, maxBlockSize);
     inserts_.prepare(sampleRate, maxBlockSize, numChannels);
@@ -419,7 +421,18 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
     // on: told to the instrument (RPN 0 on channels 2 to 16) when it changes
     // and whenever play starts on clips that use it.
     const int bendRange = std::clamp(mpeBendRange.load(std::memory_order_relaxed), 1, 96);
-    if (bendRange != bendRangeSent_ || (playing && !wasPlaying_ && clips && clips->mpe)) {
+    // An MPE instrument is first told the layout: the MPE Configuration Message (RPN 6 on channel 1, the
+    // manager channel) says channels 2 to 16 each carry one note. Sent when expressive notes first appear
+    // on the track and whenever play starts on them; it resets the receiver's bend range, so that follows.
+    const bool mpeNow = clips && clips->mpe;
+    const bool announce = mpeNow && (!mpeAnnounced_ || (playing && !wasPlaying_));
+    mpeAnnounced_ = mpeNow;
+    if (announce) {
+        midi_.push_back({0, 0xB0, 101, 0});
+        midi_.push_back({0, 0xB0, 100, 6});
+        midi_.push_back({0, 0xB0, 6, 15});
+    }
+    if (bendRange != bendRangeSent_ || announce) {
         bendRangeSent_ = bendRange;
         for (uint8_t ch = 1; ch < 16; ++ch) {
             midi_.push_back({0, static_cast<uint8_t>(0xB0 | ch), 101, 0});
@@ -472,6 +485,25 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
     const TimeInfo time = TimeInfo::fromClock(clock, startSample, playing);
     // MIDI effects change the notes before anything plays them.
     midiFx_.process(midi_, numFrames, time, stopNotes);
+    // A tuning comes last, so the effects above work on the notes as written: each note then plays the
+    // key nearest to where the tuning puts it, on a channel of its own, bent the rest of the way.
+    {
+        const bool tuned = clips && clips->tuned;
+        const bool changed = tuned != tuned_ || (tuned && clips->tunedPitch != tunedPitch_);
+        if (changed) {
+            tuned_ = tuned;
+            if (tuned) tunedPitch_ = clips->tunedPitch;
+        }
+        if (stopNotes || changed) retuner_.reset();
+        if (tuned || changed) {
+            retuned_.clear();
+            // Another tuning (or none): what sounds was started in the old one, so it ends here.
+            if (changed) Retuner::allNotesOff(retuned_);
+            if (tuned) retuner_.process(midi_, retuned_, tunedPitch_, static_cast<float>(bendRange));
+            else retuned_.insert(retuned_.end(), midi_.begin(), midi_.end());
+            midi_.swap(retuned_);
+        }
+    }
     // For envelope modulators on this strip: how many notes started and ended.
     if (mix.modulation.load(std::memory_order_relaxed)) {
         uint32_t ons = 0, offs = 0;
@@ -515,6 +547,7 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
         inputPeak.store(0.0f, std::memory_order_relaxed);
     }
     for (Slot* s : inserts_.live()) s->process(bufferPtrs_.data(), ch, numFrames, midi_, time);
+    if (ch > 0) spectrum.process(bufferPtrs_[0], ch > 1 ? bufferPtrs_[1] : nullptr, numFrames);
 }
 // ------------------------------------------------------------------ ClipSet
 
@@ -679,8 +712,14 @@ double warpQuarterAt(const std::vector<WarpPoint>& warp, double sampleRate, doub
     return lo->quarter + x * (hi->quarter - lo->quarter);
 }
 
-std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Groove& groove, float bendRange) {
+std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Groove& groove, float bendRange, const Tuning* tuning) {
     auto set = std::make_unique<ClipSet>();
+    if (tuning && tuning->active()) {
+        // The track retunes what it plays (clips, MIDI effects and live notes alike) from this table.
+        set->tuned = true;
+        set->mpe = true;
+        for (int key = 0; key < 128; ++key) set->tunedPitch[static_cast<size_t>(key)] = static_cast<float>(tuning->pitch(key));
+    }
     std::vector<Event> local;
     for (const auto& c : clips) {
         if (c.muted) continue;
@@ -821,9 +860,9 @@ void Engine::moveTrack(int from, int to) {
     publishTracks();
 }
 
-void Engine::setTrackClips(int index, const std::vector<Clip>& clips, const Groove& groove) {
+void Engine::setTrackClips(int index, const std::vector<Clip>& clips, const Groove& groove, const Tuning* tuning) {
     if (index < 0 || index >= numTracks()) return;
-    auto set = ClipSet::build(clips, groove, static_cast<float>(track(index).mpeBendRange.load(std::memory_order_relaxed)));
+    auto set = ClipSet::build(clips, groove, static_cast<float>(track(index).mpeBendRange.load(std::memory_order_relaxed)), tuning);
     for (const auto& r : set->regions)
         if (r.stretch) {
             track(index).ensureStretch();

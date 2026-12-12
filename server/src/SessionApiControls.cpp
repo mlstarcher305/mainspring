@@ -328,6 +328,15 @@ void SessionApi::bindControls() {
         session_.learnControl(strip, control);
         return json{{"learning", true}, {"strip", strip}, {"control", control}};
     });
+    api_.on("mixer.oscControl", [this](const json& p, CallContext&) {
+        const std::string address = p["address"].get<std::string>();
+        const bool learning = !session_.learning().first.empty();
+        const float value = p.value("value", 1.0f);
+        const bool took = session_.handleOscControl(address, value);
+        // The controller already shows this value: only a different outcome is sent back.
+        if (took && !learning) oscSent_[address] = std::clamp(value, 0.0f, 1.0f);
+        return json{{"address", address}, {"learned", learning && took}, {"moved", !learning && took}};
+    });
     api_.on("mixer.unlearn", [this](const json& p, CallContext&) {
         const std::string strip = p["strip"].get<std::string>();
         if (!session_.unlearnControl(strip, p["control"].get<std::string>()))
@@ -368,7 +377,7 @@ void SessionApi::bindControls() {
         const std::string strip = p.value("strip", std::string("mix"));
         Session::SpectrumInfo sp;
         if (!session_.spectrum(strip, p.value("bands", 64), sp))
-            throw ApiError(errc::NotFound, "No spectrum: " + strip + " is not the mix or a sum group");
+            throw ApiError(errc::NotFound, "No spectrum: " + strip + " is not the mix, a track or a sum group");
         json freqs = json::array(), levels = json::array();
         for (float f : sp.frequencies) freqs.push_back(std::round(static_cast<double>(f) * 10.0) / 10.0);
         for (float l : sp.levels) levels.push_back(std::round(static_cast<double>(l) * 10.0) / 10.0);

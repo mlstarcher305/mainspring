@@ -129,7 +129,7 @@ bool ApiHost::start(std::string* error) {
     } else {
         // Extensions turned off (signalboxd --no-extensions): none listed, none installable.
         api_->on("extensions.list", [](const json&, CallContext&) { return json{{"extensions", json::array()}}; });
-        for (const char* m : {"extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs"})
+        for (const char* m : {"extensions.install", "extensions.uninstall", "extensions.setEnabled", "extensions.restart", "extensions.logs", "extensions.grant"})
             api_->on(m, [](const json&, CallContext&) -> json {
                 throw ApiError(errc::Unavailable, "Extensions are turned off in this Signalbox");
             });
@@ -143,6 +143,7 @@ bool ApiHost::start(std::string* error) {
     so.oscPort = options_.oscPort;
     so.allowRemote = options_.allowRemote;
     so.pairingToken = options_.token;
+    so.oscStateFile = options_.oscStateFile;
     so.mounts = options_.mounts;
     so.log = options_.log;
     server_ = std::make_unique<Server>(*api_, so);

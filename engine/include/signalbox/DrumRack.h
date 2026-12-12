@@ -5,6 +5,7 @@
 
 #include <array>
 #include <atomic>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -24,7 +25,21 @@ namespace signalbox {
 // A pad plays a synthesized drum voice (source "synth", see DrumSynth.h), a
 // sample (source "sample", a WAV file) or nothing ("empty"), when its MIDI
 // note arrives or when it is hit from a panel, the API or a pad controller.
+// An audio effect on one pad: what a slot would load (a Faust or WebAssembly
+// module by path or code, a plugin, a built-in effect), the same fields as a
+// SlotSpec.
+struct PadEffect {
+    std::string kind;
+    std::string name;
+    std::string path;
+    std::string code;
+    std::string pluginId;
+    bool sandbox = false;
+    bool operator==(const PadEffect&) const = default;
+};
+
 struct DrumPad {
+    static constexpr int kMaxEffects = 8;
     int note = 36;            // the MIDI note that plays it
     std::string name;         // "" shows the voice's or file's name
     std::string colour;       // "#rrggbb"; "" picks one from the voice
@@ -48,6 +63,10 @@ struct DrumPad {
     float level = 0.0f;     // dB, -60..6
     float velocity = 0.7f;  // 0..1, how much how hard it's hit counts
     float start = 0.0f;     // sample: where it starts, 0..0.95 of the file
+
+    // Effects only this pad's sound goes through, in order, before it joins
+    // the other pads. Their parameters are "p<N>.fx<K>.<id>" (K from 1).
+    std::vector<PadEffect> effects;
 
     std::string displayName() const;
     std::string displayColour() const;
@@ -101,7 +120,8 @@ struct DrumKit {
 // The drum rack instrument (slot kind "drums"). A drum machine track holds
 // one with a synthesized kit; the drum rack track holds one with empty pads
 // for samples. Its parameters are "volume" and, for every pad,
-// "p<N>.tune", "p<N>.decay", ... (DrumKit::padParams()).
+// "p<N>.tune", "p<N>.decay", ... (DrumKit::padParams()); after those come the
+// parameters of the pads' own effects, "p<N>.fx<K>.<id>".
 class DrumRack final : public Processor {
 public:
     DrumRack();
@@ -112,9 +132,16 @@ public:
     // with the reason in padErrors(). Sounds already ringing keep ringing.
     // Parameter values go back to the kit's (the mixer then puts back the
     // ones set by hand or automation).
-    void apply(const DrumKit& kit);
+    // Pads' effects are loaded with `load` (null: pads with effects play
+    // without them); an effect that stays in its place on its pad is kept as
+    // it is, so it keeps its sound and state. An effect that can't be loaded
+    // is left out, with the reason in effectErrors().
+    using LoadEffect = std::function<std::unique_ptr<Processor>(const PadEffect&, std::string& error)>;
+    void apply(const DrumKit& kit, const LoadEffect& load = nullptr);
     const DrumKit& kit() const { return kit_; }
     const std::map<int, std::string>& padErrors() const { return errors_; }
+    // By "p<N>.fx<K>".
+    const std::map<std::string, std::string>& effectErrors() const { return fxErrors_; }
 
     // Message thread: plays a pad now (velocity 0..1), as if its note came
     // in; or stops a gated pad. For panels, the API and pad controllers.
@@ -141,12 +168,16 @@ public:
     void setTitle(std::string t) { title_ = t.empty() ? std::string("Drum Rack") : std::move(t); }
     std::vector<ParameterInfo> parameters() const override;
     void setParameter(int index, float value) override;
+    // Each pad effect's own saveState(), by "p<N>.fx<K>".
+    std::string saveState() const override;
+    void loadState(const std::string& state) override;
 
 private:
     static constexpr int kVoices = 48;
     static constexpr int kParams = 10;  // per pad, in DrumKit::padParams() order
     struct Live;  // a kit ready for the audio thread
     struct Voice;
+    struct Chain;  // one pad's effects, with the buffer its sound collects in
     struct Command {
         int pad = 0;
         float velocity = 0.0f;  // 0: release
@@ -161,6 +192,16 @@ private:
     std::string title_ = "Drum Rack";
     DrumKit kit_;
     std::map<int, std::string> errors_;
+    std::map<std::string, std::string> fxErrors_;
+    // Message thread: each pad's loaded effects with what they were loaded from.
+    struct Loaded {
+        PadEffect from;
+        std::shared_ptr<Processor> processor;
+    };
+    std::map<int, std::vector<Loaded>> fx_;
+    std::vector<std::shared_ptr<Chain>> chains_;  // the chains of the kit given last
+    int maxBlock_ = 512;
+    bool prepared_ = false;
     std::map<std::string, std::shared_ptr<const AudioData>> cache_;  // message thread
     std::atomic<Live*> pending_{nullptr};
     Live* live_ = nullptr;  // audio thread

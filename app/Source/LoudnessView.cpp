@@ -172,7 +172,8 @@ void LoudnessView::showStrip(const std::string& strip) {
 }
 
 void LoudnessView::rebuildSources() {
-    // The mix outputs, then every sum group (vca groups have no audio of their own).
+    // The mix outputs, then every sum group (vca groups have no audio of their own), then the tracks,
+    // which show their spectrum only.
     std::vector<std::string> ids = {"mix"};
     juce::StringArray names = {"Mix outputs"};
     for (const auto& g : session_.groups())
@@ -180,6 +181,11 @@ void LoudnessView::rebuildSources() {
             ids.push_back(g.id);
             names.add(g.name);
         }
+    const size_t firstTrack = ids.size();
+    for (const auto& tr : session_.state().tracks) {
+        ids.push_back(tr.id);
+        names.add(juce::String(tr.name) + " (spectrum)");
+    }
     const juce::String sig = names.joinIntoString("\n") + "\n" + juce::String(strip_);
     if (std::find(ids.begin(), ids.end(), strip_) == ids.end()) {
         strip_ = "mix";  // the group went away
@@ -192,6 +198,7 @@ void LoudnessView::rebuildSources() {
         for (int i = 0; i < names.size(); ++i) source_.addItem(names[i], i + 1);
     }
     const auto it = std::find(sourceIds_.begin(), sourceIds_.end(), strip_);
+    trackChosen_ = static_cast<size_t>(it - sourceIds_.begin()) >= firstTrack && it != sourceIds_.end();
     source_.setSelectedId(static_cast<int>(it - sourceIds_.begin()) + 1, juce::dontSendNotification);
     const float target = loudnessTarget();
     target_.setButtonText(target == 0.0f ? juce::String("No target") : "Target " + juce::String(target, 0));
@@ -227,6 +234,11 @@ void LoudnessView::timerCallback() {
         if (isShowing() && !spectrum_.empty()) repaint();
         return;
     }
+    if (trackChosen_) {
+        if (tick_ % 20 == 0) rebuildSources();  // the track renamed or removed
+        if (isShowing()) repaint();
+        return;
+    }
     valid_ = session_.loudness(strip_, info_);
     if (!valid_) {
         rebuildSources();  // the group is gone: back to the mix
@@ -252,11 +264,67 @@ void LoudnessView::resized() {
     body_ = r;
 }
 
+void LoudnessView::paintSpectrum(juce::Graphics& g, juce::Rectangle<int> spectrumArea) {
+    const auto& t = T();
+    auto area = spectrumArea.toFloat().reduced(0.0f, 6.0f);
+    auto dbScale = area.removeFromLeft(26.0f);
+    auto hzScale = area.removeFromBottom(13.0f);
+    g.setColour(t.meterBack);
+    g.fillRoundedRectangle(area, 3.0f);
+    constexpr float kTop = 0.0f, kBottom = -90.0f, kLowHz = 20.0f, kHighHz = 20000.0f;
+    auto yOfDb = [&](float db) { return area.getY() + area.getHeight() * std::clamp((kTop - db) / (kTop - kBottom), 0.0f, 1.0f); };
+    auto xOfHz = [&](float hz) {
+        return area.getX() + area.getWidth() * std::clamp(std::log(hz / kLowHz) / std::log(kHighHz / kLowHz), 0.0f, 1.0f);
+    };
+    g.setFont(t.font(t.smallFontSize - 1.0f));
+    for (float db = -30.0f; db > kBottom; db -= 30.0f) {
+        g.setColour(t.gridBeat);
+        g.drawHorizontalLine(static_cast<int>(yOfDb(db)), area.getX(), area.getRight());
+        g.setColour(t.textDim);
+        g.drawText(juce::String(static_cast<int>(db)), dbScale.withY(yOfDb(db) - 6.0f).withHeight(12.0f).toNearestInt(),
+                   juce::Justification::centredRight);
+    }
+    const std::pair<float, const char*> marks[] = {{100.0f, "100"}, {1000.0f, "1k"}, {10000.0f, "10k"}};
+    for (const auto& [hz, name] : marks) {
+        const float x = xOfHz(hz);
+        g.setColour(t.gridBeat);
+        g.drawVerticalLine(static_cast<int>(x), area.getY(), area.getBottom());
+        g.setColour(t.textDim);
+        g.drawText(name, juce::Rectangle<float>(x - 16.0f, hzScale.getY(), 32.0f, hzScale.getHeight()).toNearestInt(),
+                   juce::Justification::centred);
+    }
+    juce::Path curve;
+    const size_t n = std::min(spectrum_.size(), spectrumHz_.size());
+    for (size_t i = 0; i < n; ++i) {
+        const float x = xOfHz(spectrumHz_[i]), y = yOfDb(spectrum_[i]);
+        if (i == 0) curve.startNewSubPath(x, y);
+        else curve.lineTo(x, y);
+    }
+    if (n > 1) {
+        juce::Path fill = curve;
+        fill.lineTo(xOfHz(spectrumHz_[n - 1]), area.getBottom());
+        fill.lineTo(xOfHz(spectrumHz_[0]), area.getBottom());
+        fill.closeSubPath();
+        g.saveState();
+        g.reduceClipRegion(area.toNearestInt());
+        g.setColour(t.accent.withAlpha(0.18f));
+        g.fillPath(fill);
+        g.setColour(t.accent);
+        g.strokePath(curve, juce::PathStrokeType(1.4f));
+        g.restoreState();
+    }
+}
+
 void LoudnessView::paint(juce::Graphics& g) {
     const auto& t = T();
     g.fillAll(t.panel);
     auto r = body_;
     if (r.getHeight() < 40) return;
+    // A track has a spectrum and no loudness meter: the spectrum gets the whole view.
+    if (trackChosen_) {
+        if (!spectrum_.empty()) paintSpectrum(g, r);
+        return;
+    }
     const float target = loudnessTarget();
 
     // The headline: integrated loudness, large, and the loudness range,
@@ -373,55 +441,7 @@ void LoudnessView::paint(juce::Graphics& g) {
     // With room to spare the lower part shows the spectrum.
     juce::Rectangle<int> spectrumArea;
     if (r.getHeight() >= 200 && !spectrum_.empty()) spectrumArea = r.removeFromBottom(r.getHeight() * 45 / 100);
-    if (!spectrumArea.isEmpty()) {
-        auto area = spectrumArea.toFloat().reduced(0.0f, 6.0f);
-        auto dbScale = area.removeFromLeft(26.0f);
-        auto hzScale = area.removeFromBottom(13.0f);
-        g.setColour(t.meterBack);
-        g.fillRoundedRectangle(area, 3.0f);
-        constexpr float kTop = 0.0f, kBottom = -90.0f, kLowHz = 20.0f, kHighHz = 20000.0f;
-        auto yOfDb = [&](float db) { return area.getY() + area.getHeight() * std::clamp((kTop - db) / (kTop - kBottom), 0.0f, 1.0f); };
-        auto xOfHz = [&](float hz) {
-            return area.getX() + area.getWidth() * std::clamp(std::log(hz / kLowHz) / std::log(kHighHz / kLowHz), 0.0f, 1.0f);
-        };
-        g.setFont(t.font(t.smallFontSize - 1.0f));
-        for (float db = -30.0f; db > kBottom; db -= 30.0f) {
-            g.setColour(t.gridBeat);
-            g.drawHorizontalLine(static_cast<int>(yOfDb(db)), area.getX(), area.getRight());
-            g.setColour(t.textDim);
-            g.drawText(juce::String(static_cast<int>(db)), dbScale.withY(yOfDb(db) - 6.0f).withHeight(12.0f).toNearestInt(),
-                       juce::Justification::centredRight);
-        }
-        const std::pair<float, const char*> marks[] = {{100.0f, "100"}, {1000.0f, "1k"}, {10000.0f, "10k"}};
-        for (const auto& [hz, name] : marks) {
-            const float x = xOfHz(hz);
-            g.setColour(t.gridBeat);
-            g.drawVerticalLine(static_cast<int>(x), area.getY(), area.getBottom());
-            g.setColour(t.textDim);
-            g.drawText(name, juce::Rectangle<float>(x - 16.0f, hzScale.getY(), 32.0f, hzScale.getHeight()).toNearestInt(),
-                       juce::Justification::centred);
-        }
-        juce::Path curve;
-        const size_t n = std::min(spectrum_.size(), spectrumHz_.size());
-        for (size_t i = 0; i < n; ++i) {
-            const float x = xOfHz(spectrumHz_[i]), y = yOfDb(spectrum_[i]);
-            if (i == 0) curve.startNewSubPath(x, y);
-            else curve.lineTo(x, y);
-        }
-        if (n > 1) {
-            juce::Path fill = curve;
-            fill.lineTo(xOfHz(spectrumHz_[n - 1]), area.getBottom());
-            fill.lineTo(xOfHz(spectrumHz_[0]), area.getBottom());
-            fill.closeSubPath();
-            g.saveState();
-            g.reduceClipRegion(area.toNearestInt());
-            g.setColour(t.accent.withAlpha(0.18f));
-            g.fillPath(fill);
-            g.setColour(t.accent);
-            g.strokePath(curve, juce::PathStrokeType(1.4f));
-            g.restoreState();
-        }
-    }
+    if (!spectrumArea.isEmpty()) paintSpectrum(g, spectrumArea);
     auto graph = r.toFloat().reduced(0.0f, 6.0f);
     auto scale = graph.removeFromLeft(26.0f);
     g.setColour(t.meterBack);

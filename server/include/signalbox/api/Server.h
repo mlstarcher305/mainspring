@@ -14,6 +14,8 @@
 #include <thread>
 #include <vector>
 
+struct sockaddr_storage;
+
 #include "signalbox/api/Api.h"
 
 namespace signalbox::api {
@@ -28,6 +30,9 @@ struct ServerOptions {
     // Static files: URL prefix -> directory, e.g. {"/", "web/remote"}, {"/sdk/", "sdk/dist"}.
     std::vector<std::pair<std::string, std::string>> mounts;
     std::function<void(const std::string&)> log;
+    // Where the reply ports OSC controllers gave with /signalbox/reply are kept between runs (JSON).
+    // Empty: they last until the server stops.
+    std::string oscStateFile;
     size_t maxMessageBytes = 1 << 20;
     int maxConnections = 64;
 };
@@ -71,6 +76,9 @@ public:
     // Owner thread: called from pump() when a connection has closed.
     void setOnClosed(std::function<void(uint64_t)> f) { onClosed_ = std::move(f); }
     bool hasSubscribers(const std::string& event) const;
+    // Any thread: sends one OSC message with a float to every controller that has sent a fader or button of
+    // its own (an address outside /signalbox/) since the server started. Returns how many it went to.
+    int sendOscToControllers(const std::string& address, float value);
 
     int httpPort() const { return boundHttpPort_; }
     int oscPort() const { return boundOscPort_; }
@@ -116,6 +124,9 @@ private:
     void respond(Connection& c, int status, const std::string& reason, const std::string& type,
                  const std::string& body, bool headOnly = false);
     void readOsc();
+    void loadOscState();
+    void saveOscState() const;
+    void rememberOscController(::sockaddr_storage addr, unsigned len, const std::string& peer);
     void flushOutgoing();
     void closeConnection(Connection& c);
     void sendText(uint64_t connection, const std::string& text);
@@ -135,6 +146,7 @@ private:
     std::map<uint64_t, std::unique_ptr<Connection>> connections_;
     uint64_t nextId_ = 1;
     std::set<std::string> pairedOscPeers_;
+    std::map<std::string, int> oscReplyPorts_;  // by address: the port a controller listens on (/signalbox/reply)
 
     // Shared, guarded by mutex_.
     mutable std::mutex mutex_;
@@ -143,6 +155,11 @@ private:
     std::set<uint64_t> toClose_;
     std::map<std::string, std::shared_ptr<const TokenScope>> scopedTokens_;
     std::vector<std::pair<std::string, std::string>> extraMounts_;
+    struct OscController {
+        std::string peer;
+        std::vector<uint8_t> addr;  // the sockaddr it sent from
+    };
+    std::vector<OscController> oscControllers_;  // the latest 8
 
     // Owner thread only.
     std::map<uint64_t, std::set<std::string>> subscriptions_;

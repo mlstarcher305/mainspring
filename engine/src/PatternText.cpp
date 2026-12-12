@@ -21,12 +21,13 @@ struct Fail {
 };
 
 struct Node {
-    enum Kind { Rest, Notes, Seq, Stack, Alt, Pick, Fast, Slow, Euclid, Chance, Velocity };
+    enum Kind { Rest, Notes, Seq, Stack, Alt, Pick, Fast, Slow, Euclid, Chance, Velocity, Poly };
     Kind kind = Rest;
     std::vector<int> pitches;                    // Notes
     std::vector<std::unique_ptr<Node>> children;
     std::vector<double> weights;                 // Seq: how many steps each child takes
-    int n = 1;                                   // Fast, Slow: the factor; Euclid: steps
+    int n = 1;                                   // Fast, Slow: the factor; Euclid: steps; Poly: steps in a cycle
+    bool bracketed = false;                      // a [group]: one step, however many it holds
     int k = 0, rotate = 0;                       // Euclid: hits, rotation
     float chance = 1.0f;                         // Chance
     float velocity = 1.0f;                       // Velocity
@@ -244,7 +245,7 @@ private:
         for (;;) {
             space();
             if (pos_ >= s_.size() || (close != '\0' && at(close))) break;
-            if (at(']') || at('>') || at(')')) throw Fail{std::string("'") + s_[pos_] + "' closes nothing", static_cast<int>(pos_)};
+            if (at(']') || at('>') || at(')') || at('}')) throw Fail{std::string("'") + s_[pos_] + "' closes nothing", static_cast<int>(pos_)};
             if (at(',')) {
                 ++pos_;
                 closeLayer();
@@ -311,6 +312,46 @@ private:
             node = sequence(']');
             if (!at(']')) throw Fail{"'[' is never closed", static_cast<int>(from)};
             ++pos_;
+            node->bracketed = true;
+        } else if (at('{')) {
+            // {a b c}%4: a polymeter. Each cycle takes the next 4 steps, going round the 3 again and again,
+            // so the two lengths drift against each other. Layers after a comma step at the same pace;
+            // with no %n the first layer's length is the pace.
+            ++pos_;
+            NodePtr inner = sequence('}');
+            if (!at('}')) throw Fail{"'{' is never closed", static_cast<int>(from)};
+            ++pos_;
+            std::vector<NodePtr> layers;
+            if (inner->kind == Node::Stack && !inner->bracketed) layers = std::move(inner->children);
+            else layers.push_back(std::move(inner));
+            std::vector<NodePtr> polys;
+            for (auto& layer : layers) {
+                auto poly = std::make_unique<Node>();
+                poly->kind = Node::Poly;
+                if (layer->kind == Node::Seq && !layer->bracketed) {
+                    for (double w : layer->weights)
+                        if (w != 1.0) throw Fail{"Steps in { } all last one step: no _ or @ there", static_cast<int>(from)};
+                    poly->children = std::move(layer->children);
+                } else if (layer->kind != Node::Seq || !layer->children.empty()) {
+                    poly->children.push_back(std::move(layer));
+                }
+                if (!poly->children.empty()) polys.push_back(std::move(poly));
+            }
+            int steps = polys.empty() ? 1 : static_cast<int>(std::min<size_t>(64, polys[0]->children.size()));
+            if (at('%')) {
+                ++pos_;
+                steps = whole("%", 64);
+            }
+            for (auto& poly : polys) poly->n = steps;
+            if (polys.empty()) {
+                node = std::make_unique<Node>();
+            } else if (polys.size() == 1) {
+                node = std::move(polys[0]);
+            } else {
+                node = std::make_unique<Node>();
+                node->kind = Node::Stack;
+                node->children = std::move(polys);
+            }
         } else if (at('<')) {
             ++pos_;
             NodePtr inner = sequence('>');
@@ -457,6 +498,11 @@ int64_t period(const Node& n) {
         case Node::Pick: return std::min(kCap, p * kPickCycles);  // chance, but the clip is notes: it comes round after this many
         case Node::Fast: return p / std::gcd<int64_t>(p, n.n);
         case Node::Slow: return std::min(kCap, p * n.n);
+        case Node::Poly: {
+            // Round again when the steps taken are a whole number of passes through the children's own turns.
+            const int64_t all = std::min(kCap, p * static_cast<int64_t>(std::max<size_t>(1, n.children.size())));
+            return all / std::gcd<int64_t>(all, n.n);
+        }
         default: return p;
     }
 }
@@ -550,6 +596,16 @@ struct Render {
                 for (int i = 0; i < n.n; ++i)
                     if (hits[static_cast<size_t>((i + n.rotate) % n.n)])
                         run(*n.children[0], cycle, t0 + d * i / n.n, t0 + d * (i + 1) / n.n, w0, w1, chance, velocity);
+                return;
+            }
+            case Node::Poly: {
+                const auto count = static_cast<int64_t>(n.children.size());
+                if (count == 0) return;
+                for (int i = 0; i < n.n; ++i) {
+                    const int64_t stepNo = cycle * n.n + i;
+                    run(*n.children[static_cast<size_t>(stepNo % count)], stepNo / count, t0 + d * i / n.n, t0 + d * (i + 1) / n.n, w0, w1,
+                        chance, velocity);
+                }
                 return;
             }
             case Node::Velocity:

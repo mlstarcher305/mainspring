@@ -124,10 +124,26 @@ Each strip's entry under `mixer` may hold `"modulators"`:
 and go when it is removed. When the track a follower hears or a signal modulator follows is removed, the
 modulator is switched off and its source cleared.
 
+
+## Automating a modulator's own settings
+
+Every setting of a modulator on a track or group (an LFO's rate, a follower's attack, depth, on) is a
+target of its own, written `mod:ID:SETTING`, for example `mod:m1:rate`:
+
+- **An automation lane.** In the arrange view's lane menu the settings are listed under "Modulator ...".
+  Over the API: `mixer.setAutomation {strip, target: "mod:m1:rate", points}`. The lane plays over the
+  value set by hand, about 50 times a second, as mix and bypass lanes do. Moving the setting by hand
+  while its lane plays takes over until automation is re-enabled, or writes the lane in touch, latch
+  and write modes.
+- **A strip control.** `mixer.pinControl {strip, control: {target: "mod:m1:depth"}}` puts it on the mix
+  strip with the setting's name and range; `mixer.setControl` and MIDI or OSC learn then move it.
+
+A lane or control of a modulator goes when the modulator is removed. Values outside the setting's range
+are refused.
+
 ## Limits for now
 
 - Control rate, one value per block: fine for sweeps and ducking, too slow for audio-rate effects.
 - A follower hears the block before the one playing, and a key from another track is not delay-compensated.
-- A modulator's own settings cannot be automated or modulated yet. Rack modulators can (their settings are
-  rack parameters).
+- A modulator's own settings cannot be moved by another modulator. They can be automated (see above).
 - Message-rate targets other than a group's intensity (slot mix, bypass, extension controls) cannot be modulated.

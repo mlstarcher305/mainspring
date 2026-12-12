@@ -52,6 +52,10 @@ ParsedTarget parseTarget(const std::string& t, int numSlots) {
         // A MIDI effect's parameter; the caller checks that the effect has it.
         const auto colon = t.find(':', 7);
         p.ok = p.message = colon != std::string::npos && colon > 7 && colon + 1 < t.size();
+    } else if (t.rfind("mod:", 0) == 0) {
+        // A setting of one of the strip's modulators; the caller checks that it has it.
+        const auto colon = t.find(':', 4);
+        p.ok = p.message = colon != std::string::npos && colon > 4 && colon + 1 < t.size();
     } else if (t.rfind("mix:", 0) == 0 && slotNumber(t.substr(4), numSlots, s)) {
         p.ok = p.message = true;
         p.index = s;
@@ -1443,7 +1447,7 @@ bool Session::setAutomation(const std::string& strip, const std::string& target,
     const ParsedTarget t = parseTarget(target, static_cast<int>(r.slots.size()));
     if (!t.ok) {
         error = "unknown automation target " + target +
-                " (gain, pan, mute, send:N, param:SLOT:ID, midifx:INDEX:ID, intensity, mix:SLOT, bypass:SLOT, port:..., value:...)";
+                " (gain, pan, mute, send:N, param:SLOT:ID, midifx:INDEX:ID, mod:ID:SETTING, intensity, mix:SLOT, bypass:SLOT, port:..., value:...)";
         return false;
     }
     if (!t.message && t.target == AutomationTarget::Send && !r.isTrack) {
@@ -1463,6 +1467,16 @@ bool Session::setAutomation(const std::string& strip, const std::string& target,
             return false;
         }
         const auto& info = findModel(strip)->midiFx[static_cast<size_t>(index)].paramInfos[static_cast<size_t>(param)];
+        lo = std::min(info.min, info.max);
+        hi = std::max(info.min, info.max);
+    }
+    if (target.rfind("mod:", 0) == 0 && !points.empty()) {
+        ParameterInfo info;
+        float value = 0.0f;
+        if (!modTarget(strip, target, info, value)) {
+            error = "no modulator setting " + target + " on " + strip + " (mod:ID:SETTING, as mixer.modulators gives them)";
+            return false;
+        }
         lo = std::min(info.min, info.max);
         hi = std::max(info.min, info.max);
     }

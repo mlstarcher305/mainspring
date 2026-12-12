@@ -142,6 +142,34 @@ Every control change goes through undo, can be automated by its target, and is t
 knob, fader or button for **MIDI learn**: move a knob on a MIDI controller and it moves that control from
 then on (`mixer.learn` does the same from the API). Learned controls are saved with the project.
 
+A MIDI controller hears back as well. When something else moves a learned control (the mouse, automation,
+undo, another controller), Signalbox sends the same control change, on the same channel, with the
+control's place from 0 to 127 to the MIDI output that has the controller's name. Motor faders move, LED
+rings follow and a lit button goes dark when its mute is switched off on screen. Nothing needs setting up:
+a controller is any MIDI input that has sent a control change since Signalbox started. A fader that is
+being moved by hand is left alone until 0.4 s after its last message, and a controller with no output of
+the same name is simply not told. (This lives in the app; `signalboxd` has no MIDI devices.)
+
+The same menu item learns from **OSC**. While a control waits, the first OSC message that arrives on
+Signalbox's OSC port at an address Signalbox does not know (anything outside `/signalbox/...`, for example
+`/1/fader1` from TouchOSC or a hardware desk) is learned instead of a MIDI knob. From then on that address
+moves the control: its first number is read as 0 to 1 across the control's range, and a button switches on
+from 0.5. The menu then shows `osc /1/fader1` as what the control follows. An address nothing has learned
+is ignored. Programs that are not sending real OSC can pass the same thing with
+`mixer.oscControl {address, value}`, which answers whether the address was just learned or moved a control.
+
+A learned address also hears back. When something else moves the control (the mouse, automation, undo,
+another controller), Signalbox sends the same address with the control's place from 0 to 1 to every
+controller that has sent it a fader or button, at the address and port the controller sent from, so a
+touch-screen fader or a motor fader stays where the control really is. A controller's own moves are not
+echoed back to it. Right after learning, the controller is told where the control stands.
+
+Many controller apps listen on a port of their own (TouchOSC's "receive port") and send from another. Such
+a controller says where it listens by sending `/signalbox/reply PORT` once (an integer; `0` goes back to
+the port it sends from). Signalbox then answers that address on that port, and the app's log says so. The
+app remembers it between runs (in `~/.signalbox/osc-controllers.json`), so the controller says it once;
+`signalboxd` remembers when started with `--osc-state FILE`.
+
 ## Groups
 
 A group has one of two modes, and can link what is inside it:
@@ -205,10 +233,13 @@ Kind: core change (an addition to the Loudness view and one API method).
 When the Loudness view is tall enough, its lower part shows the **spectrum** of the same signal: how much
 of each pitch range is sounding now, from 20 Hz on the left to 20 kHz on the right (lines at 100 Hz, 1 kHz
 and 10 kHz), with level in dBFS from 0 at the top to -90 at the bottom. Peaks fall back slowly so a short
-hit can be read. Choose the mix or a sum group at the top of the view, as for loudness. It is there to
+hit can be read. Choose the mix or a sum group at the top of the view, as for loudness. The same menu
+lists every track, marked "(spectrum)": a track has no loudness meter, so the spectrum fills the view. A
+track's spectrum is taken after its effects and before its fader, so it stays put when you turn the track
+down. It is there to
 answer questions like where two instruments collide, how much sub a master carries, or where a ring sits.
 
-`mixer.spectrum` reads the same picture: `strip` (`"mix"` or a sum group's id) and `bands` (8 to 256,
+`mixer.spectrum` reads the same picture: `strip` (`"mix"`, a sum group's id or a track's id) and `bands` (8 to 256,
 default 64). It answers with the centre `frequencies` in Hz and the `levels` in dBFS, each band reading
 the strongest frequency inside it over the last 4096 samples (85 ms at 48 kHz). A full-scale sine reads 0
 and silence reads -120. Read it a few times a second to draw an analyzer of your own in an extension
@@ -220,8 +251,7 @@ signalbox mixer spectrum --strip main --bands 12
 ```
 
 The audio thread only keeps the newest samples; the transform runs when someone asks, so a spectrum that
-nobody looks at costs a copy. Tracks and vca groups have no spectrum (put a track in a sum group to see
-it alone). Below about 60 Hz the bands are closer together than the transform can separate, so the low
+nobody looks at costs a copy. Vca groups have no spectrum. Below about 60 Hz the bands are closer together than the transform can separate, so the low
 end is a smooth curve and not separate peaks.
 
 ## Automation
@@ -268,11 +298,12 @@ list of things (the Tuner's note) also has `text`, and the card shows that in pl
 | Looper | `position` (0 to 1 through the loop), `length` (seconds; 0 with no loop), `dub` ("-", "Can undo" or "Undone") |
 | [Tuner](TUNER.md) | `note` (a name, in `text`), `cents` (-50 to 50), `frequency` (Hz) |
 | Any Faust module | one for each `hbargraph` or `vbargraph`, by its label, with the unit from `[unit:...]` |
+| A [rack](RACKS.md) | every readout of the devices inside it, in chain and device order, as `DEVICE.ID` (`d2.gain reduction`) and named "Compressor: Gain reduction" |
 
 Readouts are not parameters: they cannot be set or automated, and reading them is not an edit. One can
 be pinned to its strip as a meter (`mixer.pinControl` with the target `readout:SLOT:ID`; see
 above, "Controls: what a strip shows"): the pin is saved with the project and follows the slot when slots move, and `mixer.controls`
-then gives its value with the strip's other controls, in the readout's own unit. A device with none gives an empty list, and so do plugins (AU, VST3 and CLAP) and racks for now.
+then gives its value with the strip's other controls, in the readout's own unit. A device with none gives an empty list, and so do plugins (AU, VST3 and CLAP) for now.
 For device authors: a processor returns its list from `Processor::readouts()` and each value from
 `readout(index)`, which may be called on any thread while audio runs. `ReadoutInfo::names` gives the
 texts for a readout of the list kind.
@@ -321,4 +352,4 @@ for `mixer.*` and `export` for `export.*` (exports also need to run on the same 
 
 ## Not yet
 
-OSC learn, and per-bus delay compensation display in the arrange view.
+Per-bus delay compensation display in the arrange view.

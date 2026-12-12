@@ -25,7 +25,7 @@ On the computer itself, `http://127.0.0.1:7400/surface/` works with no token.
 | Cues | The cue list. GO plays the next cue, as in the app; tapping a cue jumps to it with the launch quantize the project uses; Cancel drops a queued jump or a wait. |
 | Loopers | Every [Looper](LOOPER.md) in the project with its four modes as large buttons, a bar that runs through the loop with the loop's length beside it, Reverse and Half speed switches, Undo last dub (which turns into "Put the dub back" after an undo) and Clear. |
 | Tuner | Every [Tuner](TUNER.md) in the project: the note in large letters, a needle for the cents either side of the middle, the frequency, and a Mute button for tuning silently. The note turns green within 5 cents. |
-| Clocks | Each clock's tempo, one BPM per tap. |
+| Clocks | Each clock's tempo, one BPM per tap. A clock with [chords](CHORDS.md) or a [key](KEYS.md) also shows the chord playing in large letters, the chord after it with the beats until it arrives, and the key in force. |
 
 Levels are decibel numbers here too, from -60 (shown as -inf, silent) to +12 dB.
 
@@ -37,6 +37,7 @@ on the others and in the app. A level you are holding stays under your finger un
 The page is two files in `web/remote/surface/`: `index.html` (the page) and `surface.js` (what it reads
 and sets, with no browser code in it). `surface.js` is the part to copy:
 
+- `harmonyAt(clock, quarter)` gives the key, the chord playing and the next chord at a place on a clock.
 - `readSurface(ms)` reads tracks, groups, transport, clocks, cues, loopers and tuners in one go.
 - `readReadouts(ms, device)` reads what a looper or tuner shows now, by readout id; `undoLastDub(ms, looper,
   dub)` takes a looper's last dub out or puts it back, whichever side its control was left on;

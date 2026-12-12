@@ -50,6 +50,7 @@ A module exports a few functions with fixed names. Only two are required.
 | `sb_set_param` | `(i32 index, f32 value)` | no | Set parameter `index` (its position in `params`). Called on the audio thread, between blocks. |
 | `sb_midi` | `(i32 status, i32 data1, i32 data2, i32 frame)` | no | One MIDI message, `frame` samples into the next `sb_process` call. |
 | `sb_time` | `(f64 bpm, f64 quarter, i32 playing)` | no | The track's own clock at the start of each block: tempo, position in quarters, and whether it is playing. |
+| `sb_harmony` | `(i32 keyRoot, i32 keyMask, i32 chordRoot, i32 chordMask)` | no | The clock's key and the chord playing at the start of each block, after `sb_time`. A root is 0 (C) to 11 (B); a mask has one bit per semitone above the root (bit 0 is the root, so a major triad is `0x91`). A mask of 0 means there is no key, or no chord, here. See [KEYS.md](KEYS.md) and [CHORDS.md](CHORDS.md). |
 | `sb_latency` | `() -> i32` | no | Samples of delay the module adds; the mixer compensates for it. |
 
 The `sb_meta` JSON:
@@ -106,16 +107,17 @@ and export these instead of `sb_buffer` and `sb_process`:
 | `sb_process_midi` | `(i32 frames) -> i32` | Called after the block's messages: write what should play and return how many events you wrote. Required. |
 | `sb_midi_out` | `() -> i32` | Address of up to 512 events of four `i32` each: status, data1, data2, frame. Required. |
 
-`sb_time`, `sb_init`, `sb_set_param` and `sb_meta` work as for audio modules,
+`sb_time`, `sb_harmony`, `sb_init`, `sb_set_param` and `sb_meta` work as for audio modules,
 and a parameter in `params` may carry `"choices": ["Up", "Down"]` to show as a
 list. Anything a MIDI effect does not write is gone, so pass on what you
 leave alone (controllers, pitch bend). If it traps, notes pass through.
 
 [modules/wasm/signalbox-midi.h](../modules/wasm/signalbox-midi.h) has
 `sb_send()` and `sb_sent()` for the output buffer. The
-[MIDI effects pack](../extensions/midi-effects-pack/) has three short
-examples: Transpose, Velocity and Note echo (which holds notes back and plays
-them later, on the track's tempo).
+[MIDI effects pack](../extensions/midi-effects-pack/) has four short
+examples: Transpose, Velocity, Note echo (which holds notes back and plays
+them later, on the track's tempo) and Chord tones (which reads the key and
+chords with `sb_harmony`).
 
 ## Writing one in C
 

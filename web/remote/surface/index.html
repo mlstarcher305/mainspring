@@ -105,6 +105,10 @@
   .clock .id { font-weight:600; } .clock .id small { color:var(--muted); font-family:var(--mono); margin-left:8px; }
   .clock .bpm { font-family:var(--mono); font-size:24px; font-variant-numeric:tabular-nums; min-width:76px; text-align:right; }
   .clock button { width:54px; font-size:20px; }
+  .clock .harmony { grid-column:1 / -1; display:flex; align-items:baseline; gap:14px; border-top:1px solid var(--line); padding-top:10px; }
+  .clock .harmony .chord { font-size:34px; font-weight:700; min-width:96px; }
+  .clock .harmony .next { color:var(--muted); font-size:20px; flex:1; }
+  .clock .harmony .key { color:var(--accent); font-family:var(--mono); font-size:14px; }
 </style>
 </head>
 <body>
@@ -135,7 +139,7 @@
 <script type="module">
 import { connect } from '/sdk/index.js';
 import { MIN_DB, MAX_DB, gainToDb, formatDb, parseDb, meterFill, formatTime, readSurface, setLevel, setMuted, latestOnly,
-         readReadouts, centsPlace, undoLastDub, setLooperPlayback, IN_TUNE_CENTS } from './surface.js';
+         readReadouts, centsPlace, undoLastDub, setLooperPlayback, harmonyAt, IN_TUNE_CENTS } from './surface.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -385,6 +389,7 @@ const sendTempo = latestOnly((clock, bpm) => ms.clocks.setTempo({ clock, bpm }))
 function renderClocks() {
   const box = $('clocks');
   box.innerHTML = '';
+  clockEls.clear();
   for (const c of model.clocks) {
     const el = document.createElement('div');
     el.className = 'clock';
@@ -393,8 +398,27 @@ function renderClocks() {
     el.querySelector('.bpm').textContent = (Math.round(c.bpm * 10) / 10).toString();
     for (const b of el.querySelectorAll('button'))
       b.onclick = () => { c.bpm = Math.max(20, Math.min(400, Math.round(c.bpm) + Number(b.dataset.d))); el.querySelector('.bpm').textContent = String(c.bpm); sendTempo(c.id, c.bpm).catch((e) => showError(e.message)); };
+    // A clock with a key or chords shows the chord playing, the one after it and the key.
+    if (c.key || c.keyChanges?.length || c.chords?.length) {
+      const h = document.createElement('div');
+      h.className = 'harmony';
+      h.innerHTML = '<span class="chord"></span><span class="next"></span><span class="key"></span>';
+      el.append(h);
+      clockEls.set(c.id, { clock: c, el: h });
+      showHarmony(c.id, c.quarter ?? 0);
+    }
     box.append(el);
   }
+}
+
+const clockEls = new Map();
+function showHarmony(id, quarter) {
+  const e = clockEls.get(id);
+  if (!e) return;
+  const h = harmonyAt(e.clock, quarter);
+  e.el.querySelector('.chord').textContent = h.chord || '–';
+  e.el.querySelector('.next').textContent = h.next ? `then ${h.next} in ${Math.max(1, Math.ceil(h.nextIn - 1e-6))}` : '';
+  e.el.querySelector('.key').textContent = h.key;
 }
 
 // ---- wiring
@@ -445,6 +469,7 @@ async function start() {
   ms.on('clocks.tick', (t) => {
     const first = t.clocks[0];
     if (first) $('barbeat').textContent = `${first.bar}.${first.beat}`;
+    for (const c of t.clocks) showHarmony(c.id, c.quarter ?? 0);
     if (model.transport.sampleRate) $('time').textContent = formatTime(t.positionSamples / model.transport.sampleRate);
   });
   // A track's own change (often this page's drag coming back) updates just that strip.

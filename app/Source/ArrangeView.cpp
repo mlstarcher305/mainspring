@@ -278,7 +278,7 @@ class ArrangeView::ChordLane final : public juce::Component, public juce::Settab
 public:
     explicit ChordLane(ArrangeView& owner) : owner_(owner) {
         setTooltip("Chords along the clock. Double-click to add one; click one to change it; drag one to move where it starts. "
-                   "Scale effects set to Chord follow them.");
+                   "Scale effects set to Chord follow them. A key change's line can be dragged too; right-click it to remove it.");
     }
 
     void paint(juce::Graphics& g) override {
@@ -310,7 +310,8 @@ public:
         }
         // Key changes: a line where each takes over and its name, when no chord's name is in the way.
         g.setFont(t.font(t.smallFontSize - 1.0f, false));
-        for (const auto& k : clock->keyChanges) {
+        const auto keyChanges = dragging_ && pressedKey_ >= 0 ? movedKeys(clock->keyChanges) : clock->keyChanges;
+        for (const auto& k : keyChanges) {
             const float x = owner_.secondsToX(s.secondsAt(clock->id, k.quarter));
             if (x < -80 || x > getWidth()) continue;
             g.setColour(t.accent);
@@ -339,18 +340,45 @@ public:
     }
 
     // A press on a chord is a click (its menu) unless the pointer moves: then the chord's start is dragged.
+    // A press on a key change's line drags that key change instead; a right-click on it offers to remove it.
     void mouseDown(const juce::MouseEvent& e) override {
         pressed_ = owner_.locked_ ? -1 : chordAt(e.position.x);
+        pressedKey_ = owner_.locked_ ? -1 : keyChangeAt(e.position.x);
         dragging_ = false;
         pressBeat_ = beatAt(e);
+        if (pressedKey_ >= 0 && e.mods.isPopupMenu()) {
+            const int k = std::exchange(pressedKey_, -1);
+            pressed_ = -1;
+            juce::PopupMenu m;
+            m.addItem(1, "Remove this key change");
+            m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), k, clockId = owner_.referenceClock()](int r) {
+                if (r != 1 || !safe) return;
+                const ClockInfo* clock = findClock(safe->owner_.state_, clockId);
+                if (!clock || k >= static_cast<int>(clock->keyChanges.size())) return;
+                auto changes = clock->keyChanges;
+                changes.erase(changes.begin() + k);
+                std::string error;
+                if (!safe->owner_.host_.session().setKeyChanges(clockId, changes, error)) safe->owner_.host_.log("Key changes: " + juce::String(error));
+            });
+        }
+    }
+
+    void mouseMove(const juce::MouseEvent& e) override {
+        setMouseCursor(!owner_.locked_ && keyChangeAt(e.position.x) >= 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
     }
 
     void mouseDrag(const juce::MouseEvent& e) override {
-        if (pressed_ < 0) return;
+        if (pressed_ < 0 && pressedKey_ < 0) return;
         if (!dragging_ && std::abs(e.getDistanceFromDragStartX()) < 4) return;
         dragging_ = true;
         // The start moves by as many beats as the pointer has, wherever in the chord it was grabbed.
         const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());
+        if (pressedKey_ >= 0) {
+            if (!clock || pressedKey_ >= static_cast<int>(clock->keyChanges.size())) return;
+            dragQuarter_ = clock->keyChanges[static_cast<size_t>(pressedKey_)].quarter + beatAt(e) - pressBeat_;
+            repaint();
+            return;
+        }
         if (!clock || pressed_ >= static_cast<int>(clock->chords.size())) return;
         dragQuarter_ = clock->chords[static_cast<size_t>(pressed_)].quarter + beatAt(e) - pressBeat_;
         repaint();
@@ -358,6 +386,20 @@ public:
 
     void mouseUp(const juce::MouseEvent& e) override {
         const int i = std::exchange(pressed_, -1);
+        if (pressedKey_ >= 0 && dragging_) {
+            dragging_ = false;
+            const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());
+            if (clock && pressedKey_ < static_cast<int>(clock->keyChanges.size())) {
+                const auto changes = movedKeys(clock->keyChanges);
+                std::string error;
+                if (changes != clock->keyChanges && !owner_.host_.session().setKeyChanges(clock->id, changes, error))
+                    owner_.host_.log("Key changes: " + juce::String(error));
+            }
+            pressedKey_ = -1;
+            repaint();
+            return;
+        }
+        pressedKey_ = -1;
         if (i < 0) return;
         if (!std::exchange(dragging_, false)) {
             showMenu(i, {}, beatAt(e));
@@ -389,6 +431,29 @@ public:
         chords.push_back(mine);
         std::sort(chords.begin(), chords.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
         return chords;
+    }
+
+    // The key changes with the pressed one at the dragged place. One it lands on gives way; the start of the
+    // clock stays the clock's own key, so a key change stops one beat after it.
+    std::vector<KeyChange> movedKeys(std::vector<KeyChange> changes) const {
+        if (pressedKey_ < 0 || pressedKey_ >= static_cast<int>(changes.size())) return changes;
+        KeyChange mine = changes[static_cast<size_t>(pressedKey_)];
+        changes.erase(changes.begin() + pressedKey_);
+        mine.quarter = std::max(1.0, dragQuarter_);
+        std::erase_if(changes, [&](const KeyChange& k) { return std::fabs(k.quarter - mine.quarter) < 1e-6; });
+        changes.push_back(mine);
+        std::sort(changes.begin(), changes.end(), [](const KeyChange& a, const KeyChange& b) { return a.quarter < b.quarter; });
+        return changes;
+    }
+
+    // The key change whose line is under x, or -1.
+    int keyChangeAt(float x) const {
+        const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());
+        if (!clock) return -1;
+        auto& s = owner_.host_.session();
+        for (size_t i = 0; i < clock->keyChanges.size(); ++i)
+            if (std::fabs(owner_.secondsToX(s.secondsAt(clock->id, clock->keyChanges[i].quarter)) - x) <= 4.0f) return static_cast<int>(i);
+        return -1;
     }
 
     // The beat under the pointer (Alt: exactly there).
@@ -514,6 +579,7 @@ private:
 
     ArrangeView& owner_;
     int pressed_ = -1;         // the chord under a press, until the button is up
+    int pressedKey_ = -1;      // the key change whose line is under a press
     bool dragging_ = false;
     double dragQuarter_ = 0.0, pressBeat_ = 0.0;
 };
@@ -1774,17 +1840,21 @@ private:
         if (c.type == Clip::Type::Midi) {
             m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(6, "Edit notes...");
-            // Linked clips share their notes.
-            int selectedMidi = 0;
+        }
+        {
+            // Linked clips share their content: notes for MIDI clips, gain and gain envelope for audio clips of one file.
+            int selectedAlike = 0;
             for (const auto& r : owner_.selectedClipRefs())
                 for (const auto& t : owner_.state_.tracks)
                     if (t.id == r.track)
-                        for (const auto& o : t.clips) selectedMidi += o.id == r.clip && o.type == Clip::Type::Midi ? 1 : 0;
+                        for (const auto& o : t.clips)
+                            selectedAlike += o.id == r.clip && o.type == c.type && (c.type == Clip::Type::Midi || o.file == c.file) ? 1 : 0;
             m.addItem(60, "Duplicate after, linked");
-            m.addItem(61, "Link selected clips", selectedMidi >= 2);
+            m.addItem(61, "Link selected clips", selectedAlike >= 2);
             m.addItem(62, "Unlink", !c.link.empty());
             m.addItem(63, "Select every linked clip", !c.link.empty());
-        } else {
+        }
+        if (c.type != Clip::Type::Midi) {
             m.addItem(11, "Edit audio...");
             m.addItem(9, "Follow the track's tempo", true, c.stretch);
             m.addItem(10, "Source tempo...", c.stretch);
@@ -1831,10 +1901,11 @@ private:
         m.addItem(32, "Bounce in place on this track");
         if (c.type == Clip::Type::Audio) {
             juce::PopupMenu toMidi;
-            // Ids 70..75: even is melody, odd is drums; each pair a sensitivity (normal, high, low).
+            // Ids 70..75: even is melody, odd is drums; each pair a sensitivity (normal, high, low). 76: melody with bends.
             toMidi.addItem(70, "Melody (one note at a time)");
             toMidi.addItem(72, "Melody, quiet notes too");
             toMidi.addItem(74, "Melody, clear notes only");
+            toMidi.addItem(76, "Melody with pitch bends (vibrato, scoops)");
             toMidi.addSeparator();
             toMidi.addItem(71, "Drums");
             toMidi.addItem(73, "Drums, soft hits too");
@@ -1864,11 +1935,11 @@ private:
             if (r == 3) s.splitClip(t, clip.id, playQ);
             if (r == 30) safe->owner_.editSelectedClip(ArrangeView::ClipEdit::Join);
             if (r == 31 || r == 32) safe->owner_.bounceSelection(r == 32);
-            if (r >= 70 && r <= 75) {
+            if (r >= 70 && r <= 76) {
                 Session::ClipToMidi made;
                 std::string error;
-                const double sensitivity = r >= 74 ? 0.25 : r >= 72 ? 0.8 : 0.5;
-                if (s.clipToMidi(t, clip.id, r % 2 == 1 ? "drums" : "melody", "", sensitivity, made, error)) {
+                const double sensitivity = r == 76 ? 0.5 : r >= 74 ? 0.25 : r >= 72 ? 0.8 : 0.5;
+                if (s.clipToMidi(t, clip.id, r == 76 ? "expressive" : r % 2 == 1 ? "drums" : "melody", "", sensitivity, made, error)) {
                     safe->owner_.selectedClip_ = made.clip;
                     safe->owner_.host_.log("Converted to MIDI: " + juce::String(made.notes) + (made.notes == 1 ? " note" : " notes"));
                 } else {
