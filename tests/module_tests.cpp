@@ -1762,6 +1762,67 @@ TEST_SUITE("modules") {
         checkSpeed("waves (3 voices)", d);
     }
 
+    TEST_CASE("choir: each vowel puts its strength where a mouth would, size moves it, singers beat and notes swell and linger") {
+        auto m = load("instruments/choir.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        // One held A at 220 Hz, one steady singer unless asked otherwise.
+        auto hold = [](std::map<std::string, float> p) {
+            for (const char* off : {"drift", "vibrato", "singers", "breath"})
+                if (!p.count(off)) p[off] = 0.f;
+            if (!p.count("attack")) p["attack"] = 0.01f;
+            return render(*load("instruments/choir.dsp", std::move(p)).processor, 3.0, nullptr, {{0.1, 2.9, 57, 100}}).audio;
+        };
+        const auto ah = hold({{"vowel", 0.f}}), ee = hold({{"vowel", 0.5f}}), oo = hold({{"vowel", 1.f}});
+        CHECK(allFinite(ah));
+        CHECK(rms(ah, 0.0, 0.09) < 1e-6);
+        CHECK(pitchOf(ah, 1.0, 1.5) == doctest::Approx(220.0).epsilon(0.01));
+        // How strong one overtone is beside the note itself.
+        auto over = [](const AudioData& a, double hz) { return partialAt(a, hz) / partialAt(a, 220.0); };
+        // "Ah" is strong around 700 and 1150 Hz; "ee" and "oo" are low there.
+        CHECK(over(ah, 660.0) > over(ee, 660.0) * 3);
+        CHECK(over(ah, 1100.0) > over(ee, 1100.0) * 3);
+        CHECK(over(ah, 1100.0) > over(oo, 1100.0) * 1.5);
+        // "Ee" has its second resonance high up, near 2250 Hz, where "ah" and "oo" have little.
+        CHECK(over(ee, 2200.0) > over(ah, 2200.0) * 2);
+        CHECK(over(ee, 2200.0) > over(oo, 2200.0) * 2);
+        // "Oo" keeps nearly everything in the note and the overtone above it.
+        CHECK(over(oo, 1760.0) < over(ah, 1760.0));
+        // Smaller singers: the same vowel with its strength higher up.
+        const auto small = hold({{"vowel", 0.f}, {"size", 1.f}});
+        CHECK(over(small, 880.0) / over(small, 660.0) > over(ah, 880.0) / over(ah, 660.0) * 1.3);
+        // One singer holds a steady level; three apart in tune beat against each other.
+        auto sway = [](const AudioData& a) {
+            double lo = 1e9, hi = 0.0;
+            for (double t = 1.0; t < 2.8; t += 0.05) {
+                const double v = rms(a, t, t + 0.05);
+                lo = std::min(lo, v);
+                hi = std::max(hi, v);
+            }
+            return hi / lo;
+        };
+        CHECK(sway(ah) < 1.15);
+        CHECK(sway(hold({{"singers", 1.f}})) > 1.3);
+        // Breath adds air that is not part of the note.
+        const auto airy = hold({{"breath", 1.f}});
+        CHECK(partialAt(airy, 1210.0) > partialAt(ah, 1210.0) * 3 + 1e-5);
+        // A slow attack swells in; a long release lingers after the key is let go.
+        const auto slow = render(*load("instruments/choir.dsp", {{"attack", 1.f}, {"release", 2.f}}).processor, 4.0, nullptr, {{0.1, 2.0, 57, 100}}).audio;
+        CHECK(rms(slow, 0.15, 0.3) < rms(slow, 1.5, 2.0) * 0.4);
+        CHECK(rms(slow, 2.3, 2.6) > rms(slow, 1.5, 2.0) * 0.2);
+        const auto quick = render(*load("instruments/choir.dsp", {{"release", 0.05f}}).processor, 2.0, nullptr, {{0.1, 0.5, 57, 100}}).audio;
+        CHECK(rms(quick, 1.2, 2.0) < 1e-4);
+        // A full chord played hard stays under full scale.
+        auto loud = render(*load("instruments/choir.dsp").processor, 3.0, nullptr,
+                           {{0.1, 2.5, 45, 127}, {0.1, 2.5, 52, 127}, {0.1, 2.5, 57, 127}, {0.1, 2.5, 60, 127}, {0.1, 2.5, 64, 127}, {0.1, 2.5, 69, 127}});
+        CHECK(peak(loud.audio) < 1.0);
+
+        auto d = render(*m.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("choir", d.audio);
+        checkSpeed("choir (3 voices)", d);
+    }
+
     TEST_CASE("organ: each drawbar is its own pure tone, notes hold steady, and the speaker moves the sound") {
         // The level of one pure tone in a stretch of the left side.
         auto partial = [](const AudioData& a, double hz, double from, double to) {

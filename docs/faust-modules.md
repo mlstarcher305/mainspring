@@ -18,6 +18,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | FM | `modules/instruments/fm.dsp` | Two-sine FM synth: glassy bells, basses, clavs and brass, brighter the harder it is played, 8 voices |
 | Supersaw | `modules/instruments/super.dsp` | Seven sawtooth waves a note, apart in pitch and spread left to right, through a filter that can pluck or swell: trance leads and big chords, 8 voices |
 | Waves | `modules/instruments/waves.dsp` | One oscillator whose wave moves between sine, triangle, sawtooth, square and pulse while a note sounds: glassy pads, snarling basses, 8 voices |
+| Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -165,6 +166,25 @@ down) the line at its start and lets it settle; `wobble` sways it slowly for as 
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressure and timbre on a note (MPE) move that note along the line.
+
+### Choir
+
+Sung vowels. Each note is a buzz like a throat's, passed through four resonances placed where a mouth puts
+them for a vowel. Three singers share each note, a little apart in tune.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| vowel | 0 to 1 | 0 | Which vowel: 0 ah, 0.25 eh, 0.5 ee, 0.75 oh, 1 oo, or anywhere between two |
+| drift | 0 to 1 | 0.1 | How far the vowel wanders slowly while a note is held; each note at its own pace |
+| size | -1 to 1 | 0 | How big the singers are: under 0 larger and darker, over 0 smaller and brighter |
+| breath | 0 to 1 | 0.2 | How much air there is in the voice |
+| vibrato | 0 to 1 | 0.3 | How deep the vibrato is; it comes in over the first half second of a note |
+| singers | 0 to 1 | 0.4 | How far apart in tune the three singers are, and how far they spread between the sides. 0 is one steady voice in the middle |
+| attack, release | seconds | 0.15, 0.6 | How a note swells in and dies away |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Automate `vowel` to make a held chord talk. Pressure on a note (MPE) sings it louder, and timbre moves its
+vowel.
 
 ### Mallets
 
