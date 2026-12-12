@@ -29,8 +29,10 @@ one note at its middle pitch; pitch bend is not written. A clip that follows the
 markers) is read through its warp, so the notes line up with what you hear. For a looped clip the first
 pass is converted and the MIDI clip loops the same way.
 
-**Sensitivity** (API only for now, 0 to 1, default 0.5): higher values take quieter and breathier notes
-and softer hits, and find more false ones.
+**Sensitivity** (0 to 1, default 0.5): higher values take quieter and breathier notes and softer hits, and
+find more false ones. The clip menu offers three settings for each mode: the plain entry (0.5), "quiet notes
+too" or "soft hits too" (0.8), and "clear notes only" or "loud hits only" (0.25). If the first try gives
+too many or too few notes, undo and pick another. The API takes any value.
 
 ## API
 

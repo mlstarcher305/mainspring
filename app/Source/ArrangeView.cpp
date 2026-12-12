@@ -1720,8 +1720,14 @@ private:
         m.addItem(32, "Bounce in place on this track");
         if (c.type == Clip::Type::Audio) {
             juce::PopupMenu toMidi;
+            // Ids 70..75: even is melody, odd is drums; each pair a sensitivity (normal, high, low).
             toMidi.addItem(70, "Melody (one note at a time)");
+            toMidi.addItem(72, "Melody, quiet notes too");
+            toMidi.addItem(74, "Melody, clear notes only");
+            toMidi.addSeparator();
             toMidi.addItem(71, "Drums");
+            toMidi.addItem(73, "Drums, soft hits too");
+            toMidi.addItem(75, "Drums, loud hits only");
             m.addSubMenu("Convert to MIDI on a new track", toMidi);
         }
         m.addSeparator();
@@ -1747,10 +1753,11 @@ private:
             if (r == 3) s.splitClip(t, clip.id, playQ);
             if (r == 30) safe->owner_.editSelectedClip(ArrangeView::ClipEdit::Join);
             if (r == 31 || r == 32) safe->owner_.bounceSelection(r == 32);
-            if (r == 70 || r == 71) {
+            if (r >= 70 && r <= 75) {
                 Session::ClipToMidi made;
                 std::string error;
-                if (s.clipToMidi(t, clip.id, r == 71 ? "drums" : "melody", "", 0.5, made, error)) {
+                const double sensitivity = r >= 74 ? 0.25 : r >= 72 ? 0.8 : 0.5;
+                if (s.clipToMidi(t, clip.id, r % 2 == 1 ? "drums" : "melody", "", sensitivity, made, error)) {
                     safe->owner_.selectedClip_ = made.clip;
                     safe->owner_.host_.log("Converted to MIDI: " + juce::String(made.notes) + (made.notes == 1 ? " note" : " notes"));
                 } else {
