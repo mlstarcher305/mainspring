@@ -752,6 +752,45 @@ Example, join a three-note line:
 signalbox clips glide drums c1
 ```
 
+### signalbox clips legato
+
+Make each note of a MIDI clip last until the next one starts.
+
+```
+signalbox clips legato <track> <clip> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--notes` (json): Indices into the clip's notes to work on; only these count as the line. Leave out for every note.
+
+Example, close the gaps in a line:
+
+```sh
+signalbox clips legato drums c1
+```
+
+### signalbox clips humanize
+
+Loosen the timing and velocity of a MIDI clip's notes.
+
+```
+signalbox clips humanize <track> <clip> [--timing <number>] [--velocity <number>] [--seed <integer>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--timing` (number): The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm.
+- `--velocity` (number): The furthest a velocity moves, either way.
+- `--seed` (integer): A number that fixes the chance: the same seed on the same notes gives the same result.
+- `--notes` (json): Indices into the clip's notes to humanize. Leave out for every note.
+
+Example, loosen two hits:
+
+```sh
+signalbox clips humanize drums c1 --seed 7
+```
+
 ### signalbox clips strum
 
 Strum the chords of a MIDI clip.

@@ -1760,6 +1760,116 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "legato",
+    "method": "clips.legato",
+    "summary": "Make each note of a MIDI clip last until the next one starts.",
+    "description": "Sets each note's length so it ends where the next note starts (the next start after its own among the notes looked at), so a line has no gaps and no overlaps. Notes of a chord all reach the next start; the last notes keep their length. One undo step (\"Legato\"); nothing is recorded when no note changes.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on; only these count as the line. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Close the gaps in a line",
+      "argv": [
+        "clips",
+        "legato",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "humanize",
+    "method": "clips.humanize",
+    "summary": "Loosen the timing and velocity of a MIDI clip's notes.",
+    "description": "Moves each note's start a little earlier or later and its velocity a little up or down, by chance, so a line drawn on the grid sounds played. Starts never go below 0 and velocities stay from 0.05 to 1. Give `seed` to get the same result every time; without it every call differs. One undo step (\"Humanize\").",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "timing",
+        "flag": "timing",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm."
+      },
+      {
+        "name": "velocity",
+        "flag": "velocity",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The furthest a velocity moves, either way."
+      },
+      {
+        "name": "seed",
+        "flag": "seed",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "A number that fixes the chance: the same seed on the same notes gives the same result."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to humanize. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Loosen two hits",
+      "argv": [
+        "clips",
+        "humanize",
+        "drums",
+        "c1",
+        "--seed",
+        "7"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "strum",
     "method": "clips.strum",
     "summary": "Strum the chords of a MIDI clip.",

@@ -318,6 +318,20 @@ describe("clips.glide", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.glide", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.legato", () => {
+  test("example: Close the gaps in a line", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.25,"pitch":60,"velocity":0.8},{"start":1,"length":0.25,"pitch":64,"velocity":0.8},{"start":2.5,"length":0.25,"pitch":62,"velocity":0.8}]}}], (s) => expectResult(s, "clips.legato", {"track":"drums","clip":"c1"}, {"changed":2,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1.5,"pitch":64,"velocity":0.8},{"start":2.5,"length":0.25,"pitch":62,"velocity":0.8}]}}, ["/changed","/clip/notes"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.25,"pitch":60,"velocity":0.8},{"start":1,"length":0.25,"pitch":64,"velocity":0.8},{"start":2.5,"length":0.25,"pitch":62,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.legato", {"track":"drums","clip":"c1"}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.legato", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.legato", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.humanize", () => {
+  test("example: Loosen two hits", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36,"velocity":0.9},{"start":1,"length":0.5,"pitch":38,"velocity":0.8}]}}], (s) => expectResult(s, "clips.humanize", {"track":"drums","clip":"c1","seed":7}, {"changed":2,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":4,"notes":[{"start":0.01,"length":0.5,"pitch":36,"velocity":0.85},{"start":1.01,"length":0.5,"pitch":38,"velocity":0.82}]}}, ["/changed"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36,"velocity":0.9},{"start":1,"length":0.5,"pitch":38,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.humanize", {"track":"drums","clip":"c1","seed":7}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.humanize", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.humanize", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.strum", () => {
   test("example: Strum a C major chord", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":2,"pitch":60,"velocity":0.8},{"start":0,"length":2,"pitch":64,"velocity":0.8},{"start":0,"length":2,"pitch":67,"velocity":0.8}]}}], (s) => expectResult(s, "clips.strum", {"track":"drums","clip":"c1"}, {"changed":2,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":4,"notes":[{"start":0,"length":2,"pitch":60,"velocity":0.8},{"start":0.0625,"length":1.9375,"pitch":64,"velocity":0.8},{"start":0.125,"length":1.875,"pitch":67,"velocity":0.8}]}}, ["/changed","/clip/notes"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":2,"pitch":60,"velocity":0.8},{"start":0,"length":2,"pitch":64,"velocity":0.8},{"start":0,"length":2,"pitch":67,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.strum", {"track":"drums","clip":"c1"}, "clips.changed")));

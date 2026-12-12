@@ -595,6 +595,12 @@ public:
     // "Glide"). Returns how many notes changed, or -1 when there is no such
     // MIDI clip.
     int glideClip(const std::string& trackId, const std::string& clipId, double glide = 0.25, const std::vector<int>& which = {});
+    // Legato and humanize on a MIDI clip's notes (see legatoNotes and
+    // humanizeNotes; undoable, "Legato" and "Humanize"). Each returns how
+    // many notes changed, or -1 when there is no such MIDI clip.
+    int legatoClip(const std::string& trackId, const std::string& clipId, const std::vector<int>& which = {});
+    int humanizeClip(const std::string& trackId, const std::string& clipId, double timing, float velocity, uint32_t seed,
+                     const std::vector<int>& which = {});
     // Strums the chords of a MIDI clip (see strumNotes; undoable, "Strum").
     // Returns how many notes changed, or -1 when there is no such MIDI clip
     // or the step is not above 0.
@@ -1199,6 +1205,10 @@ public:
     Processor* stripSlotProcessor(const std::string& strip, int slot) const;
 
 private:
+    // Runs `edit` on a copy of a MIDI clip's notes and keeps the result as one undo step when it
+    // changed something. Returns what `edit` returned, or -1 when there is no such MIDI clip.
+    int editClipNotes(const std::string& trackId, const std::string& clipId, const char* undoName,
+                      const std::function<int(std::vector<ClipNote>&)>& edit);
     friend struct SessionMixer;
     friend struct SessionExporter;
     friend struct SessionControls;

@@ -1660,13 +1660,7 @@ void PianoRoll::showTools() {
                 n.velocity = std::clamp(n.velocity + (rnd.nextFloat() * 2.0f - 1.0f) * 0.08f, 0.05f, 1.0f);
             }
         } else if (r == 5) {
-            std::vector<double> starts;
-            for (size_t i : which) starts.push_back(notes[i].start);
-            std::sort(starts.begin(), starts.end());
-            for (size_t i : which) {
-                auto next = std::upper_bound(starts.begin(), starts.end(), notes[i].start + 1e-9);
-                if (next != starts.end()) notes[i].length = *next - notes[i].start;
-            }
+            legatoNotes(notes, std::vector<int>(self.selected_.begin(), self.selected_.end()));
         } else if (r == 6) {
             for (size_t i : which) notes[i].pitch = self.toScale(notes[i].pitch);
         } else if (r >= 100 && r - 100 < static_cast<int>(chords().size())) {

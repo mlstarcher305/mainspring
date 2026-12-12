@@ -2966,6 +2966,142 @@ await ms.clips.glide({ track: "drums", clip: "c1" });
 }
 ```
 
+### clips.legato
+
+Make each note of a MIDI clip last until the next one starts. Sets each note's length so it ends where the next note starts (the next start after its own among the notes looked at), so a line has no gaps and no overlaps. Notes of a chord all reach the next start; the last notes keep their length. One undo step ("Legato"); nothing is recorded when no note changes.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on; only these count as the line. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes changed length. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Close the gaps in a line (after clips.addMidi):
+
+```ts
+await ms.clips.legato({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.legato",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "changed": 2,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 1.5,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 2.5,
+        "length": 0.25,
+        "pitch": 62,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+### clips.humanize
+
+Loosen the timing and velocity of a MIDI clip's notes. Moves each note's start a little earlier or later and its velocity a little up or down, by chance, so a line drawn on the grid sounds played. Starts never go below 0 and velocities stay from 0.05 to 1. Give `seed` to get the same result every time; without it every call differs. One undo step ("Humanize").
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `timing` | `number` | no | The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm. (≥ 0, ≤ 1) |
+| `velocity` | `number` | no | The furthest a velocity moves, either way. (≥ 0, ≤ 1) |
+| `seed` | `number` | no | A number that fixes the chance: the same seed on the same notes gives the same result. (≥ 0, ≤ 4294967295) |
+| `notes` | `number[]` | no | Indices into the clip's notes to humanize. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes changed. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Loosen two hits (after clips.addMidi):
+
+```ts
+await ms.clips.humanize({ track: "drums", clip: "c1", seed: 7 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.humanize",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "seed": 7
+  }
+}
+```
+
+```json
+{
+  "changed": 2,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0.01,
+        "length": 0.5,
+        "pitch": 36,
+        "velocity": 0.85
+      },
+      {
+        "start": 1.01,
+        "length": 0.5,
+        "pitch": 38,
+        "velocity": 0.82
+      }
+    ]
+  }
+}
+```
+
 ### clips.strum
 
 Strum the chords of a MIDI clip. Where two or more notes start together, each starts `step` quarters after the one below it (above it with `down`), the way a hand crosses the strings. The notes still end where they ended, and none is made shorter than `step`. Single notes are left alone. One undo step ("Strum"); nothing is recorded when there are no chords.

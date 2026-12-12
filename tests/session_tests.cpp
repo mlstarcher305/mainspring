@@ -2112,6 +2112,60 @@ TEST_SUITE("session") {
     }
 }
 
+TEST_CASE("legato and humanize: note tools that edit a clip in one undo step") {
+    std::vector<ClipNote> line = {{0.0, 0.25, 60, 0.8f}, {1.0, 3.0, 64, 0.8f}, {1.0, 0.1, 67, 0.8f}, {2.5, 0.25, 62, 0.8f}};
+    CHECK(legatoNotes(line) == 3);
+    CHECK(line[0].length == 1.0);
+    CHECK(line[1].length == 1.5);  // both notes of the chord reach the next start
+    CHECK(line[2].length == 1.5);
+    CHECK(line[3].length == 0.25);  // the last keeps its length
+    CHECK(legatoNotes(line) == 0);
+
+    std::vector<ClipNote> a = {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 62, 0.8f}, {2.0, 1.0, 64, 1.0f}}, b = a, c = a;
+    CHECK(humanizeNotes(a, {}, 0.05, 0.1f, 42) == 3);
+    humanizeNotes(b, {}, 0.05, 0.1f, 42);
+    humanizeNotes(c, {}, 0.05, 0.1f, 43);
+    bool sameAsB = true, sameAsC = true;
+    for (size_t i = 0; i < a.size(); ++i) {
+        sameAsB = sameAsB && a[i].start == b[i].start && a[i].velocity == b[i].velocity;
+        sameAsC = sameAsC && a[i].start == c[i].start && a[i].velocity == c[i].velocity;
+    }
+    CHECK(sameAsB);        // the same seed, the same notes
+    CHECK_FALSE(sameAsC);  // another seed, other notes
+    CHECK(a[0].start >= 0.0);
+    for (size_t i = 0; i < a.size(); ++i) {
+        CHECK(std::abs(a[i].start - static_cast<double>(i)) <= 0.05 + 1e-9);
+        CHECK(a[i].velocity <= 1.0f);
+        CHECK(a[i].length == 1.0);
+    }
+    CHECK(humanizeNotes(a, {1}, 0.0, 0.0f, 1) == 0);
+
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    std::string track;
+    for (const auto& t : s.state().tracks)
+        if (t.kind == "midi") track = t.id;
+    REQUIRE(!track.empty());
+    const std::string clip = s.addMidiClip(track, 0.0, 4.0, {{0.0, 0.25, 60, 0.8f}, {1.0, 0.25, 64, 0.8f}});
+    REQUIRE(!clip.empty());
+    CHECK(s.legatoClip(track, clip) == 1);
+    CHECK(s.legatoClip(track, clip) == 0);
+    CHECK(s.humanizeClip(track, clip, 0.02, 0.08f, 5) == 2);
+    CHECK(s.humanizeClip(track, clip, -1.0, 0.08f, 5) == -1);
+    CHECK(s.legatoClip(track, "nope") == -1);
+    REQUIRE(s.undo());  // the humanize
+    REQUIRE(s.undo());  // the legato
+    bool found = false;
+    for (const auto& t : s.state().tracks)
+        for (const auto& c2 : t.clips)
+            if (c2.id == clip) {
+                found = true;
+                CHECK(c2.notes.at(0).length == 0.25);
+                CHECK(c2.notes.at(0).start == 0.0);
+            }
+    CHECK(found);
+}
+
 TEST_CASE("strum: the notes of a chord start one after another and end together") {
     // A C major chord (written out of order), a single note, and a very short chord.
     std::vector<ClipNote> notes = {{0.0, 2.0, 64, 0.8f}, {0.0, 2.0, 60, 0.8f}, {0.0, 2.0, 67, 0.8f}, {2.0, 1.0, 72, 0.8f},

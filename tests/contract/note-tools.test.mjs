@@ -39,3 +39,25 @@ test('strum and glide edit a clip in one undo step each', () =>
       assert.ok(bad.error, `${method} on a clip that is not there`);
     }
   }));
+
+test('legato closes the gaps and humanize is the same for the same seed', () =>
+  withServer([], async (s) => {
+    const notes = [
+      { start: 0, length: 0.25, pitch: 60, velocity: 0.8 },
+      { start: 1, length: 0.25, pitch: 62, velocity: 0.8 },
+      { start: 3, length: 0.5, pitch: 64, velocity: 0.8 },
+    ];
+    const { id } = await ok(s, 'clips.addMidi', { track: 'bells', start: 0, length: 4, notes });
+    let r = await ok(s, 'clips.legato', { track: 'bells', clip: id });
+    assert.equal(r.changed, 2);
+    assert.deepEqual(r.clip.notes.map((n) => n.length), [1, 2, 0.5]);
+
+    const first = await ok(s, 'clips.humanize', { track: 'bells', clip: id, timing: 0.05, velocity: 0.1, seed: 9 });
+    assert.equal(first.changed, 3);
+    for (const [i, n] of first.clip.notes.entries()) assert.ok(Math.abs(n.start - [0, 1, 3][i]) <= 0.05 + 1e-9);
+    await ok(s, 'project.undo', {});
+    const again = await ok(s, 'clips.humanize', { track: 'bells', clip: id, timing: 0.05, velocity: 0.1, seed: 9 });
+    assert.deepEqual(again.clip.notes, first.clip.notes);
+    const bad = await s.rpc('clips.humanize', { track: 'bells', clip: id, timing: 5 });
+    assert.ok(bad.error, 'timing above 1 is refused');
+  }));

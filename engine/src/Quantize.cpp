@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace signalbox {
 
@@ -123,6 +124,61 @@ int strumNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, doub
             ++changed;
         }
         g = end;
+    }
+    return changed;
+}
+
+namespace {
+std::vector<size_t> chosenNotes(const std::vector<ClipNote>& notes, const std::vector<int>& which) {
+    std::vector<size_t> chosen;
+    if (which.empty()) {
+        for (size_t i = 0; i < notes.size(); ++i) chosen.push_back(i);
+    } else {
+        for (int i : which)
+            if (i >= 0 && static_cast<size_t>(i) < notes.size()) chosen.push_back(static_cast<size_t>(i));
+    }
+    return chosen;
+}
+}  // namespace
+
+int legatoNotes(std::vector<ClipNote>& notes, const std::vector<int>& which) {
+    const auto chosen = chosenNotes(notes, which);
+    std::vector<double> starts;
+    for (size_t i : chosen) starts.push_back(notes[i].start);
+    std::sort(starts.begin(), starts.end());
+    int changed = 0;
+    for (size_t i : chosen) {
+        const auto next = std::upper_bound(starts.begin(), starts.end(), notes[i].start + 1e-9);
+        if (next == starts.end()) continue;
+        const double length = *next - notes[i].start;
+        if (std::abs(length - notes[i].length) < 1e-9) continue;
+        notes[i].length = length;
+        ++changed;
+    }
+    return changed;
+}
+
+int humanizeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double timing, float velocity, uint32_t seed) {
+    if (!std::isfinite(timing) || !std::isfinite(velocity)) return 0;
+    timing = std::max(0.0, timing);
+    velocity = std::max(0.0f, velocity);
+    // A small generator of its own, so a seed gives the same notes on every machine.
+    uint32_t state = seed * 2654435761u + 0x9E3779B9u;
+    auto unit = [&] {  // -1..1
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return static_cast<double>(state) / 2147483648.0 - 1.0;
+    };
+    int changed = 0;
+    for (size_t i : chosenNotes(notes, which)) {
+        auto& n = notes[i];
+        const double start = std::max(0.0, n.start + unit() * timing);
+        const float vel = std::clamp(n.velocity + static_cast<float>(unit()) * velocity, 0.05f, 1.0f);
+        if (start == n.start && vel == n.velocity) continue;
+        n.start = start;
+        n.velocity = vel;
+        ++changed;
     }
     return changed;
 }

@@ -1986,6 +1986,42 @@ export type ClipsGlideResult = {
     changed: number;
     clip: Clip;
 };
+/** Parameters of clips.legato. */
+export interface ClipsLegatoParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Indices into the clip's notes to work on; only these count as the line. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.legato. */
+export type ClipsLegatoResult = {
+    /** How many notes changed length. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.humanize. */
+export interface ClipsHumanizeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm. */
+    timing?: number;
+    /** The furthest a velocity moves, either way. */
+    velocity?: number;
+    /** A number that fixes the chance: the same seed on the same notes gives the same result. */
+    seed?: number;
+    /** Indices into the clip's notes to humanize. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.humanize. */
+export type ClipsHumanizeResult = {
+    /** How many notes changed. */
+    changed: number;
+    clip: Clip;
+};
 /** Parameters of clips.strum. */
 export interface ClipsStrumParams {
     /** The track's id. */
@@ -4132,6 +4168,14 @@ export interface Methods {
         params: ClipsGlideParams;
         result: ClipsGlideResult;
     };
+    "clips.legato": {
+        params: ClipsLegatoParams;
+        result: ClipsLegatoResult;
+    };
+    "clips.humanize": {
+        params: ClipsHumanizeParams;
+        result: ClipsHumanizeResult;
+    };
     "clips.strum": {
         params: ClipsStrumParams;
         result: ClipsStrumResult;
@@ -5239,6 +5283,18 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         glide: (params: ClipsGlideParams) => Promise<ClipsGlideResult>;
+        /**
+         * Make each note of a MIDI clip last until the next one starts.
+         * Sets each note's length so it ends where the next note starts (the next start after its own among the notes looked at), so a line has no gaps and no overlaps. Notes of a chord all reach the next start; the last notes keep their length. One undo step ("Legato"); nothing is recorded when no note changes.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        legato: (params: ClipsLegatoParams) => Promise<ClipsLegatoResult>;
+        /**
+         * Loosen the timing and velocity of a MIDI clip's notes.
+         * Moves each note's start a little earlier or later and its velocity a little up or down, by chance, so a line drawn on the grid sounds played. Starts never go below 0 and velocities stay from 0.05 to 1. Give `seed` to get the same result every time; without it every call differs. One undo step ("Humanize").
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        humanize: (params: ClipsHumanizeParams) => Promise<ClipsHumanizeResult>;
         /**
          * Strum the chords of a MIDI clip.
          * Where two or more notes start together, each starts `step` quarters after the one below it (above it with `down`), the way a hand crosses the strings. The notes still end where they ended, and none is made shorter than `step`. Single notes are left alone. One undo step ("Strum"); nothing is recorded when there are no chords.
