@@ -140,6 +140,13 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.setSlotSidechain">mixer.setSlotSidechain</a>
 <a href="#mixer.moveSlot">mixer.moveSlot</a>
 <a href="#mixer.removeSlot">mixer.removeSlot</a>
+<a href="#mixer.modulatorTypes">mixer.modulatorTypes</a>
+<a href="#mixer.modulators">mixer.modulators</a>
+<a href="#mixer.setModulators">mixer.setModulators</a>
+<a href="#mixer.addModulator">mixer.addModulator</a>
+<a href="#mixer.removeModulator">mixer.removeModulator</a>
+<a href="#mixer.setModulatorSetting">mixer.setModulatorSetting</a>
+<a href="#mixer.routeModulator">mixer.routeModulator</a>
 <a href="#mixer.setAutomationMode">mixer.setAutomationMode</a>
 <a href="#mixer.reenableAutomation">mixer.reenableAutomation</a>
 <a href="#mixer.touchControl">mixer.touchControl</a>
@@ -408,6 +415,10 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-WarpMarker">WarpMarker</a>
 <a href="#type-History">History</a>
 <a href="#type-Template">Template</a>
+<a href="#type-ModulatorRoute">ModulatorRoute</a>
+<a href="#type-Modulator">Modulator</a>
+<a href="#type-Modulators">Modulators</a>
+<a href="#type-ModulatorType">ModulatorType</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -5759,6 +5770,406 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/removeSlot &quot;bells&quot; 1</pre>
+</section>
+<section class="m" id="mixer.modulatorTypes"><h3>mixer.modulatorTypes</h3><p class="sum">List the modulator types and the settings each has.</p>
+<p class="desc">The same types run inside racks (racks.set) and on strips (mixer.setModulators).</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ types: ModulatorType[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The types</div>
+<pre>await ms.mixer.modulatorTypes();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.modulatorTypes&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;types&quot;: [
+    {
+      &quot;type&quot;: &quot;lfo&quot;,
+      &quot;name&quot;: &quot;LFO&quot;,
+      &quot;settings&quot;: [
+        {
+          &quot;id&quot;: &quot;on&quot;,
+          &quot;name&quot;: &quot;On&quot;,
+          &quot;min&quot;: 0,
+          &quot;max&quot;: 1,
+          &quot;default&quot;: 1
+        }
+      ]
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="mixer.modulators"><h3>mixer.modulators</h3><p class="sum">Read the modulators of a track or group.</p>
+<p class="desc">Modulators move a strip's gain, pan, sends and any parameter of its devices by themselves: an LFO on a filter cutoff, an envelope from the notes on a plugin's drive, a follower that ducks one track under another, a light show's curve lane opening a reverb send. They run with the audio, once per block, and add to the hand-set or automated value without changing it. See docs/MODULATION.md.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/modulators strip</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Modulators">Modulators</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A track with none</div>
+<pre>await ms.mixer.modulators({ strip: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.modulators&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;modulators&quot;: []
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/modulators &quot;bells&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown strip is not found</div>
+<pre>await ms.mixer.modulators({ strip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.modulators&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/modulators &quot;nope&quot;</pre>
+</section>
+<section class="m" id="mixer.setModulators"><h3>mixer.setModulators</h3><p class="sum">Replace the modulators of a track or group.</p>
+<p class="desc">Sets the whole list (at most 16). A modulator without an id is new and gets one. Settings a type does not have are dropped and the rest kept in range; routes with amount 0 are dropped. Undoable.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>modulators</code> <span class="req">required</span></td><td><code>Array&lt;{ /** &quot;m1&quot;, &quot;m2&quot;, ...; never reused on the strip. Leave it out of mixer.setModulators for a new modulator. */ id?: string; /** lfo: a repeating shape. random: a new value every cycle. steps: a step sequencer on the strip's clock. envelope: attack, decay, sustain, release from the track's notes. follower: the level of a track or group. signal: a 0 to 1 input, set by hand or following a signal track's curve lane. */ type: &quot;lfo&quot; | &quot;random&quot; | &quot;steps&quot; | &quot;envelope&quot; | &quot;follower&quot; | &quot;signal&quot;; /** Shown in place of the type and number. */ name?: string; /** steps: how many. */ steps?: number; /** Settings that differ from their defaults, by id; mixer.modulatorTypes lists each type's settings with ranges and defaults. Every type has on (0 or 1) and depth (0 to 1). */ settings?: Record&lt;string, unknown&gt;; /** follower: the id of the track or group it listens to (&quot;&quot; or left out: its own strip). signal: &quot;TRACK:LANE&quot;, a curve lane of a signal track to follow (left out: the value setting). */ source?: string; /** What it moves. One route per target. */ routes?: ModulatorRoute[]; }&gt;</code></td><td>The modulators, in order.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Modulators">Modulators</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A slow LFO on the pan and an envelope on the gain</div>
+<pre>await ms.mixer.setModulators({ strip: &quot;bells&quot;, modulators: [{type: &quot;lfo&quot;, settings: {sync: 0, rate: 0.5}, routes: [{target: &quot;pan&quot;, amount: 0.6}]}, {type: &quot;envelope&quot;, routes: [{target: &quot;gain&quot;, amount: 0.5}]}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setModulators&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;modulators&quot;: [
+      {
+        &quot;type&quot;: &quot;lfo&quot;,
+        &quot;settings&quot;: {
+          &quot;sync&quot;: 0,
+          &quot;rate&quot;: 0.5
+        },
+        &quot;routes&quot;: [
+          {
+            &quot;target&quot;: &quot;pan&quot;,
+            &quot;amount&quot;: 0.6
+          }
+        ]
+      },
+      {
+        &quot;type&quot;: &quot;envelope&quot;,
+        &quot;routes&quot;: [
+          {
+            &quot;target&quot;: &quot;gain&quot;,
+            &quot;amount&quot;: 0.5
+          }
+        ]
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;modulators&quot;: [
+    {
+      &quot;id&quot;: &quot;m1&quot;,
+      &quot;type&quot;: &quot;lfo&quot;,
+      &quot;settings&quot;: {
+        &quot;rate&quot;: 0.5,
+        &quot;sync&quot;: 0
+      },
+      &quot;routes&quot;: [
+        {
+          &quot;target&quot;: &quot;pan&quot;,
+          &quot;amount&quot;: 0.6
+        }
+      ],
+      &quot;now&quot;: 0
+    },
+    {
+      &quot;id&quot;: &quot;m2&quot;,
+      &quot;type&quot;: &quot;envelope&quot;,
+      &quot;settings&quot;: {},
+      &quot;routes&quot;: [
+        {
+          &quot;target&quot;: &quot;gain&quot;,
+          &quot;amount&quot;: 0.5
+        }
+      ],
+      &quot;now&quot;: 0
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A follower needs a strip that exists</div>
+<pre>await ms.mixer.setModulators({ strip: &quot;bells&quot;, modulators: [{type: &quot;follower&quot;, source: &quot;nobody&quot;}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setModulators&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;modulators&quot;: [
+      {
+        &quot;type&quot;: &quot;follower&quot;,
+        &quot;source&quot;: &quot;nobody&quot;
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown strip is not found</div>
+<pre>await ms.mixer.setModulators({ strip: &quot;nope&quot;, modulators: [] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setModulators&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;nope&quot;,
+    &quot;modulators&quot;: []
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="mixer.addModulator"><h3>mixer.addModulator</h3><p class="sum">Add a modulator to a track or group.</p>
+<p class="desc">Adds one with default settings and no routes; point it at something with mixer.routeModulator. The result's id is the new modulator's. Undoable.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/addModulator strip type</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>type</code> <span class="req">required</span></td><td><code>string</code></td><td>lfo, random, steps, envelope, follower or signal.</td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>A name to show.</td></tr>
+<tr><td><code>source</code></td><td><code>string</code></td><td>follower: the track or group to listen to. signal: &quot;TRACK:LANE&quot; to follow.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Modulators">Modulators</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An LFO on the bells</div>
+<pre>await ms.mixer.addModulator({ strip: &quot;bells&quot;, type: &quot;lfo&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.addModulator&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;type&quot;: &quot;lfo&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;id&quot;: &quot;m1&quot;,
+  &quot;modulators&quot;: [
+    {
+      &quot;id&quot;: &quot;m1&quot;,
+      &quot;type&quot;: &quot;lfo&quot;,
+      &quot;settings&quot;: {},
+      &quot;routes&quot;: [],
+      &quot;now&quot;: 0
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/addModulator &quot;bells&quot; &quot;lfo&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">A follower that listens to the drums</div>
+<pre>await ms.mixer.addModulator({ strip: &quot;bells&quot;, type: &quot;follower&quot;, source: &quot;drums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.addModulator&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;type&quot;: &quot;follower&quot;,
+    &quot;source&quot;: &quot;drums&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;id&quot;: &quot;m1&quot;,
+  &quot;modulators&quot;: [
+    {
+      &quot;id&quot;: &quot;m1&quot;,
+      &quot;type&quot;: &quot;follower&quot;,
+      &quot;settings&quot;: {},
+      &quot;source&quot;: &quot;drums&quot;,
+      &quot;routes&quot;: [],
+      &quot;now&quot;: 0
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/addModulator &quot;bells&quot; &quot;follower&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown type is refused</div>
+<pre>await ms.mixer.addModulator({ strip: &quot;bells&quot;, type: &quot;wobble&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.addModulator&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;type&quot;: &quot;wobble&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/addModulator &quot;bells&quot; &quot;wobble&quot;</pre>
+</section>
+<section class="m" id="mixer.removeModulator"><h3>mixer.removeModulator</h3><p class="sum">Remove a modulator.</p>
+<p class="desc">What it moved goes back to where each control sits. Undoable.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/removeModulator strip id</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The modulator's id, as in mixer.modulators.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Modulators">Modulators</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Remove the LFO <span style="font-weight:400">(after mixer.addModulator)</span></div>
+<pre>await ms.mixer.removeModulator({ strip: &quot;bells&quot;, id: &quot;m1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.removeModulator&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;id&quot;: &quot;m1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;modulators&quot;: []
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/removeModulator &quot;bells&quot; &quot;m1&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown modulator is refused</div>
+<pre>await ms.mixer.removeModulator({ strip: &quot;bells&quot;, id: &quot;m7&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.removeModulator&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;id&quot;: &quot;m7&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/removeModulator &quot;bells&quot; &quot;m7&quot;</pre>
+</section>
+<section class="m" id="mixer.setModulatorSetting"><h3>mixer.setModulatorSetting</h3><p class="sum">Change one setting of a modulator.</p>
+<p class="desc">Like turning a device's knob: takes effect at once and is not an undo step of its own. mixer.modulatorTypes lists the settings.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/setModulatorSetting strip id setting value</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The modulator's id, as in mixer.modulators.</td></tr>
+<tr><td><code>setting</code> <span class="req">required</span></td><td><code>string</code></td><td>The setting's id: on, depth, rate, division, shape, s1...</td></tr>
+<tr><td><code>value</code> <span class="req">required</span></td><td><code>number</code></td><td>Kept within the setting's range.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Modulators">Modulators</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two cycles a second <span style="font-weight:400">(after mixer.addModulator)</span></div>
+<pre>await ms.mixer.setModulatorSetting({ strip: &quot;bells&quot;, id: &quot;m1&quot;, setting: &quot;rate&quot;, value: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setModulatorSetting&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;setting&quot;: &quot;rate&quot;,
+    &quot;value&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;modulators&quot;: [
+    {
+      &quot;id&quot;: &quot;m1&quot;,
+      &quot;type&quot;: &quot;lfo&quot;,
+      &quot;settings&quot;: {
+        &quot;rate&quot;: 2
+      },
+      &quot;routes&quot;: [],
+      &quot;now&quot;: 0
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setModulatorSetting &quot;bells&quot; &quot;m1&quot; &quot;rate&quot; 2</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">A setting the type does not have is refused <span style="font-weight:400">(after mixer.addModulator)</span></div>
+<pre>await ms.mixer.setModulatorSetting({ strip: &quot;bells&quot;, id: &quot;m1&quot;, setting: &quot;attack&quot;, value: 5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.setModulatorSetting&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;setting&quot;: &quot;attack&quot;,
+    &quot;value&quot;: 5
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/setModulatorSetting &quot;bells&quot; &quot;m1&quot; &quot;attack&quot; 5</pre>
+</section>
+<section class="m" id="mixer.routeModulator"><h3>mixer.routeModulator</h3><p class="sum">Point a modulator at a control, or change how far it moves it.</p>
+<p class="desc">Adds or changes the route from a modulator to a target with an amount from -1 to 1; amount 0 takes the route away. A parameter target must exist on the strip now. Undoable.</p>
+<div class="tags"><span class="tag">OSC /signalbox/mixer/routeModulator strip id target amount</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>The track or group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>string</code></td><td>The modulator's id, as in mixer.modulators.</td></tr>
+<tr><td><code>target</code> <span class="req">required</span></td><td><code>string</code></td><td>gain, pan, send:N or param:SLOT:ID.</td></tr>
+<tr><td><code>amount</code> <span class="req">required</span></td><td><code>number</code></td><td>-1 to 1; 0 removes the route. <span style="color:var(--muted)">(≥ -1, ≤ 1)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Modulators">Modulators</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The LFO moves the pan <span style="font-weight:400">(after mixer.addModulator)</span></div>
+<pre>await ms.mixer.routeModulator({ strip: &quot;bells&quot;, id: &quot;m1&quot;, target: &quot;pan&quot;, amount: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.routeModulator&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;target&quot;: &quot;pan&quot;,
+    &quot;amount&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;bells&quot;,
+  &quot;modulators&quot;: [
+    {
+      &quot;id&quot;: &quot;m1&quot;,
+      &quot;type&quot;: &quot;lfo&quot;,
+      &quot;settings&quot;: {},
+      &quot;routes&quot;: [
+        {
+          &quot;target&quot;: &quot;pan&quot;,
+          &quot;amount&quot;: 0.5
+        }
+      ],
+      &quot;now&quot;: 0
+    }
+  ]
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/routeModulator &quot;bells&quot; &quot;m1&quot; &quot;pan&quot; 0.5</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Mute cannot be modulated <span style="font-weight:400">(after mixer.addModulator)</span></div>
+<pre>await ms.mixer.routeModulator({ strip: &quot;bells&quot;, id: &quot;m1&quot;, target: &quot;mute&quot;, amount: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.routeModulator&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;bells&quot;,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;target&quot;: &quot;mute&quot;,
+    &quot;amount&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/routeModulator &quot;bells&quot; &quot;m1&quot; &quot;mute&quot; 0.5</pre>
 </section>
 <section class="m" id="mixer.setAutomationMode"><h3>mixer.setAutomationMode</h3><p class="sum">Choose how a strip uses its automation: off, read, touch, latch or write.</p>
 <p class="desc">Recordings in progress on the strip end where they are. Undoable.</p>
@@ -12007,6 +12418,53 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   description?: string;
   /** True for the ones that come with Signalbox; false for the person's own, which are project folders in the templates folder. */
   builtin: boolean;
+};</pre></section>
+<section class="m" id="type-ModulatorRoute"><h3>ModulatorRoute</h3>
+<pre>type ModulatorRoute = {
+  /** What it moves: &quot;gain&quot;, &quot;pan&quot;, &quot;send:N&quot; (N 0 to 3, tracks only) or &quot;param:SLOT:ID&quot; (a parameter of the device in a slot, as in mixer.parameters). */
+  target: string;
+  /** How far, -1 to 1. Gain and sends are scaled by 1 + output x amount; pan is shifted by output x amount; a parameter is shifted by output x amount x its range. */
+  amount: number;
+};</pre></section>
+<section class="m" id="type-Modulator"><h3>Modulator</h3><p class="desc">A modulator on a track or group: a slow signal that moves controls by itself, on top of where each control sits or its automation.</p>
+<pre>type Modulator = {
+  /** &quot;m1&quot;, &quot;m2&quot;, ...; never reused on the strip. Leave it out of mixer.setModulators for a new modulator. */
+  id: string;
+  /** lfo: a repeating shape. random: a new value every cycle. steps: a step sequencer on the strip's clock. envelope: attack, decay, sustain, release from the track's notes. follower: the level of a track or group. signal: a 0 to 1 input, set by hand or following a signal track's curve lane. */
+  type: &quot;lfo&quot; | &quot;random&quot; | &quot;steps&quot; | &quot;envelope&quot; | &quot;follower&quot; | &quot;signal&quot;;
+  /** Shown in place of the type and number. */
+  name?: string;
+  /** steps: how many. */
+  steps?: number;
+  /** Settings that differ from their defaults, by id; mixer.modulatorTypes lists each type's settings with ranges and defaults. Every type has on (0 or 1) and depth (0 to 1). */
+  settings: Record&lt;string, unknown&gt;;
+  /** follower: the id of the track or group it listens to (&quot;&quot; or left out: its own strip). signal: &quot;TRACK:LANE&quot;, a curve lane of a signal track to follow (left out: the value setting). */
+  source?: string;
+  /** What it moves. One route per target. */
+  routes: ModulatorRoute[];
+  /** Its output now: lfo and random -1 to 1, the others 0 to 1. */
+  now?: number;
+};</pre></section>
+<section class="m" id="type-Modulators"><h3>Modulators</h3>
+<pre>type Modulators = {
+  strip: StripId;
+  modulators: Modulator[];
+  /** mixer.addModulator: the id of the new modulator. */
+  id?: string;
+};</pre></section>
+<section class="m" id="type-ModulatorType"><h3>ModulatorType</h3>
+<pre>type ModulatorType = {
+  type: string;
+  name: string;
+  settings: {
+    id: string;
+    name: string;
+    min: number;
+    max: number;
+    default: number;
+    /** For a setting that picks one of a few things: their names, for values 0, 1, 2... */
+    choices?: string[];
+  }[];
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

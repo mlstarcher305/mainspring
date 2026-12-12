@@ -5286,6 +5286,298 @@ export const tools = [
     }
   },
   {
+    "name": "mixer_modulatorTypes",
+    "method": "mixer.modulatorTypes",
+    "description": "List the modulator types and the settings each has.\n\nThe same types run inside racks (racks.set) and on strips (mixer.setModulators).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_modulators",
+    "method": "mixer.modulators",
+    "description": "Read the modulators of a track or group.\n\nModulators move a strip's gain, pan, sends and any parameter of its devices by themselves: an LFO on a filter cutoff, an envelope from the notes on a plugin's drive, a follower that ducks one track under another, a light show's curve lane opening a reverb send. They run with the audio, once per block, and add to the hand-set or automated value without changing it. See docs/MODULATION.md.\n\nCan fail with: 1001 Not found.\n\nExample (A track with none): {\"strip\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        }
+      },
+      "required": [
+        "strip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setModulators",
+    "method": "mixer.setModulators",
+    "description": "Replace the modulators of a track or group.\n\nSets the whole list (at most 16). A modulator without an id is new and gets one. Settings a type does not have are dropped and the rest kept in range; routes with amount 0 are dropped. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (A slow LFO on the pan and an envelope on the gain): {\"strip\":\"bells\",\"modulators\":[{\"type\":\"lfo\",\"settings\":{\"sync\":0,\"rate\":0.5},\"routes\":[{\"target\":\"pan\",\"amount\":0.6}]},{\"type\":\"envelope\",\"routes\":[{\"target\":\"gain\",\"amount\":0.5}]}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "modulators": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "\"m1\", \"m2\", ...; never reused on the strip. Leave it out of mixer.setModulators for a new modulator."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "lfo",
+                  "random",
+                  "steps",
+                  "envelope",
+                  "follower",
+                  "signal"
+                ],
+                "description": "lfo: a repeating shape. random: a new value every cycle. steps: a step sequencer on the strip's clock. envelope: attack, decay, sustain, release from the track's notes. follower: the level of a track or group. signal: a 0 to 1 input, set by hand or following a signal track's curve lane."
+              },
+              "name": {
+                "type": "string",
+                "description": "Shown in place of the type and number."
+              },
+              "steps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32,
+                "description": "steps: how many."
+              },
+              "settings": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "description": "Settings that differ from their defaults, by id; mixer.modulatorTypes lists each type's settings with ranges and defaults. Every type has on (0 or 1) and depth (0 to 1)."
+              },
+              "source": {
+                "type": "string",
+                "description": "follower: the id of the track or group it listens to (\"\" or left out: its own strip). signal: \"TRACK:LANE\", a curve lane of a signal track to follow (left out: the value setting)."
+              },
+              "routes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "target",
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "target": {
+                      "type": "string",
+                      "description": "What it moves: \"gain\", \"pan\", \"send:N\" (N 0 to 3, tracks only) or \"param:SLOT:ID\" (a parameter of the device in a slot, as in mixer.parameters)."
+                    },
+                    "amount": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 1,
+                      "description": "How far, -1 to 1. Gain and sends are scaled by 1 + output x amount; pan is shifted by output x amount; a parameter is shifted by output x amount x its range."
+                    }
+                  }
+                },
+                "description": "What it moves. One route per target."
+              }
+            }
+          },
+          "description": "The modulators, in order."
+        }
+      },
+      "required": [
+        "strip",
+        "modulators"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_addModulator",
+    "method": "mixer.addModulator",
+    "description": "Add a modulator to a track or group.\n\nAdds one with default settings and no routes; point it at something with mixer.routeModulator. The result's id is the new modulator's. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (An LFO on the bells): {\"strip\":\"bells\",\"type\":\"lfo\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "type": {
+          "type": "string",
+          "description": "lfo, random, steps, envelope, follower or signal."
+        },
+        "name": {
+          "type": "string",
+          "description": "A name to show."
+        },
+        "source": {
+          "type": "string",
+          "description": "follower: the track or group to listen to. signal: \"TRACK:LANE\" to follow."
+        }
+      },
+      "required": [
+        "strip",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_removeModulator",
+    "method": "mixer.removeModulator",
+    "description": "Remove a modulator.\n\nWhat it moved goes back to where each control sits. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Remove the LFO): {\"strip\":\"bells\",\"id\":\"m1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "id": {
+          "type": "string",
+          "description": "The modulator's id, as in mixer.modulators."
+        }
+      },
+      "required": [
+        "strip",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_setModulatorSetting",
+    "method": "mixer.setModulatorSetting",
+    "description": "Change one setting of a modulator.\n\nLike turning a device's knob: takes effect at once and is not an undo step of its own. mixer.modulatorTypes lists the settings.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Two cycles a second): {\"strip\":\"bells\",\"id\":\"m1\",\"setting\":\"rate\",\"value\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "id": {
+          "type": "string",
+          "description": "The modulator's id, as in mixer.modulators."
+        },
+        "setting": {
+          "type": "string",
+          "description": "The setting's id: on, depth, rate, division, shape, s1..."
+        },
+        "value": {
+          "type": "number",
+          "description": "Kept within the setting's range."
+        }
+      },
+      "required": [
+        "strip",
+        "id",
+        "setting",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_routeModulator",
+    "method": "mixer.routeModulator",
+    "description": "Point a modulator at a control, or change how far it moves it.\n\nAdds or changes the route from a modulator to a target with an amount from -1 to 1; amount 0 takes the route away. A parameter target must exist on the strip now. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (The LFO moves the pan): {\"strip\":\"bells\",\"id\":\"m1\",\"target\":\"pan\",\"amount\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track or group."
+        },
+        "id": {
+          "type": "string",
+          "description": "The modulator's id, as in mixer.modulators."
+        },
+        "target": {
+          "type": "string",
+          "description": "gain, pan, send:N or param:SLOT:ID."
+        },
+        "amount": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "-1 to 1; 0 removes the route."
+        }
+      },
+      "required": [
+        "strip",
+        "id",
+        "target",
+        "amount"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "kinds_list",
     "method": "kinds.list",
     "description": "List the track kinds: bundled ones (audio, midi, signal, trigger), packages from the kinds folder and ones registered by extensions.\n\nA kind says what a track holds and how it is edited; it is not the place for a sound (see kinds.register). Turned-off kinds are listed with enabled false.",

@@ -15,6 +15,7 @@
 
 #include "signalbox/Clock.h"
 #include "signalbox/Loudness.h"
+#include "signalbox/Modulator.h"
 #include "signalbox/Retire.h"
 #include "signalbox/Slot.h"
 #include "signalbox/SpscQueue.h"
@@ -116,6 +117,51 @@ struct ParameterSet {
     std::vector<Value> values;
 };
 
+// ------------------------------------------------------------------ modulation
+
+// The most modulators one strip may have.
+constexpr int kMaxStripMods = 16;
+
+// The modulators of one strip and what they move (see Modulator.h for the
+// types). They run once per block. Each adds its output times its depth and
+// the target's amount (-1..1) to what it targets, on top of the hand-set or
+// automated value:
+//   gain and sends   scaled: the level times (1 + sum), never below 0
+//   pan              shifted: pan + sum, kept within -1..1
+//   a parameter      shifted by sum times the parameter's range, kept in range
+// Swapped in whole; the audio thread keeps each modulator's running state in
+// the strip, by position, so an edit does not restart them.
+struct ModulationSet {
+    struct Target {
+        AutomationTarget target = AutomationTarget::Gain;  // Gain, Pan, Send or Param
+        int index = 0;     // send number, or (Param) an entry of `params`
+        float amount = 0.0f;
+    };
+    // A parameter some modulator moves: where it sits without modulation
+    // when no lane automates it, and its range.
+    struct Param {
+        int slot = 0, param = 0;
+        float base = 0.0f, min = 0.0f, max = 1.0f;
+    };
+    struct Mod {
+        ModType type = ModType::Lfo;
+        bool on = true;
+        float depth = 1.0f;
+        ModValues values;
+        std::vector<Target> targets;
+        // Follower: the level it listens to (a strip's StripMix::level).
+        std::shared_ptr<std::atomic<float>> level;
+        // Signal: a curve to follow in place of the value setting, with its
+        // clock, loop length in quarters (0: none) and the range that maps to 0..1.
+        std::vector<AutomationPoint> curve;
+        int curveClock = -1;
+        double curveLoop = 0.0;
+        float curveMin = 0.0f, curveMax = 1.0f;
+    };
+    std::vector<Mod> mods;  // at most kMaxStripMods
+    std::vector<Param> params;
+};
+
 // ------------------------------------------------------------------ strips
 
 class DelayLine {
@@ -153,6 +199,14 @@ public:
     std::atomic<bool> automationOn{true};
     std::atomic<AutomationSet*> automation{nullptr};
     std::atomic<ParameterSet*> parameters{nullptr};
+    std::atomic<ModulationSet*> modulation{nullptr};
+    // The peak level of this strip's signal before its fader, last block,
+    // measured only while a follower somewhere listens (it holds a reference).
+    std::shared_ptr<std::atomic<float>> level = std::make_shared<std::atomic<float>>(0.0f);
+    // Notes started and ended on this strip so far (tracks; for envelopes).
+    std::atomic<uint32_t> noteOns{0}, noteOffs{0};
+    // Each modulator's output now (lfo and random -1..1, the others 0..1).
+    std::array<std::atomic<float>, kMaxStripMods> modNow{};
 
     // Read back for meters and the UI: values in effect after automation.
     std::atomic<float> gainNow{0.0f};
@@ -176,6 +230,16 @@ public:
     DelayLine direct;
     std::array<DelayLine, kMaxSends> sendDelay;
     float lastGain = -1.0f, lastPan = 0.0f;
+    // Modulation, audio thread: running state, this block's sums and what
+    // each modulated parameter was last sent.
+    std::array<ModState, kMaxStripMods> modState{};
+    float modGain = 0.0f, modPan = 0.0f;
+    std::array<float, kMaxSends> modSend{};
+    static constexpr int kMaxModParams = 64;
+    std::array<float, kMaxModParams> modParam{};
+    std::array<float, kMaxModParams> modParamSent{};
+    const ModulationSet* lastModulation = nullptr;
+    uint32_t seenNoteOns = 0, seenNoteOffs = 0;
     std::array<double, 2> meanSquare{};  // RMS meter state
     std::array<float, kMaxSends> lastSend{};
     const void* lastSlots = nullptr;  // the slot list last seen, to notice a change
@@ -254,6 +318,7 @@ public:
     int mixPair() const { return mixPair_.load(std::memory_order_relaxed); }
     void setAutomation(StripMix& strip, std::unique_ptr<AutomationSet> set);
     void setParameters(StripMix& strip, std::unique_ptr<ParameterSet> set);
+    void setModulation(StripMix& strip, std::unique_ptr<ModulationSet> set);
     void collectGarbage();
     // Loudness of the mix pair (LUFS) since the last reset.
     Loudness& loudness() { return loudness_; }
@@ -265,7 +330,7 @@ public:
     // ---- audio thread
     // Before the tracks render: hand-set and automated parameter values.
     void beforeRender(std::span<Track* const> tracks, const Clock* clocks, int activeClocks, int64_t start,
-                      int numFrames);
+                      int numFrames, bool playing);
     // Mixes the tracks' rendered buffers into `out` (numChannels pointers,
     // already offset). `clocks` and `activeClocks` give each strip's time.
     void mix(std::span<Track* const> tracks, const Clock* clocks, int activeClocks, float* const* out,
@@ -279,6 +344,9 @@ private:
     Bus* findLive(const BusList& list, int key) const;
     void runSlots(StripMix& strip, Slot* first, std::span<Slot* const> rest, const AutomationSet* autos,
                   double q0, double q1);
+    // Runs the strip's modulators for this block (before runSlots).
+    void runModulation(StripMix& strip, const Clock* clocks, int activeClocks, int clockIndex, int64_t start,
+                       int numFrames, bool playing);
     void applyFader(StripMix& strip, float* const* in, int numFrames, float g0, float g1, float p0, float p1,
                     float* peak);
 

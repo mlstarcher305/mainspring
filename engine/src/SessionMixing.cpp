@@ -117,6 +117,7 @@ json stripJson(const StripModel& m, bool track) {
     }
     if (std::any_of(m.wet.begin(), m.wet.end(), [](float w) { return w < 1.0f; })) j["slotMix"] = m.wet;
     if (std::any_of(m.key.begin(), m.key.end(), [](const std::string& k) { return !k.empty(); })) j["slotSidechain"] = m.key;
+    if (!m.modulators.empty()) j["modulators"] = modulatorsJson(m.modulators);
     return j;
 }
 
@@ -153,6 +154,12 @@ void stripFrom(StripModel& m, const json& j, bool track) {
                       [](const auto& a, const auto& b) { return a.quarter < b.quarter; });
             if (!lane.target.empty()) m.lanes.push_back(std::move(lane));
         }
+    m.modulators.clear();
+    m.nextModId = 1;
+    if (j.contains("modulators")) {
+        std::string ignored;
+        modulatorsFrom(j["modulators"], m.modulators, m.nextModId, ignored);
+    }
     m.bypass.clear();
     m.wet.clear();
     if (j.contains("slotBypass") && j["slotBypass"].is_array()) {
@@ -365,6 +372,7 @@ void SessionMixer::push(Session& s, const std::string& id) {
         if (p >= 0) params->values.push_back({slot, p, value});
     }
     engineMixer.setParameters(*r.mix, params->values.empty() ? nullptr : std::move(params));
+    engineMixer.setModulation(*r.mix, modulation(s, r, canonId));
 }
 
 void SessionMixer::pushAll(Session& s) {
@@ -1028,6 +1036,7 @@ bool Session::stripInfo(const std::string& id, StripInfo& out) const {
         const Processor* p = stripSlotProcessor(out.id, static_cast<int>(i));
         out.slotTakesSidechain.push_back(p && p->takesSidechain());
     }
+    out.modulators = modulators(out.id);
     return true;
 }
 
@@ -1154,6 +1163,12 @@ bool Session::removeSlot(const std::string& strip, int slot, std::string& error)
         if (!lane.target.empty()) lanes.push_back(std::move(lane));
     }
     m.lanes = std::move(lanes);
+    for (auto& mod : m.modulators) {
+        std::vector<ModRouteInfo> routes;
+        for (auto& route : mod.routes)
+            if (auto n = renumber(route.target); !n.empty()) routes.push_back({n, route.amount});
+        mod.routes = std::move(routes);
+    }
     std::set<std::string> overridden;
     for (const auto& t : m.overridden)
         if (auto n = renumber(t); !n.empty()) overridden.insert(n);
@@ -1316,6 +1331,8 @@ bool Session::reorderSlots(const std::string& strip, const std::vector<int>& ord
     }
     m.params = params;
     for (auto& lane : m.lanes) lane.target = remap(lane.target);
+    for (auto& mod : m.modulators)
+        for (auto& route : mod.routes) route.target = remap(route.target);
     std::set<std::string> overridden;
     for (const auto& t : m.overridden) overridden.insert(remap(t));
     m.overridden = overridden;

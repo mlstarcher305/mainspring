@@ -20,6 +20,7 @@ add_library(signalbox_engine STATIC
   src/Engine.cpp
   src/Instruments.cpp
   src/MidiEffects.cpp
+  src/Modulator.cpp
   src/Sampler.cpp
   src/DrumSynth.cpp
   src/DrumRack.cpp
@@ -36,6 +37,7 @@ add_library(signalbox_engine STATIC
   src/Loudness.cpp
   src/SessionControls.cpp
   src/SessionMixing.cpp
+  src/SessionModulation.cpp
   src/SessionRacks.cpp
   src/SessionAutomation.cpp
   src/SessionMarkers.cpp

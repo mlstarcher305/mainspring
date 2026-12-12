@@ -2467,6 +2467,127 @@ Example, remove the first insert:
 signalbox mixer remove-slot bells 1
 ```
 
+### signalbox mixer modulator-types
+
+List the modulator types and the settings each has.
+
+```
+signalbox mixer modulator-types
+```
+
+Example, the types:
+
+```sh
+signalbox mixer modulator-types
+```
+
+### signalbox mixer modulators
+
+Read the modulators of a track or group.
+
+```
+signalbox mixer modulators <strip>
+```
+
+- `<strip>` (string): The track or group.
+
+Example, a track with none:
+
+```sh
+signalbox mixer modulators bells
+```
+
+### signalbox mixer set-modulators
+
+Replace the modulators of a track or group.
+
+```
+signalbox mixer set-modulators <strip> <modulators>
+```
+
+- `<strip>` (string): The track or group.
+- `<modulators>` (json): The modulators, in order.
+
+Example, a slow LFO on the pan and an envelope on the gain:
+
+```sh
+signalbox mixer set-modulators bells '[{"type":"lfo","settings":{"sync":0,"rate":0.5},"routes":[{"target":"pan","amount":0.6}]},{"type":"envelope","routes":[{"target":"gain","amount":0.5}]}]'
+```
+
+### signalbox mixer add-modulator
+
+Add a modulator to a track or group.
+
+```
+signalbox mixer add-modulator <strip> <type> [--name <string>] [--source <string>]
+```
+
+- `<strip>` (string): The track or group.
+- `<type>` (string): lfo, random, steps, envelope, follower or signal.
+- `--name` (string): A name to show.
+- `--source` (string): follower: the track or group to listen to. signal: "TRACK:LANE" to follow.
+
+Example, an LFO on the bells:
+
+```sh
+signalbox mixer add-modulator bells lfo
+```
+
+### signalbox mixer remove-modulator
+
+Remove a modulator.
+
+```
+signalbox mixer remove-modulator <strip> <id>
+```
+
+- `<strip>` (string): The track or group.
+- `<id>` (string): The modulator's id, as in mixer.modulators.
+
+Example, remove the LFO:
+
+```sh
+signalbox mixer remove-modulator bells m1
+```
+
+### signalbox mixer set-modulator-setting
+
+Change one setting of a modulator.
+
+```
+signalbox mixer set-modulator-setting <strip> <id> <setting> <value>
+```
+
+- `<strip>` (string): The track or group.
+- `<id>` (string): The modulator's id, as in mixer.modulators.
+- `<setting>` (string): The setting's id: on, depth, rate, division, shape, s1...
+- `<value>` (number): Kept within the setting's range.
+
+Example, two cycles a second:
+
+```sh
+signalbox mixer set-modulator-setting bells m1 rate 2
+```
+
+### signalbox mixer route-modulator
+
+Point a modulator at a control, or change how far it moves it.
+
+```
+signalbox mixer route-modulator <strip> <id> <target> <amount>
+```
+
+- `<strip>` (string): The track or group.
+- `<id>` (string): The modulator's id, as in mixer.modulators.
+- `<target>` (string): gain, pan, send:N or param:SLOT:ID.
+- `<amount>` (number): -1 to 1; 0 removes the route.
+
+Example, the LFO moves the pan:
+
+```sh
+signalbox mixer route-modulator bells m1 pan 0.5
+```
+
 ## kinds
 
 ### signalbox kinds list

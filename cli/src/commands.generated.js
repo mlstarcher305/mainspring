@@ -5174,6 +5174,268 @@ export const commands = [
     }
   },
   {
+    "namespace": "mixer",
+    "verb": "modulator-types",
+    "method": "mixer.modulatorTypes",
+    "summary": "List the modulator types and the settings each has.",
+    "description": "The same types run inside racks (racks.set) and on strips (mixer.setModulators).",
+    "params": [],
+    "example": {
+      "name": "The types",
+      "argv": [
+        "mixer",
+        "modulator-types"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "modulators",
+    "method": "mixer.modulators",
+    "summary": "Read the modulators of a track or group.",
+    "description": "Modulators move a strip's gain, pan, sends and any parameter of its devices by themselves: an LFO on a filter cutoff, an envelope from the notes on a plugin's drive, a follower that ducks one track under another, a light show's curve lane opening a reverb send. They run with the audio, once per block, and add to the hand-set or automated value without changing it. See docs/MODULATION.md.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track or group."
+      }
+    ],
+    "example": {
+      "name": "A track with none",
+      "argv": [
+        "mixer",
+        "modulators",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "set-modulators",
+    "method": "mixer.setModulators",
+    "summary": "Replace the modulators of a track or group.",
+    "description": "Sets the whole list (at most 16). A modulator without an id is new and gets one. Settings a type does not have are dropped and the rest kept in range; routes with amount 0 are dropped. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track or group."
+      },
+      {
+        "name": "modulators",
+        "flag": "modulators",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The modulators, in order."
+      }
+    ],
+    "example": {
+      "name": "A slow LFO on the pan and an envelope on the gain",
+      "argv": [
+        "mixer",
+        "set-modulators",
+        "bells",
+        "[{\"type\":\"lfo\",\"settings\":{\"sync\":0,\"rate\":0.5},\"routes\":[{\"target\":\"pan\",\"amount\":0.6}]},{\"type\":\"envelope\",\"routes\":[{\"target\":\"gain\",\"amount\":0.5}]}]"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "add-modulator",
+    "method": "mixer.addModulator",
+    "summary": "Add a modulator to a track or group.",
+    "description": "Adds one with default settings and no routes; point it at something with mixer.routeModulator. The result's id is the new modulator's. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track or group."
+      },
+      {
+        "name": "type",
+        "flag": "type",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "lfo, random, steps, envelope, follower or signal."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "A name to show."
+      },
+      {
+        "name": "source",
+        "flag": "source",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "follower: the track or group to listen to. signal: \"TRACK:LANE\" to follow."
+      }
+    ],
+    "example": {
+      "name": "An LFO on the bells",
+      "argv": [
+        "mixer",
+        "add-modulator",
+        "bells",
+        "lfo"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "remove-modulator",
+    "method": "mixer.removeModulator",
+    "summary": "Remove a modulator.",
+    "description": "What it moved goes back to where each control sits. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track or group."
+      },
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The modulator's id, as in mixer.modulators."
+      }
+    ],
+    "example": {
+      "name": "Remove the LFO",
+      "argv": [
+        "mixer",
+        "remove-modulator",
+        "bells",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "set-modulator-setting",
+    "method": "mixer.setModulatorSetting",
+    "summary": "Change one setting of a modulator.",
+    "description": "Like turning a device's knob: takes effect at once and is not an undo step of its own. mixer.modulatorTypes lists the settings.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track or group."
+      },
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The modulator's id, as in mixer.modulators."
+      },
+      {
+        "name": "setting",
+        "flag": "setting",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The setting's id: on, depth, rate, division, shape, s1..."
+      },
+      {
+        "name": "value",
+        "flag": "value",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Kept within the setting's range."
+      }
+    ],
+    "example": {
+      "name": "Two cycles a second",
+      "argv": [
+        "mixer",
+        "set-modulator-setting",
+        "bells",
+        "m1",
+        "rate",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "route-modulator",
+    "method": "mixer.routeModulator",
+    "summary": "Point a modulator at a control, or change how far it moves it.",
+    "description": "Adds or changes the route from a modulator to a target with an amount from -1 to 1; amount 0 takes the route away. A parameter target must exist on the strip now. Undoable.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track or group."
+      },
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The modulator's id, as in mixer.modulators."
+      },
+      {
+        "name": "target",
+        "flag": "target",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "gain, pan, send:N or param:SLOT:ID."
+      },
+      {
+        "name": "amount",
+        "flag": "amount",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "-1 to 1; 0 removes the route."
+      }
+    ],
+    "example": {
+      "name": "The LFO moves the pan",
+      "argv": [
+        "mixer",
+        "route-modulator",
+        "bells",
+        "m1",
+        "pan",
+        "0.5"
+      ]
+    }
+  },
+  {
     "namespace": "kinds",
     "verb": "list",
     "method": "kinds.list",

@@ -1328,6 +1328,50 @@ export interface Template {
     /** True for the ones that come with Signalbox; false for the person's own, which are project folders in the templates folder. */
     builtin: boolean;
 }
+export interface ModulatorRoute {
+    /** What it moves: "gain", "pan", "send:N" (N 0 to 3, tracks only) or "param:SLOT:ID" (a parameter of the device in a slot, as in mixer.parameters). */
+    target: string;
+    /** How far, -1 to 1. Gain and sends are scaled by 1 + output x amount; pan is shifted by output x amount; a parameter is shifted by output x amount x its range. */
+    amount: number;
+}
+/** A modulator on a track or group: a slow signal that moves controls by itself, on top of where each control sits or its automation. */
+export interface Modulator {
+    /** "m1", "m2", ...; never reused on the strip. Leave it out of mixer.setModulators for a new modulator. */
+    id: string;
+    /** lfo: a repeating shape. random: a new value every cycle. steps: a step sequencer on the strip's clock. envelope: attack, decay, sustain, release from the track's notes. follower: the level of a track or group. signal: a 0 to 1 input, set by hand or following a signal track's curve lane. */
+    type: "lfo" | "random" | "steps" | "envelope" | "follower" | "signal";
+    /** Shown in place of the type and number. */
+    name?: string;
+    /** steps: how many. */
+    steps?: number;
+    /** Settings that differ from their defaults, by id; mixer.modulatorTypes lists each type's settings with ranges and defaults. Every type has on (0 or 1) and depth (0 to 1). */
+    settings: Record<string, unknown>;
+    /** follower: the id of the track or group it listens to ("" or left out: its own strip). signal: "TRACK:LANE", a curve lane of a signal track to follow (left out: the value setting). */
+    source?: string;
+    /** What it moves. One route per target. */
+    routes: ModulatorRoute[];
+    /** Its output now: lfo and random -1 to 1, the others 0 to 1. */
+    now?: number;
+}
+export interface Modulators {
+    strip: StripId;
+    modulators: Modulator[];
+    /** mixer.addModulator: the id of the new modulator. */
+    id?: string;
+}
+export interface ModulatorType {
+    type: string;
+    name: string;
+    settings: {
+        id: string;
+        name: string;
+        min: number;
+        max: number;
+        default: number;
+        /** For a setting that picks one of a few things: their names, for values 0, 1, 2... */
+        choices?: string[];
+    }[];
+}
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
     /** A short name for your program, shown in Signalbox's log. */
@@ -2763,6 +2807,89 @@ export interface MixerRemoveSlotParams {
 }
 /** Result of mixer.removeSlot. */
 export type MixerRemoveSlotResult = Strip;
+/** Result of mixer.modulatorTypes. */
+export type MixerModulatorTypesResult = {
+    types: ModulatorType[];
+};
+/** Parameters of mixer.modulators. */
+export interface MixerModulatorsParams {
+    /** The track or group. */
+    strip: StripId;
+}
+/** Result of mixer.modulators. */
+export type MixerModulatorsResult = Modulators;
+/** Parameters of mixer.setModulators. */
+export interface MixerSetModulatorsParams {
+    /** The track or group. */
+    strip: StripId;
+    /** The modulators, in order. */
+    modulators: Array<{
+        /** "m1", "m2", ...; never reused on the strip. Leave it out of mixer.setModulators for a new modulator. */
+        id?: string;
+        /** lfo: a repeating shape. random: a new value every cycle. steps: a step sequencer on the strip's clock. envelope: attack, decay, sustain, release from the track's notes. follower: the level of a track or group. signal: a 0 to 1 input, set by hand or following a signal track's curve lane. */
+        type: "lfo" | "random" | "steps" | "envelope" | "follower" | "signal";
+        /** Shown in place of the type and number. */
+        name?: string;
+        /** steps: how many. */
+        steps?: number;
+        /** Settings that differ from their defaults, by id; mixer.modulatorTypes lists each type's settings with ranges and defaults. Every type has on (0 or 1) and depth (0 to 1). */
+        settings?: Record<string, unknown>;
+        /** follower: the id of the track or group it listens to ("" or left out: its own strip). signal: "TRACK:LANE", a curve lane of a signal track to follow (left out: the value setting). */
+        source?: string;
+        /** What it moves. One route per target. */
+        routes?: ModulatorRoute[];
+    }>;
+}
+/** Result of mixer.setModulators. */
+export type MixerSetModulatorsResult = Modulators;
+/** Parameters of mixer.addModulator. */
+export interface MixerAddModulatorParams {
+    /** The track or group. */
+    strip: StripId;
+    /** lfo, random, steps, envelope, follower or signal. */
+    type: string;
+    /** A name to show. */
+    name?: string;
+    /** follower: the track or group to listen to. signal: "TRACK:LANE" to follow. */
+    source?: string;
+}
+/** Result of mixer.addModulator. */
+export type MixerAddModulatorResult = Modulators;
+/** Parameters of mixer.removeModulator. */
+export interface MixerRemoveModulatorParams {
+    /** The track or group. */
+    strip: StripId;
+    /** The modulator's id, as in mixer.modulators. */
+    id: string;
+}
+/** Result of mixer.removeModulator. */
+export type MixerRemoveModulatorResult = Modulators;
+/** Parameters of mixer.setModulatorSetting. */
+export interface MixerSetModulatorSettingParams {
+    /** The track or group. */
+    strip: StripId;
+    /** The modulator's id, as in mixer.modulators. */
+    id: string;
+    /** The setting's id: on, depth, rate, division, shape, s1... */
+    setting: string;
+    /** Kept within the setting's range. */
+    value: number;
+}
+/** Result of mixer.setModulatorSetting. */
+export type MixerSetModulatorSettingResult = Modulators;
+/** Parameters of mixer.routeModulator. */
+export interface MixerRouteModulatorParams {
+    /** The track or group. */
+    strip: StripId;
+    /** The modulator's id, as in mixer.modulators. */
+    id: string;
+    /** gain, pan, send:N or param:SLOT:ID. */
+    target: string;
+    /** -1 to 1; 0 removes the route. */
+    amount: number;
+}
+/** Result of mixer.routeModulator. */
+export type MixerRouteModulatorResult = Modulators;
 /** Result of kinds.list. */
 export type KindsListResult = {
     kinds: TrackKindInfo[];
@@ -3974,6 +4101,34 @@ export interface Methods {
         params: MixerRemoveSlotParams;
         result: MixerRemoveSlotResult;
     };
+    "mixer.modulatorTypes": {
+        params: Record<string, never>;
+        result: MixerModulatorTypesResult;
+    };
+    "mixer.modulators": {
+        params: MixerModulatorsParams;
+        result: MixerModulatorsResult;
+    };
+    "mixer.setModulators": {
+        params: MixerSetModulatorsParams;
+        result: MixerSetModulatorsResult;
+    };
+    "mixer.addModulator": {
+        params: MixerAddModulatorParams;
+        result: MixerAddModulatorResult;
+    };
+    "mixer.removeModulator": {
+        params: MixerRemoveModulatorParams;
+        result: MixerRemoveModulatorResult;
+    };
+    "mixer.setModulatorSetting": {
+        params: MixerSetModulatorSettingParams;
+        result: MixerSetModulatorSettingResult;
+    };
+    "mixer.routeModulator": {
+        params: MixerRouteModulatorParams;
+        result: MixerRouteModulatorResult;
+    };
     "kinds.list": {
         params: Record<string, never>;
         result: KindsListResult;
@@ -4850,6 +5005,47 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         removeSlot: (params: MixerRemoveSlotParams) => Promise<MixerRemoveSlotResult>;
+        /**
+         * List the modulator types and the settings each has.
+         * The same types run inside racks (racks.set) and on strips (mixer.setModulators).
+         */
+        modulatorTypes: () => Promise<MixerModulatorTypesResult>;
+        /**
+         * Read the modulators of a track or group.
+         * Modulators move a strip's gain, pan, sends and any parameter of its devices by themselves: an LFO on a filter cutoff, an envelope from the notes on a plugin's drive, a follower that ducks one track under another, a light show's curve lane opening a reverb send. They run with the audio, once per block, and add to the hand-set or automated value without changing it. See docs/MODULATION.md.
+         * Errors: NotFound.
+         */
+        modulators: (params: MixerModulatorsParams) => Promise<MixerModulatorsResult>;
+        /**
+         * Replace the modulators of a track or group.
+         * Sets the whole list (at most 16). A modulator without an id is new and gets one. Settings a type does not have are dropped and the rest kept in range; routes with amount 0 are dropped. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        setModulators: (params: MixerSetModulatorsParams) => Promise<MixerSetModulatorsResult>;
+        /**
+         * Add a modulator to a track or group.
+         * Adds one with default settings and no routes; point it at something with mixer.routeModulator. The result's id is the new modulator's. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        addModulator: (params: MixerAddModulatorParams) => Promise<MixerAddModulatorResult>;
+        /**
+         * Remove a modulator.
+         * What it moved goes back to where each control sits. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        removeModulator: (params: MixerRemoveModulatorParams) => Promise<MixerRemoveModulatorResult>;
+        /**
+         * Change one setting of a modulator.
+         * Like turning a device's knob: takes effect at once and is not an undo step of its own. mixer.modulatorTypes lists the settings.
+         * Errors: NotFound, InvalidValue.
+         */
+        setModulatorSetting: (params: MixerSetModulatorSettingParams) => Promise<MixerSetModulatorSettingResult>;
+        /**
+         * Point a modulator at a control, or change how far it moves it.
+         * Adds or changes the route from a modulator to a target with an amount from -1 to 1; amount 0 takes the route away. A parameter target must exist on the strip now. Undoable.
+         * Errors: NotFound, InvalidValue.
+         */
+        routeModulator: (params: MixerRouteModulatorParams) => Promise<MixerRouteModulatorResult>;
         /**
          * Choose how a strip uses its automation: off, read, touch, latch or write.
          * Recordings in progress on the strip end where they are. Undoable.

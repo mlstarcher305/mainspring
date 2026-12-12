@@ -156,6 +156,8 @@ bool Session::groupIntoRack(const std::string& strip, int slot, std::string& err
         return t.rfind(target, 0) == 0 ? target + dev + "." + t.substr(target.size()) : t;
     };
     for (auto& lane : m.lanes) lane.target = remap(lane.target);
+    for (auto& mod : m.modulators)
+        for (auto& route : mod.routes) route.target = remap(route.target);
     for (auto* list : {&mixer_->pinned, &mixer_->declared}) {
         auto it = list->find(strip);
         if (it == list->end()) continue;

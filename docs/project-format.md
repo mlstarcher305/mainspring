@@ -193,6 +193,10 @@ the effects (left out when empty). Each entry is a slot spec (`kind`, `name`,
 when turned off) and `params` (values set, by parameter id; parameters left
 out use their defaults). See [MIDI-EFFECTS.md](MIDI-EFFECTS.md).
 
+## Modulators
+
+A strip's entry under `mixer` may hold `"modulators"`: see [MODULATION.md](MODULATION.md).
+
 ## Templates
 
 A built-in template is a project document with one extra top-level key, `"template": {"name", "description"}`,

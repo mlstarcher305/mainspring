@@ -4,6 +4,7 @@
 #include "signalbox/Mixer.h"
 
 #include <algorithm>
+#include <limits>
 #include <cmath>
 
 #include "signalbox/Engine.h"
@@ -93,6 +94,7 @@ void StripMix::prepare(int channels, int maxBlock) {
 StripMix::~StripMix() {
     delete automation.load();
     delete parameters.load();
+    delete modulation.load();
 }
 
 Bus::Bus(int key, std::string id) : key_(key), id_(std::move(id)) {}
@@ -190,6 +192,11 @@ void Mixer::setParameters(StripMix& strip, std::unique_ptr<ParameterSet> set) {
     retired_.retire(old);
 }
 
+void Mixer::setModulation(StripMix& strip, std::unique_ptr<ModulationSet> set) {
+    ModulationSet* old = strip.modulation.exchange(set.release(), std::memory_order_acq_rel);
+    retired_.retire(old);
+}
+
 void Mixer::collectGarbage() {
     retired_.collect();
     for (auto& b : owned_) b->collectGarbage();
@@ -222,13 +229,114 @@ void Mixer::runSlots(StripMix& strip, Slot* first, std::span<Slot* const> rest, 
         }
     }
     strip.lastParameters = params;
-    if (!autos) return;
-    for (const auto& lane : autos->lanes) {
-        if (lane.target != AutomationTarget::Param || lane.points.empty()) continue;
-        if (lane.index < 0 || lane.index >= numSlots) continue;
-        if (Processor* p = slotAt(lane.index)->activeProcessor()) p->setParameter(lane.param, lane.valueAt(q0));
+    const ModulationSet* mods = strip.modulation.load(std::memory_order_acquire);
+    const size_t numMod = mods ? std::min<size_t>(mods->params.size(), StripMix::kMaxModParams) : 0;
+    // A parameter that is modulated is sent once, with its modulation, below.
+    auto modulated = [&](int slot, int param) {
+        for (size_t i = 0; i < numMod; ++i)
+            if (mods->params[i].slot == slot && mods->params[i].param == param) return true;
+        return false;
+    };
+    if (autos) {
+        for (const auto& lane : autos->lanes) {
+            if (lane.target != AutomationTarget::Param || lane.points.empty()) continue;
+            if (lane.index < 0 || lane.index >= numSlots) continue;
+            if (numMod > 0 && modulated(lane.index, lane.param)) continue;
+            if (Processor* p = slotAt(lane.index)->activeProcessor()) p->setParameter(lane.param, lane.valueAt(q0));
+        }
+    }
+    for (size_t i = 0; i < numMod; ++i) {
+        const auto& mp = mods->params[i];
+        if (mp.slot < 0 || mp.slot >= numSlots) continue;
+        float base = mp.base;
+        if (autos)
+            for (const auto& lane : autos->lanes)
+                if (lane.target == AutomationTarget::Param && lane.index == mp.slot && lane.param == mp.param && !lane.points.empty())
+                    base = lane.valueAt(q0);
+        const float lo = std::min(mp.min, mp.max), hi = std::max(mp.min, mp.max);
+        const float v = std::clamp(base + strip.modParam[i] * (hi - lo), lo, hi);
+        if (!changed && v == strip.modParamSent[i]) continue;
+        strip.modParamSent[i] = v;
+        if (Processor* p = slotAt(mp.slot)->activeProcessor()) p->setParameter(mp.param, v);
     }
 }
+
+void Mixer::runModulation(StripMix& strip, const Clock* clocks, int activeClocks, int clockIndex, int64_t start,
+                          int numFrames, bool playing) {
+    const ModulationSet* set = strip.modulation.load(std::memory_order_acquire);
+    strip.modGain = strip.modPan = 0.0f;
+    strip.modSend.fill(0.0f);
+    const uint32_t ons = strip.noteOns.load(std::memory_order_relaxed), offs = strip.noteOffs.load(std::memory_order_relaxed);
+    const uint32_t newOns = ons - strip.seenNoteOns, newOffs = offs - strip.seenNoteOffs;
+    strip.seenNoteOns = ons;
+    strip.seenNoteOffs = offs;
+    if (set != strip.lastModulation) {
+        // A new set: its parameters are sent afresh.
+        strip.lastModulation = set;
+        strip.modParamSent.fill(std::numeric_limits<float>::quiet_NaN());
+    }
+    if (!set || set->mods.empty() || clockIndex < 0 || clockIndex >= activeClocks) return;
+    strip.modParam.fill(0.0f);
+    const Clock& clk = clocks[clockIndex];
+    ModTime t;
+    t.seconds = static_cast<double>(numFrames) / std::max(1.0, clk.sampleRate());
+    t.quarterPosition = clk.quarterAt(start);
+    t.quarters = clk.quarterAt(start + numFrames) - t.quarterPosition;
+    t.playing = playing;
+    t.meter = clk.meterAt(t.quarterPosition);
+    const size_t n = std::min<size_t>(set->mods.size(), kMaxStripMods);
+    for (size_t i = 0; i < n; ++i) {
+        const auto& m = set->mods[i];
+        ModState& st = strip.modState[i];
+        float out = 0.0f;
+        if (m.type == ModType::Envelope) {
+            // Notes of the block before (the track renders after this).
+            // Ends first: a stop sends an end for every pitch before new notes start.
+            for (uint32_t k = 0; k < std::min<uint32_t>(newOffs, 128u); ++k) st.noteOff();
+            for (uint32_t k = 0; k < std::min<uint32_t>(newOns, 128u); ++k) st.noteOn();
+        }
+        if (m.type == ModType::Signal && !m.curve.empty() && m.curveClock >= 0 && m.curveClock < activeClocks) {
+            // Follows a lane: the lane's value at its own clock's position.
+            double q = clocks[m.curveClock].quarterAt(start);
+            if (m.curveLoop > 0.0) q = std::fmod(std::max(0.0, q), m.curveLoop);
+            const float span = m.curveMax - m.curveMin;
+            ModValues v = m.values;
+            v.value = span != 0.0f ? (automationValueAt(m.curve, q) - m.curveMin) / span : 0.0f;
+            out = runModulator(m.type, v, st, t);
+        } else {
+            t.level = m.type == ModType::Follower && m.level ? m.level->load(std::memory_order_relaxed) : 0.0f;
+            out = runModulator(m.type, m.values, st, t);
+        }
+        strip.modNow[i].store(out, std::memory_order_relaxed);
+        if (!m.on) continue;
+        const float scaled = out * std::clamp(m.depth, 0.0f, 1.0f);
+        for (const auto& tg : m.targets) {
+            const float add = scaled * tg.amount;
+            switch (tg.target) {
+                case AutomationTarget::Gain: strip.modGain += add; break;
+                case AutomationTarget::Pan: strip.modPan += add; break;
+                case AutomationTarget::Send:
+                    if (tg.index >= 0 && tg.index < kMaxSends) strip.modSend[static_cast<size_t>(tg.index)] += add;
+                    break;
+                case AutomationTarget::Param:
+                    if (tg.index >= 0 && tg.index < StripMix::kMaxModParams) strip.modParam[static_cast<size_t>(tg.index)] += add;
+                    break;
+                case AutomationTarget::Mute: break;
+            }
+        }
+    }
+}
+
+namespace {
+// The strip's level before its fader, for followers, when one listens.
+void measureLevel(StripMix& m, float* const* audio, int numFrames) {
+    if (m.level.use_count() <= 1) return;
+    float peak = 0.0f;
+    for (int c = 0; c < 2; ++c)
+        for (int i = 0; i < numFrames; ++i) peak = std::max(peak, std::abs(audio[c][i]));
+    m.level->store(peak, std::memory_order_relaxed);
+}
+}  // namespace
 
 void Mixer::applyFader(StripMix& strip, float* const* in, int numFrames, float g0, float g1, float p0, float p1,
                        float* peak) {
@@ -394,11 +502,13 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
                             (anySolo && !t->solo.load(std::memory_order_relaxed));
         const float gain = t->gain.load(std::memory_order_relaxed);
         const float pan = t->pan.load(std::memory_order_relaxed);
-        const float g1 = silent ? 0.0f : automationValue(au, AutomationTarget::Gain, 0, q1, gain);
-        const float p1 = automationValue(au, AutomationTarget::Pan, 0, q1, pan);
+        const float g1 = silent ? 0.0f
+                                : automationValue(au, AutomationTarget::Gain, 0, q1, gain) * std::max(0.0f, 1.0f + m.modGain);
+        const float p1 = std::clamp(automationValue(au, AutomationTarget::Pan, 0, q1, pan) + m.modPan, -1.0f, 1.0f);
 
         float* const* buf = t->buffer();
         float* pre[2] = {buf[0], channels_ > 1 ? buf[1] : buf[0]};
+        measureLevel(m, pre, numFrames);
         float peak = 0.0f;
         if (tap) tap->strip(3, trackIndex, pre, 2, numFrames, m.latency.load(std::memory_order_relaxed));
         applyFader(m, pre, numFrames, g1, g1, p1, p1, &peak);
@@ -417,7 +527,8 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
             }
             const float target =
                 silent ? 0.0f
-                       : automationValue(au, AutomationTarget::Send, s, q1, send.level.load(std::memory_order_relaxed));
+                       : automationValue(au, AutomationTarget::Send, s, q1, send.level.load(std::memory_order_relaxed)) *
+                             std::max(0.0f, 1.0f + m.modSend[static_cast<size_t>(s)]);
             if (target == 0.0f && last == 0.0f) continue;
             const bool preFader = send.preFader.load(std::memory_order_relaxed);
             float* const* src = preFader ? pre : m.postPtrs.data();
@@ -460,14 +571,18 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
                                       ? m.automation.load(std::memory_order_acquire)
                                       : nullptr;
         const auto inserts = bus->inserts().live();
+        runModulation(m, clocks, activeClocks, ci, start, numFrames, playing);
         runSlots(m, nullptr, inserts, au, q0, q1);
         const TimeInfo time = TimeInfo::fromClock(clk, start, playing);
         for (Slot* s : inserts) s->process(bus->input(), 2, numFrames, {}, time);
         const bool silent = bus->muted.load(std::memory_order_relaxed) ||
                             automationValue(au, AutomationTarget::Mute, 0, q1, 0.0f) > 0.5f;
-        const float g1 =
-            silent ? 0.0f : automationValue(au, AutomationTarget::Gain, 0, q1, bus->gain.load(std::memory_order_relaxed));
-        const float p1 = automationValue(au, AutomationTarget::Pan, 0, q1, bus->pan.load(std::memory_order_relaxed));
+        const float g1 = silent ? 0.0f
+                                : automationValue(au, AutomationTarget::Gain, 0, q1, bus->gain.load(std::memory_order_relaxed)) *
+                                      std::max(0.0f, 1.0f + m.modGain);
+        const float p1 =
+            std::clamp(automationValue(au, AutomationTarget::Pan, 0, q1, bus->pan.load(std::memory_order_relaxed)) + m.modPan, -1.0f, 1.0f);
+        measureLevel(m, bus->input(), numFrames);
         float peak = 0.0f;
         applyFader(m, bus->input(), numFrames, g1, g1, p1, p1, &peak);
         bus->peak.store(std::max(peak, bus->peak.load(std::memory_order_relaxed) * 0.97f), std::memory_order_relaxed);
@@ -509,11 +624,12 @@ void Mixer::mix(std::span<Track* const> tracks, const Clock* clocks, int activeC
 }
 
 void Mixer::beforeRender(std::span<Track* const> tracks, const Clock* clocks, int activeClocks, int64_t start,
-                         int numFrames) {
+                         int numFrames, bool playing) {
     for (Track* t : tracks) {
         const int ci = t->clockIndex();
         if (ci < 0 || ci >= activeClocks) continue;
         StripMix& m = t->mix;
+        runModulation(m, clocks, activeClocks, ci, start, numFrames, playing);
         const AutomationSet* au = m.automationOn.load(std::memory_order_relaxed)
                                       ? m.automation.load(std::memory_order_acquire)
                                       : nullptr;

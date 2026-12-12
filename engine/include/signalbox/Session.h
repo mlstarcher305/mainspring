@@ -825,6 +825,25 @@ public:
     // listening to each other. The setting stays with the slot whether or
     // not what is loaded there uses it (StripInfo::slotTakesSidechain).
     bool setSlotSidechain(const std::string& strip, int slot, const std::string& source, std::string& error);
+
+    // ---- modulation (SessionModulation.cpp; docs/MODULATION.md)
+    // Modulators on a track or group move its gain, pan, sends and any
+    // parameter of its devices by themselves, on top of where the control
+    // sits or its automation.
+    std::vector<ModulatorInfo> modulators(const std::string& strip) const;
+    // Replaces a strip's modulators (at most kMaxStripMods). A modulator with
+    // an empty id gets a new one. One undo step.
+    bool setModulators(const std::string& strip, std::vector<ModulatorInfo> mods, std::string& error);
+    // Adds one of a type ("lfo", ...) with default settings; returns its id, "" with a reason.
+    std::string addModulator(const std::string& strip, const std::string& type, std::string& error);
+    bool removeModulator(const std::string& strip, const std::string& id, std::string& error);
+    // Changes one setting ("rate", "depth", "on", "s3", ...).
+    bool setModulatorSetting(const std::string& strip, const std::string& id, const std::string& setting, float value,
+                             std::string& error);
+    // Points a modulator at a target ("gain", "pan", "send:N", "param:SLOT:ID")
+    // with an amount -1..1; amount 0 takes the route away.
+    bool routeModulator(const std::string& strip, const std::string& id, const std::string& target, float amount,
+                        std::string& error);
     bool moveSlot(const std::string& strip, int from, int to, std::string& error);
     // Puts every slot in a new order in one step: order[newIndex] = oldIndex,
     // listing each slot once (a track's instrument slot stays first).

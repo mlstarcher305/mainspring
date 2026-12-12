@@ -15045,6 +15045,878 @@
       ]
     },
     {
+      "name": "mixer.modulatorTypes",
+      "summary": "List the modulator types and the settings each has.",
+      "description": "The same types run inside racks (racks.set) and on strips (mixer.setModulators).",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "types"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "types": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ModulatorType"
+              }
+            }
+          }
+        }
+      },
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "The types",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "types": [
+                {
+                  "type": "lfo",
+                  "name": "LFO",
+                  "settings": [
+                    {
+                      "id": "on",
+                      "name": "On",
+                      "min": 0,
+                      "max": 1,
+                      "default": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/types/0/type",
+            "/types/0/name",
+            "/types/0/settings/0"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mixer.modulators",
+      "summary": "Read the modulators of a track or group.",
+      "description": "Modulators move a strip's gain, pan, sends and any parameter of its devices by themselves: an LFO on a filter cutoff, an envelope from the notes on a plugin's drive, a follower that ducks one track under another, a light show's curve lane opening a reverb send. They run with the audio, once per block, and add to the hand-set or automated value without changing it. See docs/MODULATION.md.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track or group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Modulators"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip"
+        ]
+      },
+      "x-emits": [],
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "A track with none",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "modulators": []
+            }
+          }
+        },
+        {
+          "name": "An unknown strip is not found",
+          "params": [
+            {
+              "name": "strip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "mixer.setModulators",
+      "summary": "Replace the modulators of a track or group.",
+      "description": "Sets the whole list (at most 16). A modulator without an id is new and gets one. Settings a type does not have are dropped and the rest kept in range; routes with amount 0 are dropped. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track or group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "modulators",
+          "description": "The modulators, in order.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "\"m1\", \"m2\", ...; never reused on the strip. Leave it out of mixer.setModulators for a new modulator."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "lfo",
+                    "random",
+                    "steps",
+                    "envelope",
+                    "follower",
+                    "signal"
+                  ],
+                  "description": "lfo: a repeating shape. random: a new value every cycle. steps: a step sequencer on the strip's clock. envelope: attack, decay, sustain, release from the track's notes. follower: the level of a track or group. signal: a 0 to 1 input, set by hand or following a signal track's curve lane."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Shown in place of the type and number."
+                },
+                "steps": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32,
+                  "description": "steps: how many."
+                },
+                "settings": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "description": "Settings that differ from their defaults, by id; mixer.modulatorTypes lists each type's settings with ranges and defaults. Every type has on (0 or 1) and depth (0 to 1)."
+                },
+                "source": {
+                  "type": "string",
+                  "description": "follower: the id of the track or group it listens to (\"\" or left out: its own strip). signal: \"TRACK:LANE\", a curve lane of a signal track to follow (left out: the value setting)."
+                },
+                "routes": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModulatorRoute"
+                  },
+                  "description": "What it moves. One route per target."
+                }
+              }
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Modulators"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "A slow LFO on the pan and an envelope on the gain",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "modulators",
+              "value": [
+                {
+                  "type": "lfo",
+                  "settings": {
+                    "sync": 0,
+                    "rate": 0.5
+                  },
+                  "routes": [
+                    {
+                      "target": "pan",
+                      "amount": 0.6
+                    }
+                  ]
+                },
+                {
+                  "type": "envelope",
+                  "routes": [
+                    {
+                      "target": "gain",
+                      "amount": 0.5
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "modulators": [
+                {
+                  "id": "m1",
+                  "type": "lfo",
+                  "settings": {
+                    "rate": 0.5,
+                    "sync": 0
+                  },
+                  "routes": [
+                    {
+                      "target": "pan",
+                      "amount": 0.6
+                    }
+                  ],
+                  "now": 0
+                },
+                {
+                  "id": "m2",
+                  "type": "envelope",
+                  "settings": {},
+                  "routes": [
+                    {
+                      "target": "gain",
+                      "amount": 0.5
+                    }
+                  ],
+                  "now": 0
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/modulators/0/id",
+            "/modulators/0/type",
+            "/modulators/0/settings",
+            "/modulators/0/routes",
+            "/modulators/1/id",
+            "/modulators/1/routes"
+          ]
+        },
+        {
+          "name": "A follower needs a strip that exists",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "modulators",
+              "value": [
+                {
+                  "type": "follower",
+                  "source": "nobody"
+                }
+              ]
+            }
+          ],
+          "x-error": 1004
+        },
+        {
+          "name": "An unknown strip is not found",
+          "params": [
+            {
+              "name": "strip",
+              "value": "nope"
+            },
+            {
+              "name": "modulators",
+              "value": []
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "mixer.addModulator",
+      "summary": "Add a modulator to a track or group.",
+      "description": "Adds one with default settings and no routes; point it at something with mixer.routeModulator. The result's id is the new modulator's. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track or group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "type",
+          "description": "lfo, random, steps, envelope, follower or signal.",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "name",
+          "description": "A name to show.",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "source",
+          "description": "follower: the track or group to listen to. signal: \"TRACK:LANE\" to follow.",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Modulators"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "type"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "An LFO on the bells",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "type",
+              "value": "lfo"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "id": "m1",
+              "modulators": [
+                {
+                  "id": "m1",
+                  "type": "lfo",
+                  "settings": {},
+                  "routes": [],
+                  "now": 0
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/id",
+            "/modulators/0/id",
+            "/modulators/0/type"
+          ]
+        },
+        {
+          "name": "A follower that listens to the drums",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "type",
+              "value": "follower"
+            },
+            {
+              "name": "source",
+              "value": "drums"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "id": "m1",
+              "modulators": [
+                {
+                  "id": "m1",
+                  "type": "follower",
+                  "settings": {},
+                  "source": "drums",
+                  "routes": [],
+                  "now": 0
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/modulators/0/source"
+          ]
+        },
+        {
+          "name": "An unknown type is refused",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "type",
+              "value": "wobble"
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "mixer.removeModulator",
+      "summary": "Remove a modulator.",
+      "description": "What it moved goes back to where each control sits. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track or group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "id",
+          "description": "The modulator's id, as in mixer.modulators.",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Modulators"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "id"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "Remove the LFO",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "id",
+              "value": "m1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.addModulator",
+              "params": {
+                "strip": "bells",
+                "type": "lfo"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "modulators": []
+            }
+          }
+        },
+        {
+          "name": "An unknown modulator is refused",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "id",
+              "value": "m7"
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "mixer.setModulatorSetting",
+      "summary": "Change one setting of a modulator.",
+      "description": "Like turning a device's knob: takes effect at once and is not an undo step of its own. mixer.modulatorTypes lists the settings.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track or group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "id",
+          "description": "The modulator's id, as in mixer.modulators.",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "setting",
+          "description": "The setting's id: on, depth, rate, division, shape, s1...",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "value",
+          "description": "Kept within the setting's range.",
+          "required": true,
+          "schema": {
+            "type": "number"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Modulators"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "id",
+          "setting",
+          "value"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "Two cycles a second",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "id",
+              "value": "m1"
+            },
+            {
+              "name": "setting",
+              "value": "rate"
+            },
+            {
+              "name": "value",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.addModulator",
+              "params": {
+                "strip": "bells",
+                "type": "lfo"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "modulators": [
+                {
+                  "id": "m1",
+                  "type": "lfo",
+                  "settings": {
+                    "rate": 2
+                  },
+                  "routes": [],
+                  "now": 0
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/modulators/0/settings"
+          ]
+        },
+        {
+          "name": "A setting the type does not have is refused",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "id",
+              "value": "m1"
+            },
+            {
+              "name": "setting",
+              "value": "attack"
+            },
+            {
+              "name": "value",
+              "value": 5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.addModulator",
+              "params": {
+                "strip": "bells",
+                "type": "lfo"
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "mixer.routeModulator",
+      "summary": "Point a modulator at a control, or change how far it moves it.",
+      "description": "Adds or changes the route from a modulator to a target with an amount from -1 to 1; amount 0 takes the route away. A parameter target must exist on the strip now. Undoable.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "The track or group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "id",
+          "description": "The modulator's id, as in mixer.modulators.",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "target",
+          "description": "gain, pan, send:N or param:SLOT:ID.",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "amount",
+          "description": "-1 to 1; 0 removes the route.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Modulators"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "strip",
+          "id",
+          "target",
+          "amount"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "The LFO moves the pan",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "id",
+              "value": "m1"
+            },
+            {
+              "name": "target",
+              "value": "pan"
+            },
+            {
+              "name": "amount",
+              "value": 0.5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.addModulator",
+              "params": {
+                "strip": "bells",
+                "type": "lfo"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "bells",
+              "modulators": [
+                {
+                  "id": "m1",
+                  "type": "lfo",
+                  "settings": {},
+                  "routes": [
+                    {
+                      "target": "pan",
+                      "amount": 0.5
+                    }
+                  ],
+                  "now": 0
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/modulators/0/routes"
+          ]
+        },
+        {
+          "name": "Mute cannot be modulated",
+          "params": [
+            {
+              "name": "strip",
+              "value": "bells"
+            },
+            {
+              "name": "id",
+              "value": "m1"
+            },
+            {
+              "name": "target",
+              "value": "mute"
+            },
+            {
+              "name": "amount",
+              "value": 0.5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.addModulator",
+              "params": {
+                "strip": "bells",
+                "type": "lfo"
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "kinds.list",
       "summary": "List the track kinds: bundled ones (audio, midi, signal, trigger), packages from the kinds folder and ones registered by extensions.",
       "description": "A kind says what a track holds and how it is edited; it is not the place for a sound (see kinds.register). Turned-off kinds are listed with enabled false.",
@@ -26943,6 +27815,165 @@
           "builtin": {
             "type": "boolean",
             "description": "True for the ones that come with Signalbox; false for the person's own, which are project folders in the templates folder."
+          }
+        }
+      },
+      "ModulatorRoute": {
+        "type": "object",
+        "required": [
+          "target",
+          "amount"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "What it moves: \"gain\", \"pan\", \"send:N\" (N 0 to 3, tracks only) or \"param:SLOT:ID\" (a parameter of the device in a slot, as in mixer.parameters)."
+          },
+          "amount": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1,
+            "description": "How far, -1 to 1. Gain and sends are scaled by 1 + output x amount; pan is shifted by output x amount; a parameter is shifted by output x amount x its range."
+          }
+        }
+      },
+      "Modulator": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "settings",
+          "routes"
+        ],
+        "additionalProperties": false,
+        "description": "A modulator on a track or group: a slow signal that moves controls by itself, on top of where each control sits or its automation.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "\"m1\", \"m2\", ...; never reused on the strip. Leave it out of mixer.setModulators for a new modulator."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "lfo",
+              "random",
+              "steps",
+              "envelope",
+              "follower",
+              "signal"
+            ],
+            "description": "lfo: a repeating shape. random: a new value every cycle. steps: a step sequencer on the strip's clock. envelope: attack, decay, sustain, release from the track's notes. follower: the level of a track or group. signal: a 0 to 1 input, set by hand or following a signal track's curve lane."
+          },
+          "name": {
+            "type": "string",
+            "description": "Shown in place of the type and number."
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32,
+            "description": "steps: how many."
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Settings that differ from their defaults, by id; mixer.modulatorTypes lists each type's settings with ranges and defaults. Every type has on (0 or 1) and depth (0 to 1)."
+          },
+          "source": {
+            "type": "string",
+            "description": "follower: the id of the track or group it listens to (\"\" or left out: its own strip). signal: \"TRACK:LANE\", a curve lane of a signal track to follow (left out: the value setting)."
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModulatorRoute"
+            },
+            "description": "What it moves. One route per target."
+          },
+          "now": {
+            "type": "number",
+            "description": "Its output now: lfo and random -1 to 1, the others 0 to 1."
+          }
+        }
+      },
+      "Modulators": {
+        "type": "object",
+        "required": [
+          "strip",
+          "modulators"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "strip": {
+            "$ref": "#/components/schemas/StripId"
+          },
+          "modulators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Modulator"
+            }
+          },
+          "id": {
+            "type": "string",
+            "description": "mixer.addModulator: the id of the new modulator."
+          }
+        }
+      },
+      "ModulatorType": {
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "settings"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "min",
+                "max",
+                "default"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "default": {
+                  "type": "number"
+                },
+                "choices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "For a setting that picks one of a few things: their names, for values 0, 1, 2..."
+                }
+              }
+            }
           }
         }
       }

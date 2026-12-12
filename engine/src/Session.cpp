@@ -996,6 +996,21 @@ bool Session::removeTrack(const std::string& id) {
                   tracks_.end());
     takes_.erase(std::remove_if(takes_.begin(), takes_.end(), [&](const Take& t) { return t.trackId == id; }),
                  takes_.end());
+    // Modulators that listened to it or followed one of its lanes are switched
+    // off, with nothing to hear.
+    auto dropSources = [&](const std::string& strip, StripModel& m) {
+        bool any = false;
+        for (auto& mod : m.modulators)
+            if (mod.source == id || mod.source.rfind(id + ":", 0) == 0) {
+                mod.source.clear();
+                mod.settings["on"] = 0.0f;
+                any = true;
+            }
+        if (any) SessionMixer::push(*this, strip);
+    };
+    for (auto& [tid, m] : mixer_->tracks)
+        if (tid != id) dropSources(tid, m);
+    for (auto& b : mixer_->buses) dropSources(b.id, b.strip);
     notify(SessionEvent::Kind::Tracks, id);
     markDirty();
     return true;
@@ -1032,6 +1047,7 @@ bool Session::setTrackClock(const std::string& id, const std::string& clock) {
     if (!m || ci < 0) return false;
     m->clock = clock;
     engine_->track(engineTrack(id)).setClockIndex(ci);
+    SessionMixer::pushModulationOf(*this, id);  // lanes followed from here play on the new clock
     notify(SessionEvent::Kind::Track, id);
     markDirty();
     return true;

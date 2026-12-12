@@ -9850,6 +9850,590 @@ await ms.mixer.removeSlot({ strip: "bells", slot: 1 });
 }
 ```
 
+### mixer.modulatorTypes
+
+List the modulator types and the settings each has. The same types run inside racks (racks.set) and on strips (mixer.setModulators).
+
+No parameters.
+
+Result: `{ types: ModulatorType[]; }`
+
+OSC: not available.
+
+Example, The types:
+
+```ts
+await ms.mixer.modulatorTypes();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.modulatorTypes",
+  "params": {}
+}
+```
+
+```json
+{
+  "types": [
+    {
+      "type": "lfo",
+      "name": "LFO",
+      "settings": [
+        {
+          "id": "on",
+          "name": "On",
+          "min": 0,
+          "max": 1,
+          "default": 1
+        }
+      ]
+    }
+  ]
+}
+```
+
+### mixer.modulators
+
+Read the modulators of a track or group. Modulators move a strip's gain, pan, sends and any parameter of its devices by themselves: an LFO on a filter cutoff, an envelope from the notes on a plugin's drive, a follower that ducks one track under another, a light show's curve lane opening a reverb send. They run with the audio, once per block, and add to the hand-set or automated value without changing it. See docs/MODULATION.md.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+
+Result: `Modulators`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/modulators` with arguments `strip`
+
+Example, A track with none:
+
+```ts
+await ms.mixer.modulators({ strip: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.modulators",
+  "params": {
+    "strip": "bells"
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "modulators": []
+}
+```
+
+Example, An unknown strip is not found:
+
+```ts
+await ms.mixer.modulators({ strip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.modulators",
+  "params": {
+    "strip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### mixer.setModulators
+
+Replace the modulators of a track or group. Sets the whole list (at most 16). A modulator without an id is new and gets one. Settings a type does not have are dropped and the rest kept in range; routes with amount 0 are dropped. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `modulators` | `Array<{ /** "m1", "m2", ...; never reused on the strip. Leave it out of mixer.setModulators for a new modulator. */ id?: string; /** lfo: a repeating shape. random: a new value every cycle. steps: a step sequencer on the strip's clock. envelope: attack, decay, sustain, release from the track's notes. follower: the level of a track or group. signal: a 0 to 1 input, set by hand or following a signal track's curve lane. */ type: "lfo" \| "random" \| "steps" \| "envelope" \| "follower" \| "signal"; /** Shown in place of the type and number. */ name?: string; /** steps: how many. */ steps?: number; /** Settings that differ from their defaults, by id; mixer.modulatorTypes lists each type's settings with ranges and defaults. Every type has on (0 or 1) and depth (0 to 1). */ settings?: Record<string, unknown>; /** follower: the id of the track or group it listens to ("" or left out: its own strip). signal: "TRACK:LANE", a curve lane of a signal track to follow (left out: the value setting). */ source?: string; /** What it moves. One route per target. */ routes?: ModulatorRoute[]; }>` | yes | The modulators, in order. |
+
+Result: `Modulators`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `mixer.changed`
+
+Example, A slow LFO on the pan and an envelope on the gain:
+
+```ts
+await ms.mixer.setModulators({ strip: "bells", modulators: [{type: "lfo", settings: {sync: 0, rate: 0.5}, routes: [{target: "pan", amount: 0.6}]}, {type: "envelope", routes: [{target: "gain", amount: 0.5}]}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setModulators",
+  "params": {
+    "strip": "bells",
+    "modulators": [
+      {
+        "type": "lfo",
+        "settings": {
+          "sync": 0,
+          "rate": 0.5
+        },
+        "routes": [
+          {
+            "target": "pan",
+            "amount": 0.6
+          }
+        ]
+      },
+      {
+        "type": "envelope",
+        "routes": [
+          {
+            "target": "gain",
+            "amount": 0.5
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "modulators": [
+    {
+      "id": "m1",
+      "type": "lfo",
+      "settings": {
+        "rate": 0.5,
+        "sync": 0
+      },
+      "routes": [
+        {
+          "target": "pan",
+          "amount": 0.6
+        }
+      ],
+      "now": 0
+    },
+    {
+      "id": "m2",
+      "type": "envelope",
+      "settings": {},
+      "routes": [
+        {
+          "target": "gain",
+          "amount": 0.5
+        }
+      ],
+      "now": 0
+    }
+  ]
+}
+```
+
+Example, A follower needs a strip that exists:
+
+```ts
+await ms.mixer.setModulators({ strip: "bells", modulators: [{type: "follower", source: "nobody"}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setModulators",
+  "params": {
+    "strip": "bells",
+    "modulators": [
+      {
+        "type": "follower",
+        "source": "nobody"
+      }
+    ]
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+Example, An unknown strip is not found:
+
+```ts
+await ms.mixer.setModulators({ strip: "nope", modulators: [] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setModulators",
+  "params": {
+    "strip": "nope",
+    "modulators": []
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### mixer.addModulator
+
+Add a modulator to a track or group. Adds one with default settings and no routes; point it at something with mixer.routeModulator. The result's id is the new modulator's. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `type` | `string` | yes | lfo, random, steps, envelope, follower or signal. |
+| `name` | `string` | no | A name to show. |
+| `source` | `string` | no | follower: the track or group to listen to. signal: "TRACK:LANE" to follow. |
+
+Result: `Modulators`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/mixer/addModulator` with arguments `strip`, `type`
+
+Sends: `mixer.changed`
+
+Example, An LFO on the bells:
+
+```ts
+await ms.mixer.addModulator({ strip: "bells", type: "lfo" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.addModulator",
+  "params": {
+    "strip": "bells",
+    "type": "lfo"
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "id": "m1",
+  "modulators": [
+    {
+      "id": "m1",
+      "type": "lfo",
+      "settings": {},
+      "routes": [],
+      "now": 0
+    }
+  ]
+}
+```
+
+Example, A follower that listens to the drums:
+
+```ts
+await ms.mixer.addModulator({ strip: "bells", type: "follower", source: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.addModulator",
+  "params": {
+    "strip": "bells",
+    "type": "follower",
+    "source": "drums"
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "id": "m1",
+  "modulators": [
+    {
+      "id": "m1",
+      "type": "follower",
+      "settings": {},
+      "source": "drums",
+      "routes": [],
+      "now": 0
+    }
+  ]
+}
+```
+
+Example, An unknown type is refused:
+
+```ts
+await ms.mixer.addModulator({ strip: "bells", type: "wobble" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.addModulator",
+  "params": {
+    "strip": "bells",
+    "type": "wobble"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### mixer.removeModulator
+
+Remove a modulator. What it moved goes back to where each control sits. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `id` | `string` | yes | The modulator's id, as in mixer.modulators. |
+
+Result: `Modulators`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/mixer/removeModulator` with arguments `strip`, `id`
+
+Sends: `mixer.changed`
+
+Example, Remove the LFO (after mixer.addModulator):
+
+```ts
+await ms.mixer.removeModulator({ strip: "bells", id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.removeModulator",
+  "params": {
+    "strip": "bells",
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "modulators": []
+}
+```
+
+Example, An unknown modulator is refused:
+
+```ts
+await ms.mixer.removeModulator({ strip: "bells", id: "m7" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.removeModulator",
+  "params": {
+    "strip": "bells",
+    "id": "m7"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### mixer.setModulatorSetting
+
+Change one setting of a modulator. Like turning a device's knob: takes effect at once and is not an undo step of its own. mixer.modulatorTypes lists the settings.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `id` | `string` | yes | The modulator's id, as in mixer.modulators. |
+| `setting` | `string` | yes | The setting's id: on, depth, rate, division, shape, s1... |
+| `value` | `number` | yes | Kept within the setting's range. |
+
+Result: `Modulators`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/mixer/setModulatorSetting` with arguments `strip`, `id`, `setting`, `value`
+
+Sends: `mixer.changed`
+
+Example, Two cycles a second (after mixer.addModulator):
+
+```ts
+await ms.mixer.setModulatorSetting({ strip: "bells", id: "m1", setting: "rate", value: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setModulatorSetting",
+  "params": {
+    "strip": "bells",
+    "id": "m1",
+    "setting": "rate",
+    "value": 2
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "modulators": [
+    {
+      "id": "m1",
+      "type": "lfo",
+      "settings": {
+        "rate": 2
+      },
+      "routes": [],
+      "now": 0
+    }
+  ]
+}
+```
+
+Example, A setting the type does not have is refused (after mixer.addModulator):
+
+```ts
+await ms.mixer.setModulatorSetting({ strip: "bells", id: "m1", setting: "attack", value: 5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.setModulatorSetting",
+  "params": {
+    "strip": "bells",
+    "id": "m1",
+    "setting": "attack",
+    "value": 5
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### mixer.routeModulator
+
+Point a modulator at a control, or change how far it moves it. Adds or changes the route from a modulator to a target with an amount from -1 to 1; amount 0 takes the route away. A parameter target must exist on the strip now. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | The track or group. (1 to 64 characters) |
+| `id` | `string` | yes | The modulator's id, as in mixer.modulators. |
+| `target` | `string` | yes | gain, pan, send:N or param:SLOT:ID. |
+| `amount` | `number` | yes | -1 to 1; 0 removes the route. (≥ -1, ≤ 1) |
+
+Result: `Modulators`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: `/signalbox/mixer/routeModulator` with arguments `strip`, `id`, `target`, `amount`
+
+Sends: `mixer.changed`
+
+Example, The LFO moves the pan (after mixer.addModulator):
+
+```ts
+await ms.mixer.routeModulator({ strip: "bells", id: "m1", target: "pan", amount: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.routeModulator",
+  "params": {
+    "strip": "bells",
+    "id": "m1",
+    "target": "pan",
+    "amount": 0.5
+  }
+}
+```
+
+```json
+{
+  "strip": "bells",
+  "modulators": [
+    {
+      "id": "m1",
+      "type": "lfo",
+      "settings": {},
+      "routes": [
+        {
+          "target": "pan",
+          "amount": 0.5
+        }
+      ],
+      "now": 0
+    }
+  ]
+}
+```
+
+Example, Mute cannot be modulated (after mixer.addModulator):
+
+```ts
+await ms.mixer.routeModulator({ strip: "bells", id: "m1", target: "mute", amount: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.routeModulator",
+  "params": {
+    "strip": "bells",
+    "id": "m1",
+    "target": "mute",
+    "amount": 0.5
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### kinds.list
 
 List the track kinds: bundled ones (audio, midi, signal, trigger), packages from the kinds folder and ones registered by extensions. A kind says what a track holds and how it is edited; it is not the place for a sound (see kinds.register). Turned-off kinds are listed with enabled false.
@@ -16436,6 +17020,71 @@ type Template = {
   description?: string;
   /** True for the ones that come with Signalbox; false for the person's own, which are project folders in the templates folder. */
   builtin: boolean;
+};
+```
+
+### ModulatorRoute
+
+```ts
+type ModulatorRoute = {
+  /** What it moves: "gain", "pan", "send:N" (N 0 to 3, tracks only) or "param:SLOT:ID" (a parameter of the device in a slot, as in mixer.parameters). */
+  target: string;
+  /** How far, -1 to 1. Gain and sends are scaled by 1 + output x amount; pan is shifted by output x amount; a parameter is shifted by output x amount x its range. */
+  amount: number;
+};
+```
+
+### Modulator
+
+A modulator on a track or group: a slow signal that moves controls by itself, on top of where each control sits or its automation.
+
+```ts
+type Modulator = {
+  /** "m1", "m2", ...; never reused on the strip. Leave it out of mixer.setModulators for a new modulator. */
+  id: string;
+  /** lfo: a repeating shape. random: a new value every cycle. steps: a step sequencer on the strip's clock. envelope: attack, decay, sustain, release from the track's notes. follower: the level of a track or group. signal: a 0 to 1 input, set by hand or following a signal track's curve lane. */
+  type: "lfo" | "random" | "steps" | "envelope" | "follower" | "signal";
+  /** Shown in place of the type and number. */
+  name?: string;
+  /** steps: how many. */
+  steps?: number;
+  /** Settings that differ from their defaults, by id; mixer.modulatorTypes lists each type's settings with ranges and defaults. Every type has on (0 or 1) and depth (0 to 1). */
+  settings: Record<string, unknown>;
+  /** follower: the id of the track or group it listens to ("" or left out: its own strip). signal: "TRACK:LANE", a curve lane of a signal track to follow (left out: the value setting). */
+  source?: string;
+  /** What it moves. One route per target. */
+  routes: ModulatorRoute[];
+  /** Its output now: lfo and random -1 to 1, the others 0 to 1. */
+  now?: number;
+};
+```
+
+### Modulators
+
+```ts
+type Modulators = {
+  strip: StripId;
+  modulators: Modulator[];
+  /** mixer.addModulator: the id of the new modulator. */
+  id?: string;
+};
+```
+
+### ModulatorType
+
+```ts
+type ModulatorType = {
+  type: string;
+  name: string;
+  settings: {
+    id: string;
+    name: string;
+    min: number;
+    max: number;
+    default: number;
+    /** For a setting that picks one of a few things: their names, for values 0, 1, 2... */
+    choices?: string[];
+  }[];
 };
 ```
 

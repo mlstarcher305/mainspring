@@ -10,6 +10,7 @@
 
 #include "Icons.h"
 #include "LibraryStore.h"
+#include "ModulationPanel.h"
 #include "RackPanel.h"
 #include "signalbox/Rack.h"
 #include "Theme.h"
@@ -1254,6 +1255,9 @@ void DeviceView::chainMenu() {
         if (isTrack) safe->host_.trackSlotMenu(safe->strip_, safe->nextSlot_, safe->cards_);
         else safe->host_.busSlotMenu(safe->strip_, safe->nextSlot_, safe->cards_);
     });
+    juce::PopupMenu mods;
+    ModulationPanel::addTypeItems(mods, session_, strip_, host_.log);
+    m.addSubMenu("Add Modulator", mods);
     if (selectedSlots().size() + selectedFx().size() > 0 || !clipboard().slots.empty() || !clipboard().fx.empty()) m.addSeparator();
     if (!clipboard().slots.empty() || !clipboard().fx.empty()) m.addItem("Paste", [safe] {
             if (safe) safe->paste();
@@ -1676,6 +1680,7 @@ std::vector<DeviceView::Tile*> DeviceView::tiles() const {
     std::vector<Tile*> out;
     for (const auto& f : fxList_) out.push_back(f.get());  // MIDI meets these first
     for (const auto& c : cardList_) out.push_back(c.get());
+    if (modPanel_) out.push_back(modPanel_.get());  // after the audio chain
     return out;
 }
 
@@ -1709,6 +1714,7 @@ void DeviceView::refresh() {
     if (strip_.empty()) {
         cardList_.clear();
         fxList_.clear();
+        modPanel_.reset();
         return;
     }
     // What each slot holds, from the track or bus, the strip and its parameters.
@@ -1780,6 +1786,7 @@ void DeviceView::refresh() {
         sig << "|" << juce::String(ui["devices"][strip_].dump());
     if (midi) sig << "|midi";
     sig << "|next:" << next;
+    if (!info.modulators.empty()) sig << "|mods";
     for (const auto& f : fx) {
         sig << "|fx:" << f.name << ":" << juce::String(f.kind) << ":" << f.error;
         for (const auto& p : f.params) sig << "," << p.info.id;
@@ -1812,6 +1819,11 @@ void DeviceView::refresh() {
             }
         }
         nextSlot_ = next;
+        modPanel_.reset();
+        if (!info.modulators.empty()) {
+            modPanel_ = std::make_unique<ModulationPanel>(session_, strip_, locked_, host_.log);
+            cards_.addAndMakeVisible(*modPanel_);
+        }
         for (const size_t i : shown) {
             auto c = std::make_unique<Card>(*this, strip_, static_cast<int>(i), isTrack, slots[i]);
             cards_.addAndMakeVisible(*c);
@@ -1828,6 +1840,12 @@ void DeviceView::refresh() {
     for (size_t k = 0; k < cardList_.size() && k < shown.size(); ++k) cardList_[k]->update(slots[shown[k]]);
     for (size_t i = 0; i < fx.size() && i < fxList_.size(); ++i)
         if (auto* c = dynamic_cast<FxCard*>(fxList_[i].get())) c->update(fx[i]);
+    if (modPanel_) {
+        // Its width follows the chosen modulator.
+        const int was = modPanel_->getWidth();
+        modPanel_->update();
+        if (!stacked_ && modPanel_->preferredWidth(modPanel_->getHeight()) != was) resized();
+    }
 }
 
 }  // namespace signalbox::app

@@ -1073,6 +1073,66 @@ describe("mixer.removeSlot", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.removeSlot", { notAParam: 1 }, -32602)));
 });
 
+describe("mixer.modulatorTypes", () => {
+  test("example: The types", () => withServer([], (s) => expectResult(s, "mixer.modulatorTypes", {}, {"types":[{"type":"lfo","name":"LFO","settings":[{"id":"on","name":"On","min":0,"max":1,"default":1}]}]}, ["/types/0/type","/types/0/name","/types/0/settings/0"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.modulatorTypes", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.modulators", () => {
+  test("example: A track with none", () => withServer([], (s) => expectResult(s, "mixer.modulators", {"strip":"bells"}, {"strip":"bells","modulators":[]}, [])));
+  test("over OSC: A track with none", () => withServer([], (s) => expectOscAccepted(s, "mixer.modulators", ["bells"])));
+  test("example: An unknown strip is not found", () => withServer([], (s) => expectError(s, "mixer.modulators", {"strip":"nope"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.modulators", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.modulators", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setModulators", () => {
+  test("example: A slow LFO on the pan and an envelope on the gain", () => withServer([], (s) => expectResult(s, "mixer.setModulators", {"strip":"bells","modulators":[{"type":"lfo","settings":{"sync":0,"rate":0.5},"routes":[{"target":"pan","amount":0.6}]},{"type":"envelope","routes":[{"target":"gain","amount":0.5}]}]}, {"strip":"bells","modulators":[{"id":"m1","type":"lfo","settings":{"rate":0.5,"sync":0},"routes":[{"target":"pan","amount":0.6}],"now":0},{"id":"m2","type":"envelope","settings":{},"routes":[{"target":"gain","amount":0.5}],"now":0}]}, ["/modulators/0/id","/modulators/0/type","/modulators/0/settings","/modulators/0/routes","/modulators/1/id","/modulators/1/routes"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.setModulators", {"strip":"bells","modulators":[{"type":"lfo","settings":{"sync":0,"rate":0.5},"routes":[{"target":"pan","amount":0.6}]},{"type":"envelope","routes":[{"target":"gain","amount":0.5}]}]}, "mixer.changed")));
+  test("example: A follower needs a strip that exists", () => withServer([], (s) => expectError(s, "mixer.setModulators", {"strip":"bells","modulators":[{"type":"follower","source":"nobody"}]}, 1004)));
+  test("example: An unknown strip is not found", () => withServer([], (s) => expectError(s, "mixer.setModulators", {"strip":"nope","modulators":[]}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setModulators", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setModulators", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.addModulator", () => {
+  test("example: An LFO on the bells", () => withServer([], (s) => expectResult(s, "mixer.addModulator", {"strip":"bells","type":"lfo"}, {"strip":"bells","id":"m1","modulators":[{"id":"m1","type":"lfo","settings":{},"routes":[],"now":0}]}, ["/id","/modulators/0/id","/modulators/0/type"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.addModulator", {"strip":"bells","type":"lfo"}, "mixer.changed")));
+  test("over OSC: An LFO on the bells", () => withServer([], (s) => expectOscAccepted(s, "mixer.addModulator", ["bells","lfo"])));
+  test("example: A follower that listens to the drums", () => withServer([], (s) => expectResult(s, "mixer.addModulator", {"strip":"bells","type":"follower","source":"drums"}, {"strip":"bells","id":"m1","modulators":[{"id":"m1","type":"follower","settings":{},"source":"drums","routes":[],"now":0}]}, ["/modulators/0/source"])));
+  test("emits mixer.changed", () => withServer([], (s) => expectEvent(s, "mixer.addModulator", {"strip":"bells","type":"follower","source":"drums"}, "mixer.changed")));
+  test("example: An unknown type is refused", () => withServer([], (s) => expectError(s, "mixer.addModulator", {"strip":"bells","type":"wobble"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.addModulator", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.addModulator", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.removeModulator", () => {
+  test("example: Remove the LFO", () => withServer([{"method":"mixer.addModulator","params":{"strip":"bells","type":"lfo"}}], (s) => expectResult(s, "mixer.removeModulator", {"strip":"bells","id":"m1"}, {"strip":"bells","modulators":[]}, [])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.addModulator","params":{"strip":"bells","type":"lfo"}}], (s) => expectEvent(s, "mixer.removeModulator", {"strip":"bells","id":"m1"}, "mixer.changed")));
+  test("over OSC: Remove the LFO", () => withServer([{"method":"mixer.addModulator","params":{"strip":"bells","type":"lfo"}}], (s) => expectOscAccepted(s, "mixer.removeModulator", ["bells","m1"])));
+  test("example: An unknown modulator is refused", () => withServer([], (s) => expectError(s, "mixer.removeModulator", {"strip":"bells","id":"m7"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.removeModulator", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.removeModulator", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.setModulatorSetting", () => {
+  test("example: Two cycles a second", () => withServer([{"method":"mixer.addModulator","params":{"strip":"bells","type":"lfo"}}], (s) => expectResult(s, "mixer.setModulatorSetting", {"strip":"bells","id":"m1","setting":"rate","value":2}, {"strip":"bells","modulators":[{"id":"m1","type":"lfo","settings":{"rate":2},"routes":[],"now":0}]}, ["/modulators/0/settings"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.addModulator","params":{"strip":"bells","type":"lfo"}}], (s) => expectEvent(s, "mixer.setModulatorSetting", {"strip":"bells","id":"m1","setting":"rate","value":2}, "mixer.changed")));
+  test("over OSC: Two cycles a second", () => withServer([{"method":"mixer.addModulator","params":{"strip":"bells","type":"lfo"}}], (s) => expectOscAccepted(s, "mixer.setModulatorSetting", ["bells","m1","rate",2])));
+  test("example: A setting the type does not have is refused", () => withServer([{"method":"mixer.addModulator","params":{"strip":"bells","type":"lfo"}}], (s) => expectError(s, "mixer.setModulatorSetting", {"strip":"bells","id":"m1","setting":"attack","value":5}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.setModulatorSetting", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.setModulatorSetting", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.routeModulator", () => {
+  test("example: The LFO moves the pan", () => withServer([{"method":"mixer.addModulator","params":{"strip":"bells","type":"lfo"}}], (s) => expectResult(s, "mixer.routeModulator", {"strip":"bells","id":"m1","target":"pan","amount":0.5}, {"strip":"bells","modulators":[{"id":"m1","type":"lfo","settings":{},"routes":[{"target":"pan","amount":0.5}],"now":0}]}, ["/modulators/0/routes"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.addModulator","params":{"strip":"bells","type":"lfo"}}], (s) => expectEvent(s, "mixer.routeModulator", {"strip":"bells","id":"m1","target":"pan","amount":0.5}, "mixer.changed")));
+  test("over OSC: The LFO moves the pan", () => withServer([{"method":"mixer.addModulator","params":{"strip":"bells","type":"lfo"}}], (s) => expectOscAccepted(s, "mixer.routeModulator", ["bells","m1","pan",0.5])));
+  test("example: Mute cannot be modulated", () => withServer([{"method":"mixer.addModulator","params":{"strip":"bells","type":"lfo"}}], (s) => expectError(s, "mixer.routeModulator", {"strip":"bells","id":"m1","target":"mute","amount":0.5}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.routeModulator", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.routeModulator", { notAParam: 1 }, -32602)));
+});
+
 describe("kinds.list", () => {
   test("example: The bundled kinds", () => withServer([], (s) => expectResult(s, "kinds.list", {}, {"kinds":[{"id":"audio","name":"Audio","description":"Records and plays audio clips. Listens to the first audio input.","holds":["audio"],"inputs":{"audio":true,"midi":false},"monitor":"auto","gain":0.8,"player":"stretch","slots":[],"signal":null,"editor":"audio","lane":"waveform","colour":"","controls":[],"owner":"bundled","folder":"","enabled":true,"replaces":false}]}, ["/kinds/0/id","/kinds/0/holds","/kinds/0/owner"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "kinds.list", { notAParam: 1 }, -32602)));

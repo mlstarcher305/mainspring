@@ -162,6 +162,7 @@ private:
     Cards cards_;
     std::vector<std::unique_ptr<Card>> cardList_;
     std::vector<std::unique_ptr<Tile>> fxList_;  // MIDI effects
+    std::unique_ptr<class ModulationPanel> modPanel_;  // the strip's modulators, when it has any
     int nextSlot_ = 1;                           // where a new effect goes: after the last loaded device
     bool dragOver_ = false;                      // a drop on the chain itself is coming
     std::set<std::string> selected_;             // Tile::key()s

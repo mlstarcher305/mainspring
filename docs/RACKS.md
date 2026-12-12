@@ -119,3 +119,5 @@ from Library > Effects > MIDI effects, or right-click the chain > Add MIDI
 Effect; each card's menu replaces, moves or removes it. Choice
 parameters (an arpeggiator's pattern) show as drop-downs. See
 [MIDI-EFFECTS.md](MIDI-EFFECTS.md).
+
+Modulators also work outside racks, on any track or group, where they move volume, pan, sends and device parameters directly: see [MODULATION.md](MODULATION.md).

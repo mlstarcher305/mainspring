@@ -56,6 +56,8 @@ struct StripModel {
     std::vector<char> bypass;                            // 1 when bypassed
     std::vector<float> wet;                              // 0 dry .. 1 wet
     std::vector<std::string> key;                        // sidechain: the track whose signal it hears, "" for none
+    std::vector<ModulatorInfo> modulators;               // see SessionModulation.cpp
+    int nextModId = 1;
     // Makes the per-slot lists `n` long (new slots: not bypassed, fully wet).
     void fit(size_t n) {
         paramInfos.resize(n);
@@ -99,6 +101,11 @@ struct BusModel {
     }
     StripModel strip;
 };
+
+// Modulators as saved in a project (SessionModulation.cpp). modulatorsFrom
+// checks them; false with a reason when one is unusable.
+nlohmann::json modulatorsJson(const std::vector<ModulatorInfo>& mods);
+bool modulatorsFrom(const nlohmann::json& j, std::vector<ModulatorInfo>& out, int& nextId, std::string& error);
 
 struct SessionMixer {
     std::map<std::string, StripModel> tracks;
@@ -163,6 +170,11 @@ struct SessionMixer {
     // A group's intensity now: its lane's while one plays, else the hand value.
     float intensityOf(const BusModel& b) const;
     static void push(Session& s, const std::string& id);
+    // Modulation (SessionModulation.cpp): what a strip's modulators come to
+    // in the engine, and pushing again the strips whose modulators listen to
+    // or follow `source` after it changed.
+    static std::unique_ptr<ModulationSet> modulation(Session& s, const Ref& r, const std::string& id);
+    static void pushModulationOf(Session& s, const std::string& source);
     static void pushAll(Session& s);
     // Sidechain: the order tracks render in, so each key renders before the
     // tracks that listen to it.
