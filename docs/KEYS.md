@@ -92,4 +92,4 @@ at a sample inside the block (the spans live in the clock's `TimeMap`, `keyAt(qu
   one key per clip.
 - Key changes cannot be dragged along the timeline yet; set them from the key button or the API.
 - Tunings other than twelve-tone equal temperament.
-- Plugins and WebAssembly modules do not receive the key.
+- Plugins do not receive the key. WebAssembly modules do: export `sb_harmony` ([WASM.md](WASM.md)).

@@ -92,4 +92,4 @@ A chord type this version does not know is left out on load.
 
 ## Not yet
 
-- Plugins and WebAssembly modules do not receive the chords.
+- Plugins do not receive the chords. WebAssembly modules do: export `sb_harmony` ([WASM.md](WASM.md)).

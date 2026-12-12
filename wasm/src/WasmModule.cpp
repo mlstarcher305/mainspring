@@ -89,6 +89,7 @@ public:
         fSetParam_ = find("sb_set_param");
         fMidi_ = find("sb_midi");
         fTime_ = find("sb_time");
+        fHarmony_ = find("sb_harmony");
         fLatency_ = find("sb_latency");
 
         if (fMeta_) {
@@ -186,6 +187,10 @@ public:
             argv[4] = time.playing ? 1u : 0u;
             if (!call(fTime_, 5, argv)) return fail(audio, numChannels, numFrames);
         }
+        if (fHarmony_) {
+            uint32_t argv[4] = {static_cast<uint32_t>(time.keyRoot), time.keyMask, static_cast<uint32_t>(time.chordRoot), time.chordMask};
+            if (!call(fHarmony_, 4, argv)) return fail(audio, numChannels, numFrames);
+        }
         for (int start = 0; start < numFrames; start += maxBlock_) {
             const int n = std::min(maxBlock_, numFrames - start);
             if (fMidi_)
@@ -217,6 +222,10 @@ public:
             putF64(argv + 2, time.quarterPosition);
             argv[4] = time.playing ? 1u : 0u;
             if (!call(fTime_, 5, argv)) return passThrough(in, out);
+        }
+        if (fHarmony_) {
+            uint32_t argv[4] = {static_cast<uint32_t>(time.keyRoot), time.keyMask, static_cast<uint32_t>(time.chordRoot), time.chordMask};
+            if (!call(fHarmony_, 4, argv)) return passThrough(in, out);
         }
         for (const auto& e : in) {
             uint32_t argv[4] = {e.status, e.data1, e.data2, static_cast<uint32_t>(e.offset)};
@@ -281,7 +290,7 @@ private:
     wasm_module_inst_t inst_ = nullptr;
     wasm_exec_env_t env_ = nullptr;
     wasm_function_inst_t fBuffer_ = nullptr, fProcess_ = nullptr, fInit_ = nullptr, fMeta_ = nullptr,
-                         fSetParam_ = nullptr, fMidi_ = nullptr, fTime_ = nullptr, fLatency_ = nullptr,
+                         fSetParam_ = nullptr, fMidi_ = nullptr, fTime_ = nullptr, fHarmony_ = nullptr, fLatency_ = nullptr,
                          fProcessMidi_ = nullptr, fMidiOut_ = nullptr;
     static constexpr int kMidiOutMax = 512;
     int32_t* midiOut_ = nullptr;

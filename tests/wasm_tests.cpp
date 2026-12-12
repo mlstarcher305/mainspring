@@ -142,6 +142,36 @@ TEST_SUITE("wasm") {
         CHECK(out[0].data1 == 67);
     }
 
+    TEST_CASE("a module that exports sb_harmony hears the key and the chord") {
+        auto r = loadWasmFile(modulePath("extensions/midi-effects-pack/modules/chord-tones.wasm"), kRate, kBlock);
+        REQUIRE_MESSAGE(r.processor, r.error);
+        auto& p = *r.processor;
+        CHECK(p.isMidiEffect());
+        std::vector<MidiEvent> out;
+        out.reserve(1024);
+        MidiSink sink(out);
+        auto played = [&](int pitch, const TimeInfo& t) {
+            out.clear();
+            std::vector<MidiEvent> in = {{0, 0x90, static_cast<uint8_t>(pitch), 100}, {1, 0x80, static_cast<uint8_t>(pitch), 0}};
+            p.processMidi(in, sink, kBlock, t);
+            REQUIRE(out.size() == 2);
+            CHECK(out[1].data1 == out[0].data1);  // the note-off follows
+            return static_cast<int>(out[0].data1);
+        };
+        TimeInfo t;
+        t.sampleRate = kRate;
+        CHECK(played(61, t) == 61);  // no key and no chord: left alone
+        t.keyRoot = 0;
+        t.keyMask = 0x0AB5;  // C major
+        CHECK(played(61, t) == 60);
+        t.chordRoot = 7;
+        t.chordMask = 0x91;  // G major: G B D
+        CHECK(played(60, t) == 59);
+        CHECK(played(64, t) == 62);
+        p.setParameter(0, 1);  // Key only
+        CHECK(played(64, t) == 64);
+    }
+
     TEST_CASE("the note echo repeats notes on the track's clock") {
         auto r = loadWasmFile(modulePath("extensions/midi-effects-pack/modules/echo.wasm"), kRate, kBlock);
         REQUIRE_MESSAGE(r.processor, r.error);
