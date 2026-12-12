@@ -420,7 +420,18 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
     // on: told to the instrument (RPN 0 on channels 2 to 16) when it changes
     // and whenever play starts on clips that use it.
     const int bendRange = std::clamp(mpeBendRange.load(std::memory_order_relaxed), 1, 96);
-    if (bendRange != bendRangeSent_ || (playing && !wasPlaying_ && clips && clips->mpe)) {
+    // An MPE instrument is first told the layout: the MPE Configuration Message (RPN 6 on channel 1, the
+    // manager channel) says channels 2 to 16 each carry one note. Sent when expressive notes first appear
+    // on the track and whenever play starts on them; it resets the receiver's bend range, so that follows.
+    const bool mpeNow = clips && clips->mpe;
+    const bool announce = mpeNow && (!mpeAnnounced_ || (playing && !wasPlaying_));
+    mpeAnnounced_ = mpeNow;
+    if (announce) {
+        midi_.push_back({0, 0xB0, 101, 0});
+        midi_.push_back({0, 0xB0, 100, 6});
+        midi_.push_back({0, 0xB0, 6, 15});
+    }
+    if (bendRange != bendRangeSent_ || announce) {
         bendRangeSent_ = bendRange;
         for (uint8_t ch = 1; ch < 16; ++ch) {
             midi_.push_back({0, static_cast<uint8_t>(0xB0 | ch), 101, 0});

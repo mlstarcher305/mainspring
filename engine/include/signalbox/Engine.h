@@ -223,6 +223,7 @@ private:
     int lastClock_ = -1;
     bool wasFrozen_ = false;
     int bendRangeSent_ = 48;  // the bend range the instrument was last told
+    bool mpeAnnounced_ = false;  // the MPE layout was told for the clips now on the track
     bool wasPlaying_ = false;
     std::array<uint16_t, 128> outHeld_{};  // per pitch, a bit per channel sent a note-on
     int outPort_ = -1;                     // the port those notes went to

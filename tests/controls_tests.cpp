@@ -1153,6 +1153,24 @@ TEST_CASE("MPE bend range: a track's setting scales the bends, is told to the in
     s.play();
     run(s, 0.2);
     CHECK(ranges() == std::vector<int>(15, 24));  // told again as play starts on a clip with expression
+    {
+        // The MPE layout goes first: RPN 6 on channel 1 with 15 member channels, then the ranges.
+        int layoutAt = -1, firstRangeAt = -1, layouts = 0;
+        for (size_t i = 0; i + 2 < spy->events.size(); ++i) {
+            const auto& a = spy->events[i];
+            const auto& b = spy->events[i + 1];
+            const auto& c3 = spy->events[i + 2];
+            if (a.status == 0xB0 && a.data1 == 101 && a.data2 == 0 && b.status == 0xB0 && b.data1 == 100 && b.data2 == 6 &&
+                c3.status == 0xB0 && c3.data1 == 6 && c3.data2 == 15) {
+                ++layouts;
+                if (layoutAt < 0) layoutAt = static_cast<int>(i);
+            }
+            if (firstRangeAt < 0 && (a.status & 0xF0) == 0xB0 && (a.status & 0x0F) != 0 && a.data1 == 6) firstRangeAt = static_cast<int>(i);
+        }
+        CHECK(layouts == 1);
+        CHECK(layoutAt >= 0);
+        CHECK(layoutAt < firstRangeAt);
+    }
     CHECK(bendSent() == doctest::Approx(8191 / 2).epsilon(0.01));
     s.stop();
     s.stop();
