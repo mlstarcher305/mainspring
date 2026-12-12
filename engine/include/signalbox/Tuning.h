@@ -89,4 +89,13 @@ private:
 // ("3/2", "2"). Lines that start with ! are comments.
 bool parseScala(const std::string& text, Tuning& out, std::string& error);
 
+// Reads the text of a Scala keyboard mapping (.kbm) into a tuning that
+// already has its scale: the key the scale starts on becomes the root, and
+// the reference key and its frequency set the concert pitch. Mappings that
+// give every key the next note of the scale are read (a map size of 0, or a
+// map that counts 0, 1, 2... through the whole scale); ones that skip or
+// reorder keys are refused, and so is a reference further than 380 to 480 Hz
+// for A. The range of keys to retune is not used: every key is tuned.
+bool applyKeyboardMapping(const std::string& text, Tuning& tuning, std::string& error);
+
 }  // namespace signalbox

@@ -69,3 +69,13 @@ test('concert pitch moves every key, with or without a scale', () =>
       assert.ok(reply.error, `a4 ${a4} is refused`);
     }
   }));
+
+test('a keyboard mapping sets the root and concert pitch of a scale', () =>
+  withServer([], async (s) => {
+    const scala = '! t.scl\nThree notes\n3\n5/4\n3/2\n2/1\n';
+    const clock = await ok(s, 'clocks.setTuning', { clock: 'a', scala, kbm: '0\n0\n127\n57\n57\n216\n3\n' });
+    assert.equal(clock.tuning.root, 57);
+    assert.ok(Math.abs(clock.tuning.a4 - 432) < 1e-6, `a4 ${clock.tuning.a4}`);
+    const reply = await s.rpc('clocks.setTuning', { clock: 'a', scala, kbm: '3\n0\n127\n60\n60\n261.63\n3\n0\nx\n1\n' });
+    assert.match(reply.error.message, /skips or reorders/);
+  }));

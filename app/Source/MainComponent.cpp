@@ -360,6 +360,12 @@ private:
                                              if (t.name.empty()) t.name = file.getFileNameWithoutExtension().toStdString();
                                              t.root = root;
                                              t.a4 = a4;
+                                             // A keyboard mapping of the same name beside it says where the scale
+                                             // starts and what it is tuned to.
+                                             const juce::File map = file.withFileExtension("kbm");
+                                             if (map.existsAsFile() && map.getSize() <= 1024 * 1024 &&
+                                                 !applyKeyboardMapping(map.loadFileAsString().toStdString(), t, error))
+                                                 safe->owner_.log("Left " + map.getFileName() + " out: " + juce::String(error));
                                              safe->setTuning(std::move(t));
                                          });
         } else if (r > 500 && r <= 500 + static_cast<int>(tuningPresets().size())) {

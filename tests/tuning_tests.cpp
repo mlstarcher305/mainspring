@@ -114,6 +114,33 @@ TEST_SUITE("tuning") {
         CHECK_FALSE(Tuning::problem({100.0, 20000.0}).empty());
     }
 
+    TEST_CASE("Scala keyboard mappings set the root and the concert pitch") {
+        Tuning t;
+        std::string error;
+        t.cents = findTuning("just")->cents;
+        // The usual header, linear: the scale starts on D (62), and A (69) is 432 Hz.
+        REQUIRE_MESSAGE(applyKeyboardMapping("! d-432.kbm\n0\n0\n127\n62\n69\n432.0\n12\n", t, error), error);
+        CHECK(t.root == 62);
+        CHECK(440.0 * std::pow(2.0, (t.pitch(69) - 69.0) / 12.0) == doctest::Approx(432.0));
+        // A full map that counts straight through the scale is the same thing; middle C at 261.63 is A 440.
+        std::string map = "12\n0\n127\n60\n60\n261.6255653\n12\n";
+        for (int i = 0; i < 12; ++i) map += std::to_string(i) + "\n";
+        REQUIRE_MESSAGE(applyKeyboardMapping(map, t, error), error);
+        CHECK(t.root == 60);
+        CHECK(t.a4 == 440.0);
+        // Without a scale it tunes twelve equal steps.
+        Tuning plain;
+        REQUIRE(applyKeyboardMapping("0\n0\n127\n60\n69\n415\n12\n", plain, error));
+        CHECK(plain.a4 == doctest::Approx(415.0));
+        // Refused: keys left out, a reference far from concert pitch, and not a mapping at all.
+        const Tuning before = t;
+        CHECK_FALSE(applyKeyboardMapping("12\n0\n127\n60\n60\n261.63\n12\n0\nx\n1\nx\n2\n3\nx\n4\nx\n5\nx\n6\n", t, error));
+        CHECK(error.find("skips") != std::string::npos);
+        CHECK_FALSE(applyKeyboardMapping("0\n0\n127\n60\n69\n220\n12\n", t, error));
+        CHECK_FALSE(applyKeyboardMapping("hello\n", t, error));
+        CHECK(t == before);
+    }
+
     TEST_CASE("Scala files") {
         Tuning t;
         std::string error;

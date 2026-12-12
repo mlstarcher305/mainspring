@@ -14,7 +14,9 @@ Click the key button on a clock's strip and open **Tuning**:
 - **Twelve equal steps** is the usual tuning (no tuning).
 - The presets: Just intonation, Pythagorean, Quarter-comma meantone, Werckmeister III, Kirnberger III, 5, 7,
   19, 22, 24, 31 and 53 equal steps, and Bohlen-Pierce.
-- **Scala file...** loads a `.scl` file. Thousands of scales are published in that format.
+- **Scala file...** loads a `.scl` file. Thousands of scales are published in that format. A keyboard
+  mapping of the same name beside it (`bayati.scl` and `bayati.kbm`) is read too: it says which key the scale
+  starts on and what pitch it is tuned to.
 - **Laid out from** picks the note the tuning starts on. That note keeps its usual pitch and the others
   are measured from it. A new tuning starts from the root of the clock's key, or from C.
 
@@ -74,6 +76,7 @@ signalbox clocks tunings
 ```
 
 - `root` is a key number (60 is middle C, 69 the A at 440 Hz). Default 60.
+- `kbm` is the text of a Scala keyboard mapping to go with the scale; it sets `root` and `a4` itself.
 - `a4` is concert pitch in Hz, 380 to 480. Left out it is 440, so give it again when you change the scale.
 - The clock's state has `tuning: {id?, name, root, cents, a4}` while it has one (`cents` is empty when only
   concert pitch is changed). Setting a tuning is one undo step.
@@ -86,4 +89,6 @@ signalbox clocks tunings
 - More than 15 notes at once share channels, so very thick chords can go out of tune for a moment.
 - A change of tuning ends the notes that are sounding.
 - WebAssembly instruments get the same MIDI, but the bundled ones do not follow per-channel bends.
-- Tunings that change along the clock, and Scala keyboard mappings (`.kbm`).
+- Tunings that change along the clock.
+- Keyboard mappings (`.kbm`) that skip or reorder keys, such as a seven-note scale on the white keys only.
+  Mappings that give every key the next note of the scale are read.

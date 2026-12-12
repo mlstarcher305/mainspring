@@ -516,6 +516,11 @@ export const tools = [
           "default": 440,
           "description": "Concert pitch: what the A above middle C sounds at, in Hz. Every key moves with it."
         },
+        "kbm": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root` and its reference key and frequency set `a4`. Mappings that skip or reorder keys are refused."
+        },
         "name": {
           "type": "string",
           "maxLength": 100,

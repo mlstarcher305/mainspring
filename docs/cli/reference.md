@@ -278,7 +278,7 @@ signalbox clocks set-key a --root 2 --scale minor
 Set or clear the tuning of a clock.
 
 ```
-signalbox clocks set-tuning <clock> [--preset <string>] [--cents <json>] [--scala <string>] [--root <integer>] [--a4 <number>] [--name <string>]
+signalbox clocks set-tuning <clock> [--preset <string>] [--cents <json>] [--scala <string>] [--root <integer>] [--a4 <number>] [--kbm <string>] [--name <string>]
 ```
 
 - `<clock>` (string): The clock's id.
@@ -287,6 +287,7 @@ signalbox clocks set-tuning <clock> [--preset <string>] [--cents <json>] [--scal
 - `--scala` (string): The text of a Scala scale file (.scl).
 - `--root` (integer): The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz.
 - `--a4` (number): Concert pitch: what the A above middle C sounds at, in Hz. Every key moves with it.
+- `--kbm` (string): The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root` and its reference key and frequency set `a4`. Mappings that skip or reorder keys are refused.
 - `--name` (string): A name to show for `cents`. A preset is shown by its own name and a Scala file by its description.
 
 Example, put clock a in quarter tones around A 440:

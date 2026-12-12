@@ -567,6 +567,9 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         }
         tuning.root = p.value("root", 60);
         tuning.a4 = p.value("a4", 440.0);
+        // A keyboard mapping says where the scale starts and what it is tuned to.
+        if (p.contains("kbm") && !applyKeyboardMapping(p["kbm"].get<std::string>(), tuning, error))
+            throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
         if (!session_.setClockTuning(id, std::move(tuning), error)) throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
         return clockJson(clock(session_.state(), p["clock"]));
     });

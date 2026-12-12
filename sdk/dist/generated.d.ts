@@ -1662,6 +1662,8 @@ export interface ClocksSetTuningParams {
     root?: number;
     /** Concert pitch: what the A above middle C sounds at, in Hz. Every key moves with it. */
     a4?: number;
+    /** The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root` and its reference key and frequency set `a4`. Mappings that skip or reorder keys are refused. */
+    kbm?: string;
     /** A name to show for `cents`. A preset is shown by its own name and a Scala file by its description. */
     name?: string;
 }

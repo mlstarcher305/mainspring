@@ -921,6 +921,7 @@ Set or clear the tuning of a clock. A clock's tuning says where each key sounds 
 | `scala` | `string` | no | The text of a Scala scale file (.scl). (up to 65536 characters) |
 | `root` | `number` | no | The key that keeps its usual pitch; the tuning is laid out from it in both directions. 60 is middle C, 69 is the A at 440 Hz. (≥ 0, ≤ 127) |
 | `a4` | `number` | no | Concert pitch: what the A above middle C sounds at, in Hz. Every key moves with it. (≥ 380, ≤ 480) |
+| `kbm` | `string` | no | The text of a Scala keyboard mapping (.kbm), to go with the scale: the key it starts on becomes `root` and its reference key and frequency set `a4`. Mappings that skip or reorder keys are refused. (up to 65536 characters) |
 | `name` | `string` | no | A name to show for `cents`. A preset is shown by its own name and a Scala file by its description. (up to 100 characters) |
 
 Result: `ClockState`
