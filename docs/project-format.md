@@ -101,7 +101,8 @@ the content from 0 to `loop` then repeats for as long as the clip lasts. Notes a
 at each loop end.
 
 Audio clips have `file`, `offset` (first frame of the file to play), `frames` (how many to play) and `gain`,
-and optionally `fadeIn` and `fadeOut` in seconds (equal-power curves) and `envelope`, a list of
+and optionally `fadeIn` and `fadeOut` in seconds (equal-power curves), `crossfade` (seconds the clip plays on past
+its end under the next clip's fade-in, see [CROSSFADES.md](CROSSFADES.md)) and `envelope`, a list of
 `{"at": seconds, "gain": linear}` points placed by time in the file (not in the clip), so the shape stays on
 the sound when the clip is trimmed or split; the gain moves in a straight line between points. They play at the file's own speed, so
 only their start follows tempo. An audio clip with `stretch: {"bpm": N}` follows its track's tempo instead:

@@ -2971,6 +2971,45 @@ export const tools = [
     }
   },
   {
+    "name": "clips_crossfade",
+    "method": "clips.crossfade",
+    "description": "Crossfade an audio clip into the clip that follows it.\n\nFor an audio clip that plays at its own speed, with another audio clip starting exactly where it ends on the same lane (the two halves of a split, for example). The clip plays `seconds` more of its source past its end while it fades out, and the next clip fades in over the same time, both equal power, so the level holds across the join. The length is shortened to the source left after the clip's end and to the next clip's length. 0 removes the crossfade. It goes away by itself when an edit parts the two clips. Clips that follow the tempo are refused for now. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Smooth a cut): {\"track\":\"bells\",\"clip\":\"c1\",\"seconds\":0.05}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The earlier clip's id."
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "default": 0.02,
+          "description": "Crossfade length in seconds. 0 removes it."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_setGain",
     "method": "clips.setGain",
     "description": "Set a clip's gain.\n\nAudio clips. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Halve a sample's level): {\"track\":\"bells\",\"clip\":\"c1\",\"gain\":0.5}",

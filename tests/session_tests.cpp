@@ -791,6 +791,41 @@ TEST_SUITE("session") {
         CHECK(faded[47000] == doctest::Approx(level).epsilon(0.001));
         CHECK(std::abs(faded[71999]) < 1e-6f);
         CHECK(std::abs(faded[71000]) < level * 0.1f);
+
+        // Crossfade across a cut: the left piece plays on under the right
+        // piece's fade-in, equal power (the two gains squared add up to 1).
+        const auto crossed = render([](Session& s, const std::string& c) {
+            const std::string right = s.splitClip("rec", c, 2.0);  // at 1.0 s = sample 48000
+            REQUIRE(!right.empty());
+            std::string error;
+            CHECK_FALSE(s.crossfadeClip("rec", right, 0.1, error));  // nothing follows the right piece
+            CHECK(error == "No audio clip starts where this one ends");
+            CHECK(s.crossfadeClip("rec", c, 0.1, error));  // 4800 samples
+            CHECK(s.undoLabel() == "Crossfade");
+            auto clipOf = [&](const std::string& id) {
+                for (const auto& t : s.state().tracks)
+                    for (const auto& k : t.clips)
+                        if (k.id == id) return k;
+                return Clip{};
+            };
+            CHECK(clipOf(c).crossfade == doctest::Approx(0.1));
+            CHECK(clipOf(right).fadeIn == doctest::Approx(0.1));
+            // Parting the clips ends the crossfade; undo brings it back.
+            CHECK(s.moveClip("rec", right, 3.0));
+            CHECK(clipOf(c).crossfade == 0.0);
+            s.undo();
+            CHECK(clipOf(c).crossfade == doctest::Approx(0.1));
+            // Longer than the source left after the cut: shortened to what there is (0.5 s).
+            CHECK(s.crossfadeClip("rec", c, 5.0, error));
+            CHECK(clipOf(c).crossfade == doctest::Approx(0.5));
+            CHECK(s.crossfadeClip("rec", c, 0.1, error));
+        });
+        CHECK(crossed[47000] == doctest::Approx(level).epsilon(0.001));
+        const float out = std::cos(0.5f * 1.5707963f), in = std::sin(0.5f * 1.5707963f);
+        CHECK(crossed[48000 + 2400] == doctest::Approx(level * (out + in)).epsilon(0.01));
+        CHECK(crossed[48000] == doctest::Approx(level).epsilon(0.01));         // all left, no right yet
+        CHECK(crossed[48000 + 4800 + 10] == doctest::Approx(level).epsilon(0.001));  // all right
+        CHECK(nonZero(crossed) == std::pair<int64_t, int64_t>{24000, 71999});
     }
 
     TEST_CASE("audio editor: envelope, reverse, normalize, transients and slices") {

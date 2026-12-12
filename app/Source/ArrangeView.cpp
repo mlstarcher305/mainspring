@@ -1047,6 +1047,12 @@ public:
                     g.drawLine(r.getX(), r.getBottom(), owner_.secondsToX(s0 + c.fadeIn), r.getY(), 1.5f);
                 if (c.fadeOut > 0)
                     g.drawLine(owner_.secondsToX(s0 + len - c.fadeOut), r.getY(), r.getRight(), r.getBottom(), 1.5f);
+                if (c.crossfade > 0) {
+                    // The tail under the next clip: with that clip's fade-in line it draws the X.
+                    g.setColour(juce::Colours::white.withAlpha(0.75f));
+                    g.drawLine(r.getRight(), r.getY(), owner_.secondsToX(s0 + len + c.crossfade), r.getBottom(), 1.5f);
+                    g.setColour(juce::Colours::black.withAlpha(0.6f));
+                }
                 if (sel) {
                     g.setColour(T().selection);
                     g.fillEllipse(owner_.secondsToX(s0 + c.fadeIn) - 3.0f, r.getY() - 1.0f, 6.0f, 6.0f);
@@ -1469,6 +1475,14 @@ private:
             if (c.stretch) m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(7, "Remove fades", c.fadeIn > 0 || c.fadeOut > 0);
             m.addItem(8, "Short fades (10 ms)");
+            juce::PopupMenu cross;
+            const double lengths[] = {0.005, 0.02, 0.05, 0.1, 0.25, 0.5};
+            for (int i = 0; i < 6; ++i)
+                cross.addItem(40 + i, juce::String(juce::roundToInt(lengths[i] * 1000.0)) + " ms", true,
+                              std::fabs(c.crossfade - lengths[i]) < 1e-4);
+            cross.addSeparator();
+            cross.addItem(39, "None", c.crossfade > 0);
+            m.addSubMenu("Crossfade into the next clip", cross, !c.stretch);
         }
         // Takes: mute, lanes and comping.
         m.addSeparator();
@@ -1526,6 +1540,11 @@ private:
             if (r == 9) s.setClipStretch(t, clip.id, !clip.stretch);
             if (r == 10) safe->askSourceTempo(clip);
             if (r == 8) s.setClipFades(t, clip.id, 0.01, 0.01);
+            if (r >= 39 && r < 46) {
+                const double lengths[] = {0.0, 0.005, 0.02, 0.05, 0.1, 0.25, 0.5};
+                std::string error;
+                if (!s.crossfadeClip(t, clip.id, lengths[r - 39], error)) safe->owner_.host_.log("Couldn't crossfade: " + juce::String(error));
+            }
         });
     }
 
@@ -3092,6 +3111,32 @@ bool ArrangeView::editSelectedClip(ClipEdit edit) {
             return true;
         }
     return false;
+}
+
+bool ArrangeView::canCrossfade() const {
+    if (locked_) return false;
+    for (const auto& ref : selectedClipRefs())
+        for (const auto& t : state_.tracks)
+            if (t.id == ref.track)
+                for (const auto& c : t.clips)
+                    if (c.id == ref.clip && c.type == Clip::Type::Audio && !c.stretch) return true;
+    return false;
+}
+
+bool ArrangeView::crossfadeSelection(double seconds) {
+    if (!canCrossfade()) return false;
+    Session& s = host_.session();
+    int made = 0;
+    std::string error, lastError;
+    s.beginEdit("Crossfade");
+    for (const auto& ref : selectedClipRefs()) {
+        if (s.crossfadeClip(ref.track, ref.clip, seconds, error)) ++made;
+        else lastError = error;
+    }
+    s.endEdit();
+    // With several clips selected the last one usually has nothing after it: only a total miss is worth a line.
+    if (made == 0 && !lastError.empty()) host_.log("Couldn't crossfade: " + juce::String(lastError));
+    return made > 0;
 }
 
 bool ArrangeView::canQuantize() const {

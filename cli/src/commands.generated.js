@@ -3091,6 +3091,50 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "crossfade",
+    "method": "clips.crossfade",
+    "summary": "Crossfade an audio clip into the clip that follows it.",
+    "description": "For an audio clip that plays at its own speed, with another audio clip starting exactly where it ends on the same lane (the two halves of a split, for example). The clip plays `seconds` more of its source past its end while it fades out, and the next clip fades in over the same time, both equal power, so the level holds across the join. The length is shortened to the source left after the clip's end and to the next clip's length. 0 removes the crossfade. It goes away by itself when an edit parts the two clips. Clips that follow the tempo are refused for now. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The earlier clip's id."
+      },
+      {
+        "name": "seconds",
+        "flag": "seconds",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Crossfade length in seconds. 0 removes it."
+      }
+    ],
+    "example": {
+      "name": "Smooth a cut",
+      "argv": [
+        "clips",
+        "crossfade",
+        "bells",
+        "c1",
+        "--seconds",
+        "0.05"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-gain",
     "method": "clips.setGain",
     "summary": "Set a clip's gain.",

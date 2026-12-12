@@ -557,6 +557,15 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Gr
             if (frames <= 0) frames = static_cast<int64_t>(c.audio->numFrames()) - c.sourceOffset;
             if (frames <= 0) continue;
             AudioRegion r{c.start, c.audio.get(), c.sourceOffset, frames, c.gain, c.fadeIn, c.fadeOut};
+            if (c.crossfade > 0.0) {
+                // The tail under the next clip: more of the source, fading out over all of it.
+                const int64_t rest = static_cast<int64_t>(c.audio->numFrames()) - c.sourceOffset - frames;
+                const int64_t tail = std::min(rest, static_cast<int64_t>(c.crossfade * c.audio->sampleRate));
+                if (tail > 0) {
+                    r.frames += tail;
+                    r.fadeOut = static_cast<double>(tail) / c.audio->sampleRate;
+                }
+            }
             r.envelope = c.envelope;
             set->regions.push_back(std::move(r));
             set->sources.push_back(c.audio);

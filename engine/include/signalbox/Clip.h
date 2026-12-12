@@ -100,6 +100,11 @@ struct Clip {
     float gain = 1.0f;
     double fadeIn = 0.0;   // seconds
     double fadeOut = 0.0;  // seconds
+    // Crossfade into the next clip on the lane, in seconds: the clip keeps
+    // playing its source this long past its end while it fades out, under
+    // the next clip's fade-in. Only own-speed clips (not `stretch`), and only
+    // while the next clip starts where this one ends.
+    double crossfade = 0.0;
     std::vector<GainPoint> envelope;  // by source time; empty = flat
     bool stretch = false;  // follow the track's tempo
     double sourceBpm = 120.0;

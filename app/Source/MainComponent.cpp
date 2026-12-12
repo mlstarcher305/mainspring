@@ -2607,7 +2607,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues, cmdViewLoudness,
                   cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
-                  cmdMetronome, cmdPunch, cmdQuantize});
+                  cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -2850,6 +2850,11 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setActive(editable && (roll || arrange_.canQuantize()));
             break;
         }
+        case cmdCrossfade:
+            info.setInfo("Crossfade", "Crossfade each selected audio clip into the clip that follows it (20 ms; other lengths in the clip's menu)", "Edit", 0);
+            info.addDefaultKeypress('x', 0);
+            info.setActive(editable && arrange_.canCrossfade());
+            break;
         case cmdBounceNew:
             info.setInfo("Bounce Selection to New Track", "Render the time selection or the selected clips to audio on a new track and mute the source", "Edit", 0);
             info.addDefaultKeypress('b', cmd | shift);
@@ -2989,6 +2994,7 @@ bool MainComponent::perform(const InvocationInfo& info) {
                 arrange_.quantizeSelection();
             break;
         }
+        case cmdCrossfade: arrange_.crossfadeSelection(); break;
         case cmdBounceNew: arrange_.bounceSelection(false); break;
         case cmdBounceSame: arrange_.bounceSelection(true); break;
         case cmdCopy: arrange_.copySelectedClip(); break;
@@ -3069,6 +3075,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdDuplicate);
         m.addCommandItem(c, cmdDelete);
         m.addCommandItem(c, cmdQuantize);
+        m.addCommandItem(c, cmdCrossfade);
         m.addSeparator();
         m.addCommandItem(c, cmdBounceNew);
         m.addCommandItem(c, cmdBounceSame);

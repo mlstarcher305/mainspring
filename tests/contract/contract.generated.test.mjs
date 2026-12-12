@@ -657,6 +657,14 @@ describe("clips.setFades", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setFades", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.crossfade", () => {
+  test("example: Smooth a cut", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}},{"method":"clips.split","params":{"track":"bells","clip":"c1","at":0.5}}], (s) => expectResult(s, "clips.crossfade", {"track":"bells","clip":"c1","seconds":0.05}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"crossfade":0.05}, ["/crossfade"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}},{"method":"clips.split","params":{"track":"bells","clip":"c1","at":0.5}}], (s) => expectEvent(s, "clips.crossfade", {"track":"bells","clip":"c1","seconds":0.05}, "clips.changed")));
+  test("example: Nothing follows the clip", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectError(s, "clips.crossfade", {"track":"bells","clip":"c1"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.crossfade", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.crossfade", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.setGain", () => {
   test("example: Halve a sample's level", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clips.setGain", {"track":"bells","clip":"c1","gain":0.5}, {"id":"c1","type":"audio","name":"","start":0,"length":0,"notes":[],"gain":0.5}, ["/gain"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clips.setGain", {"track":"bells","clip":"c1","gain":0.5}, "clips.changed")));

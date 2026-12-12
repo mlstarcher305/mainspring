@@ -92,6 +92,11 @@ void SessionApi::bindClips() {
             return session_.setClipFades(t, c, p.value("fadeIn", 0.0), p.value("fadeOut", 0.0));
         });
     });
+    api_.on("clips.crossfade", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
+            return session_.crossfadeClip(t, c, p.value("seconds", 0.02), error);
+        });
+    });
     api_.on("clips.setGain", [this, edit](const json& p, CallContext&) {
         return edit(p, [&](const std::string& t, const std::string& c, std::string&) {
             return session_.setClipGain(t, c, p["gain"].get<float>());

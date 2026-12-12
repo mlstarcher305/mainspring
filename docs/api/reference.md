@@ -5820,6 +5820,77 @@ await ms.clips.setFades({ track: "bells", clip: "nope" });
 // error 1001
 ```
 
+### clips.crossfade
+
+Crossfade an audio clip into the clip that follows it. For an audio clip that plays at its own speed, with another audio clip starting exactly where it ends on the same lane (the two halves of a split, for example). The clip plays `seconds` more of its source past its end while it fades out, and the next clip fades in over the same time, both equal power, so the level holds across the join. The length is shortened to the source left after the clip's end and to the next clip's length. 0 removes the crossfade. It goes away by itself when an edit parts the two clips. Clips that follow the tempo are refused for now. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The earlier clip's id. (1 to 64 characters) |
+| `seconds` | `number` | no | Crossfade length in seconds. 0 removes it. (≥ 0, ≤ 60) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Smooth a cut (after clips.addAudio, clips.split):
+
+```ts
+await ms.clips.crossfade({ track: "bells", clip: "c1", seconds: 0.05 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.crossfade",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "seconds": 0.05
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "audio",
+  "name": "",
+  "start": 0,
+  "length": 0,
+  "notes": [],
+  "crossfade": 0.05
+}
+```
+
+Example, Nothing follows the clip (after clips.addAudio):
+
+```ts
+await ms.clips.crossfade({ track: "bells", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.crossfade",
+  "params": {
+    "track": "bells",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.setGain
 
 Set a clip's gain. Audio clips. Undoable.
@@ -14353,6 +14424,8 @@ type Clip = {
   /** Audio clips: the gain envelope, by source time. Left out when flat. */
   envelope?: GainPoint[];
   source?: ClipSource;
+  /** Audio clips: seconds of crossfade into the clip that follows on the lane (clips.crossfade). Left out when 0. */
+  crossfade?: number;
 };
 ```
 

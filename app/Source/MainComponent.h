@@ -122,7 +122,7 @@ public:
         cmdShortcuts, cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport,
         cmdCueGo, cmdViewCues, cmdViewStage, cmdViewLoudness,
         cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
-        cmdFindMissing, cmdMetronome, cmdPunch, cmdQuantize,
+        cmdFindMissing, cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade,
         cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }

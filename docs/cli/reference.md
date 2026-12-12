@@ -1493,6 +1493,24 @@ Example, fade a sample in and out:
 signalbox clips set-fades bells c1 --fade-in 0.01 --fade-out 0.5
 ```
 
+### signalbox clips crossfade
+
+Crossfade an audio clip into the clip that follows it.
+
+```
+signalbox clips crossfade <track> <clip> [--seconds <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The earlier clip's id.
+- `--seconds` (number): Crossfade length in seconds. 0 removes it.
+
+Example, smooth a cut:
+
+```sh
+signalbox clips crossfade bells c1 --seconds 0.05
+```
+
 ### signalbox clips set-gain
 
 Set a clip's gain.

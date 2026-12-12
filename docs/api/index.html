@@ -91,6 +91,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.duplicate">clips.duplicate</a>
 <a href="#clips.setLoop">clips.setLoop</a>
 <a href="#clips.setFades">clips.setFades</a>
+<a href="#clips.crossfade">clips.crossfade</a>
 <a href="#clips.setGain">clips.setGain</a>
 <a href="#clips.setFollowTempo">clips.setFollowTempo</a>
 <a href="#clips.rename">clips.rename</a>
@@ -2643,6 +2644,50 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;clip&quot;: &quot;nope&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.crossfade"><h3>clips.crossfade</h3><p class="sum">Crossfade an audio clip into the clip that follows it.</p>
+<p class="desc">For an audio clip that plays at its own speed, with another audio clip starting exactly where it ends on the same lane (the two halves of a split, for example). The clip plays `seconds` more of its source past its end while it fades out, and the next clip fades in over the same time, both equal power, so the level holds across the join. The length is shortened to the source left after the clip's end and to the next clip's length. 0 removes the crossfade. It goes away by itself when an edit parts the two clips. Clips that follow the tempo are refused for now. Undoable.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The earlier clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>seconds</code></td><td><code>number</code></td><td>Crossfade length in seconds. 0 removes it. <span style="color:var(--muted)">(≥ 0, ≤ 60)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Smooth a cut <span style="font-weight:400">(after clips.addAudio, clips.split)</span></div>
+<pre>await ms.clips.crossfade({ track: &quot;bells&quot;, clip: &quot;c1&quot;, seconds: 0.05 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.crossfade&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;seconds&quot;: 0.05
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;audio&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 0,
+  &quot;notes&quot;: [],
+  &quot;crossfade&quot;: 0.05
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing follows the clip <span style="font-weight:400">(after clips.addAudio)</span></div>
+<pre>await ms.clips.crossfade({ track: &quot;bells&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.crossfade&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="clips.setGain"><h3>clips.setGain</h3><p class="sum">Set a clip's gain.</p>
 <p class="desc">Audio clips. Undoable.</p>
@@ -10558,6 +10603,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** Audio clips: the gain envelope, by source time. Left out when flat. */
   envelope?: GainPoint[];
   source?: ClipSource;
+  /** Audio clips: seconds of crossfade into the clip that follows on the lane (clips.crossfade). Left out when 0. */
+  crossfade?: number;
 };</pre></section>
 <section class="m" id="type-ProjectState"><h3>ProjectState</h3>
 <pre>type ProjectState = {

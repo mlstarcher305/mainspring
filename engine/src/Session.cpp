@@ -1293,6 +1293,16 @@ void Session::pushClips(TrackModel& m) {
     if (idx < 0) return;
     // A frozen track plays its render; its own clips wait in the model.
     engine_->track(idx).frozen.store(m.frozen.has_value());
+    // A crossfade lasts only while the next clip on the lane starts where
+    // its clip ends: once an edit parts them, it is gone.
+    for (auto& c : m.clips) {
+        if (c.crossfade <= 0.0) continue;
+        const double end = clipEndQuarter(m, c);
+        bool met = false;
+        for (const auto& o : m.clips)
+            met = met || (o.id != c.id && o.lane == c.lane && o.type == Clip::Type::Audio && !o.muted && std::fabs(o.start - end) < 1e-6);
+        if (!met || c.stretch || c.muted) c.crossfade = 0.0;
+    }
     engine_->setTrackClips(idx, m.frozen ? std::vector<Clip>{*m.frozen} : m.clips, m.frozen ? Groove{} : m.groove);
 }
 
@@ -1562,6 +1572,7 @@ std::string Session::splitClip(const std::string& trackId, const std::string& cl
         c->sourceFrames = leftFrames;
         right.fadeIn = 0.0;
         c->fadeOut = 0.0;
+        c->crossfade = 0.0;  // the crossfade stays with the end, on the right-hand piece
     }
     const auto pos = static_cast<size_t>(c - m->clips.data()) + 1;
     m->clips.insert(m->clips.begin() + static_cast<std::ptrdiff_t>(pos), right);
@@ -1591,6 +1602,55 @@ bool Session::setClipLoop(const std::string& trackId, const std::string& clipId,
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
     if (!c || !c->inQuarters() || !(loopLength >= 0) || loopLength > 1e6) return false;
     c->loopLength = loopLength;
+    clipsChanged(*m);
+    return true;
+}
+
+bool Session::crossfadeClip(const std::string& trackId, const std::string& clipId, double seconds, std::string& error) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Audio || !c->audio) {
+        error = "Only audio clips crossfade";
+        return false;
+    }
+    if (!std::isfinite(seconds) || seconds < 0.0) {
+        error = "seconds must be 0 or more";
+        return false;
+    }
+    if (c->stretch) {
+        error = "A clip that follows the tempo cannot crossfade yet; fade it out and the next one in";
+        return false;
+    }
+    const double end = clipEndQuarter(*m, *c);
+    Clip* next = nullptr;
+    for (auto& o : m->clips)
+        if (o.id != c->id && o.lane == c->lane && o.type == Clip::Type::Audio && o.audio && !o.muted &&
+            std::fabs(o.start - end) < 1e-6)
+            next = &o;
+    if (!next) {
+        error = "No audio clip starts where this one ends";
+        return false;
+    }
+    // As long as asked, as far as there is source left after the clip's end
+    // and as long as the next clip lasts.
+    const double rest =
+        static_cast<double>(static_cast<int64_t>(c->audio->numFrames()) - c->sourceOffset - c->sourceFrames) / c->audio->sampleRate;
+    const double nextLength = secondsAt(m->clock, clipEndQuarter(*m, *next)) - secondsAt(m->clock, next->start);
+    const double length = std::clamp(seconds, 0.0, std::max(0.0, std::min(rest, nextLength)));
+    if (seconds > 0.0 && length < 1e-4) {
+        error = "The clip has no audio left after its end to fade with";
+        return false;
+    }
+    EditScope editScope(*this, length > 0.0 ? "Crossfade" : "Remove crossfade");
+    const bool had = c->crossfade > 0.0;
+    c->crossfade = length;
+    if (length > 0.0) {
+        c->fadeOut = 0.0;
+        next->fadeIn = length;
+        next->fadeOut = std::min(next->fadeOut, std::max(0.0, nextLength - length));
+    } else if (had) {
+        next->fadeIn = 0.0;
+    }
     clipsChanged(*m);
     return true;
 }
@@ -2238,6 +2298,7 @@ nlohmann::json Session::clipJson(const Clip& c) const {
         }
         if (c.fadeIn > 0.0) cj["fadeIn"] = c.fadeIn;
         if (c.fadeOut > 0.0) cj["fadeOut"] = c.fadeOut;
+        if (c.crossfade > 0.0) cj["crossfade"] = c.crossfade;
         if (!c.envelope.empty()) {
             json env = json::array();
             for (const auto& p : c.envelope) env.push_back({{"at", p.time}, {"gain", p.gain}});
@@ -2585,7 +2646,8 @@ std::string clipProblem(Clip& c) {
         if (!finite(k.quarter) || !std::isfinite(k.value)) return "a controller point is not a number";
     if (c.type == Clip::Type::Audio) {
         if (c.sourceOffset < 0 || c.sourceFrames < 0) return "offset and frames must not be negative";
-        if (!std::isfinite(c.gain) || !finite(c.fadeIn) || !finite(c.fadeOut) || c.fadeIn < 0 || c.fadeOut < 0)
+        if (!std::isfinite(c.gain) || !finite(c.fadeIn) || !finite(c.fadeOut) || !finite(c.crossfade) || c.fadeIn < 0 ||
+            c.fadeOut < 0 || c.crossfade < 0)
             return "gain and fades must be numbers, fades not negative";
         if (c.stretch && (!finite(c.sourceBpm) || c.sourceBpm <= 0 || c.sourceBpm > 10000)) return "stretch bpm must be above 0";
         for (const auto& p : c.envelope)
@@ -2615,6 +2677,7 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             clip.gain = c.value("gain", 1.0f);
             clip.fadeIn = c.value("fadeIn", 0.0);
             clip.fadeOut = c.value("fadeOut", 0.0);
+            clip.crossfade = c.value("crossfade", 0.0);
             for (const auto& p : c.value("envelope", json::array()))
                 clip.envelope.push_back({p.at("at").get<double>(), p.value("gain", 1.0f)});
             std::stable_sort(clip.envelope.begin(), clip.envelope.end(),

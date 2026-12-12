@@ -485,6 +485,13 @@ public:
     std::string addMidiClip(const std::string& trackId, double start, double length,
                             const std::vector<ClipNote>& notes = {});
     std::string addAudioClip(const std::string& trackId, const std::string& file, double start, std::string& error);
+    // Crossfades an own-speed audio clip into the audio clip that starts
+    // where it ends, on the same lane: the clip plays `seconds` more of its
+    // source past its end, fading out, while the next clip fades in over the
+    // same time (equal power). Shortened to the source left after the clip's
+    // end and to the next clip's length. 0 removes it. A crossfade goes away
+    // when an edit parts the two clips. Undoable.
+    bool crossfadeClip(const std::string& trackId, const std::string& clipId, double seconds, std::string& error);
     bool setClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<ClipNote>& notes);
     // Pulls a MIDI clip's notes toward the grid (undoable, "Quantize"): all
     // of them, or the note indices in `which`. Grid lines count from quarter

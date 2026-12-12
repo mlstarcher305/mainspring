@@ -226,6 +226,8 @@ export interface Clip {
     /** Audio clips: the gain envelope, by source time. Left out when flat. */
     envelope?: GainPoint[];
     source?: ClipSource;
+    /** Audio clips: seconds of crossfade into the clip that follows on the lane (clips.crossfade). Left out when 0. */
+    crossfade?: number;
 }
 export interface ProjectState {
     /** The project folder, empty if never saved. */
@@ -2153,6 +2155,17 @@ export interface ClipsSetFadesParams {
 }
 /** Result of clips.setFades. */
 export type ClipsSetFadesResult = Clip;
+/** Parameters of clips.crossfade. */
+export interface ClipsCrossfadeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The earlier clip's id. */
+    clip: ClipId;
+    /** Crossfade length in seconds. 0 removes it. */
+    seconds?: number;
+}
+/** Result of clips.crossfade. */
+export type ClipsCrossfadeResult = Clip;
 /** Parameters of clips.setGain. */
 export interface ClipsSetGainParams {
     /** The track's id. */
@@ -3645,6 +3658,10 @@ export interface Methods {
         params: ClipsSetFadesParams;
         result: ClipsSetFadesResult;
     };
+    "clips.crossfade": {
+        params: ClipsCrossfadeParams;
+        result: ClipsCrossfadeResult;
+    };
     "clips.setGain": {
         params: ClipsSetGainParams;
         result: ClipsSetGainResult;
@@ -4443,6 +4460,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setFades: (params: ClipsSetFadesParams) => Promise<ClipsSetFadesResult>;
+        /**
+         * Crossfade an audio clip into the clip that follows it.
+         * For an audio clip that plays at its own speed, with another audio clip starting exactly where it ends on the same lane (the two halves of a split, for example). The clip plays `seconds` more of its source past its end while it fades out, and the next clip fades in over the same time, both equal power, so the level holds across the join. The length is shortened to the source left after the clip's end and to the next clip's length. 0 removes the crossfade. It goes away by itself when an edit parts the two clips. Clips that follow the tempo are refused for now. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        crossfade: (params: ClipsCrossfadeParams) => Promise<ClipsCrossfadeResult>;
         /**
          * Set a clip's gain.
          * Audio clips. Undoable.
