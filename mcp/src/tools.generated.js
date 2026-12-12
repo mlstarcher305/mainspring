@@ -2982,6 +2982,100 @@ export const tools = [
     }
   },
   {
+    "name": "clips_link",
+    "method": "clips.link",
+    "description": "Link MIDI clips so they share their notes.\n\nLinked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Make the second clip a linked copy of the first): {\"clips\":[{\"track\":\"bells\",\"clip\":\"c1\"},{\"track\":\"bells\",\"clip\":\"c2\"}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "track",
+              "clip"
+            ],
+            "properties": {
+              "track": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A track's id, such as \"drums\"."
+              },
+              "clip": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A clip's id, unique within the project."
+              }
+            }
+          },
+          "minItems": 2,
+          "maxItems": 4096,
+          "description": "Two or more MIDI clips. The first one's notes become everyone's."
+        }
+      },
+      "required": [
+        "clips"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_unlink",
+    "method": "clips.unlink",
+    "description": "Unlink clips so each keeps its own notes.\n\nEach listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (A clip that is not linked is left alone): {\"clips\":[{\"track\":\"bells\",\"clip\":\"c1\"}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "track",
+              "clip"
+            ],
+            "properties": {
+              "track": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A track's id, such as \"drums\"."
+              },
+              "clip": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A clip's id, unique within the project."
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 4096,
+          "description": "The clips to unlink."
+        }
+      },
+      "required": [
+        "clips"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_join",
     "method": "clips.join",
     "description": "Join clips on a track into one.\n\nMakes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Join two MIDI clips with a gap between them): {\"track\":\"bells\",\"clips\":[\"c1\",\"c2\"]}",

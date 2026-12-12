@@ -666,6 +666,20 @@ describe("clips.splitAt", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.splitAt", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.link", () => {
+  test("example: Make the second clip a linked copy of the first", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"pitch":60,"length":1,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"bells","start":4,"length":4}}], (s) => expectResult(s, "clips.link", {"clips":[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2"}]}, {"link":"k1","clips":[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2"}]}, [])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"pitch":60,"length":1,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"bells","start":4,"length":4}}], (s) => expectEvent(s, "clips.link", {"clips":[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2"}]}, "clips.changed")));
+  test("example: One clip is not enough", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"pitch":60,"length":1,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"bells","start":4,"length":4}}], (s) => expectError(s, "clips.link", {"clips":[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c1"}]}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.link", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.link", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.unlink", () => {
+  test("example: A clip that is not linked is left alone", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"pitch":60,"length":1,"velocity":0.8}]}}], (s) => expectResult(s, "clips.unlink", {"clips":[{"track":"bells","clip":"c1"}]}, {"unlinked":0}, [])));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.unlink", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.unlink", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.join", () => {
   test("example: Join two MIDI clips with a gap between them", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":6,"length":2}}], (s) => expectResult(s, "clips.join", {"track":"bells","clips":["c1","c2"]}, {"id":"c3","type":"midi","name":"","start":0,"length":8,"notes":[]}, ["/start","/length"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":6,"length":2}}], (s) => expectEvent(s, "clips.join", {"track":"bells","clips":["c1","c2"]}, "clips.changed")));

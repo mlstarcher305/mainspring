@@ -232,6 +232,8 @@ export interface Clip {
     crossfade?: number;
     /** Tempo-following audio clips: warp markers (clips.setWarp), in order. Left out when there are none. */
     warp?: WarpMarker[];
+    /** MIDI clips with the same link share their notes, controller points and loop length (see clips.link). Left out for a clip on its own. */
+    link?: string;
 }
 export interface ProjectState {
     /** The project folder, empty if never saved. */
@@ -2239,6 +2241,37 @@ export type ClipsSplitAtResult = {
         clip: ClipId;
     }[];
 };
+/** Parameters of clips.link. */
+export interface ClipsLinkParams {
+    /** Two or more MIDI clips. The first one's notes become everyone's. */
+    clips: {
+        track: TrackId;
+        clip: ClipId;
+    }[];
+}
+/** Result of clips.link. */
+export type ClipsLinkResult = {
+    /** The id the linked clips now share. */
+    link: string;
+    /** Every clip in the link, including ones that were in it before. */
+    clips: {
+        track: TrackId;
+        clip: ClipId;
+    }[];
+};
+/** Parameters of clips.unlink. */
+export interface ClipsUnlinkParams {
+    /** The clips to unlink. */
+    clips: {
+        track: TrackId;
+        clip: ClipId;
+    }[];
+}
+/** Result of clips.unlink. */
+export type ClipsUnlinkResult = {
+    /** How many of the listed clips were linked. */
+    unlinked: number;
+};
 /** Parameters of clips.join. */
 export interface ClipsJoinParams {
     /** The track's id. */
@@ -3907,6 +3940,14 @@ export interface Methods {
         params: ClipsSplitAtParams;
         result: ClipsSplitAtResult;
     };
+    "clips.link": {
+        params: ClipsLinkParams;
+        result: ClipsLinkResult;
+    };
+    "clips.unlink": {
+        params: ClipsUnlinkParams;
+        result: ClipsUnlinkResult;
+    };
     "clips.join": {
         params: ClipsJoinParams;
         result: ClipsJoinResult;
@@ -4743,6 +4784,18 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         splitAt: (params: ClipsSplitAtParams) => Promise<ClipsSplitAtResult>;
+        /**
+         * Link MIDI clips so they share their notes.
+         * Linked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        link: (params: ClipsLinkParams) => Promise<ClipsLinkResult>;
+        /**
+         * Unlink clips so each keeps its own notes.
+         * Each listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.
+         * Errors: NotFound, ShowLocked.
+         */
+        unlink: (params: ClipsUnlinkParams) => Promise<ClipsUnlinkResult>;
         /**
          * Join clips on a track into one.
          * Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.

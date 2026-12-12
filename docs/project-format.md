@@ -75,6 +75,8 @@ list only matters once it is unlinked; its `meters` always apply.
 
 A clock with a key also has `"key": {"root": 2, "scale": "minor"}` (root 0 is C): see [KEYS.md](KEYS.md).
 
+MIDI clips that share their notes carry the same `"link"` id: see [LINKED-CLIPS.md](LINKED-CLIPS.md).
+
 **Tracks.** `kind` is the id of the track's [kind](TRACK-KINDS.md): `"audio"`, `"midi"`, `"signal"` or any installed kind's id. It sets what a new track starts with and how front ends show it; the track's contents are all saved here, so the project opens even where the kind is not installed. `clock`
 names the clock the track follows. `monitor` is `"off"`, `"auto"` (hear the input while armed) or `"on"`.
 `input.audio` is `[left, right]` device input channels counted from 0, `-1` for none (right `-1` means mono);

@@ -8792,6 +8792,302 @@
       ]
     },
     {
+      "name": "clips.link",
+      "summary": "Link MIDI clips so they share their notes.",
+      "description": "Linked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.",
+      "params": [
+        {
+          "name": "clips",
+          "description": "Two or more MIDI clips. The first one's notes become everyone's.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "track",
+                "clip"
+              ],
+              "properties": {
+                "track": {
+                  "$ref": "#/components/schemas/TrackId"
+                },
+                "clip": {
+                  "$ref": "#/components/schemas/ClipId"
+                }
+              }
+            },
+            "minItems": 2,
+            "maxItems": 4096
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "link",
+            "clips"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "link": {
+              "type": "string",
+              "description": "The id the linked clips now share."
+            },
+            "clips": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "track",
+                  "clip"
+                ],
+                "properties": {
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "clip": {
+                    "$ref": "#/components/schemas/ClipId"
+                  }
+                }
+              },
+              "description": "Every clip in the link, including ones that were in it before."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Make the second clip a linked copy of the first",
+          "params": [
+            {
+              "name": "clips",
+              "value": [
+                {
+                  "track": "bells",
+                  "clip": "c1"
+                },
+                {
+                  "track": "bells",
+                  "clip": "c2"
+                }
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "pitch": 60,
+                    "length": 1,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 4,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "link": "k1",
+              "clips": [
+                {
+                  "track": "bells",
+                  "clip": "c1"
+                },
+                {
+                  "track": "bells",
+                  "clip": "c2"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "One clip is not enough",
+          "params": [
+            {
+              "name": "clips",
+              "value": [
+                {
+                  "track": "bells",
+                  "clip": "c1"
+                },
+                {
+                  "track": "bells",
+                  "clip": "c1"
+                }
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "pitch": 60,
+                    "length": 1,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 4,
+                "length": 4
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "clips.unlink",
+      "summary": "Unlink clips so each keeps its own notes.",
+      "description": "Each listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.",
+      "params": [
+        {
+          "name": "clips",
+          "description": "The clips to unlink.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "track",
+                "clip"
+              ],
+              "properties": {
+                "track": {
+                  "$ref": "#/components/schemas/TrackId"
+                },
+                "clip": {
+                  "$ref": "#/components/schemas/ClipId"
+                }
+              }
+            },
+            "minItems": 1,
+            "maxItems": 4096
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "unlinked"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "unlinked": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many of the listed clips were linked."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A clip that is not linked is left alone",
+          "params": [
+            {
+              "name": "clips",
+              "value": [
+                {
+                  "track": "bells",
+                  "clip": "c1"
+                }
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "pitch": 60,
+                    "length": 1,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "unlinked": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "clips.join",
       "summary": "Join clips on a track into one.",
       "description": "Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.",
@@ -24083,6 +24379,10 @@
               "$ref": "#/components/schemas/WarpMarker"
             },
             "description": "Tempo-following audio clips: warp markers (clips.setWarp), in order. Left out when there are none."
+          },
+          "link": {
+            "type": "string",
+            "description": "MIDI clips with the same link share their notes, controller points and loop length (see clips.link). Left out for a clip on its own."
           }
         }
       },

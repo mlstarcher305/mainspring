@@ -1518,6 +1518,38 @@ Example, cut a track's clips at one second:
 signalbox clips split-at '[1]' --tracks '["bells"]'
 ```
 
+### signalbox clips link
+
+Link MIDI clips so they share their notes.
+
+```
+signalbox clips link <clips>
+```
+
+- `<clips>` (json): Two or more MIDI clips. The first one's notes become everyone's.
+
+Example, make the second clip a linked copy of the first:
+
+```sh
+signalbox clips link '[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2"}]'
+```
+
+### signalbox clips unlink
+
+Unlink clips so each keeps its own notes.
+
+```
+signalbox clips unlink <clips>
+```
+
+- `<clips>` (json): The clips to unlink.
+
+Example, a clip that is not linked is left alone:
+
+```sh
+signalbox clips unlink '[{"track":"bells","clip":"c1"}]'
+```
+
 ### signalbox clips join
 
 Join clips on a track into one.

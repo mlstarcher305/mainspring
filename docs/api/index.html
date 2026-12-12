@@ -88,6 +88,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.trim">clips.trim</a>
 <a href="#clips.split">clips.split</a>
 <a href="#clips.splitAt">clips.splitAt</a>
+<a href="#clips.link">clips.link</a>
+<a href="#clips.unlink">clips.unlink</a>
 <a href="#clips.join">clips.join</a>
 <a href="#clips.duplicate">clips.duplicate</a>
 <a href="#clips.setLoop">clips.setLoop</a>
@@ -2499,6 +2501,94 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     ]
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.link"><h3>clips.link</h3><p class="sum">Link MIDI clips so they share their notes.</p>
+<p class="desc">Linked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clips</code> <span class="req">required</span></td><td><code>{ track: TrackId; clip: ClipId; }[]</code></td><td>Two or more MIDI clips. The first one's notes become everyone's. <span style="color:var(--muted)">(at least 2 items)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The id the linked clips now share. */ link: string; /** Every clip in the link, including ones that were in it before. */ clips: { track: TrackId; clip: ClipId; }[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Make the second clip a linked copy of the first <span style="font-weight:400">(after clips.addMidi, clips.addMidi)</span></div>
+<pre>await ms.clips.link({ clips: [{track: &quot;bells&quot;, clip: &quot;c1&quot;}, {track: &quot;bells&quot;, clip: &quot;c2&quot;}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.link&quot;,
+  &quot;params&quot;: {
+    &quot;clips&quot;: [
+      {
+        &quot;track&quot;: &quot;bells&quot;,
+        &quot;clip&quot;: &quot;c1&quot;
+      },
+      {
+        &quot;track&quot;: &quot;bells&quot;,
+        &quot;clip&quot;: &quot;c2&quot;
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;link&quot;: &quot;k1&quot;,
+  &quot;clips&quot;: [
+    {
+      &quot;track&quot;: &quot;bells&quot;,
+      &quot;clip&quot;: &quot;c1&quot;
+    },
+    {
+      &quot;track&quot;: &quot;bells&quot;,
+      &quot;clip&quot;: &quot;c2&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">One clip is not enough <span style="font-weight:400">(after clips.addMidi, clips.addMidi)</span></div>
+<pre>await ms.clips.link({ clips: [{track: &quot;bells&quot;, clip: &quot;c1&quot;}, {track: &quot;bells&quot;, clip: &quot;c1&quot;}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.link&quot;,
+  &quot;params&quot;: {
+    &quot;clips&quot;: [
+      {
+        &quot;track&quot;: &quot;bells&quot;,
+        &quot;clip&quot;: &quot;c1&quot;
+      },
+      {
+        &quot;track&quot;: &quot;bells&quot;,
+        &quot;clip&quot;: &quot;c1&quot;
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.unlink"><h3>clips.unlink</h3><p class="sum">Unlink clips so each keeps its own notes.</p>
+<p class="desc">Each listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clips</code> <span class="req">required</span></td><td><code>{ track: TrackId; clip: ClipId; }[]</code></td><td>The clips to unlink. <span style="color:var(--muted)">(at least 1 item)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many of the listed clips were linked. */ unlinked: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A clip that is not linked is left alone <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.unlink({ clips: [{track: &quot;bells&quot;, clip: &quot;c1&quot;}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.unlink&quot;,
+  &quot;params&quot;: {
+    &quot;clips&quot;: [
+      {
+        &quot;track&quot;: &quot;bells&quot;,
+        &quot;clip&quot;: &quot;c1&quot;
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;unlinked&quot;: 0
+}</pre></div></div>
 </section>
 <section class="m" id="clips.join"><h3>clips.join</h3><p class="sum">Join clips on a track into one.</p>
 <p class="desc">Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.</p>
@@ -11332,6 +11422,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   crossfade?: number;
   /** Tempo-following audio clips: warp markers (clips.setWarp), in order. Left out when there are none. */
   warp?: WarpMarker[];
+  /** MIDI clips with the same link share their notes, controller points and loop length (see clips.link). Left out for a clip on its own. */
+  link?: string;
 };</pre></section>
 <section class="m" id="type-ProjectState"><h3>ProjectState</h3>
 <pre>type ProjectState = {

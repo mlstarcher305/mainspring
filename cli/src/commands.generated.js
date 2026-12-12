@@ -3099,6 +3099,56 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "link",
+    "method": "clips.link",
+    "summary": "Link MIDI clips so they share their notes.",
+    "description": "Linked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.",
+    "params": [
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "Two or more MIDI clips. The first one's notes become everyone's."
+      }
+    ],
+    "example": {
+      "name": "Make the second clip a linked copy of the first",
+      "argv": [
+        "clips",
+        "link",
+        "[{\"track\":\"bells\",\"clip\":\"c1\"},{\"track\":\"bells\",\"clip\":\"c2\"}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "unlink",
+    "method": "clips.unlink",
+    "summary": "Unlink clips so each keeps its own notes.",
+    "description": "Each listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.",
+    "params": [
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The clips to unlink."
+      }
+    ],
+    "example": {
+      "name": "A clip that is not linked is left alone",
+      "argv": [
+        "clips",
+        "unlink",
+        "[{\"track\":\"bells\",\"clip\":\"c1\"}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "join",
     "method": "clips.join",
     "summary": "Join clips on a track into one.",

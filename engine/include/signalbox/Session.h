@@ -599,6 +599,17 @@ public:
     struct ClipRef {
         std::string track, clip;
     };
+    // Linked clips: MIDI clips that share one set of notes, controller points
+    // and loop length, so an edit to one is an edit to all (a chorus written
+    // once). Each keeps its own place, length, offset, name and mute.
+    // linkClips gives the others the first clip's content (one undo step); a
+    // clip already in a link brings the rest into it. Copies of a linked clip
+    // are linked too.
+    bool linkClips(const std::vector<ClipRef>& clips, std::string& error);
+    // Each listed clip keeps its notes and goes its own way.
+    bool unlinkClips(const std::vector<ClipRef>& clips);
+    // Every clip that shares content with this one, itself included; empty when it is not linked.
+    std::vector<ClipRef> linkedClips(const std::string& trackId, const std::string& clipId) const;
     // Cuts each listed clip at each time (seconds from the timeline start)
     // that falls inside it: clips on tracks with different clocks cut at the
     // same moment. One undo step. Returns the new right-hand pieces.
@@ -1200,6 +1211,17 @@ private:
     std::string newId(const std::string& prefix, int& counter, const std::function<bool(const std::string&)>& taken);
     void notify(SessionEvent::Kind kind, const std::string& trackId = {}, int slot = -1, const std::string& message = {});
     void pushClips(TrackModel& m);
+    struct LinkContent {
+        std::vector<ClipNote> notes;
+        std::vector<ClipControl> controls;
+        double loopLength = 0.0;
+        bool holds(const Clip& c) const;
+        void take(const Clip& c);
+        void give(Clip& c) const;
+    };
+    std::map<std::string, LinkContent> links_;  // by link id: what its clips hold
+    void rememberLinks();
+    void syncLinks(TrackModel& m);
     std::string newClipId();
     void clipsChanged(TrackModel& m);
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;

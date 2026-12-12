@@ -1350,6 +1350,7 @@ bool Session::setMidiOutput(const std::string& id, const std::string& device, in
 void Session::pushClips(TrackModel& m) {
     const int idx = engineTrack(m.id);
     if (idx < 0) return;
+    syncLinks(m);
     // A frozen track plays its render; its own clips wait in the model.
     engine_->track(idx).frozen.store(m.frozen.has_value());
     // A crossfade lasts only while the next clip on the lane starts where
@@ -2327,6 +2328,7 @@ void Session::applyProjectJson(const std::string& text) {
     if (applyExtraJson_) applyExtraJson_(j);
     markersFromJson(j);
     cuesFromJson(j);
+    rememberLinks();
     applying_ = false;
     dirty_ = true;
     notify(SessionEvent::Kind::Tracks);
@@ -2372,6 +2374,7 @@ nlohmann::json Session::clipJson(const Clip& c) const {
         }
         if (c.offset != 0.0) cj["offset"] = c.offset;
         if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
+        if (!c.link.empty()) cj["link"] = c.link;
     } else {
         cj["type"] = "audio";
         std::string file = c.file;
@@ -2805,6 +2808,7 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             clip.length = c.value("length", 4.0);
             clip.offset = c.value("offset", 0.0);
             clip.loopLength = c.value("loop", 0.0);
+            clip.link = c.value("link", std::string());
             for (const auto& n : c.value("notes", json::array()))
                 clip.notes.push_back({n.at("at").get<double>(), n.value("length", 0.5), n.at("pitch").get<int>(),
                                       n.value("velocity", 0.8f), std::clamp(n.value("chance", 1.0f), 0.0f, 1.0f)});
@@ -2935,6 +2939,7 @@ bool Session::loadJson(const std::string& text, const std::string& baseDir, std:
 
     clocks_ = std::move(clocks);
     tracks_ = std::move(tracks);
+    rememberLinks();
     adoptEngine(std::move(next));
     applyMixerJson(j.contains("mixer") ? j["mixer"].dump() : std::string("{}"));
     uiJson_ = j.contains("ui") && j["ui"].is_object() ? j["ui"].dump() : std::string("{}");

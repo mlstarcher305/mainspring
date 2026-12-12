@@ -5788,6 +5788,136 @@ await ms.clips.splitAt({ at: [1] });
 // error 1004
 ```
 
+### clips.link
+
+Link MIDI clips so they share their notes. Linked clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked. Linked clips carry the same `link` id in `state.get`. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clips` | `{ track: TrackId; clip: ClipId; }[]` | yes | Two or more MIDI clips. The first one's notes become everyone's. (at least 2 items) |
+
+Result: `{ /** The id the linked clips now share. */ link: string; /** Every clip in the link, including ones that were in it before. */ clips: { track: TrackId; clip: ClipId; }[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Make the second clip a linked copy of the first (after clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clips.link({ clips: [{track: "bells", clip: "c1"}, {track: "bells", clip: "c2"}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.link",
+  "params": {
+    "clips": [
+      {
+        "track": "bells",
+        "clip": "c1"
+      },
+      {
+        "track": "bells",
+        "clip": "c2"
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "link": "k1",
+  "clips": [
+    {
+      "track": "bells",
+      "clip": "c1"
+    },
+    {
+      "track": "bells",
+      "clip": "c2"
+    }
+  ]
+}
+```
+
+Example, One clip is not enough (after clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clips.link({ clips: [{track: "bells", clip: "c1"}, {track: "bells", clip: "c1"}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.link",
+  "params": {
+    "clips": [
+      {
+        "track": "bells",
+        "clip": "c1"
+      },
+      {
+        "track": "bells",
+        "clip": "c1"
+      }
+    ]
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clips.unlink
+
+Unlink clips so each keeps its own notes. Each listed clip leaves its link with the notes it has now and is edited on its own from here on. When that leaves one clip in a link, it is unlinked too. Clips that are not linked are left alone. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clips` | `{ track: TrackId; clip: ClipId; }[]` | yes | The clips to unlink. (at least 1 item) |
+
+Result: `{ /** How many of the listed clips were linked. */ unlinked: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Example, A clip that is not linked is left alone (after clips.addMidi):
+
+```ts
+await ms.clips.unlink({ clips: [{track: "bells", clip: "c1"}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.unlink",
+  "params": {
+    "clips": [
+      {
+        "track": "bells",
+        "clip": "c1"
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "unlinked": 0
+}
+```
+
 ### clips.join
 
 Join clips on a track into one. Makes one clip from the first start to the last end that sounds like the clips did. MIDI clips merge their notes and controllers as heard (windows, loops and cut notes applied). Audio clips are rendered, with their gain, envelopes and fades, to a new file; gaps become silence and overlaps mix. The clips must be of one type; muted takes are refused. One undo step.
@@ -15482,6 +15612,8 @@ type Clip = {
   crossfade?: number;
   /** Tempo-following audio clips: warp markers (clips.setWarp), in order. Left out when there are none. */
   warp?: WarpMarker[];
+  /** MIDI clips with the same link share their notes, controller points and loop length (see clips.link). Left out for a clip on its own. */
+  link?: string;
 };
 ```
 
