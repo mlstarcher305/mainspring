@@ -34,6 +34,14 @@ outputs, groups to bounce when exporting, ungrouping), export, and the loudness 
 meter. Every sum group's strip, and its row in the track list, also shows its short-term and integrated
 loudness; click that for the group's full meter.
 
+**Strips line up.** Every strip in the view is the same height and reserves the same rows: an instrument
+row (blank on audio tracks and groups when any MIDI track shows one), as many insert rows as the longest
+chain, the same number of knob and button rows, and the same space for a group's loudness badge and a
+latency readout. A strip with a shorter chain shows its **+ effect** after its last effect and empty slot
+rows below it; click an empty row, or drop an effect or plugin on it, to add after the last effect. So the
+meter is always the same size, and pan, the dB number, M/S and the output sit at the same height on every
+strip. The rows are worked out in `app/Source/StripRows.h` (`alignRows`), tested in `tests/strip_rows_tests.cpp`.
+
 ## The device chain
 
 Press **D**, the **Devices** tab, a track's **FX** button or "Show devices" in a strip's menu to see one
