@@ -48,6 +48,10 @@ ParsedTarget parseTarget(const std::string& t, int numSlots) {
             p = {AutomationTarget::Param, s, t.substr(colon + 1), true};
     } else if (t == "intensity") {
         p.ok = p.message = true;
+    } else if (t.rfind("midifx:", 0) == 0) {
+        // A MIDI effect's parameter; the caller checks that the effect has it.
+        const auto colon = t.find(':', 7);
+        p.ok = p.message = colon != std::string::npos && colon > 7 && colon + 1 < t.size();
     } else if (t.rfind("mix:", 0) == 0 && slotNumber(t.substr(4), numSlots, s)) {
         p.ok = p.message = true;
         p.index = s;
@@ -339,6 +343,12 @@ void SessionMixer::push(Session& s, const std::string& id) {
             r.slots[static_cast<size_t>(i)]->setKey(s.engine_->inputKeyTap(input));
             continue;
         }
+        // A sum group: its signal after its effects (one block late for a track).
+        if (const BusModel* g = source.empty() || source == canonId ? nullptr : mx.group(source)) {
+            Bus* from = g->key >= 0 ? engineMixer.bus(g->key) : nullptr;
+            r.slots[static_cast<size_t>(i)]->setKey(from ? from->keyTap() : nullptr);
+            continue;
+        }
         const int from = source.empty() || source == id ? -1 : s.engineTrack(source);
         r.slots[static_cast<size_t>(i)]->setKey(from >= 0 ? s.engine_->track(from).keyTap() : nullptr);
     }
@@ -383,6 +393,21 @@ void SessionMixer::pushAll(Session& s) {
     for (const auto& b : s.mixer_->buses) push(s, b.id);
     for (const auto& t : s.tracks_) push(s, t.id);
     pushRouting(s);
+}
+
+void SessionMixer::unhookGroupKey(Session& s, const std::string& group, bool forget) {
+    SessionMixer& mx = *s.mixer_;
+    auto unhook = [&](const std::string& strip, StripModel& m) {
+        if (std::find(m.key.begin(), m.key.end(), group) == m.key.end()) return;
+        const Ref r = find(s, strip);
+        for (size_t i = 0; i < m.key.size(); ++i) {
+            if (m.key[i] != group) continue;
+            if (i < r.slots.size()) r.slots[i]->setKey(nullptr);
+            if (forget) m.key[i].clear();
+        }
+    };
+    for (auto& [tid, m] : mx.tracks) unhook(tid, m);
+    for (auto& b : mx.buses) unhook(b.id, b.strip);
 }
 
 bool SessionMixer::keyLoop(const std::string& listener, const std::string& source) const {
@@ -701,6 +726,14 @@ void Session::applyMixerJson(const std::string& text) {
     mx.mixTarget = j.value("mixTarget", "out:1-2");
     mx.followClips = j.value("automationFollowsClips", true);
     if (outputPair(mx.mixTarget) < 0) mx.mixTarget = "out:1-2";
+
+    // Devices that listen to a group let go while groups come and go; the
+    // push at the end connects them again.
+    if (!freshEngine) {
+        std::vector<std::string> ids;
+        for (const auto& b : mx.buses) ids.push_back(b.id);
+        for (const auto& id : ids) SessionMixer::unhookGroupKey(*this, id, false);
+    }
 
     // Groups: keep those still listed, add new ones, drop the rest.
     std::vector<BusModel> next;
@@ -1088,14 +1121,26 @@ bool Session::setSlotSidechain(const std::string& strip, int slot, const std::st
         return false;
     }
     const std::string self = r.bus ? r.bus->id : strip;
+    std::string key = source;  // a group goes by its own id, whatever name it was asked by
     if (source.rfind("in:", 0) == 0) {
         if (keyInput(source) == 0) {
             error = "a hardware input is written in:1 to in:" + std::to_string(Engine::kMaxKeyInputs);
             return false;
         }
+    } else if (const BusModel* g = source.empty() ? nullptr : mixer_->group(source)) {
+        if (g->mode != "sum") {
+            error = g->id + " is a VCA group and has no audio of its own; pick a group that sums its tracks";
+            return false;
+        }
+        if (g->id == self) {
+            error = "a device already hears its own group; pick another one to listen to";
+            return false;
+        }
+        key = g->id;
     } else if (!source.empty()) {
         if (!findModel(source)) {
-            error = "no track " + source + " (a sidechain listens to a track, or to a hardware input written in:1)";
+            error = "no track or group " + source +
+                    " (a sidechain listens to a track, a group, or a hardware input written in:1)";
             return false;
         }
         if (source == self) {
@@ -1107,9 +1152,9 @@ bool Session::setSlotSidechain(const std::string& strip, int slot, const std::st
             return false;
         }
     }
-    if (r.model->key[static_cast<size_t>(slot)] == source) return true;
+    if (r.model->key[static_cast<size_t>(slot)] == key) return true;
     EditScope editScope(*this, "Sidechain");
-    r.model->key[static_cast<size_t>(slot)] = source;
+    r.model->key[static_cast<size_t>(slot)] = key;
     SessionMixer::push(*this, strip);
     markDirty();
     notify(SessionEvent::Kind::Mixer, strip, slot);
@@ -1398,7 +1443,7 @@ bool Session::setAutomation(const std::string& strip, const std::string& target,
     const ParsedTarget t = parseTarget(target, static_cast<int>(r.slots.size()));
     if (!t.ok) {
         error = "unknown automation target " + target +
-                " (gain, pan, mute, send:N, param:SLOT:ID, intensity, mix:SLOT, bypass:SLOT, port:..., value:...)";
+                " (gain, pan, mute, send:N, param:SLOT:ID, midifx:INDEX:ID, intensity, mix:SLOT, bypass:SLOT, port:..., value:...)";
         return false;
     }
     if (!t.message && t.target == AutomationTarget::Send && !r.isTrack) {
@@ -1410,6 +1455,17 @@ bool Session::setAutomation(const std::string& strip, const std::string& target,
         return false;
     }
     float lo = -1e9f, hi = 1e9f;
+    const bool midiFx = target.rfind("midifx:", 0) == 0;
+    if (midiFx && !points.empty()) {
+        int index = 0, param = 0;
+        if (!r.isTrack || !midiFxTarget(strip, target, index, param)) {
+            error = "no MIDI effect parameter " + target + " on " + strip + " (midifx:INDEX:ID, as midifx.list gives them)";
+            return false;
+        }
+        const auto& info = findModel(strip)->midiFx[static_cast<size_t>(index)].paramInfos[static_cast<size_t>(param)];
+        lo = std::min(info.min, info.max);
+        hi = std::max(info.min, info.max);
+    }
     if (t.message) {
         if (target == "intensity" || target.rfind("mix:", 0) == 0 || target.rfind("bypass:", 0) == 0) {
             lo = 0.0f;
@@ -1441,6 +1497,7 @@ bool Session::setAutomation(const std::string& strip, const std::string& target,
         r.model->overridden.erase(target);
         const std::string id = r.bus ? r.bus->id : strip;
         if (auto now = mixer_->autoNow.find(id); now != mixer_->autoNow.end()) now->second.erase(target);
+        if (midiFx) playMidiFx(id, target, nullptr);  // the knob's own value again
     } else if (at != lanes.end()) {
         at->points = std::move(points);
     } else {

@@ -684,4 +684,150 @@ TEST_SUITE("midifx") {
         CHECK(s.state().clocks[0].chords.empty());
     }
 
+    TEST_CASE("chords: slash chords name the note underneath, and bigger chords have names") {
+        int root = -1, bass = -1;
+        std::string type;
+        REQUIRE(parseChordName("C/E", root, type, bass));
+        CHECK(root == 0);
+        CHECK(type == "maj");
+        CHECK(bass == 4);
+        REQUIRE(parseChordName("Dm7/G", root, type, bass));
+        CHECK(root == 2);
+        CHECK(type == "m7");
+        CHECK(bass == 7);
+        REQUIRE(parseChordName("F#m/C#", root, type, bass));
+        CHECK(bass == 1);
+        REQUIRE(parseChordName("Abmaj9/Bb", root, type, bass));
+        CHECK(root == 8);
+        CHECK(type == "maj9");
+        CHECK(bass == 10);
+        REQUIRE(parseChordName("C/C", root, type, bass));  // the root underneath is no slash chord
+        CHECK(bass == -1);
+        CHECK_FALSE(parseChordName("C/", root, type, bass));
+        CHECK_FALSE(parseChordName("C/H", root, type, bass));
+        CHECK_FALSE(parseChordName("C/Em", root, type, bass));
+        CHECK_FALSE(parseChordName("C/E", root, type));  // the form with no bass refuses it
+        for (const char* name : {"Cmaj9", "Cm9", "Cadd9", "C7sus4", "C11", "Cm11", "C13", "C-9", "CM9", "C7sus"})
+            CHECK_MESSAGE(parseChordName(name, root, type, bass), name);
+        CHECK(chordName(0, "maj", 4) == "C/E");
+        CHECK(chordName(2, "m7", 7) == "Dm7/G");
+        CHECK(chordName(0, "maj", 0) == "C");
+        CHECK(chordName(0, "none", 4) == "N.C.");
+        // E is a chord tone of C already; under D minor, G is added.
+        CHECK(chordTones({0.0, 0, "maj", 4}) == findChord("maj")->mask);
+        CHECK(chordTones({0.0, 2, "min", 7}) == (findChord("min")->mask | (1u << 5)));
+        CHECK(chordTones({0.0, 0, "none", 4}) == 0);
+
+        Session s;
+        s.prepare(48000.0, 256, 0, 2);
+        std::string error;
+        double end = 0.0;
+        REQUIRE_MESSAGE(s.writeChords("A", "C/E | Dm7/G | Fmaj9 | G13", 0.0, end, error), error);
+        auto chords = s.state().clocks[0].chords;
+        REQUIRE(chords.size() == 4);
+        CHECK(chords[0] == ChordPoint{0.0, 0, "maj", 4});
+        CHECK(chords[1] == ChordPoint{4.0, 2, "m7", 7});
+        CHECK(chords[2] == ChordPoint{8.0, 5, "maj9"});
+        CHECK(chords[3] == ChordPoint{12.0, 7, "13"});
+        // The same chord over another bass note is a new chord; over the same one it says nothing new.
+        REQUIRE(s.setChords("A", {{0.0, 0, "maj"}, {4.0, 0, "maj", 4}, {8.0, 0, "maj", 4}, {12.0, 0, "maj", 0}}, error));
+        chords = s.state().clocks[0].chords;
+        REQUIRE(chords.size() == 3);
+        CHECK(chords[1].bass == 4);
+        CHECK(chords[2] == ChordPoint{12.0, 0, "maj"});
+        CHECK_FALSE(s.setChords("A", {{0.0, 0, "maj", 12}}, error));
+
+        // Saved and loaded.
+        const std::string saved = s.toJson();
+        Session again;
+        again.prepare(48000.0, 256, 0, 2);
+        REQUIRE_MESSAGE(again.loadJson(saved, "", error), error);
+        CHECK(again.state().clocks[0].chords == chords);
+    }
+
+    TEST_CASE("a MIDI effect's parameter has an automation lane that follows the chain") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        REQUIRE(s.loadJson(R"({
+          "format": "signalbox-project", "version": 1,
+          "clocks": [{"id": "A", "bpm": 120, "meter": [4, 4]}],
+          "tracks": [
+            {"id": "keys", "name": "Keys", "kind": "midi", "clock": "A",
+             "clips": [{"id": "k1", "type": "midi", "start": 0, "length": 4,
+                        "notes": [{"at": 0, "pitch": 64, "length": 1, "velocity": 0.8},
+                                  {"at": 2, "pitch": 64, "length": 1, "velocity": 0.8}]}]}
+          ]})", {}, error));
+        REQUIRE(s.setMidiOutput("keys", "Synth", 0));
+        REQUIRE(s.addMidiEffect("keys", -1, builtin("scale"), error));  // C major: E stays E
+
+        auto pitches = [&] {
+            s.play();
+            std::vector<int> p;
+            for (const auto& n : ons(runSession(s, 1.5))) p.push_back(n.pitch);
+            s.stop();
+            s.stop();
+            runSession(s, 0.02);  // back at the start, the lanes are read there
+            return p;
+        };
+        auto root = [&](int index = 0) {
+            const auto fx = s.midiEffects("keys");
+            for (const auto& p : fx[static_cast<size_t>(index)].params)
+                if (p.info.id == "root") return p.value;
+            return -1.0f;
+        };
+        CHECK(pitches() == std::vector<int>{64, 64});
+
+        // The root steps from C to C sharp after the first note: the second E has to move.
+        REQUIRE_MESSAGE(s.setAutomation("keys", "midifx:0:root", {{0.0, 0.0f, true, 0.0f}, {1.0, 1.0f, true, 0.0f}}, error), error);
+        auto got = pitches();
+        REQUIRE(got.size() == 2);
+        CHECK(got[0] == 64);
+        CHECK(got[1] != 64);
+        // Back at the start the lane says C again, and the card shows what the lane plays.
+        got = pitches();
+        REQUIRE(got.size() == 2);
+        CHECK(got[0] == 64);
+        s.play();
+        runSession(s, 1.0);
+        CHECK(root() == doctest::Approx(1.0f));
+        s.stop();
+        s.stop();
+
+        // What is not a parameter of an effect on the track is refused.
+        CHECK_FALSE(s.setAutomation("keys", "midifx:0:wobble", {{0.0, 0.0f, false, 0.0f}}, error));
+        CHECK_FALSE(s.setAutomation("keys", "midifx:3:root", {{0.0, 0.0f, false, 0.0f}}, error));
+        CHECK_FALSE(s.setAutomation("keys", "midifx:0:root", {{0.0, 99.0f, false, 0.0f}}, error));
+
+        // An effect put in front: the lane moves along with its effect.
+        REQUIRE(s.addMidiEffect("keys", 0, builtin("note-length"), error));
+        StripInfo info;
+        REQUIRE(s.stripInfo("keys", info));
+        REQUIRE(info.automation.size() == 1);
+        CHECK(info.automation[0].target == "midifx:1:root");
+        got = pitches();
+        REQUIRE(got.size() == 2);
+        CHECK(got[1] != 64);
+
+        // Moving the knob by hand takes over from the lane until automation is switched back on.
+        REQUIRE(s.setMidiEffectParameter("keys", 1, "root", 0.0f, error));
+        CHECK(pitches() == std::vector<int>{64, 64});
+        REQUIRE(s.stripInfo("keys", info));
+        CHECK(info.overridden == std::vector<std::string>{"midifx:1:root"});
+
+        // Saved with the project.
+        Session again;
+        again.prepare(kRate, kBlock, 0, 2);
+        REQUIRE_MESSAGE(again.loadJson(s.toJson(), "", error), error);
+        REQUIRE(again.stripInfo("keys", info));
+        REQUIRE(info.automation.size() == 1);
+        CHECK(info.automation[0].target == "midifx:1:root");
+
+        // The lane goes with its effect.
+        REQUIRE(s.removeMidiEffect("keys", 1, error));
+        REQUIRE(s.stripInfo("keys", info));
+        CHECK(info.automation.empty());
+        CHECK(pitches() == std::vector<int>{64, 64});
+    }
+
 }

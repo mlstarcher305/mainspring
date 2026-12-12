@@ -802,8 +802,8 @@ void PianoRoll::paint(juce::Graphics& g) {
     if (!drums_) {
         const double first = clip_.offset, last = clip_.offset + (clip_.loopLength > 0 ? std::min(clip_.loopLength, clip_.length) : clip_.length);
         for (size_t i = 0; i < chords_.size(); ++i) {
-            const ChordDef* def = findChord(chords_[i].type);
-            if (!def || def->mask == 0) continue;
+            const uint16_t tones = chordTones(chords_[i]);
+            if (tones == 0) continue;
             const double from = chords_[i].quarter - clip_.start + clip_.offset;
             const double to = i + 1 < chords_.size() ? chords_[i + 1].quarter - clip_.start + clip_.offset : last;
             const float xa = std::max(quarterToX(std::max(from, first)), static_cast<float>(area.getX()));
@@ -811,7 +811,7 @@ void PianoRoll::paint(juce::Graphics& g) {
             if (xb <= xa) continue;
             g.setColour(T().accent.withAlpha(0.11f));
             for (int p = topPitch_; p >= lowPitch; --p)
-                if (signalbox::inScale(p, chords_[i].root, def->mask)) g.fillRect(xa, pitchToY(p), xb - xa, rowHeight_ - 1.0f);
+                if (signalbox::inScale(p, chords_[i].root, tones)) g.fillRect(xa, pitchToY(p), xb - xa, rowHeight_ - 1.0f);
         }
     }
     g.restoreState();

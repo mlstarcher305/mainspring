@@ -95,6 +95,12 @@ std::vector<std::pair<std::string, juce::String>> ArrangeView::AutoLane::targets
         add("mix:" + std::to_string(slot), dev + ": Wet/dry");
         add("bypass:" + std::to_string(slot), dev + ": Bypass");
     }
+    // Every parameter of every MIDI effect in front of the instrument.
+    for (const auto& fx : s.midiEffects(strip)) {
+        const juce::String dev = fx.loadedName.empty() ? "MIDI effect " + juce::String(fx.index + 1) : juce::String(fx.loadedName);
+        for (const auto& p : fx.params)
+            add("midifx:" + std::to_string(fx.index) + ":" + p.info.id, dev + ": " + juce::String(p.info.name));
+    }
     return out;
 }
 
@@ -113,6 +119,19 @@ juce::String ArrangeView::AutoLane::labelOf(Session& s, const std::string& strip
             for (const auto& p : s.parameters(strip, slot))
                 if (p.info.id == t.substr(colon + 1)) return slotName(s, st, strip, slot) + ": " + juce::String(p.info.name);
             return slotName(s, st, strip, slot) + ": " + juce::String(t.substr(colon + 1)) + " (not loaded)";
+        }
+    }
+    if (startsWith(t, "midifx:")) {
+        const auto colon = t.find(':', 7);
+        if (colon != std::string::npos) {
+            const int index = std::atoi(t.substr(7, colon - 7).c_str());
+            for (const auto& fx : s.midiEffects(strip)) {
+                if (fx.index != index) continue;
+                for (const auto& p : fx.params)
+                    if (p.info.id == t.substr(colon + 1))
+                        return (fx.loadedName.empty() ? juce::String("MIDI effect") : juce::String(fx.loadedName)) + ": " + juce::String(p.info.name);
+            }
+            return "MIDI effect: " + juce::String(t.substr(colon + 1)) + " (not loaded)";
         }
     }
     if (startsWith(t, "mix:")) return slotName(s, st, strip, std::atoi(t.c_str() + 4)) + ": Wet/dry";
@@ -225,6 +244,14 @@ void ArrangeView::AutoLane::readRange() {
             for (const auto& p : session().parameters(strip_, std::atoi(t.substr(6, colon - 6).c_str())))
                 if (p.info.id == t.substr(colon + 1) && p.info.max > p.info.min)
                     range_ = {p.info.min, p.info.max, -1.0f, false, ""};
+    } else if (startsWith(t, "midifx:")) {
+        const auto colon = t.find(':', 7);
+        if (colon != std::string::npos)
+            for (const auto& fx : session().midiEffects(strip_))
+                if (fx.index == std::atoi(t.substr(7, colon - 7).c_str()))
+                    for (const auto& p : fx.params)
+                        if (p.info.id == t.substr(colon + 1) && p.info.max > p.info.min)
+                            range_ = {p.info.min, p.info.max, -1.0f, !p.info.choices.empty() && p.info.choices.size() == 2, ""};
     } else {
         for (const auto& c : session().controls(strip_))
             if (c.spec.target == t && c.spec.max > c.spec.min)
@@ -885,7 +912,7 @@ void ArrangeView::AutoLane::showTargetMenu() {
             });
         };
         const auto colon = label.indexOf(": ");
-        if (startsWith(t, "param:") || startsWith(t, "mix:") || startsWith(t, "bypass:")) {
+        if (startsWith(t, "param:") || startsWith(t, "mix:") || startsWith(t, "bypass:") || startsWith(t, "midifx:")) {
             const juce::String dev = colon > 0 ? label.substring(0, colon) : juce::String("Device");
             if (!devices.count(dev)) deviceOrder.push_back(dev);
             devices[dev].addItem(colon > 0 ? label.substring(colon + 2) + (withPoints.count(t) ? juce::String::fromUTF8("  \xe2\x80\xa2") : "") : text,

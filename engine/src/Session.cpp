@@ -532,7 +532,7 @@ void Session::ClockModel::rebuildMap() {
         if (p.bar > 0) m.push_back(p);
     std::vector<ChordSpan> spans;
     for (const auto& c : chords)
-        if (const ChordDef* def = findChord(c.type)) spans.push_back({c.quarter, c.root, def->mask});
+        if (findChord(c.type)) spans.push_back({c.quarter, c.root, chordTones(c)});
     map = std::make_shared<const TimeMap>(std::move(t), std::move(m), std::move(spans));
 }
 
@@ -620,19 +620,24 @@ bool Session::setChords(const std::string& clock, std::vector<ChordPoint> chords
             error = "'" + p.type + "' is not a chord type";
             return false;
         }
+        if (p.bass < -1 || p.bass > 11) {
+            error = "a chord's bass note is a note from 0 (C) to 11 (B), or -1 for none";
+            return false;
+        }
     }
     std::stable_sort(chords.begin(), chords.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
     // Two at one place: the later one in the list stays. A chord that repeats the one before it says nothing new.
     std::vector<ChordPoint> tidy;
     for (auto& p : chords) {
         if (findChord(p.type)->mask == 0) p.root = 0;
+        if (findChord(p.type)->mask == 0 || p.bass == p.root) p.bass = -1;
         if (!tidy.empty() && p.quarter - tidy.back().quarter < 1e-9) tidy.back() = p;
         else tidy.push_back(p);
     }
     chords.clear();
     for (const auto& p : tidy) {
         const bool rest = findChord(p.type)->mask == 0;
-        if (chords.empty() ? rest : (chords.back().root == p.root && chords.back().type == p.type)) continue;
+        if (chords.empty() ? rest : (chords.back().root == p.root && chords.back().type == p.type && chords.back().bass == p.bass)) continue;
         chords.push_back(p);
     }
     if (chords == c->chords) return true;
@@ -712,6 +717,7 @@ void Session::clockMapsFromJson(const json& c, ClockModel& cm) {
             if (!p.is_object()) continue;
             ChordPoint cp{p.value("at", 0.0), ((p.value("root", 0) % 12) + 12) % 12, p.value("type", std::string("maj"))};
             // A chord type this version does not know is left out, so a newer file opens.
+            if (const int bass = p.value("bass", -1); bass >= 0 && bass <= 11 && bass != cp.root) cp.bass = bass;
             if (findChord(cp.type) && cp.quarter >= 0.0) cm.chords.push_back(cp);
         }
     std::stable_sort(cm.chords.begin(), cm.chords.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
@@ -2701,7 +2707,10 @@ std::string Session::toJson() const {
         if (!c.keyScale.empty()) cj["key"] = {{"root", c.keyRoot}, {"scale", c.keyScale}};
         if (!c.chords.empty()) {
             json chords = json::array();
-            for (const auto& p : c.chords) chords.push_back({{"at", p.quarter}, {"root", p.root}, {"type", p.type}});
+            for (const auto& p : c.chords) {
+                chords.push_back({{"at", p.quarter}, {"root", p.root}, {"type", p.type}});
+                if (p.bass >= 0) chords.back()["bass"] = p.bass;
+            }
             cj["chords"] = chords;
         }
         if (!c.tempoChanges.empty() || c.baseRamp) {

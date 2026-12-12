@@ -266,6 +266,71 @@ TEST_CASE("sidechain: a device can listen to a hardware input, such as a talk mi
     CHECK(info.slotSidechain[1] == "in:7");
 }
 
+TEST_CASE("sidechain: a device can listen to a group, hearing it after the group's effects") {
+    Session s;
+    std::vector<Ducker*> duckers;
+    s.registerSlotLoader("ducker", [&](const SlotSpec&, double, int) {
+        SlotLoadResult r;
+        auto p = std::make_unique<Ducker>();
+        duckers.push_back(p.get());
+        r.processor = std::move(p);
+        return r;
+    }, true);
+    s.prepare(48000.0, 256, 2, 2);
+    std::string error;
+    // t1 plays its input into a group of its own; t2 and the Main group listen to that group.
+    const std::string drums = s.addGroup("Drums", "sum", {"t1"}, error);
+    REQUIRE(!drums.empty());
+    REQUIRE(s.setSlot("t2", 1, {"ducker", "", "", "", ""}));
+    REQUIRE(duckers.size() == 1);
+    Ducker* onTrack = duckers[0];
+    REQUIRE_MESSAGE(s.setSlotSidechain("t2", 1, drums, error), error);
+    StripInfo info;
+    REQUIRE(s.stripInfo("t2", info));
+    CHECK(info.slotSidechain[1] == drums);
+
+    REQUIRE(s.setInput("t1", 0, -1, false));
+    REQUIRE(s.setMonitor("t1", MonitorMode::On));
+
+    std::vector<float> in1(256), l(256), r(256);
+    const float* ins[1] = {in1.data()};
+    float* outs[2] = {l.data(), r.data()};
+    std::vector<float> sent;
+    for (int b = 0; b < 8; ++b) {
+        for (int i = 0; i < 256; ++i) in1[static_cast<size_t>(i)] = static_cast<float>(b * 256 + i + 1) / 4096.0f;
+        // The track hears the group's last block: one block late.
+        if (b >= 3 && b < 7) sent.insert(sent.end(), in1.begin(), in1.end());
+        if (b == 4) onTrack->heard.clear();
+        s.process(ins, 1, outs, 2, 256);
+    }
+    CHECK(onTrack->keyed);
+    REQUIRE(onTrack->heard.size() == sent.size());
+    // What reaches the group has been through t1's fader and pan, so it is the
+    // same ramp at one steady level.
+    const float level = onTrack->heard[0] / sent[0];
+    CHECK(level > 0.5f);
+    float worst = 0.0f;
+    for (size_t i = 0; i < sent.size(); ++i) worst = std::max(worst, std::abs(onTrack->heard[i] - sent[i] * level));
+    CHECK(worst < 1e-5f);
+
+    // A group cannot listen to itself, and a VCA group has no audio to offer.
+    CHECK_FALSE(s.setSlotSidechain(drums, 0, drums, error));
+    const std::string vca = s.addGroup("Faders", "vca", {}, error);
+    REQUIRE(!vca.empty());
+    CHECK_FALSE(s.setSlotSidechain("t2", 1, vca, error));
+    CHECK(error.find("VCA") != std::string::npos);
+
+    // Removing the group disconnects what listened to it; undo brings both back.
+    REQUIRE(s.removeGroup(drums));
+    REQUIRE(s.stripInfo("t2", info));
+    CHECK(info.slotSidechain[1].empty());
+    for (int b = 0; b < 4; ++b) s.process(ins, 1, outs, 2, 256);
+    REQUIRE(s.undo());
+    REQUIRE(s.stripInfo("t2", info));
+    CHECK(info.slotSidechain[1] == drums);
+    for (int b = 0; b < 4; ++b) s.process(ins, 1, outs, 2, 256);
+}
+
 TEST_CASE("sidechain: a device hears another track's signal, block for block, whatever the track order") {
     Session s;
     Ducker* ducker = nullptr;

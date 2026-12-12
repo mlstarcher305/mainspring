@@ -520,13 +520,26 @@ export const tools = [
                   "m7b5",
                   "dim7",
                   "9",
+                  "maj9",
+                  "m9",
+                  "add9",
+                  "7sus4",
+                  "11",
+                  "m11",
+                  "13",
                   "none"
                 ],
                 "description": "A chord by name. `none` is a stretch with no chord."
               },
               "name": {
                 "type": "string",
-                "description": "The chord as written on a chart, for example \"F#m7\". Given in results; ignored in requests."
+                "description": "The chord as written on a chart, for example \"F#m7\" or \"C/E\". Given in results; ignored in requests."
+              },
+              "bass": {
+                "type": "integer",
+                "minimum": -1,
+                "maximum": 11,
+                "description": "For a slash chord, the note under the chord when it is not the root: 0 is C, 11 is B (\"C/E\" has 4). It counts as a chord tone. Left out, or -1, for none."
               }
             }
           },
@@ -549,7 +562,7 @@ export const tools = [
   {
     "name": "clocks_writeChords",
     "method": "clocks.writeChords",
-    "description": "Write chords along a clock by name.\n\nChords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`); slash chords are not. The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Four bars typed from the start): {\"clock\":\"a\",\"text\":\"C Am Fmaj7 G7\"}",
+    "description": "Write chords along a clock by name.\n\nChords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Four bars typed from the start): {\"clock\":\"a\",\"text\":\"C Am Fmaj7 G7\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5836,7 +5849,7 @@ export const tools = [
   {
     "name": "mixer_setSlotSidechain",
     "method": "mixer.setSlotSidechain",
-    "description": "Make a slot's effect listen to another track or to an audio input (sidechain).\n\nConnects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. A source is a track, or a hardware audio input written `in:1` up to `in:32`: what comes in on that input keys the device directly, with no track needed, so a talk microphone can duck the music (an input the audio device does not have is silence). A track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (The bells' first insert listens to the drums): {\"strip\":\"bells\",\"slot\":1,\"source\":\"drums\"}",
+    "description": "Make a slot's effect listen to another track or to an audio input (sidechain).\n\nConnects the key input of the device in a slot (a compressor, a gate, any effect that takes a key) to a track: the device then reacts to that track's signal instead of its own, so a bass can duck under a kick or music under a voice. The key is the source track after its own effects and before its fader, so a muted track still works as a key. An empty source disconnects it. Strip.slotTakesSidechain says which slots hold a device that listens to a key; the setting is kept on any slot. A source is a track, a group that sums its tracks, or a hardware audio input written `in:1` up to `in:32`. A group keys with everything inside it after the group's own effects and before its fader (all the drums at once); a track hears a group one audio block late, a few milliseconds. What comes in on an input keys the device directly, with no track needed, so a talk microphone can duck the music (an input the audio device does not have is silence). A VCA group has no audio and is refused; removing a group disconnects what listened to it. A track cannot listen to itself, and a loop of tracks listening to each other is refused. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (The bells' first insert listens to the drums): {\"strip\":\"bells\",\"slot\":1,\"source\":\"drums\"}",
     "inputSchema": {
       "type": "object",
       "properties": {

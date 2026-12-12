@@ -1314,6 +1314,15 @@ private:
     int engineTrack(const std::string& id) const;
     int engineClock(const std::string& id) const;
     void midiEffectsMoved(const std::string& trackId, const std::function<int(int)>& newIndexOf);
+    // A MIDI-effect parameter as an automation target ("midifx:INDEX:ID" on
+    // a track): the effect's place in the chain and the parameter's in the
+    // effect. False when there is no such effect or parameter (now).
+    bool midiFxTarget(const std::string& trackId, const std::string& target, int& index, int& param) const;
+    // The knob's own value for such a target (what plays when no lane does).
+    float midiFxHand(const std::string& trackId, const std::string& target) const;
+    // Sends the engine a lane's value for such a target, or with `lane` null
+    // the knob's own value again.
+    void playMidiFx(const std::string& trackId, const std::string& target, const float* lane);
     ClockModel* findClockModel(const std::string& id);
     const ClockModel* findClockModel(const std::string& id) const;
     std::string newId(const std::string& prefix, int& counter, const std::function<bool(const std::string&)>& taken);

@@ -306,7 +306,7 @@ public:
                 g.fillRoundedRectangle(box, 3.0f);
             }
             g.setColour(rest ? t.textDim : t.text);
-            if (box.getWidth() > 14) g.drawText(juce::String(chordName(c.root, c.type)), box.reduced(5, 0), juce::Justification::centredLeft, true);
+            if (box.getWidth() > 14) g.drawText(juce::String(chordName(c.root, c.type, c.bass)), box.reduced(5, 0), juce::Justification::centredLeft, true);
         }
         owner_.paintPlayhead(g, static_cast<float>(getHeight()));
     }
@@ -443,6 +443,14 @@ private:
                               !adding && now.root == r && now.type == kChords[k].id);
             m.addSubMenu(kNoteNames[static_cast<size_t>(r)], types, true, nullptr, !adding && now.root == r && now.type != "none");
         }
+        if (!adding && now.type != "none") {
+            // A slash chord: another note underneath ("C/E").
+            juce::PopupMenu bass;
+            bass.addItem(500, "The root", true, now.bass < 0);
+            for (int n = 0; n < 12; ++n)
+                if (n != now.root) bass.addItem(501 + n, kNoteNames[static_cast<size_t>(n)], true, now.bass == n);
+            m.addSubMenu("Bass note", bass, true, nullptr, now.bass >= 0);
+        }
         m.addSeparator();
         m.addItem(4, "Type chords...");
         m.addItem(2, "No chord", true, !adding && now.type == "none");
@@ -467,6 +475,7 @@ private:
             const auto i = static_cast<size_t>(index);
             if (r == 1) chords.erase(chords.begin() + index);
             else if (r == 2) chords[i].type = "none";
+            else if (r >= 500 && r <= 512) chords[i].bass = r - 501;
             else if (r >= 1000) {
                 chords[i].root = (r - 1000) / 100;
                 chords[i].type = kChords[static_cast<size_t>((r - 1000) % 100)].id;

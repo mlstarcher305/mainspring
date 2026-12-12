@@ -117,6 +117,7 @@ struct SessionAutomation {
             }
             return 0.0f;
         }
+        if (startsWith(t, "midifx:")) return s.midiFxHand(id, t);
         if (startsWith(t, "param:")) {
             const auto colon = t.find(':', 6);
             if (colon == std::string::npos) return 0.0f;
@@ -157,6 +158,14 @@ struct SessionAutomation {
             s.mixer_->values[id][t] = v;
             return;
         }
+        if (startsWith(t, "midifx:")) {
+            int index = 0, param = 0;
+            if (!s.midiFxTarget(id, t, index, param)) return;
+            auto& fx = s.findModel(id)->midiFx[static_cast<size_t>(index)];
+            fx.params[fx.paramInfos[static_cast<size_t>(param)].id] = v;
+            s.playMidiFx(id, t, nullptr);
+            return;
+        }
         if (startsWith(t, "param:")) {
             m.params[t.substr(6)] = v;
         } else if (startsWith(t, "mix:")) {
@@ -193,6 +202,8 @@ struct SessionAutomation {
         } else if (startsWith(t, "port:") || startsWith(t, "value:")) {
             if (s.controlHook_) s.controlHook_(id, t, v);
             s.notify(SessionEvent::Kind::Mixer, id);
+        } else if (startsWith(t, "midifx:")) {
+            s.playMidiFx(id, t, &v);
         }
         // intensity: read through SessionMixer::intensityOf by the signal pump.
     }
@@ -502,8 +513,11 @@ void Session::automationIdle() {
             if (audioTarget(l.target) || l.points.empty()) continue;
             auto& last = mx.autoNow[id];
             if (!SessionAutomation::active(*this, id, *r.model, l.target)) {
-                if (last.erase(l.target) && (startsWith(l.target, "mix:") || startsWith(l.target, "bypass:")))
-                    SessionMixer::push(*this, id);  // the hand values again
+                if (last.erase(l.target)) {
+                    // The hand values again.
+                    if (startsWith(l.target, "mix:") || startsWith(l.target, "bypass:")) SessionMixer::push(*this, id);
+                    else if (startsWith(l.target, "midifx:")) playMidiFx(id, l.target, nullptr);
+                }
                 continue;
             }
             if (q < 0) q = SessionAutomation::quarterNow(*this, r);
