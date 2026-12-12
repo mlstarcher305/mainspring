@@ -14,6 +14,7 @@
 //   level     output level in dB
 
 declare name "Amp";
+declare category "Distortion";
 
 import("stdfaust.lib");
 

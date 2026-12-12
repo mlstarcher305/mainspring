@@ -13,6 +13,7 @@
 //   rate       sweeps a second when not synced
 
 declare name "Filter";
+declare category "EQ and filter";
 
 import("stdfaust.lib");
 

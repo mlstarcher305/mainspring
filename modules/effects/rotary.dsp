@@ -16,6 +16,7 @@
 //   mix     1 = only the cabinet, 0 = the sound as it came
 
 declare name "Rotary";
+declare category "Modulation";
 
 import("stdfaust.lib");
 

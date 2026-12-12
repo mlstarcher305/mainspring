@@ -15,6 +15,7 @@
 //   mix       0 = the sound as it came, 1 = only the plate
 
 declare name "Plate";
+declare category "Delay and reverb";
 
 import("stdfaust.lib");
 

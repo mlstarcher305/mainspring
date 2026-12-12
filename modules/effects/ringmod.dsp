@@ -13,6 +13,7 @@
 //   mix        0 = the original only, 1 = the changed sound only
 
 declare name "Ring Mod";
+declare category "Modulation";
 
 import("stdfaust.lib");
 

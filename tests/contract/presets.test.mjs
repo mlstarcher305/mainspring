@@ -120,3 +120,23 @@ test('a module brings presets, people save their own, and applying one is one un
     await fails(s, 'mixer.savePreset', { strip: 'bells', slot: 0, name: 'Mine' }, 1004);
     await fails(s, 'mixer.presets', { strip: 'nobody', slot: 0 }, 1001);
   }));
+
+test('a sound module says what it is and what kind it is, and library.list passes both on', () =>
+  withServer([], async (s) => {
+    const effects = join(s.tmp, 'modules', 'effects');
+    mkdirSync(effects, { recursive: true });
+    writeFileSync(
+      join(effects, 'wobbler.dsp'),
+      '// Wobbler\n// SPDX-License-Identifier: MIT\n//\n// A slow sway in pitch, like a worn tape. Use a little.\n\n' +
+        'declare name "Wobbler";\ndeclare category "Modulation";\nimport("stdfaust.lib");\nprocess = _, _;\n',
+    );
+    writeFileSync(join(effects, 'plain.dsp'), 'declare name "Plain";\nprocess = _, _;\n');
+    await ok(s, 'library.reload', {});
+    const { items } = await ok(s, 'library.list', {});
+    const wobbler = items.find((i) => i.type === 'module' && i.name === 'Wobbler');
+    assert.ok(wobbler, 'the module is listed');
+    assert.equal(wobbler.description, 'A slow sway in pitch, like a worn tape.');
+    assert.equal(wobbler.category, 'Modulation');
+    const plain = items.find((i) => i.type === 'module' && i.name === 'Plain');
+    assert.ok(plain && !('category' in plain), 'a module that names no kind has none');
+  }));

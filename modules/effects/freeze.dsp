@@ -14,6 +14,7 @@
 //   level   how loud the held sound is
 
 declare name "Freeze";
+declare category "Performance";
 
 import("stdfaust.lib");
 

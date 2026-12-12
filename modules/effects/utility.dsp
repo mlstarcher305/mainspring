@@ -14,6 +14,7 @@
 //   swap        1 = left and right change places
 
 declare name "Utility";
+declare category "Utility";
 
 import("stdfaust.lib");
 

@@ -14,6 +14,7 @@
 //   rate      cycles a second when not synced
 
 declare name "Tremolo";
+declare category "Modulation";
 
 import("stdfaust.lib");
 

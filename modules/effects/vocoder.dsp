@@ -19,6 +19,7 @@
 //   mix       0 = the track only, 1 = the vocoder only
 
 declare name "Vocoder";
+declare category "Pitch and voice";
 
 import("stdfaust.lib");
 

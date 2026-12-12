@@ -21,6 +21,7 @@
 #include <functional>
 #include <numbers>
 #include <sstream>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -2280,6 +2281,25 @@ TEST_SUITE("modules") {
         CHECK(allFinite(ref.audio));
         checkReference("transient", ref.audio);
         checkSpeed("transient shaper", ref);
+    }
+
+    TEST_CASE("every bundled effect says what kind it is") {
+        const std::set<std::string> kinds{"Dynamics", "EQ and filter", "Distortion", "Delay and reverb", "Modulation", "Pitch and voice", "Performance", "Utility"};
+        std::set<std::string> used;
+        for (const auto& entry : fs::directory_iterator(fs::path(SIGNALBOX_MODULES_DIR) / "effects")) {
+            if (entry.path().extension() != ".dsp") continue;
+            CAPTURE(entry.path().filename().string());
+            std::ifstream f(entry.path());
+            std::stringstream ss;
+            ss << f.rdbuf();
+            const std::string text = ss.str(), key = "declare category \"";
+            const auto at = text.find(key);
+            REQUIRE(at != std::string::npos);
+            const std::string kind = text.substr(at + key.size(), text.find('"', at + key.size()) - at - key.size());
+            CHECK(kinds.count(kind) == 1);
+            used.insert(kind);
+        }
+        CHECK(used == kinds);
     }
 
     TEST_CASE("the bundled modules name their choices") {

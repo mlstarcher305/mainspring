@@ -642,6 +642,8 @@ MainComponent::MainComponent() {
             item.midiEffect = m.value("role", std::string()) == "midi-effect";
             if (item.midiEffect) item.instrument = false;
             item.about = juce::String(m.value("description", std::string()));
+            // The kind of effect it is, where the module says, beside its name and found by search.
+            if (const auto category = m.value("category", std::string()); !category.empty()) item.detail = juce::String(category);
             out.push_back(item);
         }
         return out;
@@ -1916,6 +1918,9 @@ void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int 
             specs.push_back(spec);
         }
     if (!api_) return;
+    // Modules that say what kind they are (Dynamics, Modulation...) go in a
+    // submenu for that kind, so a long list of effects stays easy to read.
+    std::map<std::string, juce::PopupMenu> kinds;
     for (const auto& m : api_->enabledModules()) {
         if (m.value("instrument", false) != instruments) continue;
         if (m.value("role", std::string()) == "midi-effect") continue;  // these go in the MIDI-effect menu
@@ -1929,9 +1934,11 @@ void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int 
 #endif
         spec.name = m.value("name", std::string());
         spec.path = m.value("path", std::string());
-        menu.addItem(baseId + static_cast<int>(specs.size()), juce::String(spec.name));
+        const auto category = m.value("category", std::string());
+        (category.empty() ? menu : kinds[category]).addItem(baseId + static_cast<int>(specs.size()), juce::String(spec.name));
         specs.push_back(spec);
     }
+    for (auto& [title, sub] : kinds) menu.addSubMenu(juce::String(title), sub);
     menu.addSeparator();
     menu.addItem("Manage sounds...", [safe = juce::Component::SafePointer<MainComponent>(this)] {
         if (safe) safe->showSettings("extensions:sounds");

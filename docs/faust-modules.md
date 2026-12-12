@@ -627,6 +627,11 @@ or a clock-aware effect:
   `declare description "...";` if you would rather, is the module's description. The Library shows it when
   the pointer rests on the module, and its search looks in it, so a module that calls itself "a spring
   reverb" is found by typing "reverb". `library.list` returns it as `description`.
+- **Say what kind it is.** `declare category "Modulation";` puts an effect in that submenu of the effect
+  menus instead of at the top level, shows the kind beside its name in the Library, and lets the Library's
+  search find it by it. The bundled effects use Dynamics, EQ and filter, Distortion, Delay and reverb,
+  Modulation, Pitch and voice, Performance and Utility; use one of those or a name of your own.
+  `library.list` returns it as `category`.
 - **Instruments.** Add `declare options "[midi:on][nvoices:8]";` and name three controls `freq` (Hz), `gain`
   (0 to 1, from velocity) and `gate` (a `button`, 1 while the key is held). Signalbox then plays one copy of
   `process` per note, mixes them, and runs `effect = ...;` (if you define one) once on the mix. If `effect` does not

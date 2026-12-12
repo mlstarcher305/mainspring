@@ -16,6 +16,7 @@
 // it is easy to read and change.
 
 declare name "Compressor";
+declare category "Dynamics";
 
 import("stdfaust.lib");
 

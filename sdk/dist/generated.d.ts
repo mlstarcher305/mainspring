@@ -856,6 +856,8 @@ export interface LibraryItem {
     name: string;
     /** One plain sentence on what it is. */
     description: string;
+    /** For a sound module that names one (`declare category "Dynamics";` in a Faust file): the kind of effect or instrument it is. Menus and the Library group and find modules by it. */
+    category?: string;
     /** Extensions only; empty otherwise. */
     version: string;
     /** Where it came from: it ships with Signalbox, it is in one of the user's folders (or an installed extension), an extension registered it, or another API client registered it. */

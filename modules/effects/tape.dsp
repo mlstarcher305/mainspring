@@ -7,6 +7,7 @@
 //   tone   rolls off the top end, as tape heads do
 
 declare name "Tape";
+declare category "Distortion";
 
 import("stdfaust.lib");
 

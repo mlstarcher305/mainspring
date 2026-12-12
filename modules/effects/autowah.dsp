@@ -14,6 +14,7 @@
 //   mix          0 = the original only, 1 = the filtered sound only
 
 declare name "Auto Wah";
+declare category "EQ and filter";
 
 import("stdfaust.lib");
 

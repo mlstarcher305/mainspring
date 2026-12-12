@@ -16,6 +16,7 @@
 //   mix        1 = only the repeats while on, less lets the sound through under them
 
 declare name "Stutter";
+declare category "Performance";
 
 import("stdfaust.lib");
 

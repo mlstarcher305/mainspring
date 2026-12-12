@@ -12,6 +12,7 @@
 //   listen     On plays only what is being added, to set it by ear
 
 declare name "Exciter";
+declare category "EQ and filter";
 
 import("stdfaust.lib");
 

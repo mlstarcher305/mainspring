@@ -13,6 +13,7 @@
 //   mix    0 = the original only, 1 = the driven sound only
 
 declare name "Overdrive";
+declare category "Distortion";
 
 import("stdfaust.lib");
 
