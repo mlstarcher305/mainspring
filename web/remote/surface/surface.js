@@ -73,6 +73,12 @@ export function centsPlace(cents) {
 /** Within this many cents counts as in tune on the surface. */
 export const IN_TUNE_CENTS = 5;
 
+/** Turns a looper's Reverse (`which` "reverse") or Half speed (`which` "half") on or off, and notes it on the looper. */
+export async function setLooperPlayback(ms, looper, which, on) {
+  await ms.mixer.setParameter({ strip: looper.strip, slot: looper.slot, id: which === 'reverse' ? 'direction' : 'speed', value: on ? 1 : 0 });
+  looper[which] = on;
+}
+
 /**
  * Takes a looper's last dub out, or puts it back. `dub` is the looper's "dub" readout value
  * (1 can undo, 2 undone). The control acts on a change (to 1 undoes, to 0 redoes), so it is
@@ -103,7 +109,9 @@ export async function readSurface(ms) {
   for (const l of full.flatMap(loopersOn)) {
     const { parameters } = await ms.mixer.parameters({ strip: l.strip, slot: l.slot });
     const mode = parameters.find((p) => p.id === 'mode');
-    loopers.push({ ...l, mode: mode ? Math.round(mode.value) : 0, modes: mode?.choices ?? ['Stop', 'Rec', 'Play', 'Dub'] });
+    const on = (id) => Math.round(parameters.find((p) => p.id === id)?.value ?? 0) === 1;
+    loopers.push({ ...l, mode: mode ? Math.round(mode.value) : 0, modes: mode?.choices ?? ['Stop', 'Rec', 'Play', 'Dub'],
+                   reverse: on('direction'), half: on('speed') });
   }
   const tuners = [];
   for (const t of full.flatMap(tunersOn)) {

@@ -127,6 +127,13 @@ describe("clocks.setChords", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setChords", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.writeChords", () => {
+  test("example: Four bars typed from the start", () => withServer([], (s) => expectResult(s, "clocks.writeChords", {"clock":"a","text":"C Am Fmaj7 G7"}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"chords":[{"at":0,"root":0,"type":"maj","name":"C"},{"at":4,"root":9,"type":"min","name":"Am"},{"at":8,"root":5,"type":"maj7","name":"Fmaj7"},{"at":12,"root":7,"type":"7","name":"G7"}]}, [])));
+  test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.writeChords", {"clock":"a","text":"C Am Fmaj7 G7"}, "clocks.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.writeChords", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.writeChords", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.setTempoChanges", () => {
   test("example: Ramp clock a from 120 to 140 over eight bars", () => withServer([], (s) => expectResult(s, "clocks.setTempoChanges", {"clock":"a","tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140,"ramp":false}]}, ["/id","/tempos"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTempoChanges", {"clock":"a","tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]}, "clocks.changed")));

@@ -22,6 +22,10 @@ The chord lane appears once a clock has chords; to show it empty, right-click th
 - Double-click an empty stretch to add a chord on that beat (hold Alt for the exact spot).
 - Click a chord for its menu: pick a root and a type, **No chord**, **Delete**, or **New chord here** to start
   another chord at the beat you clicked.
+- **Type chords...** in the same menu writes a run of chords by name from that chord's place on: `C Am F G7`
+  is four bars, and `C Am | F G7` is two bars of two chords each (see "By name" below).
+- **The piano roll** tints the tones of each chord over the stretch it holds, so you can see which notes of a
+  part sit in the harmony. (For a looped clip the tint covers its first pass.)
 
 Every change is one undo step.
 
@@ -50,6 +54,29 @@ signalbox clocks set-chords A '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,
   chord that repeats the one before it is dropped.
 - Results and `state.get` add each chord's `name` as written on a chart ("F#m7").
 
+## By name
+
+`clocks.writeChords` takes chords the way they are written on a chart:
+
+```js
+await sb.clocks.writeChords({ clock: 'A', text: 'Dm7 G7 | Cmaj7 | % A7', at: 16 });
+```
+
+```sh
+signalbox clocks write-chords A "C Am F G7"
+```
+
+- Bars are separated by `|` and the chords inside a bar share it evenly. Without any `|`, each chord gets a
+  bar of its own. A bar is as long as the clock's meter makes it at `at` (default 0).
+- A chord is a root (`C`, `F#`, `Bb`) and a type from the list above, written as on a chart (`Am`, `F#m7`,
+  `Bbmaj7`, `Gsus4`, `Bdim`). Other common spellings work too: `min` and `-` for minor, `M7` for maj7, `+`
+  for aug, `sus` for sus4. `N.C.` is a stretch with no chord and `%` holds the chord before it.
+- Chords already inside the stretch the text covers are replaced and the rest stay. When chords follow
+  further along, a chord the stretch cuts into picks up again where the text ends; typed past the last
+  chord, the last typed chord holds. It is one undo step.
+- A word that is not a chord fails with error 1004, names the word and changes nothing. Slash chords
+  (`C/E`) are refused for now.
+
 ## In the project file
 
 ```json
@@ -61,7 +88,6 @@ A chord type this version does not know is left out on load.
 
 ## Not yet
 
-- Dragging chords along the lane, and typing a chord by name.
-- Chord tones shaded in the piano roll.
+- Dragging chords along the lane.
 - Slash chords and extensions past the ninth.
 - Plugins and WebAssembly modules do not receive the chords.

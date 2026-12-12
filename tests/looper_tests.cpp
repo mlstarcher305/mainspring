@@ -8,6 +8,8 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <functional>
+#include <optional>
 #include <vector>
 
 #include <filesystem>
@@ -278,6 +280,171 @@ TEST_SUITE("looper") {
         CHECK(makeBuiltinEffect("looper") != nullptr);
         CHECK(makeBuiltinEffect("nope") == nullptr);
     }
+    TEST_CASE("the loop plays backwards and at half speed, and dubs are written the same way") {
+        Looper looper;
+        looper.prepare(kRate, kBlock);
+        const auto ps = looper.parameters();
+        for (size_t i = 0; i < ps.size(); ++i) looper.setParameter(static_cast<int>(i), ps[i].defaultValue);
+        REQUIRE(ps.size() == Looper::kNumParams);
+        CHECK(ps[Looper::kDirection].id == "direction");
+        CHECK(ps[Looper::kSpeed].id == "speed");
+        looper.setParameter(Looper::kSync, 0);
+        // Feeds `in(n)` for n = 0..frames and gives back what came out on the left.
+        const auto feed = [&](int frames, const std::function<float(int)>& in) {
+            std::vector<float> out;
+            std::vector<float> l(kBlock), r(kBlock);
+            for (int at = 0; at < frames; at += kBlock) {
+                for (int i = 0; i < kBlock; ++i) l[static_cast<size_t>(i)] = r[static_cast<size_t>(i)] = in(at + i);
+                float* chans[2] = {l.data(), r.data()};
+                TimeInfo t;
+                t.sampleRate = kRate;
+                looper.process(chans, 2, kBlock, {}, t);
+                out.insert(out.end(), l.begin(), l.end());
+            }
+            return out;
+        };
+        const int L = 24000;
+        const auto ramp = [&](int n) { return static_cast<float>(n) / static_cast<float>(L); };
+        const auto silence = [](int) { return 0.0f; };
+        looper.setParameter(Looper::kInput, 0);
+        looper.setParameter(Looper::kMode, Looper::Record);
+        feed(L, ramp);
+        looper.setParameter(Looper::kMode, Looper::Play);
+
+        // Backwards: after the first sample it comes from the end.
+        looper.setParameter(Looper::kDirection, 1);
+        auto out = feed(L, silence);
+        CHECK(out[6000] == doctest::Approx(ramp(L - 6000)));
+        CHECK(out[18000] == doctest::Approx(ramp(L - 18000)));
+        CHECK(looper.loopPosition() == 0);
+
+        // Half speed, forwards: each sample lasts two, the second halfway to the next.
+        looper.setParameter(Looper::kDirection, 0);
+        looper.setParameter(Looper::kSpeed, 1);
+        out = feed(2 * L, silence);
+        CHECK(out[12000] == doctest::Approx(ramp(6000)));
+        CHECK(out[12001] == doctest::Approx(0.5f * (ramp(6000) + ramp(6001))));
+        CHECK(out[36000] == doctest::Approx(ramp(18000)));
+        CHECK(looper.loopPosition() == 0);
+
+        // Both at once.
+        looper.setParameter(Looper::kDirection, 1);
+        out = feed(2 * L, silence);
+        CHECK(out[12000] == doctest::Approx(ramp(L - 6000)));
+        CHECK(looper.loopPosition() == 0);
+
+        // A dub made backwards lands where the loop was at the time: what was
+        // played 1000 samples in sits 1000 samples before the end.
+        looper.setParameter(Looper::kSpeed, 0);
+        looper.setParameter(Looper::kMode, Looper::Overdub);
+        feed(L, [](int n) { return n >= 1000 && n < 1100 ? 0.25f : 0.0f; });
+        looper.setParameter(Looper::kMode, Looper::Play);
+        looper.setParameter(Looper::kDirection, 0);
+        out = feed(L, silence);
+        CHECK(out[L - 1050] == doctest::Approx(ramp(L - 1050) + 0.25f));
+        CHECK(out[1050] == doctest::Approx(ramp(1050)));
+        CHECK(out[L - 1200] == doctest::Approx(ramp(L - 1200)));
+
+        // A dub at half speed is written at half speed: two samples in make one of the loop.
+        looper.setParameter(Looper::kSpeed, 1);
+        looper.setParameter(Looper::kMode, Looper::Overdub);
+        feed(2 * L, [](int n) { return n >= 20000 && n < 20200 ? 0.5f : 0.0f; });
+        looper.setParameter(Looper::kMode, Looper::Play);
+        looper.setParameter(Looper::kSpeed, 0);
+        out = feed(L, silence);
+        CHECK(out[10050] == doctest::Approx(ramp(10050) + 0.5f));
+        CHECK(out[10150] == doctest::Approx(ramp(10150)));
+        CHECK(out[9950] == doctest::Approx(ramp(9950)));
+
+        // The dub made backwards can still be taken out.
+        looper.setParameter(Looper::kUndo, 1);
+        out = feed(L, silence);
+        CHECK(out[10050] == doctest::Approx(ramp(10050)));
+        CHECK(out[L - 1050] == doctest::Approx(ramp(L - 1050) + 0.25f));
+    }
+
+    TEST_CASE("a set-length loop stopped early plays silence in the rest, backwards too") {
+        Rig rig;
+        rig.set(Looper::kSync, 0);
+        rig.set(Looper::kLength, 1);  // one bar: 2 s at 120
+        rig.set(Looper::kInput, 0);
+        rig.set(Looper::kMode, Looper::Record);
+        rig.run(50, 0.5f);  // half a second of it
+        rig.set(Looper::kDirection, 1);
+        rig.set(Looper::kMode, Looper::Play);
+        rig.run(260, 0.0f);
+        // Backwards from where the recording stopped: the recording, then 1.5 s of nothing, then round again.
+        CHECK(rig.out[50 * kBlock + 12000] == doctest::Approx(0.5f));
+        CHECK(rig.out[50 * kBlock + 48000] == 0.0f);
+        CHECK(rig.out[50 * kBlock + 96000 - 1000] == 0.0f);
+        CHECK(rig.out[50 * kBlock + 96000 + 12000] == doctest::Approx(0.5f));
+        CHECK(rig.looper.loopLength() == 96000);
+    }
+
+    TEST_CASE("a readout can be pinned to its strip as a meter") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        REQUIRE(s.setSlot("t2", 2, {"builtin", "looper", "", "", ""}));
+        std::vector<float> l(kBlock), r(kBlock);
+        float* out[2] = {l.data(), r.data()};
+        for (int i = 0; i < 400 && !dynamic_cast<Looper*>(s.slotProcessor("t2", 2)); ++i) {
+            s.process(nullptr, 0, out, 2, kBlock);
+            s.idle();
+        }
+        REQUIRE(dynamic_cast<Looper*>(s.slotProcessor("t2", 2)));
+        const auto find = [&](const std::string& id) -> std::optional<ControlInfo> {
+            for (const auto& c : s.controls("t2"))
+                if (c.spec.id == id) return c;
+            return std::nullopt;
+        };
+
+        ControlSpec spec;
+        spec.target = "readout:2:length";
+        REQUIRE_MESSAGE(s.pinControl("t2", spec, error), error);
+        auto meter = find("readout:2:length");
+        REQUIRE(meter);
+        CHECK(meter->spec.kind == "meter");
+        CHECK(meter->spec.label == "Length");
+        CHECK(meter->spec.unit == "s");
+        CHECK(meter->spec.max == doctest::Approx(120.0f));
+        CHECK(meter->source == "pinned");
+        CHECK(meter->value == 0.0f);
+
+        // It shows what the device reads now.
+        REQUIRE(s.setParameter("t2", 2, "sync", 0.0f, error));
+        REQUIRE(s.setParameter("t2", 2, "mode", 1.0f, error));
+        for (int b = 0; b < 50; ++b) s.process(nullptr, 0, out, 2, kBlock);
+        REQUIRE(s.setParameter("t2", 2, "mode", 2.0f, error));
+        for (int b = 0; b < 2; ++b) s.process(nullptr, 0, out, 2, kBlock);
+        CHECK(find("readout:2:length")->value == doctest::Approx(0.5f).epsilon(0.05));  // a block either way
+
+        // A meter is not moved, learned or pinned to something that is not a readout.
+        CHECK_FALSE(s.setControl("t2", "readout:2:length", 1.0f, error));
+        CHECK(error.find("meter") != std::string::npos);
+        s.learnControl("t2", "readout:2:length");
+        CHECK(s.learning().second.empty());
+        spec.target = "readout:2:nope";
+        CHECK_FALSE(s.pinControl("t2", spec, error));
+        spec = {};
+        spec.target = "gain";
+        spec.id = "again";
+        spec.kind = "meter";
+        CHECK_FALSE(s.pinControl("t2", spec, error));
+
+        // It is saved with the project, and follows its slot when one before it goes.
+        Session s2;
+        s2.prepare(kRate, kBlock, 0, 2);
+        REQUIRE(s2.loadJson(s.toJson(), "", error));
+        bool kept = false;
+        for (const auto& c : s2.controls("t2")) kept = kept || (c.spec.id == "readout:2:length" && c.spec.kind == "meter");
+        CHECK(kept);
+        REQUIRE_MESSAGE(s.removeSlot("t2", 1, error), error);
+        bool moved = false;
+        for (const auto& c : s.controls("t2")) moved = moved || c.spec.target == "readout:1:length";
+        CHECK(moved);
+    }
+
     TEST_CASE("a loop is kept as an audio clip on a new track, one undo step") {
         Session s;
         s.prepare(kRate, kBlock, 0, 2);

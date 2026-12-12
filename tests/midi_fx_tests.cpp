@@ -470,6 +470,82 @@ TEST_SUITE("midifx") {
     }
 
 
+    TEST_CASE("chords are read by name, one at a time and as a line of bars") {
+        int root = -1;
+        std::string type;
+        const auto is = [&](const char* text, int r, const char* t) {
+            return parseChordName(text, root, type) && root == r && type == t;
+        };
+        CHECK(is("C", 0, "maj"));
+        CHECK(is("F#m7", 6, "m7"));
+        CHECK(is("Bb", 10, "maj"));
+        CHECK(is("bbmaj7", 10, "maj7"));
+        CHECK(is("Cb", 11, "maj"));
+        CHECK(is("Asus", 9, "sus4"));
+        CHECK(is("E-7", 4, "m7"));
+        CHECK(is("G+", 7, "aug"));
+        CHECK(is(" Dm ", 2, "min"));
+        CHECK(is("N.C.", 0, "none"));
+        // Every chord's own name reads back as itself.
+        for (int r = 0; r < 12; ++r)
+            for (const auto& def : kChords) {
+                const std::string name = chordName(r, def.id);
+                CHECK_MESSAGE(is(name.c_str(), def.mask ? r : 0, def.id), name);
+            }
+        CHECK_FALSE(parseChordName("H", root, type));
+        CHECK_FALSE(parseChordName("C/E", root, type));
+        CHECK_FALSE(parseChordName("Cmaj13", root, type));
+        CHECK_FALSE(parseChordName("", root, type));
+
+        std::vector<ChordPoint> chords;
+        double end = 0.0;
+        std::string error;
+        // Without bar lines every chord is a bar.
+        REQUIRE(parseChordText("C Am F G7", 8.0, 4.0, chords, end, error));
+        REQUIRE(chords.size() == 4);
+        CHECK(chords[1] == ChordPoint{12.0, 9, "min"});
+        CHECK(chords[3] == ChordPoint{20.0, 7, "7"});
+        CHECK(end == 24.0);
+        // With them, the chords in a bar share it, and % holds the one before.
+        REQUIRE(parseChordText("| C Am | F | % G |", 0.0, 3.0, chords, end, error));
+        REQUIRE(chords.size() == 4);
+        CHECK(chords[1] == ChordPoint{1.5, 9, "min"});
+        CHECK(chords[2] == ChordPoint{3.0, 5, "maj"});
+        CHECK(chords[3] == ChordPoint{7.5, 7, "maj"});
+        CHECK(end == 9.0);
+        CHECK_FALSE(parseChordText("C Xm", 0.0, 4.0, chords, end, error));
+        CHECK(error.find("'Xm'") != std::string::npos);
+        CHECK_FALSE(parseChordText(" | ", 0.0, 4.0, chords, end, error));
+    }
+
+    TEST_CASE("typed chords replace the stretch they cover and leave the rest") {
+        Session s;
+        s.prepare(48000.0, 256, 0, 2);
+        std::string error;
+        const std::string clock = s.state().clocks.front().id;
+        REQUIRE(s.setChords(clock, {{0.0, 0, "maj"}, {6.0, 2, "min"}, {16.0, 7, "maj"}}, error));
+        double end = 0.0;
+        REQUIRE_MESSAGE(s.writeChords(clock, "Am F", 4.0, end, error), error);
+        CHECK(end == 12.0);
+        const auto now = s.state().clocks.front().chords;
+        REQUIRE(now.size() == 5);
+        CHECK(now[0] == ChordPoint{0.0, 0, "maj"});
+        CHECK(now[1] == ChordPoint{4.0, 9, "min"});
+        CHECK(now[2] == ChordPoint{8.0, 5, "maj"});
+        CHECK(now[3] == ChordPoint{12.0, 2, "min"});  // the chord the text cut into picks up again
+        CHECK(now[4] == ChordPoint{16.0, 7, "maj"});
+        // One undo step, and a wrong word changes nothing.
+        CHECK_FALSE(s.writeChords(clock, "C Q", 0.0, end, error));
+        CHECK(s.state().clocks.front().chords.size() == 5);
+        REQUIRE(s.undo());
+        CHECK(s.state().clocks.front().chords.size() == 3);
+        // The bars follow the clock's meter.
+        s.setMeter(clock, 3, 4);
+        REQUIRE(s.writeChords(clock, "C | G", 0.0, end, error));
+        CHECK(end == 6.0);
+        CHECK(s.state().clocks.front().chords[1] == ChordPoint{3.0, 7, "maj"});
+    }
+
     TEST_CASE("chords along a clock: saved, undone, and followed by Scale effects set to Chord") {
         Session s;
         s.prepare(kRate, kBlock, 0, 2);

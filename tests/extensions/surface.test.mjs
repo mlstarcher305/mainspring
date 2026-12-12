@@ -7,7 +7,7 @@ import { connect } from '../../sdk/dist/index.js';
 import { withDaemon } from '../harness/daemon.mjs';
 import {
   MIN_DB, dbToGain, formatDb, formatTime, gainToDb, latestOnly, loopersOn, meterFill, parseDb, readSurface, setLevel, setMuted,
-  centsPlace, readReadouts, tunersOn, undoLastDub,
+  centsPlace, readReadouts, setLooperPlayback, tunersOn, undoLastDub,
 } from '../../web/remote/surface/surface.js';
 
 test('levels are decibels: conversions, text and typing', () => {
@@ -133,6 +133,15 @@ test('the surface shows tuners and can undo a looper\'s last dub', () =>
       await undoLastDub(ms, looper, 1);
       await pause(100);
       assert.equal(await dub(), 2);
+
+      // Reverse and half speed are switches on the looper, read back with the rest.
+      assert.deepEqual({ reverse: looper.reverse, half: looper.half }, { reverse: false, half: false });
+      await setLooperPlayback(ms, looper, 'reverse', true);
+      await setLooperPlayback(ms, looper, 'half', true);
+      const again = (await readSurface(ms)).loopers[0];
+      assert.deepEqual({ reverse: again.reverse, half: again.half }, { reverse: true, half: true });
+      await setLooperPlayback(ms, looper, 'half', false);
+      assert.equal((await readSurface(ms)).loopers[0].half, false);
     } finally {
       ms.close();
     }

@@ -1157,7 +1157,7 @@ bool Session::removeSlot(const std::string& strip, int slot, std::string& error)
     // References to slot numbers: the removed slot's go, later ones move up.
     // Returns "" for a reference to the removed slot.
     auto renumber = [&](const std::string& t) -> std::string {
-        for (const char* prefix : {"param:", "bypass:", "mix:"}) {
+        for (const char* prefix : {"param:", "readout:", "bypass:", "mix:"}) {
             const std::string p = prefix;
             if (t.rfind(p, 0) != 0) continue;
             const auto rest = t.substr(p.size());
@@ -1334,7 +1334,7 @@ bool Session::reorderSlots(const std::string& strip, const std::vector<int>& ord
     }
     // Parameter values, automation lanes and pinned controls follow their slot.
     auto remap = [&](const std::string& t) -> std::string {
-        for (const char* prefix : {"param:", "bypass:", "mix:"}) {
+        for (const char* prefix : {"param:", "readout:", "bypass:", "mix:"}) {
             const std::string p = prefix;
             if (t.rfind(p, 0) != 0) continue;
             const auto rest = t.substr(p.size());

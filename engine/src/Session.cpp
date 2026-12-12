@@ -559,6 +559,44 @@ void Session::clockKeyFromJson(const json& c, ClockModel& cm) {
     cm.keyRoot = ((c["key"].value("root", 0) % 12) + 12) % 12;
 }
 
+bool Session::writeChords(const std::string& clock, const std::string& text, double at, double& end, std::string& error) {
+    const ClockModel* c = findClockModel(clock);
+    if (!c) {
+        error = "no clock '" + clock + "'";
+        return false;
+    }
+    if (!std::isfinite(at) || at < 0.0) {
+        error = "chords start at a quarter of 0 or more";
+        return false;
+    }
+    double bar = 4.0;
+    std::vector<ChordPoint> had;
+    for (const auto& info : state().clocks)
+        if (info.id == c->id) {
+            bar = (info.map ? info.map->meterAt(at) : Meter{info.numerator, info.denominator}).quartersPerBar();
+            had = info.chords;
+        }
+    std::vector<ChordPoint> typed;
+    if (!parseChordText(text, at, bar, typed, end, error)) return false;
+    // What was inside the typed stretch goes; if the stretch cut a chord
+    // short, that chord picks up again where the text ends.
+    std::vector<ChordPoint> all;
+    const ChordPoint* running = nullptr;
+    for (const auto& p : had) {
+        if (p.quarter < at - 1e-9 || p.quarter >= end - 1e-9) all.push_back(p);
+        if (p.quarter < end - 1e-9) running = &p;
+    }
+    // (Only with chords further on: typed at the end of the song, the last typed chord holds.)
+    bool nextAtEnd = false, later = false;
+    for (const auto& p : had) {
+        nextAtEnd = nextAtEnd || std::fabs(p.quarter - end) < 1e-9;
+        later = later || p.quarter > end + 1e-9;
+    }
+    if (running && later && !nextAtEnd) all.push_back({end, running->root, running->type});
+    all.insert(all.end(), typed.begin(), typed.end());
+    return setChords(clock, std::move(all), error);
+}
+
 bool Session::setChords(const std::string& clock, std::vector<ChordPoint> chords, std::string& error) {
     ClockModel* c = findClockModel(clock);
     if (!c) {

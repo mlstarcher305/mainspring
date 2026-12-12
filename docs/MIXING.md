@@ -127,7 +127,10 @@ group holding signal tracks (lights) an **Intensity** in % (its main fader when 
 Not every track is about decibels. A track kind from an extension (lights, motors) **declares** its own
 list with `mixer.declareControls`, which replaces the built-in one: a main fader for intensity in %, a knob
 for speed in rpm, a button for strobe. Anyone can also **pin** extra controls (`mixer.pinControl`, or
-"Add a knob for a parameter" in the strip's menu), for example a synth's cutoff.
+"Add a knob for a parameter" in the strip's menu), for example a synth's cutoff. What a device shows can
+be pinned too: "Add a meter for a readout" in the same menu (or a `readout:SLOT:ID` target) puts a bar on
+the strip, so a compressor's gain reduction or a looper's place in its loop is in view while you mix. A
+meter only shows: it cannot be moved, automated or learned.
 
 Every control change goes through undo, can be automated by its target, and is themed. Right-click any
 knob, fader or button for **MIDI learn**: move a knob on a MIDI controller and it moves that control from
@@ -260,8 +263,10 @@ list of things (the Tuner's note) also has `text`, and the card shows that in pl
 | [Tuner](TUNER.md) | `note` (a name, in `text`), `cents` (-50 to 50), `frequency` (Hz) |
 | Any Faust module | one for each `hbargraph` or `vbargraph`, by its label, with the unit from `[unit:...]` |
 
-Readouts are not parameters: they cannot be set, automated, pinned or saved, and reading them is not
-an edit. A device with none gives an empty list, and so do plugins (AU, VST3 and CLAP) and racks for now.
+Readouts are not parameters: they cannot be set or automated, and reading them is not an edit. One can
+be pinned to its strip as a meter (`mixer.pinControl` with the target `readout:SLOT:ID`; see
+above, "Controls: what a strip shows"): the pin is saved with the project and follows the slot when slots move, and `mixer.controls`
+then gives its value with the strip's other controls, in the readout's own unit. A device with none gives an empty list, and so do plugins (AU, VST3 and CLAP) and racks for now.
 For device authors: a processor returns its list from `Processor::readouts()` and each value from
 `readout(index)`, which may be called on any thread while audio runs. `ReadoutInfo::names` gives the
 texts for a readout of the list kind.

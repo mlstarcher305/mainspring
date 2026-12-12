@@ -102,6 +102,7 @@ private:
     int scaleMask() const;         // the notes of the chosen scale as bits above its root; 0 = none
     int scaleRoot() const;
     int clockMask_ = 0, clockRoot_ = 0;  // the clock's key
+    std::vector<ChordPoint> chords_;      // the clock's chords: their tones are tinted
     void showTools();
     void drawController(juce::Graphics& g);
     void drawGhosts(juce::Graphics& g);

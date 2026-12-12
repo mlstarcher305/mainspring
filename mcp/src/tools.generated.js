@@ -547,6 +547,43 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_writeChords",
+    "method": "clocks.writeChords",
+    "description": "Write chords along a clock by name.\n\nChords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`); slash chords are not. The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Four bars typed from the start): {\"clock\":\"a\",\"text\":\"C Am Fmaj7 G7\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "The chords, for example `Dm7 G7 | Cmaj7`."
+        },
+        "at": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The quarter of the clock where the first bar starts. Default 0."
+        }
+      },
+      "required": [
+        "clock",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_setTempoChanges",
     "method": "clocks.setTempoChanges",
     "description": "Set every tempo along a clock: speed-ups, slow-downs and ramps.\n\nThe list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Ramp clock a from 120 to 140 over eight bars): {\"clock\":\"a\",\"tempos\":[{\"at\":0,\"bpm\":120,\"ramp\":true},{\"at\":32,\"bpm\":140}]}",
@@ -5228,8 +5265,10 @@ export const tools = [
               "enum": [
                 "fader",
                 "knob",
-                "toggle"
-              ]
+                "toggle",
+                "meter"
+              ],
+              "description": "meter is for a readout:SLOT:ID target and is set for you: it shows a value and cannot be moved. A meter's value is in the readout's own unit (its dB is already dB, not a gain)."
             },
             "unit": {
               "type": "string",
@@ -5253,7 +5292,7 @@ export const tools = [
               "type": "string",
               "minLength": 1,
               "maxLength": 300,
-              "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip)."
+              "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout."
             },
             "main": {
               "type": "boolean",
@@ -5327,7 +5366,7 @@ export const tools = [
               "target"
             ],
             "additionalProperties": false,
-            "description": "A control to add to a strip. Only target is needed for a parameter: range and label come from it.",
+            "description": "A control to add to a strip. Only target is needed for a parameter or a readout: range and label come from it.",
             "properties": {
               "id": {
                 "type": "string",
@@ -5343,8 +5382,10 @@ export const tools = [
                 "enum": [
                   "fader",
                   "knob",
-                  "toggle"
-                ]
+                  "toggle",
+                  "meter"
+                ],
+                "description": "meter is for a readout:SLOT:ID target and is set for you: it shows a value and cannot be moved. A meter's value is in the readout's own unit (its dB is already dB, not a gain)."
               },
               "unit": {
                 "type": "string",
@@ -5368,7 +5409,7 @@ export const tools = [
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 300,
-                "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip)."
+                "description": "What it moves: gain, pan, mute, solo, send:N, param:SLOT:ID, bypass:SLOT, mix:SLOT, port:PORT:NAME (an extension's output port) or value:NAME (a value kept for the strip). readout:SLOT:ID shows one of the readouts of the device in that slot (see mixer.readouts) as a meter on the strip, for example a compressor's gain reduction; label, unit and range come from the readout."
               },
               "main": {
                 "type": "boolean",

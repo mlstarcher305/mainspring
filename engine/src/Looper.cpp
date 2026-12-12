@@ -130,6 +130,8 @@ std::vector<ParameterInfo> Looper::parameters() const {
     ps.push_back(choices("input", "Input", {"Off", "On"}, 1));
     ps.push_back(choices("clear", "Clear", {"Keep", "Clear"}, 0));
     ps.push_back(choices("undo", "Last dub", {"Keep", "Undo"}, 0));
+    ps.push_back(choices("direction", "Direction", {"Forward", "Reverse"}, 0));
+    ps.push_back(choices("speed", "Speed", {"Normal", "Half"}, 0));
     return ps;
 }
 
@@ -167,6 +169,8 @@ void Looper::setParameter(int index, float value) {
             undoParam_ = v;
             break;
         }
+        case kDirection: reverse_ = choice(value, 2) == 1; break;
+        case kSpeed: half_ = choice(value, 2) == 1; break;
         default: break;
     }
 }
@@ -196,6 +200,7 @@ void Looper::enter(Mode next, const TimeInfo& time) {
     }
     if (next == Stop || (mode_ == Stop && next != Record)) position_ = 0;
     const bool startsDub = next == Overdub && mode_ != Overdub;
+    phase_ = 0;
     mode_ = next;
     if (startsDub) beginTake();
 }
@@ -232,20 +237,47 @@ void Looper::run(float* const* audio, int channels, int from, int to) {
             }
         } else if ((mode_ == Play || mode_ == Overdub) && length_ > 0) {
             // A short fade at both ends keeps the loop point from clicking.
-            const int64_t edge = std::min(position_, length_ - 1 - position_);
-            const float window = edge >= fade_ ? 1.0f : static_cast<float>(edge) / static_cast<float>(fade_);
-            const bool has = position_ < filled_;
-            if (moving_) moveChunk(position_ / kChunk);
+            const auto window = [this](int64_t p) {
+                const int64_t edge = std::min(p, length_ - 1 - p);
+                return edge >= fade_ ? 1.0f : static_cast<float>(edge) / static_cast<float>(fade_);
+            };
+            if (!half_) phase_ = 0;
+            // At half speed every sample of the loop lasts two: the second is
+            // halfway to the next one, and that is when a dub is written and
+            // the place moves on.
+            const bool between = phase_ == 1;
+            const bool last = !half_ || between;
+            int64_t beyond = position_ + (reverse_ ? -1 : 1);
+            if (beyond >= length_) beyond = 0;
+            if (beyond < 0) beyond = length_ - 1;
+            if (moving_) {
+                moveChunk(position_ / kChunk);
+                if (between) moveChunk(beyond / kChunk);
+            }
             const int live = moving_ ? 1 - cur_ : cur_;
+            const bool has = position_ < filled_;
+            // The part of a set-length loop that was never recorded: going
+            // forwards it is filled as it is passed (with silence, or the dub).
+            const bool fills = !has && !reverse_ && position_ == filled_ && last;
+            const float here = window(position_);
             for (int c = 0; c < 2; ++c) {
                 float& cell = loop_[live][c][static_cast<size_t>(position_)];
                 const float was = has ? cell : 0.0f;
-                if (mode_ == Overdub) cell = was * feedback_ + audio[std::min(c, channels - 1)][i];
-                if (c < channels) audio[c][i] = audio[c][i] * dry + was * window * level_;
+                float out = was * here;
+                if (between) {
+                    const float then = beyond < filled_ ? loop_[live][c][static_cast<size_t>(beyond)] : 0.0f;
+                    out = 0.5f * (out + then * window(beyond));
+                }
+                const float in = audio[std::min(c, channels - 1)][i];
+                if (mode_ == Overdub && last && (has || fills)) cell = was * feedback_ + (between ? 0.5f * (held_[c] + in) : in);
+                else if (fills) cell = 0.0f;
+                held_[c] = in;
+                if (c < channels) audio[c][i] = audio[c][i] * dry + out * level_;
             }
-            if (mode_ == Overdub && !has) filled_ = position_ + 1;
+            if (fills) filled_ = position_ + 1;
             for (int c = 2; c < channels; ++c) audio[c][i] *= dry;
-            if (++position_ >= length_) position_ = 0;
+            if (half_) phase_ = 1 - phase_;
+            if (last) position_ = beyond;
         } else {
             for (int c = 0; c < channels; ++c) audio[c][i] *= dry;
         }

@@ -15,6 +15,13 @@ const Theme& T() { return Theme::current(); }
 
 juce::String formatControl(const ControlSpec& c, double v) {
     if (c.kind == "toggle") return v >= (c.min + c.max) * 0.5 ? "on" : "off";
+    if (c.kind == "meter") {
+        // A readout's value is already in its unit (dB is dB, not a gain to convert).
+        const double span = std::abs(c.max - c.min);
+        juce::String text(v, span >= 100 ? 0 : span >= 10 ? 1 : 2);
+        if (!c.unit.empty()) text << (c.unit == "%" ? "" : " ") << juce::String(c.unit);
+        return text;
+    }
     if (c.unit == "dB") {
         if (v <= 0.00001) return "-inf dB";
         const double db = 20.0 * std::log10(v);

@@ -416,6 +416,12 @@ public:
     // an empty one clears it. Scale effects set to Chord follow them and
     // editors show them. One undo step.
     bool setChords(const std::string& clock, std::vector<ChordPoint> chords, std::string& error);
+    // Writes chords by name from `at` (a quarter of the clock) on: "C Am | F G7".
+    // See parseChordText. The bars are as long as the clock's meter at `at`
+    // makes them. Chords already inside the stretch the text covers are
+    // replaced; the rest stay, and with chords further on, a chord the stretch
+    // cut into picks up again where the text ends. One undo step. `end` is where the text ended.
+    bool writeChords(const std::string& clock, const std::string& text, double at, double& end, std::string& error);
     static constexpr int kMaxChords = 4096;
     // Links `clock` to `parent` at a tempo ratio from the parent's next bar.
     bool link(const std::string& clock, const std::string& parent, double ratio);
