@@ -26,6 +26,18 @@ test('its seven MIDI effects show up and load into a MIDI track', async () => {
     assert.deepEqual(loaded.params.map((p) => p.id), ['semitones', 'octaves']);
     const set = await ms.midifx.setParameter({ track: track.id, index: 0, id: 'semitones', value: 7 });
     assert.equal(set.params[0].value, 7);
+
+    // Every effect of the pack loads in the host with its parameters.
+    for (const fx of fromPack.filter((e) => e.name !== 'Transpose')) {
+      await ms.midifx.add({ track: track.id, kind: 'wasm', path: fx.path });
+      const index = (await ms.midifx.list({ track: track.id })).effects.length - 1;
+      const there = await waitFor(async () => {
+        const one = (await ms.midifx.list({ track: track.id })).effects[index];
+        return one && !one.loading && (one.loaded || one.error) ? one : null;
+      }, 5000, `${fx.name} to load`);
+      assert.equal(there.error, '', fx.name);
+      assert.ok(there.params.length >= 1, `${fx.name} has parameters`);
+    }
   });
 });
 
