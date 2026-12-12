@@ -24,6 +24,9 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Overdrive | `modules/effects/overdrive.dsp` | Warmth to fuzz: drive into a soft ceiling, `bite` for a buzzier, lopsided edge, tone, level, mix |
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
+| Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
+| Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
+| Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
 
 Want to hear them before opening the app? The Mac download has short renders of each one in
 `modules/renders/` (the same files the automated tests compare against).
@@ -192,6 +195,38 @@ turn `mix` down so the original comes through beside the driven sound.
 | release | 5 to 2000 ms | 120 | How fast it closes after that |
 
 Both sides open and close together, from the louder of the two.
+
+### Flanger
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| rate | 0.02 to 8 Hz | 0.25 | How fast the comb sweeps |
+| depth | 0 to 1 | 0.7 | How far the delay swings: up to 6 ms more than `delay` |
+| delay | 0.1 to 5 ms | 0.5 | The shortest delay; shorter sweeps higher |
+| feedback | -0.95 to 0.95 | 0.5 | Sends the result back in for a ringing, metallic sweep; negative values ring on the pitches in between |
+| spread | 0 to 1 | 0.5 | How far the right side trails the left; 0 = mono |
+| mix | 0 to 1 | 1 | 0 = the original only, 1 = the deepest comb |
+
+### Crush
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| bits | 1 to 16 | 8 | How many bits each sample keeps: 16 is clean, 8 is gritty, 2 is a buzz |
+| rate | 200 to 48000 Hz | 12000 | Samples a second; lower gives the ringing tones of an old sampler |
+| mix | 0 to 1 | 1 | 0 = the original only, 1 = the crushed sound only |
+
+### Auto Wah
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| sensitivity | -12 to 36 dB | 12 | How easily the filter opens; turn up for quiet sounds |
+| low | 80 to 2000 Hz | 300 | Where the peak rests while it is quiet |
+| range | 0 to 5 octaves | 3 | How far it can open |
+| resonance | 0 to 1 | 0.6 | How sharp the peak is |
+| attack | 1 to 200 ms | 10 | How fast it opens |
+| release | 10 to 2000 ms | 150 | How fast it falls back |
+| direction | 0 or 1 | 0 | 0 = opens when louder, 1 = closes when louder |
+| mix | 0 to 1 | 1 | 0 = the original only, 1 = the filtered sound only |
 
 ### Utility
 

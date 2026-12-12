@@ -935,6 +935,143 @@ TEST_SUITE("modules") {
         checkSpeed("utility", ref);
     }
 
+    TEST_CASE("flanger: mix 0 is the original, the comb sweeps across a tone, and feedback stays bounded") {
+        const auto in = sine(1000.0, 5.0, 0.5);
+        auto dry = render(*load("effects/flanger.dsp", {{"mix", 0.f}}).processor, 1.0, &in);
+        CHECK(rms(dry.audio, 0.3, 1.0) == doctest::Approx(rms(in, 0.3, 1.0)).epsilon(0.01));
+        // A fixed delay of half a millisecond cancels 1 kHz (half a wave late) and doubles 2 kHz.
+        auto fixed = [&](double hz) {
+            const auto tone = sine(hz, 1.0, 0.5);
+            auto r = render(*load("effects/flanger.dsp", {{"depth", 0.f}, {"delay", 0.5f}, {"feedback", 0.f}}).processor, 1.0, &tone);
+            return rms(r.audio, 0.5, 1.0) / rms(tone, 0.5, 1.0);
+        };
+        CHECK(fixed(1000.0) < 0.02);
+        CHECK(fixed(2000.0) == doctest::Approx(1.0).epsilon(0.02));
+        // Sweeping, the tone comes and goes.
+        auto wet = render(*load("effects/flanger.dsp", {{"rate", 0.5f}, {"depth", 1.f}, {"feedback", 0.f}}).processor, 5.0, &in);
+        double low = 1e9, high = 0.0;
+        for (double t = 1.0; t < 4.95; t += 0.01) {
+            const double v = rms(wet.audio, t, t + 0.01);
+            low = std::min(low, v);
+            high = std::max(high, v);
+        }
+        CHECK(low < high * 0.1);
+        CHECK(allFinite(wet.audio));
+        // Spread makes the sides differ; none keeps them the same.
+        auto sidesApart = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = a.numFrames() / 2; i < a.numFrames(); ++i) d = std::max(d, std::abs(double(a.channels[0][i]) - a.channels[1][i]));
+            return d;
+        };
+        CHECK(sidesApart(wet.audio) > 0.05);
+        auto mono = render(*load("effects/flanger.dsp", {{"spread", 0.f}}).processor, 2.0, &in);
+        CHECK(sidesApart(mono.audio) < 1e-5);
+        for (float fb : {0.95f, -0.95f}) {
+            const auto p = phrase(3.0);
+            auto ringing = render(*load("effects/flanger.dsp", {{"feedback", fb}, {"depth", 1.f}, {"rate", 2.f}}).processor, 3.0, &p);
+            CHECK(allFinite(ringing.audio));
+            CHECK(peak(ringing.audio) < 3.0);
+        }
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/flanger.dsp").processor, 2.0, &p);
+        checkReference("flanger", ref.audio);
+        checkSpeed("flanger", ref);
+    }
+
+    TEST_CASE("crush: fewer bits mean fewer levels, a lower rate holds each sample, and 16 bits at full rate is clean") {
+        const auto in = sine(440.0, 1.0, 0.5);
+        auto levels = [](const AudioData& a) {
+            std::vector<float> seen;
+            for (size_t i = a.numFrames() / 2; i < a.numFrames(); ++i)
+                if (std::find(seen.begin(), seen.end(), a.channels[0][i]) == seen.end()) seen.push_back(a.channels[0][i]);
+            return seen.size();
+        };
+        auto clean = render(*load("effects/crush.dsp", {{"bits", 16.f}, {"rate", 48000.f}}).processor, 1.0, &in);
+        double worst = 0.0;
+        for (size_t i = in.numFrames() / 2; i < in.numFrames(); ++i) worst = std::max(worst, std::abs(double(clean.audio.channels[0][i]) - in.channels[0][i]));
+        CHECK(worst < 1.0 / 32768.0);
+        // Three bits: steps of a quarter, and a tone at half level lands on -0.5 to 0.5: five levels.
+        auto three = render(*load("effects/crush.dsp", {{"bits", 3.f}, {"rate", 48000.f}}).processor, 1.0, &in);
+        CHECK(levels(three.audio) == 5);
+        for (size_t i = three.audio.numFrames() / 2; i < three.audio.numFrames(); i += 37) {
+            const double v = three.audio.channels[0][i] * 4.0;
+            CHECK(std::abs(v - std::round(v)) < 1e-6);
+        }
+        // At 4800 a second each value is held for ten samples.
+        auto slow = render(*load("effects/crush.dsp", {{"bits", 16.f}, {"rate", 4800.f}}).processor, 1.0, &in);
+        int changes = 0;
+        const size_t from = slow.audio.numFrames() / 2, to = slow.audio.numFrames();
+        for (size_t i = from + 1; i < to; ++i)
+            if (slow.audio.channels[0][i] != slow.audio.channels[0][i - 1]) ++changes;
+        CHECK(changes == doctest::Approx(2400).epsilon(0.02));
+        // Both sides are caught together, and mix 0 is the original.
+        CHECK(rms(slow.audio, 0.5, 1.0, 1) == doctest::Approx(rms(slow.audio, 0.5, 1.0, 0)).epsilon(0.001));
+        auto dry = render(*load("effects/crush.dsp", {{"bits", 2.f}, {"rate", 1000.f}, {"mix", 0.f}}).processor, 1.0, &in);
+        CHECK(rms(dry.audio, 0.5, 1.0) == doctest::Approx(rms(in, 0.5, 1.0)).epsilon(0.001));
+        auto harsh = render(*load("effects/crush.dsp", {{"bits", 1.f}, {"rate", 200.f}}).processor, 1.0, &in);
+        CHECK(allFinite(harsh.audio));
+        CHECK(peak(harsh.audio) <= 1.0);
+
+        const auto p = phrase(2.0);
+        auto ref = render(*load("effects/crush.dsp").processor, 2.0, &p);
+        checkReference("crush", ref.audio);
+        checkSpeed("crush", ref);
+    }
+
+    TEST_CASE("auto wah: louder playing opens the filter, and direction turns it round") {
+        // A low tone that drives the filter, with a quiet high tone riding on it to show how open it is.
+        auto probe = [](double drive) {
+            AudioData a = sine(200.0, 1.5, drive);
+            const auto high = sine(3000.0, 1.5, 0.01);
+            for (size_t c = 0; c < a.channels.size(); ++c)
+                for (size_t i = 0; i < a.numFrames(); ++i) a.channels[c][i] += high.channels[c][i];
+            return a;
+        };
+        auto partial = [](const AudioData& a, double hz) {
+            double re = 0.0, im = 0.0;
+            const size_t from = a.numFrames() * 2 / 3, n = a.numFrames() - from;
+            for (size_t i = from; i < a.numFrames(); ++i) {
+                const double w = 2 * std::numbers::pi * hz * double(i) / kRate;
+                re += a.channels[0][i] * std::cos(w);
+                im += a.channels[0][i] * std::sin(w);
+            }
+            return 2.0 * std::sqrt(re * re + im * im) / double(n);
+        };
+        auto highs = [&](double drive, float direction) {
+            const auto in = probe(drive);
+            auto r = render(*load("effects/autowah.dsp", {{"sensitivity", 12.f}, {"resonance", 0.f}, {"direction", direction}}).processor, 1.5, &in);
+            CHECK(allFinite(r.audio));
+            return partial(r.audio, 3000.0);
+        };
+        // Quiet: the filter rests at 300 Hz and the high tone is all but gone. Loud: it is open past 2 kHz.
+        CHECK(highs(0.01, 0.f) < 0.01 * 0.05);
+        CHECK(highs(0.25, 0.f) > 0.01 * 0.3);
+        // The other way round.
+        CHECK(highs(0.01, 1.f) > 0.01 * 0.3);
+        CHECK(highs(0.25, 1.f) < 0.01 * 0.05);
+
+        // It falls back after the sound stops being loud: release sets how fast.
+        AudioData burst = probe(0.25);
+        for (auto& ch : burst.channels)
+            for (size_t i = static_cast<size_t>(0.5 * kRate); i < ch.size(); ++i) ch[i] = 0.01f * static_cast<float>(std::sin(2 * std::numbers::pi * 3000.0 * double(i) / kRate));
+        auto after = [&](float release) {
+            auto r = render(*load("effects/autowah.dsp", {{"resonance", 0.f}, {"release", release}}).processor, 1.5, &burst);
+            return rms(r.audio, 0.6, 0.7);
+        };
+        CHECK(after(20.f) < after(2000.f) * 0.2);
+
+        const auto p = phrase(2.0);
+        auto dry = render(*load("effects/autowah.dsp", {{"mix", 0.f}}).processor, 2.0, &p);
+        CHECK(rms(dry.audio, 0.1, 2.0) == doctest::Approx(rms(p, 0.1, 2.0)).epsilon(0.001));
+        auto loudest = render(*load("effects/autowah.dsp", {{"resonance", 1.f}, {"sensitivity", 36.f}}).processor, 2.0, &p);
+        CHECK(allFinite(loudest.audio));
+        CHECK(peak(loudest.audio) <= 1.0);
+        auto ref = render(*load("effects/autowah.dsp").processor, 2.0, &p);
+        checkReference("autowah", ref.audio);
+        checkSpeed("auto wah", ref);
+    }
+
     TEST_CASE("limiter: nothing passes the ceiling, quiet sound is left alone, and it says how late it is") {
         const double ceiling = std::pow(10.0, -1.0 / 20.0);
         const auto loud = phrase(2.0);
