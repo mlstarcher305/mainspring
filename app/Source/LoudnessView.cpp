@@ -156,7 +156,7 @@ LoudnessView::LoudnessView(Session& session, juce::File appData) : session_(sess
     };
     addAndMakeVisible(reset_);
     rebuildSources();
-    startTimerHz(10);
+    startTimerHz(20);
 }
 
 LoudnessView::~LoudnessView() = default;
@@ -211,12 +211,28 @@ void LoudnessView::showTargetMenu() {
 }
 
 void LoudnessView::timerCallback() {
+    // The spectrum moves 20 times a second, the loudness readings 10.
+    ++tick_;
+    if (isShowing()) {
+        Session::SpectrumInfo sp;
+        if (session_.spectrum(strip_, 96, sp)) {
+            if (spectrum_.size() != sp.levels.size()) spectrum_.assign(sp.levels.size(), Spectrum::kFloor);
+            for (size_t i = 0; i < sp.levels.size(); ++i) spectrum_[i] = std::max(sp.levels[i], spectrum_[i] - 2.5f);
+            spectrumHz_ = std::move(sp.frequencies);
+        } else {
+            spectrum_.clear();
+        }
+    }
+    if (tick_ % 2 != 0) {
+        if (isShowing() && !spectrum_.empty()) repaint();
+        return;
+    }
     valid_ = session_.loudness(strip_, info_);
     if (!valid_) {
         rebuildSources();  // the group is gone: back to the mix
         valid_ = session_.loudness(strip_, info_);
     }
-    if (++tick_ % 10 == 0) rebuildSources();  // groups renamed, added or removed
+    if (tick_ % 20 == 0) rebuildSources();  // groups renamed, added or removed
     shortHistory_[static_cast<size_t>(historyHead_)] = info_.shortTerm;
     momentaryHistory_[static_cast<size_t>(historyHead_)] = info_.momentary;
     historyHead_ = (historyHead_ + 1) % kHistory;
@@ -354,6 +370,58 @@ void LoudnessView::paint(juce::Graphics& g) {
     // History: a minute of short-term loudness (momentary faint behind it),
     // the target and the integrated loudness as lines.
     if (r.getHeight() < 60) return;
+    // With room to spare the lower part shows the spectrum.
+    juce::Rectangle<int> spectrumArea;
+    if (r.getHeight() >= 200 && !spectrum_.empty()) spectrumArea = r.removeFromBottom(r.getHeight() * 45 / 100);
+    if (!spectrumArea.isEmpty()) {
+        auto area = spectrumArea.toFloat().reduced(0.0f, 6.0f);
+        auto dbScale = area.removeFromLeft(26.0f);
+        auto hzScale = area.removeFromBottom(13.0f);
+        g.setColour(t.meterBack);
+        g.fillRoundedRectangle(area, 3.0f);
+        constexpr float kTop = 0.0f, kBottom = -90.0f, kLowHz = 20.0f, kHighHz = 20000.0f;
+        auto yOfDb = [&](float db) { return area.getY() + area.getHeight() * std::clamp((kTop - db) / (kTop - kBottom), 0.0f, 1.0f); };
+        auto xOfHz = [&](float hz) {
+            return area.getX() + area.getWidth() * std::clamp(std::log(hz / kLowHz) / std::log(kHighHz / kLowHz), 0.0f, 1.0f);
+        };
+        g.setFont(t.font(t.smallFontSize - 1.0f));
+        for (float db = -30.0f; db > kBottom; db -= 30.0f) {
+            g.setColour(t.gridBeat);
+            g.drawHorizontalLine(static_cast<int>(yOfDb(db)), area.getX(), area.getRight());
+            g.setColour(t.textDim);
+            g.drawText(juce::String(static_cast<int>(db)), dbScale.withY(yOfDb(db) - 6.0f).withHeight(12.0f).toNearestInt(),
+                       juce::Justification::centredRight);
+        }
+        const std::pair<float, const char*> marks[] = {{100.0f, "100"}, {1000.0f, "1k"}, {10000.0f, "10k"}};
+        for (const auto& [hz, name] : marks) {
+            const float x = xOfHz(hz);
+            g.setColour(t.gridBeat);
+            g.drawVerticalLine(static_cast<int>(x), area.getY(), area.getBottom());
+            g.setColour(t.textDim);
+            g.drawText(name, juce::Rectangle<float>(x - 16.0f, hzScale.getY(), 32.0f, hzScale.getHeight()).toNearestInt(),
+                       juce::Justification::centred);
+        }
+        juce::Path curve;
+        const size_t n = std::min(spectrum_.size(), spectrumHz_.size());
+        for (size_t i = 0; i < n; ++i) {
+            const float x = xOfHz(spectrumHz_[i]), y = yOfDb(spectrum_[i]);
+            if (i == 0) curve.startNewSubPath(x, y);
+            else curve.lineTo(x, y);
+        }
+        if (n > 1) {
+            juce::Path fill = curve;
+            fill.lineTo(xOfHz(spectrumHz_[n - 1]), area.getBottom());
+            fill.lineTo(xOfHz(spectrumHz_[0]), area.getBottom());
+            fill.closeSubPath();
+            g.saveState();
+            g.reduceClipRegion(area.toNearestInt());
+            g.setColour(t.accent.withAlpha(0.18f));
+            g.fillPath(fill);
+            g.setColour(t.accent);
+            g.strokePath(curve, juce::PathStrokeType(1.4f));
+            g.restoreState();
+        }
+    }
     auto graph = r.toFloat().reduced(0.0f, 6.0f);
     auto scale = graph.removeFromLeft(26.0f);
     g.setColour(t.meterBack);

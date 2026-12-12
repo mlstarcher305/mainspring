@@ -5301,6 +5301,42 @@ export const commands = [
   },
   {
     "namespace": "mixer",
+    "verb": "spectrum",
+    "method": "mixer.spectrum",
+    "summary": "Read the spectrum of the mix outputs or of a sum group, now.",
+    "description": "How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "\"mix\" (the default) for the mix outputs, or a sum group's id."
+      },
+      {
+        "name": "bands",
+        "flag": "bands",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many bands, 8 to 256 (other values are brought into that range)."
+      }
+    ],
+    "example": {
+      "name": "Eight bands of the main group before playing",
+      "argv": [
+        "mixer",
+        "spectrum",
+        "--strip",
+        "main",
+        "--bands",
+        "8"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
     "verb": "set-slot-bypass",
     "method": "mixer.setSlotBypass",
     "summary": "Bypass a slot, or bring it back.",

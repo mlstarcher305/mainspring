@@ -15,6 +15,7 @@
 
 #include "signalbox/Clock.h"
 #include "signalbox/Loudness.h"
+#include "signalbox/Spectrum.h"
 #include "signalbox/Modulator.h"
 #include "signalbox/Retire.h"
 #include "signalbox/Slot.h"
@@ -267,6 +268,8 @@ public:
     // Loudness, true peak and stereo image of the group's post-fader signal
     // (what it sends on), since its last reset.
     Loudness loudness;
+    // The newest stretch of the same signal, for a spectrum analyzer.
+    Spectrum spectrum;
 
     Slot& insert(int i) { return inserts_.at(i); }
     SlotChain& inserts() { return inserts_; }
@@ -322,6 +325,8 @@ public:
     void collectGarbage();
     // Loudness of the mix pair (LUFS) since the last reset.
     Loudness& loudness() { return loudness_; }
+    // The newest stretch of the mix pair, for a spectrum analyzer.
+    Spectrum& spectrum() { return spectrum_; }
     // Samples between the timeline and the outputs (largest path).
     int latency() const { return latency_.load(std::memory_order_relaxed); }
     // Offline rendering only: set before rendering, cleared after.
@@ -365,6 +370,7 @@ private:
     std::vector<float*> pairPtrs_;
     std::atomic<MixTap*> tap_{nullptr};
     Loudness loudness_;
+    Spectrum spectrum_;
 };
 
 // The value of `target` from a set, or `fallback` when no lane covers it.

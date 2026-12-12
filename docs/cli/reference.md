@@ -2505,6 +2505,23 @@ Example, the main group before playing:
 signalbox mixer loudness --strip main
 ```
 
+### signalbox mixer spectrum
+
+Read the spectrum of the mix outputs or of a sum group, now.
+
+```
+signalbox mixer spectrum [--strip <string>] [--bands <integer>]
+```
+
+- `--strip` (string): "mix" (the default) for the mix outputs, or a sum group's id.
+- `--bands` (integer): How many bands, 8 to 256 (other values are brought into that range).
+
+Example, eight bands of the main group before playing:
+
+```sh
+signalbox mixer spectrum --strip main --bands 8
+```
+
 ### signalbox mixer set-slot-bypass
 
 Bypass a slot, or bring it back.

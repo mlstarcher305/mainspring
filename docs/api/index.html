@@ -143,6 +143,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.meters">mixer.meters</a>
 <a href="#mixer.resetMeters">mixer.resetMeters</a>
 <a href="#mixer.loudness">mixer.loudness</a>
+<a href="#mixer.spectrum">mixer.spectrum</a>
 <a href="#mixer.setSlotBypass">mixer.setSlotBypass</a>
 <a href="#mixer.setSlotMix">mixer.setSlotMix</a>
 <a href="#mixer.setSlotSidechain">mixer.setSlotSidechain</a>
@@ -5844,6 +5845,62 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/mixer/loudness &quot;drums&quot;</pre>
+</section>
+<section class="m" id="mixer.spectrum"><h3>mixer.spectrum</h3><p class="sum">Read the spectrum of the mix outputs or of a sum group, now.</p>
+<p class="desc">How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>strip</code></td><td><code>StripId</code></td><td>&quot;mix&quot; (the default) for the mix outputs, or a sum group's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bands</code></td><td><code>number</code></td><td>How many bands, 8 to 256 (other values are brought into that range).</td></tr>
+</table>
+<div>Result: <code>{ /** &quot;mix&quot; or the group's id. */ strip: string; /** The engine's sample rate, Hz. */ sampleRate: number; /** The centre of each band, Hz, low to high. */ frequencies: number[]; /** The level of each band, dBFS (-120 for nothing). */ levels: number[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Eight bands of the main group before playing</div>
+<pre>await ms.mixer.spectrum({ strip: &quot;main&quot;, bands: 8 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.spectrum&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;main&quot;,
+    &quot;bands&quot;: 8
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;strip&quot;: &quot;main&quot;,
+  &quot;sampleRate&quot;: 48000,
+  &quot;frequencies&quot;: [
+    30.8,
+    73,
+    173.2,
+    410.7,
+    973.9,
+    2309.6,
+    5476.8,
+    12987.6
+  ],
+  &quot;levels&quot;: [
+    -120,
+    -120,
+    -120,
+    -120,
+    -120,
+    -120,
+    -120,
+    -120
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A track has no spectrum</div>
+<pre>await ms.mixer.spectrum({ strip: &quot;drums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.spectrum&quot;,
+  &quot;params&quot;: {
+    &quot;strip&quot;: &quot;drums&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="mixer.setSlotBypass"><h3>mixer.setSlotBypass</h3><p class="sum">Bypass a slot, or bring it back.</p>
 <p class="desc">A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.</p>

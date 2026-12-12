@@ -2919,6 +2919,24 @@ export type MixerLoudnessResult = {
     strip: string;
     loudness: LoudnessMeter;
 };
+/** Parameters of mixer.spectrum. */
+export interface MixerSpectrumParams {
+    /** "mix" (the default) for the mix outputs, or a sum group's id. */
+    strip?: StripId;
+    /** How many bands, 8 to 256 (other values are brought into that range). */
+    bands?: number;
+}
+/** Result of mixer.spectrum. */
+export type MixerSpectrumResult = {
+    /** "mix" or the group's id. */
+    strip: string;
+    /** The engine's sample rate, Hz. */
+    sampleRate: number;
+    /** The centre of each band, Hz, low to high. */
+    frequencies: number[];
+    /** The level of each band, dBFS (-120 for nothing). */
+    levels: number[];
+};
 /** Parameters of mixer.setSlotBypass. */
 export interface MixerSetSlotBypassParams {
     /** The track, bus or "master". */
@@ -4292,6 +4310,10 @@ export interface Methods {
         params: MixerLoudnessParams;
         result: MixerLoudnessResult;
     };
+    "mixer.spectrum": {
+        params: MixerSpectrumParams;
+        result: MixerSpectrumResult;
+    };
     "mixer.setSlotBypass": {
         params: MixerSetSlotBypassParams;
         result: MixerSetSlotBypassResult;
@@ -5239,6 +5261,12 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         loudness: (params?: MixerLoudnessParams) => Promise<MixerLoudnessResult>;
+        /**
+         * Read the spectrum of the mix outputs or of a sum group, now.
+         * How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.
+         * Errors: NotFound.
+         */
+        spectrum: (params?: MixerSpectrumParams) => Promise<MixerSpectrumResult>;
         /**
          * Bypass a slot, or bring it back.
          * A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.

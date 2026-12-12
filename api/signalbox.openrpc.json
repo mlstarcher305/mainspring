@@ -15440,6 +15440,133 @@
       "description": "Integrated loudness, loudness range and the maxima count from the last mixer.resetMeters for that strip (or for every strip). Tracks and vca groups have no loudness meter."
     },
     {
+      "name": "mixer.spectrum",
+      "summary": "Read the spectrum of the mix outputs or of a sum group, now.",
+      "description": "How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.",
+      "params": [
+        {
+          "name": "strip",
+          "description": "\"mix\" (the default) for the mix outputs, or a sum group's id.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/StripId"
+          }
+        },
+        {
+          "name": "bands",
+          "description": "How many bands, 8 to 256 (other values are brought into that range).",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "default": 64
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "strip",
+            "sampleRate",
+            "frequencies",
+            "levels"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "strip": {
+              "type": "string",
+              "description": "\"mix\" or the group's id."
+            },
+            "sampleRate": {
+              "type": "number",
+              "description": "The engine's sample rate, Hz."
+            },
+            "frequencies": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "The centre of each band, Hz, low to high."
+            },
+            "levels": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "The level of each band, dBFS (-120 for nothing)."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "x-permission": "mixer",
+      "examples": [
+        {
+          "name": "Eight bands of the main group before playing",
+          "params": [
+            {
+              "name": "strip",
+              "value": "main"
+            },
+            {
+              "name": "bands",
+              "value": 8
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "strip": "main",
+              "sampleRate": 48000,
+              "frequencies": [
+                30.8,
+                73.0,
+                173.2,
+                410.7,
+                973.9,
+                2309.6,
+                5476.8,
+                12987.6
+              ],
+              "levels": [
+                -120,
+                -120,
+                -120,
+                -120,
+                -120,
+                -120,
+                -120,
+                -120
+              ]
+            }
+          },
+          "x-check": [
+            "/strip",
+            "/levels",
+            "/frequencies/0",
+            "/frequencies/7"
+          ]
+        },
+        {
+          "name": "A track has no spectrum",
+          "params": [
+            {
+              "name": "strip",
+              "value": "drums"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "mixer.setSlotBypass",
       "summary": "Bypass a slot, or bring it back.",
       "description": "A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.",

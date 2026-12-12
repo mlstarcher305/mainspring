@@ -51,7 +51,7 @@ private:
 // The full loudness meter (view "loudness"): the mix outputs or any sum
 // group. Momentary, short-term and integrated loudness against a target,
 // loudness range, true peak, phase correlation, stereo width and balance,
-// and a minute of short-term history. Reset starts integrated, range and the
+// a minute of short-term history and, where there is room, a spectrum. Reset starts integrated, range and the
 // maxima again.
 class LoudnessView final : public juce::Component, private juce::Timer {
 public:
@@ -84,6 +84,8 @@ private:
     std::array<float, kHistory> shortHistory_{}, momentaryHistory_{};
     int historyHead_ = 0, historyCount_ = 0;
     int tick_ = 0;
+    // The spectrum now, falling back smoothly: dBFS per band, low to high.
+    std::vector<float> spectrum_, spectrumHz_;
     juce::Rectangle<int> body_;
 };
 

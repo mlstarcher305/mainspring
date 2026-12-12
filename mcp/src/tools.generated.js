@@ -5553,6 +5553,34 @@ export const tools = [
     }
   },
   {
+    "name": "mixer_spectrum",
+    "method": "mixer.spectrum",
+    "description": "Read the spectrum of the mix outputs or of a sum group, now.\n\nHow much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.\n\nCan fail with: 1001 Not found.\n\nExample (Eight bands of the main group before playing): {\"strip\":\"main\",\"bands\":8}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "\"mix\" (the default) for the mix outputs, or a sum group's id."
+        },
+        "bands": {
+          "type": "integer",
+          "default": 64,
+          "description": "How many bands, 8 to 256 (other values are brought into that range)."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "mixer_setSlotBypass",
     "method": "mixer.setSlotBypass",
     "description": "Bypass a slot, or bring it back.\n\nA bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Bypass the bells' instrument): {\"strip\":\"bells\",\"slot\":0,\"bypass\":true}",

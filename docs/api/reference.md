@@ -9959,6 +9959,87 @@ await ms.mixer.loudness({ strip: "drums" });
 // error 1001
 ```
 
+### mixer.spectrum
+
+Read the spectrum of the mix outputs or of a sum group, now. How much of each pitch range is in the signal over the last 4096 samples (85 ms at 48 kHz): one level per band, in dBFS, with the bands spaced evenly in pitch from 20 Hz to 20 kHz. Each band reads its strongest frequency, so a full-scale sine reads 0 and silence -120. Read it a few times a second to draw an analyzer. Tracks and vca groups have no spectrum.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | no | "mix" (the default) for the mix outputs, or a sum group's id. (1 to 64 characters) |
+| `bands` | `number` | no | How many bands, 8 to 256 (other values are brought into that range). |
+
+Result: `{ /** "mix" or the group's id. */ strip: string; /** The engine's sample rate, Hz. */ sampleRate: number; /** The centre of each band, Hz, low to high. */ frequencies: number[]; /** The level of each band, dBFS (-120 for nothing). */ levels: number[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, Eight bands of the main group before playing:
+
+```ts
+await ms.mixer.spectrum({ strip: "main", bands: 8 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.spectrum",
+  "params": {
+    "strip": "main",
+    "bands": 8
+  }
+}
+```
+
+```json
+{
+  "strip": "main",
+  "sampleRate": 48000,
+  "frequencies": [
+    30.8,
+    73,
+    173.2,
+    410.7,
+    973.9,
+    2309.6,
+    5476.8,
+    12987.6
+  ],
+  "levels": [
+    -120,
+    -120,
+    -120,
+    -120,
+    -120,
+    -120,
+    -120,
+    -120
+  ]
+}
+```
+
+Example, A track has no spectrum:
+
+```ts
+await ms.mixer.spectrum({ strip: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.spectrum",
+  "params": {
+    "strip": "drums"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### mixer.setSlotBypass
 
 Bypass a slot, or bring it back. A bypassed effect passes its input through and is not run; a bypassed instrument goes silent. The change glides over about 10 ms. Undoable.

@@ -1056,6 +1056,14 @@ public:
     // "master" is the main group). False for tracks, vca groups (no audio of
     // their own) and unknown ids.
     bool loudness(const std::string& strip, LoudnessInfo& out) const;
+    // The spectrum of the same signal now: `bands` (8 to 256) levels in dBFS,
+    // evenly spaced in pitch from 20 Hz to 20 kHz, over the last 4096 samples.
+    struct SpectrumInfo {
+        double sampleRate = 48000.0;
+        std::vector<float> frequencies;  // each band's centre, Hz
+        std::vector<float> levels;       // dBFS; a full-scale sine reads 0, silence -120
+    };
+    bool spectrum(const std::string& strip, int bands, SpectrumInfo& out) const;
     // Clears clip lights and starts every loudness measurement again.
     void resetMeters();
     // Starts one loudness measurement again (integrated, range and maxima):
