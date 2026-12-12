@@ -15,7 +15,7 @@ namespace {
 bool sameNotes(const std::vector<ClipNote>& a, const std::vector<ClipNote>& b) {
     return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](const ClipNote& x, const ClipNote& y) {
                return x.start == y.start && x.length == y.length && x.pitch == y.pitch && x.velocity == y.velocity &&
-                      x.chance == y.chance;
+                      x.chance == y.chance && x.expression == y.expression;
            });
 }
 bool sameControls(const std::vector<ClipControl>& a, const std::vector<ClipControl>& b) {
@@ -27,19 +27,24 @@ bool linkable(const Clip& c) { return c.type == Clip::Type::Midi; }
 }  // namespace
 
 bool Session::LinkContent::holds(const Clip& c) const {
-    return loopLength == c.loopLength && sameNotes(notes, c.notes) && sameControls(controls, c.controls);
+    return loopLength == c.loopLength && pattern == c.pattern && patternCycle == c.patternCycle && sameNotes(notes, c.notes) &&
+           sameControls(controls, c.controls);
 }
 
 void Session::LinkContent::take(const Clip& c) {
     notes = c.notes;
     controls = c.controls;
     loopLength = c.loopLength;
+    pattern = c.pattern;
+    patternCycle = c.patternCycle;
 }
 
 void Session::LinkContent::give(Clip& c) const {
     c.notes = notes;
     c.controls = controls;
     c.loopLength = loopLength;
+    c.pattern = pattern;
+    c.patternCycle = patternCycle;
 }
 
 // Reads the links from the clips as they are (after a project opens, or an

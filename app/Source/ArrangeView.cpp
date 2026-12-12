@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeView.h"
+#include "signalbox/Scales.h"
 #include "ArrangeAutomation.h"
 #include "Snap.h"
 #include "BrowserView.h"
@@ -267,6 +268,146 @@ private:
     bool enabled_ = false, editing_ = false;
 };
 
+// ------------------------------------------------------------------ chords lane
+
+// The chords along the reference clock (the selected track's, else the
+// first), under the markers. Double-click an empty spot to add one on the
+// beat; click a chord to change or delete it. Shown once a clock has chords,
+// or when switched on from the markers lane's menu.
+class ArrangeView::ChordLane final : public juce::Component, public juce::SettableTooltipClient {
+public:
+    explicit ChordLane(ArrangeView& owner) : owner_(owner) {
+        setTooltip("Chords along the clock. Double-click to add one; click one to change it. Scale effects set to Chord follow them.");
+    }
+
+    void paint(juce::Graphics& g) override {
+        const auto& t = T();
+        g.fillAll(t.ruler.darker(0.3f));
+        g.setColour(t.border);
+        g.drawHorizontalLine(getHeight() - 1, 0.0f, static_cast<float>(getWidth()));
+        const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());
+        if (!clock) return;
+        auto& s = owner_.host_.session();
+        g.setFont(t.font(t.smallFontSize, true));
+        for (size_t i = 0; i < clock->chords.size(); ++i) {
+            const auto& c = clock->chords[i];
+            const float x = owner_.secondsToX(s.secondsAt(clock->id, c.quarter));
+            const float right = i + 1 < clock->chords.size() ? owner_.secondsToX(s.secondsAt(clock->id, clock->chords[i + 1].quarter)) - 1.0f
+                                                             : static_cast<float>(getWidth()) + 4.0f;
+            if (right < 0 || x > getWidth()) continue;
+            const ChordDef* def = findChord(c.type);
+            const bool rest = !def || def->mask == 0;
+            auto box = juce::Rectangle<float>(x, 2.0f, std::max(4.0f, right - x), static_cast<float>(getHeight()) - 5.0f);
+            if (!rest) {
+                g.setColour(t.clockColour(c.root).withAlpha(0.3f));
+                g.fillRoundedRectangle(box, 3.0f);
+            }
+            g.setColour(rest ? t.textDim : t.text);
+            if (box.getWidth() > 14) g.drawText(juce::String(chordName(c.root, c.type)), box.reduced(5, 0), juce::Justification::centredLeft, true);
+        }
+        owner_.paintPlayhead(g, static_cast<float>(getHeight()));
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        if (owner_.locked_) return;
+        const int i = chordAt(e.position.x);
+        if (i >= 0) showMenu(i, {}, beatAt(e));
+    }
+
+    void mouseDoubleClick(const juce::MouseEvent& e) override {
+        if (owner_.locked_ || chordAt(e.position.x) >= 0) return;
+        addAt(beatAt(e));
+    }
+
+    // The beat under the pointer (Alt: exactly there).
+    double beatAt(const juce::MouseEvent& e) const {
+        const double q = owner_.host_.session().quarterAt(owner_.referenceClock(), std::max(0.0, owner_.xToSeconds(e.position.x)));
+        return e.mods.isAltDown() ? q : std::floor(q + 1e-6);
+    }
+
+    // Asks which chord starts at `quarter`, and adds it.
+    void addAt(double quarter) {
+        const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());
+        if (!clock) return;
+        auto chords = clock->chords;
+        int at = -1;
+        for (size_t i = 0; i < chords.size(); ++i)
+            if (std::fabs(chords[i].quarter - quarter) < 1e-6) at = static_cast<int>(i);
+        if (at >= 0) {
+            showMenu(at);
+            return;
+        }
+        chords.push_back({quarter, 0, "maj"});
+        std::sort(chords.begin(), chords.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
+        for (size_t i = 0; i < chords.size(); ++i)
+            if (chords[i].quarter == quarter) at = static_cast<int>(i);
+        showMenu(at, chords);
+    }
+
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override {
+        owner_.zoom(w.deltaY > 0 ? 1.25f : 0.8f, e.position.x);
+    }
+
+private:
+    int chordAt(float x) const {
+        const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());
+        if (!clock) return -1;
+        auto& s = owner_.host_.session();
+        int found = -1;
+        for (size_t i = 0; i < clock->chords.size(); ++i)
+            if (x >= owner_.secondsToX(s.secondsAt(clock->id, clock->chords[i].quarter)) - 2.0f) found = static_cast<int>(i);
+        return found;
+    }
+
+    // Root and type for chord `index` of `chords` (the clock's own when empty).
+    // `newAt` >= 0 offers a new chord at that quarter as well.
+    void showMenu(int index, std::vector<ChordPoint> chords = {}, double newAt = -1.0) {
+        const ClockInfo* clock = findClock(owner_.state_, owner_.referenceClock());
+        if (!clock) return;
+        const bool adding = !chords.empty();
+        if (!adding) chords = clock->chords;
+        if (index < 0 || index >= static_cast<int>(chords.size())) return;
+        const ChordPoint now = chords[static_cast<size_t>(index)];
+        juce::PopupMenu m, more;
+        // The usual choices first: every root as major and minor.
+        for (int r = 0; r < 12; ++r) {
+            juce::PopupMenu types;
+            for (size_t k = 0; k + 1 < kChords.size(); ++k)
+                types.addItem(1000 + r * 100 + static_cast<int>(k), juce::String(chordName(r, kChords[k].id)) + "   " + kChords[k].name, true,
+                              !adding && now.root == r && now.type == kChords[k].id);
+            m.addSubMenu(kNoteNames[static_cast<size_t>(r)], types, true, nullptr, !adding && now.root == r && now.type != "none");
+        }
+        m.addSeparator();
+        m.addItem(2, "No chord", true, !adding && now.type == "none");
+        if (!adding) m.addItem(1, "Delete");
+        if (!adding && newAt >= 0.0 && std::fabs(newAt - now.quarter) > 1e-6) {
+            m.addSeparator();
+            m.addItem(3, "New chord here");
+        }
+        const std::string clockId = clock->id;
+        m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt](int r) mutable {
+            if (!safe || r <= 0) return;
+            if (r == 3) {
+                juce::MessageManager::callAsync([safe, newAt] {
+                    if (safe) safe->addAt(newAt);
+                });
+                return;
+            }
+            const auto i = static_cast<size_t>(index);
+            if (r == 1) chords.erase(chords.begin() + index);
+            else if (r == 2) chords[i].type = "none";
+            else if (r >= 1000) {
+                chords[i].root = (r - 1000) / 100;
+                chords[i].type = kChords[static_cast<size_t>((r - 1000) % 100)].id;
+            }
+            std::string error;
+            if (!safe->owner_.host_.session().setChords(clockId, chords, error)) safe->owner_.host_.log("Chords: " + juce::String(error));
+        });
+    }
+
+    ArrangeView& owner_;
+};
+
 // ------------------------------------------------------------------ markers lane
 
 // Named places on the timeline, above the ruler. Double-click an empty spot
@@ -313,6 +454,16 @@ public:
         if (!m) {
             selected_.clear();
             repaint();
+            if (e.mods.isPopupMenu()) {
+                juce::PopupMenu menu;
+                menu.addItem("Chord lane", true, owner_.chordLane_->isVisible(), [safe = juce::Component::SafePointer<ArrangeView>(&owner_)] {
+                    if (!safe) return;
+                    safe->chordsWanted_ = !safe->chordLane_->isVisible();
+                    safe->chordsHidden_ = !safe->chordsWanted_;
+                    safe->showChordLane();
+                });
+                menu.showMenuAsync({});
+            }
             return;
         }
         selected_ = m->id;
@@ -947,7 +1098,7 @@ public:
             g.setColour(T().clipText.withAlpha(0.9f));
             g.setFont(juce::FontOptions(11.0f));
             // (A linked clip's name starts with a link mark.)
-            g.drawText((c.link.empty() ? juce::String() : juce::String::fromUTF8("\xe2\x88\x9e ")) + (c.muted ? c.name + "  (muted)" : juce::String(c.name)), r.reduced(4, 1).removeFromTop(13).toNearestInt(),
+            g.drawText((c.link.empty() ? juce::String() : juce::String::fromUTF8("\xe2\x88\x9e ")) + (c.muted ? c.name + "  (muted)" : juce::String(c.name)) + (c.pattern.empty() ? juce::String() : "  " + juce::String(c.pattern)), r.reduced(4, 1).removeFromTop(13).toNearestInt(),
                        juce::Justification::left, true);
             const auto body = r.reduced(2, 1).withTrimmedTop(14);
             if (c.type == Clip::Type::Midi) {
@@ -2154,6 +2305,8 @@ private:
 ArrangeView::ArrangeView(ArrangeHost& host) : host_(host) {
     ruler_ = std::make_unique<Ruler>(*this);
     markerLane_ = std::make_unique<MarkerLane>(*this);
+    chordLane_ = std::make_unique<ChordLane>(*this);
+    addChildComponent(*chordLane_);
     rows_ = std::make_unique<Rows>(*this);
     setTrackLayout(nlohmann::json::object());
     addAndMakeVisible(*ruler_);
@@ -2376,6 +2529,21 @@ void ArrangeView::update(const SessionState& state) {
     updateScrollRange();
     ruler_->repaint();
     markerLane_->repaint();
+    showChordLane();
+}
+
+// The chord lane shows once any clock has chords, or when asked for; hiding it by hand wins until chords are added again.
+void ArrangeView::showChordLane() {
+    bool any = false;
+    for (const auto& c : state_.clocks) any = any || !c.chords.empty();
+    if (!any) chordsHidden_ = false;
+    const bool show = chordsWanted_ || (any && !chordsHidden_);
+    if (show != chordLane_->isVisible()) {
+        chordLane_->setVisible(show);
+        resized();
+        repaint();
+    }
+    chordLane_->repaint();
 }
 
 void ArrangeView::rebuildRows() {
@@ -2629,6 +2797,7 @@ void ArrangeView::scrollBarMoved(juce::ScrollBar*, double newRangeStart) {
     repaint();
     ruler_->repaint();
     markerLane_->repaint();
+    chordLane_->repaint();
     for (auto* r : rows_->order) r->repaint();
 }
 
@@ -2643,6 +2812,7 @@ void ArrangeView::zoom(float factor, float anchorX) {
 void ArrangeView::resized() {
     auto r = getLocalBounds();
     auto markers = r.removeFromTop(kMarkerHeight);
+    auto chords = r.removeFromTop(chordLane_->isVisible() ? kChordHeight : 0);
     auto top = r.removeFromTop(kRulerHeight);
     auto bottom = r.removeFromBottom(12);
     viewport_.setBounds(r);
@@ -2651,6 +2821,7 @@ void ArrangeView::resized() {
     // The ruler and the scroll bar line up with the lanes.
     ruler_->setBounds(top.getX() + laneLeft(), top.getY(), laneWidth(), top.getHeight());
     markerLane_->setBounds(markers.getX() + laneLeft(), markers.getY(), laneWidth(), markers.getHeight());
+    chordLane_->setBounds(chords.getX() + laneLeft(), chords.getY(), laneWidth(), chords.getHeight());
     hScroll_.setBounds(bottom.getX() + laneLeft(), bottom.getY(), laneWidth(), bottom.getHeight());
     if (reenable_) {
         const int hx = headerRight_ ? laneLeft() + laneWidth() : 0;
@@ -3005,6 +3176,7 @@ void ArrangeView::setTimeSelection(double a, double b, std::vector<std::string> 
     repaint();
     ruler_->repaint();
     markerLane_->repaint();
+    chordLane_->repaint();
     for (auto* r : rows_->order) r->repaint();
 }
 

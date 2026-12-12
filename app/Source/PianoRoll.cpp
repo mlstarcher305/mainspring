@@ -42,6 +42,8 @@ struct LaneChoice {
 };
 constexpr int kAdaptiveGrid = 100;  // the grid menu's id for Adaptive
 
+constexpr int kNoteLane = -2;       // lane codes -2, -3, -4: a note's own bend, pressure, timbre
+
 const LaneChoice kLanes[] = {{"Velocity", -1},
                              {"Pitch bend", ClipControl::kPitchBend},
                              {"Mod wheel (CC 1)", 1},
@@ -54,7 +56,12 @@ const LaneChoice kLanes[] = {{"Velocity", -1},
                              {"Release (CC 72)", 72},
                              {"Attack (CC 73)", 73},
                              {"Brightness (CC 74)", 74},
-                             {"Pressure", ClipControl::kPressure}};
+                             {"Pressure", ClipControl::kPressure},
+                             {"Note bend", kNoteLane - NoteExpression::Bend},
+                             {"Note pressure", kNoteLane - NoteExpression::Pressure},
+                             {"Note timbre", kNoteLane - NoteExpression::Timbre}};
+// How far up or down the note bend lane reaches, in semitones.
+constexpr float kBendLaneRange = 12.0f;
 
 // The scale menu: nothing, the clock's key, then every scale by name.
 constexpr int kNoScale = 1, kClockKey = 2, kFirstScale = 3;
@@ -90,7 +97,7 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     int laneId = 1;
     for (const auto& l : kLanes) lane_.addItem(l.name, laneId++);
     lane_.setSelectedId(1, juce::dontSendNotification);
-    lane_.setTooltip("What the lane at the bottom shows and draws: velocity, or a controller");
+    lane_.setTooltip("What the lane at the bottom shows and draws: velocity, a controller, or the selected notes' own bend, pressure and timbre (MPE)");
     lane_.onChange = [this] { repaint(); };
     addAndMakeVisible(lane_);
     for (int i = 0; i < 12; ++i) root_.addItem(kRoots[i], i + 1);
@@ -110,7 +117,7 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     };
     root_.setEnabled(false);
     addAndMakeVisible(scale_);
-    tools_.setTooltip("Quantize, humanize, legato, fit to scale, chords (on the selection, or every note)");
+    tools_.setTooltip("Quantize, humanize, legato, fit to scale, chords (on the selection, or every note); write the clip as pattern text");
     tools_.onClick = [this] { showTools(); };
     addAndMakeVisible(tools_);
     lanesButton_.setTooltip("One lane per trigger (the drum kit's sounds, or triggers you add) instead of piano keys");
@@ -127,6 +134,31 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
         session_.setClipLoop(trackId_, clipId_, clip_.loopLength > 0 ? 0.0 : std::min(barQuarters_, clip_.length));
     };
     addAndMakeVisible(loop_);
+    pattern_.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::plain));
+    pattern_.setTextToShowWhenEmpty("bd*2 [~ sn] hh*4", T().textDim);
+    pattern_.setTooltip("Steps share one cycle. ~ rest, [a b] subdivide, a,b together, <a b> take turns, *2 faster, /2 slower, (3,8) "
+                        "Euclidean, ? sometimes, @3 longer, !3 repeat, _ hold. Drum names (bd sn hh oh cp), notes (c4 eb3) or numbers.");
+    pattern_.onTextChange = [this] { applyPattern(); };
+    pattern_.onReturnKey = [this] { grabKeyboardFocus(); };
+    pattern_.onEscapeKey = [this] { grabKeyboardFocus(); };
+    pattern_.onFocusLost = [this] {
+        if (patternEditing_) session_.endEdit();
+        patternEditing_ = false;
+    };
+    addChildComponent(pattern_);
+    cycle_.addItem("1 beat", 1);
+    cycle_.addItem("1/2 bar", 2);
+    cycle_.addItem("1 bar", 3);
+    cycle_.addItem("2 bars", 4);
+    cycle_.addItem("4 bars", 5);
+    cycle_.setSelectedId(3, juce::dontSendNotification);
+    cycle_.setTooltip("How long one cycle of the pattern lasts");
+    cycle_.onChange = [this] { applyPattern(); };
+    addChildComponent(cycle_);
+    patternError_.setFont(juce::FontOptions(12.0f));
+    patternError_.setColour(juce::Label::textColourId, T().error);
+    patternError_.setMinimumHorizontalScale(0.8f);
+    addChildComponent(patternError_);
     close_.onClick = [this] {
         if (onClose) onClose();
     };
@@ -158,6 +190,8 @@ void PianoRoll::setClip(const std::string& trackId, const std::string& clipId) {
     selected_.clear();
     rangeStart_ = rangeEnd_ = 0.0;
     hasClip_ = false;
+    patternOpen_ = false;
+    patternError_.setText({}, juce::dontSendNotification);
     update(session_.state());
     viewStart_ = 0.0;
     if (hasClip_ && !clip_.notes.empty()) {
@@ -289,6 +323,7 @@ bool PianoRoll::update(const SessionState& state) {
                 ghosts_.push_back({c.id, g});
             }
         }
+    syncPatternRow();
     loop_.setButtonText(clip_.loopLength > 0 ? "Looping " + juce::String(clip_.loopLength, 2) + " q" : "Loop");
     loop_.setColour(juce::TextButton::buttonColourId,
                     clip_.loopLength > 0 ? T().accent.darker(0.3f) : getLookAndFeel().findColour(juce::TextButton::buttonColourId));
@@ -328,11 +363,111 @@ void PianoRoll::resized() {
     top.removeFromRight(4);
     lane_.setBounds(top.removeFromRight(150));
     title_.setBounds(top.removeFromLeft(std::min(220, top.getWidth())));
+    if (patternRowShown_) {
+        auto row = getLocalBounds().withTrimmedTop(kToolbarHeight).removeFromTop(kPatternHeight).reduced(4, 2);
+        cycle_.setBounds(row.removeFromRight(84));
+        row.removeFromRight(4);
+        const int errorWidth = patternError_.getText().isEmpty() ? 0 : std::min(row.getWidth() / 2, 320);
+        patternError_.setBounds(row.removeFromRight(errorWidth));
+        pattern_.setBounds(row);
+    }
+}
+
+double PianoRoll::cycleChoice() const {
+    switch (cycle_.getSelectedId()) {
+        case 1: return beatQuarters_;
+        case 2: return barQuarters_ / 2.0;
+        case 4: return barQuarters_ * 2.0;
+        case 5: return barQuarters_ * 4.0;
+        default: return barQuarters_;
+    }
+}
+
+// The row follows the clip: shown while it has a pattern (or the button
+// opened it), holding the clip's text unless it is being typed into.
+void PianoRoll::syncPatternRow() {
+    const bool show = patternRow();
+    if (show != patternRowShown_) {
+        patternRowShown_ = show;
+        pattern_.setVisible(show);
+        cycle_.setVisible(show);
+        patternError_.setVisible(show);
+        resized();
+        repaint();
+    }
+    if (!show || pattern_.hasKeyboardFocus(true)) return;
+    if (pattern_.getText().toStdString() != clip_.pattern && (!clip_.pattern.empty() || !patternOpen_)) {
+        pattern_.setText(clip_.pattern, juce::dontSendNotification);
+        patternError_.setText({}, juce::dontSendNotification);
+        resized();
+    }
+    if (!clip_.pattern.empty() && clip_.patternCycle > 0.0) {
+        // The menu shows the clip's cycle when it is one of the choices.
+        for (int id = 1; id <= 5; ++id) {
+            const double q = id == 1 ? beatQuarters_ : id == 2 ? barQuarters_ / 2.0 : id == 3 ? barQuarters_ : id == 4 ? barQuarters_ * 2.0 : barQuarters_ * 4.0;
+            if (std::abs(q - clip_.patternCycle) < 1e-9 && cycle_.getSelectedId() != id && !cycle_.isPopupActive())
+                cycle_.setSelectedId(id, juce::dontSendNotification);
+        }
+    }
+}
+
+void PianoRoll::togglePatternRow() {
+    if (!hasClip_) return;
+    patternOpen_ = !patternRow();
+    if (!patternOpen_ && !clip_.pattern.empty()) {
+        // Closing the row on a pattern clip makes it an ordinary one; its notes stay.
+        std::string error;
+        session_.setClipPattern(trackId_, clipId_, "", 0.0, error);
+        clip_.pattern.clear();
+    }
+    syncPatternRow();
+    if (patternRowShown_) pattern_.grabKeyboardFocus();
+}
+
+// What is typed becomes the clip's notes at once when it can be read.
+void PianoRoll::applyPattern() {
+    if (!hasClip_) return;
+    const std::string text = pattern_.getText().toStdString();
+    if (pattern_.hasKeyboardFocus(true) && !patternEditing_) {
+        patternEditing_ = true;
+        session_.beginEdit("Pattern");
+    }
+    std::string error;
+    int at = 0;
+    juce::String shown;
+    if (juce::String(text).trim().isEmpty()) {
+        // Nothing written yet (or all of it deleted): the notes stay as they are.
+        if (!clip_.pattern.empty()) session_.setClipPattern(trackId_, clipId_, "", 0.0, error);
+        patternOpen_ = true;
+    } else if (session_.setClipPattern(trackId_, clipId_, text, cycleChoice(), error, &at)) {
+        patternOpen_ = true;
+        // Bring the new notes into view when none of them is.
+        update(session_.state());
+        if (!laneMode() && !clip_.notes.empty()) {
+            const int low = yToPitch(static_cast<float>(gridArea().getBottom()) - 1.0f);
+            int hi = 0;
+            bool seen = false;
+            for (const auto& n : clip_.notes) {
+                hi = std::max(hi, n.pitch);
+                seen = seen || (n.pitch <= topPitch_ && n.pitch >= low);
+            }
+            if (!seen) topPitch_ = std::min(127, hi + 8);
+        }
+    } else {
+        shown = juce::String(error) + " (character " + juce::String(at + 1) + ")";
+    }
+    if (shown != patternError_.getText()) {
+        patternError_.setText(shown, juce::dontSendNotification);
+        resized();
+    }
+    if (shown.isEmpty()) pattern_.removeColour(juce::TextEditor::outlineColourId);
+    else pattern_.setColour(juce::TextEditor::outlineColourId, T().error);
+    pattern_.repaint();
 }
 
 juce::Rectangle<int> PianoRoll::gridArea() const {
     return getLocalBounds()
-        .withTrimmedTop(kToolbarHeight + kRulerHeight)
+        .withTrimmedTop(topHeight() + kRulerHeight)
         .withTrimmedLeft(keysWidth())
         .withTrimmedBottom(kVelocityHeight);
 }
@@ -697,8 +832,9 @@ void PianoRoll::paint(juce::Graphics& g) {
     }
 
     drawGhosts(g);
-    const bool velocityLane = laneController() < 0;
-    if (!velocityLane) drawController(g);
+    const bool velocityLane = laneController() == -1;
+    if (laneExpression() >= 0) drawExpression(g);
+    else if (!velocityLane) drawController(g);
 
     // Notes.
     for (size_t i = 0; i < clip_.notes.size(); ++i) {
@@ -782,6 +918,9 @@ void PianoRoll::paint(juce::Graphics& g) {
     g.setFont(juce::FontOptions(10.0f));
     const int laneIndex = std::clamp(lane_.getSelectedId() - 1, 0, static_cast<int>(std::size(kLanes)) - 1);
     const juce::String laneName = laneIndex == 0 ? juce::String("velocity")
+                                  : laneExpression() == NoteExpression::Bend ? juce::String("note bend")
+                                  : laneExpression() == NoteExpression::Pressure ? juce::String("note pr.")
+                                  : laneExpression() == NoteExpression::Timbre ? juce::String("timbre")
                                   : kLanes[laneIndex].cc == ClipControl::kPitchBend ? juce::String("bend")
                                   : kLanes[laneIndex].cc == ClipControl::kPressure  ? juce::String("press.")
                                                                                      : "CC " + juce::String(kLanes[laneIndex].cc);
@@ -851,7 +990,11 @@ void PianoRoll::mouseDown(const juce::MouseEvent& e) {
         return;
     }
     if (velocityArea().toFloat().contains(e.position)) {
-        if (laneController() >= 0) {
+        if (laneExpression() >= 0) {
+            expressionDrag_ = expressionTargets(xToQuarter(e.position.x));
+            if (expressionDrag_.empty()) return;
+            drag_ = Drag::Expression;
+        } else if (laneController() >= 0) {
             drag_ = Drag::Controller;
             dragControls_ = clip_.controls;
         } else {
@@ -930,6 +1073,47 @@ void PianoRoll::mouseDrag(const juce::MouseEvent& e) {
             lastVelocity_ = vel;
             commit(notes);
         }
+        return;
+    }
+    if (drag_ == Drag::Expression) {
+        beginDrag("Draw note expression");
+        const int kind = laneExpression();
+        const auto v = velocityArea().toFloat().reduced(0, 3);
+        const double step = free ? 1.0 / 64.0 : gridStep() / 4.0;
+        const double qa = std::max(0.0, std::min(xToQuarter(dragFrom_.x), xToQuarter(e.position.x)));
+        const double qb = std::max(0.0, std::max(xToQuarter(dragFrom_.x), xToQuarter(e.position.x)));
+        // Height to value: bend in semitones around the middle (whole ones unless Alt), the others 0..1.
+        auto valueAt = [&](float y) {
+            const float t = std::clamp((v.getBottom() - y) / v.getHeight(), 0.0f, 1.0f);
+            if (kind != NoteExpression::Bend) return t;
+            const float semis = (t * 2.0f - 1.0f) * kBendLaneRange;
+            return free ? semis : std::round(semis);
+        };
+        const float va = valueAt(dragFrom_.y), vb = valueAt(e.position.y);
+        const bool leftToRight = e.position.x >= dragFrom_.x;
+        auto notes = dragOriginal_;
+        for (int i : expressionDrag_) {
+            if (i < 0 || i >= static_cast<int>(notes.size())) continue;
+            auto& n = notes[static_cast<size_t>(i)];
+            // The part of the drag that falls inside this note, in quarters from its start.
+            const double a = std::max(0.0, qa - n.start), b = std::min(n.length, qb - n.start);
+            if (b < a) continue;
+            const double from = std::floor(a / step) * step, to = std::floor(b / step) * step;
+            n.expression.erase(std::remove_if(n.expression.begin(), n.expression.end(),
+                                              [&](const NoteExpression& x) {
+                                                  return x.kind == kind && x.at >= from - 1e-9 && x.at < to + step - 1e-9;
+                                              }),
+                               n.expression.end());
+            if (!e.mods.isPopupMenu()) {
+                for (double q = from; q <= to + 1e-9; q += step) {
+                    const double t = qb > qa ? std::clamp((n.start + q - qa) / (qb - qa), 0.0, 1.0) : 1.0;
+                    const float val = leftToRight ? va + (vb - va) * static_cast<float>(t) : vb + (va - vb) * static_cast<float>(t);
+                    n.expression.push_back({q, kind, val});
+                }
+            }
+            tidyExpression(n.expression);
+        }
+        commit(notes);
         return;
     }
     if (drag_ == Drag::Controller) {
@@ -1204,6 +1388,55 @@ bool PianoRoll::inScale(int pitch) const { return signalbox::inScale(pitch, scal
 
 int PianoRoll::toScale(int pitch) const { return signalbox::toScale(pitch, scaleRoot(), static_cast<uint16_t>(scaleMask())); }
 
+int PianoRoll::laneExpression() const {
+    const int code = laneController();
+    return code <= kNoteLane ? kNoteLane - code : -1;
+}
+
+std::vector<int> PianoRoll::expressionTargets(double quarter) const {
+    std::vector<int> out;
+    for (int i : selected_)
+        if (i >= 0 && i < static_cast<int>(clip_.notes.size())) out.push_back(i);
+    if (!out.empty()) return out;
+    for (size_t i = 0; i < clip_.notes.size(); ++i)
+        if (quarter >= clip_.notes[i].start && quarter < clip_.notes[i].start + clip_.notes[i].length) out.push_back(static_cast<int>(i));
+    return out;
+}
+
+void PianoRoll::drawExpression(juce::Graphics& g) {
+    const int kind = laneExpression();
+    const auto v = velocityArea().toFloat().reduced(0, 3);
+    const float rest = kind == NoteExpression::Timbre ? 0.5f : 0.0f;
+    auto yOf = [&](float value) {
+        const float t = kind == NoteExpression::Bend ? 0.5f + 0.5f * std::clamp(value / kBendLaneRange, -1.0f, 1.0f) : std::clamp(value, 0.0f, 1.0f);
+        return v.getBottom() - t * v.getHeight();
+    };
+    if (kind != NoteExpression::Pressure) {
+        g.setColour(T().gridBeat);
+        g.drawHorizontalLine(static_cast<int>(yOf(rest)), v.getX(), v.getRight());
+    }
+    // Each note's curve over its own length; selected notes on top and brighter.
+    for (int pass = 0; pass < 2; ++pass)
+        for (size_t i = 0; i < clip_.notes.size(); ++i) {
+            const auto& n = clip_.notes[i];
+            const bool sel = selected_.count(static_cast<int>(i)) > 0;
+            if (sel != (pass == 1)) continue;
+            bool any = false;
+            for (const auto& p : n.expression) any = any || p.kind == kind;
+            if (!any && !sel) continue;
+            juce::Path line;
+            line.startNewSubPath(quarterToX(n.start), yOf(expressionAt(n.expression, kind, 0.0, rest)));
+            for (const auto& p : n.expression)
+                if (p.kind == kind && p.at > 0.0 && p.at < n.length) line.lineTo(quarterToX(n.start + p.at), yOf(p.value));
+            line.lineTo(quarterToX(n.start + n.length), yOf(expressionAt(n.expression, kind, n.length, rest)));
+            g.setColour((sel ? T().noteSelected : T().note).withAlpha(any ? 1.0f : 0.45f));
+            g.strokePath(line, juce::PathStrokeType(sel ? 1.8f : 1.2f));
+            if (!sel) continue;
+            for (const auto& p : n.expression)
+                if (p.kind == kind && p.at <= n.length) g.fillEllipse(quarterToX(n.start + p.at) - 2.0f, yOf(p.value) - 2.0f, 4.0f, 4.0f);
+        }
+}
+
 void PianoRoll::commitControls(std::vector<ClipControl> controls) {
     std::stable_sort(controls.begin(), controls.end(), [](const ClipControl& a, const ClipControl& b) { return a.quarter < b.quarter; });
     clip_.controls = controls;
@@ -1292,7 +1525,10 @@ void PianoRoll::showTools() {
         chordMenu.addItem(100 + static_cast<int>(i), chords()[i].name, i > 0 || hasScale);
     m.addSubMenu("Add a chord on each note", chordMenu);
     m.addSeparator();
-    m.addItem(7, "Clear this lane's controller points", laneController() >= 0);
+    m.addItem(8, "Write as pattern text", true, patternRow());
+    m.addSeparator();
+    if (laneExpression() >= 0) m.addItem(7, "Clear this lane's note expression");
+    else m.addItem(7, "Clear this lane's controller points", laneController() >= 0);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(tools_), [safe = juce::Component::SafePointer<PianoRoll>(this)](int r) {
         if (!safe || r <= 0 || !safe->hasClip_) return;
         auto& self = *safe;
@@ -1302,6 +1538,19 @@ void PianoRoll::showTools() {
             if (self.selected_.empty() || self.selected_.count(static_cast<int>(i))) which.push_back(i);
         const double step = self.gridStep();
         auto q = [&](double x) { return std::round(x / step) * step; };
+        if (r == 8) {
+            self.togglePatternRow();
+            return;
+        }
+        if (r == 7 && self.laneExpression() >= 0) {
+            const int kind = self.laneExpression();
+            for (size_t i : which)
+                notes[i].expression.erase(std::remove_if(notes[i].expression.begin(), notes[i].expression.end(),
+                                                         [&](const NoteExpression& x) { return x.kind == kind; }),
+                                          notes[i].expression.end());
+            self.commit(notes);
+            return;
+        }
         if (r == 7) {
             auto list = self.clip_.controls;
             const int cc = self.laneController();

@@ -469,4 +469,79 @@ TEST_SUITE("midifx") {
         CHECK(s.state().clocks[0].keyRoot == 0);
     }
 
+
+    TEST_CASE("chords along a clock: saved, undone, and followed by Scale effects set to Chord") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        REQUIRE_MESSAGE(s.loadJson(kProject, {}, error), error);
+        REQUIRE(s.setMidiOutput("keys", "Synth", 0));
+        // The clip plays C E G at quarter 0; a second chord of the same notes at quarter 2.
+        REQUIRE(s.setClipNotes("keys", "k1", {{0.0, 1.0, 60, 0.8f}, {0.0, 1.0, 64, 0.8f}, {0.0, 1.0, 67, 0.8f},
+                                              {2.0, 1.0, 60, 0.8f}, {2.0, 1.0, 64, 0.8f}, {2.0, 1.0, 67, 0.8f}}));
+        REQUIRE_MESSAGE(s.addMidiEffect("keys", -1, builtin("scale"), error), error);
+        REQUIRE_MESSAGE(s.setMidiEffectParameter("keys", 0, "key", 2, error), error);  // Chord
+
+        // Notes started in [from, to) seconds, sorted.
+        auto played = [&](double seconds) {
+            s.play();
+            std::vector<std::pair<int64_t, int>> p;
+            for (const auto& n : ons(runSession(s, seconds))) p.push_back({n.at, n.pitch});
+            std::sort(p.begin(), p.end());
+            s.stop();
+            s.stop();
+            return p;
+        };
+        using P = std::vector<std::pair<int64_t, int>>;
+        const int64_t two = 48000;  // quarter 2 at 120 BPM
+        CHECK(played(1.5) == P{{0, 60}, {0, 64}, {0, 67}, {two, 60}, {two, 64}, {two, 67}});
+
+        // What is not a chord is refused.
+        CHECK_FALSE(s.setChords("A", {{0.0, 0, "wobbly"}}, error));
+        CHECK_FALSE(s.setChords("A", {{-1.0, 0, "maj"}}, error));
+        CHECK_FALSE(s.setChords("A", {{0.0, 12, "maj"}}, error));
+        CHECK_FALSE(s.setChords("Z", {{0.0, 0, "maj"}}, error));
+        CHECK(s.state().clocks[0].chords.empty());
+
+        // C minor for two quarters, then D major: E goes to E flat, then C E G go to D, D, F sharp.
+        REQUIRE_MESSAGE(s.setChords("A", {{2.0, 2, "maj"}, {0.0, 0, "min"}, {2.0, 2, "maj"}, {3.0, 2, "maj"}}, error), error);
+        auto chords = s.state().clocks[0].chords;
+        REQUIRE(chords.size() == 2);  // sorted; the double and the repeat are gone
+        CHECK(chords[0] == ChordPoint{0.0, 0, "min"});
+        CHECK(chords[1] == ChordPoint{2.0, 2, "maj"});
+        CHECK(played(1.5) == P{{0, 60}, {0, 63}, {0, 67}, {two, 62}, {two, 62}, {two, 66}});
+
+        // With no chord at the moment the clock's key applies, then the effect's own scale.
+        REQUIRE(s.setChords("A", {{0.0, 0, "min"}, {2.0, 0, "none"}}, error));
+        CHECK(played(1.5) == P{{0, 60}, {0, 63}, {0, 67}, {two, 60}, {two, 64}, {two, 67}});
+        REQUIRE(s.setClockKey("A", 0, "minor", error));
+        CHECK(played(1.5) == P{{0, 60}, {0, 63}, {0, 67}, {two, 60}, {two, 63}, {two, 67}});
+        REQUIRE(s.undo());
+
+        // Saved with the project.
+        const std::string saved = s.toJson();
+        CHECK(nlohmann::json::parse(saved)["clocks"][0]["chords"].size() == 2);
+        {
+            Session again;
+            again.prepare(kRate, kBlock, 0, 2);
+            REQUIRE_MESSAGE(again.loadJson(saved, {}, error), error);
+            CHECK(again.state().clocks[0].chords == s.state().clocks[0].chords);
+            CHECK(again.toJson() == saved);
+        }
+
+        // Undo steps back through the progressions; a tempo change keeps the chords.
+        REQUIRE(s.undo());
+        CHECK(s.state().clocks[0].chords.size() == 2);
+        CHECK(s.state().clocks[0].chords[1].type == "maj");
+        REQUIRE(s.setTempo("A", 60.0));
+        CHECK(played(3.0) == P{{0, 60}, {0, 63}, {0, 67}, {2 * two, 62}, {2 * two, 62}, {2 * two, 66}});
+        REQUIRE(s.undo());
+        REQUIRE(s.undo());
+        CHECK(s.state().clocks[0].chords.empty());
+        // An empty list clears them.
+        REQUIRE(s.redo());
+        REQUIRE(s.setChords("A", {}, error));
+        CHECK(s.state().clocks[0].chords.empty());
+    }
+
 }

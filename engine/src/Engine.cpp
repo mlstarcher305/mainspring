@@ -94,7 +94,7 @@ int Track::collectGarbage() {
 void Track::emit(int64_t sample, int64_t startSample, uint8_t status, uint8_t pitch, uint8_t velocity) {
     if (midi_.size() >= midi_.capacity()) return;
     midi_.push_back({static_cast<int>(sample - startSample), status, pitch, velocity});
-    if (status == 0x90) notesFired_.fetch_add(1, std::memory_order_relaxed);
+    if ((status & 0xF0) == 0x90) notesFired_.fetch_add(1, std::memory_order_relaxed);
 }
 
 void Track::gatherMetronome(const Clock& clock, int64_t startSample, int numFrames) {
@@ -174,13 +174,13 @@ void Track::gatherClips(const ClipSet& clips, const Clock& clock, int64_t startS
         // Notes with a chance roll the dice each time; the note off of one
         // that didn't play is dropped too.
         bool play = true;
-        if (e.status == 0x90 && e.chance < 255) {
+        if ((e.status & 0xF0) == 0x90 && e.chance < 255) {
             rng_ ^= rng_ << 13;
             rng_ ^= rng_ >> 17;
             rng_ ^= rng_ << 5;
             play = (rng_ % 255u) < e.chance;
             skipped_[e.pitch & 0x7F] = !play;
-        } else if (e.status == 0x80 && skipped_[e.pitch & 0x7F]) {
+        } else if ((e.status & 0xF0) == 0x80 && skipped_[e.pitch & 0x7F]) {
             skipped_[e.pitch & 0x7F] = false;
             play = false;
         }
@@ -405,6 +405,16 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
         for (int note = 0; note < 128; ++note) midi_.push_back({0, 0x80, static_cast<uint8_t>(note), 0});
     }
     const ClipSet* clips = clips_.load(std::memory_order_acquire);
+    if (clips && clips->mpe) mpeUsed_ = true;
+    if (stopNotes && mpeUsed_) {
+        // Notes with their own expression sound on channels 2 to 16: end
+        // those too and straighten each channel's bend.
+        for (uint8_t ch = 1; ch < 16; ++ch) {
+            midi_.push_back({0, static_cast<uint8_t>(0xB0 | ch), 123, 0});
+            midi_.push_back({0, static_cast<uint8_t>(0xE0 | ch), 0, 64});
+        }
+        mpeUsed_ = clips && clips->mpe;
+    }
     if (frozen.load(std::memory_order_relaxed)) {
         // The frozen render is plain audio: nothing else runs.
         wasFrozen_ = true;
@@ -485,17 +495,92 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
 }
 // ------------------------------------------------------------------ ClipSet
 
+void tidyExpression(std::vector<NoteExpression>& points) {
+    points.erase(std::remove_if(points.begin(), points.end(),
+                                [](const NoteExpression& p) {
+                                    return !std::isfinite(p.at) || !std::isfinite(p.value) || p.kind < 0 || p.kind > 2;
+                                }),
+                 points.end());
+    for (auto& p : points) {
+        p.at = std::max(0.0, p.at);
+        p.value = p.kind == NoteExpression::Bend ? std::clamp(p.value, -NoteExpression::kBendRange, NoteExpression::kBendRange)
+                                                 : std::clamp(p.value, 0.0f, 1.0f);
+    }
+    std::stable_sort(points.begin(), points.end(), [](const NoteExpression& a, const NoteExpression& b) {
+        return a.at != b.at ? a.at < b.at : a.kind < b.kind;
+    });
+    if (points.size() > 4096) points.resize(4096);
+}
+
 void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvents) {
     if (!(c.length > 0) || !std::isfinite(c.length)) return;
     auto full = [&] { return out.size() + 2 > maxEvents; };
+    // Note expression (MPE): when any note of the clip has some, every note
+    // plays on a member channel of its own (2 to 16) with its bend, pressure
+    // and timbre sent on that channel. The channel free the longest is taken.
+    bool mpe = false;
+    for (const auto& n : c.notes) mpe = mpe || !n.expression.empty();
+    std::array<double, 15> freeAt;
+    freeAt.fill(-1e18);
+    auto bendBytes = [](float semitones, uint8_t& lsb, uint8_t& msb) {
+        const float x = std::clamp(semitones / NoteExpression::kBendRange, -1.0f, 1.0f);
+        const int v = std::clamp(static_cast<int>(std::lround(8192.0f + x * 8191.0f)), 0, 16383);
+        lsb = static_cast<uint8_t>(v & 0x7F);
+        msb = static_cast<uint8_t>(v >> 7);
+    };
+    auto expression = [&](const ClipNote& n, uint8_t ch, int kind, double on, double off) {
+        auto send = [&](double at, float value) {
+            if (full()) return;
+            if (kind == NoteExpression::Bend) {
+                uint8_t lsb = 0, msb = 0;
+                bendBytes(value, lsb, msb);
+                out.push_back({at, static_cast<uint8_t>(0xE0 | ch), lsb, msb});
+            } else {
+                const auto v = static_cast<uint8_t>(std::lround(std::clamp(value, 0.0f, 1.0f) * 127.0f));
+                if (kind == NoteExpression::Pressure) out.push_back({at, static_cast<uint8_t>(0xD0 | ch), v, 0});
+                else out.push_back({at, static_cast<uint8_t>(0xB0 | ch), 74, v});
+            }
+        };
+        // Where the note starts, so nothing is left over from the note before on this channel.
+        const float rest = kind == NoteExpression::Timbre ? 0.5f : 0.0f;
+        float last = expressionAt(n.expression, kind, 0.0, rest);
+        send(on, last);
+        // Then along its curve, in steps of a 64th of a quarter wherever the value moves.
+        const NoteExpression* prev = nullptr;
+        for (const auto& p : n.expression) {
+            if (p.kind != kind) continue;
+            const double from = prev ? prev->at : 0.0;
+            if (p.at > from && p.at > 0.0) {
+                const int steps = std::clamp(static_cast<int>(std::ceil((p.at - from) * 64.0)), 1, 4096);
+                for (int i = 1; i <= steps; ++i) {
+                    const double t = from + (p.at - from) * i / steps;
+                    if (on + t >= off) break;
+                    const float v = expressionAt(n.expression, kind, t, rest);
+                    if (std::fabs(v - last) < 1e-4f) continue;
+                    last = v;
+                    send(on + t, v);
+                }
+            }
+            prev = &p;
+        }
+    };
     auto add = [&](const ClipNote& n, double on, double limit) {
         if (!(on >= 0 && on < c.length) || full()) return;
         const double off = std::min({on + std::max(n.length, 1e-6), limit, c.length});
         const auto vel = static_cast<uint8_t>(std::clamp(static_cast<int>(n.velocity * 127.0f + 0.5f), 1, 127));
         const auto pitch = static_cast<uint8_t>(std::clamp(n.pitch, 0, 127));
         const auto chance = static_cast<uint8_t>(std::clamp(static_cast<int>(n.chance * 255.0f + 0.5f), 0, 255));
-        out.push_back({on, 0x90, pitch, vel, chance});
-        out.push_back({off, 0x80, pitch, 0, 255});
+        uint8_t ch = 0;
+        if (mpe) {
+            size_t pick = 0;
+            for (size_t i = 1; i < freeAt.size(); ++i)
+                if (freeAt[i] < freeAt[pick]) pick = i;
+            freeAt[pick] = off;
+            ch = static_cast<uint8_t>(pick + 1);
+            for (int kind : {NoteExpression::Bend, NoteExpression::Pressure, NoteExpression::Timbre}) expression(n, ch, kind, on, off);
+        }
+        out.push_back({on, static_cast<uint8_t>(0x90 | ch), pitch, vel, chance});
+        out.push_back({off, static_cast<uint8_t>(0x80 | ch), pitch, 0, 255});
     };
     auto addControl = [&](const ClipControl& k, double at) {
         if (!(at >= 0 && at < c.length) || full()) return;
@@ -509,9 +594,14 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvent
             out.push_back({at, 0xB0, static_cast<uint8_t>(k.cc), static_cast<uint8_t>(std::lround(v * 127.0f))});
         }
     };
+    // Channels are handed out in the order notes start.
+    std::vector<const ClipNote*> notes;
+    notes.reserve(c.notes.size());
+    for (const auto& n : c.notes) notes.push_back(&n);
+    if (mpe) std::stable_sort(notes.begin(), notes.end(), [](const ClipNote* a, const ClipNote* b) { return a->start < b->start; });
     if (c.loopLength <= 0) {
-        for (const auto& n : c.notes)
-            if (n.start >= c.offset) add(n, n.start - c.offset, c.length);
+        for (const ClipNote* n : notes)
+            if (n->start >= c.offset) add(*n, n->start - c.offset, c.length);
         for (const auto& k : c.controls)
             if (k.quarter >= c.offset) addControl(k, k.quarter - c.offset);
         return;
@@ -522,9 +612,9 @@ void ClipSet::midiEvents(const Clip& c, std::vector<Event>& out, size_t maxEvent
     // Repetition k starts at clip time k*L - phase.
     if (!std::isfinite(phase)) return;
     for (double repStart = -phase; repStart < c.length && !full(); repStart += L) {
-        for (const auto& n : c.notes) {
-            if (n.start < 0 || n.start >= L) continue;
-            add(n, repStart + n.start, repStart + L);
+        for (const ClipNote* n : notes) {
+            if (n->start < 0 || n->start >= L) continue;
+            add(*n, repStart + n->start, repStart + L);
         }
         for (const auto& k : c.controls)
             if (k.quarter >= 0 && k.quarter < L) addControl(k, repStart + k.quarter);
@@ -574,6 +664,7 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Gr
             local.clear();
             if (set->events.size() >= kMaxEvents) continue;
             midiEvents(c, local, kMaxEvents - set->events.size());
+            for (const auto& n : c.notes) set->mpe = set->mpe || !n.expression.empty();
             for (auto e : local) {
                 e.quarter = groove.warp(e.quarter + c.start);
                 set->events.push_back(e);
@@ -619,7 +710,7 @@ std::unique_ptr<ClipSet> ClipSet::build(const std::vector<Clip>& clips, const Gr
     }
     // At the same moment: note-offs, then controllers (so a new note starts
     // with the bend or CC set for it), then note-ons.
-    auto order = [](uint8_t status) { return status == 0x80 ? 0 : status == 0x90 ? 2 : 1; };
+    auto order = [](uint8_t status) { return (status & 0xF0) == 0x80 ? 0 : (status & 0xF0) == 0x90 ? 2 : 1; };
     std::stable_sort(set->events.begin(), set->events.end(), [&](const Event& a, const Event& b) {
         if (a.quarter != b.quarter) return a.quarter < b.quarter;
         return order(a.status) < order(b.status);

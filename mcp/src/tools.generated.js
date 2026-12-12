@@ -451,6 +451,84 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_setChords",
+    "method": "clocks.setChords",
+    "description": "Set the chords along a clock.\n\nA clock can carry a chord progression: each chord holds from its quarter until the next one. Scale MIDI effects whose Key is set to Chord move notes onto the tones of the chord playing at that moment, the arrangement shows the chords above the ruler, and programs read them from `state.get` to write parts that fit. The list replaces the one before; an empty list clears it. A chord of type `none` marks a stretch with no chord. It is one undo step and is saved with the project.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Four bars: C, A minor, F major seventh, G seventh): {\"clock\":\"a\",\"chords\":[{\"at\":0,\"root\":0,\"type\":\"maj\"},{\"at\":4,\"root\":9,\"type\":\"min\"},{\"at\":8,\"root\":5,\"type\":\"maj7\"},{\"at\":12,\"root\":7,\"type\":\"7\"}]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "chords": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "at",
+              "root",
+              "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Where the chord starts, in quarters from the clock's start. It lasts until the next one."
+              },
+              "root": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 11,
+                "description": "The root note: 0 is C, 11 is B."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "maj",
+                  "min",
+                  "dim",
+                  "aug",
+                  "sus2",
+                  "sus4",
+                  "6",
+                  "m6",
+                  "7",
+                  "maj7",
+                  "m7",
+                  "m7b5",
+                  "dim7",
+                  "9",
+                  "none"
+                ],
+                "description": "A chord by name. `none` is a stretch with no chord."
+              },
+              "name": {
+                "type": "string",
+                "description": "The chord as written on a chart, for example \"F#m7\". Given in results; ignored in requests."
+              }
+            }
+          },
+          "maxItems": 4096,
+          "description": "Every chord along the clock."
+        }
+      },
+      "required": [
+        "clock",
+        "chords"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_setTempoChanges",
     "method": "clocks.setTempoChanges",
     "description": "Set every tempo along a clock: speed-ups, slow-downs and ramps.\n\nThe list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Ramp clock a from 120 to 140 over eight bars): {\"clock\":\"a\",\"tempos\":[{\"at\":0,\"bpm\":120,\"ramp\":true},{\"at\":32,\"bpm\":140}]}",
@@ -1206,6 +1284,42 @@ export const tools = [
                 "minimum": 0,
                 "maximum": 1,
                 "description": "How likely the note is to play each time it comes round (drum machine probability). Default 1, always."
+              },
+              "expression": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "at",
+                    "type",
+                    "value"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Quarters from the note's start."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "bend",
+                        "pressure",
+                        "timbre"
+                      ],
+                      "description": "`bend` is the note's pitch bend, `pressure` how hard it is pressed, `timbre` its brightness (MIDI CC 74)."
+                    },
+                    "value": {
+                      "type": "number",
+                      "minimum": -48,
+                      "maximum": 48,
+                      "description": "Bend: semitones, -48 to 48. Pressure: 0 to 1. Timbre: 0 to 1, 0.5 in the middle."
+                    }
+                  }
+                },
+                "maxItems": 4096,
+                "description": "The note's own expression (MPE): values move in a straight line between points of the same type and hold after the last. A clip with any plays every note on a MIDI channel of its own (2 to 16), so each bends by itself. Left out for a plain note."
               }
             }
           },
@@ -1321,6 +1435,42 @@ export const tools = [
                 "minimum": 0,
                 "maximum": 1,
                 "description": "How likely the note is to play each time it comes round (drum machine probability). Default 1, always."
+              },
+              "expression": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "at",
+                    "type",
+                    "value"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Quarters from the note's start."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "bend",
+                        "pressure",
+                        "timbre"
+                      ],
+                      "description": "`bend` is the note's pitch bend, `pressure` how hard it is pressed, `timbre` its brightness (MIDI CC 74)."
+                    },
+                    "value": {
+                      "type": "number",
+                      "minimum": -48,
+                      "maximum": 48,
+                      "description": "Bend: semitones, -48 to 48. Pressure: 0 to 1. Timbre: 0 to 1, 0.5 in the middle."
+                    }
+                  }
+                },
+                "maxItems": 4096,
+                "description": "The note's own expression (MPE): values move in a straight line between points of the same type and hold after the last. A clip with any plays every note on a MIDI channel of its own (2 to 16), so each bends by itself. Left out for a plain note."
               }
             }
           },
@@ -3180,6 +3330,50 @@ export const tools = [
         "track",
         "clip",
         "loop"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setPattern",
+    "method": "clips.setPattern",
+    "description": "Write a MIDI clip as a text pattern.\n\nTurns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 <g4 b4>`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) or note numbers. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `<a b>` takes turns each cycle, `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Kick and snare, turn about, over four quarters): {\"track\":\"bells\",\"clip\":\"c1\",\"pattern\":\"bd sn bd sn\",\"cycle\":4}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "pattern": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "The pattern text; empty to make the clip an ordinary one again."
+        },
+        "cycle": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1024,
+          "description": "Quarters one cycle lasts. Left out: what the clip had before, or one bar of the track's clock."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "pattern"
       ],
       "additionalProperties": false
     },

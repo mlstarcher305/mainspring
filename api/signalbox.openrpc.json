@@ -1196,6 +1196,132 @@
       "x-permission": "clocks"
     },
     {
+      "name": "clocks.setChords",
+      "summary": "Set the chords along a clock.",
+      "description": "A clock can carry a chord progression: each chord holds from its quarter until the next one. Scale MIDI effects whose Key is set to Chord move notes onto the tones of the chord playing at that moment, the arrangement shows the chords above the ruler, and programs read them from `state.get` to write parts that fit. The list replaces the one before; an empty list clears it. A chord of type `none` marks a stretch with no chord. It is one undo step and is saved with the project.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "chords",
+          "description": "Every chord along the clock.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChordChange"
+            },
+            "maxItems": 4096
+          }
+        }
+      ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Four bars: C, A minor, F major seventh, G seventh",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            },
+            {
+              "name": "chords",
+              "value": [
+                {
+                  "at": 0,
+                  "root": 0,
+                  "type": "maj"
+                },
+                {
+                  "at": 4,
+                  "root": 9,
+                  "type": "min"
+                },
+                {
+                  "at": 8,
+                  "root": 5,
+                  "type": "maj7"
+                },
+                {
+                  "at": 12,
+                  "root": 7,
+                  "type": "7"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "a",
+              "bpm": 120,
+              "meter": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1,
+              "chords": [
+                {
+                  "at": 0,
+                  "root": 0,
+                  "type": "maj",
+                  "name": "C"
+                },
+                {
+                  "at": 4,
+                  "root": 9,
+                  "type": "min",
+                  "name": "Am"
+                },
+                {
+                  "at": 8,
+                  "root": 5,
+                  "type": "maj7",
+                  "name": "Fmaj7"
+                },
+                {
+                  "at": 12,
+                  "root": 7,
+                  "type": "7",
+                  "name": "G7"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
       "name": "clocks.setTempoChanges",
       "summary": "Set every tempo along a clock: speed-ups, slow-downs and ramps.",
       "description": "The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.",
@@ -9474,6 +9600,177 @@
             }
           ],
           "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.setPattern",
+      "summary": "Write a MIDI clip as a text pattern.",
+      "description": "Turns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 <g4 b4>`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) or note numbers. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `<a b>` takes turns each cycle, `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "pattern",
+          "description": "The pattern text; empty to make the clip an ordinary one again.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        {
+          "name": "cycle",
+          "description": "Quarters one cycle lasts. Left out: what the clip had before, or one bar of the track's clock.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1024
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Kick and snare, turn about, over four quarters",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "pattern",
+              "value": "bd sn bd sn"
+            },
+            {
+              "name": "cycle",
+              "value": 4
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "",
+              "start": 0,
+              "length": 4,
+              "notes": [
+                {
+                  "start": 0,
+                  "length": 1,
+                  "pitch": 36,
+                  "velocity": 0.8
+                },
+                {
+                  "start": 1,
+                  "length": 1,
+                  "pitch": 38,
+                  "velocity": 0.8
+                },
+                {
+                  "start": 2,
+                  "length": 1,
+                  "pitch": 36,
+                  "velocity": 0.8
+                },
+                {
+                  "start": 3,
+                  "length": 1,
+                  "pitch": 38,
+                  "velocity": 0.8
+                }
+              ],
+              "loop": 4,
+              "pattern": {
+                "text": "bd sn bd sn",
+                "cycle": 4
+              }
+            }
+          },
+          "x-check": [
+            "/pattern",
+            "/loop"
+          ]
+        },
+        {
+          "name": "A pattern that cannot be read",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "pattern",
+              "value": "bd [sn"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "x-error": 1004
         }
       ],
       "x-show-lock": true
@@ -23862,6 +24159,13 @@
           "key": {
             "$ref": "#/components/schemas/ClockKey",
             "description": "Present when the clock has a key."
+          },
+          "chords": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChordChange"
+            },
+            "description": "Present when the clock has chords along it: every chord, in order."
           }
         }
       },
@@ -24253,6 +24557,14 @@
             "minimum": 0,
             "maximum": 1,
             "description": "How likely the note is to play each time it comes round (drum machine probability). Default 1, always."
+          },
+          "expression": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteExpressionPoint"
+            },
+            "maxItems": 4096,
+            "description": "The note's own expression (MPE): values move in a straight line between points of the same type and hold after the last. A clip with any plays every note on a MIDI channel of its own (2 to 16), so each bends by itself. Left out for a plain note."
           }
         }
       },
@@ -24383,6 +24695,10 @@
           "link": {
             "type": "string",
             "description": "MIDI clips with the same link share their notes, controller points and loop length (see clips.link). Left out for a clip on its own."
+          },
+          "pattern": {
+            "$ref": "#/components/schemas/ClipPattern",
+            "description": "Set on a MIDI clip written as a text pattern (see clips.setPattern): its notes come from the text. Left out for a clip whose notes were drawn, recorded or edited by hand."
           }
         }
       },
@@ -28417,6 +28733,106 @@
           "name": {
             "type": "string",
             "description": "The key as people say it, for example \"D Minor\"."
+          }
+        }
+      },
+      "ChordType": {
+        "type": "string",
+        "enum": [
+          "maj",
+          "min",
+          "dim",
+          "aug",
+          "sus2",
+          "sus4",
+          "6",
+          "m6",
+          "7",
+          "maj7",
+          "m7",
+          "m7b5",
+          "dim7",
+          "9",
+          "none"
+        ],
+        "description": "A chord by name. `none` is a stretch with no chord."
+      },
+      "ChordChange": {
+        "type": "object",
+        "required": [
+          "at",
+          "root",
+          "type"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Where the chord starts, in quarters from the clock's start. It lasts until the next one."
+          },
+          "root": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 11,
+            "description": "The root note: 0 is C, 11 is B."
+          },
+          "type": {
+            "$ref": "#/components/schemas/ChordType"
+          },
+          "name": {
+            "type": "string",
+            "description": "The chord as written on a chart, for example \"F#m7\". Given in results; ignored in requests."
+          }
+        }
+      },
+      "NoteExpressionPoint": {
+        "type": "object",
+        "required": [
+          "at",
+          "type",
+          "value"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Quarters from the note's start."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "bend",
+              "pressure",
+              "timbre"
+            ],
+            "description": "`bend` is the note's pitch bend, `pressure` how hard it is pressed, `timbre` its brightness (MIDI CC 74)."
+          },
+          "value": {
+            "type": "number",
+            "minimum": -48,
+            "maximum": 48,
+            "description": "Bend: semitones, -48 to 48. Pressure: 0 to 1. Timbre: 0 to 1, 0.5 in the middle."
+          }
+        }
+      },
+      "ClipPattern": {
+        "type": "object",
+        "required": [
+          "text",
+          "cycle"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The pattern as written, in mini-notation (see docs/PATTERNS.md)."
+          },
+          "cycle": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Quarters one cycle of the pattern lasts."
           }
         }
       }

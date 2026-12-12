@@ -270,6 +270,23 @@ Example, put clock a in D minor:
 signalbox clocks set-key a --root 2 --scale minor
 ```
 
+### signalbox clocks set-chords
+
+Set the chords along a clock.
+
+```
+signalbox clocks set-chords <clock> <chords>
+```
+
+- `<clock>` (string): The clock's id.
+- `<chords>` (json): Every chord along the clock.
+
+Example, four bars: C, A minor, F major seventh, G seventh:
+
+```sh
+signalbox clocks set-chords a '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,"type":"min"},{"at":8,"root":5,"type":"maj7"},{"at":12,"root":7,"type":"7"}]'
+```
+
 ### signalbox clocks set-tempo-changes
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps.
@@ -1601,6 +1618,25 @@ Example, loop the first bar:
 
 ```sh
 signalbox clips set-loop bells c1 1
+```
+
+### signalbox clips set-pattern
+
+Write a MIDI clip as a text pattern.
+
+```
+signalbox clips set-pattern <track> <clip> <pattern> [--cycle <number>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<pattern>` (string): The pattern text; empty to make the clip an ordinary one again.
+- `--cycle` (number): Quarters one cycle lasts. Left out: what the clip had before, or one bar of the track's clock.
+
+Example, kick and snare, turn about, over four quarters:
+
+```sh
+signalbox clips set-pattern bells c1 'bd sn bd sn' --cycle 4
 ```
 
 ### signalbox clips set-fades

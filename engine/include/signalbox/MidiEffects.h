@@ -199,7 +199,7 @@ public:
     void reset() override;
     bool isMidiEffect() const override { return true; }
     const char* name() const override { return "Scale"; }
-    std::vector<ParameterInfo> parameters() const override;  // root, scale, key (own or the clock's)
+    std::vector<ParameterInfo> parameters() const override;  // root, scale, key (own, the clock's key, the clock's chords)
     void setParameter(int index, float value) override;
     // The note `pitch` moves to (ties go down).
     int quantize(int pitch) const;
@@ -207,7 +207,7 @@ public:
 private:
     int root_ = 0;
     int scale_ = 0;  // major
-    bool followClock_ = false;
+    int follow_ = 0;  // 0 own, 1 the clock's key, 2 the clock's chords
     std::array<uint8_t, 2048> mapped_{};    // per channel+pitch played: sent pitch + 1
     std::array<uint8_t, 2048> sounding_{};  // per channel+pitch sent
 };

@@ -63,4 +63,4 @@ seek a bar or two before the punch-in point, call `transport.record`, and poll `
 
 A MIDI take keeps what was played besides the notes: control changes (mod wheel, sustain pedal and the
 rest), pitch bend and channel pressure. They land in the clip's `controls` and show in the piano roll's
-controller lane, where they can be redrawn. A message that repeats the value before it is left out.
+controller lane, where they can be redrawn. A message that repeats the value before it is left out. A take from an MPE controller keeps each note's own bend, pressure and timbre: see [MPE.md](MPE.md).

@@ -58,6 +58,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setTempo">clocks.setTempo</a>
 <a href="#clocks.setMeter">clocks.setMeter</a>
 <a href="#clocks.setKey">clocks.setKey</a>
+<a href="#clocks.setChords">clocks.setChords</a>
 <a href="#clocks.setTempoChanges">clocks.setTempoChanges</a>
 <a href="#clocks.setMeterChanges">clocks.setMeterChanges</a>
 <a href="#clocks.link">clocks.link</a>
@@ -93,6 +94,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.join">clips.join</a>
 <a href="#clips.duplicate">clips.duplicate</a>
 <a href="#clips.setLoop">clips.setLoop</a>
+<a href="#clips.setPattern">clips.setPattern</a>
 <a href="#clips.setFades">clips.setFades</a>
 <a href="#clips.crossfade">clips.crossfade</a>
 <a href="#clips.setWarp">clips.setWarp</a>
@@ -424,6 +426,10 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-ModulatorType">ModulatorType</a>
 <a href="#type-ScaleId">ScaleId</a>
 <a href="#type-ClockKey">ClockKey</a>
+<a href="#type-ChordType">ChordType</a>
+<a href="#type-ChordChange">ChordChange</a>
+<a href="#type-NoteExpressionPoint">NoteExpressionPoint</a>
+<a href="#type-ClipPattern">ClipPattern</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -1015,6 +1021,86 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;scale&quot;: &quot;minor&quot;,
     &quot;name&quot;: &quot;D Minor&quot;
   }
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.setChords"><h3>clocks.setChords</h3><p class="sum">Set the chords along a clock.</p>
+<p class="desc">A clock can carry a chord progression: each chord holds from its quarter until the next one. Scale MIDI effects whose Key is set to Chord move notes onto the tones of the chord playing at that moment, the arrangement shows the chords above the ruler, and programs read them from `state.get` to write parts that fit. The list replaces the one before; an empty list clears it. A chord of type `none` marks a stretch with no chord. It is one undo step and is saved with the project.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>chords</code> <span class="req">required</span></td><td><code>ChordChange[]</code></td><td>Every chord along the clock.</td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Four bars: C, A minor, F major seventh, G seventh</div>
+<pre>await ms.clocks.setChords({ clock: &quot;a&quot;, chords: [{at: 0, root: 0, type: &quot;maj&quot;}, {at: 4, root: 9, type: &quot;min&quot;}, {at: 8, root: 5, type: &quot;maj7&quot;}, {at: 12, root: 7, type: &quot;7&quot;}] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.setChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;chords&quot;: [
+      {
+        &quot;at&quot;: 0,
+        &quot;root&quot;: 0,
+        &quot;type&quot;: &quot;maj&quot;
+      },
+      {
+        &quot;at&quot;: 4,
+        &quot;root&quot;: 9,
+        &quot;type&quot;: &quot;min&quot;
+      },
+      {
+        &quot;at&quot;: 8,
+        &quot;root&quot;: 5,
+        &quot;type&quot;: &quot;maj7&quot;
+      },
+      {
+        &quot;at&quot;: 12,
+        &quot;root&quot;: 7,
+        &quot;type&quot;: &quot;7&quot;
+      }
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;C&quot;
+    },
+    {
+      &quot;at&quot;: 4,
+      &quot;root&quot;: 9,
+      &quot;type&quot;: &quot;min&quot;,
+      &quot;name&quot;: &quot;Am&quot;
+    },
+    {
+      &quot;at&quot;: 8,
+      &quot;root&quot;: 5,
+      &quot;type&quot;: &quot;maj7&quot;,
+      &quot;name&quot;: &quot;Fmaj7&quot;
+    },
+    {
+      &quot;at&quot;: 12,
+      &quot;root&quot;: 7,
+      &quot;type&quot;: &quot;7&quot;,
+      &quot;name&quot;: &quot;G7&quot;
+    }
+  ]
 }</pre></div></div>
 </section>
 <section class="m" id="clocks.setTempoChanges"><h3>clocks.setTempoChanges</h3><p class="sum">Set every tempo along a clock: speed-ups, slow-downs and ramps.</p>
@@ -2738,6 +2824,82 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;loop&quot;: 1
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.setPattern"><h3>clips.setPattern</h3><p class="sum">Write a MIDI clip as a text pattern.</p>
+<p class="desc">Turns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 &lt;g4 b4&gt;`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) or note numbers. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `&lt;a b&gt;` takes turns each cycle, `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>pattern</code> <span class="req">required</span></td><td><code>string</code></td><td>The pattern text; empty to make the clip an ordinary one again. <span style="color:var(--muted)">(up to 2000 characters)</span></td></tr>
+<tr><td><code>cycle</code></td><td><code>number</code></td><td>Quarters one cycle lasts. Left out: what the clip had before, or one bar of the track's clock. <span style="color:var(--muted)">(&gt; 0, ≤ 1024)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Kick and snare, turn about, over four quarters <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setPattern({ track: &quot;bells&quot;, clip: &quot;c1&quot;, pattern: &quot;bd sn bd sn&quot;, cycle: 4 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setPattern&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;pattern&quot;: &quot;bd sn bd sn&quot;,
+    &quot;cycle&quot;: 4
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 4,
+  &quot;notes&quot;: [
+    {
+      &quot;start&quot;: 0,
+      &quot;length&quot;: 1,
+      &quot;pitch&quot;: 36,
+      &quot;velocity&quot;: 0.8
+    },
+    {
+      &quot;start&quot;: 1,
+      &quot;length&quot;: 1,
+      &quot;pitch&quot;: 38,
+      &quot;velocity&quot;: 0.8
+    },
+    {
+      &quot;start&quot;: 2,
+      &quot;length&quot;: 1,
+      &quot;pitch&quot;: 36,
+      &quot;velocity&quot;: 0.8
+    },
+    {
+      &quot;start&quot;: 3,
+      &quot;length&quot;: 1,
+      &quot;pitch&quot;: 38,
+      &quot;velocity&quot;: 0.8
+    }
+  ],
+  &quot;loop&quot;: 4,
+  &quot;pattern&quot;: {
+    &quot;text&quot;: &quot;bd sn bd sn&quot;,
+    &quot;cycle&quot;: 4
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A pattern that cannot be read <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setPattern({ track: &quot;bells&quot;, clip: &quot;c1&quot;, pattern: &quot;bd [sn&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setPattern&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;pattern&quot;: &quot;bd [sn&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="clips.setFades"><h3>clips.setFades</h3><p class="sum">Set an audio clip's fade-in and fade-out.</p>
 <p class="desc">Equal-power fades, in seconds. Undoable.</p>
@@ -11268,6 +11430,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   meters?: MeterChange[];
   /** Present when the clock has a key. */
   key?: ClockKey;
+  /** Present when the clock has chords along it: every chord, in order. */
+  chords?: ChordChange[];
 };</pre></section>
 <section class="m" id="type-ClockPosition"><h3>ClockPosition</h3>
 <pre>type ClockPosition = {
@@ -11380,6 +11544,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   velocity?: number;
   /** How likely the note is to play each time it comes round (drum machine probability). Default 1, always. */
   chance?: number;
+  /** The note's own expression (MPE): values move in a straight line between points of the same type and hold after the last. A clip with any plays every note on a MIDI channel of its own (2 to 16), so each bends by itself. Left out for a plain note. */
+  expression?: NoteExpressionPoint[];
 };</pre></section>
 <section class="m" id="type-Clip"><h3>Clip</h3>
 <pre>type Clip = {
@@ -11424,6 +11590,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   warp?: WarpMarker[];
   /** MIDI clips with the same link share their notes, controller points and loop length (see clips.link). Left out for a clip on its own. */
   link?: string;
+  /** Set on a MIDI clip written as a text pattern (see clips.setPattern): its notes come from the text. Left out for a clip whose notes were drawn, recorded or edited by hand. */
+  pattern?: ClipPattern;
 };</pre></section>
 <section class="m" id="type-ProjectState"><h3>ProjectState</h3>
 <pre>type ProjectState = {
@@ -12612,6 +12780,34 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   scale: ScaleId;
   /** The key as people say it, for example &quot;D Minor&quot;. */
   name: string;
+};</pre></section>
+<section class="m" id="type-ChordType"><h3>ChordType</h3><p class="desc">A chord by name. `none` is a stretch with no chord.</p>
+<pre>type ChordType = &quot;maj&quot; | &quot;min&quot; | &quot;dim&quot; | &quot;aug&quot; | &quot;sus2&quot; | &quot;sus4&quot; | &quot;6&quot; | &quot;m6&quot; | &quot;7&quot; | &quot;maj7&quot; | &quot;m7&quot; | &quot;m7b5&quot; | &quot;dim7&quot; | &quot;9&quot; | &quot;none&quot;;</pre></section>
+<section class="m" id="type-ChordChange"><h3>ChordChange</h3>
+<pre>type ChordChange = {
+  /** Where the chord starts, in quarters from the clock's start. It lasts until the next one. */
+  at: number;
+  /** The root note: 0 is C, 11 is B. */
+  root: number;
+  type: ChordType;
+  /** The chord as written on a chart, for example &quot;F#m7&quot;. Given in results; ignored in requests. */
+  name?: string;
+};</pre></section>
+<section class="m" id="type-NoteExpressionPoint"><h3>NoteExpressionPoint</h3>
+<pre>type NoteExpressionPoint = {
+  /** Quarters from the note's start. */
+  at: number;
+  /** `bend` is the note's pitch bend, `pressure` how hard it is pressed, `timbre` its brightness (MIDI CC 74). */
+  type: &quot;bend&quot; | &quot;pressure&quot; | &quot;timbre&quot;;
+  /** Bend: semitones, -48 to 48. Pressure: 0 to 1. Timbre: 0 to 1, 0.5 in the middle. */
+  value: number;
+};</pre></section>
+<section class="m" id="type-ClipPattern"><h3>ClipPattern</h3>
+<pre>type ClipPattern = {
+  /** The pattern as written, in mini-notation (see docs/PATTERNS.md). */
+  text: string;
+  /** Quarters one cycle of the pattern lasts. */
+  cycle: number;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

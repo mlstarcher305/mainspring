@@ -841,6 +841,103 @@ await ms.clocks.setKey({ clock: "a", root: 2, scale: "minor" });
 }
 ```
 
+### clocks.setChords
+
+Set the chords along a clock. A clock can carry a chord progression: each chord holds from its quarter until the next one. Scale MIDI effects whose Key is set to Chord move notes onto the tones of the chord playing at that moment, the arrangement shows the chords above the ruler, and programs read them from `state.get` to write parts that fit. The list replaces the one before; an empty list clears it. A chord of type `none` marks a stretch with no chord. It is one undo step and is saved with the project.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `chords` | `ChordChange[]` | yes | Every chord along the clock. |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Four bars: C, A minor, F major seventh, G seventh:
+
+```ts
+await ms.clocks.setChords({ clock: "a", chords: [{at: 0, root: 0, type: "maj"}, {at: 4, root: 9, type: "min"}, {at: 8, root: 5, type: "maj7"}, {at: 12, root: 7, type: "7"}] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.setChords",
+  "params": {
+    "clock": "a",
+    "chords": [
+      {
+        "at": 0,
+        "root": 0,
+        "type": "maj"
+      },
+      {
+        "at": 4,
+        "root": 9,
+        "type": "min"
+      },
+      {
+        "at": 8,
+        "root": 5,
+        "type": "maj7"
+      },
+      {
+        "at": 12,
+        "root": 7,
+        "type": "7"
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 4,
+      "root": 9,
+      "type": "min",
+      "name": "Am"
+    },
+    {
+      "at": 8,
+      "root": 5,
+      "type": "maj7",
+      "name": "Fmaj7"
+    },
+    {
+      "at": 12,
+      "root": 7,
+      "type": "7",
+      "name": "G7"
+    }
+  ]
+}
+```
+
 ### clocks.setTempoChanges
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps. The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.
@@ -6156,6 +6253,109 @@ await ms.clips.setLoop({ track: "bells", clip: "nope", loop: 1 });
 
 ```json
 // error 1001
+```
+
+### clips.setPattern
+
+Write a MIDI clip as a text pattern. Turns a line of mini-notation, as live coders write it, into the clip's notes: `bd*2 [~ sn] hh*4`, `c4 e4 <g4 b4>`, `[c4,e4,g4] ~ c4'min7`, `bd(3,8) hh?`. The text describes one cycle and its steps share the cycle equally. Words are drum names (bd, sn, hh, oh, cp, rim, lt, mt, ht, cr, rd, cb), note names (c4 is note 60; no octave means 4) or note numbers. `~` is a rest, `[a b]` fits several steps into one, `a,b` plays together, `<a b>` takes turns each cycle, `a*2` plays twice as fast, `a/2` half as fast, `a(3,8)` spreads 3 hits over 8 steps, `a?` plays half the time, `a@3` lasts three steps, `a!3` repeats, `_` holds the step before. The clip's notes are replaced and it loops over as many cycles as the pattern needs to come round (at most 64). The clip keeps the text until its notes are edited another way. An empty pattern turns it back into an ordinary clip and keeps the notes. Runs when called, as an edit: nothing is evaluated while audio plays. Undoable. A pattern that cannot be read is error 1004 with `data.at`, the character it went wrong at.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `pattern` | `string` | yes | The pattern text; empty to make the clip an ordinary one again. (up to 2000 characters) |
+| `cycle` | `number` | no | Quarters one cycle lasts. Left out: what the clip had before, or one bar of the track's clock. (> 0, ≤ 1024) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Kick and snare, turn about, over four quarters (after clips.addMidi):
+
+```ts
+await ms.clips.setPattern({ track: "bells", clip: "c1", pattern: "bd sn bd sn", cycle: 4 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setPattern",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "pattern": "bd sn bd sn",
+    "cycle": 4
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "start": 0,
+  "length": 4,
+  "notes": [
+    {
+      "start": 0,
+      "length": 1,
+      "pitch": 36,
+      "velocity": 0.8
+    },
+    {
+      "start": 1,
+      "length": 1,
+      "pitch": 38,
+      "velocity": 0.8
+    },
+    {
+      "start": 2,
+      "length": 1,
+      "pitch": 36,
+      "velocity": 0.8
+    },
+    {
+      "start": 3,
+      "length": 1,
+      "pitch": 38,
+      "velocity": 0.8
+    }
+  ],
+  "loop": 4,
+  "pattern": {
+    "text": "bd sn bd sn",
+    "cycle": 4
+  }
+}
+```
+
+Example, A pattern that cannot be read (after clips.addMidi):
+
+```ts
+await ms.clips.setPattern({ track: "bells", clip: "c1", pattern: "bd [sn" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setPattern",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "pattern": "bd [sn"
+  }
+}
+```
+
+```json
+// error 1004
 ```
 
 ### clips.setFades
@@ -15398,6 +15598,8 @@ type ClockState = {
   meters?: MeterChange[];
   /** Present when the clock has a key. */
   key?: ClockKey;
+  /** Present when the clock has chords along it: every chord, in order. */
+  chords?: ChordChange[];
 };
 ```
 
@@ -15566,6 +15768,8 @@ type Note = {
   velocity?: number;
   /** How likely the note is to play each time it comes round (drum machine probability). Default 1, always. */
   chance?: number;
+  /** The note's own expression (MPE): values move in a straight line between points of the same type and hold after the last. A clip with any plays every note on a MIDI channel of its own (2 to 16), so each bends by itself. Left out for a plain note. */
+  expression?: NoteExpressionPoint[];
 };
 ```
 
@@ -15614,6 +15818,8 @@ type Clip = {
   warp?: WarpMarker[];
   /** MIDI clips with the same link share their notes, controller points and loop length (see clips.link). Left out for a clip on its own. */
   link?: string;
+  /** Set on a MIDI clip written as a text pattern (see clips.setPattern): its notes come from the text. Left out for a clip whose notes were drawn, recorded or edited by hand. */
+  pattern?: ClipPattern;
 };
 ```
 
@@ -17296,6 +17502,52 @@ type ClockKey = {
   scale: ScaleId;
   /** The key as people say it, for example "D Minor". */
   name: string;
+};
+```
+
+### ChordType
+
+A chord by name. `none` is a stretch with no chord.
+
+```ts
+type ChordType = "maj" | "min" | "dim" | "aug" | "sus2" | "sus4" | "6" | "m6" | "7" | "maj7" | "m7" | "m7b5" | "dim7" | "9" | "none";
+```
+
+### ChordChange
+
+```ts
+type ChordChange = {
+  /** Where the chord starts, in quarters from the clock's start. It lasts until the next one. */
+  at: number;
+  /** The root note: 0 is C, 11 is B. */
+  root: number;
+  type: ChordType;
+  /** The chord as written on a chart, for example "F#m7". Given in results; ignored in requests. */
+  name?: string;
+};
+```
+
+### NoteExpressionPoint
+
+```ts
+type NoteExpressionPoint = {
+  /** Quarters from the note's start. */
+  at: number;
+  /** `bend` is the note's pitch bend, `pressure` how hard it is pressed, `timbre` its brightness (MIDI CC 74). */
+  type: "bend" | "pressure" | "timbre";
+  /** Bend: semitones, -48 to 48. Pressure: 0 to 1. Timbre: 0 to 1, 0.5 in the middle. */
+  value: number;
+};
+```
+
+### ClipPattern
+
+```ts
+type ClipPattern = {
+  /** The pattern as written, in mini-notation (see docs/PATTERNS.md). */
+  text: string;
+  /** Quarters one cycle of the pattern lasts. */
+  cycle: number;
 };
 ```
 

@@ -117,6 +117,13 @@ describe("clocks.setKey", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setKey", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.setChords", () => {
+  test("example: Four bars: C, A minor, F major seventh, G seventh", () => withServer([], (s) => expectResult(s, "clocks.setChords", {"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,"type":"min"},{"at":8,"root":5,"type":"maj7"},{"at":12,"root":7,"type":"7"}]}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"chords":[{"at":0,"root":0,"type":"maj","name":"C"},{"at":4,"root":9,"type":"min","name":"Am"},{"at":8,"root":5,"type":"maj7","name":"Fmaj7"},{"at":12,"root":7,"type":"7","name":"G7"}]}, [])));
+  test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setChords", {"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,"type":"min"},{"at":8,"root":5,"type":"maj7"},{"at":12,"root":7,"type":"7"}]}, "clocks.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.setChords", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.setChords", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.setTempoChanges", () => {
   test("example: Ramp clock a from 120 to 140 over eight bars", () => withServer([], (s) => expectResult(s, "clocks.setTempoChanges", {"clock":"a","tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140,"ramp":false}]}, ["/id","/tempos"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTempoChanges", {"clock":"a","tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]}, "clocks.changed")));
@@ -703,6 +710,14 @@ describe("clips.setLoop", () => {
   test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.setLoop", {"track":"bells","clip":"nope","loop":1}, 1001)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setLoop", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setLoop", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.setPattern", () => {
+  test("example: Kick and snare, turn about, over four quarters", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.setPattern", {"track":"bells","clip":"c1","pattern":"bd sn bd sn","cycle":4}, {"id":"c1","type":"midi","name":"","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":36,"velocity":0.8},{"start":1,"length":1,"pitch":38,"velocity":0.8},{"start":2,"length":1,"pitch":36,"velocity":0.8},{"start":3,"length":1,"pitch":38,"velocity":0.8}],"loop":4,"pattern":{"text":"bd sn bd sn","cycle":4}}, ["/pattern","/loop"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.setPattern", {"track":"bells","clip":"c1","pattern":"bd sn bd sn","cycle":4}, "clips.changed")));
+  test("example: A pattern that cannot be read", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.setPattern", {"track":"bells","clip":"c1","pattern":"bd [sn"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setPattern", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setPattern", { notAParam: 1 }, -32602)));
 });
 
 describe("clips.setFades", () => {

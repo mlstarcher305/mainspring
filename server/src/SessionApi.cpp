@@ -31,9 +31,17 @@ MonitorMode monitorFrom(const std::string& s) {
 std::vector<ClipNote> notesFrom(const json& arr) {
     std::vector<ClipNote> notes;
     notes.reserve(arr.size());
-    for (const auto& n : arr)
+    for (const auto& n : arr) {
         notes.push_back({n["start"].get<double>(), n["length"].get<double>(), n["pitch"].get<int>(),
                          n.value("velocity", 0.8f), n.value("chance", 1.0f)});
+        if (n.contains("expression"))
+            for (const auto& p : n["expression"]) {
+                const std::string type = p["type"].get<std::string>();
+                const int kind = type == "bend" ? NoteExpression::Bend : type == "pressure" ? NoteExpression::Pressure : NoteExpression::Timbre;
+                notes.back().expression.push_back({p["at"].get<double>(), kind, p["value"].get<float>()});
+            }
+        tidyExpression(notes.back().expression);
+    }
     return notes;
 }
 
@@ -70,6 +78,12 @@ json SessionApi::clockJson(const ClockInfo& c) {
         j["key"] = {{"root", c.keyRoot},
                     {"scale", c.keyScale},
                     {"name", std::string(kNoteNames[static_cast<size_t>(c.keyRoot)]) + " " + def->name}};
+    if (!c.chords.empty()) {
+        json chords = json::array();
+        for (const auto& p : c.chords)
+            chords.push_back({{"at", p.quarter}, {"root", p.root}, {"type", p.type}, {"name", chordName(p.root, p.type)}});
+        j["chords"] = chords;
+    }
     return j;
 }
 
@@ -100,6 +114,13 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
     for (const auto& n : c.notes) {
         json nj = {{"start", n.start}, {"length", n.length}, {"pitch", n.pitch}, {"velocity", round6(n.velocity)}};
         if (n.chance < 1.0f) nj["chance"] = round6(n.chance);
+        if (!n.expression.empty()) {
+            static const char* const kinds[] = {"bend", "pressure", "timbre"};
+            json expr = json::array();
+            for (const auto& p : n.expression)
+                expr.push_back({{"at", p.at}, {"type", kinds[std::clamp(p.kind, 0, 2)]}, {"value", round6(p.value)}});
+            nj["expression"] = expr;
+        }
         notes.push_back(nj);
     }
     double length = c.length;
@@ -119,6 +140,7 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
     if (c.inQuarters() && c.offset != 0.0) j["offset"] = c.offset;
     if (c.inQuarters() && c.loopLength > 0.0) j["loop"] = c.loopLength;
     if (!c.link.empty()) j["link"] = c.link;
+    if (!c.pattern.empty()) j["pattern"] = {{"text", c.pattern}, {"cycle", c.patternCycle}};
     if (c.type == Clip::Type::Audio) {
         j["gain"] = round6(c.gain);
         if (c.fadeIn > 0.0) j["fadeIn"] = c.fadeIn;
@@ -474,6 +496,15 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         std::string error;
         if (!session_.setClockKey(id, p.value("root", 0), scale, error))
             throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
+        return clockJson(clock(session_.state(), p["clock"]));
+    });
+    api_.on("clocks.setChords", [this](const json& p, CallContext&) {
+        const std::string id = clock(session_.state(), p["clock"]).id;
+        std::vector<ChordPoint> chords;
+        for (const auto& c : p["chords"])
+            chords.push_back({c["at"].get<double>(), c["root"].get<int>(), c["type"].get<std::string>()});
+        std::string error;
+        if (!session_.setChords(id, std::move(chords), error)) throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
         return clockJson(clock(session_.state(), p["clock"]));
     });
     api_.on("clocks.setTempoChanges", [this](const json& p, CallContext&) {

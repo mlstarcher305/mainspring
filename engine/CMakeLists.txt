@@ -26,6 +26,7 @@ add_library(signalbox_engine STATIC
   src/DrumRack.cpp
   src/SessionDrums.cpp
   src/Scene.cpp
+  src/PatternText.cpp
   src/Quantize.cpp
   src/Session.cpp
   src/Rack.cpp
@@ -38,6 +39,7 @@ add_library(signalbox_engine STATIC
   src/SessionControls.cpp
   src/SessionMixing.cpp
   src/SessionLinks.cpp
+  src/SessionPatterns.cpp
   src/SessionModulation.cpp
   src/SessionRacks.cpp
   src/SessionAutomation.cpp

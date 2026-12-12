@@ -490,7 +490,10 @@ void Session::ClockModel::rebuildMap() {
     std::vector<MeterPoint> m{{0, meter}};
     for (const auto& p : meterChanges)
         if (p.bar > 0) m.push_back(p);
-    map = std::make_shared<const TimeMap>(std::move(t), std::move(m));
+    std::vector<ChordSpan> spans;
+    for (const auto& c : chords)
+        if (const ChordDef* def = findChord(c.type)) spans.push_back({c.quarter, c.root, def->mask});
+    map = std::make_shared<const TimeMap>(std::move(t), std::move(m), std::move(spans));
 }
 
 void Session::pushMap(ClockModel& c) {
@@ -514,6 +517,53 @@ void Session::clockKeyFromJson(const json& c, ClockModel& cm) {
     if (!findScale(scale)) return;
     cm.keyScale = scale;
     cm.keyRoot = ((c["key"].value("root", 0) % 12) + 12) % 12;
+}
+
+bool Session::setChords(const std::string& clock, std::vector<ChordPoint> chords, std::string& error) {
+    ClockModel* c = findClockModel(clock);
+    if (!c) {
+        error = "no clock '" + clock + "'";
+        return false;
+    }
+    if (static_cast<int>(chords.size()) > kMaxChords) {
+        error = "a clock holds at most " + std::to_string(kMaxChords) + " chords";
+        return false;
+    }
+    for (const auto& p : chords) {
+        if (!std::isfinite(p.quarter) || p.quarter < 0.0) {
+            error = "a chord starts at a quarter of 0 or more";
+            return false;
+        }
+        if (p.root < 0 || p.root > 11) {
+            error = "a chord's root is a note from 0 (C) to 11 (B)";
+            return false;
+        }
+        if (!findChord(p.type)) {
+            error = "'" + p.type + "' is not a chord type";
+            return false;
+        }
+    }
+    std::stable_sort(chords.begin(), chords.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
+    // Two at one place: the later one in the list stays. A chord that repeats the one before it says nothing new.
+    std::vector<ChordPoint> tidy;
+    for (auto& p : chords) {
+        if (findChord(p.type)->mask == 0) p.root = 0;
+        if (!tidy.empty() && p.quarter - tidy.back().quarter < 1e-9) tidy.back() = p;
+        else tidy.push_back(p);
+    }
+    chords.clear();
+    for (const auto& p : tidy) {
+        const bool rest = findChord(p.type)->mask == 0;
+        if (chords.empty() ? rest : (chords.back().root == p.root && chords.back().type == p.type)) continue;
+        chords.push_back(p);
+    }
+    if (chords == c->chords) return true;
+    EditScope editScope(*this, "Chords");
+    c->chords = std::move(chords);
+    pushMap(*c);
+    notify(SessionEvent::Kind::Clocks);
+    markDirty();
+    return true;
 }
 
 bool Session::setClockKey(const std::string& clock, int root, const std::string& scale, std::string& error) {
@@ -578,6 +628,15 @@ void Session::clockMapsFromJson(const json& c, ClockModel& cm) {
     cm.tempoChanges.clear();
     cm.meterChanges.clear();
     cm.baseRamp = false;
+    cm.chords.clear();
+    if (c.contains("chords") && c["chords"].is_array())
+        for (const auto& p : c["chords"]) {
+            if (!p.is_object()) continue;
+            ChordPoint cp{p.value("at", 0.0), ((p.value("root", 0) % 12) + 12) % 12, p.value("type", std::string("maj"))};
+            // A chord type this version does not know is left out, so a newer file opens.
+            if (findChord(cp.type) && cp.quarter >= 0.0) cm.chords.push_back(cp);
+        }
+    std::stable_sort(cm.chords.begin(), cm.chords.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
     for (const auto& p : c.value("tempo", json::array())) {
         const TempoPoint tp{p.value("at", 0.0), p.value("bpm", cm.bpm), p.value("ramp", false)};
         if (tp.bpm <= 0) throw std::runtime_error("clock '" + cm.id + "' has a bad tempo change");
@@ -637,6 +696,7 @@ SessionState Session::state() const {
         ci.baseMeter = c.meter;
         ci.keyRoot = c.keyRoot;
         ci.keyScale = c.keyScale;
+        ci.chords = c.chords;
         ci.numerator = v.numerator;
         ci.denominator = v.denominator;
         if (c.map) {
@@ -1350,6 +1410,7 @@ bool Session::setMidiOutput(const std::string& id, const std::string& device, in
 void Session::pushClips(TrackModel& m) {
     const int idx = engineTrack(m.id);
     if (idx < 0) return;
+    checkPatterns(m);
     syncLinks(m);
     // A frozen track plays its render; its own clips wait in the model.
     engine_->track(idx).frozen.store(m.frozen.has_value());
@@ -1428,6 +1489,7 @@ bool Session::setClipNotes(const std::string& trackId, const std::string& clipId
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
     if (!c || c->type != Clip::Type::Midi) return false;
     c->notes = notes;
+    for (auto& n : c->notes) tidyExpression(n.expression);
     pushClips(*m);
     notify(SessionEvent::Kind::Clips, trackId);
     markDirty();
@@ -2028,11 +2090,55 @@ void Session::finishTakes() {
                 lastValue[static_cast<size_t>(cc)] = value;
                 controls.push_back({looped ? std::fmod(q, std::max(1e-3, qe - qs)) : q, cc, value});
             };
+            // An MPE controller plays every note on a channel of its own (2 to
+            // 16) and bends, presses and slides it there: that goes into the
+            // note as its own expression. It is taken for one when the take's
+            // notes arrive on two or more of those channels.
+            int memberChannels = 0;
+            {
+                std::array<bool, 16> used{};
+                for (const auto& ev : take.midi)
+                    if ((ev.status & 0xF0) == 0x90 && ev.data2 > 0 && (ev.status & 0x0F) != 0) used[ev.status & 0x0F] = true;
+                for (bool u : used) memberChannels += u ? 1 : 0;
+            }
+            const bool mpeTake = memberChannels >= 2;
+            std::array<std::vector<NoteExpression>, 128> onExpr;
+            std::array<int, 128> onCh{};
+            std::array<int, 16> chNote;
+            chNote.fill(-1);
+            std::array<std::array<float, 16>, 3> chValue;
+            chValue[NoteExpression::Bend].fill(0.0f);
+            chValue[NoteExpression::Pressure].fill(0.0f);
+            chValue[NoteExpression::Timbre].fill(0.5f);
+            auto finish = [&](int pitch) {
+                auto& expr = onExpr[static_cast<size_t>(pitch)];
+                if (!notes.empty() && !expr.empty()) {
+                    tidyExpression(expr);
+                    notes.back().expression = std::move(expr);
+                }
+                expr.clear();
+                const int ch = onCh[static_cast<size_t>(pitch)];
+                if (chNote[static_cast<size_t>(ch)] == pitch) chNote[static_cast<size_t>(ch)] = -1;
+            };
             for (const auto& ev : take.midi) {
                 const double q =
                     std::max(0.0, quarterAt(m->clock, samplesToSeconds(ev.sample - take.midiLatency)) - qs);
                 const int type = ev.status & 0xF0;
                 const int pitch = ev.data1 & 0x7F;
+                const auto ch = static_cast<size_t>(ev.status & 0x0F);
+                if (mpeTake && ch != 0 && (type == 0xE0 || type == 0xD0 || (type == 0xB0 && pitch == 74))) {
+                    const int kind = type == 0xE0 ? NoteExpression::Bend : type == 0xD0 ? NoteExpression::Pressure : NoteExpression::Timbre;
+                    float v = 0.0f;
+                    if (type == 0xE0)
+                        v = static_cast<float>(((ev.data1 & 0x7F) | ((ev.data2 & 0x7F) << 7)) - 8192) / 8192.0f * NoteExpression::kBendRange;
+                    else
+                        v = static_cast<float>((type == 0xD0 ? ev.data1 : ev.data2) & 0x7F) / 127.0f;
+                    chValue[static_cast<size_t>(kind)][ch] = v;
+                    const int held = chNote[ch];
+                    if (held >= 0 && onAt[static_cast<size_t>(held)] >= 0)
+                        onExpr[static_cast<size_t>(held)].push_back({std::max(0.0, q - onAt[static_cast<size_t>(held)]), kind, v});
+                    continue;
+                }
                 if (type == 0xB0 && pitch < 120) {  // 120 to 127 are channel mode messages
                     control(q, pitch, static_cast<float>(ev.data2 & 0x7F) / 127.0f);
                     continue;
@@ -2047,24 +2153,39 @@ void Session::finishTakes() {
                     continue;
                 }
                 if (type == 0x90 && ev.data2 > 0) {
-                    if (onAt[static_cast<size_t>(pitch)] >= 0)
+                    if (onAt[static_cast<size_t>(pitch)] >= 0) {
                         notes.push_back({onAt[static_cast<size_t>(pitch)], span(onAt[static_cast<size_t>(pitch)], q), pitch,
                                          onVel[static_cast<size_t>(pitch)]});
+                        finish(pitch);
+                    }
                     onAt[static_cast<size_t>(pitch)] = q;
                     onVel[static_cast<size_t>(pitch)] = static_cast<float>(ev.data2) / 127.0f;
+                    onCh[static_cast<size_t>(pitch)] = static_cast<int>(ch);
+                    if (mpeTake && ch != 0) {
+                        // It starts with what its channel was last told.
+                        chNote[ch] = pitch;
+                        auto& expr = onExpr[static_cast<size_t>(pitch)];
+                        if (chValue[NoteExpression::Bend][ch] != 0.0f) expr.push_back({0.0, NoteExpression::Bend, chValue[NoteExpression::Bend][ch]});
+                        expr.push_back({0.0, NoteExpression::Pressure, chValue[NoteExpression::Pressure][ch]});
+                        if (std::fabs(chValue[NoteExpression::Timbre][ch] - 0.5f) > 0.01f)
+                            expr.push_back({0.0, NoteExpression::Timbre, chValue[NoteExpression::Timbre][ch]});
+                    }
                 } else if (type == 0x80 || type == 0x90) {
                     if (onAt[static_cast<size_t>(pitch)] >= 0) {
                         notes.push_back({onAt[static_cast<size_t>(pitch)],
                                          std::max(1e-3, span(onAt[static_cast<size_t>(pitch)], q)), pitch,
                                          onVel[static_cast<size_t>(pitch)]});
+                        finish(pitch);
                         onAt[static_cast<size_t>(pitch)] = -1.0;
                     }
                 }
             }
             for (int p = 0; p < 128; ++p)
-                if (onAt[static_cast<size_t>(p)] >= 0)
+                if (onAt[static_cast<size_t>(p)] >= 0) {
                     notes.push_back({onAt[static_cast<size_t>(p)], std::max(1e-3, qe - qs - onAt[static_cast<size_t>(p)]),
                                      p, onVel[static_cast<size_t>(p)]});
+                    finish(p);
+                }
             std::sort(notes.begin(), notes.end(), [](const ClipNote& a, const ClipNote& b) { return a.start < b.start; });
             std::stable_sort(controls.begin(), controls.end(),
                              [](const ClipControl& x, const ClipControl& y) { return x.quarter < y.quarter; });
@@ -2208,6 +2329,10 @@ void Session::applyProjectJson(const std::string& text) {
         if (wanted.keyRoot != cm->keyRoot || wanted.keyScale != cm->keyScale) {
             std::string ignored;
             setClockKey(id, wanted.keyRoot, wanted.keyScale, ignored);
+        }
+        if (wanted.chords != cm->chords) {
+            std::string ignored;
+            setChords(id, wanted.chords, ignored);
         }
         if (wanted.map->meters() != cm->map->meters()) setMeterMap(id, wanted.map->meters());
         if (c.contains("link")) {
@@ -2363,6 +2488,13 @@ nlohmann::json Session::clipJson(const Clip& c) const {
         for (const auto& n : c.notes) {
             json nj = {{"at", n.start}, {"pitch", n.pitch}, {"length", n.length}, {"velocity", n.velocity}};
             if (n.chance < 1.0f) nj["chance"] = n.chance;
+            if (!n.expression.empty()) {
+                // The note's own expression: [quarters into the note, value] pairs by kind.
+                static const char* const kinds[] = {"bend", "pressure", "timbre"};
+                json expr = json::object();
+                for (const auto& p : n.expression) expr[kinds[std::clamp(p.kind, 0, 2)]].push_back({p.at, p.value});
+                nj["expression"] = expr;
+            }
             notes.push_back(nj);
         }
         cj["notes"] = notes;
@@ -2375,6 +2507,7 @@ nlohmann::json Session::clipJson(const Clip& c) const {
         if (c.offset != 0.0) cj["offset"] = c.offset;
         if (c.loopLength > 0.0) cj["loop"] = c.loopLength;
         if (!c.link.empty()) cj["link"] = c.link;
+        if (!c.pattern.empty()) cj["pattern"] = {{"text", c.pattern}, {"cycle", c.patternCycle}};
     } else {
         cj["type"] = "audio";
         std::string file = c.file;
@@ -2433,6 +2566,11 @@ std::string Session::toJson() const {
         json cj = {{"id", c.id}, {"bpm", c.bpm}, {"meter", {c.meter.numerator, c.meter.denominator}}};
         if (!c.linkedTo.empty()) cj["link"] = {{"to", c.linkedTo}, {"ratio", c.ratio}};
         if (!c.keyScale.empty()) cj["key"] = {{"root", c.keyRoot}, {"scale", c.keyScale}};
+        if (!c.chords.empty()) {
+            json chords = json::array();
+            for (const auto& p : c.chords) chords.push_back({{"at", p.quarter}, {"root", p.root}, {"type", p.type}});
+            cj["chords"] = chords;
+        }
         if (!c.tempoChanges.empty() || c.baseRamp) {
             json t = json::array();
             t.push_back({{"at", 0.0}, {"bpm", c.bpm}, {"ramp", c.baseRamp}});
@@ -2809,9 +2947,22 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
             clip.offset = c.value("offset", 0.0);
             clip.loopLength = c.value("loop", 0.0);
             clip.link = c.value("link", std::string());
-            for (const auto& n : c.value("notes", json::array()))
+            if (c.contains("pattern") && c["pattern"].is_object()) {
+                clip.pattern = c["pattern"].value("text", std::string());
+                clip.patternCycle = c["pattern"].value("cycle", 4.0);
+            }
+            for (const auto& n : c.value("notes", json::array())) {
                 clip.notes.push_back({n.at("at").get<double>(), n.value("length", 0.5), n.at("pitch").get<int>(),
                                       n.value("velocity", 0.8f), std::clamp(n.value("chance", 1.0f), 0.0f, 1.0f)});
+                if (n.contains("expression") && n["expression"].is_object()) {
+                    static const char* const kinds[] = {"bend", "pressure", "timbre"};
+                    auto& expr = clip.notes.back().expression;
+                    for (int k = 0; k < 3; ++k)
+                        for (const auto& p : n["expression"].value(kinds[k], json::array()))
+                            if (p.is_array() && p.size() == 2) expr.push_back({p[0].get<double>(), k, p[1].get<float>()});
+                    tidyExpression(expr);
+                }
+            }
             for (const auto& k : c.value("controls", json::array()))
                 clip.controls.push_back({k.at("at").get<double>(), k.value("cc", 1), k.value("value", 0.0f)});
             std::stable_sort(clip.controls.begin(), clip.controls.end(),

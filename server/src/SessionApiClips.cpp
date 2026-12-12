@@ -111,6 +111,15 @@ void SessionApi::bindClips() {
             return session_.setClipLoop(t, c, p["loop"].get<double>());
         });
     });
+    api_.on("clips.setPattern", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
+            int at = 0;
+            const bool ok = session_.setClipPattern(t, c, p["pattern"].get<std::string>(), p.value("cycle", 0.0), error, &at);
+            // Where the text went wrong goes with the error, for an editor to point at.
+            if (!ok && at >= 0 && error.rfind("Only MIDI", 0) != 0) throw ApiError(errc::InvalidValue, error, json{{"at", at}});
+            return ok;
+        });
+    });
     api_.on("clips.setFades", [this, edit](const json& p, CallContext&) {
         return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
             error = "Only audio clips have fades";

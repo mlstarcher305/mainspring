@@ -22,6 +22,7 @@
 #include "signalbox/Quantize.h"
 #include "signalbox/Clip.h"
 #include "signalbox/DrumRack.h"
+#include "signalbox/Scales.h"
 #include "signalbox/TimeMap.h"
 #include "signalbox/Engine.h"
 #include "signalbox/MixerTypes.h"
@@ -193,6 +194,8 @@ struct ClockInfo {
     // from Scales.h. An empty scale means the clock has no key.
     int keyRoot = 0;
     std::string keyScale;
+    // The chords along the clock, by quarter; each lasts until the next.
+    std::vector<ChordPoint> chords;
 };
 
 struct TransportInfo {
@@ -397,6 +400,12 @@ public:
     // from Scales.h. An empty scale clears the key. Scale effects set to
     // follow the clock use it, and the piano roll shows it.
     bool setClockKey(const std::string& clock, int root, const std::string& scale, std::string& error);
+    // The chords along a clock: each holds from its quarter until the next
+    // (type "none" is a stretch with no chord). The whole list is replaced;
+    // an empty one clears it. Scale effects set to Chord follow them and
+    // editors show them. One undo step.
+    bool setChords(const std::string& clock, std::vector<ChordPoint> chords, std::string& error);
+    static constexpr int kMaxChords = 4096;
     // Links `clock` to `parent` at a tempo ratio from the parent's next bar.
     bool link(const std::string& clock, const std::string& parent, double ratio);
     bool unlink(const std::string& clock);
@@ -545,6 +554,13 @@ public:
     std::string splitClip(const std::string& trackId, const std::string& clipId, double at);
     std::string duplicateClip(const std::string& trackId, const std::string& clipId, double start);
     bool setClipLoop(const std::string& trackId, const std::string& clipId, double loopLength);  // MIDI; 0 = off
+    // Writes a MIDI clip as a text pattern (PatternText.h): the text becomes
+    // its notes and the clip loops over the pattern's cycles. `cycleQuarters`
+    // 0 keeps the clip's cycle, or takes one bar of the track's clock. Empty
+    // text makes it an ordinary clip again (the notes stay). False with
+    // `error` (and where in the text, `errorAt`) when it cannot be read. One undo step.
+    bool setClipPattern(const std::string& trackId, const std::string& clipId, const std::string& text, double cycleQuarters,
+                        std::string& error, int* errorAt = nullptr);
     bool setClipFades(const std::string& trackId, const std::string& clipId, double fadeIn, double fadeOut);  // seconds
     bool setClipGain(const std::string& trackId, const std::string& clipId, float gain);
     // Audio clips: follow the track's tempo (time-stretched; the source was
@@ -1148,6 +1164,7 @@ private:
         std::shared_ptr<const TimeMap> map;
         int keyRoot = 0;
         std::string keyScale;  // a scale id; empty = no key
+        std::vector<ChordPoint> chords;  // sorted by quarter
         void rebuildMap();
     };
     void pushMap(ClockModel& c);
@@ -1215,6 +1232,8 @@ private:
         std::vector<ClipNote> notes;
         std::vector<ClipControl> controls;
         double loopLength = 0.0;
+        std::string pattern;
+        double patternCycle = 0.0;
         bool holds(const Clip& c) const;
         void take(const Clip& c);
         void give(Clip& c) const;
@@ -1222,6 +1241,8 @@ private:
     std::map<std::string, LinkContent> links_;  // by link id: what its clips hold
     void rememberLinks();
     void syncLinks(TrackModel& m);
+    // Drops the pattern text of clips whose notes no longer come from it (they were edited by hand).
+    void checkPatterns(TrackModel& m);
     std::string newClipId();
     void clipsChanged(TrackModel& m);
     double clipEndQuarter(const TrackModel& m, const Clip& c) const;

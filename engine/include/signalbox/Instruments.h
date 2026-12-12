@@ -35,7 +35,10 @@ private:
 
 // A small polyphonic synth: a band-limited-enough saw/triangle blend with a
 // one-pole low-pass and an ADSR envelope. Enough to hear parts against each
-// other in the spikes; not meant to be a real instrument.
+// other in the spikes; not meant to be a real instrument. It follows note
+// expression: each MIDI channel's pitch bend moves the notes on it (channel
+// 1 bends every note, by two semitones), pressure swells them and timbre
+// (CC 74) opens the filter.
 class SimpleSynth final : public Processor {
 public:
     void prepare(double sampleRate, int maxBlockSize) override;
@@ -58,10 +61,18 @@ private:
         int stage = 0;  // 0 idle, 1 attack, 2 decay, 3 sustain, 4 release
         float lp = 0.0f;
         uint32_t age = 0;
+        int channel = 0;
+        double baseIncrement = 0.0;  // without any bend
     };
 
-    void noteOn(int note, float velocity);
-    void noteOff(int note);
+    void noteOn(int note, float velocity, int channel);
+    void noteOff(int note, int channel);
+    void bendChanged(int channel);
+    // Per MIDI channel, for notes with their own expression (MPE): bend in
+    // semitones (channel 1 bends two, the others 48), pressure and timbre.
+    std::array<float, 16> bend_{};
+    std::array<float, 16> pressure_{};
+    std::array<float, 16> timbre_{};
     void renderVoices(float* const* audio, int numChannels, int start, int end);
 
     double sampleRate_ = 48000.0;

@@ -1,0 +1,241 @@
+// Signalbox - a time-based platform for sending and receiving signals.
+// Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Pattern clips: the mini-notation becomes the notes it describes, and a
+// clip keeps its text only while its notes are the ones the text makes.
+
+#include <doctest/doctest.h>
+
+#include <cmath>
+#include <string>
+#include <vector>
+
+#include "signalbox/PatternText.h"
+#include "signalbox/Session.h"
+
+using namespace signalbox;
+
+namespace {
+
+// "start:pitch" of every note, starts in sixteenths of a 4-quarter cycle.
+std::string shape(const std::string& text, double cycle = 4.0) {
+    const PatternNotes p = patternNotes(text, cycle);
+    if (!p.ok) return "error at " + std::to_string(p.errorAt) + ": " + p.error;
+    std::string out;
+    for (const auto& n : p.notes) {
+        const double sixteenths = n.start * 4.0;
+        char buf[48];
+        if (std::fabs(sixteenths - std::round(sixteenths)) < 1e-9) std::snprintf(buf, sizeof buf, "%d:%d ", static_cast<int>(std::lround(sixteenths)), n.pitch);
+        else std::snprintf(buf, sizeof buf, "%.3f:%d ", sixteenths, n.pitch);
+        out += buf;
+    }
+    if (!out.empty()) out.pop_back();
+    return out;
+}
+
+}  // namespace
+
+TEST_SUITE("patterns") {
+
+TEST_CASE("pattern text: steps share the cycle, groups subdivide, rests are silent") {
+    CHECK(shape("bd sn bd sn") == "0:36 4:38 8:36 12:38");
+    CHECK(shape("bd [sn sn] ~ hh") == "0:36 4:38 6:38 12:42");
+    CHECK(shape("bd*2 [~ sn]") == "0:36 4:36 12:38");
+    CHECK(shape("  bd   ") == "0:36");
+    CHECK(shape("") == "");
+    CHECK(shape("~ ~") == "");
+    // Each note fills its step.
+    const auto p = patternNotes("bd [sn hh]", 4.0);
+    REQUIRE(p.notes.size() == 3);
+    CHECK(p.notes[0].length == doctest::Approx(2.0));
+    CHECK(p.notes[1].length == doctest::Approx(1.0));
+    CHECK(p.notes[1].velocity == doctest::Approx(0.8f));
+    CHECK(p.cycles == 1);
+    // A cycle of another length scales everything.
+    CHECK(patternNotes("bd sn", 2.0).notes[1].start == doctest::Approx(1.0));
+}
+
+TEST_CASE("pattern text: notes by name, by number, sharps, flats, octaves and chords") {
+    CHECK(shape("c4 e4 g4 60") == "0:60 4:64 8:67 12:60");
+    CHECK(shape("c a3 c#5 eb2") == "0:60 4:57 8:73 12:39");
+    CHECK(shape("cs4 ef4 C4 c-1") == "0:61 4:63 8:60 12:0");
+    CHECK(shape("[c4,e4,g4] ~") == "0:60 0:64 0:67");
+    CHECK(shape("c4'min7") == "0:60 0:63 0:67 0:70");
+    CHECK(shape("d'maj ~") == "0:62 0:66 0:69");
+    // Layers at the top run side by side over the same cycle.
+    CHECK(shape("bd bd, hh hh hh hh") == "0:36 0:42 4:42 8:36 8:42 12:42");
+}
+
+TEST_CASE("pattern text: faster, slower, turns, holds, repeats and Euclidean rhythms") {
+    CHECK(shape("hh*4") == "0:42 4:42 8:42 12:42");
+    CHECK(shape("bd@3 sn") == "0:36 12:38");
+    CHECK(shape("bd _ _ sn") == "0:36 12:38");
+    CHECK(patternNotes("bd _ _ sn", 4.0).notes[0].length == doctest::Approx(3.0));
+    CHECK(shape("bd!3 sn") == "0:36 4:36 8:36 12:38");
+    CHECK(shape("bd ! sn !") == "0:36 4:36 8:38 12:38");
+    CHECK(shape("bd(3,8)") == "0:36 6:36 12:36");
+    CHECK(shape("bd(3,8,2)") == "2:36 8:36 12:36");  // turned two steps to the left
+    CHECK(shape("bd(0,4) sn(4,4)") == "8:38 10:38 12:38 14:38");
+    CHECK(shape("bd(5,8)") == "0:36 4:36 6:36 10:36 12:36");
+    // <a b> takes turns, so the pattern needs two cycles to come round.
+    const auto turns = patternNotes("bd <sn cp>", 4.0);
+    CHECK(turns.cycles == 2);
+    CHECK(shape("bd <sn cp>") == "0:36 8:38 16:36 24:39");
+    CHECK(shape("<c4 e4 g4>") == "0:60 16:64 32:67");
+    CHECK(shape("<c4 e4>*2") == "0:60 8:64");
+    // /2 spreads a group over two cycles.
+    CHECK(patternNotes("[c4 d4 e4 f4]/2", 4.0).cycles == 2);
+    CHECK(shape("[c4 d4 e4 f4]/2") == "0:60 8:62 16:64 24:65");
+    // Turns inside turns multiply; a long pattern stops at 64 cycles.
+    CHECK(patternNotes("<a <b c>> <d e f>", 4.0).cycles == 12);
+    CHECK(patternNotes("<a b c d e>/7 <a b c>/11", 4.0).cycles == kMaxPatternCycles);
+    // A note held over the end of the last cycle stops there.
+    const auto slow = patternNotes("c4/3 ~", 1.0);
+    CHECK(slow.cycles == 3);
+    REQUIRE(slow.notes.size() == 1);
+    CHECK(slow.notes[0].length == doctest::Approx(1.5));
+}
+
+TEST_CASE("pattern text: ? gives a note a chance, as drum steps have") {
+    const auto p = patternNotes("hh hh? hh?0.75 [hh hh]?", 4.0);
+    REQUIRE(p.notes.size() == 5);
+    CHECK(p.notes[0].chance == doctest::Approx(1.0f));
+    CHECK(p.notes[1].chance == doctest::Approx(0.5f));
+    CHECK(p.notes[2].chance == doctest::Approx(0.25f));
+    CHECK(p.notes[3].chance == doctest::Approx(0.5f));
+    CHECK(p.notes[4].chance == doctest::Approx(0.5f));
+}
+
+TEST_CASE("pattern text: what cannot be read says why and where") {
+    auto bad = [](const std::string& text, int at, const char* part) {
+        const auto p = patternNotes(text, 4.0);
+        CHECK_FALSE(p.ok);
+        CHECK(p.errorAt == at);
+        CHECK(p.error.find(part) != std::string::npos);
+        CHECK(p.notes.empty());
+    };
+    bad("bd [sn", 3, "never closed");
+    bad("bd sn]", 5, "closes nothing");
+    bad("bd <sn", 3, "never closed");
+    bad("bd zz", 3, "not a note or a drum name");
+    bad("bd*0", 3, "whole number");
+    bad("bd*", 3, "number is expected");
+    bad("bd(9,8)", 3, "no more than the steps");
+    bad("bd(3", 2, "(hits,steps)");
+    bad("c4'wat", 0, "No chord");
+    bad("200", 0, "0 to 127");
+    bad("_ bd", 0, "needs a step before");
+    bad("bd %", 3, "Unexpected");
+    bad("bd?3", 3, "0 to 1");
+    CHECK_FALSE(patternNotes("bd", 0.0).ok);
+    CHECK_FALSE(patternNotes(std::string(kMaxPatternText + 1, ' '), 4.0).ok);
+    // Deep nesting and huge repeats are refused or capped, never run away.
+    CHECK_FALSE(patternNotes(std::string(40, '[') + "bd" + std::string(40, ']'), 4.0).ok);
+    const auto many = patternNotes("[[[bd*64]*64]*64]*64", 4.0);
+    CHECK(many.ok);
+    CHECK(many.notes.size() <= kMaxPatternNotes);
+}
+
+TEST_CASE("a clip written as a pattern keeps its text until its notes are edited by hand") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    const std::string clipId = s.addMidiClip("t2", 0.0, 8.0, {{0.0, 1.0, 72, 1.0f}});
+    REQUIRE_FALSE(clipId.empty());
+    auto clip = [&](const Session& x) {
+        for (const auto& t : x.state().tracks)
+            for (const auto& c : t.clips)
+                if (c.id == clipId) return c;
+        return Clip{};
+    };
+    std::string error;
+    int at = -1;
+    // One bar of the clock (4/4) is the cycle when none is given.
+    REQUIRE(s.setClipPattern("t2", clipId, "  bd sn <hh oh> sn ", 0.0, error, &at));
+    Clip c = clip(s);
+    CHECK(c.pattern == "bd sn <hh oh> sn");
+    CHECK(c.patternCycle == doctest::Approx(4.0));
+    CHECK(c.loopLength == doctest::Approx(8.0));  // two cycles until it comes round
+    REQUIRE(c.notes.size() == 8);
+    CHECK(c.notes[2].pitch == 42);
+    CHECK(c.notes[6].pitch == 46);
+    CHECK(c.length == doctest::Approx(8.0));
+
+    // A pattern that cannot be read changes nothing and says where.
+    CHECK_FALSE(s.setClipPattern("t2", clipId, " bd [sn", 0.0, error, &at));
+    CHECK(error.find("never closed") != std::string::npos);
+    CHECK(at == 4);
+    CHECK(clip(s).pattern == "bd sn <hh oh> sn");
+    CHECK_FALSE(s.setClipPattern("t1", "nope", "bd", 0.0, error));
+
+    // A new cycle length keeps the text and rewrites the notes.
+    REQUIRE(s.setClipPattern("t2", clipId, "bd sn", 2.0, error));
+    c = clip(s);
+    CHECK(c.patternCycle == doctest::Approx(2.0));
+    CHECK(c.loopLength == doctest::Approx(2.0));
+    REQUIRE(c.notes.size() == 2);
+    CHECK(c.notes[1].start == doctest::Approx(1.0));
+    // With no cycle given the clip's own is kept.
+    REQUIRE(s.setClipPattern("t2", clipId, "bd sn hh", 0.0, error));
+    CHECK(clip(s).patternCycle == doctest::Approx(2.0));
+
+    // Saved with the project, and back again.
+    Session s2;
+    s2.prepare(48000.0, 256, 0, 2);
+    REQUIRE(s2.loadJson(s.toJson(), "", error));
+    CHECK(clip(s2).pattern == "bd sn hh");
+    CHECK(clip(s2).patternCycle == doctest::Approx(2.0));
+    CHECK(clip(s2).notes.size() == 3);
+
+    // Moving and trimming the clip leave it a pattern; editing its notes does not.
+    REQUIRE(s.moveClip("t2", clipId, 4.0));
+    CHECK(clip(s).pattern == "bd sn hh");
+    auto notes = clip(s).notes;
+    notes[0].velocity = 0.3f;
+    REQUIRE(s.setClipNotes("t2", clipId, notes));
+    CHECK(clip(s).pattern.empty());
+    CHECK(clip(s).notes.size() == 3);
+    CHECK(s.undo());
+    CHECK(clip(s).pattern == "bd sn hh");
+    // Changing the loop by hand also makes it an ordinary clip.
+    REQUIRE(s.setClipLoop("t2", clipId, 1.0));
+    CHECK(clip(s).pattern.empty());
+    CHECK(s.undo());
+
+    // Empty text makes it ordinary and keeps the notes; one undo brings the pattern back.
+    REQUIRE(s.setClipPattern("t2", clipId, "   ", 0.0, error));
+    CHECK(clip(s).pattern.empty());
+    CHECK(clip(s).notes.size() == 3);
+    CHECK(s.undo());
+    CHECK(clip(s).pattern == "bd sn hh");
+    CHECK(s.undo());  // the move
+    CHECK(s.undo());  // back to "bd sn"
+    CHECK(clip(s).pattern == "bd sn");
+}
+
+TEST_CASE("a linked copy of a pattern clip follows its text") {
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    const std::string a = s.addMidiClip("t2", 0.0, 4.0, {});
+    const std::string b = s.addMidiClip("t2", 4.0, 4.0, {});
+    std::string error;
+    REQUIRE(s.linkClips({{"t2", a}, {"t2", b}}, error));
+    REQUIRE(s.setClipPattern("t2", a, "c4 e4 g4", 0.0, error));
+    auto clip = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                if (c.id == id) return c;
+        return Clip{};
+    };
+    CHECK(clip(b).pattern == "c4 e4 g4");
+    CHECK(clip(b).notes.size() == 3);
+    // Editing the copy's notes by hand makes both ordinary, with the same notes.
+    auto notes = clip(b).notes;
+    notes.pop_back();
+    REQUIRE(s.setClipNotes("t2", b, notes));
+    CHECK(clip(b).pattern.empty());
+    CHECK(clip(a).pattern.empty());
+    CHECK(clip(a).notes.size() == 2);
+}
+
+}  // TEST_SUITE
