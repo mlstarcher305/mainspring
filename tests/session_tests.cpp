@@ -371,6 +371,108 @@ TEST_SUITE("session") {
         CHECK(last(high, NoteExpression::Bend).second < 0.0);  // the other finger's bend did not touch it
     }
 
+    TEST_CASE("capture makes a clip of what was just played without recording") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        const std::string t = s.addTrack(TrackKind::Midi, "Keys");  // 120 BPM: 24000 samples a quarter
+        s.setArmed(t, true);
+        OfflineDevice dev{s};
+        auto clips = [&] {
+            const auto st = s.state();
+            const auto it = std::find_if(st.tracks.begin(), st.tracks.end(), [&](const TrackInfo& x) { return x.id == t; });
+            return it == st.tracks.end() ? std::vector<Clip>{} : it->clips;
+        };
+        std::string error;
+        CHECK_FALSE(s.canCaptureMidi());
+        CHECK(s.captureMidi("", error).empty());
+        CHECK(error.find("Nothing was played") != std::string::npos);
+
+        // Stopped: two notes a quarter apart at the clock's tempo, after some noodling long before.
+        dev.midiNext.push_back({0, 0x90, 50, 90});
+        dev.midiNext.push_back({10, 0x80, 50, 0});
+        dev.run(static_cast<int64_t>(11 * kRate));  // eleven seconds of silence: a new phrase
+        dev.midiNext.push_back({0, 0xB0, 1, 64});   // a stray wheel move before the first note is left out
+        dev.run(kBlock);
+        dev.midiNext.push_back({0, 0x90, 60, 100});
+        dev.run(12000);
+        dev.midiNext.push_back({0, 0x80, 60, 0});
+        dev.run(12000);
+        dev.midiNext.push_back({0, 0x90, 64, 100});
+        dev.run(6000);
+        dev.midiNext.push_back({0, 0x80, 64, 0});
+        dev.run(kBlock);
+        CHECK(s.canCaptureMidi(t));
+        error.clear();
+        auto made = s.captureMidi(t, error);
+        REQUIRE(made.size() == 1);
+        CHECK(made[0].track == t);
+        REQUIRE(clips().size() == 1);
+        {
+            const Clip c = clips()[0];
+            CHECK(c.id == made[0].clip);
+            CHECK(c.start == doctest::Approx(0.0));
+            CHECK(c.length == doctest::Approx(4.0));  // to the next bar line
+            REQUIRE(c.notes.size() == 2);
+            CHECK(c.notes[0].pitch == 60);
+            CHECK(c.notes[0].start == doctest::Approx(0.0));  // the first note starts the clip
+            CHECK(c.notes[0].length == doctest::Approx(0.5).epsilon(0.02));
+            CHECK(c.notes[1].start == doctest::Approx(1.0).epsilon(0.02));
+            CHECK(c.controls.empty());
+        }
+        // It was taken: nothing is left to capture, and undo removes the clip.
+        CHECK_FALSE(s.canCaptureMidi(t));
+        CHECK(s.captureMidi(t, error).empty());
+        CHECK(s.undo());
+        CHECK(clips().empty());
+
+        // Playing: the notes land where they sounded on the timeline.
+        s.locateSeconds(0.0);
+        s.play();
+        dev.run(5 * 24000 + 6000 - (5 * 24000 + 6000) % kBlock);
+        dev.midiNext.push_back({(5 * 24000 + 6000) % kBlock, 0x90, 67, 100});  // quarter 5.25, in the second bar
+        dev.run(kBlock);
+        dev.run(12000);
+        dev.midiNext.push_back({0, 0x80, 67, 0});
+        dev.run(kBlock);
+        s.stop();
+        dev.run(kBlock);
+        made = s.captureMidi("", error);
+        REQUIRE(made.size() == 1);
+        REQUIRE(clips().size() == 1);
+        {
+            const Clip c = clips()[0];
+            CHECK(c.start == doctest::Approx(4.0));   // the bar the first note is in
+            CHECK(c.length == doctest::Approx(4.0));
+            REQUIRE(c.notes.size() == 1);
+            CHECK(c.notes[0].start == doctest::Approx(1.25).epsilon(0.001));
+        }
+
+        // Notes played from the screen or the API count as played, armed or not.
+        s.setArmed(t, false);
+        CHECK(s.playMidi(t, 0x90, 72, 100));
+        dev.run(6000);
+        CHECK(s.playMidi(t, 0x80, 72, 0));
+        dev.run(kBlock);
+        CHECK_FALSE(s.playMidi(t, 0xF8, 0, 0));
+        CHECK_FALSE(s.playMidi("nope", 0x90, 60, 100));
+        made = s.captureMidi(t, error);
+        REQUIRE(made.size() == 1);
+        REQUIRE(clips().size() == 2);
+
+        // What goes into a take is not also kept for capture.
+        s.setArmed(t, true);
+        s.locateSeconds(0.0);
+        s.record(true);
+        dev.run(kBlock);
+        dev.midiNext.push_back({0, 0x90, 60, 100});
+        dev.run(6000);
+        dev.midiNext.push_back({0, 0x80, 60, 0});
+        dev.run(6000);
+        s.stop();
+        dev.run(kBlock);
+        CHECK_FALSE(s.canCaptureMidi(t));
+    }
+
     TEST_CASE("takes being recorded can be drawn while they grow") {
         Session s;
         s.prepare(kRate, kBlock, 2, 2);
@@ -1798,6 +1900,72 @@ TEST_SUITE("session") {
         CHECK(findOnsets(peaks(dev.out)) == std::vector<int64_t>{0, 24000, 48000, 72000, 96000, 120000, 144000, 168000});
         s.stop();
         dev.run(kBlock);
+    }
+
+    TEST_CASE("the click can go to another output pair, at its own level, following another clock") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 4);
+        s.addClock(90.0, 4, 4, "B");  // 32000 samples a quarter; the first clock is 120 (24000)
+        // Renders `seconds` of playing on four outputs; gives each channel's samples.
+        auto render = [&](double seconds) {
+            std::vector<std::vector<float>> out(4);
+            std::vector<float> b0(kBlock), b1(kBlock), b2(kBlock), b3(kBlock);
+            float* o[4] = {b0.data(), b1.data(), b2.data(), b3.data()};
+            s.locateSeconds(0.0);
+            s.process(nullptr, 0, o, 4, kBlock);
+            s.idle();
+            s.play();
+            for (int64_t done = 0; done < static_cast<int64_t>(seconds * kRate); done += kBlock) {
+                s.process(nullptr, 0, o, 4, kBlock);
+                s.idle();
+                for (int c = 0; c < 4; ++c) out[static_cast<size_t>(c)].insert(out[static_cast<size_t>(c)].end(), o[c], o[c] + kBlock);
+            }
+            s.stop();
+            s.process(nullptr, 0, o, 4, kBlock);
+            s.idle();
+            return out;
+        };
+        auto peak = [](const std::vector<float>& v) {
+            float p = 0.0f;
+            for (float x : v) p = std::max(p, std::abs(x));
+            return p;
+        };
+        s.setMetronome(true);
+        auto out = render(1.4);
+        const float usual = peak(out[0]);
+        CHECK(usual > 0.3f);
+        CHECK(peak(out[1]) == doctest::Approx(usual));
+        CHECK(peak(out[2]) == 0.0f);
+        CHECK(findOnsets(peaks({out[0], out[1]})) == std::vector<int64_t>{0, 24000, 48000});
+
+        // Outputs 3-4, 6 dB down, on the beats of clock B.
+        CHECK_FALSE(s.setClick(2, 0.0, ""));        // not the left of a pair
+        CHECK_FALSE(s.setClick(3, 40.0, ""));       // far too loud
+        CHECK_FALSE(s.setClick(3, 0.0, "nope"));    // no such clock
+        REQUIRE(s.setClick(3, -6.0, "B"));
+        out = render(1.4);
+        CHECK(peak(out[0]) == 0.0f);
+        CHECK(peak(out[1]) == 0.0f);
+        CHECK(peak(out[2]) == doctest::Approx(usual * 0.5012f).epsilon(0.01));
+        CHECK(findOnsets(peaks({out[2], out[3]})) == std::vector<int64_t>{0, 32000, 64000});
+        const auto t = s.state().transport;
+        CHECK(t.clickOutput == 3);
+        CHECK(t.clickLevelDb == doctest::Approx(-6.0));
+        CHECK(t.clickClock == "B");
+
+        // Saved with the project; a project without it clicks where it always did.
+        std::string error;
+        Session s2;
+        s2.prepare(kRate, kBlock, 0, 4);
+        REQUIRE(s2.loadJson(s.toJson(), "", error));
+        CHECK(s2.state().transport.clickOutput == 3);
+        CHECK(s2.state().transport.clickClock == "B");
+        REQUIRE(s.setClick(1, 0.0, ""));
+        CHECK(s.toJson().find("\"click\"") == std::string::npos);
+        // A pair the device does not have is silent, not an error.
+        REQUIRE(s.setClick(7, 0.0, ""));
+        out = render(0.6);
+        for (const auto& ch : out) CHECK(peak(ch) == 0.0f);
     }
 
     // ---- M7 tempo and meter changes

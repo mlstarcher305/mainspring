@@ -628,8 +628,8 @@
     },
     {
       "name": "transport.setMetronome",
-      "summary": "Turn the metronome on or off.",
-      "description": "A click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.",
+      "summary": "Turn the metronome on or off, and say where it clicks.",
+      "description": "A click on every beat of a clock while playing, higher on the bar line. It is never part of an export, a bounce or a freeze. By default it goes to outputs 1-2 at full level and follows the first clock. `output` sends it (and the count-in) to another pair, such as 3 for outputs 3-4 feeding in-ears, so the audience does not hear it; a pair the audio device does not have stays silent. `levelDb` sets how loud, `clock` which clock it follows. What is left out stays as it was. Saved with the project.",
       "params": [
         {
           "name": "on",
@@ -637,6 +637,34 @@
           "required": true,
           "schema": {
             "type": "boolean"
+          }
+        },
+        {
+          "name": "output",
+          "description": "The left output of the pair to click on: 1, 3, 5 and so on.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 63
+          }
+        },
+        {
+          "name": "levelDb",
+          "description": "The click's level in dB, -60 to 12. 0 is the usual level.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": -60,
+            "maximum": 12
+          }
+        },
+        {
+          "name": "clock",
+          "description": "The clock the metronome follows.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
           }
         }
       ],
@@ -682,9 +710,77 @@
           "x-check": [
             "/metronome"
           ]
+        },
+        {
+          "name": "Click in the in-ears on outputs 3-4, a little quieter, following clock b",
+          "params": [
+            {
+              "name": "on",
+              "value": true
+            },
+            {
+              "name": "output",
+              "value": 3
+            },
+            {
+              "name": "levelDb",
+              "value": -6
+            },
+            {
+              "name": "clock",
+              "value": "b"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "playing": false,
+              "recording": false,
+              "sampleRate": 48000,
+              "positionSamples": 0,
+              "positionSeconds": 0,
+              "loop": {
+                "enabled": false,
+                "startSeconds": 0,
+                "endSeconds": 0
+              },
+              "metronome": true,
+              "click": {
+                "output": 3,
+                "levelDb": -6,
+                "clock": "b"
+              }
+            }
+          },
+          "x-check": [
+            "/metronome",
+            "/click"
+          ]
+        },
+        {
+          "name": "Outputs come in pairs",
+          "params": [
+            {
+              "name": "on",
+              "value": true
+            },
+            {
+              "name": "output",
+              "value": 2
+            }
+          ],
+          "x-error": 1004
         }
       ],
-      "x-permission": "transport"
+      "x-permission": "transport",
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ]
     },
     {
       "name": "clocks.list",
@@ -3201,7 +3297,7 @@
         },
         {
           "name": "kind",
-          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot.",
+          "description": "What to load: \"builtin\" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot.",
           "required": true,
           "schema": {
             "$ref": "#/components/schemas/SlotKind"
@@ -3209,7 +3305,7 @@
         },
         {
           "name": "name",
-          "description": "Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module.",
+          "description": "Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module.",
           "required": false,
           "schema": {
             "type": "string",
@@ -3390,6 +3486,44 @@
               "index": 0,
               "kind": "builtin",
               "name": "sampler",
+              "loaded": "",
+              "loading": true,
+              "error": "",
+              "bypassedForCpu": false
+            }
+          },
+          "x-check": [
+            "/index",
+            "/kind",
+            "/name"
+          ]
+        },
+        {
+          "name": "Put the looper after the synth on the drums",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "slot",
+              "value": 1
+            },
+            {
+              "name": "kind",
+              "value": "builtin"
+            },
+            {
+              "name": "name",
+              "value": "looper"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "index": 1,
+              "kind": "builtin",
+              "name": "looper",
               "loaded": "",
               "loading": true,
               "error": "",
@@ -9210,6 +9344,117 @@
               "unlinked": 0
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "clips.capture",
+      "summary": "Make a clip of what was just played, without having recorded it.",
+      "description": "Every MIDI track remembers what it heard while it was not recording: its MIDI input while it is monitored, and notes played with tracks.playNote. This makes a MIDI clip of the last phrase (everything since the last silence of ten seconds, locate, or start or stop of the transport) on one track, or on every track that heard something, and forgets it. Played while the transport ran, the notes land where they sounded and the clip starts on the bar line before them. Played with the transport stopped, the first note starts the clip at the bar the playhead is in and the rest follow at the clock's tempo. Controllers and each note's own expression (MPE) come along. The clip goes on a lane of its own where it would cover another. One undo step. Error 1004 when nothing was played.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track to capture on. Left out: every track that heard something.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clips"
+          ],
+          "properties": {
+            "clips": {
+              "type": "array",
+              "description": "The clips made, one a track.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "track",
+                  "clip"
+                ],
+                "properties": {
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "clip": {
+                    "$ref": "#/components/schemas/ClipId"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": []
+      },
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Keep the note just played",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "tracks.playNote",
+              "params": {
+                "track": "bells",
+                "note": 60,
+                "velocity": 0.9
+              }
+            },
+            {
+              "method": "tracks.playNote",
+              "params": {
+                "track": "bells",
+                "note": 60,
+                "velocity": 0
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "track": "bells",
+                  "clip": "c1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Nothing was played",
+          "params": [],
+          "x-error": 1004
         }
       ]
     },
@@ -18963,6 +19208,138 @@
       "x-show-lock": true
     },
     {
+      "name": "tracks.playNote",
+      "summary": "Play a note into a track now, as a keyboard would: for screen keyboards, phones, panels and agents.",
+      "description": "The note goes to the track's MIDI effects and instrument at once, whether or not the track is armed. Velocity 0 releases it, so send one call to press and one to let go. While the transport is recording on an armed track the note goes into the take; otherwise it is remembered and clips.capture can make a clip of it afterwards. For pads of a drum rack by pad number, see drums.hit.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "note",
+          "description": "MIDI note number; 60 is middle C.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "velocity",
+          "description": "How hard, 0 to 1. 0 releases the note. Default 0.8.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        {
+          "name": "channel",
+          "description": "MIDI channel, 1 to 16. Default 1.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "note",
+            "on"
+          ],
+          "properties": {
+            "note": {
+              "type": "integer",
+              "description": "The note played."
+            },
+            "on": {
+              "type": "boolean",
+              "description": "True when pressed, false when released."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "note",
+          "velocity"
+        ]
+      },
+      "x-permission": "transport",
+      "examples": [
+        {
+          "name": "Press middle C",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "note",
+              "value": 60
+            },
+            {
+              "name": "velocity",
+              "value": 0.9
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "note": 60,
+              "on": true
+            }
+          }
+        },
+        {
+          "name": "Let it go",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "note",
+              "value": 60
+            },
+            {
+              "name": "velocity",
+              "value": 0
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "note": 60,
+              "on": false
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "racks.get",
       "summary": "Read the rack in a slot: its chains, devices, zones and macros.",
       "description": "Load a new rack with slots.set kind \"rack\" (name \"audio\" or \"instrument\"), or wrap what a slot holds with racks.group. Its knobs are ordinary parameters of the slot: see mixer.parameters.",
@@ -24038,7 +24415,7 @@
           },
           "metronome": {
             "type": "boolean",
-            "description": "A click on every beat of the first clock while playing (outputs 1-2, never exported)."
+            "description": "A click on every beat of a clock while playing (outputs 1-2 and the first clock unless `click` says otherwise; never exported)."
           },
           "recordWaiting": {
             "type": "boolean",
@@ -24048,6 +24425,30 @@
             "type": "number",
             "minimum": 0,
             "description": "Seconds of count-in left; 0 when not counting in."
+          },
+          "click": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "output",
+              "levelDb"
+            ],
+            "description": "Where the metronome and the count-in click, when it is not outputs 1-2 at full level on the first clock.",
+            "properties": {
+              "output": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The left output of the pair the click goes to: 1 is outputs 1-2, 3 is outputs 3-4."
+              },
+              "levelDb": {
+                "type": "number",
+                "description": "The click's level in dB."
+              },
+              "clock": {
+                "$ref": "#/components/schemas/ClockId",
+                "description": "The clock the metronome follows. Left out: the first clock."
+              }
+            }
           }
         }
       },

@@ -212,6 +212,12 @@ struct TransportInfo {
     double punchOutSeconds = 0.0;
     int countInBars = 0;     // bars clicked before a recording starts from stopped
     bool metronome = false;  // a click on each beat of the first clock while playing
+    // Where the metronome and count-in click: the left output of the pair
+    // (1 = outputs 1-2), its level in dB, and the clock the metronome
+    // follows (empty: the first).
+    int clickOutput = 1;
+    double clickLevelDb = 0.0;
+    std::string clickClock;
     // Record was pressed and has not started: counting in, or playing up to
     // the punch-in point. `countInLeftSeconds` is above 0 while counting in.
     bool recordWaiting = false;
@@ -374,6 +380,11 @@ public:
     // 0 for none), and the metronome. Both are saved with the project.
     bool setCountIn(int bars);
     void setMetronome(bool on);
+    // Routes the click: `output` is the left output of a pair (1 = outputs
+    // 1-2, 3 = outputs 3-4: in-ears, a monitor mix), `levelDb` from -60 to
+    // 12, `clockId` the clock the metronome follows (empty: the first).
+    // Saved with the project. False when a value is out of range or the clock unknown.
+    bool setClick(int output, double levelDb, const std::string& clockId);
     // The takes being recorded right now (empty when not recording).
     std::vector<LiveTake> liveTakes() const;
     void locateSeconds(double seconds);
@@ -668,6 +679,21 @@ public:
     // each clip starts and which part of the source it plays. One undo step.
     // Returns how many clips changed, or -1 with `error`.
     int relinkAudio(const std::string& from, const std::string& to, std::string& error);
+
+    // ---- capture: what was just played, without having recorded it.
+    // Every track remembers the MIDI it heard while it was not recording (the
+    // last five minutes). captureMidi makes a clip of the last phrase on one
+    // track, or on every track that heard one (`trackId` empty), and forgets
+    // it. Played while the transport ran, notes land where they sounded;
+    // played with it stopped, the first note starts the clip at the bar the
+    // playhead is in. One undo step. Empty with `error` when nothing was played.
+    std::vector<ClipRef> captureMidi(const std::string& trackId, std::string& error);
+    bool canCaptureMidi(const std::string& trackId = {}) const;
+    // Plays one MIDI message into a track as a keyboard would (a screen
+    // keyboard, a web page, an agent): it sounds whether or not the track is
+    // armed, is recorded while recording and can be captured. Channel voice
+    // messages only (0x80..0xEF).
+    bool playMidi(const std::string& trackId, uint8_t status, uint8_t data1, uint8_t data2);
 
     // ---- auditioning (the sample browser), mixed after everything else.
     Preview& preview() { return *preview_; }
@@ -1201,6 +1227,16 @@ private:
         size_t peakedFrames = 0;
     };
     static constexpr size_t kLivePeakFrames = 256;
+    std::map<std::string, std::deque<HeardMidi>> heard_;  // by track: MIDI heard while not recording
+    void drainHeard();
+    int clickOutput_ = 1;
+    double clickLevelDb_ = 0.0;
+    std::string clickClock_;
+    void pushClick();
+    void clickFromJson(const nlohmann::json& j);
+    std::vector<HeardMidi> heardPhrase(const std::string& trackId) const;
+    void notesFromPlayedMidi(const std::vector<RecordedMidi>& midi, int midiLatency, const std::string& clock, double qs, double qe,
+                             bool looped, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls) const;
     struct LoadJob {
         uint64_t generation = 0;
         bool preload = false;  // for preload_: kept, not installed

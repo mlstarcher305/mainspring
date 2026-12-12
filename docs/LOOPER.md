@@ -1,0 +1,47 @@
+# Looper
+
+The Looper is a built-in audio effect for live looping. It records what passes through it into a loop,
+plays the loop round and lets you layer more on top. It sits in an effect slot like any other effect, on
+an audio track (loop a guitar or a voice), after an instrument (loop a synth) or on a group (loop
+everything in it).
+
+Kind: an audio effect built into the engine. It is real-time code, so it is not an extension.
+
+## Adding one
+
+- App: `+ effect` on a mixer strip or in Devices, then Looper. It is also in the Library under
+  Effects > Built in.
+- API: `slots.set { "track": "t1", "slot": 1, "kind": "builtin", "name": "looper" }`.
+- Command line: `signalbox slots set t1 1 builtin --name looper`.
+
+## Controls
+
+Every control is a parameter, so each one can be automated, set through the API and tied to a
+controller with MIDI learn (right-click the control). A foot switch on Mode is the usual setup.
+
+| Control | Id | Values | What it does |
+| --- | --- | --- | --- |
+| Mode | `mode` | 0 Stop, 1 Rec, 2 Play, 3 Dub | Stop is silent and keeps the loop. Rec starts a new loop from what comes in. Play plays the loop round. Dub plays it and adds what comes in. Dub with no loop yet records. |
+| Bars | `length` | 0 Free, then 1, 2, 4, 8, 16 bars | Free: the loop is as long as the recording. A number: the loop is that many bars of the track's clock, and recording wraps round inside it. |
+| Sync | `sync` | 0 Off, 1 Bar | Bar: while the transport runs, a change of Mode waits for the next bar line of the track's clock, so a free loop comes out a whole number of bars long. With the transport stopped, changes happen at once. |
+| Feedback | `feedback` | 0 to 1 | How much of the old loop stays on each round while in Dub. 1 keeps it all; lower lets old layers fade. |
+| Loop level | `level` | -60 to 6 dB | How loud the loop plays. |
+| Input | `input` | 0 Off, 1 On | Whether the live signal passes through. Turn it off when the looper sits on a send. |
+| Clear | `clear` | 0 Keep, 1 Clear | Going to Clear throws the loop away. Set it back to Keep before clearing again. |
+
+A typical pass with Sync on and the transport playing: choose Rec during the bar before you start, play
+for some bars, choose Dub or Play during your last bar. The loop closes on the bar line.
+
+## What to know
+
+- The loop plays whether or not the transport runs. Stop and locate leave it alone.
+- The loop holds up to two minutes and lives in memory only. It is not saved with the project, and it
+  is lost when the audio device's sample rate changes. To keep a loop, record the track.
+- A loop made at one tempo does not follow later tempo changes.
+- The loop's ends fade for 3 ms so the loop point does not click.
+
+## For agents
+
+Set parameters with the same calls as any device parameter (`mixer.setParameter`, see the API
+reference). The parameter says what was asked for; with Sync on, the change takes effect at the next
+bar line. There is no call that reads the loop's audio or its length.

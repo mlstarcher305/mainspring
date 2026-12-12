@@ -215,13 +215,31 @@ export const tools = [
   {
     "name": "transport_setMetronome",
     "method": "transport.setMetronome",
-    "description": "Turn the metronome on or off.\n\nA click on every beat of the first clock while playing, higher on the bar line. It goes to outputs 1-2 and is never part of an export, a bounce or a freeze. Saved with the project.\n\nExample (Metronome on): {\"on\":true}",
+    "description": "Turn the metronome on or off, and say where it clicks.\n\nA click on every beat of a clock while playing, higher on the bar line. It is never part of an export, a bounce or a freeze. By default it goes to outputs 1-2 at full level and follows the first clock. `output` sends it (and the count-in) to another pair, such as 3 for outputs 3-4 feeding in-ears, so the audience does not hear it; a pair the audio device does not have stays silent. `levelDb` sets how loud, `clock` which clock it follows. What is left out stays as it was. Saved with the project.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Metronome on): {\"on\":true}",
     "inputSchema": {
       "type": "object",
       "properties": {
         "on": {
           "type": "boolean",
           "description": "True to click."
+        },
+        "output": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 63,
+          "description": "The left output of the pair to click on: 1, 3, 5 and so on."
+        },
+        "levelDb": {
+          "type": "number",
+          "minimum": -60,
+          "maximum": 12,
+          "description": "The click's level in dB, -60 to 12. 0 is the usual level."
+        },
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock the metronome follows."
         }
       },
       "required": [
@@ -1181,12 +1199,12 @@ export const tools = [
             "drums",
             "rack"
           ],
-          "description": "What to load: \"builtin\" (by name: synth, sampler, click, tone), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot."
+          "description": "What to load: \"builtin\" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), \"faust\" (Faust code), \"wasm\" (a WebAssembly module, see docs/WASM.md), \"plugin\" (a VST3 or Audio Unit by pluginId, desktop app only), \"rack\" (chains of devices side by side; name \"audio\" or \"instrument\" for a new one, code for a saved one, see racks.get), or \"\" to empty the slot."
         },
         "name": {
           "type": "string",
           "maxLength": 200,
-          "description": "Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module."
+          "description": "Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module."
         },
         "code": {
           "type": "string",
@@ -3217,6 +3235,29 @@ export const tools = [
       "required": [
         "clips"
       ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_capture",
+    "method": "clips.capture",
+    "description": "Make a clip of what was just played, without having recorded it.\n\nEvery MIDI track remembers what it heard while it was not recording: its MIDI input while it is monitored, and notes played with tracks.playNote. This makes a MIDI clip of the last phrase (everything since the last silence of ten seconds, locate, or start or stop of the transport) on one track, or on every track that heard something, and forgets it. Played while the transport ran, the notes land where they sounded and the clip starts on the bar line before them. Played with the transport stopped, the first note starts the clip at the bar the playhead is in and the rest follow at the clock's tempo. Controllers and each note's own expression (MPE) come along. The clip goes on a lane of its own where it would cover another. One undo step. Error 1004 when nothing was played.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Keep the note just played): {\"track\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track to capture on. Left out: every track that heard something."
+        }
+      },
+      "required": [],
       "additionalProperties": false
     },
     "annotations": {
@@ -6984,6 +7025,50 @@ export const tools = [
       "required": [
         "track",
         "device"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_playNote",
+    "method": "tracks.playNote",
+    "description": "Play a note into a track now, as a keyboard would: for screen keyboards, phones, panels and agents.\n\nThe note goes to the track's MIDI effects and instrument at once, whether or not the track is armed. Velocity 0 releases it, so send one call to press and one to let go. While the transport is recording on an armed track the note goes into the take; otherwise it is remembered and clips.capture can make a clip of it afterwards. For pads of a drum rack by pad number, see drums.hit.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Press middle C): {\"track\":\"bells\",\"note\":60,\"velocity\":0.9}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "note": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127,
+          "description": "MIDI note number; 60 is middle C."
+        },
+        "velocity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How hard, 0 to 1. 0 releases the note. Default 0.8."
+        },
+        "channel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16,
+          "description": "MIDI channel, 1 to 16. Default 1."
+        }
+      },
+      "required": [
+        "track",
+        "note"
       ],
       "additionalProperties": false
     },

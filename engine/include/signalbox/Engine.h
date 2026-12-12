@@ -71,6 +71,18 @@ struct RecordedMidi {
     uint8_t data2 = 0;
 };
 
+// A MIDI message a track heard while it was not recording, kept so that what
+// was just played can still be captured as a clip. `wall` counts the samples
+// the track has rendered; `timeline` is the timeline sample, or -1 when the
+// transport stood still.
+struct HeardMidi {
+    int64_t wall = 0;
+    int64_t timeline = -1;
+    uint8_t status = 0;
+    uint8_t data1 = 0;
+    uint8_t data2 = 0;
+};
+
 // Audio and MIDI arriving from the outside world for one span of frames.
 struct EngineInput {
     const float* const* audio = nullptr;  // `numChannels` pointers, already offset to the span
@@ -169,6 +181,11 @@ public:
     StretchPool* ensureStretch();
     std::atomic<AudioRing*>& audioRecordRing() { return audioRing_; }
     SpscQueue<RecordedMidi>& midiRecordQueue() { return midiRecord_; }
+    SpscQueue<HeardMidi>& midiHeardQueue() { return midiHeard_; }
+    int64_t heardSamples() const { return heardSamples_.load(std::memory_order_relaxed); }
+    // Notes played into the track from the message thread (a screen keyboard,
+    // the API): heard, recorded and captured like a keyboard's. One producer at a time.
+    SpscQueue<MidiEvent>& midiPlayedQueue() { return midiPlayed_; }
     bool monitoring() const {
         const auto m = static_cast<MonitorMode>(monitor.load(std::memory_order_relaxed));
         return m == MonitorMode::On || (m == MonitorMode::Auto && armed.load(std::memory_order_relaxed));
@@ -232,6 +249,9 @@ private:
 
     std::atomic<AudioRing*> audioRing_{nullptr};
     SpscQueue<RecordedMidi> midiRecord_{4096};
+    SpscQueue<HeardMidi> midiHeard_{2048};
+    SpscQueue<MidiEvent> midiPlayed_{256};
+    std::atomic<int64_t> heardSamples_{0};
 
     std::atomic<int64_t> notesFired_{0};
     double renderSeconds_ = 0.0;
@@ -335,10 +355,21 @@ public:
     void setCountInBars(int bars) { countInBars_.store(std::clamp(bars, 0, 8)); }
     int countInBars() const { return countInBars_.load(); }
     // Metronome: a click on every beat of the first clock while playing,
-    // the bar line higher. It goes to outputs 1-2 and is never part of an
+    // the bar line higher. It goes to outputs 1-2 (see setClick) and is never part of an
     // export or a freeze. The count-in clicks whether or not it is on.
     void setMetronome(bool on) { metronome_.store(on); }
     bool metronome() const { return metronome_.load(); }
+    // Where the metronome and the count-in click, how loud, and which clock
+    // the metronome follows: `firstChannel` is the left of an output pair
+    // (0 = outputs 1-2). A pair the device does not have stays silent.
+    void setClick(int firstChannel, float level, int clockIndex) {
+        clickChannel_.store(std::max(0, firstChannel));
+        clickLevel_.store(std::clamp(level, 0.0f, 4.0f));
+        clickClock_.store(std::max(0, clockIndex));
+    }
+    int clickChannel() const { return clickChannel_.load(); }
+    float clickLevel() const { return clickLevel_.load(); }
+    int clickClock() const { return clickClock_.load(); }
     // Record was pressed and has not started yet: counting in, or playing up
     // to the punch-in point.
     bool recordWaiting() const { return recordWaiting_.load(); }
@@ -563,6 +594,9 @@ private:
     std::atomic<int64_t> punchOut_{0};
     std::atomic<int> countInBars_{0};
     std::atomic<bool> metronome_{false};
+    std::atomic<int> clickChannel_{0};
+    std::atomic<float> clickLevel_{1.0f};
+    std::atomic<int> clickClock_{0};
     std::atomic<bool> recordWaiting_{false};
     std::atomic<int64_t> countInLeftOut_{0}, countInTotalOut_{0};
     // Audio thread only.

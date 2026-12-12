@@ -439,10 +439,20 @@ void Track::render(const Clock& clock, int64_t startSample, int numFrames, bool 
         for (const auto& m : input.midi) {
             // System messages (MIDI clock and transport) are for sync, not instruments.
             if (monitor && m.status < 0xF0 && midi_.size() < midi_.capacity()) midi_.push_back(m);
-            if (recording && (m.status & 0xF0) >= 0x80 && (m.status & 0xF0) <= 0xE0)
-                midiRecord_.push({startSample + m.offset, m.status, m.data1, m.data2});
+            const bool voice = (m.status & 0xF0) >= 0x80 && (m.status & 0xF0) <= 0xE0;
+            if (recording && voice) midiRecord_.push({startSample + m.offset, m.status, m.data1, m.data2});
+            // Not recording: remembered, so it can be captured afterwards.
+            else if (monitor && voice)
+                midiHeard_.push({heardSamples_.load(std::memory_order_relaxed) + m.offset, playing ? startSample + m.offset : -1, m.status, m.data1, m.data2});
         }
     }
+    // Notes played into the track from the message thread sound whether or not it is armed.
+    while (auto played = midiPlayed_.pop()) {
+        const MidiEvent m{0, played->status, played->data1, played->data2};
+        if (midi_.size() < midi_.capacity()) midi_.push_back(m);
+        if (recording) midiRecord_.push({startSample, m.status, m.data1, m.data2});
+    }
+    heardSamples_.store(heardSamples_.load(std::memory_order_relaxed) + numFrames, std::memory_order_relaxed);
     std::stable_sort(midi_.begin(), midi_.end(),
                      [](const MidiEvent& a, const MidiEvent& b) { return a.offset < b.offset; });
 
@@ -1058,7 +1068,7 @@ void Engine::cancelRecordWait() {
     countInLeftOut_.store(0, std::memory_order_relaxed);
 }
 
-// The count-in and the metronome: short sine clicks added to outputs 1-2.
+// The count-in and the metronome: short sine clicks added to an output pair (outputs 1-2 unless setClick says otherwise).
 void Engine::renderClicks(float* const* out, int numChannels, int numFrames, int64_t start, bool playing) {
     // Where in this span a click starts (-1: none), and whether it is a bar line.
     int hits[8];
@@ -1080,8 +1090,8 @@ void Engine::renderClicks(float* const* out, int numChannels, int numFrames, int
         }
     } else if (playing && metronome_.load(std::memory_order_relaxed) && !offlineRenderThread &&
                activeClocks_.load(std::memory_order_relaxed) > 0) {
-        const Clock& clk = clocks_[0];
-        // Every beat of the first clock that starts in this span (meter changes included).
+        const Clock& clk = clocks_[static_cast<size_t>(std::min(clickClock_.load(std::memory_order_relaxed), activeClocks_.load(std::memory_order_relaxed) - 1))];
+        // Every beat of the metronome's clock that starts in this span (meter changes included).
         // A beat belongs to the span its sample falls in, so none is lost or
         // played twice where a beat sits on a span boundary.
         double q = clk.quarterAt(start) - 1e-6;
@@ -1097,6 +1107,8 @@ void Engine::renderClicks(float* const* out, int numChannels, int numFrames, int
     if (numHits == 0 && clickEnv_ < 1e-4f) return;
     const float decay = std::exp(-1.0f / static_cast<float>(0.012 * sampleRate_));
     int next = 0;
+    const int clickFirst = clickChannel_.load(std::memory_order_relaxed);
+    const float clickLevel = clickLevel_.load(std::memory_order_relaxed);
     for (int i = 0; i < numFrames; ++i) {
         if (next < numHits && hits[next] == i) {
             clickStep_ = 2.0 * 3.14159265358979323846 * (accents[next] ? 1760.0 : 1175.0) / sampleRate_;
@@ -1109,7 +1121,7 @@ void Engine::renderClicks(float* const* out, int numChannels, int numFrames, int
         const float v = static_cast<float>(std::cos(clickPhase_)) * clickEnv_ * clickGain_;
         clickPhase_ += clickStep_;
         clickEnv_ *= decay;
-        for (int c = 0; c < std::min(numChannels, 2); ++c) out[c][i] += v;
+        for (int c = clickFirst; c < std::min(numChannels, clickFirst + 2); ++c) out[c][i] += v * clickLevel;
     }
 }
 
@@ -1380,7 +1392,7 @@ void Engine::applyCommand(const Command& c, int64_t at) {
                 const int bars = countInBars_.load(std::memory_order_relaxed);
                 if (!playing_.load() && bars > 0 && activeClocks_.load(std::memory_order_relaxed) > 0) {
                     // Count in first: the playhead waits while the bars click by.
-                    const Clock& clk = clocks_[0];
+                    const Clock& clk = clocks_[static_cast<size_t>(std::min(clickClock_.load(std::memory_order_relaxed), activeClocks_.load(std::memory_order_relaxed) - 1))];
                     const int64_t pos = position_.load(std::memory_order_relaxed);
                     const Meter meter = clk.meterAt(clk.quarterAt(pos));
                     const double beatQuarters = 4.0 / std::max(1, meter.denominator);

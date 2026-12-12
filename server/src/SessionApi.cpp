@@ -302,6 +302,12 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         return transportJson(session_.state());
     });
     api_.on("transport.setMetronome", [this](const json& p, CallContext&) {
+        if (p.contains("output") || p.contains("levelDb") || p.contains("clock")) {
+            const SessionState before = session_.state();
+            const std::string clockId = p.contains("clock") ? clock(before, p["clock"]).id : before.transport.clickClock;
+            if (!session_.setClick(p.value("output", before.transport.clickOutput), p.value("levelDb", before.transport.clickLevelDb), clockId))
+                throw ApiError(errc::InvalidValue, "output is the left output of a pair (1, 3, 5, ...) and levelDb is from -60 to 12");
+        }
         session_.setMetronome(p["on"].get<bool>());
         return transportJson(session_.state());
     });
@@ -645,6 +651,18 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         session_.setMidiOutput(id, device, p.value("channel", 0));
         const SessionState s = session_.state();
         return fullTrack(s, track(s, p["track"]));
+    });
+    api_.on("tracks.playNote", [this](const json& p, CallContext&) {
+        track(session_.state(), p["track"]);
+        const int note = p["note"].get<int>();
+        const float velocity = p.value("velocity", 0.8f);
+        const int channel = p.value("channel", 1) - 1;
+        const bool on = velocity > 0.0f;
+        const auto v = static_cast<uint8_t>(on ? std::clamp(static_cast<int>(std::lround(velocity * 127.0f)), 1, 127) : 0);
+        if (!session_.playMidi(p["track"].get<std::string>(), static_cast<uint8_t>((on ? 0x90 : 0x80) | (channel & 0x0F)),
+                               static_cast<uint8_t>(note & 0x7F), v))
+            throw ApiError(errc::InvalidValue, "The track cannot take a note just now (too many at once)");
+        return json{{"note", note}, {"on", on}};
     });
     api_.on("tracks.move", [trackList, this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);
@@ -1091,7 +1109,7 @@ json SessionApi::clipById(const std::string& t, const std::string& c) const {
 
 json SessionApi::transportJson(const SessionState& s) const {
     const auto& t = s.transport;
-    return {{"playing", t.playing},
+    json j = {{"playing", t.playing},
             {"recording", t.recording},
             {"sampleRate", s.sampleRate},
             {"positionSamples", std::max<int64_t>(0, t.positionSamples)},
@@ -1108,6 +1126,12 @@ json SessionApi::transportJson(const SessionState& s) const {
             {"metronome", t.metronome},
             {"recordWaiting", t.recordWaiting},
             {"countInLeftSeconds", std::max(0.0, t.countInLeftSeconds)}};
+    // Where the click goes, when it is not the usual place (outputs 1-2, full level, the first clock).
+    if (t.clickOutput != 1 || t.clickLevelDb != 0.0 || !t.clickClock.empty()) {
+        j["click"] = {{"output", t.clickOutput}, {"levelDb", t.clickLevelDb}};
+        if (!t.clickClock.empty()) j["click"]["clock"] = t.clickClock;
+    }
+    return j;
 }
 
 json SessionApi::pendingJson() const {

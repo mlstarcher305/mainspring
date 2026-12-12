@@ -19,6 +19,7 @@
 #include "PluginSandbox.h"
 #include "ClockMapEditor.h"
 #include "SlotLoaders.h"
+#include "signalbox/Looper.h"
 #include "signalbox/MidiEffects.h"
 #include "signalbox/Rack.h"
 #include "Theme.h"
@@ -380,6 +381,7 @@ MainComponent::MainComponent() {
     addButton_.onClick = [this] { showAddMenu(); };
     undoButton_.onClick = [this] { commands_.invokeDirectly(cmdUndo, true); };
     undoButton_.addMouseListener(this, false);
+    metronomeButton_.addMouseListener(this, false);
     redoButton_.addMouseListener(this, false);
     redoButton_.onClick = [this] { commands_.invokeDirectly(cmdRedo, true); };
     playButton_.onClick = [this] { session_->play(); };
@@ -956,6 +958,36 @@ void MainComponent::mouseDown(const juce::MouseEvent& e) {
     // Right-click Undo or Redo: the history, to go back several steps at once.
     if (e.mods.isPopupMenu() && (e.eventComponent == &undoButton_ || e.eventComponent == &redoButton_))
         historyMenu().showMenuAsync(juce::PopupMenu::Options().withTargetComponent(e.eventComponent));
+    if (e.mods.isPopupMenu() && e.eventComponent == &metronomeButton_)
+        clickMenu().showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&metronomeButton_));
+}
+
+juce::PopupMenu MainComponent::clickMenu() {
+    juce::PopupMenu m, out, level, clock;
+    const auto& t = state_.transport;
+    juce::Component::SafePointer<MainComponent> safe(this);
+    auto set = [safe](int output, double db, std::string clockId) {
+        if (safe) safe->session_->setClick(output, db, clockId);
+    };
+    // The pairs the audio device has, and the chosen one even when it does not.
+    const int pairs = std::max(8, (t.clickOutput + 1) / 2);
+    for (int p = 0; p < pairs; ++p) {
+        const int first = p * 2 + 1;
+        out.addItem("Out " + juce::String(first) + "-" + juce::String(first + 1), true, t.clickOutput == first,
+                    [set, first, db = t.clickLevelDb, c = t.clickClock] { set(first, db, c); });
+    }
+    for (int db : {6, 0, -6, -12, -18, -24})
+        level.addItem((db > 0 ? "+" : "") + juce::String(db) + " dB", true, std::abs(t.clickLevelDb - db) < 0.01,
+                      [set, db, o = t.clickOutput, c = t.clickClock] { set(o, db, c); });
+    for (size_t i = 0; i < state_.clocks.size(); ++i) {
+        const auto& c = state_.clocks[i];
+        const bool chosen = t.clickClock.empty() ? i == 0 : t.clickClock == c.id;
+        clock.addItem("Clock " + juce::String(c.id), true, chosen, [set, id = c.id, o = t.clickOutput, db = t.clickLevelDb] { set(o, db, id); });
+    }
+    m.addSubMenu("Click Output", out);
+    m.addSubMenu("Click Level", level);
+    m.addSubMenu("Click Follows", clock);
+    return m;
 }
 
 void MainComponent::showQuantizeMenu() {
@@ -1596,7 +1628,16 @@ void MainComponent::toggleSandbox(const std::string& trackId, int slot) {
 
 // The Faust and Wasm sounds turned on in Settings > Extensions: instruments
 // or effects, as slot specs, with their menu items added from baseId.
-void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs) {
+void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs, bool builtins) {
+    // The engine's own effects come first (the looper).
+    if (!instruments && builtins)
+        for (const auto& b : builtinEffects()) {
+            SlotSpec spec;
+            spec.kind = "builtin";
+            spec.name = b.name;
+            menu.addItem(baseId + static_cast<int>(specs.size()), juce::String(b.title));
+            specs.push_back(spec);
+        }
     if (!api_) return;
     for (const auto& m : api_->enabledModules()) {
         if (m.value("instrument", false) != instruments) continue;
@@ -1993,7 +2034,7 @@ void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce
     addPluginItems(plugins, false, 1000, *specs);
     m.addSubMenu("Plugin effects", plugins);
     juce::PopupMenu sounds;
-    addModuleItems(sounds, false, 1000, *specs);
+    addModuleItems(sounds, false, 1000, *specs, false);
     m.addSubMenu("Faust and Wasm effects", sounds);
     m.addItem(1, "Faust file...");
     m.addSeparator();
@@ -2771,7 +2812,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues, cmdViewLoudness,
                   cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
-                  cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade, cmdCommandPalette});
+                  cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade, cmdCommandPalette, cmdCaptureMidi});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -2867,6 +2908,11 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setInfo("Punch In/Out", "Record only inside a range: the range dragged across the lanes, or the loop", "Transport", 0);
             info.addDefaultKeypress('p', 0);
             info.setTicked(state_.transport.punchEnabled);
+            break;
+        case cmdCaptureMidi:
+            info.setInfo("Capture MIDI", "Make a clip of what was just played on the keyboard, though nothing was recording", "Transport", 0);
+            info.addDefaultKeypress('r', cmd | shift);
+            info.setActive(editable && session().canCaptureMidi());
             break;
         case cmdShowSafe:
             info.setInfo("Show-Safe Mode", "Lock the project's structure for playing live", "Transport", 0);
@@ -3102,6 +3148,12 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdLoop: toggleLoop(); break;
         case cmdMetronome: session_->setMetronome(!state_.transport.metronome); break;
         case cmdPunch: togglePunch(); break;
+        case cmdCaptureMidi: {
+            std::string error;
+            const auto made = s.captureMidi({}, error);
+            if (made.empty()) log("Capture MIDI: " + juce::String(error));
+            break;
+        }
         case cmdShowSafe: s.setShowSafe(!s.showSafe()); break;
         case cmdViewMix: showMixer(); break;
         case cmdViewDevices: workbench_.toggleView("devices"); break;
@@ -3295,7 +3347,12 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
                               bars == n, [this, n] { session_->setCountIn(n); });
             m.addSubMenu("Count-In Before Recording", count);
         }
+        {
+            juce::PopupMenu click = clickMenu();
+            for (juce::PopupMenu::MenuItemIterator it(click); it.next();) m.addItem(it.getItem());
+        }
         m.addCommandItem(c, cmdPunch);
+        m.addCommandItem(c, cmdCaptureMidi);
         m.addSeparator();
         m.addCommandItem(c, cmdGoToStart);
         m.addCommandItem(c, cmdGoToEnd);

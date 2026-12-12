@@ -152,13 +152,16 @@ signalbox transport set-count-in 1
 
 ### signalbox transport set-metronome
 
-Turn the metronome on or off.
+Turn the metronome on or off, and say where it clicks.
 
 ```
-signalbox transport set-metronome <on>
+signalbox transport set-metronome <on> [--output <integer>] [--level-db <number>] [--clock <string>]
 ```
 
 - `<on>` (boolean): True to click.
+- `--output` (integer): The left output of the pair to click on: 1, 3, 5 and so on.
+- `--level-db` (number): The click's level in dB, -60 to 12. 0 is the usual level.
+- `--clock` (string): The clock the metronome follows.
 
 Example, metronome on:
 
@@ -571,8 +574,8 @@ signalbox slots set <track> <slot> <kind> [--name <string>] [--code <string>] [-
 
 - `<track>` (string): The track's id.
 - `<slot>` (integer): 0 is the instrument slot; 1 and up are the insert effects, in order. A slot past the end of the chain grows it (to at most 127), with empty slots between.
-- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack"): What to load: "builtin" (by name: synth, sampler, click, tone), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot.
-- `--name` (string): Built-in instrument name (synth, sampler, click, tone), or a display name for Faust code or a WebAssembly module.
+- `<kind>` ("" | "builtin" | "faust" | "plugin" | "wasm" | "drums" | "rack"): What to load: "builtin" (by name: the instruments synth, sampler, click and tone, and the effect looper, see docs/LOOPER.md), "faust" (Faust code), "wasm" (a WebAssembly module, see docs/WASM.md), "plugin" (a VST3 or Audio Unit by pluginId, desktop app only), "rack" (chains of devices side by side; name "audio" or "instrument" for a new one, code for a saved one, see racks.get), or "" to empty the slot.
+- `--name` (string): Built-in name (synth, sampler, click, tone, looper), or a display name for Faust code or a WebAssembly module.
 - `--code` (string): Faust source code, for kind faust; or the module's bytes in base64, for kind wasm.
 - `--path` (string): A .dsp file (kind faust), a .wasm file (kind wasm), or for the built-in sampler a WAV file (played at the pitch of each note) or a folder of WAV files (a kit, one file per note from 36 up; a name starting with a note number or name such as "38 snare" or "D2 snare" picks the note). Faust and WebAssembly files are reloaded when they change. Only from programs on this computer.
 - `--plugin-id` (string): The plugin's identifier, for kind plugin.
@@ -1565,6 +1568,22 @@ Example, a clip that is not linked is left alone:
 
 ```sh
 signalbox clips unlink '[{"track":"bells","clip":"c1"}]'
+```
+
+### signalbox clips capture
+
+Make a clip of what was just played, without having recorded it.
+
+```
+signalbox clips capture [--track <string>]
+```
+
+- `--track` (string): The track to capture on. Left out: every track that heard something.
+
+Example, keep the note just played:
+
+```sh
+signalbox clips capture --track bells
 ```
 
 ### signalbox clips join
@@ -3105,6 +3124,25 @@ Example, play the bells on an external synth, channel 2:
 
 ```sh
 signalbox tracks set-midi-output bells 'IAC Driver Bus 1' --channel 2
+```
+
+### signalbox tracks play-note
+
+Play a note into a track now, as a keyboard would: for screen keyboards, phones, panels and agents.
+
+```
+signalbox tracks play-note <track> <note> [--velocity <number>] [--channel <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `<note>` (integer): MIDI note number; 60 is middle C.
+- `--velocity` (number): How hard, 0 to 1. 0 releases the note. Default 0.8.
+- `--channel` (integer): MIDI channel, 1 to 16. Default 1.
+
+Example, press middle C:
+
+```sh
+signalbox tracks play-note bells 60 --velocity 0.9
 ```
 
 ## racks

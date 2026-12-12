@@ -82,6 +82,20 @@ void SessionApi::bindClips() {
             list.push_back({{"track", r.track}, {"clip", r.clip}});
         return json{{"link", clipById(refs.front().track, refs.front().clip).value("link", std::string())}, {"clips", list}};
     });
+    api_.on("clips.capture", [this](const json& p, CallContext&) {
+        const std::string track = p.value("track", std::string());
+        if (!track.empty()) {
+            bool found = false;
+            for (const auto& t : session_.state().tracks) found = found || t.id == track;
+            if (!found) throw ApiError(errc::NotFound, "No track with id '" + track + "'", json{{"track", track}});
+        }
+        std::string error;
+        const auto made = session_.captureMidi(track, error);
+        if (made.empty()) throw ApiError(errc::InvalidValue, error.empty() ? "Nothing was played to capture" : error);
+        json list = json::array();
+        for (const auto& r : made) list.push_back({{"track", r.track}, {"clip", r.clip}});
+        return json{{"clips", list}};
+    });
     api_.on("clips.unlink", [this, clipRefs](const json& p, CallContext&) {
         const auto refs = clipRefs(p["clips"]);
         int linked = 0;
