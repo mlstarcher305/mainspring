@@ -21968,7 +21968,7 @@
                   "id": "pattern",
                   "name": "Pattern",
                   "min": 0,
-                  "max": 7,
+                  "max": 8,
                   "default": 0,
                   "value": 0,
                   "choices": [
@@ -21979,7 +21979,8 @@
                     "As played",
                     "Converge",
                     "Diverge",
-                    "Thumb"
+                    "Thumb",
+                    "Chord"
                   ]
                 },
                 {
@@ -22598,7 +22599,7 @@
                       "id": "pattern",
                       "name": "Pattern",
                       "min": 0,
-                      "max": 4,
+                      "max": 8,
                       "default": 0,
                       "value": 0,
                       "choices": [
@@ -22606,7 +22607,11 @@
                         "Down",
                         "Up and down",
                         "Random",
-                        "As played"
+                        "As played",
+                        "Converge",
+                        "Diverge",
+                        "Thumb",
+                        "Chord"
                       ]
                     },
                     {
@@ -22764,7 +22769,7 @@
                   "id": "pattern",
                   "name": "Pattern",
                   "min": 0,
-                  "max": 4,
+                  "max": 8,
                   "default": 0,
                   "value": 0,
                   "choices": [
@@ -22772,7 +22777,11 @@
                     "Down",
                     "Up and down",
                     "Random",
-                    "As played"
+                    "As played",
+                    "Converge",
+                    "Diverge",
+                    "Thumb",
+                    "Chord"
                   ]
                 },
                 {
@@ -22942,7 +22951,7 @@
                   "id": "pattern",
                   "name": "Pattern",
                   "min": 0,
-                  "max": 4,
+                  "max": 8,
                   "default": 0,
                   "value": 0,
                   "choices": [
@@ -22950,7 +22959,11 @@
                     "Down",
                     "Up and down",
                     "Random",
-                    "As played"
+                    "As played",
+                    "Converge",
+                    "Diverge",
+                    "Thumb",
+                    "Chord"
                   ]
                 },
                 {

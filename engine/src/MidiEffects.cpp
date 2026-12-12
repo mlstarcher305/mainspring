@@ -224,7 +224,7 @@ double Arpeggiator::rateQuarters(int rateIndex) {
 
 std::vector<ParameterInfo> Arpeggiator::parameters() const {
     std::vector<ParameterInfo> ps;
-    ps.push_back(choiceParam("pattern", "Pattern", {"Up", "Down", "Up and down", "Random", "As played", "Converge", "Diverge", "Thumb"}, Up));
+    ps.push_back(choiceParam("pattern", "Pattern", {"Up", "Down", "Up and down", "Random", "As played", "Converge", "Diverge", "Thumb", "Chord"}, Up));
     ps.push_back(choiceParam("rate", "Rate", {"1/4", "1/8", "1/8 triplet", "1/16", "1/16 triplet", "1/32", "1/2", "1/8 dotted", "1/16 dotted", "1/32 triplet"}, 3));
     ParameterInfo oct;
     oct.id = "octaves";
@@ -280,6 +280,7 @@ void Arpeggiator::setParameter(int index, float value) {
 void Arpeggiator::reset() {
     downCount_ = playCount_ = 0;
     sounding_ = -1;
+    alsoCount_ = 0;
     gridValid_ = false;
     step_ = 0;
     lastIndex_ = -1;
@@ -318,6 +319,15 @@ void Arpeggiator::noteOff(const MidiEvent& e) {
     if (!latch_) erase(play_, playCount_, e.data1, ch);
 }
 
+void Arpeggiator::endSounding(MidiSink& out, int offset) {
+    if (sounding_ < 0) return;
+    out.push(offset, static_cast<uint8_t>(0x80 | soundingChannel_), static_cast<uint8_t>(sounding_), 0);
+    for (int i = 0; i < alsoCount_; ++i)
+        out.push(offset, static_cast<uint8_t>(0x80 | also_[static_cast<size_t>(i)].channel), also_[static_cast<size_t>(i)].pitch, 0);
+    sounding_ = -1;
+    alsoCount_ = 0;
+}
+
 void Arpeggiator::fireStep(MidiSink& out, int offset, double quarter, double stepQ) {
     if (playCount_ == 0) return;
     // The notes the pattern walks: the held keys, sorted or in the order
@@ -337,6 +347,27 @@ void Arpeggiator::fireStep(MidiSink& out, int offset, double quarter, double ste
             seq[static_cast<size_t>(n++)] = h;
         }
     if (n == 0) return;
+    if (pattern_ == Chord) {
+        // Every held note at once, in the octave this step has come to.
+        const int octave = step_ % octaves_;
+        ++step_;
+        endSounding(out, offset);
+        for (int i = 0; i < playCount_; ++i) {
+            Held h = base[static_cast<size_t>(i)];
+            const int p = h.pitch + 12 * octave;
+            if (p > 127) continue;
+            h.pitch = static_cast<uint8_t>(p);
+            out.push(offset, static_cast<uint8_t>(0x90 | h.channel), h.pitch, std::max<uint8_t>(1, h.velocity));
+            if (sounding_ < 0) {
+                sounding_ = h.pitch;
+                soundingChannel_ = h.channel;
+            } else {
+                also_[static_cast<size_t>(alsoCount_++)] = h;
+            }
+        }
+        soundingOffQ_ = quarter + std::max(0.02, static_cast<double>(gate_)) * stepQ;
+        return;
+    }
     int index = 0;
     switch (pattern_) {
         case Down: index = n - 1 - step_ % n; break;
@@ -372,7 +403,7 @@ void Arpeggiator::fireStep(MidiSink& out, int offset, double quarter, double ste
     lastIndex_ = index;
     ++step_;
     const Held& h = seq[static_cast<size_t>(index)];
-    if (sounding_ >= 0) out.push(offset, static_cast<uint8_t>(0x80 | soundingChannel_), static_cast<uint8_t>(sounding_), 0);
+    endSounding(out, offset);
     out.push(offset, static_cast<uint8_t>(0x90 | h.channel), h.pitch, std::max<uint8_t>(1, h.velocity));
     sounding_ = h.pitch;
     soundingChannel_ = h.channel;
@@ -409,8 +440,7 @@ void Arpeggiator::processMidi(std::span<const MidiEvent> in, MidiSink& out, int 
         const int t = std::min({tOff, tStep, tEv});
         if (t >= numFrames) break;
         if (tOff == t) {  // a note's gate ends before anything else at the same moment
-            out.push(t, static_cast<uint8_t>(0x80 | soundingChannel_), static_cast<uint8_t>(sounding_), 0);
-            sounding_ = -1;
+            endSounding(out, t);
             continue;
         }
         if (tEv == t) {

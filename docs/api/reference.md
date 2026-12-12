@@ -13889,7 +13889,7 @@ await ms.midifx.add({ track: "bells", kind: "builtin", name: "arpeggiator" });
       "id": "pattern",
       "name": "Pattern",
       "min": 0,
-      "max": 7,
+      "max": 8,
       "default": 0,
       "value": 0,
       "choices": [
@@ -13900,7 +13900,8 @@ await ms.midifx.add({ track: "bells", kind: "builtin", name: "arpeggiator" });
         "As played",
         "Converge",
         "Diverge",
-        "Thumb"
+        "Thumb",
+        "Chord"
       ]
     },
     {
@@ -14289,7 +14290,7 @@ await ms.midifx.move({ track: "bells", from: 1, to: 0 });
           "id": "pattern",
           "name": "Pattern",
           "min": 0,
-          "max": 4,
+          "max": 8,
           "default": 0,
           "value": 0,
           "choices": [
@@ -14297,7 +14298,11 @@ await ms.midifx.move({ track: "bells", from: 1, to: 0 });
             "Down",
             "Up and down",
             "Random",
-            "As played"
+            "As played",
+            "Converge",
+            "Diverge",
+            "Thumb",
+            "Chord"
           ]
         },
         {
@@ -14401,7 +14406,7 @@ await ms.midifx.setBypass({ track: "bells", index: 0, bypass: true });
       "id": "pattern",
       "name": "Pattern",
       "min": 0,
-      "max": 4,
+      "max": 8,
       "default": 0,
       "value": 0,
       "choices": [
@@ -14409,7 +14414,11 @@ await ms.midifx.setBypass({ track: "bells", index: 0, bypass: true });
         "Down",
         "Up and down",
         "Random",
-        "As played"
+        "As played",
+        "Converge",
+        "Diverge",
+        "Thumb",
+        "Chord"
       ]
     },
     {
@@ -14513,7 +14522,7 @@ await ms.midifx.setParameter({ track: "bells", index: 0, id: "rate", value: 1 })
       "id": "pattern",
       "name": "Pattern",
       "min": 0,
-      "max": 4,
+      "max": 8,
       "default": 0,
       "value": 0,
       "choices": [
@@ -14521,7 +14530,11 @@ await ms.midifx.setParameter({ track: "bells", index: 0, id: "rate", value: 1 })
         "Down",
         "Up and down",
         "Random",
-        "As played"
+        "As played",
+        "Converge",
+        "Diverge",
+        "Thumb",
+        "Chord"
       ]
     },
     {

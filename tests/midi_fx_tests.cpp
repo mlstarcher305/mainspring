@@ -195,6 +195,23 @@ TEST_SUITE("midifx") {
         CHECK(pitches(Arpeggiator::Diverge, 5) == std::vector<int>{67, 64, 72, 60, 67});
         CHECK(pitches(Arpeggiator::Thumb, 7) == std::vector<int>{60, 64, 60, 67, 60, 72, 60});
         CHECK(Arpeggiator().parameters()[0].choices.size() == Arpeggiator::kNumPatterns);
+        {
+            // Chord: every held note on each step, up an octave on the next when there are two, and every
+            // note that starts also ends.
+            Arpeggiator arp;
+            arp.setParameter(0, Arpeggiator::Chord);
+            arp.setParameter(2, 2);
+            const auto all = runEffect(arp, {{0, on(60)}, {0, on(64)}, {0, on(67)}, {20000, off(60)}, {20000, off(64)}, {20000, off(67)}}, 200);
+            const auto o = ons(all);
+            REQUIRE(o.size() >= 9);
+            CHECK(o[0].at == 0);
+            CHECK(o[2].at == 0);
+            CHECK(std::vector<int>{o[0].pitch, o[1].pitch, o[2].pitch} == std::vector<int>{60, 64, 67});
+            CHECK(o[3].at == 6000);
+            CHECK(std::vector<int>{o[3].pitch, o[4].pitch, o[5].pitch} == std::vector<int>{72, 76, 79});
+            CHECK(o[6].pitch == 60);
+            CHECK(all.size() == 2 * o.size());
+        }
         // The rates added later: a half note, dotted eighths and sixteenths, thirty-second triplets.
         CHECK(Arpeggiator().parameters()[1].choices.size() == Arpeggiator::kNumRates);
         for (const auto& [rate, samples] : std::vector<std::pair<int, int>>{{6, 48000}, {7, 18000}, {8, 9000}, {9, 2000}}) {
@@ -380,7 +397,7 @@ TEST_SUITE("midifx") {
         REQUIRE(fx.size() == 1);
         CHECK(fx[0].loadedName == "Arpeggiator");
         REQUIRE(fx[0].params.size() == 6);
-        CHECK(fx[0].params[0].info.choices.size() == 8);
+        CHECK(fx[0].params[0].info.choices.size() == 9);
         REQUIRE_MESSAGE(s.setMidiEffectParameter("keys", 0, "rate", 1, error), error);  // eighths: 12000 samples
 
         s.play();
