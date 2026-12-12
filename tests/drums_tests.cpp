@@ -4,6 +4,8 @@
 //
 // The drum synth voices, drum kits and the drum rack instrument.
 
+#include <thread>
+#include <chrono>
 #include <doctest/doctest.h>
 
 #include <cmath>
@@ -314,6 +316,49 @@ TEST_CASE("a drum rack in a track: kits change in place, pad sounds are paramete
 }  // TEST_SUITE
 
 TEST_SUITE("drums") {
+
+TEST_CASE("a preset applied while a device is still loading is there when it arrives") {
+    // A device with two knobs that takes a moment to load, on a thread of its own.
+    struct Knobs final : Processor {
+        void prepare(double, int) override {}
+        void process(float* const*, int, int, std::span<const MidiEvent>, const TimeInfo&) override {}
+        std::vector<ParameterInfo> parameters() const override {
+            return {{"a", "A", 0.0f, 1.0f, 0.25f, {}}, {"b", "B", 0.0f, 1.0f, 0.5f, {}}};
+        }
+        void setParameter(int, float) override {}
+    };
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    s.registerSlotLoader("knobs", [](const SlotSpec&, double, int) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        SlotLoadResult r;
+        r.processor = std::make_unique<Knobs>();
+        return r;
+    });
+    const std::string t = s.addTrack("audio", "Audio");
+    SlotSpec spec;
+    spec.kind = "knobs";
+    s.setSlot(t, 1, spec);
+    // Straight away, before the device is there.
+    REQUIRE(s.parameters(t, 1).empty());
+    std::string error;
+    CHECK(s.setParameters(t, 1, {{"a", 0.9f}}, true, error) == 1);
+    auto wait = [&] {
+        for (int i = 0; i < 400 && s.parameters(t, 1).empty(); ++i) {
+            s.idle();
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+    };
+    wait();
+    REQUIRE(s.parameters(t, 1).size() == 2);
+    CHECK(s.parameters(t, 1)[0].value == doctest::Approx(0.9f));
+    CHECK(s.parameters(t, 1)[1].value == doctest::Approx(0.5f));
+    // One undo takes the preset back and leaves the device.
+    REQUIRE(s.undo());
+    wait();
+    REQUIRE(s.parameters(t, 1).size() == 2);
+    CHECK(s.parameters(t, 1)[0].value == doctest::Approx(0.25f));
+}
 
 TEST_CASE("a preset sets several parameters as one undo step, and can put the rest back") {
     Session s;

@@ -17,7 +17,7 @@ declare name "Freeze";
 
 import("stdfaust.lib");
 
-freeze = nentry("[1]freeze", 0, 0, 1, 1);
+freeze = nentry("[1]freeze [style:menu{'Off':0;'On':1}]", 0, 0, 1, 1);
 length = hslider("[2]length [unit:ms]", 300, 50, 1000, 1) * 0.001;
 fade   = hslider("[3]fade [unit:ms]", 100, 5, 5000, 1) * 0.001;
 live   = hslider("[4]live", 1, 0, 1, 0.01) : si.smoo;

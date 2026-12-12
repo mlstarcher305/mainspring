@@ -22,7 +22,7 @@ namespace {
 bool startsWith(const std::string& s, const char* prefix) { return s.rfind(prefix, 0) == 0; }
 
 ControlSpec spec(const char* id, const std::string& label, const char* kind, const char* unit, float min, float max,
-                 float def, float mid = -1.0f, bool main = false) {
+                 float def, float mid = kNoMid, bool main = false) {
     ControlSpec c;
     c.id = id;
     c.label = label;
@@ -40,7 +40,7 @@ ControlSpec spec(const char* id, const std::string& label, const char* kind, con
 json specToJson(const ControlSpec& c) {
     json j = {{"id", c.id}, {"label", c.label}, {"kind", c.kind}, {"unit", c.unit}, {"min", c.min}, {"max", c.max},
               {"default", c.defaultValue}, {"target", c.target}};
-    if (c.mid >= c.min) j["mid"] = c.mid;
+    if (c.skewed()) j["mid"] = c.mid;
     if (c.main) j["main"] = true;
     return j;
 }
@@ -54,7 +54,7 @@ ControlSpec specFromJson(const json& j) {
     c.min = j.value("min", 0.0f);
     c.max = j.value("max", 1.0f);
     c.defaultValue = j.value("default", c.min);
-    c.mid = j.value("mid", c.min - 1.0f);
+    c.mid = j.value("mid", kNoMid);
     c.target = j.value("target", "");
     c.main = j.value("main", false);
     return c;
@@ -155,7 +155,7 @@ struct SessionControls {
             if (k != Kind::Vca) out.push_back(spec("pan", "Pan", "knob", "", -1.0f, 1.0f, 0.0f));
         }
         if (signal) {
-            out.push_back(spec("intensity", "Intensity", audio ? "knob" : "fader", "%", 0.0f, 1.0f, 1.0f, -1.0f, !audio));
+            out.push_back(spec("intensity", "Intensity", audio ? "knob" : "fader", "%", 0.0f, 1.0f, 1.0f, kNoMid, !audio));
         }
         out.push_back(spec("mute", "Mute", "toggle", "", 0.0f, 1.0f, 0.0f));
         if (k == Kind::Track) {
@@ -471,9 +471,11 @@ bool Session::pinControl(const std::string& stripIn, ControlSpec c, std::string&
                     found = true;
                     if (c.label.empty()) c.label = p.info.name;
                     if (c.min == 0.0f && c.max == 1.0f) {
-                        c.min = p.info.min;
+                        const bool own = c.skewed();
+                        const float mid = c.mid;
+                        c.rangeFrom(p.info);
                         c.max = p.info.max;
-                        c.defaultValue = p.info.defaultValue;
+                        if (own) c.mid = mid;
                     }
                 }
         if (!found) {
@@ -492,11 +494,7 @@ bool Session::pinControl(const std::string& stripIn, ControlSpec c, std::string&
                 if (p.info.id == c.target.substr(colon + 1)) {
                     found = true;
                     if (c.label.empty()) c.label = p.info.name;
-                    if (c.min == 0.0f && c.max == 1.0f) {
-                        c.min = p.info.min;
-                        c.max = p.info.max > p.info.min ? p.info.max : p.info.min + 1.0f;
-                        c.defaultValue = p.info.defaultValue;
-                    }
+                    if (c.min == 0.0f && c.max == 1.0f) c.rangeFrom(p.info);
                 }
         if (!found) {
             error = "no MIDI-effect parameter " + c.target + " on " + strip + " (see midifx.list)";
@@ -512,11 +510,7 @@ bool Session::pinControl(const std::string& stripIn, ControlSpec c, std::string&
             return false;
         }
         if (c.label.empty()) c.label = mod + ": " + info.name;
-        if (c.min == 0.0f && c.max == 1.0f) {
-            c.min = info.min;
-            c.max = info.max > info.min ? info.max : info.min + 1.0f;
-            c.defaultValue = info.defaultValue;
-        }
+        if (c.min == 0.0f && c.max == 1.0f) c.rangeFrom(info);
     } else if (startsWith(c.target, "readout:")) {
         // A meter: one of the readouts of the device in that slot.
         const auto colon = c.target.find(':', 8);
@@ -878,7 +872,7 @@ bool Session::handleLearnedSource(int channel, int cc, const std::string& osc, f
                 v = pos >= 0.5f ? c.max : c.min;
             } else {
                 // Skewed ranges keep their middle at the middle of the knob.
-                if (c.mid > c.min && c.mid < c.max) {
+                if (c.skewed()) {
                     const float k = std::log(0.5f) / std::log((c.mid - c.min) / (c.max - c.min));
                     v = c.min + (c.max - c.min) * std::pow(pos, 1.0f / k);
                 } else {
@@ -897,7 +891,7 @@ bool Session::handleLearnedSource(int channel, int cc, const std::string& osc, f
 static float sourcePosition(const ControlSpec& c, float value) {
     const float t = std::clamp((value - c.min) / (c.max - c.min), 0.0f, 1.0f);
     if (c.kind == "toggle") return t >= 0.5f ? 1.0f : 0.0f;
-    if (c.mid > c.min && c.mid < c.max) {
+    if (c.skewed()) {
         const float k = std::log(0.5f) / std::log((c.mid - c.min) / (c.max - c.min));
         return std::pow(t, k);
     }

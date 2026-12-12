@@ -160,7 +160,23 @@ std::string Importer::importItem(const LibraryItem& item, const std::string& tra
         }
         slot = item.instrument ? Session::kInstrumentSlot : 1;
     }
-    setSlot(target, slot, item.spec);
+    if (item.preset.isEmpty()) {
+        setSlot(target, slot, item.spec);
+    } else {
+        // The sound and its values go in together, as one step to undo. The
+        // values are kept with the slot, so they hold even while the sound
+        // is still being built.
+        DeviceCopy copy;
+        copy.spec = item.spec;
+        copy.params = item.presetValues;
+        copy.instrument = item.instrument;
+        std::string error;
+        session.beginEdit("Load " + item.name.toStdString());
+        setSlot(target, slot, item.spec);
+        const bool ok = session.pasteDevice(target, slot, copy, error);
+        session.endEdit();
+        if (!ok && log) log("Preset: " + juce::String(error));
+    }
     if (log) log("Loaded " + item.name + (item.instrument ? " as the instrument" : " as an effect") + ".");
     return target;
 }

@@ -126,7 +126,7 @@ std::vector<ParameterInfo> Looper::parameters() const {
     ps.push_back(choices("length", "Bars", {"Free", "1", "2", "4", "8", "16"}, 0));
     ps.push_back(choices("sync", "Sync", {"Off", "Bar"}, 1));
     ps.push_back({"feedback", "Feedback", 0.0f, 1.0f, 1.0f, {}});
-    ps.push_back({"level", "Loop level", -60.0f, 6.0f, 0.0f, {}});
+    ps.push_back(inUnit({"level", "Loop level", -60.0f, 6.0f, 0.0f, {}}, "dB"));
     ps.push_back(choices("input", "Input", {"Off", "On"}, 1));
     ps.push_back(choices("clear", "Clear", {"Keep", "Clear"}, 0));
     ps.push_back(choices("undo", "Last dub", {"Keep", "Undo"}, 0));

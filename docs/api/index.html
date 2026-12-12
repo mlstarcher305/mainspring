@@ -5462,11 +5462,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     {
       &quot;slot&quot;: 0,
       &quot;id&quot;: &quot;release&quot;,
-      &quot;name&quot;: &quot;Release (s)&quot;,
+      &quot;name&quot;: &quot;Release&quot;,
       &quot;min&quot;: 0.01,
       &quot;max&quot;: 2,
       &quot;default&quot;: 0.12,
-      &quot;value&quot;: 0.12
+      &quot;value&quot;: 0.12,
+      &quot;unit&quot;: &quot;s&quot;,
+      &quot;mid&quot;: 0.15
     }
   ]
 }</pre></div></div>
@@ -5584,7 +5586,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="mixer.applyPreset"><h3>mixer.applyPreset</h3><p class="sum">Set a slot's parameters from one of its presets.</p>
-<p class="desc">Every parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters.</p>
+<p class="desc">Every parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters. It can be called straight after slots.set, while the module is still loading: the values are kept with the slot and are there when the module arrives (`set` then counts the values kept).</p>
 <div class="tags"><span class="tag">OSC /signalbox/mixer/applyPreset strip slot name</span><span class="tag">sends mixer.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>strip</code> <span class="req">required</span></td><td><code>StripId</code></td><td>A track id, a bus id or &quot;master&quot;. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -12990,6 +12992,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   value: number;
   /** For a parameter that picks one of a few things: the names of values 0, 1, 2 ... Show it as a list, not a knob. */
   choices?: string[];
+  /** What the number is in (Hz, dB, ms ...), when the module says. The value is already in this unit: -18 with unit dB is -18 dB. */
+  unit?: string;
+  /** The value to put at the middle of a knob, for a range heard as ratios (a frequency from 20 to 20000 Hz has 632 here). Left out when steps are even. */
+  mid?: number;
 };</pre></section>
 <section class="m" id="type-ExportFormat"><h3>ExportFormat</h3><p class="desc">WAV at 16 or 24 bit or 32-bit float, or FLAC at 16 or 24 bit. 16-bit output is dithered.</p>
 <pre>type ExportFormat = &quot;wav16&quot; | &quot;wav24&quot; | &quot;wav32f&quot; | &quot;flac16&quot; | &quot;flac24&quot;;</pre></section>
@@ -13700,6 +13706,10 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   value: number;
   /** For list parameters (an arpeggiator's pattern): the names of values 0, 1, 2 ... */
   choices?: string[];
+  /** What the number is in (ms, %, st ...), when the effect says. The value is already in this unit. */
+  unit?: string;
+  /** The value to put at the middle of a knob, when the effect asks for one. Left out when steps are even. */
+  mid?: number;
 };</pre></section>
 <section class="m" id="type-MidiEffect"><h3>MidiEffect</h3><p class="desc">One effect in a track's MIDI-effect chain, which changes notes on their way to the instrument (clips, live playing and the pattern alike). Index 0 is the first the notes meet.</p>
 <pre>type MidiEffect = {

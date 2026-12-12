@@ -25,12 +25,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
-struct Preset {
-    std::string name;
-    bool user = false;
-    std::map<std::string, float> values;
-    fs::path file;  // user presets: the file that holds it
-};
+using Preset = ModulePreset;
 
 json readJson(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
@@ -82,7 +77,7 @@ static fs::path userPresetFolder(const std::string& modulesDir, const fs::path& 
     return fs::path(modulesDir).parent_path() / "presets" / module.stem();
 }
 
-static std::vector<Preset> presetsOf(const std::string& modulesDir, const fs::path& module) {
+std::vector<ModulePreset> modulePresets(const std::string& modulesDir, const fs::path& module) {
     std::vector<Preset> list;
     if (module.empty()) return list;
     // A person's own, one file each.
@@ -131,7 +126,7 @@ void ApiHost::bindPresets() {
     };
     auto presetJson = [](const Preset& p) { return json{{"name", p.name}, {"source", p.user ? "user" : "module"}}; };
     auto find = [this](const fs::path& module, const std::string& name) {
-        for (auto& p : presetsOf(options_.modulesDir, module))
+        for (auto& p : modulePresets(options_.modulesDir, module))
             if (p.name == name) return p;
         throw ApiError(errc::NotFound, "No preset named " + name, json{{"name", name}});
     };
@@ -141,7 +136,7 @@ void ApiHost::bindPresets() {
         int slot = 0;
         const fs::path module = slotOf(p, strip, slot);
         json list = json::array();
-        for (const auto& one : presetsOf(options_.modulesDir, module)) list.push_back(presetJson(one));
+        for (const auto& one : modulePresets(options_.modulesDir, module)) list.push_back(presetJson(one));
         return json{{"presets", list}, {"canSave", !userPresetFolder(options_.modulesDir, module).empty()}};
     });
 

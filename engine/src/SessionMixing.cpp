@@ -1601,6 +1601,30 @@ int Session::setParameters(const std::string& strip, int slot, const std::map<st
         error = "no slot " + std::to_string(slot);
         return -1;
     }
+    // A device that was just put in the slot may still be loading: the list
+    // of parameters is not here yet (or is the last device's). The values
+    // are kept with the slot by id and are there when the device arrives.
+    if (r.isTrack) {
+        const TrackModel* tm = findModel(strip);
+        if (tm && static_cast<size_t>(slot) < tm->loading.size() && tm->loading[static_cast<size_t>(slot)] > 0) {
+            if (values.empty() && !othersToDefault) return 0;
+            EditScope editScope(*this, "Preset");
+            const std::string prefix = std::to_string(slot) + ":";
+            auto& params = r.model->params;
+            if (othersToDefault)
+                for (auto it = params.begin(); it != params.end();) it = it->first.rfind(prefix, 0) == 0 ? params.erase(it) : std::next(it);
+            int kept = 0;
+            for (const auto& [id, value] : values) {
+                if (!std::isfinite(value)) continue;
+                params[prefix + id] = value;
+                ++kept;
+            }
+            SessionMixer::push(*this, strip);
+            markDirty();
+            notify(SessionEvent::Kind::Mixer, strip, slot);
+            return kept;
+        }
+    }
     // A copy: setting a parameter may refresh the list it came from.
     const std::vector<ParameterInfo> infos = r.model->paramInfos[static_cast<size_t>(slot)];
     // Nothing to set is no edit: no undo step for it.

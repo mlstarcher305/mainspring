@@ -25,9 +25,9 @@ gain      = hslider("[1]gain [unit:dB]", 0, -60, 24, 0.1) : ba.db2linear : glide
 balance   = hslider("[2]balance", 0, -1, 1, 0.01) : glide(0.02);
 width     = hslider("[3]width", 1, 0, 2, 0.01) : glide(0.02);
 monoBelow = hslider("[4]mono below [unit:Hz]", 0, 0, 500, 1);
-flipLeft  = nentry("[5]flip left", 0, 0, 1, 1);
-flipRight = nentry("[6]flip right", 0, 0, 1, 1);
-swap      = nentry("[7]swap", 0, 0, 1, 1);
+flipLeft  = nentry("[5]flip left [style:menu{'Off':0;'On':1}]", 0, 0, 1, 1);
+flipRight = nentry("[6]flip right [style:menu{'Off':0;'On':1}]", 0, 0, 1, 1);
+swap      = nentry("[7]swap [style:menu{'Off':0;'On':1}]", 0, 0, 1, 1);
 
 // 1 or -1, moved over a few milliseconds so a flip does not click.
 sign(flip) = 1 - 2 * flip : glide(0.005);

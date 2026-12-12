@@ -639,20 +639,20 @@ void DrumRack::apply(const DrumKit& in, const LoadEffect& load) {
             values_[i][static_cast<size_t>(k)].store(DrumKit::padValue(kit.pads[i], names[static_cast<size_t>(k)]),
                                                      std::memory_order_relaxed);
     std::vector<ParameterInfo> infos;
-    infos.push_back({"volume", "Volume (dB)", -60.0f, 6.0f, kit.volume, {}});
+    infos.push_back(inUnit({"volume", "Volume", -60.0f, 6.0f, kit.volume, {}}, "dB"));
     for (size_t i = 0; i < kit.pads.size(); ++i) {
         const std::string id = "p" + std::to_string(i + 1);
         const std::string nm = kit.pads[i].displayName().empty() ? "Pad " + std::to_string(i + 1)
                                                                   : std::to_string(i + 1) + " " + kit.pads[i].displayName();
         const DrumPad& p = kit.pads[i];
-        infos.push_back({id + ".tune", nm + " tune", -24.0f, 24.0f, p.tune, {}});
+        infos.push_back(inUnit({id + ".tune", nm + " tune", -24.0f, 24.0f, p.tune, {}}, "st"));
         infos.push_back({id + ".decay", nm + " decay", 0.0f, 1.0f, p.decay, {}});
         infos.push_back({id + ".tone", nm + " tone", 0.0f, 1.0f, p.tone, {}});
         infos.push_back({id + ".snap", nm + " snap", 0.0f, 1.0f, p.snap, {}});
         infos.push_back({id + ".noise", nm + " noise", 0.0f, 1.0f, p.noise, {}});
         infos.push_back({id + ".drive", nm + " drive", 0.0f, 1.0f, p.drive, {}});
         infos.push_back({id + ".pan", nm + " pan", -1.0f, 1.0f, p.pan, {}});
-        infos.push_back({id + ".level", nm + " level (dB)", -60.0f, 6.0f, p.level, {}});
+        infos.push_back(inUnit({id + ".level", nm + " level", -60.0f, 6.0f, p.level, {}}, "dB"));
         infos.push_back({id + ".velocity", nm + " velocity", 0.0f, 1.0f, p.velocity, {}});
         infos.push_back({id + ".start", nm + " start", 0.0f, 0.95f, p.start, {}});
     }

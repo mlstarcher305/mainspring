@@ -655,9 +655,7 @@ private:
             ControlSpec c;
             c.id = c.target = s.target;
             c.label = p.info.name;
-            c.min = p.info.min;
-            c.max = p.info.max > p.info.min ? p.info.max : p.info.min + 1.0f;
-            c.defaultValue = p.info.defaultValue;
+            c.rangeFrom(p.info);
             if (key == "rate") c.mid = 2.0f;
             if (key == "attack" || key == "decay" || key == "release") c.mid = c.max / 10.0f;
             s.slider = std::make_unique<ControlSlider>();
@@ -1036,11 +1034,11 @@ private:
         ControlSpec c;
         c.id = c.target = k.target;
         c.label = k.label.toStdString();
-        c.min = k.min;
-        c.max = k.max;
-        c.defaultValue = p.info.defaultValue;
+        c.rangeFrom(p.info);
         k.slider = std::make_unique<ControlSlider>();
         k.slider->configure(c, false);
+        if (!p.info.unit.empty())
+            k.slider->textFromValueFunction = [info = p.info](double v) { return formatParameter(info, v); };
         auto* s = k.slider.get();
         const std::string pid = p.info.id;
         s->onValueChange = [this, s, pid] {

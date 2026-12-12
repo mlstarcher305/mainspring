@@ -31,10 +31,20 @@ juce::String formatControl(const ControlSpec& c, double v) {
         if (std::abs(v) < 0.005) return "C";
         return juce::String(std::round(std::abs(v) * 100.0)) + (v < 0 ? " L" : " R");
     }
-    const double range = std::abs(c.max - c.min);
+    if (c.unit == "Hz" && std::abs(v) >= 1000.0) return juce::String(v / 1000.0, 2) + " kHz";
+    const double range = c.skewed() && c.unit != "%" ? std::abs(v) : std::abs(c.max - c.min);
     const int decimals = range >= 100 ? 0 : range >= 10 ? 1 : 2;
     juce::String s(v, decimals);
     if (!c.unit.empty()) s << (c.unit == "%" ? "" : " ") << juce::String(c.unit);
+    return s;
+}
+
+juce::String formatParameter(const ParameterInfo& p, double v) {
+    if (p.unit == "Hz" && std::abs(v) >= 1000.0) return juce::String(v / 1000.0, 2) + " kHz";
+    const double size = p.skewed() ? std::abs(v) : std::abs(p.max - p.min);
+    juce::String s(v, size >= 100 ? 0 : size >= 10 ? 1 : 2);
+    if (p.unit == "dB" && v > 0.05) s = "+" + s;
+    if (!p.unit.empty()) s << (p.unit == "%" ? "" : " ") << juce::String(p.unit);
     return s;
 }
 
@@ -49,7 +59,8 @@ double parseControl(const ControlSpec& c, const juce::String& text) {
         const double v = t.retainCharacters("0123456789.").getDoubleValue() / 100.0;
         return t.containsIgnoreCase("l") ? -v : v;
     }
-    return t.retainCharacters("-+0123456789.").getDoubleValue();
+    const double number = t.retainCharacters("-+0123456789.").getDoubleValue();
+    return c.unit == "Hz" && t.containsIgnoreCase("k") ? number * 1000.0 : number;
 }
 
 // ------------------------------------------------------------------ ControlSlider
@@ -58,7 +69,7 @@ void ControlSlider::configure(const ControlSpec& c, bool vertical) {
     setSliderStyle(vertical ? juce::Slider::LinearVertical : juce::Slider::RotaryHorizontalVerticalDrag);
     setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     setRange(c.min, c.max);
-    if (c.mid > c.min && c.mid < c.max) setSkewFactorFromMidPoint(c.mid);
+    if (c.skewed()) setSkewFactorFromMidPoint(c.mid);
     setDoubleClickReturnValue(true, c.defaultValue);
     textFromValueFunction = [c](double v) { return formatControl(c, v); };
     valueFromTextFunction = [c](const juce::String& t) { return parseControl(c, t); };

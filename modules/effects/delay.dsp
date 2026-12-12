@@ -21,10 +21,10 @@ glide(t) = si.smooth(ba.tau2pole(t) * 1');
 bpm = hslider("bpm [signalbox:bpm] [hidden:1]", 120, 20, 400, 0.01);
 
 // 1 = echo time follows the clock, 0 = use `time` in milliseconds.
-sync = nentry("[1]sync", 1, 0, 1, 1);
+sync = nentry("[1]sync [style:menu{'Off':0;'On':1}]", 1, 0, 1, 1);
 // Note length of one echo when synced:
 //   0 = 1/4, 1 = dotted 1/8, 2 = 1/8, 3 = 1/8 triplet, 4 = 1/16, 5 = 1/2
-division = nentry("[2]division", 2, 0, 5, 1);
+division = nentry("[2]division [style:menu{'Quarter':0;'Dotted eighth':1;'Eighth':2;'Eighth triplet':3;'Sixteenth':4;'Half':5}]", 2, 0, 5, 1);
 freeMs   = hslider("[3]time [unit:ms]", 350, 1, 2000, 1);
 
 feedback = hslider("[4]feedback", 0.45, 0, 0.95, 0.01) : glide(0.02);  // how many repeats

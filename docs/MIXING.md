@@ -52,7 +52,9 @@ strip's chain: a card per slot, in the order the audio flows (a track's instrume
 - **Mix**: wet/dry, from 0 (only the effect's input) to 100% (only its output, the default).
   `mixer.setSlotMix`.
 - A knob for every parameter the module offers, so a Faust module gets a panel from its sliders with no UI
-  code. Right-click a knob to put it on the mix strip or to MIDI-learn it.
+  code. Right-click a knob to put it on the mix strip or to MIDI-learn it, or pick **Type a value...** to
+  set it exactly: the box opens with the value as the knob shows it (`1.20 kHz`, `-18.0 dB`, `35% wet`) and
+  takes a number with or without its unit. A value outside the knob's range stops at the end of the range.
 
 - **Readouts**: what the device shows but nobody sets, drawn as a small bar in a knob's place after the
   knobs: the Compressor's gain reduction in dB, the Looper's place in its loop and the loop's length. See

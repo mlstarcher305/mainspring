@@ -135,6 +135,25 @@ TEST_SUITE("wasm") {
         CHECK(alike(two, 440.0 * std::pow(semitone, -5.0) / 1.0) > alike(render({{0, 0x90, 57, 100}}), 440.0 * std::pow(semitone, -5.0)) + 0.1);
     }
 
+    TEST_CASE("a module's parameters carry the unit and the middle it states") {
+        auto r = loadWasmFile(modulePath("tests/wasm/units.wasm"), kRate, kBlock);
+        REQUIRE_MESSAGE(r.processor, r.error);
+        const auto params = r.processor->parameters();
+        REQUIRE(params.size() == 3);
+        CHECK(params[0].unit == "Hz");
+        CHECK(params[0].skewed());
+        CHECK(params[0].mid == doctest::Approx(632.0f));
+        CHECK(params[1].unit == "ms");
+        CHECK_FALSE(params[1].skewed());
+        // No unit, and a range across -1 without a stated middle turns evenly.
+        CHECK(params[2].unit.empty());
+        CHECK_FALSE(params[2].skewed());
+        // The bundled MIDI effects say theirs.
+        auto strum = loadWasmFile(modulePath("extensions/midi-effects-pack/modules/strum.wasm"), kRate, kBlock);
+        REQUIRE_MESSAGE(strum.processor, strum.error);
+        CHECK(strum.processor->parameters()[0].unit == "ms");
+    }
+
     TEST_CASE("a module that traps stops cleanly and passes audio through") {
         auto r = loadWasmFile(modulePath("tests/wasm/trap.wasm"), kRate, kBlock);
         REQUIRE_MESSAGE(r.processor, r.error);

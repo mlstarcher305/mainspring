@@ -46,9 +46,10 @@ public:
 private:
     struct Range {
         float lo = 0.0f, hi = 1.0f;
-        float centre = -1.0f;  // a value drawn halfway up (0 dB for gain), or none
+        float centre = kNoMid;  // a value drawn halfway up (0 dB for gain), or none
         bool toggle = false;
         juce::String unit;
+        bool direct = false;  // a parameter: the value already is in its unit (dB is dB, not a gain)
     };
     Session& session();
     void readRange();

@@ -4465,11 +4465,13 @@ await ms.mixer.parameters({ strip: "bells", slot: 0 });
     {
       "slot": 0,
       "id": "release",
-      "name": "Release (s)",
+      "name": "Release",
       "min": 0.01,
       "max": 2,
       "default": 0.12,
-      "value": 0.12
+      "value": 0.12,
+      "unit": "s",
+      "mid": 0.15
     }
   ]
 }
@@ -4653,7 +4655,7 @@ await ms.mixer.presets({ strip: "bells", slot: 99 });
 
 ### mixer.applyPreset
 
-Set a slot's parameters from one of its presets. Every parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters.
+Set a slot's parameters from one of its presets. Every parameter the preset names is set, and every other parameter of the module goes back to where the module starts, so a preset always gives the same sound. Values the module does not have are skipped. The whole change is one undo step. Read the new values with mixer.parameters. It can be called straight after slots.set, while the module is still loading: the values are kept with the slot and are there when the module arrives (`set` then counts the values kept).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -17728,6 +17730,10 @@ type Parameter = {
   value: number;
   /** For a parameter that picks one of a few things: the names of values 0, 1, 2 ... Show it as a list, not a knob. */
   choices?: string[];
+  /** What the number is in (Hz, dB, ms ...), when the module says. The value is already in this unit: -18 with unit dB is -18 dB. */
+  unit?: string;
+  /** The value to put at the middle of a knob, for a range heard as ratios (a frequency from 20 to 20000 Hz has 632 here). Left out when steps are even. */
+  mid?: number;
 };
 ```
 
@@ -18718,6 +18724,10 @@ type MidiEffectParam = {
   value: number;
   /** For list parameters (an arpeggiator's pattern): the names of values 0, 1, 2 ... */
   choices?: string[];
+  /** What the number is in (ms, %, st ...), when the effect says. The value is already in this unit. */
+  unit?: string;
+  /** The value to put at the middle of a knob, when the effect asks for one. Left out when steps are even. */
+  mid?: number;
 };
 ```
 

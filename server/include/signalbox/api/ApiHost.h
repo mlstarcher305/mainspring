@@ -5,6 +5,8 @@
 
 #include <functional>
 #include <memory>
+#include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -28,6 +30,21 @@ namespace signalbox::api {
 //   host.setAllowRemote(true);   // when the user flips "Allow other devices"
 //
 // The desktop app and signalboxd both use it.
+// A named set of parameter values for a sound module: one that comes with
+// the module (NAME.presets.json beside it) or one a person saved
+// (~/.signalbox/presets/NAME/PRESET.json). See docs/PRESETS.md.
+struct ModulePreset {
+    std::string name;
+    bool user = false;
+    std::map<std::string, float> values;
+    std::filesystem::path file;  // a person's own: the file that holds it
+};
+
+// The presets of the module file `module`, sorted by name; a person's own
+// hides the module's preset of the same name. `modulesDir` is the modules
+// folder (ApiHost::modulesFolder()), which the presets folder sits beside.
+std::vector<ModulePreset> modulePresets(const std::string& modulesDir, const std::filesystem::path& module);
+
 class ApiHost {
 public:
     struct Options {

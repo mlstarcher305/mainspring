@@ -767,6 +767,66 @@ TEST_SUITE("modules") {
         checkSpeed("gate", ref);
     }
 
+    TEST_CASE("multiband: each part is turned down on its own, and with nothing to do the sound passes at its level") {
+        // Three pure tones, one in each part.
+        auto three = [](double low, double mid, double high) {
+            AudioData a = sine(80.0, 1.5, low);
+            const AudioData b = sine(1000.0, 1.5, mid), c = sine(8000.0, 1.5, high);
+            for (size_t ch = 0; ch < a.channels.size(); ++ch)
+                for (size_t i = 0; i < a.channels[ch].size(); ++i) a.channels[ch][i] += b.channels[ch][i] + c.channels[ch][i];
+            return a;
+        };
+        const std::map<std::string, float> open = {{"low threshold", 0.f}, {"mid threshold", 0.f}, {"high threshold", 0.f}};
+        // Nothing over a threshold: every pitch comes out as loud as it went in,
+        // also right at the splits and between them.
+        for (double hz : {80.0, 200.0, 450.0, 1000.0, 3000.0, 5000.0, 8000.0}) {
+            const auto in = sine(hz, 1.0, 0.25);
+            auto r = render(*load("effects/multiband.dsp", open).processor, 1.0, &in);
+            INFO(hz << " Hz");
+            CHECK(partialAt(r.audio, hz) == doctest::Approx(0.25).epsilon(0.02));
+        }
+        // A loud low part is turned down; the middle and the top are not.
+        auto lows = open;
+        lows["low threshold"] = -30.f;
+        lows["ratio"] = 4.f;
+        const auto in = three(0.5, 0.1, 0.1);
+        auto m = load("effects/multiband.dsp", lows);
+        auto r = render(*m.processor, 1.5, &in);
+        CHECK(allFinite(r.audio));
+        // 0.5 is -6 dB: 24 dB over, and 4:1 leaves 6 dB over, so 18 dB down.
+        CHECK(partialAt(r.audio, 80.0) == doctest::Approx(0.5 * std::pow(10.0, -18.0 / 20)).epsilon(0.08));
+        CHECK(partialAt(r.audio, 1000.0) == doctest::Approx(0.1).epsilon(0.03));
+        CHECK(partialAt(r.audio, 8000.0) == doctest::Approx(0.1).epsilon(0.03));
+        // Three meters, one per part, and only the lows' has moved.
+        const auto shown = m.processor->readouts();
+        REQUIRE(shown.size() == 3);
+        CHECK(shown[0].id == "low reduction");
+        CHECK(shown[0].unit == "dB");
+        CHECK(m.processor->readout(0) == doctest::Approx(-18.0f).epsilon(0.08));
+        CHECK(m.processor->readout(1) > -0.5f);
+        CHECK(m.processor->readout(2) > -0.5f);
+        // The top on its own, and each part's gain afterwards.
+        auto top = open;
+        top["high threshold"] = -40.f;
+        top["ratio"] = 10.f;
+        top["mid gain"] = 6.f;
+        auto t = render(*load("effects/multiband.dsp", top).processor, 1.5, &in);
+        CHECK(partialAt(t.audio, 8000.0) < 0.1 * 0.25);
+        CHECK(partialAt(t.audio, 80.0) == doctest::Approx(0.5).epsilon(0.03));
+        CHECK(partialAt(t.audio, 1000.0) == doctest::Approx(0.2).epsilon(0.04));
+        // Mix at 0 is the sound as it came.
+        auto dry = lows;
+        dry["mix"] = 0.f;
+        auto d = render(*load("effects/multiband.dsp", dry).processor, 1.5, &in);
+        CHECK(partialAt(d.audio, 80.0) == doctest::Approx(0.5).epsilon(0.02));
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/multiband.dsp").processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("multiband", ref.audio);
+        checkSpeed("multiband", ref);
+    }
+
     TEST_CASE("de-esser: a loud top is turned down by the range, a quiet top and the rest are left alone") {
         auto partial = [](const AudioData& a, double hz) {
             double re = 0.0, im = 0.0;
@@ -1149,6 +1209,69 @@ TEST_SUITE("modules") {
         CHECK(peak(d.audio) < 1.0);
         checkReference("keys", d.audio);
         checkSpeed("electric piano (3 voices)", d);
+    }
+
+    TEST_CASE("mallets: each bar rings at its own pitches, high ones die first, metal outlasts wood and a hard mallet is brighter") {
+        auto m = load("instruments/mallet.dsp");
+        CHECK(m.voices == 12);
+        CHECK(m.processor->isInstrument());
+        // One A at 440 Hz, cut to the stretch from `from` to `to` seconds.
+        auto strike = [](std::map<std::string, float> params, double seconds = 2.0, int velocity = 100) {
+            return render(*load("instruments/mallet.dsp", std::move(params)).processor, seconds, nullptr,
+                          {{0.1, seconds - 0.1, 69, velocity}});
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        auto marimba = strike({});
+        CHECK(allFinite(marimba.audio));
+        CHECK(rms(marimba.audio, 0.0, 0.09) < 1e-6);
+        CHECK(peak(marimba.audio) < 1.0);
+        CHECK(pitchOf(marimba.audio, 0.15, 0.4) == doctest::Approx(440.0).epsilon(0.02));
+        // A marimba bar's second pitch is two octaves up; a glockenspiel's is not.
+        const auto early = part(marimba.audio, 0.1, 0.2);
+        CHECK(partialAt(early, 1760.0) > partialAt(early, 440.0) * 0.05);
+        CHECK(partialAt(early, 1760.0) > partialAt(early, 1212.6) * 5.0);
+        auto glock = strike({{"bar", 2.f}});
+        const auto glockEarly = part(glock.audio, 0.1, 0.2);
+        CHECK(partialAt(glockEarly, 1212.6) > partialAt(glockEarly, 440.0) * 0.1);
+        CHECK(partialAt(glockEarly, 1212.6) > partialAt(glockEarly, 1760.0) * 5.0);
+        // The high pitch is gone while the note itself still rings.
+        const auto late = part(marimba.audio, 0.5, 0.6);
+        CHECK(partialAt(late, 1760.0) / partialAt(late, 440.0) < partialAt(early, 1760.0) / partialAt(early, 440.0) * 0.3);
+        // Wood is nearly silent after a second and a half; metal is not.
+        auto vibes = strike({{"bar", 1.f}});
+        CHECK(rms(marimba.audio, 1.5, 1.8) < rms(marimba.audio, 0.15, 0.3) * 0.05);
+        CHECK(rms(vibes.audio, 1.5, 1.8) > rms(vibes.audio, 0.15, 0.3) * 0.1);
+        // Letting go stops the note.
+        auto let = render(*load("instruments/mallet.dsp", {{"bar", 1.f}, {"release", 0.05f}}).processor, 2.0, nullptr, {{0.1, 0.5, 69, 100}});
+        CHECK(rms(let.audio, 1.0, 1.3) < rms(vibes.audio, 1.0, 1.3) * 0.01);
+        // A hard mallet wakes the high pitches.
+        const auto soft = part(strike({{"hardness", 0.f}}).audio, 0.1, 0.2);
+        const auto hard = part(strike({{"hardness", 1.f}}).audio, 0.1, 0.2);
+        CHECK(partialAt(hard, 1760.0) / partialAt(hard, 440.0) > partialAt(soft, 1760.0) / partialAt(soft, 440.0) * 3.0);
+        // The motor pulses the level about five times a second.
+        auto motor = strike({{"bar", 1.f}, {"tremolo", 1.f}, {"decay", 8.f}});
+        int dips = 0;
+        bool low = false;
+        for (double t = 0.3; t < 1.3; t += 0.01) {
+            const double now = rms(motor.audio, t, t + 0.01, 0), still = rms(vibes.audio, t, t + 0.01, 0);
+            const bool under = now < still * 0.35;
+            if (under && !low) ++dips;
+            low = under;
+        }
+        CHECK(dips >= 4);
+        CHECK(dips <= 6);
+
+        auto def = load("instruments/mallet.dsp");
+        auto d = render(*def.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("mallet", d.audio);
+        checkSpeed("mallets (3 voices)", d);
     }
 
     TEST_CASE("organ: each drawbar is its own pure tone, notes hold steady, and the speaker moves the sound") {
@@ -1670,6 +1793,41 @@ TEST_SUITE("modules") {
         CHECK(allFinite(ref.audio));
         checkReference("transient", ref.audio);
         checkSpeed("transient shaper", ref);
+    }
+
+    TEST_CASE("the bundled modules name their choices") {
+        auto choices = [](const std::string& module, const std::string& id) {
+            auto m = load(module);
+            for (const auto& p : m.processor->parameters())
+                if (p.id == id) return p.choices;
+            FAIL(module << " has no parameter " << id);
+            return std::vector<std::string>{};
+        };
+        CHECK(choices("effects/filter.dsp", "mode") == std::vector<std::string>{"Low-pass", "Band-pass", "High-pass"});
+        CHECK(choices("effects/filter.dsp", "division").size() == 6);
+        CHECK(choices("effects/delay.dsp", "division").size() == 6);
+        CHECK(choices("effects/tremolo.dsp", "division").size() == 6);
+        CHECK(choices("effects/ringmod.dsp", "mode") == std::vector<std::string>{"Ring", "Shift up", "Shift down"});
+        CHECK(choices("effects/resonator.dsp", "chord").size() == 7);
+        CHECK(choices("effects/freeze.dsp", "freeze") == std::vector<std::string>{"Off", "On"});
+        CHECK(choices("instruments/organ.dsp", "rotary") == std::vector<std::string>{"Still", "Slow", "Fast"});
+        CHECK(choices("instruments/sampler.dsp", "one shot") == std::vector<std::string>{"Off", "On"});
+        // Every whole-number control with a short range has names, in every bundled module.
+        for (const auto& entry : fs::recursive_directory_iterator(SIGNALBOX_MODULES_DIR)) {
+            if (entry.path().extension() != ".dsp") continue;
+            const std::string rel = fs::relative(entry.path(), SIGNALBOX_MODULES_DIR).string();
+            std::ifstream f(entry.path());
+            std::stringstream ss;
+            ss << f.rdbuf();
+            if (ss.str().find("nentry(") == std::string::npos) continue;
+            CAPTURE(rel);
+            auto m = load(rel);
+            size_t named = 0;
+            for (const auto& p : m.processor->parameters()) named += p.choices.empty() ? 0 : 1;
+            size_t entries = 0;
+            for (size_t at = ss.str().find("nentry("); at != std::string::npos; at = ss.str().find("nentry(", at + 1)) ++entries;
+            CHECK(named >= entries);
+        }
     }
 
     TEST_CASE("the presets that come with a module name its own parameters, in range, and sound") {

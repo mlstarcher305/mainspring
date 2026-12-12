@@ -14,6 +14,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
+| Mallets | `modules/instruments/mallet.dsp` | Struck bars and tines: marimba, vibraphone (with its motor), glockenspiel and kalimba, from a soft mallet to a hard one, 12 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -32,6 +33,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
+| Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
 | Ring Mod | `modules/effects/ringmod.dsp` | Ring modulator and frequency shifter: bells, robots, shimmer and metal (mode, frequency, spread, mix) |
 | Resonator | `modules/effects/resonator.dsp` | Four tuned strings that ring a chord when sound passes through (note, chord, decay, tone, spread, mix) |
 | Pitch Shifter | `modules/effects/pitch.dsp` | Moves the sound up or down in pitch without changing its length (pitch, fine, grain, feedback, mix) |
@@ -90,6 +92,24 @@ Each track has one Faust slot for now, so one module per track.
 The default sample is `modules/samples/bell-c4.wav`, a short bell synthesized for Signalbox. To use your own,
 put a WAV (mono or stereo; 16-bit, 24-bit or 32-bit float) in `modules/samples` or next to `sampler.dsp`, change
 `'bell-c4.wav'` in the `soundfile(...)` line to its name (or a full path), save, and set `root note`.
+
+### Mallets
+
+Marimba, vibraphone, glockenspiel and kalimba. Each note is four pure tones at the pitches that kind of bar
+rings at, the high ones fading first, with a short knock from the mallet. High notes ring for less time than
+low ones, and a harder hit is brighter.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| bar | Marimba, Vibraphone, Glockenspiel, Kalimba | Marimba | What is struck: which pitches ring above the note and how long they last |
+| hardness | 0 to 1 | 0.5 | A soft mallet is round; a hard one is bright, with a click |
+| decay | 0.1 to 8 s | 1.2 | How long a middle C rings. Metal rings longer than wood at the same setting (vibraphone six times, glockenspiel four) |
+| release | 0.01 to 4 s | 0.4 | How fast a note stops when the key comes up |
+| tremolo | 0 to 1 | 0 | The vibraphone's motor: how deeply the sound pulses |
+| speed | 0.5 to 12 Hz | 5 | How fast it pulses |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressure and timbre on a note (MPE) make that note brighter, like a harder mallet.
 
 ### Electric Piano
 
@@ -259,6 +279,26 @@ turn `mix` down so the original comes through beside the driven sound.
 
 Both sides open and close together, from the louder of the two.
 
+### Multiband
+
+Three compressors in one. The sound is split at two frequencies, each part is evened out on its own and the
+parts are added back together, so a loud kick turns down only the lows and a harsh top is tamed without
+dulling the rest. With the thresholds at 0 and the gains at 0 the sound passes at its level at every pitch.
+The card shows a gain reduction meter for each part.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| low split | 60 to 1000 Hz | 200 | Where the lows end and the middle begins |
+| high split | 1200 to 12000 Hz | 3000 | Where the middle ends and the top begins |
+| low threshold, mid threshold, high threshold | -60 to 0 dB | -24 | The level above which that part is turned down; 0 leaves it alone |
+| ratio | 1 to 10 | 3 | How hard: above the threshold, this many dB in become 1 dB out |
+| attack | 0.1 to 200 ms | 15 | How fast every part is turned down |
+| release | 5 to 2000 ms | 150 | How fast it comes back |
+| low gain, mid gain, high gain | -12 to 12 dB | 0 | Each part's level afterwards |
+| mix | 0 to 1 | 1 | 1 is the compressed sound, 0 the sound as it came |
+
+The splits do not glide, so turning one while sound plays can tick; set them, then work the thresholds.
+
 ### De-esser
 
 | Parameter | Range | Start | What it does |
@@ -417,6 +457,19 @@ or a clock-aware effect:
   track's own clock: `[signalbox:bpm]` (tempo), `[signalbox:playing]` (0 or 1), `[signalbox:beat]` (position
   in quarter notes) and `[signalbox:barbeat]` (quarter notes since the last bar line). See `bpm` in
   `delay.dsp`. Modules written with the older `[mainspring:...]` tags still work. Add `[hidden:1]` so it does not show up as a knob.
+- **Choices with names.** A control that picks one of a few things gets a drop-down on the device card when
+  it names them, the way Faust itself does:
+  `mode = nentry("mode [style:menu{'Low-pass':0;'Band-pass':1;'High-pass':2}]", 0, 0, 2, 1);`. There must be
+  a name for every whole number from 0 to the control's top. A `checkbox` is "Off" and "On" without being
+  told. The names come back as `choices` from `mixer.parameters`; presets and automation still use the
+  numbers. See `filter.dsp`.
+- **Units and knobs that turn by ratio.** `[unit:Hz]` (or dB, ms, s, cents...) in a control's label is shown
+  after its value on the device card and in automation lanes, and comes back as `unit` from
+  `mixer.parameters`; a frequency from 1000 up reads in kHz. `[scale:log]` on a control whose range is above
+  zero puts the geometric middle of the range at the middle of the knob (632 Hz for 20 Hz to 20 kHz), so a
+  cutoff turns by octaves. That middle comes back as `mid`, and a pinned control, a learned MIDI or OSC
+  controller and an automation lane all follow it. Example:
+  `cutoff = hslider("cutoff [unit:Hz] [scale:log]", 1200, 30, 18000, 1);`.
 - **Latency.** A module that delays its output on purpose (a look-ahead limiter) says by how much with
   `declare latency_sec "0.005";` or `declare latency_frames "240";`. Signalbox then lines the other tracks
   up with it, as it does for plugins. See `limiter.dsp`.

@@ -17,6 +17,8 @@ namespace signalbox::app {
 
 // "-6.0 dB", "75 %", "440 Hz", "C" (centred pan), "on".
 juce::String formatControl(const ControlSpec& c, double value);
+// A parameter's value with its unit: "-18.0 dB", "632 Hz", "1.20 kHz", "35 ms".
+juce::String formatParameter(const ParameterInfo& p, double value);
 // Parses what someone typed into a control's text box, in its unit.
 double parseControl(const ControlSpec& c, const juce::String& text);
 

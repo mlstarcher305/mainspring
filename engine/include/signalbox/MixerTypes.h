@@ -129,7 +129,18 @@ struct ControlSpec {
     std::string kind = "knob";  // "fader", "knob" or "toggle"
     std::string unit;   // "dB" (value is a linear gain shown in dB), "%", "Hz", "rpm", ... or ""
     float min = 0.0f, max = 1.0f, defaultValue = 0.0f;
-    float mid = -1.0f;  // value at the middle of the travel (for skewed ranges); < min: linear
+    float mid = kNoMid;  // value at the middle of the travel (for skewed ranges); kNoMid or outside the range: linear
+    bool skewed() const { return mid > min && mid < max; }
+    // Takes range, default and middle from a parameter. The unit comes too,
+    // except "dB": on a control that means a gain shown in dB, and a
+    // parameter's value already is the number of dB.
+    void rangeFrom(const ParameterInfo& p) {
+        min = p.min;
+        max = p.max > p.min ? p.max : p.min + 1.0f;
+        defaultValue = p.defaultValue;
+        mid = p.mid;
+        if (unit.empty() && p.unit != "dB") unit = p.unit;
+    }
     std::string target;  // gain, pan, mute, solo, intensity, send:N, param:SLOT:ID, port:PORT:NAME, value:NAME
     bool main = false;   // the strip's main fader
 };
