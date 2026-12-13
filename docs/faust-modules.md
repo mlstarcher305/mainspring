@@ -9,6 +9,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Simple Synth | `modules/instruments/synth.dsp` | Two-oscillator subtractive synth, 8 voices |
 | Simple Sampler | `modules/instruments/sampler.dsp` | Plays a WAV file at the pitch of each note, 8 voices |
 | Drums | `modules/instruments/drums.dsp` | Eight synthesized drums on the General MIDI drum notes (36 kick, 38 snare, 42 hat ...); Track > New Drum Track uses it |
+| Piano | `modules/instruments/piano.dsp` | A piano made of strings: a felt hammer on three strings a hair apart, from a soft felted upright to a bright grand or a bar-room piano, 16 voices |
 | Electric Piano | `modules/instruments/keys.dsp` | FM electric piano: round when played softly, barking when played hard, with a bell at the start of each note and a sway between the sides, 12 voices |
 | Clav | `modules/instruments/clav.dsp` | Electric clavichord for funk: short struck strings through two pickups that pull together or against each other, stopped dead on key up, 10 voices |
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
@@ -325,6 +326,26 @@ low ones, and a harder hit is brighter.
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressure and timbre on a note (MPE) make that note brighter, like a harder mallet.
+
+### Piano
+
+A piano made of strings. Each note is a felt hammer hitting three strings tuned a hair apart, which drift in
+and out of step and give the note its slow shimmer and long fade. A hard hit is bright and a soft one round,
+and lifting the key drops the damper.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| hammer | 0 to 1 | 0.5 | How hard the felt is: soft and round, or hard and bright |
+| decay | 1 to 30 s | 9 | How long a middle C rings while the key is held; high notes ring for less |
+| felt | 0 to 1 | 0.2 | How fast the strings lose their top: more for a muffled, felted piano |
+| detune | 0 to 1 | 0.15 | How far apart the three strings of a note are tuned: a little is alive, a lot is a bar-room piano |
+| width | 0 to 1 | 0.6 | How far the strings of a note are spread between the sides |
+| body | 0 to 1 | 0.5 | How much of the wooden soundboard is heard |
+| release | 0.02 to 3 s | 0.18 | How fast the damper stops a note when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+It is a model, not a recording of a piano: light on the computer and playable across the whole keyboard, and
+plainer than a sampled grand. For a sampled one, load piano samples into the Simple Sampler.
 
 ### Electric Piano
 
