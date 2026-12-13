@@ -26,10 +26,15 @@ a{color:inherit}
 .btn.small{min-height:38px;padding:0 14px;font-size:15px;background:none;color:var(--ink);border:1.5px solid var(--ink)}
 .btn:focus-visible{outline:3px solid #3d9bff;outline-offset:3px}
 ul{list-style:none;padding:0;margin:16px 0 0}
-li{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:14px 0;border-top:1px solid var(--line)}
-li b{display:block}
-li .btn{flex:none}
-li span{color:var(--soft);font-size:15px}
+li{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+li div{flex:1}
+li b{display:block;font-size:16px}
+li a.dl{flex:none;font-size:15px;font-weight:600}
+li span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;color:var(--soft);font-size:14px}
+@media(max-width:600px){li span{-webkit-line-clamp:2}}
+.warn{border:1.5px solid #c8371e;color:light-dark(#9b2a16,#f08a74);border-radius:10px;padding:10px 14px;font-size:15px;margin-bottom:28px}
+input{width:100%;font:16px system-ui,sans-serif;padding:10px 14px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);margin-top:8px}
+input:focus-visible{outline:3px solid #3d9bff;outline-offset:1px}
 </style>
 </head>
 <body>
@@ -39,12 +44,15 @@ li span{color:var(--soft);font-size:15px}
     <h1>Signalbox</h1>
   </header>
 
+  <p class="warn">Everything here is experimental. Expect bugs, and don't trust it with anything you can't lose.</p>
   <p><a class="btn" id="app" href="https://github.com/mlstarcher305/mainspring/releases/tag/latest-build">Download for Mac</a></p>
   <p class="soft" id="built">The newest build, made automatically each time the code changes.</p>
   <p class="soft">It isn't signed yet, so the first time you open it macOS will block it. Close the warning, then go to System Settings, Privacy &amp; Security and click Open Anyway.</p>
 
   <h2>Extensions</h2>
   <p class="soft">Unzip one, then in Signalbox open Settings, Extensions, click Add… and pick the folder.</p>
+  <label for="q" class="soft" id="count">Extensions</label>
+  <input id="q" type="search" placeholder="Search extensions" autocomplete="off">
   <ul id="ext"><li><span>Loading…</span></li></ul>
 </main>
 <script>
@@ -58,10 +66,20 @@ li span{color:var(--soft);font-size:15px}
     const when = new Date(rel.created_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
     document.getElementById('built').textContent = `Built ${when}. This is always the newest build.`;
     const exts = rel.assets.filter(a => a.name !== 'Signalbox-macOS.zip');
-    list.innerHTML = exts.map(a => {
+    const items = exts.map(a => {
       const [name, about = ''] = (a.label || a.name).split(' | ');
-      return `<li><div><b>${esc(name)}</b><span>${esc(about)}</span></div><a class="btn small" href="${esc(a.browser_download_url)}">Download</a></li>`;
-    }).join('') || '<li><span>None yet.</span></li>';
+      return { text: (name + ' ' + about).toLowerCase(),
+        html: `<li><div><b>${esc(name)}</b><span title="${esc(about)}">${esc(about)}</span></div><a class="dl" href="${esc(a.browser_download_url)}">Download</a></li>` };
+    });
+    const q = document.getElementById('q');
+    const show = () => {
+      const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+      const hits = items.filter(i => words.every(w => i.text.includes(w)));
+      document.getElementById('count').textContent = hits.length === items.length ? `${items.length} extensions` : `${hits.length} of ${items.length} extensions`;
+      list.innerHTML = hits.map(i => i.html).join('') || `<li><span>${items.length ? 'Nothing matches.' : 'None yet.'}</span></li>`;
+    };
+    q.addEventListener('input', show);
+    show();
   }).catch(() => {
     list.innerHTML = '<li><span>Couldn\'t load the list. They are all on the <a href="https://github.com/mlstarcher305/mainspring/releases/tag/latest-build">release page</a>.</span></li>';
   });
