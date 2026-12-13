@@ -64,6 +64,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
+| Harmonic Tremolo | `modules/effects/harmtrem.dsp` | The lows and the highs rise and fall in turn, so the colour throbs while the loudness stays (depth, rate or division, split, spread) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
 | Overdrive | `modules/effects/overdrive.dsp` | Warmth to fuzz: drive into a soft ceiling, `bite` for a buzzier, lopsided edge, tone, level, mix |
 | Fuzz | `modules/effects/fuzz.dsp` | Fuzz box: a nearly square, buzzing wall of sound with an octave above on top, a sputter that cuts quiet notes out, and a scooped tone |
@@ -644,6 +645,24 @@ differs between its sides; Widen also works on one that is the same on both.
 | amount | 0 to 1 | 0.5 | How wide; 0 leaves the sound as it is |
 | size | 3 to 30 ms | 12 | How late the copy is: longer is roomier, shorter is tighter |
 | bass | 20 to 600 Hz | 150 | Below this pitch the sound stays in the middle |
+
+### Harmonic Tremolo
+
+The tremolo of early-1960s guitar amplifiers. The sound is split into its bottom and its top, and the two rise
+and fall in turn: when the lows are up the highs are down. The loudness stays put and the colour moves, a slow
+chewy throb somewhere between Tremolo and Phaser.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| depth | 0 to 1 | 0.8 | How far each half goes down; 0 leaves the sound as it is |
+| sync | Off, On | Off | On: one cycle is a note length on the track's own clock, with the lows up on the beat. Off: the speed is `rate` |
+| division | Bar, Half, Quarter, Eighth, Eighth triplet, Sixteenth | Quarter | The note length when `sync` is on |
+| rate | 0.05 to 15 Hz | 4 | The speed when `sync` is off |
+| split | 200 to 3000 Hz | 800 | Where the bottom ends and the top begins |
+| spread | 0 to 1 | 0 | How far the right side is behind the left, up to half a cycle: at 1 the lows are on one side while the highs are on the other |
+
+The two halves cross at equal power, so a full sound is as loud all the way round the cycle (3 dB under what
+came in at depth 1, since one half is always down).
 
 ### Tilt
 

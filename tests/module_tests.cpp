@@ -1186,6 +1186,69 @@ TEST_SUITE("modules") {
         checkSpeed("pump", ref);
     }
 
+    TEST_CASE("harmonic tremolo: the lows and the highs rise and fall in turn, on the clock or free, while a sound with both keeps its level") {
+        const auto low = sine(100.0, 4.0, 0.5), high = sine(8000.0, 4.0, 0.5);
+        const double full = rms(low, 1.0, 3.0);
+        auto trem = [&](const AudioData& in, std::map<std::string, float> p, double bpm = 120.0) {
+            auto a = render(*load("effects/harmtrem.dsp", std::move(p)).processor, in.numFrames() / kRate, &in, {}, bpm).audio;
+            CHECK(allFinite(a));
+            return a;
+        };
+        // No depth: the sound as it came.
+        const auto still = trem(low, {{"depth", 0.f}});
+        double off = 0.0;
+        for (size_t i = 0; i < still.numFrames(); ++i) off = std::max(off, std::abs(double(still.channels[0][i]) - low.channels[0][i]));
+        CHECK(off < 1e-5);
+        // Synced to quarters at 120 BPM: on the beat the lows are up and the highs down, and half a beat
+        // later it is the other way round.
+        const std::map<std::string, float> onBeat{{"depth", 1.f}, {"sync", 1.f}, {"division", 2.f}, {"split", 400.f}};
+        const auto lows = trem(low, onBeat), highs = trem(high, onBeat);
+        CHECK(rms(lows, 2.0, 2.01) > full * 0.85);
+        CHECK(rms(highs, 2.0, 2.01) < full * 0.1);
+        CHECK(rms(lows, 2.245, 2.255) < full * 0.3);
+        CHECK(rms(highs, 2.245, 2.255) > full * 0.9);
+        CHECK(rms(lows, 2.5, 2.51) > full * 0.85);
+        // Not synced, `rate` sets the speed: a low note dips so many times a second.
+        auto dips = [&](const AudioData& a) {
+            int n = 0;
+            bool down = false;
+            for (double t = 1.0; t < 2.995; t += 0.01) {
+                const bool now = rms(a, t, t + 0.01) < full * 0.3;
+                n += now && !down;
+                down = now;
+            }
+            return n;
+        };
+        CHECK(dips(trem(low, {{"depth", 1.f}, {"rate", 3.f}, {"split", 400.f}})) == 6);
+        CHECK(dips(trem(low, {{"depth", 1.f}, {"rate", 2.f}, {"split", 400.f}})) == 4);
+        // Depth is how far down each half goes: at 0.5 to half its power.
+        CHECK(rms(trem(high, {{"depth", 0.5f}, {"sync", 1.f}, {"division", 2.f}, {"split", 400.f}}), 2.0, 2.01) == doctest::Approx(full * std::sqrt(0.5)).epsilon(0.05));
+        // A sound with both halves keeps its level where a plain tremolo would shut it.
+        AudioData both = low;
+        for (size_t ch = 0; ch < 2; ++ch)
+            for (size_t i = 0; i < both.numFrames(); ++i) both.channels[ch][i] = 0.5f * (low.channels[ch][i] + high.channels[ch][i]);
+        const auto kept = trem(both, onBeat);
+        double least = 1e9, most = 0.0;
+        for (double t = 1.0; t < 2.99; t += 0.01) {
+            least = std::min(least, rms(kept, t, t + 0.01));
+            most = std::max(most, rms(kept, t, t + 0.01));
+        }
+        // With one half always down it is 3 dB quieter than it came, and stays there all the way round.
+        CHECK(least > rms(both, 1.0, 3.0) * 0.65);
+        CHECK(most < rms(both, 1.0, 3.0) * 0.78);
+        // Spread puts the right side behind the left.
+        const auto wide = trem(low, {{"depth", 1.f}, {"sync", 1.f}, {"division", 2.f}, {"split", 400.f}, {"spread", 1.f}});
+        CHECK(rms(wide, 2.0, 2.01, 0) > full * 0.85);
+        CHECK(rms(wide, 2.0, 2.01, 1) < full * 0.3);
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/harmtrem.dsp").processor, 2.0, &ph, {}, 120.0);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("harmtrem", ref.audio);
+        checkSpeed("harmtrem", ref);
+    }
+
     TEST_CASE("tremolo: the level rises and falls with the track's tempo, and pan makes the sides take turns") {
         const auto in = sine(440.0, 4.0, 0.5);
         const double full = rms(in, 1.0, 3.0);
