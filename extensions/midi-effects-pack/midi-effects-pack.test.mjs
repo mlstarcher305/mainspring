@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its ten MIDI effects show up and load into a MIDI track', async () => {
+test('its eleven MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Hold', 'Key range', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Hold', 'Key range', 'Lay back', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -258,4 +258,60 @@ test('One note: of the keys held only the lowest, highest or latest sounds, and 
   assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x90, 64, 100, 0], [0xa0, 60, 40, 1], [0xa0, 64, 40, 2], [0xb0, 1, 64, 3], [0xe0, 0, 70, 4]]),
     [[0x90, 60, 100, 0], [0xa0, 60, 40, 1], [0xb0, 1, 64, 3], [0xe0, 0, 70, 4]]);
   assert.deepEqual(fx.block([[0xb0, 123, 0, 0], [0x80, 60, 0, 1], [0x80, 64, 0, 2]]), [[0xb0, 123, 0, 0]]);
+});
+
+test('Lay back: every note comes late by a fixed and a loose amount, ends as late as it began, and chords stay together', async () => {
+  const fx = await load('lay-back');
+  assert.deepEqual(fx.params.map((p) => p.id), ['late', 'loose', 'chords']);
+  assert.equal(fx.params[0].unit, 'ms');
+  assert.deepEqual(fx.params[2].choices, ['Every note for itself', 'Stay together']);
+  // 10 ms at 48 kHz is 480 samples: the note starts later in this block and ends in the next.
+  // Everything that is not a note passes as it comes.
+  fx.set('late', 10);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0xb0, 1, 64, 5], [0x80, 60, 0, 100]]), [[0xb0, 1, 64, 5], [0x90, 60, 100, 480]]);
+  assert.deepEqual(fx.block([]), [[0x80, 60, 0, 68]]);
+  // A note that starts and stops on the same sample still starts first.
+  assert.deepEqual(fx.block([[0x90, 62, 100, 0], [0x80, 62, 0, 0]]), [[0x90, 62, 100, 480], [0x80, 62, 0, 480]]);
+  // A change of "late" while a key is down does not move its end.
+  fx.block([[0x91, 40, 90, 0]]);
+  fx.set('late', 0);
+  assert.deepEqual(fx.block([[0x81, 40, 0, 10]]), [[0x81, 40, 0, 490]]);
+  // With nothing set it passes notes as they come.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 3], [0x80, 60, 0, 9]]), [[0x90, 60, 100, 3], [0x80, 60, 0, 9]]);
+  // Loose: each note is late by its own amount, up to 5 ms (240 samples) here, and ends as late.
+  fx.set('loose', 5);
+  fx.set('chords', 0);
+  const starts = [];
+  for (let i = 0; i < 40; ++i) {
+    const out = fx.block([[0x90, 60, 100, 0], [0x80, 60, 0, 200]]);
+    assert.deepEqual(out.map((m) => m[0]), [0x90, 0x80]);
+    assert.equal(out[1][3] - out[0][3], 200, 'the note keeps its length');
+    assert.ok(out[0][3] >= 0 && out[0][3] <= 240);
+    starts.push(out[0][3]);
+  }
+  assert.ok(new Set(starts).size > 20, 'the amounts differ');
+  assert.ok(Math.max(...starts) > 150 && Math.min(...starts) < 90, 'and cover the range');
+  // The notes of a chord each go their own way, or stay together.
+  let apart = 0;
+  for (let i = 0; i < 20; ++i) {
+    const on = fx.block([[0x90, 60, 100, 0], [0x90, 64, 100, 1], [0x90, 67, 100, 2]]);
+    // Each key's lateness is where it came out less where it went in (samples 0, 1 and 2).
+    apart += new Set(on.map((m) => m[3] - [60, 64, 67].indexOf(m[1]))).size > 1 ? 1 : 0;
+    fx.block([[0x80, 60, 0, 0], [0x80, 64, 0, 0], [0x80, 67, 0, 0]]);
+    fx.block([]);
+  }
+  assert.ok(apart > 15, 'for itself, the notes of a chord spread');
+  fx.set('chords', 1);
+  for (let i = 0; i < 20; ++i) {
+    const on = fx.block([[0x90, 60, 100, 0], [0x90, 64, 100, 1], [0x90, 67, 100, 2]]);
+    assert.deepEqual(on.map((m) => m[1]), [60, 64, 67]);
+    assert.deepEqual(on.map((m) => m[3] - on[0][3]), [0, 1, 2], 'together, they keep their places');
+    fx.block([[0x80, 60, 0, 0], [0x80, 64, 0, 0], [0x80, 67, 0, 0]]);
+    fx.block([]);
+  }
+  // All notes off takes back a note that has not started yet; its note-off still passes.
+  fx.set('loose', 0);
+  fx.set('late', 20);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0xb0, 123, 0, 10]]), [[0xb0, 123, 0, 10]]);
+  assert.deepEqual(fx.block([]), []);
 });

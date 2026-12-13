@@ -1,6 +1,6 @@
 # MIDI effects pack
 
-An extension that brings sound modules instead of a program: ten WebAssembly
+An extension that brings sound modules instead of a program: eleven WebAssembly
 MIDI effects that show up in every MIDI track's MIDI effects menu while the
 extension is on.
 
@@ -16,6 +16,7 @@ extension is on.
 | Hold | Keys keep sounding after you let go. "The next chord takes over": play a chord, take your hands away, and it stays until the first key of the next one. "Keys add up, a key again ends it": every key stays until it is pressed again. Switching Hold off ends what no finger is on. For pads, drones and arpeggiators, and for playing while the hands are on the knobs. |
 | Key range | Lets through only the notes from "Lowest key" to "Highest key" and from "Softest velocity" to "Hardest velocity". One on each of two tracks that hear the same keyboard splits it between two instruments, or layers them by how hard you play. A note that got through always gets its note-off, also after the range moved. |
 | One note | Of all the keys held only one sounds: the lowest, the highest or the latest, moved by whole octaves if you like. In front of a bass, full left-hand chords give it only the root; in front of a lead, a chord track gives it only the top line. When the sounding key is let go the next one still held takes over, or nothing does ("When it is let go"). |
+| Lay back | Every note comes a little late. "Late" is a fixed amount in milliseconds, which sits a part behind the beat the way a drummer drags a backbeat. "Loose" is a different amount for every note, so a part drawn on the grid stops sounding like a machine. A note ends as late as it started, so its length stays the same, and the notes of a chord stay together unless "Chords" says every note is for itself. |
 
 The C sources are next to the `.wasm` files. Each is about 50 lines and uses
 [signalbox-midi.h](modules/signalbox-midi.h). Build one with:

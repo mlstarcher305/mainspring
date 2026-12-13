@@ -1,9 +1,9 @@
 {
   "id": "org.signalbox.midi-effects-pack",
   "name": "MIDI effects pack",
-  "version": "0.6.0",
-  "description": "Ten MIDI effects for the MIDI effects chain: Transpose, Velocity (scale, range and humanize), Note echo, Chord tones (notes move to the chord or key of the clock), Chance (notes play some of the time, at random pitches), Ratchet (each note becomes a quick run of repeats), Strum (the notes of a chord start one after another), Key range (only the notes between two keys and two velocities pass, for keyboard splits and velocity layers), Hold (keys keep sounding after you let go, until the next chord) and One note (of the keys held only the lowest, highest or latest sounds, for a bass under left-hand chords).",
-  "usage": "Open a MIDI track's devices, click + in MIDI effects, and pick Transpose, Velocity, Note echo, Chord tones, Chance, Ratchet, Strum, Key range, Hold or One note. They run in the track's MIDI effects chain in front of the instrument, on live playing and on clips.",
+  "version": "0.7.0",
+  "description": "Eleven MIDI effects for the MIDI effects chain: Transpose, Velocity (scale, range and humanize), Note echo, Chord tones (notes move to the chord or key of the clock), Chance (notes play some of the time, at random pitches), Ratchet (each note becomes a quick run of repeats), Strum (the notes of a chord start one after another), Key range (only the notes between two keys and two velocities pass, for keyboard splits and velocity layers), Hold (keys keep sounding after you let go, until the next chord), One note (of the keys held only the lowest, highest or latest sounds, for a bass under left-hand chords) and Lay back (every note comes a little late, by a fixed amount or loosely, to sit a part behind the beat).",
+  "usage": "Open a MIDI track's devices, click + in MIDI effects, and pick Transpose, Velocity, Note echo, Chord tones, Chance, Ratchet, Strum, Key range, Hold, One note or Lay back. They run in the track's MIDI effects chain in front of the instrument, on live playing and on clips.",
   "licence": "MIT",
   "api": "^0.1",
   "modules": [
@@ -16,7 +16,8 @@
     "modules/strum.wasm",
     "modules/range.wasm",
     "modules/hold.wasm",
-    "modules/one-note.wasm"
+    "modules/one-note.wasm",
+    "modules/lay-back.wasm"
   ],
   "signature": null
 }

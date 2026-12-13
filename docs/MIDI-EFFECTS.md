@@ -63,8 +63,10 @@ Anything that loads into a slot can be a MIDI effect once it says so:
   one after another, live; the piano roll's Strum tool writes the same into the clip), Key range (only the notes
   between two keys and two velocities pass: put one on each of two tracks that hear the same keyboard to split it
   between two instruments, or to layer them by how hard you play), Hold (keys keep sounding after you let
-  go, until the next chord, or until the same key is pressed again) and One note (of the keys held only the
-  lowest, highest or latest sounds, so a bass gets the root of a left-hand chord). Its effects appear in
+  go, until the next chord, or until the same key is pressed again), One note (of the keys held only the
+  lowest, highest or latest sounds, so a bass gets the root of a left-hand chord) and Lay back (every note
+  comes a little late, by a fixed amount or a different one for each note, to sit a part behind the beat
+  or loosen one that was drawn on the grid). Its effects appear in
   `midifx.catalog` and in Settings > Extensions while it is on.
 - **Plugins**: Audio Unit MIDI FX (`aumi`) and VST3 plugins with MIDI in and
   out but no audio out are hosted in the chain (desktop app; they run in
