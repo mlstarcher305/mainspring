@@ -1,0 +1,56 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "C major",
+      "values": {}
+    },
+    {
+      "name": "A minor",
+      "values": {
+        "root": 9,
+        "scale": 1
+      }
+    },
+    {
+      "name": "D dorian",
+      "values": {
+        "root": 2,
+        "scale": 2
+      }
+    },
+    {
+      "name": "Blues in E",
+      "values": {
+        "root": 4,
+        "scale": 9
+      }
+    },
+    {
+      "name": "Black keys",
+      "values": {
+        "root": 6,
+        "scale": 7
+      }
+    },
+    {
+      "name": "The clock's key",
+      "values": {
+        "key": 1
+      }
+    },
+    {
+      "name": "The chord of the moment",
+      "values": {
+        "key": 2
+      }
+    },
+    {
+      "name": "The clock's key, others left out",
+      "values": {
+        "key": 1,
+        "outside": 1
+      }
+    }
+  ]
+}

@@ -183,6 +183,8 @@ of your own away. Choosing a preset is one undo step.
 | Effect | Presets |
 | --- | --- |
 | Arpeggiator | Up in sixteenths, Up and down, two octaves, Slow thumb, Triplet rise, Sparkle, Pulsing chord, Swung and short, Latched, as played, From the outside in |
+| Chord | Major, Minor, Power chord, Octaves, Triads of the key, Sevenths of the key, Minor seventh, first inversion, Sus4 |
+| Scale | C major, A minor, D dorian, Blues in E, Black keys, The clock's key, The chord of the moment, The clock's key, others left out |
 | Note length | Eighths, Short stabs, Quarter notes, Whole bars |
 | Note echo (MIDI effects pack) | Three eighths, Dotted eighths, fading, Rising fifths, Falling octaves, One answer, a beat later, Triplet tumble |
 | Ratchet (pack) | Doubles, Triplet threes, Buzz roll, Now and then, Eighths, dying away |
@@ -196,8 +198,8 @@ Where they are kept:
 - A **WebAssembly MIDI effect** brings its presets in a `NAME.presets.json` beside its `.wasm` file, in the
   format above. `values` maps the ids of its parameters (what `midifx.list` shows) to numbers.
 - The **built-in effects** have no file of their own, so theirs are in the modules that come with Signalbox:
-  `modules/midi-effects/arpeggiator.presets.json`, `note-length.presets.json`, and `chord` and `scale` if
-  someone writes them.
+  `modules/midi-effects/arpeggiator.presets.json`, `chord.presets.json`, `scale.presets.json` and
+  `note-length.presets.json`.
 - **Presets you save** go to `~/.signalbox/presets/midi-effects/EFFECT/NAME.json`, apart from the presets of
   sounds, so an effect and a sound with the same name do not share a folder.
 - A **plugin** used as a MIDI effect keeps its own presets; it lists none here and cannot save one.

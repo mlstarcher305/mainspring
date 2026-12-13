@@ -1,0 +1,52 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Major",
+      "values": {}
+    },
+    {
+      "name": "Minor",
+      "values": {
+        "shape": 3
+      }
+    },
+    {
+      "name": "Power chord",
+      "values": {
+        "shape": 11
+      }
+    },
+    {
+      "name": "Octaves",
+      "values": {
+        "shape": 0
+      }
+    },
+    {
+      "name": "Triads of the key",
+      "values": {
+        "shape": 12
+      }
+    },
+    {
+      "name": "Sevenths of the key",
+      "values": {
+        "shape": 13
+      }
+    },
+    {
+      "name": "Minor seventh, first inversion",
+      "values": {
+        "shape": 7,
+        "inversion": 1
+      }
+    },
+    {
+      "name": "Sus4",
+      "values": {
+        "shape": 5
+      }
+    }
+  ]
+}

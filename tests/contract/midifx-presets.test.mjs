@@ -76,16 +76,18 @@ test('a built-in MIDI effect comes with presets, people save their own, and appl
     await fails(s, 'midifx.savePreset', { ...at, name: 'a/b' }, 1004);
     await fails(s, 'midifx.presets', { track: 'bells', index: 5 }, 1001);
 
-    // An effect without presets of its own has an empty list and can still be saved.
+    // Each effect in the chain has its own list.
     await ok(s, 'midifx.add', { track: 'bells', kind: 'builtin', name: 'scale' });
-    assert.deepEqual(await ok(s, 'midifx.presets', { track: 'bells', index: 1 }), { presets: [], canSave: true });
+    const scale = await ok(s, 'midifx.presets', { track: 'bells', index: 1 });
+    assert.ok(scale.presets.some((p) => p.name === 'A minor'));
+    assert.ok(!scale.presets.some((p) => p.name === 'Mine'));
   }));
 
 test('every preset that comes with a built-in MIDI effect names parameters it has, at values it takes', () =>
   withServer([], async (s) => {
     const folder = join(repoRoot, 'modules', 'midi-effects');
     const files = readdirSync(folder).filter((f) => f.endsWith('.presets.json'));
-    assert.ok(files.length >= 2);
+    assert.deepEqual(files.sort(), ['arpeggiator.presets.json', 'chord.presets.json', 'note-length.presets.json', 'scale.presets.json']);
     let index = 0;
     for (const file of files) {
       const name = file.replace('.presets.json', '');
