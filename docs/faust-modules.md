@@ -14,6 +14,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Clav | `modules/instruments/clav.dsp` | Electric clavichord for funk: short struck strings through two pickups that pull together or against each other, stopped dead on key up, 10 voices |
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
+| 808 Bass | `modules/instruments/bass808.dsp` | The long booming bass of hip-hop: a sine that drops onto its note like a kick and rings for seconds, with drive for small speakers and slides between notes |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
 | Bells | `modules/instruments/bells.dsp` | Struck metal that rings on: church bell, tubular chimes, handbells and a singing bowl, each pitch slowly warbling, 8 voices |
@@ -415,6 +416,25 @@ the percussion are. Automate `rotary` between 1 and 2 for the classic speed chan
 
 The Bass plays one note at a time. Write notes that overlap in the piano roll and the pitch slides from one
 to the next; leave a gap and each note starts on its own pitch.
+
+### 808 Bass
+
+The long, booming bass of hip-hop and trap: a sine that starts a little high and drops onto its note like a
+kick drum, then rings for seconds. One note at a time; a new note over a held one slides there.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| decay | 0.1 to 10 s | 2.5 | How long a note rings while the key is held |
+| drop | 0 to 36 st | 12 | How far above the note it starts |
+| drop time | 5 to 300 ms | 40 | How long the drop takes |
+| punch | 0 to 1 | 0.4 | A click at the very start, like the beater of a kick |
+| drive | 0 to 1 | 0.35 | Pushes the sine into a soft ceiling: more overtones, more level |
+| glide | 0 to 1 s | 0.08 | How long the pitch takes to slide to the next held note |
+| release | 0.01 to 3 s | 0.12 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+A pure sine this low is felt on big speakers and missing on small ones; drive adds the overtones a phone or
+laptop can play. Short decay with a long drop makes a kick or a tom of it.
 
 ### Strings
 

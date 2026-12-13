@@ -3173,6 +3173,84 @@ TEST_SUITE("modules") {
         checkSpeed("bass", d);
     }
 
+    TEST_CASE("808 bass: a sine drops onto its note, rings for its decay, grows overtones when pushed and slides between held notes") {
+        auto m = load("instruments/bass808.dsp");
+        CHECK(m.voices == 1);
+        CHECK(m.processor->isInstrument());
+        auto play = [](std::map<std::string, float> p, double seconds = 2.0, double held = 1.8, int velocity = 110) {
+            auto a = render(*load("instruments/bass808.dsp", std::move(p)).processor, seconds, nullptr, {{0.1, 0.1 + held, 33, velocity}}).audio;
+            CHECK(allFinite(a));
+            CHECK(peak(a) < 1.0);
+            return a;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // Clean: a pure sine on the note (an A at 55 Hz), nothing before it.
+        const std::map<std::string, float> clean{{"drive", 0.f}, {"punch", 0.f}, {"drop", 0.f}};
+        const auto pure = play(clean);
+        CHECK(rms(pure, 0.0, 0.09) < 1e-6);
+        CHECK(pitchOf(pure, 0.3, 0.9, 30, 300) == doctest::Approx(55.0).epsilon(0.01));
+        const auto mid = part(pure, 0.2, 1.0);
+        CHECK(partialAt(mid, 165.0) < 0.01 * partialAt(mid, 55.0));
+        // The drop: it starts high and is on its note once the drop time is over.
+        auto dropped = clean;
+        dropped["drop"] = 24.f;
+        dropped["drop time"] = 200.f;
+        const auto d = play(dropped);
+        CHECK(pitchOf(d, 0.1, 0.14, 30, 400) > 90.0);
+        CHECK(pitchOf(d, 0.5, 1.0, 30, 300) == doctest::Approx(55.0).epsilon(0.01));
+        // It rings for its decay while the key is held, and stops when the key comes up.
+        auto brief = clean, lasting = clean;
+        brief["decay"] = 0.3f;
+        lasting["decay"] = 10.f;
+        CHECK(rms(play(brief), 1.2, 1.6) < 0.01 * rms(play(lasting), 1.2, 1.6));
+        CHECK(rms(play(lasting, 2.0, 0.4), 1.2, 1.6) < 0.01 * rms(play(lasting), 1.2, 1.6));
+        // Pushed, the sine grows odd overtones and gets louder.
+        auto pushed = clean;
+        pushed["drive"] = 1.f;
+        const auto loud = part(play(pushed), 0.2, 0.6), soft = part(pure, 0.2, 0.6);
+        CHECK(partialAt(loud, 165.0) > 0.1 * partialAt(loud, 55.0));
+        CHECK(rms(loud, 0.0, 0.4) > rms(soft, 0.0, 0.4));
+        // Punch is a click at the very start and nothing after.
+        auto clicked = clean;
+        clicked["punch"] = 1.f;
+        const auto c = play(clicked);
+        auto rough = [](const AudioData& x, double from, double to) {
+            double sum = 0.0;
+            for (size_t i = static_cast<size_t>(from * kRate); i < static_cast<size_t>(to * kRate); ++i)
+                sum += std::abs(double(x.channels[0][i]) - 2.0 * x.channels[0][i - 1] + x.channels[0][i - 2]);
+            return sum;
+        };
+        CHECK(rough(c, 0.1, 0.105) > 5.0 * rough(pure, 0.1, 0.105));
+        CHECK(rough(c, 0.3, 0.4) == doctest::Approx(rough(pure, 0.3, 0.4)).epsilon(0.05));
+        // A soft touch is quieter.
+        CHECK(rms(play(clean, 2.0, 1.8, 30), 0.2, 0.6) < 0.7 * rms(pure, 0.2, 0.6));
+        // A second note over the first slides there with glide, and jumps without.
+        auto second = [&](float glide) {
+            auto set = clean;
+            set["glide"] = glide;
+            set["decay"] = 10.f;
+            auto x = render(*load("instruments/bass808.dsp", set).processor, 2.0, nullptr, {{0.1, 1.0, 33, 100}, {0.8, 1.9, 45, 100}}).audio;
+            return std::pair<double, double>{pitchOf(x, 0.84, 0.96, 30, 300), pitchOf(x, 1.5, 1.8, 30, 300)};
+        };
+        const auto jump = second(0.f), slid = second(0.4f);
+        CHECK(jump.first == doctest::Approx(110.0).epsilon(0.02));
+        CHECK(slid.first > 57.0);
+        CHECK(slid.first < 100.0);
+        CHECK(slid.second == doctest::Approx(110.0).epsilon(0.02));
+
+        auto ref = render(*load("instruments/bass808.dsp").processor, 3.0, nullptr, {{0.1, 0.9, 33, 110}, {1.0, 1.4, 36, 100}, {1.5, 2.8, 31, 127}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 1.0);
+        checkReference("bass808", ref.audio);
+        checkSpeed("808 bass", ref);
+    }
+
     TEST_CASE("drone: pure tones on the note that swell in slowly, wander when asked and never stand still") {
         const std::map<std::string, float> plain = {{"attack", 1.f}, {"release", 1.f}, {"harmonics", 0.f}, {"sub", 0.f}, {"drift", 0.f},
                                                     {"motion", 0.f}, {"air", 0.f}, {"width", 0.f}};

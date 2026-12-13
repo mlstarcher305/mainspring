@@ -51,6 +51,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Piano | Grand, Bright grand, Soft upright, Felt piano, Bar-room, Ballad, Short and dry, One string |
 | Electric Piano | Classic, Mellow, Bark, Bell ballad, Dry, Wide sway, Short clav-like |
 | Bass | Acid, Square acid, Sub, Round, Pluck, Growl, Long slide |
+| 808 Bass | Long 808, Clean sub, Distorted, Short and punchy, Kick drum, Sliding, Very long, Tom |
 | Strings | Section, Slow pad, Bright ensemble, Solo line, Dark cellos, Glass |
 | Simple Synth | Start, Soft pad, Pluck, Hollow lead, Brass, Fat bass, Squelch |
 | Drone | Slow bed, Pure, Deep hum, Glass organ, Breath, Unsteady, Twenty second swell |

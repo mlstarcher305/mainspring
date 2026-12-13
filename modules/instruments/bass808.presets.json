@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Long 808", "values": {} },
+    { "name": "Clean sub", "values": { "drive": 0, "drop": 5, "punch": 0.1, "decay": 4 } },
+    { "name": "Distorted", "values": { "drive": 0.9, "punch": 0.6, "decay": 2, "volume": -9 } },
+    { "name": "Short and punchy", "values": { "decay": 0.5, "drop": 18, "drop time": 30, "punch": 0.8, "drive": 0.4 } },
+    { "name": "Kick drum", "values": { "decay": 0.3, "drop": 30, "drop time": 60, "punch": 1, "drive": 0.3, "release": 0.3 } },
+    { "name": "Sliding", "values": { "glide": 0.35, "decay": 5, "drive": 0.5, "drop": 7 } },
+    { "name": "Very long", "values": { "decay": 10, "drive": 0.45, "release": 0.5 } },
+    { "name": "Tom", "values": { "decay": 0.6, "drop": 10, "drop time": 120, "punch": 0.5, "drive": 0.15 } }
+  ]
+}
