@@ -206,6 +206,7 @@ of your own away. Choosing a preset is one undo step.
 | Accent (pack) | On the beat, Backbeat, Offbeat eighths, Six eight lilt, Threes over fours, Downbeat only, Ghost the rest |
 | Swing (pack) | Light swing, Straight, Triplet swing, Hard shuffle, Sixteenths, a touch, Sixteenths, drum machine, Sixteenths, triplet |
 | In key (pack) | A third above, A third below, A sixth below, Thirds and fifths, A tenth above, Octaves, Only the harmony, Fourths, both ways |
+| Legato (pack) | Joined up, Glide every note, End to end, no overlap, Long pedal notes, Short breath |
 
 Where they are kept:
 

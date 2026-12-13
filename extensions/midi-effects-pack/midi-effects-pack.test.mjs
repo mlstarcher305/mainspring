@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its fifteen MIDI effects show up and load into a MIDI track', async () => {
+test('its sixteen MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'In key', 'Key range', 'Lay back', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -487,6 +487,44 @@ test('In key: every note gets others so many steps of the key away, which end wi
   fx.block([[0x90, 60, 100]]);
   assert.deepEqual(notes(fx.block([[0xb0, 123, 0], [0xe0, 0, 64, 3]])), [[0x80, 64, 0], [0xb0, 123, 0], [0xe0, 0, 64]]);
   assert.deepEqual(notes(fx.block([[0x80, 60, 0]])), [[0x80, 60, 0]]);
+});
+
+test('Legato: a note is held until the next one starts and a little longer, and the last one ends by itself', async () => {
+  const fx = await load('legato');
+  assert.deepEqual(fx.params.map((p) => p.id), ['overlap', 'longest']);
+  // At 48 kHz the overlap of 20 ms is 960 samples. A short note, a gap, then the next: the first ends
+  // 960 samples after the second begins.
+  const block = (messages, frames = 12000) => fx.block(messages, frames);
+  assert.deepEqual(block([[0x90, 60, 100, 0], [0x80, 60, 0, 2000]]), [[0x90, 60, 100, 0]]);
+  assert.deepEqual(block([]), []);
+  assert.deepEqual(block([[0x90, 62, 90, 3000], [0x80, 62, 0, 5000]]), [[0x90, 62, 90, 3000], [0x80, 60, 0, 3960]]);
+  // An overlap that runs past the end of the block ends in the next one.
+  assert.deepEqual(block([[0x90, 64, 90, 11500]]), [[0x90, 64, 90, 11500]]);
+  assert.deepEqual(block([]), [[0x80, 62, 0, 460]]);
+  // Notes that end where the next begins, as drawn end to end in a clip.
+  assert.deepEqual(block([[0x80, 64, 0, 6000], [0x90, 65, 90, 6000]]), [[0x90, 65, 90, 6000], [0x80, 64, 0, 6960]]);
+  // A key still down is the player's own legato and is left alone; it ends after the next note once let go.
+  assert.deepEqual(block([[0x90, 67, 90, 100]]), [[0x90, 67, 90, 100]]);
+  assert.deepEqual(block([[0x80, 65, 0, 0], [0x80, 67, 0, 10], [0x90, 69, 90, 1000]]), [[0x90, 69, 90, 1000], [0x80, 65, 0, 1960], [0x80, 67, 0, 1960]]);
+  // The same key again ends its old note first.
+  assert.deepEqual(block([[0x80, 69, 0, 0], [0x90, 69, 80, 500]]), [[0x80, 69, 0, 500], [0x90, 69, 80, 500]]);
+  // With nothing after it a note ends after the longest wait: 2 s is 96000 samples after the key came up.
+  assert.deepEqual(fx.block([[0x80, 69, 0, 1000]], 48000), []);
+  assert.deepEqual(fx.block([], 48000), []);
+  assert.deepEqual(fx.block([], 48000), [[0x80, 69, 0, 1000]]);
+  // No overlap: the old note ends as the new one begins. Other messages pass, and all notes off ends
+  // what is being kept.
+  fx.set('overlap', 0);
+  block([[0x90, 60, 100, 0], [0x80, 60, 0, 10]]);
+  assert.deepEqual(block([[0x90, 62, 100, 700], [0x80, 62, 0, 900]]), [[0x90, 62, 100, 700], [0x80, 60, 0, 700]]);
+  assert.deepEqual(block([[0xb0, 1, 5, 3], [0xb0, 123, 0, 20]]), [[0xb0, 1, 5, 3], [0x80, 62, 0, 20], [0xb0, 123, 0, 20]]);
+  assert.deepEqual(fx.block([], 480000), []);
+  // What is sent is in the order it sounds: an end left over from the block before comes ahead of a
+  // note that starts later in this one.
+  const again = await load('legato');
+  again.block([[0x90, 60, 100, 0], [0x80, 60, 0, 10]], 12000);
+  again.block([[0x90, 62, 100, 11900], [0x80, 62, 0, 11950]], 12000);
+  assert.deepEqual(again.block([[0x90, 64, 100, 5000]], 12000), [[0x80, 60, 0, 860], [0x90, 64, 100, 5000], [0x80, 62, 0, 5960]]);
 });
 
 test('the presets beside the effects name parameters the effect has, at values it takes', async () => {
