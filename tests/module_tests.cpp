@@ -1172,6 +1172,51 @@ TEST_SUITE("modules") {
         checkSpeed("amp", ref);
     }
 
+    TEST_CASE("fold: louder waves are folded back down into more overtones, and off centre the octave appears") {
+        const auto in = sine(220.0, 1.0, 0.5);
+        auto fold = [&](std::map<std::string, float> p, const AudioData& from) {
+            if (!p.count("tone")) p["tone"] = 18000.f;
+            auto a = render(*load("effects/fold.dsp", std::move(p)).processor, 1.0, &from).audio;
+            CHECK(allFinite(a));
+            CHECK(peak(a) < 2.0);
+            return a;
+        };
+        // Mix 0 is the original.
+        CHECK(rms(fold({{"mix", 0.f}}, in), 0.3, 1.0) == doctest::Approx(rms(in, 0.3, 1.0)).epsilon(0.005));
+        // With no fold the wave is only rounded: hardly any overtones.
+        const auto round = fold({{"fold", 0.f}}, in);
+        CHECK(partialAt(round, 660.0) < 0.05 * partialAt(round, 220.0));
+        // Pushed in, the overtones take over, and far up the row.
+        const auto hard = fold({{"fold", 0.8f}}, in);
+        const double over = partialAt(hard, 660.0) + partialAt(hard, 1100.0) + partialAt(hard, 1540.0) + partialAt(hard, 1980.0);
+        CHECK(over > 2.0 * partialAt(hard, 220.0));
+        // In the middle there are only odd overtones; off centre the octave appears.
+        CHECK(partialAt(hard, 440.0) < 0.02 * over);
+        const auto leaning = fold({{"fold", 0.8f}, {"symmetry", 0.8f}}, in);
+        CHECK(partialAt(leaning, 440.0) + partialAt(leaning, 880.0) > 0.2 * over);
+        // Folding does not make a louder wave louder, it changes its overtones.
+        const auto loud = sine(220.0, 1.0, 0.9);
+        const auto harder = fold({{"fold", 0.8f}}, loud);
+        CHECK(rms(harder, 0.5, 1.0) < 1.3 * rms(hard, 0.5, 1.0));
+        CHECK(rms(harder, 0.5, 1.0) > 0.7 * rms(hard, 0.5, 1.0));
+        CHECK(std::abs(partialAt(harder, 660.0) / partialAt(harder, 220.0) - partialAt(hard, 660.0) / partialAt(hard, 220.0)) > 0.1);
+        // Tone takes the top off.
+        const auto dark = fold({{"fold", 0.8f}, {"tone", 500.f}}, in);
+        CHECK(partialAt(dark, 1980.0) < 0.2 * partialAt(hard, 1980.0));
+        // Level turns the folded sound up and down.
+        CHECK(rms(fold({{"level", -12.f}}, in), 0.5, 1.0) == doctest::Approx(0.251 * rms(fold({}, in), 0.5, 1.0)).epsilon(0.02));
+        // Both sides are folded alike, and silence stays silent.
+        CHECK(rms(hard, 0.5, 1.0, 0) == doctest::Approx(rms(hard, 0.5, 1.0, 1)));
+        const auto nothing = sine(220.0, 1.0, 0.0);
+        CHECK(rms(fold({{"symmetry", 1.f}}, nothing), 0.5, 1.0) < 1e-4);
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/fold.dsp").processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("fold", ref.audio);
+        checkSpeed("fold", ref);
+    }
+
     TEST_CASE("fuzz: a nearly square wave that holds its level, with an octave above, a sputter and a scooped tone") {
         const auto in = sine(220.0, 1.0, 0.3);
         auto fuzzed = [&](std::map<std::string, float> p, const AudioData& from) {

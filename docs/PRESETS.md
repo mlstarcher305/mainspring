@@ -92,6 +92,7 @@ The bundled effects have them too:
 | Gate | Quiet the gaps, Tight drum, Turn down, not off, Chop the tail |
 | Swell | Volume pedal, Bowed, Just the pick off, Slow pad from chords, Half swell, Only after a gap |
 | Fuzz | Wall of fuzz, Octave up, Dying battery, Dark and thick, Thin rasp, Just a little hair, Synth shredder |
+| Fold | Glass, Just rounded, Bell tones from a sine, Leaning, Torn, Dark growl, A little on top |
 | Overdrive | Warm it up, Crunch, Fuzz, Bright edge, Bass grit, Dark and heavy |
 | Phaser | Slow sweep, Deep and ringing, Fast swirl, Barely there, Low growl |
 | Pitch Shifter | Fifth above, Octave up, Octave down, Two octaves down, Doubler, Climbing octaves, Sinking fifths, Chipmunk |

@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Glass", "values": {} },
+    { "name": "Just rounded", "values": { "fold": 0, "tone": 12000 } },
+    { "name": "Bell tones from a sine", "values": { "fold": 0.7, "tone": 14000, "level": -3 } },
+    { "name": "Leaning", "values": { "fold": 0.5, "symmetry": 0.7, "tone": 8000 } },
+    { "name": "Torn", "values": { "fold": 1, "symmetry": -0.4, "tone": 6000, "level": -4 } },
+    { "name": "Dark growl", "values": { "fold": 0.8, "tone": 1500, "level": 2 } },
+    { "name": "A little on top", "values": { "fold": 0.6, "tone": 10000, "mix": 0.3 } }
+  ]
+}

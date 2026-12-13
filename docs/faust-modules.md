@@ -58,6 +58,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
 | Overdrive | `modules/effects/overdrive.dsp` | Warmth to fuzz: drive into a soft ceiling, `bite` for a buzzier, lopsided edge, tone, level, mix |
 | Fuzz | `modules/effects/fuzz.dsp` | Fuzz box: a nearly square, buzzing wall of sound with an octave above on top, a sputter that cuts quiet notes out, and a scooped tone |
+| Fold | `modules/effects/fold.dsp` | Wavefolder: folds the tops of the wave back down for glassy, bell-like overtones that move with how loud you play |
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
@@ -792,6 +793,22 @@ and holds its level as a note fades.
 
 The octave is clearest on single notes high up the neck; chords turn to a ring-modulated clang, which is
 its own sound. Overdrive is the gentler one: it keeps the playing's dynamics, and Fuzz flattens them.
+
+### Fold
+
+A wavefolder. A fuzz flattens the top of a wave; Fold turns it back down, and a louder wave is folded again
+and again. A plain tone grows glassy, bell-like overtones that change as the playing gets louder and softer.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| fold | 0 to 1 | 0.4 | How hard the sound is pushed into the folds; at 0 it is only rounded |
+| symmetry | -1 to 1 | 0 | Off centre, the two halves fold differently and the octave above appears |
+| tone | 200 to 18000 Hz | 9000 | Overtones above this are taken off |
+| level | -24 to 12 dB | 0 | Output level of the folded sound |
+| mix | 0 to 1 | 1 | Folded sound against the original |
+
+It suits simple sounds best: a sine or triangle from Waves, a bass, an electric piano. Chords turn to noise
+quickly. Automate `fold`, or put a modulator on it, for a sweep no filter makes.
 
 ### Gate
 
