@@ -33,6 +33,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
 | Dub Echo | `modules/effects/dub.dsp` | Tape-style echo whose repeats get thinner, dirtier and less steady, and build into a howl with feedback past 1 |
+| Duck Delay | `modules/effects/duckdelay.dsp` | Echo that stays out of the way while you play and comes up in the gaps (duck, recover, spread, level) |
 | Taps | `modules/effects/taps.dsp` | Rhythm delay: echoes fall on a pattern of eight steps of the clock, a tresillo or a gallop, bouncing from side to side |
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
@@ -569,6 +570,26 @@ says on which of them an echo falls. One hit on a snare comes back as a tresillo
 | mix | 0 to 1 | 0.3 | How loud the echoes are beside the sound itself |
 
 Both sides go into the echoes as one. A change of tempo moves the echoes at once, without bending their pitch.
+
+### Duck Delay
+
+An echo that stays out of the way while you play and comes up in the gaps. The echoes keep repeating underneath
+and only how loud you hear them follows the playing, so a busy phrase stays clear and its last note trails off
+into repeats. Good on a voice or a lead, where a plain echo would blur the words.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| sync | Off, On | On | On: the echo time is a note length on the track's own clock. Off: it is `time` |
+| division | Quarter, Dotted eighth, Eighth, Eighth triplet, Sixteenth, Half | Dotted eighth | The note length when `sync` is on |
+| time | 20 to 2000 ms | 350 | The echo time when `sync` is off |
+| feedback | 0 to 0.95 | 0.5 | How much of each repeat goes round again |
+| tone | 500 to 16000 Hz | 5000 | How much top each repeat keeps |
+| duck | 0 to 1 | 0.8 | How far the echoes are turned down while there is playing; 0 is a plain echo, 1 silences them |
+| recover | 30 to 1500 ms | 250 | How long the echoes take to come back up after the playing stops |
+| spread | 0 to 1 | 0.5 | 0 = echoes in the middle, 1 = they bounce between the sides |
+| level | 0 to 1 | 0.5 | How loud the echoes are beside the sound, which always passes as it is |
+
+Playing counts in full from a tenth of full level (-20 dB) up, and quieter sound ducks the echoes in proportion.
 
 ### Dub Echo
 

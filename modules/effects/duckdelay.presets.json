@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Out of the way", "values": {} },
+    { "name": "Vocal throw", "values": { "division": 0, "feedback": 0.45, "tone": 3500, "duck": 0.95, "recover": 350, "level": 0.6 } },
+    { "name": "Lead trail", "values": { "division": 1, "feedback": 0.6, "duck": 0.85, "recover": 200, "spread": 1, "level": 0.55 } },
+    { "name": "Quick answer", "values": { "division": 4, "feedback": 0.3, "duck": 0.9, "recover": 80, "level": 0.6 } },
+    { "name": "Long tail after", "values": { "division": 5, "feedback": 0.7, "tone": 2500, "duck": 1, "recover": 800, "spread": 0.8, "level": 0.5 } },
+    { "name": "Slap, tucked under", "values": { "sync": 0, "time": 110, "feedback": 0.15, "duck": 0.6, "recover": 120, "spread": 0, "level": 0.45 } },
+    { "name": "Half ducked", "values": { "duck": 0.5, "level": 0.4 } },
+    { "name": "Plain echo", "values": { "duck": 0 } }
+  ]
+}

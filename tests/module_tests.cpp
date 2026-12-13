@@ -4346,6 +4346,59 @@ TEST_SUITE("modules") {
         checkSpeed("taps", ref);
     }
 
+    TEST_CASE("duck delay: echoes land on the clock, stay down while there is playing and come up after it") {
+        // A dotted eighth at 120 BPM is 0.375 s. A click is too short to count as playing.
+        const auto click = impulse(2.0);
+        auto echo = [&](std::map<std::string, float> p, const AudioData& in) {
+            auto a = render(*load("effects/duckdelay.dsp", std::move(p)).processor, in.numFrames() / kRate, &in, {}, 120.0).audio;
+            CHECK(allFinite(a));
+            // The sound itself always passes as it is: take it away and the echoes are left.
+            for (size_t ch = 0; ch < 2; ++ch)
+                for (size_t i = 0; i < a.numFrames(); ++i) a.channels[ch][i] -= in.channels[ch][i];
+            return a;
+        };
+        const auto plain = echo({{"spread", 0.f}, {"level", 1.f}, {"tone", 16000.f}}, click);
+        CHECK(rms(plain, 0.0, 0.37) < 1e-6);
+        CHECK(rms(plain, 0.37, 0.385) > 0.02);
+        CHECK(rms(plain, 0.385, 0.74) < 1e-4);
+        CHECK(rms(plain, 0.745, 0.76) > 1e-3);
+        // Each repeat is feedback times the one before.
+        CHECK(rms(plain, 0.745, 0.76) == doctest::Approx(rms(plain, 0.37, 0.385) * 0.5).epsilon(0.2));
+        // With spread the repeats cross from side to side.
+        const auto wide = echo({{"spread", 1.f}, {"level", 1.f}}, click);
+        CHECK(rms(wide, 0.37, 0.39, 0) > 1e-3);
+        CHECK(rms(wide, 0.37, 0.39, 1) < 1e-6);
+        CHECK(rms(wide, 0.745, 0.765, 1) > 1e-3);
+        CHECK(rms(wide, 0.745, 0.765, 0) < 1e-6);
+        // Free time.
+        const auto slap = echo({{"sync", 0.f}, {"time", 100.f}, {"spread", 0.f}}, click);
+        CHECK(rms(slap, 0.0, 0.095) < 1e-6);
+        CHECK(rms(slap, 0.099, 0.11) > 1e-3);
+
+        // A note for a second and a half, then nothing: while it sounds the echoes are down by `duck`,
+        // and afterwards they come up to what a plain echo gives.
+        AudioData note = sine(330.0, 4.0, 0.5);
+        for (auto& ch : note.channels) std::fill(ch.begin() + long(1.5 * kRate), ch.end(), 0.0f);
+        const auto open = echo({{"duck", 0.f}}, note);
+        const auto ducked = echo({{"duck", 1.f}, {"recover", 100.f}}, note);
+        const auto half = echo({{"duck", 0.5f}, {"recover", 100.f}}, note);
+        CHECK(rms(open, 0.8, 1.4) > 0.05);
+        CHECK(rms(ducked, 0.8, 1.4) < rms(open, 0.8, 1.4) * 0.01);
+        CHECK(rms(half, 0.8, 1.4) == doctest::Approx(rms(open, 0.8, 1.4) * 0.5).epsilon(0.03));
+        CHECK(rms(open, 2.2, 3.0) > 0.01);
+        CHECK(rms(ducked, 2.2, 3.0) == doctest::Approx(rms(open, 2.2, 3.0)).epsilon(0.03));
+        // A longer recover brings them up later.
+        const auto slow = echo({{"duck", 1.f}, {"recover", 1500.f}}, note);
+        CHECK(rms(slow, 1.6, 1.9) < rms(ducked, 1.6, 1.9) * 0.3);
+
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/duckdelay.dsp").processor, 3.0, &ph, {}, 120.0);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("duckdelay", ref.audio);
+        checkSpeed("duckdelay", ref);
+    }
+
     TEST_CASE("dub echo: repeats land on the clock, get thinner each time, build past feedback 1 without going over, and drift with wobble") {
         // A dotted eighth at 120 BPM is 0.375 s.
         const auto in = impulse(6.0);
