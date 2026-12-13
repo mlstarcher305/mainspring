@@ -2657,6 +2657,81 @@ TEST_SUITE("modules") {
         checkSpeed("flute (2 notes)", ref);
     }
 
+    TEST_CASE("brass: a note swells open, opens further the harder it is played, and scoops, growls and mutes") {
+        auto m = load("instruments/brass.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> plain{{"vibrato", 0.f}, {"section", 0.f}, {"scoop", 0.f}};
+        auto note = [&](std::map<std::string, float> more, int velocity = 100, int key = 57) {
+            auto p = plain;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/brass.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.7, key, velocity}});
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // How much of the sound is its sixth partial, between two times (the note is the A at 220 Hz).
+        auto top = [&](const AudioData& a, double from, double to) {
+            const auto x = part(a, from, to);
+            return partialAt(x, 1320.0) / partialAt(x, 220.0);
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.5, 1.5) > 0.03);
+        CHECK(pitchOf(a, 0.5, 0.9) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(rms(a, 1.95, 2.0) < rms(a, 0.5, 1.5) * 0.05);
+        // The note swells open: with a slow swell it is duller just after it starts than a little later.
+        const auto slow = note({{"swell", 0.5f}});
+        CHECK(top(slow, 0.12, 0.22) < top(slow, 0.6, 0.8) * 0.3);
+        // Louder is brighter, and bright sets how far it goes.
+        CHECK(top(a, 0.8, 1.4) > top(note({}, 30), 0.8, 1.4) * 2);
+        CHECK(top(note({{"bright", 1.f}}), 0.8, 1.4) > top(note({{"bright", 0.f}}), 0.8, 1.4) * 5);
+        CHECK(rms(note({}, 30), 0.6, 1.5) < rms(a, 0.6, 1.5) * 0.7);
+        // Scoop: the note starts under its pitch and is on it soon after.
+        auto swings = [](const AudioData& x, double from, double to) {
+            int n = 0;
+            const auto& c = x.channels[0];
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i)
+                if (c[i - 1] <= 0.0f && c[i] > 0.0f) ++n;
+            return n / (to - from);
+        };
+        const auto scooped = note({{"scoop", 1.f}, {"bright", 0.f}}), straight = note({{"bright", 0.f}});
+        CHECK(swings(scooped, 0.1, 0.2) < swings(straight, 0.1, 0.2) * 0.985);
+        CHECK(swings(scooped, 0.7, 1.7) == doctest::Approx(220.0).epsilon(0.005));
+        // The highest level over the lowest, in stretches of two swings of the note.
+        auto ripple = [](const AudioData& x) {
+            double lo = 1e9, hi = 0.0;
+            const double w = 2.0 / 220.0;
+            for (double t = 0.8; t + w < 1.6; t += w) {
+                const double l = rms(x, t, t + w);
+                lo = std::min(lo, l);
+                hi = std::max(hi, l);
+            }
+            return hi / lo;
+        };
+        // One player is steady; a section beats, and a growl flutters.
+        CHECK(ripple(a) < 1.1);
+        CHECK(ripple(note({{"section", 1.f}})) > 1.3);
+        CHECK(ripple(note({{"growl", 1.f}})) > 1.3);
+        // A mute takes the body away and leaves the band around 1.9 kHz.
+        const auto muted = note({{"mute", 1.f}, {"bright", 1.f}}), bare = note({{"bright", 1.f}});
+        CHECK(partialAt(muted, 220.0) < partialAt(bare, 220.0) * 0.1);
+        CHECK(partialAt(muted, 1980.0) > partialAt(bare, 1980.0) * 0.8);
+
+        auto ref = render(*load("instruments/brass.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.5, 57, 110}, {0.1, 0.5, 61, 100}, {0.1, 0.5, 64, 100}, {0.7, 1.0, 59, 90}, {1.2, 2.7, 57, 100}, {1.2, 2.7, 62, 100}, {1.2, 2.7, 66, 110}});
+        CHECK(allFinite(ref.audio));
+        checkReference("brass", ref.audio);
+        checkSpeed("brass (3 notes)", ref);
+    }
+
     TEST_CASE("bass: one note at a time, the pitch slides between held notes, and the filter snaps shut") {
         auto m = load("instruments/bass.dsp", {{"sub", 0.f}, {"drive", 0.f}});
         CHECK(m.voices == 1);
