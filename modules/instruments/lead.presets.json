@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Singing saw", "values": {} },
+    { "name": "Hollow square", "values": { "shape": 1, "detune": 4, "cutoff": 2500, "vibrato": 0.4 } },
+    { "name": "Fifths", "values": { "second": 7, "detune": 3, "cutoff": 2200, "envelope": 2 } },
+    { "name": "Octave whistle", "values": { "second": 12, "shape": 0.6, "resonance": 0.75, "cutoff": 1200, "envelope": 3 } },
+    { "name": "Slow slide", "values": { "glide": 0.4, "vibrato": 0.5, "wait": 0.5, "attack": 0.03 } },
+    { "name": "Soft flute-like", "values": { "shape": 1, "detune": 0, "cutoff": 700, "resonance": 0.1, "envelope": 0.5, "attack": 0.06, "vibrato": 0.45, "wait": 0.2 } },
+    { "name": "Fat and wide apart", "values": { "detune": 28, "cutoff": 3000, "envelope": 1 } },
+    { "name": "No vibrato, no glide", "values": { "vibrato": 0, "glide": 0 } }
+  ]
+}

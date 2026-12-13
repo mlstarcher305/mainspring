@@ -19,6 +19,8 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Supersaw | `modules/instruments/super.dsp` | Seven sawtooth waves a note, apart in pitch and spread left to right, through a filter that can pluck or swell: trance leads and big chords, 8 voices |
 | Waves | `modules/instruments/waves.dsp` | One oscillator whose wave moves between sine, triangle, sawtooth, square and pulse while a note sounds: glassy pads, snarling basses, 8 voices |
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
+| Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
+| Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -38,6 +40,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Vowel | `modules/effects/vowel.dsp` | Filter shaped like a mouth: the sound says ah, eh, ee, oh or oo, and talks when the vowel moves with the clock or the playing |
 | Tune | `modules/effects/tune.dsp` | Pitch correction: pulls a voice or any one-note sound onto the notes of the clock's key or chord, gently or as a hard robot step |
 | Harmony | `modules/effects/harmony.dsp` | Adds one or two voices that sing along a third, a fifth or any number of notes away, staying in the clock's key |
+| Sub | `modules/effects/sub.dsp` | Octaver: adds a round tone one and two octaves below the note being played, for weight under a bass, a guitar or a kick |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
@@ -190,6 +193,50 @@ them for a vowel. Three singers share each note, a little apart in tune.
 
 Automate `vowel` to make a held chord talk. Pressure on a note (MPE) sings it louder, and timbre moves its
 vowel.
+
+### Guitar
+
+A plucked string. Each note is a short burst from the pick going round a delay as long as one swing of the
+string and losing a little of its top on every trip, which is what a string does. A box of two low resonances
+stands for the body.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pick | 0 to 1 | 0.25 | Where the string is picked: 0 by the bridge (thin, twangy), 1 in the middle (round, hollow) |
+| bright | 0 to 1 | 0.6 | How hard and sharp the pick is |
+| decay | 0.2 to 12 s | 3 | How long a middle C rings; higher notes ring for less |
+| damping | 0 to 1 | 0.3 | How fast the string loses its top as it rings: low is steel, high is nylon or gut |
+| mute | 0 to 1 | 0 | The side of a hand on the strings: shorter and duller |
+| body | 0 to 1 | 0.4 | How much of the wooden box is heard |
+| release | 0.01 to 3 s | 0.25 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Playing harder picks brighter as well as louder. Sliding a note up (MPE timbre) picks it brighter, and pressing
+on it damps it like a finger laid on the string. Automate `mute` for palm-muted and open passages in one part.
+
+### Lead
+
+A synth for melodies that plays one note at a time. Two oscillators go through a filter that follows the keys.
+Play a new note while the last is held and the pitch slides there; hold a note and a vibrato comes in after a
+moment.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| shape | 0 to 1 | 0 | 0 is a sawtooth (bright), 1 a square (hollow) |
+| detune | 0 to 50 cents | 8 | How far apart in tune the two oscillators are |
+| second | -12 to 12 st | 0 | Where the second oscillator sits: 7 is a fifth up, 12 an octave up |
+| glide | 0 to 1 s | 0.08 | How long the pitch takes to slide to the next note |
+| vibrato | 0 to 1 | 0.3 | How deep the vibrato on a held note is; 1 is a semitone either way |
+| wait | 0 to 2 s | 0.3 | How long a note is held before the vibrato comes in |
+| cutoff | 100 to 12000 Hz | 1800 | Where the filter rests for a middle C; it follows the keys up and down |
+| resonance | 0 to 1 | 0.3 | A peak at the cutoff; high values whistle |
+| envelope | 0 to 5 oct | 1.5 | How far each note opens the filter; harder notes open it further |
+| attack | 0.001 to 1 s | 0.005 | How fast a note starts |
+| release | 0.005 to 3 s | 0.12 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressure on a note (MPE or aftertouch) deepens the vibrato and opens the filter, and timbre opens the filter.
+For a bass line use Bass, which is built the same way around a filter that snaps shut.
 
 ### Mallets
 
@@ -419,6 +466,22 @@ key even when the singer is a little off. A clock with no key makes a voice move
 
 In a seven-note key, 2 is a third, 4 a fifth and 7 an octave. Like Tune it follows one note at a time. Put Tune
 before it to tidy the lead as well.
+
+### Sub
+
+An octaver. It follows the lowest note of what comes in and adds a round tone one octave below it, and if asked
+another two octaves below, each as loud as the playing.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| sub | 0 to 1 | 0.7 | How loud the tone one octave below is |
+| deep | 0 to 1 | 0 | How loud the tone two octaves below is |
+| tone | 40 to 800 Hz | 150 | How round the added tones are: low is a pure hum, high has an edge |
+| range | 60 to 1000 Hz | 300 | The highest note that is followed; what is above is left alone |
+| dry | 0 to 1 | 1 | How loud the sound as it came is |
+
+It follows one note at a time. Under a chord it follows the lowest note it can find below `range`, so lower
+`range` when it jumps about.
 
 ### Tremolo
 
@@ -801,7 +864,7 @@ or a clock-aware effect:
   Modulation, Pitch and voice, Performance and Utility; use one of those or a name of your own.
   An instrument can say its kind the same way: it shows in the Library and is found by search ("pad" finds
   Strings, Drone and Choir), while the instrument menus stay one list. The bundled instruments use Synth,
-  Keys, Bass, Pad, Percussion and Sampler.
+  Keys, Bass, Pad, Plucked, Percussion and Sampler.
   `library.list` returns it as `category`.
   The last five sounds picked from a menu or dropped from the Library are also listed under "Recently used"
   at the foot of the instrument and effect menus, and under Recent in the Library.
