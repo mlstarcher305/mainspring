@@ -66,6 +66,8 @@ public:
         std::function<juce::String(const std::string& kind, const std::string& path, const std::vector<ParameterValueInfo>& now)> preset;
         // Opens the presets of the sound in a slot as a menu at a place on a card (a click on the preset's name).
         std::function<void(const std::string& strip, int slot, juce::Component& target, juce::Rectangle<int> at)> presetMenu;
+        // Moves the sound in a slot to its next (by 1) or previous (by -1) preset: the arrows beside the name.
+        std::function<void(const std::string& strip, int slot, int by)> stepPreset;
         // A library item (plugin, sound, file) dropped on a strip; slot -1
         // means "wherever it fits".
         std::function<void(const std::string& strip, int slot, const LibraryItem& item)> dropItem;

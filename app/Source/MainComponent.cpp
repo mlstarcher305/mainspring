@@ -621,6 +621,15 @@ MainComponent::MainComponent() {
         }
         return it->second;
     };
+    devHost.stepPreset = [this](const std::string& strip, int slot, int by) {
+        if (!api_) return;
+        try {
+            api::CallContext ctx;
+            api_->api().call("mixer.stepPreset", api::json{{"strip", strip}, {"slot", slot}, {"by", by}}, ctx);
+        } catch (const std::exception& e) {
+            log("Presets: " + juce::String(e.what()));
+        }
+    };
     devHost.presetMenu = [this](const std::string& strip, int slot, juce::Component& target, juce::Rectangle<int> at) {
         // The same Presets submenu the slot's menu has, shown by itself under the name.
         juce::PopupMenu holder;

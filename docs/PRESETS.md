@@ -9,7 +9,7 @@ Signalbox, and the ones you write, all take presets. (Plugins keep their own pre
 
 Open the menu of the slot that holds the module: the instrument button on a track's header, or an effect
 slot's menu on a track or a group. **Presets** lists the module's presets. Picking one is a single undo step.
-The preset the sound is on has a tick and is written beside the device's name on its card in the Devices view, until a knob is turned. Click that name on the card and the presets open right there. **Next preset** and **Previous preset** at the top step
+The preset the sound is on has a tick and is written beside the device's name on its card in the Devices view, until a knob is turned. Click that name on the card and the presets open right there. The two small arrows after the name step to the preset before and the one after. **Next preset** and **Previous preset** at the top step
 through the list from there, so a few clicks audition every preset of a sound. Presets that hold the same
 values count as one place in the list.
 
