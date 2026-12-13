@@ -189,6 +189,7 @@ of your own away. Choosing a preset is one undo step.
 | Velocity (pack) | As played, Soft touch, Even, Loose hands, Hard |
 | Strum (pack) | Strum up, Quick flick, Slow harp, Down, Up, then down |
 | Lay back (pack) | A little behind, Dragging backbeat, Loose hands, Sloppy on purpose, On time |
+| Euclid (pack) | Tresillo, Cinquillo, Bossa nova, Bell, seven over twelve, Four on the floor, Off beats, Five over thirteen, Fast and tight |
 
 Where they are kept:
 

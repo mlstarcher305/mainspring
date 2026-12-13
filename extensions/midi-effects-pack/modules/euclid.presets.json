@@ -1,0 +1,62 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Tresillo",
+      "values": {}
+    },
+    {
+      "name": "Cinquillo",
+      "values": {
+        "hits": 5
+      }
+    },
+    {
+      "name": "Bossa nova",
+      "values": {
+        "hits": 5,
+        "steps": 16
+      }
+    },
+    {
+      "name": "Bell, seven over twelve",
+      "values": {
+        "hits": 7,
+        "steps": 12
+      }
+    },
+    {
+      "name": "Four on the floor",
+      "values": {
+        "hits": 4,
+        "steps": 16,
+        "gate": 0.3
+      }
+    },
+    {
+      "name": "Off beats",
+      "values": {
+        "hits": 4,
+        "steps": 8,
+        "rotate": 1,
+        "gate": 0.3
+      }
+    },
+    {
+      "name": "Five over thirteen",
+      "values": {
+        "hits": 5,
+        "steps": 13
+      }
+    },
+    {
+      "name": "Fast and tight",
+      "values": {
+        "hits": 5,
+        "steps": 8,
+        "rate": 5,
+        "gate": 0.3
+      }
+    }
+  ]
+}

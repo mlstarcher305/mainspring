@@ -121,9 +121,9 @@ leave alone (controllers, pitch bend). If it traps, notes pass through.
 
 [modules/wasm/signalbox-midi.h](../modules/wasm/signalbox-midi.h) has
 `sb_send()` and `sb_sent()` for the output buffer. The
-[MIDI effects pack](../extensions/midi-effects-pack/) has eleven short
+[MIDI effects pack](../extensions/midi-effects-pack/) has twelve short
 examples: Transpose, Velocity, Chance (which leaves notes out by chance and keeps track of which, so no
-note-off goes astray), Ratchet, Strum, Key range, One note, Lay back (which holds every note back by its own amount and ends it as late as it began), Hold (which keeps notes sounding after their keys are let go), Note echo (which holds notes back and plays
+note-off goes astray), Ratchet, Strum, Key range, One note, Lay back (which holds every note back by its own amount and ends it as late as it began), Euclid (which reads the clock's place from `sb_time` to play held keys on a rhythm), Hold (which keeps notes sounding after their keys are let go), Note echo (which holds notes back and plays
 them later, on the track's tempo) and Chord tones (which reads the key and
 chords with `sb_harmony`).
 

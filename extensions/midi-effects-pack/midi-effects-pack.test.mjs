@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its eleven MIDI effects show up and load into a MIDI track', async () => {
+test('its twelve MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Hold', 'Key range', 'Lay back', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Euclid', 'Hold', 'Key range', 'Lay back', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -51,8 +51,9 @@ async function load(name) {
   return {
     params,
     set: (id, value) => x.sb_set_param(params.findIndex((p) => p.id === id), value),
-    block(messages, frames = 512) {
-      if (x.sb_time) x.sb_time(120, 0, 1);
+    // `time` is the clock at the start of the block: tempo, place in quarters, playing or not.
+    block(messages, frames = 512, time = [120, 0, 1]) {
+      if (x.sb_time) x.sb_time(...time);
       for (const [status, d1, d2, frame = 0] of messages) x.sb_midi(status, d1, d2, frame);
       const count = x.sb_process_midi(frames);
       const out = new Int32Array(x.memory.buffer, x.sb_midi_out(), count * 4);
@@ -314,6 +315,68 @@ test('Lay back: every note comes late by a fixed and a loose amount, ends as lat
   fx.set('late', 20);
   assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0xb0, 123, 0, 10]]), [[0xb0, 123, 0, 10]]);
   assert.deepEqual(fx.block([]), []);
+});
+
+test('Euclid: held keys play on hits spread evenly over the steps of the clock, and stop with the keys', async () => {
+  const fx = await load('euclid');
+  assert.deepEqual(fx.params.map((p) => p.id), ['hits', 'steps', 'rotate', 'rate', 'gate']);
+  // At 120 BPM and 48 kHz a sixteenth is 6000 samples, so 48000 samples are eight steps.
+  // 3 over 8 is the tresillo: steps 0, 3 and 6. Each note lasts half a step. The key itself is not passed on.
+  const bar = (messages, quarter = 0, playing = 1) => fx.block(messages, 48000, [120, quarter, playing]);
+  const starts = (out) => out.filter((m) => (m[0] & 0xf0) === 0x90).map((m) => m[3]);
+  let out = bar([[0x90, 60, 100, 0]]);
+  assert.deepEqual(out, [[0x90, 60, 100, 0], [0x80, 60, 0, 3000], [0x90, 60, 100, 18000], [0x80, 60, 0, 21000], [0x90, 60, 100, 36000], [0x80, 60, 0, 39000]]);
+  // The rhythm sits on the clock: the next two beats are the same, and a block that starts between steps
+  // waits for the next one.
+  assert.deepEqual(starts(bar([], 2)), [0, 18000, 36000]);
+  assert.deepEqual(starts(fx.block([], 12000, [120, 4.625, 1])), [3000]);
+  // A chord plays on every hit, each key as hard as it was pressed, and a key pressed after a hit in
+  // the same block waits for the next.
+  out = bar([[0x90, 64, 80, 100]], 8);
+  assert.deepEqual(out.filter((m) => m[0] === 0x90).map((m) => [m[1], m[2], m[3]]),
+    [[60, 100, 0], [60, 100, 18000], [64, 80, 18000], [60, 100, 36000], [64, 80, 36000]]);
+  // Keys up: nothing more starts, and nothing is left sounding.
+  out = bar([[0x80, 60, 0, 0], [0x80, 64, 0, 0]], 10);
+  assert.deepEqual(out, []);
+  // Other rhythms: 5 over 8 is the cinquillo, 4 over 16 four on the floor in sixteenths, and more hits
+  // than steps is every step.
+  const rhythm = (hits, steps, rotate = 0) => {
+    fx.set('hits', hits);
+    fx.set('steps', steps);
+    fx.set('rotate', rotate);
+    const on = starts(fx.block([[0x90, 60, 100, 0]], 6000 * steps, [120, 0, 1])).map((f) => f / 6000);
+    fx.block([[0x80, 60, 0, 0]], 6000 * steps, [120, steps / 4, 1]);
+    return on;
+  };
+  assert.deepEqual(rhythm(5, 8), [0, 2, 4, 5, 7]);
+  assert.deepEqual(rhythm(4, 16), [0, 4, 8, 12]);
+  assert.deepEqual(rhythm(9, 4), [0, 1, 2, 3]);
+  assert.equal(rhythm(7, 12).length, 7);
+  assert.equal(rhythm(5, 16).length, 5);
+  // Rotate starts the rhythm on a later step of it.
+  assert.deepEqual(rhythm(3, 8, 3), [0, 3, 5]);
+  // Step: in eighths the tresillo takes twice as long. Gate 1 holds each note until the next hit.
+  fx.set('hits', 3);
+  fx.set('steps', 8);
+  fx.set('rotate', 0);
+  fx.set('rate', 1);
+  fx.set('gate', 1);
+  out = fx.block([[0x90, 60, 100, 0]], 96000, [120, 0, 1]);
+  assert.deepEqual(out, [[0x90, 60, 100, 0], [0x80, 60, 0, 12000], [0x90, 60, 100, 36000], [0x80, 60, 0, 48000], [0x90, 60, 100, 72000], [0x80, 60, 0, 84000]]);
+  fx.block([[0x80, 60, 0, 0]], 512, [120, 4, 1]);
+  fx.set('rate', 3);
+  fx.set('gate', 0.5);
+  // With the clock stopped the rhythm starts on the first key, wherever in the block that is.
+  out = fx.block([[0x90, 62, 90, 200]], 24000, [120, 7.3, 0]);
+  assert.deepEqual(out, [[0x90, 62, 90, 200], [0x80, 62, 0, 3200], [0x90, 62, 90, 18200], [0x80, 62, 0, 21200]]);
+  assert.deepEqual(starts(fx.block([], 24000, [120, 7.3, 0])), [12200]);
+  // All notes off lets go of the keys and ends what sounds; other messages pass.
+  fx.block([[0x80, 62, 0, 0]], 512, [120, 0, 0]);
+  fx.set('rate', 0);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0]], 512, [120, 0, 1]), [[0x90, 60, 100, 0]]);
+  out = fx.block([[0xb0, 1, 64, 5], [0xb0, 123, 0, 10]], 512, [120, 512 / 24000, 1]);
+  assert.deepEqual(out, [[0xb0, 1, 64, 5], [0x80, 60, 0, 10], [0xb0, 123, 0, 10]]);
+  assert.deepEqual(fx.block([], 48000, [120, 2, 1]), []);
 });
 
 test('the presets beside the effects name parameters the effect has, at values it takes', async () => {

@@ -1,6 +1,6 @@
 # MIDI effects pack
 
-An extension that brings sound modules instead of a program: eleven WebAssembly
+An extension that brings sound modules instead of a program: twelve WebAssembly
 MIDI effects that show up in every MIDI track's MIDI effects menu while the
 extension is on.
 
@@ -17,6 +17,7 @@ extension is on.
 | Key range | Lets through only the notes from "Lowest key" to "Highest key" and from "Softest velocity" to "Hardest velocity". One on each of two tracks that hear the same keyboard splits it between two instruments, or layers them by how hard you play. A note that got through always gets its note-off, also after the range moved. |
 | One note | Of all the keys held only one sounds: the lowest, the highest or the latest, moved by whole octaves if you like. In front of a bass, full left-hand chords give it only the root; in front of a lead, a chord track gives it only the top line. When the sounding key is let go the next one still held takes over, or nothing does ("When it is let go"). |
 | Lay back | Every note comes a little late. "Late" is a fixed amount in milliseconds, which sits a part behind the beat the way a drummer drags a backbeat. "Loose" is a different amount for every note, so a part drawn on the grid stops sounding like a machine. A note ends as late as it started, so its length stays the same, and the notes of a chord stay together unless "Chords" says every note is for itself. |
+| Euclid | While keys are held, plays them in a Euclidean rhythm on the track's clock: "Hits" spread as evenly as they will go over "Steps". 3 over 8 is the tresillo, 5 over 8 the cinquillo, 5 over 16 a bossa nova, 7 over 12 a bell pattern. "Rotate" starts the rhythm on a later step, "Step" is the note each step lasts and "Gate" how much of a step a note sounds. Hold a chord and every hit plays the chord. With the transport stopped the rhythm starts on the first key. |
 
 Several of them come with presets, in a `NAME.presets.json` beside the
 `.wasm` file: see the Presets submenu of an effect's card, or
