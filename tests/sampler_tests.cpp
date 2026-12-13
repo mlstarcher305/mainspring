@@ -151,6 +151,25 @@ TEST_CASE("held notes fade on release unless one-shot") {
     fs::remove_all(dir);
 }
 
+TEST_CASE("the sustain pedal holds the sampler's notes until it comes up") {
+    const fs::path dir = tempDir();
+    writeFlat(dir / "long.wav", 48000, 0.5f);
+    std::string error;
+    auto s = Sampler::load((dir / "long.wav").string(), error);
+    REQUIRE(s);
+    s->prepare(kRate, 4096);
+    s->setParameter(3, 0.01f);  // release 10 ms
+    std::vector<float> l(4096), r(4096);
+    float* out[2] = {l.data(), r.data()};
+    // Pedal down, a key struck and let go, and later the pedal up.
+    const MidiEvent ev[4] = {{0, 0xB0, 64, 127}, {0, 0x90, 60, 127}, {1000, 0x80, 60, 0}, {3000, 0xB0, 64, 0}};
+    s->process(out, 2, 4096, std::span<const MidiEvent>(ev, 4), TimeInfo{});
+    CHECK(std::abs(l[900]) > 0.4f);
+    CHECK(std::abs(l[2900]) > 0.4f);  // still ringing: the pedal has it
+    CHECK(l[4000] == 0.0f);           // 480 samples after the pedal came up
+    fs::remove_all(dir);
+}
+
 TEST_CASE("a track loads the sampler from a path, and says when it can't") {
     const fs::path dir = tempDir();
     writeFlat(dir / "hit.wav", 2000, 0.5f);

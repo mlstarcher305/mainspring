@@ -227,6 +227,7 @@ void Sampler::prepare(double sampleRate, int) {
 
 void Sampler::reset() {
     for (auto& v : voices_) v = Voice{};
+    pedal_.reset();
     pressure_.fill(0.0f);
     timbre_.fill(0.5f);
 }
@@ -375,9 +376,14 @@ void Sampler::process(float* const* audio, int numChannels, int numFrames, std::
         const int at = std::clamp(e.offset, 0, numFrames);
         render(audio, numChannels, cursor, at);
         cursor = at;
-        if (e.isNoteOn()) noteOn(e.data1, static_cast<float>(e.data2) / 127.0f, e.status & 0x0F);
-        else if (e.isNoteOff()) noteOff(e.data1);
-        else if ((e.status & 0xF0) == 0xB0 && (e.data1 == 120 || e.data1 == 123)) {
+        if (e.isNoteOn()) {
+            // A key the sustain pedal was still holding is struck again: its old note ends first.
+            if (pedal_.struck(e.status & 0x0F, e.data1)) noteOff(e.data1);
+            noteOn(e.data1, static_cast<float>(e.data2) / 127.0f, e.status & 0x0F);
+        } else if (e.isNoteOff()) {
+            if (!pedal_.holds(e.status & 0x0F, e.data1)) noteOff(e.data1);
+        } else if (pedal_.handle(e, [this](int, int key) { noteOff(key); })) {
+        } else if ((e.status & 0xF0) == 0xB0 && (e.data1 == 120 || e.data1 == 123)) {
             for (auto& v : voices_)
                 if (v.stage == 1 || v.stage == 2) v.stage = 3;  // all sound / notes off
         } else if (const int kind = e.status & 0xF0; kind == 0xD0 || kind == 0xA0 || (kind == 0xB0 && e.data1 == 74)) {

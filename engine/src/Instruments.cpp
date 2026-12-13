@@ -76,6 +76,7 @@ void SimpleSynth::setParameter(int index, float value) {
 void SimpleSynth::reset() {
     for (auto& v : voices_) v = Voice{};
     bends_.reset();
+    pedal_.reset();
     pressure_.fill(0.0f);
     timbre_.fill(0.5f);
 }
@@ -149,9 +150,14 @@ void SimpleSynth::process(float* const* audio, int numChannels, int numFrames, s
         cursor = at;
         const int ch = e.status & 0x0F;
         const int type = e.status & 0xF0;
-        if (e.isNoteOn()) noteOn(e.data1, static_cast<float>(e.data2) / 127.0f, ch);
-        else if (e.isNoteOff()) noteOff(e.data1, ch);
-        else if (type == 0xD0) {
+        if (e.isNoteOn()) {
+            // A key the sustain pedal was still holding is struck again: its old note ends first.
+            if (pedal_.struck(ch, e.data1)) noteOff(e.data1, ch);
+            noteOn(e.data1, static_cast<float>(e.data2) / 127.0f, ch);
+        } else if (e.isNoteOff()) {
+            if (!pedal_.holds(ch, e.data1)) noteOff(e.data1, ch);
+        } else if (pedal_.handle(e, [this](int c, int key) { noteOff(key, c); })) {
+        } else if (type == 0xD0) {
             pressure_[static_cast<size_t>(ch)] = static_cast<float>(e.data1) / 127.0f;
         } else if (type == 0xA0) {
             // One note's own pressure.

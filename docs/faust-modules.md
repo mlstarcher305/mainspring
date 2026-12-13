@@ -1089,7 +1089,8 @@ or a clock-aware effect:
 - **The sustain pedal works by itself.** While the pedal (controller 64) is down, the notes of an instrument
   ring on after their keys are let go, and end when the pedal comes up; a key struck again under the pedal
   starts its note afresh. Nothing is needed in the module: its `gate` simply stays on. The pedal of channel 1
-  holds the notes of every channel.
+  holds the notes of every channel. The engine's `SustainPedal` (engine/include/signalbox/SustainPedal.h) does
+  this for the built-in synth and sampler too.
 - **Pressure and timbre per note.** In an instrument, tag a control `[signalbox:pressure]` or
   `[signalbox:timbre]` and each voice gets its own note's value, from an MPE controller or a clip's note
   lanes: `pressure = hslider("pressure [signalbox:pressure]", 0, 0, 1, 0.001);`. Both run 0 to 1; pressure

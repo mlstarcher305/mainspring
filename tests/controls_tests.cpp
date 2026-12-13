@@ -1187,6 +1187,38 @@ TEST_CASE("note expression plays to the instrument, is saved with the project an
     CHECK(same(notesOf(s), notes));
 }
 
+TEST_CASE("the sustain pedal holds the built-in synth's notes until it comes up") {
+    SimpleSynth synth;
+    synth.prepare(48000.0, 512);
+    // The level of the eighth block after these messages (the synth's release is over by then).
+    auto level = [&](std::vector<MidiEvent> first) {
+        std::vector<float> l(512), r(512);
+        float* out[2] = {l.data(), r.data()};
+        for (int block = 0; block < 60; ++block) {
+            std::fill(l.begin(), l.end(), 0.0f);
+            std::fill(r.begin(), r.end(), 0.0f);
+            synth.process(out, 2, 512, block == 0 ? std::span<const MidiEvent>(first) : std::span<const MidiEvent>(), TimeInfo{});
+        }
+        double sum = 0.0;
+        for (float v : l) sum += double(v) * v;
+        return std::sqrt(sum / 512.0);
+    };
+    const MidiEvent on{0, 0x90, 69, 127}, off{0, 0x80, 69, 0}, down{0, 0xB0, 64, 127}, up{0, 0xB0, 64, 0};
+    const double held = level({on});
+    CHECK(held > 0.01);
+    CHECK(level({off}) < 1e-6);
+    // With the pedal down the note rings on after its key, until the pedal comes up.
+    CHECK(level({down, on, off}) == doctest::Approx(held).epsilon(0.05));
+    CHECK(level({up}) < 1e-6);
+    // A key still under a finger when the pedal comes up keeps sounding.
+    CHECK(level({down, on, up}) == doctest::Approx(held).epsilon(0.05));
+    CHECK(level({off}) < 1e-6);
+    // Struck again under the pedal it is one note, and the pedal lets go of it.
+    level({down, on, off});
+    CHECK(level({on, off}) == doctest::Approx(held).epsilon(0.05));
+    CHECK(level({up}) < 1e-6);
+}
+
 TEST_CASE("the built-in synth bends each expressive note by itself") {
     // The pitch heard, from upward zero crossings over the last part of a render.
     auto pitchOf = [](std::vector<MidiEvent> events) {

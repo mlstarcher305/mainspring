@@ -1,9 +1,9 @@
 // Signalbox - a time-based platform for sending and receiving signals.
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "signalbox/SustainPedal.h"
 #include "signalbox/FaustModule.h"
 
-#include <bitset>
 #include <array>
 #include "signalbox/ChannelBends.h"
 
@@ -396,8 +396,7 @@ public:
 
     void reset() override {
         if (poly_) poly_->allNotesOff(true);
-        pedal_.fill(false);
-        for (auto& held : sustained_) held.reset();
+        pedal_.reset();
         bends_.reset();
         pressure_.fill(0.0f);
         timbre_.fill(0.5f);
@@ -503,35 +502,18 @@ private:
 
     void handleMidi(const MidiEvent& e) {
         const int channel = e.status & 0x0F;
-        const auto ch = static_cast<size_t>(channel);
         if (e.isNoteOn()) {
             // A key the pedal was still holding is struck again: its old note ends first.
-            if (sustained_[ch].test(e.data1 & 127)) {
-                sustained_[ch].reset(e.data1 & 127);
-                poly_->keyOff(channel, e.data1, 0);
-            }
+            if (pedal_.struck(channel, e.data1)) poly_->keyOff(channel, e.data1, 0);
             poly_->keyOn(channel, e.data1, e.data2);
             if (bends_.semitones(channel) != 0.0f) bendVoices(channel);
             if (!expression.empty()) expressVoices(channel);
         } else if (e.isNoteOff()) {
             // With the sustain pedal down a note rings on until the pedal comes up.
-            if (pedal_[ch] || pedal_[0])
-                sustained_[ch].set(e.data1 & 127);
-            else
-                poly_->keyOff(channel, e.data1, e.data2);
-        } else if ((e.status & 0xF0) == 0xB0 && e.data1 == 64) {
-            pedal_[ch] = e.data2 >= 64;
-            // The pedal of channel 1 holds the notes of every channel (an MPE controller sends it there).
-            if (!pedal_[ch])
-                for (size_t c = 0; c < 16; ++c) {
-                    if ((c != ch && ch != 0) || pedal_[c] || pedal_[0] || sustained_[c].none()) continue;
-                    for (int key = 0; key < 128; ++key)
-                        if (sustained_[c].test(static_cast<size_t>(key))) poly_->keyOff(static_cast<int>(c), key, 0);
-                    sustained_[c].reset();
-                }
+            if (!pedal_.holds(channel, e.data1)) poly_->keyOff(channel, e.data1, e.data2);
+        } else if (pedal_.handle(e, [this](int ch, int key) { poly_->keyOff(ch, key, 0); })) {
         } else if ((e.status & 0xF0) == 0xB0 && (e.data1 == 120 || e.data1 == 123)) {
             poly_->allNotesOff(e.data1 == 120);
-            for (auto& held : sustained_) held.reset();
         } else if ((e.status & 0xF0) == 0xD0) {
             pressure_[static_cast<size_t>(channel)] = static_cast<float>(e.data1) / 127.0f;
             if (!expression.empty()) expressVoices(channel);
@@ -610,9 +592,7 @@ private:
     std::unique_ptr<::dsp> dsp_;
     mydsp_poly* poly_;
     ChannelBends bends_;
-    // The sustain pedal (controller 64) of each channel, and the keys let go while it was down.
-    std::array<bool, 16> pedal_{};
-    std::array<std::bitset<128>, 16> sustained_{};
+    SustainPedal pedal_;
     std::array<float, 16> pressure_{};
     std::array<float, 16> timbre_ = [] {
         std::array<float, 16> a;
