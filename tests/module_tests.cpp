@@ -1533,6 +1533,71 @@ TEST_SUITE("modules") {
         checkSpeed("stutter", ref);
     }
 
+    TEST_CASE("brake: the sound slows to a standstill while stop is on and spins back up after") {
+        const AudioData in = sine(880.0, 4.0, 0.5);
+        const double full = rms(in, 0.2, 0.9);
+        // Sets `stop` to 1 from `on` seconds to `off` seconds.
+        auto run = [&](std::map<std::string, float> set, double on, double off) {
+            auto m = load("effects/brake.dsp", std::move(set));
+            int index = -1;
+            const auto params = m.processor->parameters();
+            for (size_t i = 0; i < params.size(); ++i)
+                if (params[i].id == "stop") index = static_cast<int>(i);
+            REQUIRE(index >= 0);
+            auto* p = m.processor.get();
+            auto r = render(*p, 4.0, &in, {}, 120.0, nullptr, [p, index, on, off](double t) {
+                p->setParameter(index, t >= on && t < off ? 1.0f : 0.0f);
+            });
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 0.6);
+            return r.audio;
+        };
+        // How many times the sound crosses zero going up in a second, from `from` to `to`.
+        auto crossings = [](const AudioData& a, double from, double to) {
+            int n = 0;
+            const auto& x = a.channels[0];
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i)
+                if (x[i - 1] <= 0.0f && x[i] > 0.0f) ++n;
+            return n / (to - from);
+        };
+        // Off, it changes nothing.
+        const auto idle = run({}, 9.0, 9.0);
+        CHECK(rms(idle, 0.2, 0.9) == doctest::Approx(full).epsilon(0.001));
+        CHECK(crossings(idle, 1.0, 2.0) == doctest::Approx(880.0).epsilon(0.002));
+
+        // Stop at 1 s, taking a second: the pitch falls with the speed, about three quarters of the way
+        // down a quarter of the way in and a quarter three quarters in, then silence.
+        const auto stopped = run({{"time", 1.f}, {"start", 0.4f}}, 1.0, 2.5);
+        CHECK(crossings(stopped, 0.25, 0.75) == doctest::Approx(880.0).epsilon(0.005));
+        CHECK(crossings(stopped, 1.2, 1.3) == doctest::Approx(880.0 * 0.75).epsilon(0.03));
+        CHECK(crossings(stopped, 1.7, 1.8) == doctest::Approx(880.0 * 0.25).epsilon(0.06));
+        CHECK(rms(stopped, 1.1, 1.3) > full * 0.9);
+        CHECK(rms(stopped, 2.1, 2.45) < full * 0.001);
+        // Let go at 2.5 s: it spins back up in 0.4 s, halfway in speed halfway through, then it is the sound as it comes.
+        CHECK(crossings(stopped, 2.66, 2.74) == doctest::Approx(880.0 * 0.5).epsilon(0.06));
+        CHECK(crossings(stopped, 3.0, 3.9) == doctest::Approx(880.0).epsilon(0.002));
+        CHECK(rms(stopped, 3.0, 3.9) == doctest::Approx(full).epsilon(0.01));
+        // A longer time is still on its way down where the shorter one has stopped.
+        const auto slow = run({{"time", 3.f}}, 1.0, 9.0);
+        CHECK(rms(slow, 2.1, 2.45) > full * 0.9);
+        CHECK(crossings(slow, 2.45, 2.55) == doctest::Approx(880.0 * 0.5).epsilon(0.04));
+        // Let go in the middle of slowing down, it comes back from there without a bang.
+        const auto early = run({{"time", 1.f}, {"start", 0.2f}}, 1.0, 1.5);
+        CHECK(crossings(early, 2.0, 3.0) == doctest::Approx(880.0).epsilon(0.002));
+        double jump = 0.0;
+        for (size_t i = static_cast<size_t>(1.45 * kRate); i < static_cast<size_t>(1.8 * kRate); ++i)
+            jump = std::max(jump, std::abs(double(early.channels[0][i]) - early.channels[0][i - 1]));
+        CHECK(jump < 0.12);
+
+        const auto ph = phrase(3.0);
+        auto m = load("effects/brake.dsp");
+        auto* p = m.processor.get();
+        auto ref = render(*p, 3.0, &ph, {}, 120.0, nullptr, [p](double t) { p->setParameter(0, t >= 1.0 && t < 2.2 ? 1.0f : 0.0f); });
+        CHECK(allFinite(ref.audio));
+        checkReference("brake", ref.audio);
+        checkSpeed("brake", ref);
+    }
+
     TEST_CASE("freeze: holds the last moment of sound until it is let go") {
         // A note for a second, then nothing.
         AudioData in = sine(440.0, 4.0, 0.5);

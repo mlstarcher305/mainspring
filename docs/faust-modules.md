@@ -43,6 +43,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Harmony | `modules/effects/harmony.dsp` | Adds one or two voices that sing along a third, a fifth or any number of notes away, staying in the clock's key |
 | Sub | `modules/effects/sub.dsp` | Octaver: adds a round tone one and two octaves below the note being played, for weight under a bass, a guitar or a kick |
 | Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
+| Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
@@ -504,6 +505,21 @@ another two octaves below, each as loud as the playing.
 
 It follows one note at a time. Under a chord it follows the lowest note it can find below `range`, so lower
 `range` when it jumps about.
+
+### Brake
+
+A tape or a record brought to a stop. Switch `stop` on and the sound slows down, falling in pitch until it
+stands still and is silent. Switch it off and it spins back up from where the tape stood, and once it is at
+speed the sound is again the one coming in.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| stop | Off, On | Off | On: the sound slows to a halt. Off: it spins back up |
+| time | 0.05 to 4 s | 0.8 | How long it takes to come to a stop |
+| start | 0.02 to 2 s | 0.3 | How long it takes to get back up to speed |
+
+Draw `stop` in an automation lane for a stop at the end of a section, or put it on a controller's button with
+MIDI learn. Put it on a group to stop the whole band.
 
 ### Chop
 

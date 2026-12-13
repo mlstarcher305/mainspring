@@ -1,0 +1,11 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Tape stop", "values": {} },
+    { "name": "Record brought to a halt", "values": { "time": 1.8, "start": 0.9 } },
+    { "name": "Quick drop", "values": { "time": 0.25, "start": 0.08 } },
+    { "name": "Long wind down", "values": { "time": 4, "start": 0.5 } },
+    { "name": "Hiccup", "values": { "time": 0.08, "start": 0.05 } },
+    { "name": "Slow start", "values": { "time": 0.5, "start": 2 } }
+  ]
+}
