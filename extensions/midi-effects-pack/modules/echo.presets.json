@@ -1,0 +1,50 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Three eighths",
+      "values": {}
+    },
+    {
+      "name": "Dotted eighths, fading",
+      "values": {
+        "time": 4,
+        "repeats": 4,
+        "feedback": 0.7
+      }
+    },
+    {
+      "name": "Rising fifths",
+      "values": {
+        "time": 3,
+        "repeats": 4,
+        "pitch": 7,
+        "feedback": 0.8
+      }
+    },
+    {
+      "name": "Falling octaves",
+      "values": {
+        "time": 1,
+        "repeats": 2,
+        "pitch": -12
+      }
+    },
+    {
+      "name": "One answer, a beat later",
+      "values": {
+        "time": 0,
+        "repeats": 1,
+        "feedback": 0.8
+      }
+    },
+    {
+      "name": "Triplet tumble",
+      "values": {
+        "time": 2,
+        "repeats": 6,
+        "feedback": 0.75
+      }
+    }
+  ]
+}

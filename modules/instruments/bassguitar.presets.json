@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Fingers", "values": {} },
+    { "name": "Picked", "values": { "pluck": 0.9, "pickup": 0.6, "tone": 0.8, "growl": 0.35 } },
+    { "name": "Motown thump", "values": { "pluck": 0.2, "pickup": 0, "tone": 0.3, "mute": 0.45, "growl": 0.1 } },
+    { "name": "Bridge pickup growl", "values": { "pluck": 0.5, "pickup": 1, "tone": 0.9, "growl": 0.6 } },
+    { "name": "Deep and round", "values": { "pluck": 0, "pickup": 0, "tone": 0.25, "decay": 16, "growl": 0 } },
+    { "name": "Palm muted pick", "values": { "pluck": 1, "pickup": 0.5, "tone": 0.7, "mute": 0.6, "growl": 0.3 } },
+    { "name": "Rock, driven", "values": { "pluck": 0.8, "pickup": 0.7, "tone": 0.75, "growl": 0.9, "volume": -8 } },
+    { "name": "Reggae", "values": { "pluck": 0.1, "pickup": 0, "tone": 0.15, "mute": 0.2, "growl": 0, "volume": -4 } },
+    { "name": "Long notes", "values": { "pluck": 0.3, "pickup": 0.3, "tone": 0.5, "decay": 28, "release": 0.4 } }
+  ]
+}

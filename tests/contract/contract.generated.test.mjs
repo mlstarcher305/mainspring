@@ -1588,6 +1588,30 @@ describe("midifx.setParameter", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.setParameter", { notAParam: 1 }, -32602)));
 });
 
+describe("midifx.presets", () => {
+  test("example: No such effect", () => withServer([], (s) => expectError(s, "midifx.presets", {"track":"bells","index":0}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "midifx.presets", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.presets", { notAParam: 1 }, -32602)));
+});
+
+describe("midifx.applyPreset", () => {
+  test("example: An unknown preset is not found", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectError(s, "midifx.applyPreset", {"track":"bells","index":0,"name":"No such preset"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "midifx.applyPreset", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.applyPreset", { notAParam: 1 }, -32602)));
+});
+
+describe("midifx.savePreset", () => {
+  test("example: A name that cannot be a file's name", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectError(s, "midifx.savePreset", {"track":"bells","index":0,"name":"a/b"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "midifx.savePreset", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.savePreset", { notAParam: 1 }, -32602)));
+});
+
+describe("midifx.removePreset", () => {
+  test("example: An unknown preset is not found", () => withServer([{"method":"midifx.add","params":{"track":"bells","kind":"builtin","name":"arpeggiator"}}], (s) => expectError(s, "midifx.removePreset", {"track":"bells","index":0,"name":"No such preset"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "midifx.removePreset", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "midifx.removePreset", { notAParam: 1 }, -32602)));
+});
+
 describe("midifx.catalog", () => {
   test("example: The built-in arpeggiator comes first", () => withServer([], (s) => expectResult(s, "midifx.catalog", {}, {"effects":[{"kind":"builtin","name":"arpeggiator","title":"Arpeggiator","description":"Plays held notes one at a time in a pattern, synced to the track's clock.","source":"built-in","path":"","from":""}]}, ["/effects/0/name","/effects/0/kind"])));
   test("over OSC: The built-in arpeggiator comes first", () => withServer([], (s) => expectOscAccepted(s, "midifx.catalog", [])));

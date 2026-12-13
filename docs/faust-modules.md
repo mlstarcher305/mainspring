@@ -14,6 +14,8 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Clav | `modules/instruments/clav.dsp` | Electric clavichord for funk: short struck strings through two pickups that pull together or against each other, stopped dead on key up, 10 voices |
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
+| 808 Bass | `modules/instruments/bass808.dsp` | The long booming bass of hip-hop: a sine that drops onto its note like a kick and rings for seconds, with drive for small speakers and slides between notes |
+| Bass Guitar | `modules/instruments/bassguitar.dsp` | Electric bass: fingered or picked, neck or bridge pickup, a tone knob, palm mutes and an amp that growls, 4 voices |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
 | Bells | `modules/instruments/bells.dsp` | Struck metal that rings on: church bell, tubular chimes, handbells and a singing bowl, each pitch slowly warbling, 8 voices |
@@ -26,10 +28,12 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
+| Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
 | Dub Echo | `modules/effects/dub.dsp` | Tape-style echo whose repeats get thinner, dirtier and less steady, and build into a howl with feedback past 1 |
+| Taps | `modules/effects/taps.dsp` | Rhythm delay: echoes fall on a pattern of eight steps of the clock, a tresillo or a gallop, bouncing from side to side |
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
 | Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
@@ -39,7 +43,9 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Stutter | `modules/effects/stutter.dsp` | Beat repeat: while switched on, the last slice of sound repeats on the track's clock |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Vinyl | `modules/effects/vinyl.dsp` | An old record: crackle and pops, hiss, a worn, narrow sound and the slow pitch sway of a warped disc, for lo-fi |
+| Radio | `modules/effects/radio.dsp` | A small speaker: telephone, transistor radio, megaphone or intercom, with a narrow band, a honk, drive and static |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
+| Vibrato | `modules/effects/vibrato.dsp` | The pitch rises and falls like a singer's or a violinist's, and can wait for long notes (depth, rate, onset, spread) |
 | Doubler | `modules/effects/doubler.dsp` | Double tracking: two copies follow a few hundredths of a second behind, one to each side, wandering in time and pitch like second takes |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
 | Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock and starts on its beats |
@@ -55,7 +61,10 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
 | Overdrive | `modules/effects/overdrive.dsp` | Warmth to fuzz: drive into a soft ceiling, `bite` for a buzzier, lopsided edge, tone, level, mix |
+| Fuzz | `modules/effects/fuzz.dsp` | Fuzz box: a nearly square, buzzing wall of sound with an octave above on top, a sputter that cuts quiet notes out, and a scooped tone |
+| Fold | `modules/effects/fold.dsp` | Wavefolder: folds the tops of the wave back down for glassy, bell-like overtones that move with how loud you play |
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
+| Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
 | Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
@@ -268,6 +277,27 @@ air hissing at the pitch of the note, and a puff as each note starts.
 Harder notes are louder and brighter. Pressure on a note (MPE or aftertouch) blows harder: louder, more air and
 a deeper vibrato. Timbre brightens the note.
 
+### Reeds
+
+Accordion, harmonica, melodica and harmonium. A reed holds one steady, buzzing tone for as long as the key is
+down, and the character comes from how many reeds sound on each key.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| tone | 0 to 1 | 0.6 | How bright the reeds are |
+| musette | 0 to 1 | 0.4 | A second reed a little sharp, which beats against the first; further up it is sharper and beats faster |
+| low | 0 to 1 | 0.3 | A reed an octave below, for body |
+| high | 0 to 1 | 0 | A reed an octave above, for bite |
+| speak | 0.005 to 0.5 s | 0.04 | How long a reed takes to start sounding |
+| bend | 0 to 1 | 0 | How far under the pitch each note starts, up to a semitone and a half, as on a harmonica |
+| shake | 0 to 1 | 0 | A tremolo: the bellows shaken, or a hand opening and closing over a harmonica |
+| nasal | 0 to 1 | 0 | A small, boxy body: harmonica and melodica |
+| release | 0.01 to 2 s | 0.08 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+A harder key is more air: louder and a little brighter. With note expression, pressure does the same while a
+note is held. Up to 8 notes at once.
+
 ### Brass
 
 Horns. What makes brass sound like brass is that it gets brighter as it gets louder: each note swells open
@@ -416,6 +446,43 @@ the percussion are. Automate `rotary` between 1 and 2 for the classic speed chan
 The Bass plays one note at a time. Write notes that overlap in the piano roll and the pitch slides from one
 to the next; leave a gap and each note starts on its own pitch.
 
+### Bass Guitar
+
+An electric bass: a heavy string, plucked with a finger or a pick and heard through a pickup.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| pluck | 0 to 1 | 0.3 | From the soft pad of a finger to a hard pick, which is brighter and has a click |
+| pickup | 0 to 1 | 0.3 | Where the string is heard: by the neck it is round and deep, by the bridge thin and growling |
+| tone | 0 to 1 | 0.6 | The tone knob: how much of the top is let through |
+| decay | 0.3 to 30 s | 10 | How long an open A rings; higher notes ring shorter |
+| mute | 0 to 1 | 0 | A palm resting on the strings: a short, dull thud |
+| growl | 0 to 1 | 0.2 | How hard the amp is pushed; it flattens the pluck and holds the note up |
+| release | 0.01 to 3 s | 0.12 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+A harder key is louder and brighter. With note expression, pressing on a held note damps it like a finger laid
+on the string. Up to 4 notes at once, so a note can ring on under the next as it does across two strings.
+
+### 808 Bass
+
+The long, booming bass of hip-hop and trap: a sine that starts a little high and drops onto its note like a
+kick drum, then rings for seconds. One note at a time; a new note over a held one slides there.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| decay | 0.1 to 10 s | 2.5 | How long a note rings while the key is held |
+| drop | 0 to 36 st | 12 | How far above the note it starts |
+| drop time | 5 to 300 ms | 40 | How long the drop takes |
+| punch | 0 to 1 | 0.4 | A click at the very start, like the beater of a kick |
+| drive | 0 to 1 | 0.35 | Pushes the sine into a soft ceiling: more overtones, more level |
+| glide | 0 to 1 s | 0.08 | How long the pitch takes to slide to the next held note |
+| release | 0.01 to 3 s | 0.12 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+A pure sine this low is felt on big speakers and missing on small ones; drive adds the overtones a phone or
+laptop can play. Short decay with a long drop makes a kick or a tom of it.
+
 ### Strings
 
 | Parameter | Range | Start | What it does |
@@ -485,6 +552,23 @@ that one plays ([Mixing: Sidechain](MIXING.md#sidechain)).
 | ping pong | 0 to 1 | 1 | 1 bounces repeats left and right, 0 keeps them in place |
 | tone | 500 to 18000 Hz | 4500 | Each repeat gets darker |
 | mix | 0 to 1 | 0.3 | Echo level added to the dry sound |
+
+### Taps
+
+A delay that answers with a rhythm. Eight steps of the track's own clock follow every sound, and the pattern
+says on which of them an echo falls. One hit on a snare comes back as a tresillo or a gallop.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| pattern | Tresillo, Gallop, Off beats, Swung pairs, Long short short, Two, Scatter, Every step | Tresillo | On which of the eight steps an echo falls |
+| step | Sixteenth, Eighth triplet, Eighth, Dotted eighth, Quarter | Sixteenth | How long a step is, as a note of the track's clock |
+| shape | -1 to 1 | -0.4 | Below 0 the echoes die away, above 0 they build up, 0 keeps them even |
+| spread | 0 to 1 | 1 | How far the echoes bounce between left and right; every other echo goes to the other side |
+| feedback | 0 to 0.9 | 0.3 | How much of the whole figure comes round again after the eighth step |
+| tone | 500 to 18000 Hz | 6000 | Echoes above this are taken off, and more so on each round |
+| mix | 0 to 1 | 0.3 | How loud the echoes are beside the sound itself |
+
+Both sides go into the echoes as one. A change of tempo moves the echoes at once, without bending their pitch.
 
 ### Dub Echo
 
@@ -707,6 +791,24 @@ Compressor with a key.
 | release | 0.05 to 1 | 0.6 | How long it takes to come back, as a part of the cycle |
 | curve | 0 to 1 | 0.35 | How it comes back: 0 fast at first, 1 slow at first and then all at once |
 
+### Radio
+
+The sound of a small speaker: a telephone, a transistor radio, a megaphone, a voice over an intercom.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| low | 80 to 2000 Hz | 400 | Nothing under this gets through |
+| high | 800 to 12000 Hz | 3200 | Nothing over this gets through; it never goes under one and a half times `low` |
+| honk | 0 to 1 | 0.3 | A boxy peak in the middle of the band, the horn of a megaphone |
+| drive | 0 to 1 | 0.3 | How hard the small speaker is pushed; quiet sounds come up and loud ones rattle |
+| static | 0 to 1 | 0 | Hiss from the air, heard through the same speaker |
+| mono | 0 to 1 | 1 | 1 is one speaker, as these things are; 0 keeps left and right apart |
+| level | -24 to 12 dB | 0 | Output level of the speaker's sound |
+| mix | 0 to 1 | 1 | The speaker's sound against the original |
+
+The static is made by the effect, so it is there when the track is silent too. Automate `mix` from 1 to 0 for
+the moment a song opens up from a radio into the full band.
+
 ### Vinyl
 
 Makes a track sound as if it is playing from a record. The crackle and hiss are there whether or not anything
@@ -736,6 +838,39 @@ For the saturation and wow of tape without the dust use Tape.
 Lows under 120 Hz are trimmed before the ceiling so bass notes stay clear. For a bass that keeps its bottom,
 turn `mix` down so the original comes through beside the driven sound.
 
+### Fuzz
+
+A fuzz box. The sound is pushed so far into a hard ceiling that it comes out nearly square, thick and buzzing,
+and holds its level as a note fades.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| fuzz | 6 to 60 dB | 36 | How hard the sound is pushed |
+| octave | 0 to 1 | 0 | How much of the folded-over wave is mixed in, which sings an octave above the note |
+| sputter | 0 to 1 | 0 | Notes quieter than this break up and cut out, like a pedal on a dying battery |
+| tone | 0 to 1 | 0.5 | 0 = dark, 0.5 = the middle scooped out, 1 = thin and bright |
+| level | -30 to 12 dB | -6 | Output level of the fuzz |
+| mix | 0 to 1 | 1 | 0 = the original only, 1 = the fuzz only |
+
+The octave is clearest on single notes high up the neck; chords turn to a ring-modulated clang, which is
+its own sound. Overdrive is the gentler one: it keeps the playing's dynamics, and Fuzz flattens them.
+
+### Fold
+
+A wavefolder. A fuzz flattens the top of a wave; Fold turns it back down, and a louder wave is folded again
+and again. A plain tone grows glassy, bell-like overtones that change as the playing gets louder and softer.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| fold | 0 to 1 | 0.4 | How hard the sound is pushed into the folds; at 0 it is only rounded |
+| symmetry | -1 to 1 | 0 | Off centre, the two halves fold differently and the octave above appears |
+| tone | 200 to 18000 Hz | 9000 | Overtones above this are taken off |
+| level | -24 to 12 dB | 0 | Output level of the folded sound |
+| mix | 0 to 1 | 1 | Folded sound against the original |
+
+It suits simple sounds best: a sine or triangle from Waves, a bass, an electric piano. Chords turn to noise
+quickly. Automate `fold`, or put a modulator on it, for a sweep no filter makes.
+
 ### Gate
 
 | Parameter | Range | Start | What it does |
@@ -747,6 +882,22 @@ turn `mix` down so the original comes through beside the driven sound.
 | release | 5 to 2000 ms | 120 | How fast it closes after that |
 
 Both sides open and close together, from the louder of the two.
+
+### Swell
+
+Takes the start off every note and fades it in, the way a guitarist rides a volume pedal. A guitar, a piano or
+a plucked synth comes up like a bowed string. The effect listens to the playing to find the notes: a note
+starts when the sound comes back after a gap, or when the level jumps while the last note is still ringing.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| attack | 10 to 3000 ms | 250 | How long each note takes to come up |
+| threshold | -70 to -10 dB | -45 | How loud the playing must be to count as a note; the note is over at half of that |
+| retrigger | 0 to 1 | 0.6 | How easily a louder note over a ringing one starts a new fade; 0 means only after a gap |
+| depth | 0 to 1 | 1 | How far down a note starts: 1 is from silence, 0.5 leaves half the attack in |
+
+Put it before a delay or a reverb, so the echoes of the last note ring on under the next fade. Both sides fade
+together, from the louder of the two.
 
 ### Multiband
 
@@ -997,6 +1148,20 @@ and each wanders a little in time and pitch the way a second take does, never in
 
 Chorus moves its copies in a steady cycle and close behind, which is heard as a shimmer; Doubler's copies are
 far enough behind and irregular enough to be heard as more players.
+
+### Vibrato
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| depth | 0 to 100 cents | 25 | How far the pitch moves each way; 100 is a semitone |
+| rate | 0.5 to 12 Hz | 5.5 | How many times a second it rises and falls |
+| onset | 0 to 2 s | 0 | How long a note is held before the vibrato comes in, growing over a quarter of a second; 0 = always on |
+| spread | 0 to 1 | 0 | How far apart in the cycle the two sides are; 1 is a quarter of a cycle, for width |
+
+There is no plain sound underneath, so the whole sound moves in pitch, where Chorus mixes moving copies with the
+original. The sound comes out 21.5 ms later than it went in, which the module declares so Signalbox lines the track up again. With `onset` the effect listens to the level: a note
+counts as held from when the sound comes up until it has died away, so short notes stay plain and long ones get
+the vibrato, the way players add it. Notes that run into each other without a gap count as one.
 
 ### Flanger
 

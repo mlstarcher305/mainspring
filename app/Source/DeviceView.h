@@ -59,6 +59,8 @@ public:
         // (index -1) or replace one, and a plugin effect's own window.
         std::function<void(const std::string& track, int index, juce::Component& target)> midiFxMenu;
         std::function<void(const std::string& track, int index)> openMidiFxEditor;
+        // Adds a MIDI effect's Presets submenu to its card's menu (nothing for an effect that keeps none here).
+        std::function<void(const std::string& track, int index, juce::PopupMenu& menu)> midiFxPresetItems;
         std::function<void(const juce::String&)> log;
         // What a sound is, in a sentence, for the tip on its card's title ("" when nobody knows).
         std::function<juce::String(const std::string& kind, const std::string& name, const std::string& path)> about;
@@ -66,6 +68,8 @@ public:
         std::function<juce::String(const std::string& kind, const std::string& path, const std::vector<ParameterValueInfo>& now)> preset;
         // Opens the presets of the sound in a slot as a menu at a place on a card (a click on the preset's name).
         std::function<void(const std::string& strip, int slot, juce::Component& target, juce::Rectangle<int> at)> presetMenu;
+        // Moves the sound in a slot to its next (by 1) or previous (by -1) preset: the arrows beside the name.
+        std::function<void(const std::string& strip, int slot, int by)> stepPreset;
         // A library item (plugin, sound, file) dropped on a strip; slot -1
         // means "wherever it fits".
         std::function<void(const std::string& strip, int slot, const LibraryItem& item)> dropItem;

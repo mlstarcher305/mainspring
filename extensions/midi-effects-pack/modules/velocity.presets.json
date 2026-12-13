@@ -1,0 +1,36 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "As played",
+      "values": {}
+    },
+    {
+      "name": "Soft touch",
+      "values": {
+        "scale": 0.6,
+        "highest": 90
+      }
+    },
+    {
+      "name": "Even",
+      "values": {
+        "lowest": 90,
+        "highest": 100
+      }
+    },
+    {
+      "name": "Loose hands",
+      "values": {
+        "random": 20
+      }
+    },
+    {
+      "name": "Hard",
+      "values": {
+        "scale": 1.5,
+        "lowest": 80
+      }
+    }
+  ]
+}

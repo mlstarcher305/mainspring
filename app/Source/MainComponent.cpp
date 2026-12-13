@@ -605,6 +605,7 @@ MainComponent::MainComponent() {
     };
     devHost.midiFxMenu = [this](const std::string& track, int index, juce::Component& t) { showMidiFxMenu(track, index, t); };
     devHost.openMidiFxEditor = [this](const std::string& track, int index) { openMidiFxEditor(track, index); };
+    devHost.midiFxPresetItems = [this](const std::string& track, int index, juce::PopupMenu& menu) { addMidiFxPresetItems(menu, track, index); };
     devHost.log = [this](const juce::String& line) { log(line); };
     devHost.about = [this](const std::string& kind, const std::string& name, const std::string& path) -> juce::String {
         if (kind == "builtin") {
@@ -620,6 +621,15 @@ MainComponent::MainComponent() {
             it = aboutByPath_.emplace(path, juce::String()).first;
         }
         return it->second;
+    };
+    devHost.stepPreset = [this](const std::string& strip, int slot, int by) {
+        if (!api_) return;
+        try {
+            api::CallContext ctx;
+            api_->api().call("mixer.stepPreset", api::json{{"strip", strip}, {"slot", slot}, {"by", by}}, ctx);
+        } catch (const std::exception& e) {
+            log("Presets: " + juce::String(e.what()));
+        }
     };
     devHost.presetMenu = [this](const std::string& strip, int slot, juce::Component& target, juce::Rectangle<int> at) {
         // The same Presets submenu the slot's menu has, shown by itself under the name.
@@ -1915,6 +1925,51 @@ void MainComponent::addModulePresetItems(juce::PopupMenu& menu, const std::strin
                                 if (!safe || r != 1) return;
                                 const auto name = aw->getTextEditorContents("name").trim();
                                 if (call("mixer.savePreset", name).is_object()) safe->log("Saved the preset \"" + name + "\".");
+                            }),
+                            true);
+    });
+    if (remove.getNumItems() > 0) presets.addSubMenu("Remove", remove);
+    menu.addSubMenu("Presets", presets);
+}
+
+// The Presets submenu of a MIDI effect's card: the effect's own and the ones people saved (midifx.presets).
+void MainComponent::addMidiFxPresetItems(juce::PopupMenu& menu, const std::string& track, int index) {
+    if (!api_) return;
+    juce::Component::SafePointer<MainComponent> safe(this);
+    auto call = [safe, track, index](const char* method, const juce::String& name) -> api::json {
+        if (!safe || !safe->api_) return nullptr;
+        api::json params{{"track", track}, {"index", index}};
+        if (name.isNotEmpty()) params["name"] = name.toStdString();
+        try {
+            api::CallContext ctx;
+            return safe->api_->api().call(method, params, ctx);
+        } catch (const std::exception& e) {
+            safe->log("Presets: " + juce::String(e.what()));
+            return nullptr;
+        }
+    };
+    const api::json list = call("midifx.presets", {});
+    if (!list.is_object() || !list.value("canSave", false)) return;
+    juce::PopupMenu presets, remove;
+    for (const auto& one : list["presets"]) {
+        const juce::String name(one.value("name", std::string()));
+        presets.addItem(name, true, one.value("current", false), [call, name] { call("midifx.applyPreset", name); });
+        if (one.value("source", std::string()) == "user")
+            remove.addItem(name, [safe, call, name] {
+                if (call("midifx.removePreset", name).is_object() && safe) safe->log("Removed the preset \"" + name + "\".");
+            });
+    }
+    if (presets.getNumItems() > 0) presets.addSeparator();
+    presets.addItem("Save preset...", [safe, call] {
+        if (!safe) return;
+        auto* aw = new juce::AlertWindow("Save preset", "A name for this preset:", juce::MessageBoxIconType::NoIcon);
+        aw->addTextEditor("name", "My preset");
+        aw->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        aw->enterModalState(true, juce::ModalCallbackFunction::create([safe, aw, call](int r) {
+                                if (!safe || r != 1) return;
+                                const auto name = aw->getTextEditorContents("name").trim();
+                                if (call("midifx.savePreset", name).is_object()) safe->log("Saved the preset \"" + name + "\".");
                             }),
                             true);
     });

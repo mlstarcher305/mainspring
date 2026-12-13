@@ -8034,6 +8034,130 @@ export const commands = [
   },
   {
     "namespace": "midifx",
+    "verb": "presets",
+    "method": "midifx.presets",
+    "summary": "List the presets of a MIDI effect.",
+    "description": "Presets are named sets of parameter values. A WebAssembly MIDI effect brings its own in a NAME.presets.json file beside it, the built-in effects (arpeggiator, chord, scale, note-length) come with theirs, and people save more with midifx.savePreset. A plugin has none here, and canSave is false for it. Sorted by name; a saved preset hides an effect's own preset of the same name. `current` marks the preset the effect's parameters sit on.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "index",
+        "flag": "index",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The effect's place in the chain, from 0."
+      }
+    ]
+  },
+  {
+    "namespace": "midifx",
+    "verb": "apply-preset",
+    "method": "midifx.applyPreset",
+    "summary": "Set a MIDI effect's parameters to a preset.",
+    "description": "Every parameter the preset names goes to its value and the others go back to how they start, in one undo step. A value for a parameter the effect does not have is skipped; `set` counts the ones that were set.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "index",
+        "flag": "index",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The effect's place in the chain, from 0."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The preset's name, from midifx.presets."
+      }
+    ]
+  },
+  {
+    "namespace": "midifx",
+    "verb": "save-preset",
+    "method": "midifx.savePreset",
+    "summary": "Save a MIDI effect's parameter values as a preset.",
+    "description": "Writes the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/midi-effects/EFFECT/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; an effect's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \\ : * ? \" < > |. Plugins keep their own presets and cannot be saved here.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "index",
+        "flag": "index",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The effect's place in the chain, from 0."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "What to call the preset."
+      }
+    ]
+  },
+  {
+    "namespace": "midifx",
+    "verb": "remove-preset",
+    "method": "midifx.removePreset",
+    "summary": "Remove a MIDI effect preset someone saved.",
+    "description": "Moves the preset's file to ~/.signalbox/removed, so a slip can be undone by moving it back. Presets that came with an effect stay; if a saved preset was hiding one of those, the effect's own shows again.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "index",
+        "flag": "index",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The effect's place in the chain, from 0."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The preset's name, from midifx.presets."
+      }
+    ]
+  },
+  {
+    "namespace": "midifx",
     "verb": "catalog",
     "method": "midifx.catalog",
     "summary": "What can go in a MIDI-effect chain on this computer.",

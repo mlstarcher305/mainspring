@@ -1,0 +1,11 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Volume pedal", "values": {} },
+    { "name": "Bowed", "values": { "attack": 600, "retrigger": 0.4 } },
+    { "name": "Just the pick off", "values": { "attack": 40, "retrigger": 0.8 } },
+    { "name": "Slow pad from chords", "values": { "attack": 1800, "retrigger": 0.3 } },
+    { "name": "Half swell", "values": { "depth": 0.6, "attack": 300 } },
+    { "name": "Only after a gap", "values": { "retrigger": 0, "attack": 400 } }
+  ]
+}

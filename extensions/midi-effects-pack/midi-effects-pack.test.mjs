@@ -4,15 +4,15 @@
 // SPDX-License-Identifier: MIT
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its ten MIDI effects show up and load into a MIDI track', async () => {
+test('its thirteen MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Hold', 'Key range', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'Key range', 'Lay back', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -51,8 +51,9 @@ async function load(name) {
   return {
     params,
     set: (id, value) => x.sb_set_param(params.findIndex((p) => p.id === id), value),
-    block(messages, frames = 512) {
-      if (x.sb_time) x.sb_time(120, 0, 1);
+    // `time` is the clock at the start of the block: tempo, place in quarters, playing or not.
+    block(messages, frames = 512, time = [120, 0, 1]) {
+      if (x.sb_time) x.sb_time(...time);
       for (const [status, d1, d2, frame = 0] of messages) x.sb_midi(status, d1, d2, frame);
       const count = x.sb_process_midi(frames);
       const out = new Int32Array(x.memory.buffer, x.sb_midi_out(), count * 4);
@@ -258,4 +259,186 @@ test('One note: of the keys held only the lowest, highest or latest sounds, and 
   assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x90, 64, 100, 0], [0xa0, 60, 40, 1], [0xa0, 64, 40, 2], [0xb0, 1, 64, 3], [0xe0, 0, 70, 4]]),
     [[0x90, 60, 100, 0], [0xa0, 60, 40, 1], [0xb0, 1, 64, 3], [0xe0, 0, 70, 4]]);
   assert.deepEqual(fx.block([[0xb0, 123, 0, 0], [0x80, 60, 0, 1], [0x80, 64, 0, 2]]), [[0xb0, 123, 0, 0]]);
+});
+
+test('Lay back: every note comes late by a fixed and a loose amount, ends as late as it began, and chords stay together', async () => {
+  const fx = await load('lay-back');
+  assert.deepEqual(fx.params.map((p) => p.id), ['late', 'loose', 'chords']);
+  assert.equal(fx.params[0].unit, 'ms');
+  assert.deepEqual(fx.params[2].choices, ['Every note for itself', 'Stay together']);
+  // 10 ms at 48 kHz is 480 samples: the note starts later in this block and ends in the next.
+  // Everything that is not a note passes as it comes.
+  fx.set('late', 10);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0xb0, 1, 64, 5], [0x80, 60, 0, 100]]), [[0xb0, 1, 64, 5], [0x90, 60, 100, 480]]);
+  assert.deepEqual(fx.block([]), [[0x80, 60, 0, 68]]);
+  // A note that starts and stops on the same sample still starts first.
+  assert.deepEqual(fx.block([[0x90, 62, 100, 0], [0x80, 62, 0, 0]]), [[0x90, 62, 100, 480], [0x80, 62, 0, 480]]);
+  // A change of "late" while a key is down does not move its end.
+  fx.block([[0x91, 40, 90, 0]]);
+  fx.set('late', 0);
+  assert.deepEqual(fx.block([[0x81, 40, 0, 10]]), [[0x81, 40, 0, 490]]);
+  // With nothing set it passes notes as they come.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 3], [0x80, 60, 0, 9]]), [[0x90, 60, 100, 3], [0x80, 60, 0, 9]]);
+  // Loose: each note is late by its own amount, up to 5 ms (240 samples) here, and ends as late.
+  fx.set('loose', 5);
+  fx.set('chords', 0);
+  const starts = [];
+  for (let i = 0; i < 40; ++i) {
+    const out = fx.block([[0x90, 60, 100, 0], [0x80, 60, 0, 200]]);
+    assert.deepEqual(out.map((m) => m[0]), [0x90, 0x80]);
+    assert.equal(out[1][3] - out[0][3], 200, 'the note keeps its length');
+    assert.ok(out[0][3] >= 0 && out[0][3] <= 240);
+    starts.push(out[0][3]);
+  }
+  assert.ok(new Set(starts).size > 20, 'the amounts differ');
+  assert.ok(Math.max(...starts) > 150 && Math.min(...starts) < 90, 'and cover the range');
+  // The notes of a chord each go their own way, or stay together.
+  let apart = 0;
+  for (let i = 0; i < 20; ++i) {
+    const on = fx.block([[0x90, 60, 100, 0], [0x90, 64, 100, 1], [0x90, 67, 100, 2]]);
+    // Each key's lateness is where it came out less where it went in (samples 0, 1 and 2).
+    apart += new Set(on.map((m) => m[3] - [60, 64, 67].indexOf(m[1]))).size > 1 ? 1 : 0;
+    fx.block([[0x80, 60, 0, 0], [0x80, 64, 0, 0], [0x80, 67, 0, 0]]);
+    fx.block([]);
+  }
+  assert.ok(apart > 15, 'for itself, the notes of a chord spread');
+  fx.set('chords', 1);
+  for (let i = 0; i < 20; ++i) {
+    const on = fx.block([[0x90, 60, 100, 0], [0x90, 64, 100, 1], [0x90, 67, 100, 2]]);
+    assert.deepEqual(on.map((m) => m[1]), [60, 64, 67]);
+    assert.deepEqual(on.map((m) => m[3] - on[0][3]), [0, 1, 2], 'together, they keep their places');
+    fx.block([[0x80, 60, 0, 0], [0x80, 64, 0, 0], [0x80, 67, 0, 0]]);
+    fx.block([]);
+  }
+  // All notes off takes back a note that has not started yet; its note-off still passes.
+  fx.set('loose', 0);
+  fx.set('late', 20);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0xb0, 123, 0, 10]]), [[0xb0, 123, 0, 10]]);
+  assert.deepEqual(fx.block([]), []);
+});
+
+test('Euclid: held keys play on hits spread evenly over the steps of the clock, and stop with the keys', async () => {
+  const fx = await load('euclid');
+  assert.deepEqual(fx.params.map((p) => p.id), ['hits', 'steps', 'rotate', 'rate', 'gate']);
+  // At 120 BPM and 48 kHz a sixteenth is 6000 samples, so 48000 samples are eight steps.
+  // 3 over 8 is the tresillo: steps 0, 3 and 6. Each note lasts half a step. The key itself is not passed on.
+  const bar = (messages, quarter = 0, playing = 1) => fx.block(messages, 48000, [120, quarter, playing]);
+  const starts = (out) => out.filter((m) => (m[0] & 0xf0) === 0x90).map((m) => m[3]);
+  let out = bar([[0x90, 60, 100, 0]]);
+  assert.deepEqual(out, [[0x90, 60, 100, 0], [0x80, 60, 0, 3000], [0x90, 60, 100, 18000], [0x80, 60, 0, 21000], [0x90, 60, 100, 36000], [0x80, 60, 0, 39000]]);
+  // The rhythm sits on the clock: the next two beats are the same, and a block that starts between steps
+  // waits for the next one.
+  assert.deepEqual(starts(bar([], 2)), [0, 18000, 36000]);
+  assert.deepEqual(starts(fx.block([], 12000, [120, 4.625, 1])), [3000]);
+  // A chord plays on every hit, each key as hard as it was pressed, and a key pressed after a hit in
+  // the same block waits for the next.
+  out = bar([[0x90, 64, 80, 100]], 8);
+  assert.deepEqual(out.filter((m) => m[0] === 0x90).map((m) => [m[1], m[2], m[3]]),
+    [[60, 100, 0], [60, 100, 18000], [64, 80, 18000], [60, 100, 36000], [64, 80, 36000]]);
+  // Keys up: nothing more starts, and nothing is left sounding.
+  out = bar([[0x80, 60, 0, 0], [0x80, 64, 0, 0]], 10);
+  assert.deepEqual(out, []);
+  // Other rhythms: 5 over 8 is the cinquillo, 4 over 16 four on the floor in sixteenths, and more hits
+  // than steps is every step.
+  const rhythm = (hits, steps, rotate = 0) => {
+    fx.set('hits', hits);
+    fx.set('steps', steps);
+    fx.set('rotate', rotate);
+    const on = starts(fx.block([[0x90, 60, 100, 0]], 6000 * steps, [120, 0, 1])).map((f) => f / 6000);
+    fx.block([[0x80, 60, 0, 0]], 6000 * steps, [120, steps / 4, 1]);
+    return on;
+  };
+  assert.deepEqual(rhythm(5, 8), [0, 2, 4, 5, 7]);
+  assert.deepEqual(rhythm(4, 16), [0, 4, 8, 12]);
+  assert.deepEqual(rhythm(9, 4), [0, 1, 2, 3]);
+  assert.equal(rhythm(7, 12).length, 7);
+  assert.equal(rhythm(5, 16).length, 5);
+  // Rotate starts the rhythm on a later step of it.
+  assert.deepEqual(rhythm(3, 8, 3), [0, 3, 5]);
+  // Step: in eighths the tresillo takes twice as long. Gate 1 holds each note until the next hit.
+  fx.set('hits', 3);
+  fx.set('steps', 8);
+  fx.set('rotate', 0);
+  fx.set('rate', 1);
+  fx.set('gate', 1);
+  out = fx.block([[0x90, 60, 100, 0]], 96000, [120, 0, 1]);
+  assert.deepEqual(out, [[0x90, 60, 100, 0], [0x80, 60, 0, 12000], [0x90, 60, 100, 36000], [0x80, 60, 0, 48000], [0x90, 60, 100, 72000], [0x80, 60, 0, 84000]]);
+  fx.block([[0x80, 60, 0, 0]], 512, [120, 4, 1]);
+  fx.set('rate', 3);
+  fx.set('gate', 0.5);
+  // With the clock stopped the rhythm starts on the first key, wherever in the block that is.
+  out = fx.block([[0x90, 62, 90, 200]], 24000, [120, 7.3, 0]);
+  assert.deepEqual(out, [[0x90, 62, 90, 200], [0x80, 62, 0, 3200], [0x90, 62, 90, 18200], [0x80, 62, 0, 21200]]);
+  assert.deepEqual(starts(fx.block([], 24000, [120, 7.3, 0])), [12200]);
+  // All notes off lets go of the keys and ends what sounds; other messages pass.
+  fx.block([[0x80, 62, 0, 0]], 512, [120, 0, 0]);
+  fx.set('rate', 0);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0]], 512, [120, 0, 1]), [[0x90, 60, 100, 0]]);
+  out = fx.block([[0xb0, 1, 64, 5], [0xb0, 123, 0, 10]], 512, [120, 512 / 24000, 1]);
+  assert.deepEqual(out, [[0xb0, 1, 64, 5], [0x80, 60, 0, 10], [0xb0, 123, 0, 10]]);
+  assert.deepEqual(fx.block([], 48000, [120, 2, 1]), []);
+});
+
+test('Accent: notes on the strong steps of the clock play harder, the rest softer, and a stopped clock leaves them alone', async () => {
+  const fx = await load('accent');
+  assert.deepEqual(fx.params.map((p) => p.id), ['rate', 'group', 'first', 'harder', 'softer']);
+  // At 120 BPM and 48 kHz a sixteenth is 6000 samples. As it starts, every fourth sixteenth is strong:
+  // 80 goes halfway to 127 on the beat and loses 0.8 * 0.3 of itself between beats.
+  const bar = (messages, quarter = 0, playing = 1) => fx.block(messages, 48000, [120, quarter, playing]);
+  const hard = (out) => out.filter((m) => m[0] === 0x90).map((m) => m[2]);
+  const sixteenths = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [0x90, 60 + i, 80, i * 6000]);
+  let out = bar(sixteenths);
+  assert.deepEqual(hard(out), [104, 61, 61, 61, 104, 61, 61, 61]);
+  // Keys, places and everything that is not a note-on stay as they were.
+  assert.deepEqual(out.map((m) => [m[1], m[3]]), sixteenths.map((m) => [m[1], m[3]]));
+  assert.deepEqual(bar([[0x80, 60, 64, 10], [0xb0, 1, 99, 20], [0x90, 61, 0, 30]], 2), [[0x80, 60, 64, 10], [0xb0, 1, 99, 20], [0x90, 61, 0, 30]]);
+  // The steps sit on the clock, wherever a block starts: at quarter 0.75 the beat is 6000 samples in.
+  assert.deepEqual(hard(bar([[0x90, 60, 80, 0], [0x90, 60, 80, 6000]], 0.75)), [61, 104]);
+  // A note a little early or late still counts as on its step; halfway between two it is on neither.
+  assert.deepEqual(hard(bar([[0x90, 60, 80, 1200], [0x90, 60, 80, 22900], [0x90, 60, 80, 3000]])), [104, 104, 61]);
+  // Every second quarter starting at the second one is the backbeat.
+  fx.set('rate', 0);
+  fx.set('group', 2);
+  fx.set('first', 1);
+  assert.deepEqual(hard(fx.block([0, 1, 2, 3].map((i) => [0x90, 60, 80, i * 24000]), 96000, [120, 0, 1])), [61, 104, 61, 104]);
+  // Every third eighth, and how much harder and softer: all the way is 127, and never softer than 1.
+  fx.set('rate', 1);
+  fx.set('group', 3);
+  fx.set('first', 0);
+  fx.set('harder', 1);
+  fx.set('softer', 1);
+  assert.deepEqual(hard(fx.block([0, 1, 2, 3, 4, 5].map((i) => [0x90, 60, i ? 80 : 3, i * 12000]), 72000, [120, 0, 1])), [127, 16, 16, 127, 16, 16]);
+  assert.deepEqual(hard(bar([[0x90, 60, 2, 12000]])), [1]);
+  fx.set('harder', 0);
+  fx.set('softer', 0);
+  assert.deepEqual(hard(bar(sixteenths)), sixteenths.map(() => 80));
+  // With the clock stopped there is no beat to go by.
+  fx.set('harder', 1);
+  assert.deepEqual(hard(bar([[0x90, 60, 80, 0]], 0, 0)), [80]);
+});
+
+test('the presets beside the effects name parameters the effect has, at values it takes', async () => {
+  const folder = new URL('./modules/', import.meta.url);
+  const files = readdirSync(folder).filter((f) => f.endsWith('.presets.json'));
+  assert.ok(files.length >= 5);
+  for (const file of files) {
+    const name = file.replace('.presets.json', '');
+    assert.ok(existsSync(new URL(`${name}.wasm`, folder)), `${file} is beside its effect`);
+    const fx = await load(name);
+    const { format, presets } = JSON.parse(readFileSync(new URL(file, folder), 'utf8'));
+    assert.equal(format, 'signalbox-presets');
+    assert.ok(presets.length >= 3, file);
+    assert.equal(new Set(presets.map((p) => p.name)).size, presets.length, `${file}: every name once`);
+    // The first one is the effect as it starts.
+    assert.deepEqual(presets[0].values, {}, file);
+    for (const preset of presets) {
+      assert.match(preset.name, /^[^/\\:*?"<>|]{1,80}$/, `${file}: ${preset.name}`);
+      for (const [id, value] of Object.entries(preset.values)) {
+        const param = fx.params.find((p) => p.id === id);
+        assert.ok(param, `${file}: ${preset.name} names ${id}`);
+        assert.ok(value >= param.min && value <= param.max, `${file}: ${preset.name} sets ${id} to ${value}`);
+        if (param.choices) assert.ok(Number.isInteger(value), `${file}: ${preset.name} picks a whole choice for ${id}`);
+      }
+    }
+  }
 });

@@ -43,7 +43,11 @@ struct ModulePreset {
 // The presets of the module file `module`, sorted by name; a person's own
 // hides the module's preset of the same name. `modulesDir` is the modules
 // folder (ApiHost::modulesFolder()), which the presets folder sits beside.
-std::vector<ModulePreset> modulePresets(const std::string& modulesDir, const std::filesystem::path& module);
+// A person's own are in presets/NAME there, or in presets/GROUP/NAME when
+// `group` is given ("midi-effects" for MIDI effects, whose names would
+// otherwise run into those of sounds).
+std::vector<ModulePreset> modulePresets(const std::string& modulesDir, const std::filesystem::path& module,
+                                        const std::string& group = {});
 
 // The preset a sound is on: the first of `presets` that would leave every
 // one of the parameters in `now` where it is (what the preset names at its

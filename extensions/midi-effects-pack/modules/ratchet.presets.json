@@ -1,0 +1,39 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Doubles",
+      "values": {}
+    },
+    {
+      "name": "Triplet threes",
+      "values": {
+        "repeats": 3,
+        "time": 2
+      }
+    },
+    {
+      "name": "Buzz roll",
+      "values": {
+        "repeats": 8,
+        "time": 3,
+        "fade": 0.9
+      }
+    },
+    {
+      "name": "Now and then",
+      "values": {
+        "repeats": 4,
+        "chance": 30
+      }
+    },
+    {
+      "name": "Eighths, dying away",
+      "values": {
+        "repeats": 4,
+        "time": 0,
+        "fade": 0.6
+      }
+    }
+  ]
+}

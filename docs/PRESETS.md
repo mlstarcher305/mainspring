@@ -9,7 +9,7 @@ Signalbox, and the ones you write, all take presets. (Plugins keep their own pre
 
 Open the menu of the slot that holds the module: the instrument button on a track's header, or an effect
 slot's menu on a track or a group. **Presets** lists the module's presets. Picking one is a single undo step.
-The preset the sound is on has a tick and is written beside the device's name on its card in the Devices view, until a knob is turned. Click that name on the card and the presets open right there. **Next preset** and **Previous preset** at the top step
+The preset the sound is on has a tick and is written beside the device's name on its card in the Devices view, until a knob is turned. Click that name on the card and the presets open right there. The two small arrows after the name step to the preset before and the one after. **Next preset** and **Previous preset** at the top step
 through the list from there, so a few clicks audition every preset of a sound. Presets that hold the same
 values count as one place in the list.
 
@@ -51,6 +51,8 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Piano | Grand, Bright grand, Soft upright, Felt piano, Bar-room, Ballad, Short and dry, One string |
 | Electric Piano | Classic, Mellow, Bark, Bell ballad, Dry, Wide sway, Short clav-like |
 | Bass | Acid, Square acid, Sub, Round, Pluck, Growl, Long slide |
+| 808 Bass | Long 808, Clean sub, Distorted, Short and punchy, Kick drum, Sliding, Very long, Tom |
+| Bass Guitar | Fingers, Picked, Motown thump, Bridge pickup growl, Deep and round, Palm muted pick, Rock, driven, Reggae, Long notes |
 | Strings | Section, Slow pad, Bright ensemble, Solo line, Dark cellos, Glass |
 | Simple Synth | Start, Soft pad, Pluck, Hollow lead, Brass, Fat bass, Squelch |
 | Drone | Slow bed, Pure, Deep hum, Glass organ, Breath, Unsteady, Twenty second swell |
@@ -64,6 +66,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
 | Flute | Flute, Recorder, Pan pipes, Ocarina, Tin whistle, Bamboo, slow breath, Breath pad, Plain and steady |
 | Brass | Horn section, Trumpet, French horn, Trombones, Stabs, Slow swell, Muted trumpet, Growling, Synth brass |
+| Reeds | Accordion, Musette, Bandoneon, Harmonica, Blues harp, Melodica, Harmonium, Reed organ, full, Bellows shake |
 
 The bundled effects have them too:
 
@@ -71,6 +74,7 @@ The bundled effects have them too:
 | --- | --- |
 | Auto Wah | Funk guitar, Quack, Slow and vocal, Bass bubble, Closes when loud |
 | Doubler | Double tracked, Tight double, Loose second take, Thicker, not wider, Wide guitars, Soft behind, Slap either side |
+| Vibrato | Gentle, Singer, on long notes, Violin, Wide and slow, Nervous, Warped tape, Wide stereo, Seasick |
 | Chorus | Classic, Subtle width, Thick, Fast shimmer, Mono wobble |
 | Compressor | Gentle glue, Vocal, Bass hold, Drum punch, Smash, mixed in, Catch the peaks |
 | Crush | Old sampler, Eight bit, Game console, Ringing, Buzz, A little dirt |
@@ -81,6 +85,7 @@ The bundled effects have them too:
 | Plate | Vocal plate, Snare plate, Short splash, Long and dark, Bright shimmer, Drum room stand-in, Wash |
 | Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
 | Dub Echo | Dotted eighth dub, Snare throw, Runaway, Worn tape slap, Thin and far, Clean and steady, Triplet skank, All wet, for a send |
+| Taps | Tresillo, Gallop behind the beat, Off beat skank, Swung pairs, Building up, Two slow answers, Scattered wide, Rain, Middle only |
 | EQ | Flat, Rumble cut, Vocal presence, Warm, Bright, Telephone, Scoop the mids, Kick, thump and click |
 | Filter | Low-pass, Slow sweep over four bars, Wobble on the quarter, Eighth note chop, Thin it out, Radio, Whistling peak |
 | Flanger | Jet, Slow metal, Hollow, Fast warble, Thicken |
@@ -88,6 +93,9 @@ The bundled effects have them too:
 | Grains | Clean echo, Cloud, Shimmer, Backwards, Half and half, Sinking, Stutter, Fifths climbing, Smear, all wet |
 | Amp | Clean, Edge of breakup, Crunch, Roar, Scooped metal, Jazz box, Bass amp, Dirty organ, Straight to the desk |
 | Gate | Quiet the gaps, Tight drum, Turn down, not off, Chop the tail |
+| Swell | Volume pedal, Bowed, Just the pick off, Slow pad from chords, Half swell, Only after a gap |
+| Fuzz | Wall of fuzz, Octave up, Dying battery, Dark and thick, Thin rasp, Just a little hair, Synth shredder |
+| Fold | Glass, Just rounded, Bell tones from a sine, Leaning, Torn, Dark growl, A little on top |
 | Overdrive | Warm it up, Crunch, Fuzz, Bright edge, Bass grit, Dark and heavy |
 | Phaser | Slow sweep, Deep and ringing, Fast swirl, Barely there, Low growl |
 | Pitch Shifter | Fifth above, Octave up, Octave down, Two octaves down, Doubler, Climbing octaves, Sinking fifths, Chipmunk |
@@ -110,6 +118,7 @@ The bundled effects have them too:
 | Reverse | A beat backwards, Only backwards, Swells, Backwards eighths, Round and round, Wide, Whole bar, Ghost behind |
 | Brake | Tape stop, Record brought to a halt, Quick drop, Long wind down, Hiccup, Slow start |
 | Vinyl | Played a few times, Lo-fi beat, Found in the attic, Clean pressing, Warped, Crackle only, Seven inch single |
+| Radio | Telephone, Transistor radio, Megaphone, Intercom, Far station, Laptop speaker, Next room, Half and half |
 | Vocoder | Robot, Clear words, Smooth choir, Small and bright, Giant, Whisper, Under the track |
 
 ## Where they are kept
@@ -166,7 +175,56 @@ signalbox slots set t2 0 faust --path modules/instruments/organ.dsp
 signalbox mixer apply-preset t2 0 Jazz
 ```
 
+## Presets for MIDI effects
+
+MIDI effects, the ones in front of a track's instrument, keep presets the same way. Open the **...** menu on
+a MIDI effect's card in the Devices view and choose **Presets**: the effect's own are listed with a tick on
+the one it is on, **Save preset...** keeps the settings as they are under a name, and **Remove** takes one
+of your own away. Choosing a preset is one undo step.
+
+| Effect | Presets |
+| --- | --- |
+| Arpeggiator | Up in sixteenths, Up and down, two octaves, Slow thumb, Triplet rise, Sparkle, Pulsing chord, Swung and short, Latched, as played, From the outside in |
+| Chord | Major, Minor, Power chord, Octaves, Triads of the key, Sevenths of the key, Minor seventh, first inversion, Sus4 |
+| Scale | C major, A minor, D dorian, Blues in E, Black keys, The clock's key, The chord of the moment, The clock's key, others left out |
+| Note length | Eighths, Short stabs, Quarter notes, Whole bars |
+| Note echo (MIDI effects pack) | Three eighths, Dotted eighths, fading, Rising fifths, Falling octaves, One answer, a beat later, Triplet tumble |
+| Ratchet (pack) | Doubles, Triplet threes, Buzz roll, Now and then, Eighths, dying away |
+| Velocity (pack) | As played, Soft touch, Even, Loose hands, Hard |
+| Strum (pack) | Strum up, Quick flick, Slow harp, Down, Up, then down |
+| Lay back (pack) | A little behind, Dragging backbeat, Loose hands, Sloppy on purpose, On time |
+| Euclid (pack) | Tresillo, Cinquillo, Bossa nova, Bell, seven over twelve, Four on the floor, Off beats, Five over thirteen, Fast and tight |
+| Accent (pack) | On the beat, Backbeat, Offbeat eighths, Six eight lilt, Threes over fours, Downbeat only, Ghost the rest |
+
+Where they are kept:
+
+- A **WebAssembly MIDI effect** brings its presets in a `NAME.presets.json` beside its `.wasm` file, in the
+  format above. `values` maps the ids of its parameters (what `midifx.list` shows) to numbers.
+- The **built-in effects** have no file of their own, so theirs are in the modules that come with Signalbox:
+  `modules/midi-effects/arpeggiator.presets.json`, `chord.presets.json`, `scale.presets.json` and
+  `note-length.presets.json`.
+- **Presets you save** go to `~/.signalbox/presets/midi-effects/EFFECT/NAME.json`, apart from the presets of
+  sounds, so an effect and a sound with the same name do not share a folder.
+- A **plugin** used as a MIDI effect keeps its own presets; it lists none here and cannot save one.
+
+| Call | Does |
+| --- | --- |
+| `midifx.presets {track, index}` | Lists the presets (`name`, `source`, `current: true` on the one the effect is on) and says whether it can save any (`canSave`) |
+| `midifx.applyPreset {track, index, name}` | Sets the parameters the preset names and puts the rest back to how they start, one undo step; answers how many values the effect took |
+| `midifx.savePreset {track, index, name}` | Writes the current values to the presets folder |
+| `midifx.removePreset {track, index, name}` | Moves one of your own presets to `~/.signalbox/removed` |
+
+```sh
+signalbox midifx add t2 builtin --name arpeggiator
+signalbox midifx presets t2 0
+signalbox midifx apply-preset t2 0 Sparkle
+```
+
 ## For people changing the code
+
+`Session::setMidiEffectParameters` sets several of a MIDI effect's parameters as one undo step, and
+`midiEffectModule` in `server/src/ApiHostPresets.cpp` says which file an effect's presets hang on.
+
 
 `api::currentPreset(presets, parameters)` in `ApiHost.h` is the one place that decides which preset a sound is on;
 `mixer.presets` and the device cards both ask it.

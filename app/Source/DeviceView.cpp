@@ -111,6 +111,8 @@ public:
     // Over the title: what the device is. Anywhere else on the card: what the panel says about cards.
     juce::String getTooltip() override {
         if (!presetArea_.isEmpty() && presetArea_.contains(getMouseXYRelative())) return "The preset this sound is on. Click for the others.";
+        if (!previousArea_.isEmpty() && previousArea_.contains(getMouseXYRelative())) return "Previous preset";
+        if (!nextArea_.isEmpty() && nextArea_.contains(getMouseXYRelative())) return "Next preset";
         if (about_.isNotEmpty() && !folded() && header_.contains(getMouseXYRelative())) return about_;
         return view_.cards_.getTooltip();
     }
@@ -392,7 +394,7 @@ public:
         g.setFont(t.font(t.fontSize - 1.0f, !empty_));
         g.drawText(empty_ ? slotName : name_, titleArea_, juce::Justification::centredLeft, true);
         // The preset the sound is on, quieter, after the name where there is room for it.
-        presetArea_ = {};
+        presetArea_ = previousArea_ = nextArea_ = {};
         if (!empty_ && preset_.isNotEmpty()) {
             const int used = juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), name_) + 8;
             if (titleArea_.getWidth() - used > 30) {
@@ -402,6 +404,14 @@ public:
                 g.drawText(preset_, area, juce::Justification::centredLeft, true);
                 // Where a click opens the presets: the name as far as it is written.
                 presetArea_ = area.withWidth(juce::jmin(area.getWidth(), juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), preset_) + 4));
+                // After it, where there is room, two arrows that step to the preset before and after.
+                if (view_.host_.stepPreset && area.getWidth() - presetArea_.getWidth() >= 34) {
+                    previousArea_ = juce::Rectangle<int>(presetArea_.getRight() + 4, area.getY(), 14, area.getHeight());
+                    nextArea_ = previousArea_.translated(15, 0);
+                    g.setFont(t.font(t.fontSize));
+                    g.drawText(juce::String::fromUTF8("\xe2\x80\xb9"), previousArea_, juce::Justification::centred, false);
+                    g.drawText(juce::String::fromUTF8("\xe2\x80\xba"), nextArea_, juce::Justification::centred, false);
+                }
             }
         }
         if (!error_.isEmpty()) {
@@ -601,10 +611,12 @@ public:
     void mouseUp(const juce::MouseEvent& e) override {
         if (e.eventComponent != this) return;
         if (!dragged_ && !key().empty()) view_.release(key(), e.mods);
-        // A plain click on the preset's name opens the presets there.
-        if (!dragged_ && !view_.locked_ && view_.host_.presetMenu && presetArea_.contains(e.getPosition()) && !e.mods.isPopupMenu() &&
-            !e.mods.isShiftDown() && !e.mods.isCommandDown() && !e.mods.isAltDown())
+        // A plain click on the preset's name opens the presets there, and one on an arrow beside it steps.
+        if (dragged_ || view_.locked_ || e.mods.isPopupMenu() || e.mods.isShiftDown() || e.mods.isCommandDown() || e.mods.isAltDown()) return;
+        if (view_.host_.presetMenu && presetArea_.contains(e.getPosition()))
             view_.host_.presetMenu(strip_, slot_, *this, presetArea_);
+        else if (view_.host_.stepPreset && (previousArea_.contains(e.getPosition()) || nextArea_.contains(e.getPosition())))
+            view_.host_.stepPreset(strip_, slot_, nextArea_.contains(e.getPosition()) ? 1 : -1);
     }
     void mouseDrag(const juce::MouseEvent& e) override {
         if (e.eventComponent != this) return;
@@ -1018,7 +1030,7 @@ private:
     juce::TextEditor filter_;
     std::vector<Knob> knobs_;
     std::vector<Meter> meters_;
-    juce::Rectangle<int> header_, titleArea_, presetArea_;
+    juce::Rectangle<int> header_, titleArea_, presetArea_, previousArea_, nextArea_;
     RackSpec rackSpec_;
     std::unique_ptr<RackPanel> rackPanel_;
     int lastWidth_ = 0;
@@ -1355,6 +1367,7 @@ private:
             if (safe && safe->view_.host_.midiFxMenu) safe->view_.host_.midiFxMenu(safe->track_, safe->index_, safe->menu_);
         });
         if (plugin_) m.addItem("Open its window", [this] { openEditor(); });
+        if (view_.host_.midiFxPresetItems) view_.host_.midiFxPresetItems(track_, index_, m);
         m.addItem("Move earlier", index_ > 0, false, [this] { move(index_ - 1); });
         m.addItem("Move later", index_ + 1 < count, false, [this] { move(index_ + 1); });
         m.addSeparator();

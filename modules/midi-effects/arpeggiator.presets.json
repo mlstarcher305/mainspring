@@ -1,0 +1,70 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Up in sixteenths",
+      "values": {}
+    },
+    {
+      "name": "Up and down, two octaves",
+      "values": {
+        "pattern": 2,
+        "octaves": 2
+      }
+    },
+    {
+      "name": "Slow thumb",
+      "values": {
+        "pattern": 7,
+        "rate": 1,
+        "gate": 0.8
+      }
+    },
+    {
+      "name": "Triplet rise",
+      "values": {
+        "rate": 4,
+        "octaves": 2
+      }
+    },
+    {
+      "name": "Sparkle",
+      "values": {
+        "pattern": 3,
+        "rate": 5,
+        "octaves": 3,
+        "gate": 0.3
+      }
+    },
+    {
+      "name": "Pulsing chord",
+      "values": {
+        "pattern": 8,
+        "rate": 1,
+        "gate": 0.4
+      }
+    },
+    {
+      "name": "Swung and short",
+      "values": {
+        "swing": 0.33,
+        "gate": 0.3
+      }
+    },
+    {
+      "name": "Latched, as played",
+      "values": {
+        "pattern": 4,
+        "latch": 1
+      }
+    },
+    {
+      "name": "From the outside in",
+      "values": {
+        "pattern": 5,
+        "octaves": 2,
+        "rate": 3
+      }
+    }
+  ]
+}

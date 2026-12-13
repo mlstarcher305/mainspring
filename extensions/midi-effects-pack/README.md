@@ -1,6 +1,6 @@
 # MIDI effects pack
 
-An extension that brings sound modules instead of a program: ten WebAssembly
+An extension that brings sound modules instead of a program: thirteen WebAssembly
 MIDI effects that show up in every MIDI track's MIDI effects menu while the
 extension is on.
 
@@ -16,6 +16,15 @@ extension is on.
 | Hold | Keys keep sounding after you let go. "The next chord takes over": play a chord, take your hands away, and it stays until the first key of the next one. "Keys add up, a key again ends it": every key stays until it is pressed again. Switching Hold off ends what no finger is on. For pads, drones and arpeggiators, and for playing while the hands are on the knobs. |
 | Key range | Lets through only the notes from "Lowest key" to "Highest key" and from "Softest velocity" to "Hardest velocity". One on each of two tracks that hear the same keyboard splits it between two instruments, or layers them by how hard you play. A note that got through always gets its note-off, also after the range moved. |
 | One note | Of all the keys held only one sounds: the lowest, the highest or the latest, moved by whole octaves if you like. In front of a bass, full left-hand chords give it only the root; in front of a lead, a chord track gives it only the top line. When the sounding key is let go the next one still held takes over, or nothing does ("When it is let go"). |
+| Lay back | Every note comes a little late. "Late" is a fixed amount in milliseconds, which sits a part behind the beat the way a drummer drags a backbeat. "Loose" is a different amount for every note, so a part drawn on the grid stops sounding like a machine. A note ends as late as it started, so its length stays the same, and the notes of a chord stay together unless "Chords" says every note is for itself. |
+| Euclid | While keys are held, plays them in a Euclidean rhythm on the track's clock: "Hits" spread as evenly as they will go over "Steps". 3 over 8 is the tresillo, 5 over 8 the cinquillo, 5 over 16 a bossa nova, 7 over 12 a bell pattern. "Rotate" starts the rhythm on a later step, "Step" is the note each step lasts and "Gate" how much of a step a note sounds. Hold a chord and every hit plays the chord. With the transport stopped the rhythm starts on the first key. |
+| Accent | Notes that fall on the strong steps of the clock play harder and the ones between play softer, so a part at one even loudness gets a pulse. "Step" and "Strong every" say which steps are strong (every fourth sixteenth is the beat, every third eighth a 6/8 lilt), "Starting at" moves them later (every second quarter starting at 1 is the backbeat), and "Harder" and "Softer" say by how much. A note within a quarter of a step counts as on it. With the transport stopped notes pass as played. |
+
+Several of them come with presets, in a `NAME.presets.json` beside the
+`.wasm` file: see the Presets submenu of an effect's card, or
+`midifx.presets`. A preset file lists names and the values of the effect's
+parameters by id; [docs/PRESETS.md](../../docs/PRESETS.md#presets-for-midi-effects)
+has the format.
 
 The C sources are next to the `.wasm` files. Each is about 50 lines and uses
 [signalbox-midi.h](modules/signalbox-midi.h). Build one with:

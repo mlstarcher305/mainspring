@@ -4457,6 +4457,75 @@ export interface MidifxSetParameterParams {
 /** Result of midifx.setParameter. */
 export type MidifxSetParameterResult = MidiEffect;
 
+/** Parameters of midifx.presets. */
+export interface MidifxPresetsParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The effect's place in the chain, from 0. */
+  index: number;
+}
+
+/** Result of midifx.presets. */
+export type MidifxPresetsResult = {
+  presets: Preset[];
+  /** Whether midifx.savePreset works for this effect. */
+  canSave: boolean;
+};
+
+/** Parameters of midifx.applyPreset. */
+export interface MidifxApplyPresetParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The effect's place in the chain, from 0. */
+  index: number;
+  /** The preset's name, from midifx.presets. */
+  name: string;
+}
+
+/** Result of midifx.applyPreset. */
+export type MidifxApplyPresetResult = {
+  name: string;
+  source: "module" | "user";
+  /** How many of the preset's values the module took. */
+  set: number;
+};
+
+/** Parameters of midifx.savePreset. */
+export interface MidifxSavePresetParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The effect's place in the chain, from 0. */
+  index: number;
+  /** What to call the preset. */
+  name: string;
+}
+
+/** Result of midifx.savePreset. */
+export type MidifxSavePresetResult = {
+  name: string;
+  source: "user";
+  /** The file it was written to. */
+  path: string;
+};
+
+/** Parameters of midifx.removePreset. */
+export interface MidifxRemovePresetParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The effect's place in the chain, from 0. */
+  index: number;
+  /** The preset's name, from midifx.presets. */
+  name: string;
+}
+
+/** Result of midifx.removePreset. */
+export type MidifxRemovePresetResult = {
+  /** The name of the preset that was removed. */
+  removed: string;
+  /** Where its file is now. */
+  movedTo: string;
+};
+
 /** Result of midifx.catalog. */
 export type MidifxCatalogResult = {
   effects: MidiEffectChoice[];
@@ -4943,6 +5012,10 @@ export interface Methods {
   "midifx.move": { params: MidifxMoveParams; result: MidifxMoveResult };
   "midifx.setBypass": { params: MidifxSetBypassParams; result: MidifxSetBypassResult };
   "midifx.setParameter": { params: MidifxSetParameterParams; result: MidifxSetParameterResult };
+  "midifx.presets": { params: MidifxPresetsParams; result: MidifxPresetsResult };
+  "midifx.applyPreset": { params: MidifxApplyPresetParams; result: MidifxApplyPresetResult };
+  "midifx.savePreset": { params: MidifxSavePresetParams; result: MidifxSavePresetResult };
+  "midifx.removePreset": { params: MidifxRemovePresetParams; result: MidifxRemovePresetResult };
   "midifx.catalog": { params: Record<string, never>; result: MidifxCatalogResult };
   "mixer.setAutomationMode": { params: MixerSetAutomationModeParams; result: MixerSetAutomationModeResult };
   "mixer.reenableAutomation": { params: MixerReenableAutomationParams; result: MixerReenableAutomationResult };
@@ -5055,7 +5128,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.setTuning","clocks.tunings","clocks.setKeyChanges","clocks.setChords","clocks.writeChords","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.glide","clips.legato","clips.humanize","clips.strum","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.readouts","mixer.setParameter","mixer.resetParameters","mixer.varyParameters","mixer.presets","mixer.applyPreset","mixer.stepPreset","mixer.savePreset","mixer.removePreset","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.grant","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.fromLooper","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.oscControl","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.setTuning","clocks.tunings","clocks.setKeyChanges","clocks.setChords","clocks.writeChords","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.glide","clips.legato","clips.humanize","clips.strum","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.readouts","mixer.setParameter","mixer.resetParameters","mixer.varyParameters","mixer.presets","mixer.applyPreset","mixer.stepPreset","mixer.savePreset","mixer.removePreset","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.grant","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.fromLooper","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.oscControl","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.presets","midifx.applyPreset","midifx.savePreset","midifx.removePreset","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
@@ -6342,6 +6415,30 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue.
      */
     setParameter: (params: MidifxSetParameterParams): Promise<MidifxSetParameterResult> => this.caller.call("midifx.setParameter", params ?? {}),
+    /**
+     * List the presets of a MIDI effect.
+     * Presets are named sets of parameter values. A WebAssembly MIDI effect brings its own in a NAME.presets.json file beside it, the built-in effects (arpeggiator, chord, scale, note-length) come with theirs, and people save more with midifx.savePreset. A plugin has none here, and canSave is false for it. Sorted by name; a saved preset hides an effect's own preset of the same name. `current` marks the preset the effect's parameters sit on.
+     * Errors: NotFound.
+     */
+    presets: (params: MidifxPresetsParams): Promise<MidifxPresetsResult> => this.caller.call("midifx.presets", params ?? {}),
+    /**
+     * Set a MIDI effect's parameters to a preset.
+     * Every parameter the preset names goes to its value and the others go back to how they start, in one undo step. A value for a parameter the effect does not have is skipped; `set` counts the ones that were set.
+     * Errors: NotFound.
+     */
+    applyPreset: (params: MidifxApplyPresetParams): Promise<MidifxApplyPresetResult> => this.caller.call("midifx.applyPreset", params ?? {}),
+    /**
+     * Save a MIDI effect's parameter values as a preset.
+     * Writes the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/midi-effects/EFFECT/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; an effect's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \ : * ? " < > |. Plugins keep their own presets and cannot be saved here.
+     * Errors: NotFound, InvalidValue, Unavailable, Failed.
+     */
+    savePreset: (params: MidifxSavePresetParams): Promise<MidifxSavePresetResult> => this.caller.call("midifx.savePreset", params ?? {}),
+    /**
+     * Remove a MIDI effect preset someone saved.
+     * Moves the preset's file to ~/.signalbox/removed, so a slip can be undone by moving it back. Presets that came with an effect stay; if a saved preset was hiding one of those, the effect's own shows again.
+     * Errors: NotFound, InvalidValue.
+     */
+    removePreset: (params: MidifxRemovePresetParams): Promise<MidifxRemovePresetResult> => this.caller.call("midifx.removePreset", params ?? {}),
     /**
      * What can go in a MIDI-effect chain on this computer.
      * The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.

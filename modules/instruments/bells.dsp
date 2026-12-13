@@ -85,6 +85,13 @@ hard = strike + timbre + pressure * 0.5 : max(0) : min(1);
 wake = 0.3 + 1.1 * hard * (0.4 + 0.6 * gain);
 woken(n) = 1 + (wake - 1) * n / 3.5 : max(0.05);
 
+// Counts from 0 to 1, `hz` times a second, and a sine wave looked up from
+// it. These give the same samples as os.phasor and os.osc; a compare and a
+// subtract are much cheaper here than the floor inside those, and a bell
+// has eight pitches to a note.
+round1(hz) = ((+(hz / ma.SR) : \(x).(x - (x >= 1))) ~ _)';
+sine(phase) = rdtable(65536, os.sinwaveform(65536), int(phase * 65536));
+
 // One pitch of the bell. Two tones a little apart beat against each other:
 // their sum is one tone whose level rises and falls, which is how it is made
 // here, rising on the left while it falls on the right.
@@ -92,10 +99,10 @@ pitch(n) = tone * (1 + warble), tone * (1 - warble) : par(i, 2, *(amount))
 with {
     f = freq * ratio(n);
     heard = f < ma.SR * 0.45;
-    tone = os.osc(min(f, ma.SR * 0.45));
+    tone = sine(round1(min(f, ma.SR * 0.45)));
     apart = shimmer * (0.5 + 0.37 * n);          // beats a second
     // A sine-shaped rise and fall that starts in the middle.
-    turn = os.phasor(1, apart) * 2 - 1;
+    turn = round1(apart) * 2 - 1;
     warble = 0 - 2.4 * turn * (1 - abs(turn));
     floorLevel = select2(n == 0, 1, hum * 1.6);
     amount = heard * level(n) * woken(n) * floorLevel * en.adsre(0.001, length * ring(n), 0, release, gate);
