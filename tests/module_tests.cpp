@@ -3278,6 +3278,63 @@ TEST_SUITE("modules") {
         checkSpeed("lead", ref);
     }
 
+    TEST_CASE("air: noise that rings at the note, from a wide rush to a thin whistle, different on the two sides") {
+        auto m = load("instruments/air.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        auto note = [&](std::map<std::string, float> p, int key = 69) {
+            if (!p.count("drift")) p["drift"] = 0.f;
+            if (!p.count("attack")) p["attack"] = 0.02f;
+            if (!p.count("release")) p["release"] = 0.05f;
+            auto r = render(*load("instruments/air.dsp", std::move(p)).processor, 3.0, nullptr, {{0.1, 2.5, key, 100}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        // How much of the sound sits within a few Hz of one pitch, of all there is.
+        auto share = [](const AudioData& a, double hz) {
+            double at = 0.0;
+            for (double d = -3.0; d <= 3.0; d += 1.0) at = std::max(at, partialAt(a, hz + d));
+            return at / rms(a, 1.5, 3.0);
+        };
+        const auto thin = note({{"focus", 1.f}, {"octave", 0.f}});
+        CHECK(rms(thin, 0.0, 0.09) < 1e-6);
+        CHECK(rms(thin, 0.5, 2.4) > 0.01);
+        CHECK(rms(thin, 2.9, 3.0) < rms(thin, 0.5, 2.4) * 0.05);
+        // Focused, it is a whistle on the note: the pitch can be read off it.
+        CHECK(pitchOf(thin, 0.5, 2.4, 200, 2000) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(note({{"focus", 1.f}, {"octave", 0.f}}, 81), 0.5, 2.4, 200, 2000) == doctest::Approx(880.0).epsilon(0.02));
+        // Wide open it is a rush of air: far less of it sits on the note, and it is about as loud.
+        const auto rush = note({{"focus", 0.f}, {"octave", 0.f}});
+        CHECK(share(rush, 440.0) < share(thin, 440.0) * 0.3);
+        CHECK(rms(rush, 0.5, 2.4) > rms(thin, 0.5, 2.4) * 0.4);
+        CHECK(rms(rush, 0.5, 2.4) < rms(thin, 0.5, 2.4) * 2.5);
+        // Octave and fifth add the same above.
+        CHECK(share(note({{"focus", 1.f}, {"octave", 1.f}}), 880.0) > share(thin, 880.0) * 5.0);
+        CHECK(share(note({{"focus", 1.f}, {"octave", 0.f}, {"fifth", 1.f}}), 1320.0) > share(thin, 1320.0) * 5.0);
+        // The two sides are different air, or the same.
+        auto apart = [](const AudioData& a) {
+            double d = 0.0, all = 0.0;
+            for (size_t i = static_cast<size_t>(0.5 * kRate); i < static_cast<size_t>(2.4 * kRate); ++i) {
+                d += double(a.channels[0][i] - a.channels[1][i]) * (a.channels[0][i] - a.channels[1][i]);
+                all += double(a.channels[0][i]) * a.channels[0][i];
+            }
+            return std::sqrt(d / all);
+        };
+        CHECK(apart(note({})) > 0.7);
+        CHECK(apart(note({{"width", 0.f}})) < 1e-4);
+        // A slow attack and release come in and go slowly.
+        const auto slow = note({{"attack", 1.5f}, {"release", 2.f}});
+        CHECK(rms(slow, 0.1, 0.3) < rms(slow, 1.8, 2.4) * 0.3);
+        CHECK(rms(slow, 2.6, 2.9) > rms(slow, 1.8, 2.4) * 0.1);
+
+        auto ref = render(*load("instruments/air.dsp", {{"attack", 0.05f}}).processor, 3.0, nullptr, {{0.1, 1.6, 57, 100}, {0.1, 1.6, 64, 90}, {1.2, 2.4, 72, 110}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("air", ref.audio);
+        checkSpeed("air", ref);
+    }
+
     TEST_CASE("flute: a nearly pure tone with breath in tune, a puff at the start and a vibrato that waits") {
         auto m = load("instruments/flute.dsp");
         CHECK(m.voices == 6);

@@ -27,6 +27,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
+| Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
@@ -259,6 +260,25 @@ moment.
 
 Pressure on a note (MPE or aftertouch) deepens the vibrato and opens the filter, and timbre opens the filter.
 For a bass line use Bass, which is built the same way around a filter that snaps shut.
+
+### Air
+
+A pad made of nothing but air: noise that is made to ring at the note you play. Wide open it is wind and surf
+with a hint of pitch; focused it narrows to a glassy whistle, like a wet finger on the rim of a glass. Up to 8
+notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| focus | 0 to 1 | 0.5 | 0 = a wide rush of air around the note, 1 = a thin whistle exactly on it |
+| octave | 0 to 1 | 0.3 | How much of the same an octave up |
+| fifth | 0 to 1 | 0 | How much an octave and a fifth up |
+| drift | 0 to 1 | 0.3 | How much each note wanders around its pitch, up to a third of a semitone |
+| width | 0 to 1 | 1 | 0 = the same air on both sides, 1 = different air left and right |
+| attack | 0.005 to 4 s | 0.4 | How fast a note comes in |
+| release | 0.02 to 8 s | 1.2 | How long it takes to go when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) blows harder, and sliding up (timbre) focuses the note.
 
 ### Flute
 

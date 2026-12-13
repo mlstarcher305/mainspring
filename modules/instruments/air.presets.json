@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Air", "values": {} },
+    { "name": "Glass rim", "values": { "focus": 1, "octave": 0.1, "drift": 0.1, "attack": 0.8, "release": 2.5 } },
+    { "name": "Blown bottle", "values": { "focus": 0.75, "octave": 0, "fifth": 0.15, "drift": 0.2, "attack": 0.08, "release": 0.4 } },
+    { "name": "Wind in the wires", "values": { "focus": 0.85, "octave": 0.5, "fifth": 0.4, "drift": 1, "attack": 1.5, "release": 4 } },
+    { "name": "Surf", "values": { "focus": 0, "octave": 0.6, "drift": 0.6, "attack": 2, "release": 5 } },
+    { "name": "Whisper choir", "values": { "focus": 0.6, "octave": 0.5, "fifth": 0.2, "drift": 0.5, "attack": 0.6, "release": 2 } },
+    { "name": "Thin whistle", "values": { "focus": 1, "octave": 0, "drift": 0.05, "width": 0.3, "attack": 0.05, "release": 0.3 } },
+    { "name": "Breath hits", "values": { "focus": 0.3, "octave": 0.4, "attack": 0.005, "release": 0.15 } }
+  ]
+}
