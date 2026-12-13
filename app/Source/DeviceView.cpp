@@ -110,6 +110,7 @@ class DeviceView::Card final : public DeviceView::Tile, public juce::DragAndDrop
 public:
     // Over the title: what the device is. Anywhere else on the card: what the panel says about cards.
     juce::String getTooltip() override {
+        if (!presetArea_.isEmpty() && presetArea_.contains(getMouseXYRelative())) return "The preset this sound is on. Click for the others.";
         if (about_.isNotEmpty() && !folded() && header_.contains(getMouseXYRelative())) return about_;
         return view_.cards_.getTooltip();
     }
@@ -391,12 +392,16 @@ public:
         g.setFont(t.font(t.fontSize - 1.0f, !empty_));
         g.drawText(empty_ ? slotName : name_, titleArea_, juce::Justification::centredLeft, true);
         // The preset the sound is on, quieter, after the name where there is room for it.
+        presetArea_ = {};
         if (!empty_ && preset_.isNotEmpty()) {
             const int used = juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), name_) + 8;
             if (titleArea_.getWidth() - used > 30) {
                 g.setColour(t.textDim);
                 g.setFont(t.font(t.fontSize - 2.0f));
-                g.drawText(preset_, titleArea_.withTrimmedLeft(used), juce::Justification::centredLeft, true);
+                const auto area = titleArea_.withTrimmedLeft(used);
+                g.drawText(preset_, area, juce::Justification::centredLeft, true);
+                // Where a click opens the presets: the name as far as it is written.
+                presetArea_ = area.withWidth(juce::jmin(area.getWidth(), juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), preset_) + 4));
             }
         }
         if (!error_.isEmpty()) {
@@ -596,6 +601,10 @@ public:
     void mouseUp(const juce::MouseEvent& e) override {
         if (e.eventComponent != this) return;
         if (!dragged_ && !key().empty()) view_.release(key(), e.mods);
+        // A plain click on the preset's name opens the presets there.
+        if (!dragged_ && !view_.locked_ && view_.host_.presetMenu && presetArea_.contains(e.getPosition()) && !e.mods.isPopupMenu() &&
+            !e.mods.isShiftDown() && !e.mods.isCommandDown() && !e.mods.isAltDown())
+            view_.host_.presetMenu(strip_, slot_, *this, presetArea_);
     }
     void mouseDrag(const juce::MouseEvent& e) override {
         if (e.eventComponent != this) return;
@@ -1009,7 +1018,7 @@ private:
     juce::TextEditor filter_;
     std::vector<Knob> knobs_;
     std::vector<Meter> meters_;
-    juce::Rectangle<int> header_, titleArea_;
+    juce::Rectangle<int> header_, titleArea_, presetArea_;
     RackSpec rackSpec_;
     std::unique_ptr<RackPanel> rackPanel_;
     int lastWidth_ = 0;

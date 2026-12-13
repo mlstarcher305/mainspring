@@ -621,6 +621,17 @@ MainComponent::MainComponent() {
         }
         return it->second;
     };
+    devHost.presetMenu = [this](const std::string& strip, int slot, juce::Component& target, juce::Rectangle<int> at) {
+        // The same Presets submenu the slot's menu has, shown by itself under the name.
+        juce::PopupMenu holder;
+        addModulePresetItems(holder, strip, slot);
+        for (juce::PopupMenu::MenuItemIterator it(holder); it.next();)
+            if (auto& item = it.getItem(); item.subMenu) {
+                juce::PopupMenu presets(*item.subMenu);
+                presets.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target).withTargetScreenArea(target.localAreaToGlobal(at)));
+                return;
+            }
+    };
     devHost.preset = [this](const std::string& kind, const std::string& path, const std::vector<ParameterValueInfo>& now) -> juce::String {
         if (!api_ || (kind != "faust" && kind != "wasm") || path.empty() || now.empty()) return {};
         // Asked on every redraw of the cards: the files are read at most every two seconds.
