@@ -344,7 +344,7 @@ and lifting the key drops the damper.
 | release | 0.02 to 3 s | 0.18 | How fast the damper stops a note when the key comes up |
 | volume | -60 to 6 dB | -6 | Output level |
 
-It is a model, not a recording of a piano: light on the computer and playable across the whole keyboard, and
+The sustain pedal holds notes, as on every instrument in this list. It is a model, not a recording of a piano: light on the computer and playable across the whole keyboard, and
 plainer than a sampled grand. For a sampled one, load piano samples into the Simple Sampler.
 
 ### Electric Piano
@@ -1086,6 +1086,10 @@ or a clock-aware effect:
   must have no audio inputs. Notes start on the exact sample they are scheduled for. Each voice's `freq`
   follows the pitch bend of its note's channel, so [tunings](TUNING.md) and [note bends](MPE.md) work with
   no code in the module.
+- **The sustain pedal works by itself.** While the pedal (controller 64) is down, the notes of an instrument
+  ring on after their keys are let go, and end when the pedal comes up; a key struck again under the pedal
+  starts its note afresh. Nothing is needed in the module: its `gate` simply stays on. The pedal of channel 1
+  holds the notes of every channel.
 - **Pressure and timbre per note.** In an instrument, tag a control `[signalbox:pressure]` or
   `[signalbox:timbre]` and each voice gets its own note's value, from an MPE controller or a clip's note
   lanes: `pressure = hslider("pressure [signalbox:pressure]", 0, 0, 1, 0.001);`. Both run 0 to 1; pressure
