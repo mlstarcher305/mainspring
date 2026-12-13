@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Accordion", "values": {} },
+    { "name": "Musette", "values": { "musette": 0.85, "low": 0, "tone": 0.7 } },
+    { "name": "Bandoneon", "values": { "musette": 0.1, "low": 0.6, "high": 0.5, "tone": 0.75, "speak": 0.02, "release": 0.05 } },
+    { "name": "Harmonica", "values": { "musette": 0, "low": 0, "nasal": 0.8, "bend": 0.5, "shake": 0.35, "tone": 0.7, "speak": 0.06 } },
+    { "name": "Blues harp", "values": { "musette": 0, "low": 0, "nasal": 1, "bend": 1, "shake": 0.6, "tone": 0.9, "speak": 0.05, "volume": -7 } },
+    { "name": "Melodica", "values": { "musette": 0.05, "low": 0, "nasal": 0.5, "tone": 0.55, "speak": 0.05 } },
+    { "name": "Harmonium", "values": { "musette": 0.15, "low": 0.8, "tone": 0.35, "speak": 0.18, "release": 0.3 } },
+    { "name": "Reed organ, full", "values": { "musette": 0.3, "low": 0.7, "high": 0.7, "tone": 0.6, "speak": 0.1, "release": 0.2 } },
+    { "name": "Bellows shake", "values": { "musette": 0.5, "low": 0.4, "shake": 1, "speak": 0.02 } }
+  ]
+}

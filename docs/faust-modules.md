@@ -27,6 +27,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
+| Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -272,6 +273,27 @@ air hissing at the pitch of the note, and a puff as each note starts.
 
 Harder notes are louder and brighter. Pressure on a note (MPE or aftertouch) blows harder: louder, more air and
 a deeper vibrato. Timbre brightens the note.
+
+### Reeds
+
+Accordion, harmonica, melodica and harmonium. A reed holds one steady, buzzing tone for as long as the key is
+down, and the character comes from how many reeds sound on each key.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| tone | 0 to 1 | 0.6 | How bright the reeds are |
+| musette | 0 to 1 | 0.4 | A second reed a little sharp, which beats against the first; further up it is sharper and beats faster |
+| low | 0 to 1 | 0.3 | A reed an octave below, for body |
+| high | 0 to 1 | 0 | A reed an octave above, for bite |
+| speak | 0.005 to 0.5 s | 0.04 | How long a reed takes to start sounding |
+| bend | 0 to 1 | 0 | How far under the pitch each note starts, up to a semitone and a half, as on a harmonica |
+| shake | 0 to 1 | 0 | A tremolo: the bellows shaken, or a hand opening and closing over a harmonica |
+| nasal | 0 to 1 | 0 | A small, boxy body: harmonica and melodica |
+| release | 0.01 to 2 s | 0.08 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+A harder key is more air: louder and a little brighter. With note expression, pressure does the same while a
+note is held. Up to 8 notes at once.
 
 ### Brass
 

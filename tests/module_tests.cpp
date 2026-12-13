@@ -3254,6 +3254,75 @@ TEST_SUITE("modules") {
         checkSpeed("brass (3 notes)", ref);
     }
 
+    TEST_CASE("reeds: steady reeds with a beating second one, octaves below and above, bends, a shake and a boxy body") {
+        auto m = load("instruments/reeds.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> plain{{"musette", 0.f}, {"low", 0.f}};
+        auto note = [&](std::map<std::string, float> more, int velocity = 100, int key = 57) {
+            auto p = plain;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/reeds.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.7, key, velocity}});
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.5, 1.5) > 0.03);
+        CHECK(pitchOf(a, 0.5, 0.9) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(rms(a, 1.95, 2.0) < rms(a, 0.5, 1.5) * 0.05);
+        // A softer key is quieter.
+        CHECK(rms(note({}, 30), 0.6, 1.5) < rms(a, 0.6, 1.5) * 0.7);
+        // The highest level over the lowest, in stretches of `w` seconds.
+        auto ripple = [](const AudioData& x, double w) {
+            double lo = 1e9, hi = 0.0;
+            for (double t = 0.5; t + w < 1.6; t += w) {
+                const double l = rms(x, t, t + w);
+                lo = std::min(lo, l);
+                hi = std::max(hi, l);
+            }
+            return hi / lo;
+        };
+        // One reed is steady; a second one a little sharp beats against it, and a shake is a tremolo.
+        const double w = 10.0 / 220.0;
+        CHECK(ripple(a, w) < 1.05);
+        CHECK(ripple(note({{"musette", 0.6f}}), w) > 1.5);
+        CHECK(ripple(note({{"shake", 1.f}}), w) > 1.5);
+        // The reeds an octave below and above.
+        const auto under = note({{"low", 1.f}}), above = note({{"high", 1.f}});
+        CHECK(partialAt(a, 110.0) < 0.02 * partialAt(a, 220.0));
+        CHECK(partialAt(under, 110.0) > 0.3 * partialAt(under, 220.0));
+        CHECK(partialAt(above, 440.0) / partialAt(above, 220.0) > 1.5 * partialAt(a, 440.0) / partialAt(a, 220.0));
+        // Tone: how much of the top is there.
+        const auto dull = note({{"tone", 0.f}}), buzzy = note({{"tone", 1.f}});
+        CHECK(partialAt(buzzy, 2200.0) / partialAt(buzzy, 220.0) > 10 * partialAt(dull, 2200.0) / partialAt(dull, 220.0));
+        // Speak: a slow reed is still coming up when a quick one is there.
+        CHECK(rms(note({{"speak", 0.4f}}), 0.12, 0.2) < 0.4 * rms(a, 0.12, 0.2));
+        // Bend: the note starts under its pitch and is on it soon after.
+        auto swings = [](const AudioData& x, double from, double to) {
+            int n = 0;
+            const auto& c = x.channels[0];
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i)
+                if (c[i - 1] <= 0.0f && c[i] > 0.0f) ++n;
+            return n / (to - from);
+        };
+        const auto bent = note({{"bend", 1.f}, {"tone", 0.f}}), straight = note({{"tone", 0.f}});
+        CHECK(swings(bent, 0.1, 0.2) < swings(straight, 0.1, 0.2) * 0.97);
+        CHECK(swings(bent, 0.9, 1.7) == doctest::Approx(220.0).epsilon(0.005));
+        // Nasal: the body goes, the band around 1.5 kHz stays.
+        const auto boxy = note({{"nasal", 1.f}, {"tone", 1.f}});
+        CHECK(partialAt(boxy, 220.0) < 0.5 * partialAt(buzzy, 220.0));
+        CHECK(partialAt(boxy, 1540.0) > 1.2 * partialAt(buzzy, 1540.0));
+
+        auto ref = render(*load("instruments/reeds.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.5, 57, 110}, {0.1, 0.5, 61, 100}, {0.1, 0.5, 64, 100}, {0.7, 1.0, 59, 90}, {1.2, 2.7, 57, 100}, {1.2, 2.7, 62, 100}, {1.2, 2.7, 66, 110}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("reeds", ref.audio);
+        checkSpeed("reeds (3 notes)", ref);
+    }
+
     TEST_CASE("bass: one note at a time, the pitch slides between held notes, and the filter snaps shut") {
         auto m = load("instruments/bass.dsp", {{"sub", 0.f}, {"drive", 0.f}});
         CHECK(m.voices == 1);
