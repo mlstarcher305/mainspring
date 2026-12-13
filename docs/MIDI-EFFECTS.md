@@ -74,8 +74,9 @@ Anything that loads into a slot can be a MIDI effect once it says so:
   or loosen one that was drawn on the grid), Euclid (held keys play in a Euclidean rhythm on the clock:
   so many hits spread as evenly as they will go over so many steps, 3 over 8 for a tresillo), Accent (notes
   on the strong steps of the clock play harder and the ones between softer, for a pulse on the beat, the
-  backbeat or every third step) and Swing (the notes on every second eighth or sixteenth of the clock come
-  late, from a light lilt to a hard shuffle). Its effects appear in
+  backbeat or every third step), Swing (the notes on every second eighth or sixteenth of the clock come
+  late, from a light lilt to a hard shuffle) and In key (every note gets one or two more beside it, so
+  many steps of the clock's key above or below, for thirds and sixths that stay in the key). Its effects appear in
   `midifx.catalog` and in Settings > Extensions while it is on.
 - **Plugins**: Audio Unit MIDI FX (`aumi`) and VST3 plugins with MIDI in and
   out but no audio out are hosted in the chain (desktop app; they run in

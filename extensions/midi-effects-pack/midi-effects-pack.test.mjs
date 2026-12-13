@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its fourteen MIDI effects show up and load into a MIDI track', async () => {
+test('its fifteen MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'Key range', 'Lay back', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'In key', 'Key range', 'Lay back', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -51,6 +51,8 @@ async function load(name) {
   return {
     params,
     set: (id, value) => x.sb_set_param(params.findIndex((p) => p.id === id), value),
+    // The clock's key and chord, as the host gives them before each block.
+    harmony: (keyRoot, keyMask, chordRoot = 0, chordMask = 0) => x.sb_harmony(keyRoot, keyMask, chordRoot, chordMask),
     // `time` is the clock at the start of the block: tempo, place in quarters, playing or not.
     block(messages, frames = 512, time = [120, 0, 1]) {
       if (x.sb_time) x.sb_time(...time);
@@ -451,6 +453,40 @@ test('Swing: notes on every second step of the clock come late and end as late, 
   // Other messages pass as they come, and with the clock stopped so do notes.
   assert.deepEqual(bar([[0xb0, 1, 64, 6000]]), [[0xb0, 1, 64, 6000]]);
   assert.deepEqual(starts(bar([[0x90, 60, 100, 6000]], 0, 0)), [6000]);
+});
+
+test('In key: every note gets others so many steps of the key away, which end with it', async () => {
+  const fx = await load('in-key');
+  assert.deepEqual(fx.params.map((p) => p.id), ['first', 'second', 'level', 'played']);
+  const notes = (out) => out.map((m) => [m[0], m[1], m[2]]);
+  // With no key the steps are C major's: a third above C is E, above D is F. The added note is softer.
+  assert.deepEqual(notes(fx.block([[0x90, 60, 100, 5]])), [[0x90, 60, 100], [0x90, 64, 80]]);
+  assert.deepEqual(fx.block([[0x80, 60, 0, 9]]), [[0x80, 60, 0, 9], [0x80, 64, 0, 9]]);
+  assert.deepEqual(notes(fx.block([[0x90, 62, 100], [0x80, 62, 0, 10]])), [[0x90, 62, 100], [0x90, 65, 80], [0x80, 62, 0], [0x80, 65, 0]]);
+  // In D major (root 2) a third above D is F sharp.
+  fx.harmony(2, 0xab5);
+  assert.deepEqual(notes(fx.block([[0x90, 62, 100], [0x80, 62, 0, 10]])), [[0x90, 62, 100], [0x90, 66, 80], [0x80, 62, 0], [0x80, 66, 0]]);
+  // A note outside the key still gets a voice inside it: the second note of D major above C is D.
+  assert.deepEqual(notes(fx.block([[0x90, 60, 100], [0x80, 60, 0, 10]])).filter((m) => m[0] === 0x90), [[0x90, 60, 100], [0x90, 62, 80]]);
+  // Two voices, one below: a sixth below D in D major is F sharp, and 7 steps is the octave.
+  fx.set('first', -5);
+  fx.set('second', 7);
+  fx.set('level', 0.5);
+  assert.deepEqual(notes(fx.block([[0x90, 62, 100]])), [[0x90, 62, 100], [0x90, 54, 50], [0x90, 74, 50]]);
+  // The key changes while the note is held: the voices that started still end.
+  fx.harmony(0, 0xab5);
+  assert.deepEqual(notes(fx.block([[0x80, 62, 0]])), [[0x80, 62, 0], [0x80, 54, 0], [0x80, 74, 0]]);
+  // Only the harmony: the note played is left out, and its end still passes.
+  fx.set('played', 0);
+  fx.set('second', 0);
+  fx.set('first', 2);
+  assert.deepEqual(notes(fx.block([[0x90, 60, 100], [0x80, 60, 0, 10]])), [[0x90, 64, 50], [0x80, 60, 0], [0x80, 64, 0]]);
+  // Off the top of the keyboard there is no voice; other messages pass; all notes off ends the voices.
+  fx.set('played', 1);
+  assert.deepEqual(notes(fx.block([[0x90, 127, 100], [0x80, 127, 0, 10]])), [[0x90, 127, 100], [0x80, 127, 0]]);
+  fx.block([[0x90, 60, 100]]);
+  assert.deepEqual(notes(fx.block([[0xb0, 123, 0], [0xe0, 0, 64, 3]])), [[0x80, 64, 0], [0xb0, 123, 0], [0xe0, 0, 64]]);
+  assert.deepEqual(notes(fx.block([[0x80, 60, 0]])), [[0x80, 60, 0]]);
 });
 
 test('the presets beside the effects name parameters the effect has, at values it takes', async () => {
