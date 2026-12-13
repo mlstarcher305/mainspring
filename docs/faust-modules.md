@@ -28,6 +28,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
+| Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
@@ -261,6 +262,27 @@ moment.
 
 Pressure on a note (MPE or aftertouch) deepens the vibrato and opens the filter, and timbre opens the filter.
 For a bass line use Bass, which is built the same way around a filter that snaps shut.
+
+### Bow
+
+A single bowed string: violin, viola, cello or double bass. The bow drags the string into a buzzing wave, and
+the body rings at its own pitches whatever note is played. For a whole section use Strings; this is one player.
+Up to 4 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| body | Violin, Viola, Cello, Double bass | Cello | Which instrument's body the string sits on |
+| bow | 0 to 1 | 0.5 | How hard the bow is pressed: 0 soft and flute-like, 1 hard and edgy. Harder notes lean harder |
+| scratch | 0 to 1 | 0.3 | How much of the bow's own noise is heard, most as a note starts |
+| vibrato | 0 to 1 | 0.5 | How deep the vibrato on a held note is, up to a third of a semitone each way |
+| wait | 0 to 2 s | 0.3 | How long a note is held before the vibrato comes in |
+| attack | 0.005 to 2 s | 0.08 | How fast the bow gets the string going |
+| release | 0.01 to 4 s | 0.25 | How long the string rings when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) leans on the bow and deepens the vibrato; sliding up (timbre) moves the bow
+toward the bridge, where the sound is edgier. The body does not follow the keys, so play each one in its own
+range: a double bass body under high notes is a different, hollow sound.
 
 ### Air
 
@@ -1326,7 +1348,7 @@ or a clock-aware effect:
   An instrument can say its kind the same way: it shows in the Library and is found by search ("pad" finds
   Strings, Drone and Choir). With more than eight instruments turned on, the instrument menus group them by
   kind as well; up to eight stay one list. The bundled instruments use Synth, Keys, Bass, Pad, Plucked, Wind,
-  Percussion and Sampler. In either menu a kind with a single sound in it is listed as that sound, with no
+  Bowed, Percussion and Sampler. In either menu a kind with a single sound in it is listed as that sound, with no
   submenu to open.
   `library.list` returns it as `category`.
   The last five sounds picked from a menu or dropped from the Library are also listed under "Recently used"

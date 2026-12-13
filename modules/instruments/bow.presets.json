@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Cello", "values": {} },
+    { "name": "Violin", "values": { "body": 0, "bow": 0.55, "vibrato": 0.6, "wait": 0.25, "attack": 0.05 } },
+    { "name": "Viola, warm", "values": { "body": 1, "bow": 0.4, "scratch": 0.2 } },
+    { "name": "Double bass, bowed", "values": { "body": 3, "bow": 0.6, "scratch": 0.4, "vibrato": 0.2, "attack": 0.12, "release": 0.4 } },
+    { "name": "Soft and far", "values": { "bow": 0.15, "scratch": 0.1, "attack": 0.35, "release": 0.8 } },
+    { "name": "Digging in", "values": { "bow": 1, "scratch": 0.7, "vibrato": 0.3, "attack": 0.02, "release": 0.12 } },
+    { "name": "Fiddle", "values": { "body": 0, "bow": 0.8, "scratch": 0.5, "vibrato": 0.1, "attack": 0.015, "release": 0.1 } },
+    { "name": "No vibrato, early music", "values": { "body": 1, "bow": 0.45, "vibrato": 0, "attack": 0.1 } }
+  ]
+}

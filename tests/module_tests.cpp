@@ -3335,6 +3335,76 @@ TEST_SUITE("modules") {
         checkSpeed("air", ref);
     }
 
+    TEST_CASE("bow: a bowed string on a body that rings the same for every note, with a bow that leans, rosin and a vibrato that waits") {
+        auto m = load("instruments/bow.dsp");
+        CHECK(m.voices == 4);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> plain{{"vibrato", 0.f}, {"scratch", 0.f}};
+        auto note = [&](std::map<std::string, float> more, int key = 57) {
+            auto p = plain;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/bow.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.6, key, 100}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        // How much of the sound is change from sample to sample: more when there is more up high.
+        auto rough = [](const AudioData& x) {
+            double hi = 0.0, all = 0.0;
+            for (size_t i = static_cast<size_t>(0.6 * kRate); i < static_cast<size_t>(1.5 * kRate); ++i) {
+                const double d = double(x.channels[0][i]) - x.channels[0][i - 1];
+                hi += d * d;
+                all += double(x.channels[0][i]) * x.channels[0][i];
+            }
+            return hi / std::max(all, 1e-12);
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(rms(a, 0.5, 1.5) > 0.02);
+        CHECK(pitchOf(a, 0.5, 1.5) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(pitchOf(note({{"body", 0.f}}, 69), 0.5, 1.5) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(rms(a, 1.95, 2.0) < rms(a, 0.5, 1.5) * 0.1);
+        // A buzzing wave: the partials above the note are all there.
+        CHECK(partialAt(a, 440.0) > partialAt(a, 220.0) * 0.05);
+        CHECK(partialAt(a, 660.0) > partialAt(a, 220.0) * 0.03);
+        // A harder bow has more up high, a softer one less.
+        CHECK(rough(note({{"bow", 1.f}})) > rough(a) * 1.5);
+        CHECK(rough(note({{"bow", 0.f}})) < rough(a) * 0.6);
+        // A violin's body rings near 460 Hz and lifts this note's second partial; a double bass's rings
+        // are all far below it.
+        const auto violin = note({{"body", 0.f}}), bass = note({{"body", 3.f}});
+        CHECK(partialAt(violin, 440.0) / partialAt(violin, 1540.0) > 1.25 * partialAt(bass, 440.0) / partialAt(bass, 1540.0));
+        // The bow takes `attack` to get the string going, and the string rings for `release`.
+        const auto slow = note({{"attack", 0.6f}, {"release", 1.5f}});
+        CHECK(rms(slow, 0.1, 0.2) < rms(slow, 1.0, 1.5) * 0.3);
+        CHECK(rms(slow, 1.8, 2.0) > rms(a, 1.8, 2.0) * 5.0);
+        // Rosin adds noise, most as the note starts.
+        AudioData rosin = note({{"scratch", 1.f}});
+        for (size_t i = 0; i < rosin.channels[0].size(); ++i) rosin.channels[0][i] -= a.channels[0][i];
+        CHECK(rms(rosin, 0.6, 1.5) > rms(a, 0.6, 1.5) * 0.02);
+        CHECK(rms(rosin, 0.1, 0.2) > rms(rosin, 1.0, 1.5) * 1.5);
+        // The vibrato waits, then moves the pitch.
+        auto swing = [](const AudioData& x, double from, double to) {
+            double lo = 1e9, hi = 0.0;
+            for (double t = from; t + 0.05 <= to; t += 0.025) {
+                const double hz = pitchOf(x, t, t + 0.05, 150, 300);
+                lo = std::min(lo, hz);
+                hi = std::max(hi, hz);
+            }
+            return hi - lo;
+        };
+        const auto vib = note({{"vibrato", 1.f}, {"wait", 0.6f}});
+        CHECK(swing(vib, 0.2, 0.4) < 1.5);
+        CHECK(swing(vib, 1.0, 1.5) > 3.0);
+        CHECK(swing(a, 1.0, 1.5) < 1.5);
+
+        auto ref = render(*load("instruments/bow.dsp").processor, 3.0, nullptr, {{0.1, 1.2, 45, 100}, {1.1, 2.0, 52, 80}, {1.9, 2.6, 57, 115}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("bow", ref.audio);
+        checkSpeed("bow", ref);
+    }
+
     TEST_CASE("flute: a nearly pure tone with breath in tune, a puff at the start and a vibrato that waits") {
         auto m = load("instruments/flute.dsp");
         CHECK(m.voices == 6);
@@ -3941,7 +4011,7 @@ TEST_SUITE("modules") {
     TEST_CASE("every bundled effect and instrument says what kind it is") {
         const std::map<std::string, std::set<std::string>> kindsOf{
             {"effects", {"Dynamics", "EQ and filter", "Distortion", "Delay and reverb", "Modulation", "Pitch and voice", "Performance", "Utility"}},
-            {"instruments", {"Synth", "Keys", "Bass", "Pad", "Plucked", "Wind", "Percussion", "Sampler"}}};
+            {"instruments", {"Synth", "Keys", "Bass", "Pad", "Plucked", "Wind", "Bowed", "Percussion", "Sampler"}}};
         for (const auto& [folder, kinds] : kindsOf) {
             std::set<std::string> used;
             for (const auto& entry : fs::directory_iterator(fs::path(SIGNALBOX_MODULES_DIR) / folder)) {
