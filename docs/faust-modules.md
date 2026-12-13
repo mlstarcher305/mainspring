@@ -41,6 +41,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tune | `modules/effects/tune.dsp` | Pitch correction: pulls a voice or any one-note sound onto the notes of the clock's key or chord, gently or as a hard robot step |
 | Harmony | `modules/effects/harmony.dsp` | Adds one or two voices that sing along a third, a fifth or any number of notes away, staying in the clock's key |
 | Sub | `modules/effects/sub.dsp` | Octaver: adds a round tone one and two octaves below the note being played, for weight under a bass, a guitar or a kick |
+| Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
@@ -482,6 +483,36 @@ another two octaves below, each as loud as the playing.
 
 It follows one note at a time. Under a chord it follows the lowest note it can find below `range`, so lower
 `range` when it jumps about.
+
+### Chop
+
+A rhythmic gate. Sixteen steps go by in time with the track's own clock, and the sound is let through on some
+and shut off on the others. The steps sit on the clock's grid wherever playback starts.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pattern | see below | Trance | Which of the sixteen steps are open |
+| step | Eighth, Sixteenth, Thirty-second | Sixteenth | How long a step is |
+| length | 0.05 to 1 | 0.8 | How much of each open step the sound is let through for |
+| smooth | 1 to 60 ms | 4 | How soft the edges are |
+| depth | 0 to 1 | 1 | How far down a shut step goes: 1 is silence |
+| sides | 0 to 1 | 0 | At 1 the open steps take turns left and right |
+
+The patterns, with `x` for an open step and `.` for a shut one:
+
+| Pattern | Steps |
+| --- | --- |
+| Every step | `xxxx xxxx xxxx xxxx` |
+| Offbeats | `..x. ..x. ..x. ..x.` |
+| Gallop | `x.xx x.xx x.xx x.xx` |
+| Trance | `x.xx .xx. x.xx .xx.` |
+| Tresillo | `x..x ..x. x..x ..x.` |
+| Roll at the end | `x... x... x... xxxx` |
+| Pushes | `x..x ..x. .x.. x.x.` |
+| Broken | `xx.x ..xx .x.x ..x.` |
+
+Put it after a pad or a held chord. For a level that swells back after each beat use Pump, and for a smooth
+rise and fall use Tremolo.
 
 ### Tremolo
 

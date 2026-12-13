@@ -787,6 +787,69 @@ TEST_SUITE("modules") {
         CHECK(rms(swept, 0.37, 0.38) > full * 0.6);
         CHECK(rms(swept, 0.12, 0.13) < full * 0.05);
         CHECK(rms(swept, 0.62, 0.63) < full * 0.05);
+        // Chop, the gallop (x.xx) in sixteenths: half a beat in is its third step, so the first three
+        // eighths of a second are open and the next is the shut second step of the next beat.
+        const auto chopped = from("effects/chop.dsp", {{"pattern", 2.f}, {"length", 1.f}, {"smooth", 1.f}}, 0.5);
+        CHECK(rms(chopped, 0.02, 0.11) > full * 0.95);
+        CHECK(rms(chopped, 0.14, 0.24) > full * 0.95);
+        CHECK(rms(chopped, 0.39, 0.49) < full * 0.05);
+    }
+
+    TEST_CASE("chop: the sound is let through on the open steps of a pattern in time with the track's tempo") {
+        const auto in = sine(440.0, 4.0, 0.5);
+        const double full = rms(in, 1.0, 3.0);
+        auto chopped = [&](std::map<std::string, float> p, double bpm = 120.0) {
+            auto a = render(*load("effects/chop.dsp", std::move(p)).processor, 4.0, &in, {}, bpm).audio;
+            CHECK(allFinite(a));
+            return a;
+        };
+        // Depth 0 leaves the sound alone.
+        CHECK(rms(chopped({{"depth", 0.f}}), 1.0, 3.0) == doctest::Approx(full).epsilon(0.005));
+        // The gallop is x.xx every beat. At 120 BPM a sixteenth is an eighth of a second and a bar starts at 2 s.
+        const std::map<std::string, float> gallop{{"pattern", 2.f}, {"length", 1.f}, {"smooth", 1.f}};
+        const auto g = chopped(gallop);
+        CHECK(rms(g, 2.01, 2.115) > full * 0.97);
+        CHECK(rms(g, 2.135, 2.245) < full * 0.03);
+        CHECK(rms(g, 2.26, 2.49) > full * 0.97);
+        CHECK(rms(g, 2.635, 2.745) < full * 0.03);
+        // At half the tempo everything takes twice as long.
+        const auto slow = chopped(gallop, 60.0);
+        CHECK(rms(slow, 2.01, 2.24) > full * 0.97);
+        CHECK(rms(slow, 2.26, 2.49) < full * 0.03);
+        // Eighth steps are twice as long, thirty-seconds half as long.
+        auto g8 = gallop, g32 = gallop;
+        g8["step"] = 0.f;
+        g32["step"] = 2.f;
+        CHECK(rms(chopped(g8), 2.26, 2.49) < full * 0.03);
+        CHECK(rms(chopped(g32), 2.07, 2.12) < full * 0.03);
+        // Length lets the sound through for only part of each open step.
+        const auto half = chopped({{"pattern", 0.f}, {"length", 0.5f}, {"smooth", 1.f}});
+        CHECK(rms(half, 2.01, 2.055) > full * 0.95);
+        CHECK(rms(half, 2.075, 2.12) < full * 0.03);
+        CHECK(rms(half, 2.135, 2.18) > full * 0.95);
+        // Depth sets how far down a shut step goes.
+        auto partly = gallop;
+        partly["depth"] = 0.5f;
+        CHECK(rms(chopped(partly), 2.15, 2.24) == doctest::Approx(full * 0.5).epsilon(0.03));
+        // Smooth softens the edges: just after a step opens the sound is not there yet.
+        auto soft = gallop;
+        soft["smooth"] = 60.f;
+        CHECK(rms(chopped(soft), 2.25, 2.262) < rms(g, 2.25, 2.262) * 0.6);
+        // Sides: open steps take turns, the first on the left, the next on the right.
+        auto apart = gallop;
+        apart["sides"] = 1.f;
+        const auto a = chopped(apart);
+        CHECK(rms(a, 2.01, 2.115, 0) > full * 0.97);
+        CHECK(rms(a, 2.01, 2.115, 1) < full * 0.03);
+        CHECK(rms(a, 2.26, 2.365, 1) > full * 0.97);
+        CHECK(rms(a, 2.26, 2.365, 0) < full * 0.03);
+        CHECK(rms(a, 2.385, 2.49, 0) > full * 0.97);
+
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/chop.dsp").processor, 3.0, &ph, {}, 120.0);
+        CHECK(allFinite(ref.audio));
+        checkReference("chop", ref.audio);
+        checkSpeed("chop", ref);
     }
 
     TEST_CASE("pump: the level drops on each beat of the track's tempo and comes back as hold, release and curve say") {
