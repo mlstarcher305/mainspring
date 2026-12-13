@@ -31,6 +31,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
 | Dub Echo | `modules/effects/dub.dsp` | Tape-style echo whose repeats get thinner, dirtier and less steady, and build into a howl with feedback past 1 |
+| Taps | `modules/effects/taps.dsp` | Rhythm delay: echoes fall on a pattern of eight steps of the clock, a tresillo or a gallop, bouncing from side to side |
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
 | Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
@@ -507,6 +508,23 @@ that one plays ([Mixing: Sidechain](MIXING.md#sidechain)).
 | ping pong | 0 to 1 | 1 | 1 bounces repeats left and right, 0 keeps them in place |
 | tone | 500 to 18000 Hz | 4500 | Each repeat gets darker |
 | mix | 0 to 1 | 0.3 | Echo level added to the dry sound |
+
+### Taps
+
+A delay that answers with a rhythm. Eight steps of the track's own clock follow every sound, and the pattern
+says on which of them an echo falls. One hit on a snare comes back as a tresillo or a gallop.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| pattern | Tresillo, Gallop, Off beats, Swung pairs, Long short short, Two, Scatter, Every step | Tresillo | On which of the eight steps an echo falls |
+| step | Sixteenth, Eighth triplet, Eighth, Dotted eighth, Quarter | Sixteenth | How long a step is, as a note of the track's clock |
+| shape | -1 to 1 | -0.4 | Below 0 the echoes die away, above 0 they build up, 0 keeps them even |
+| spread | 0 to 1 | 1 | How far the echoes bounce between left and right; every other echo goes to the other side |
+| feedback | 0 to 0.9 | 0.3 | How much of the whole figure comes round again after the eighth step |
+| tone | 500 to 18000 Hz | 6000 | Echoes above this are taken off, and more so on each round |
+| mix | 0 to 1 | 0.3 | How loud the echoes are beside the sound itself |
+
+Both sides go into the echoes as one. A change of tempo moves the echoes at once, without bending their pitch.
 
 ### Dub Echo
 

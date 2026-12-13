@@ -3967,6 +3967,61 @@ TEST_SUITE("modules") {
         checkSpeed("delay", ref);
     }
 
+    TEST_CASE("taps: echoes fall on a pattern of steps of the clock, bounce between the sides and come round again") {
+        const auto in = impulse(2.0);
+        auto taps = [&](std::map<std::string, float> p, double bpm) {
+            if (!p.count("mix")) p["mix"] = 1.f;
+            if (!p.count("tone")) p["tone"] = 18000.f;
+            auto a = render(*load("effects/taps.dsp", std::move(p)).processor, 2.0, &in, {}, bpm).audio;
+            CHECK(allFinite(a));
+            return a;
+        };
+        auto both = [](const AudioData& a, double at) { return rms(a, at - 0.01, at + 0.01, 0) + rms(a, at - 0.01, at + 0.01, 1); };
+        // Tresillo in sixteenths at 120 BPM: echoes 3, 6 and 8 steps of 0.125 s after the sound.
+        const auto a = taps({{"shape", 0.f}, {"feedback", 0.5f}}, 120.0);
+        for (double on : {0.375, 0.75, 1.0}) CHECK(both(a, on) > 0.01);
+        for (double off : {0.125, 0.25, 0.5, 0.625, 0.875, 1.125, 1.25}) CHECK(both(a, off) < 1e-5);
+        // Left, right, left.
+        CHECK(rms(a, 0.365, 0.385, 0) > 100 * rms(a, 0.365, 0.385, 1));
+        CHECK(rms(a, 0.74, 0.76, 1) > 100 * rms(a, 0.74, 0.76, 0));
+        CHECK(rms(a, 0.99, 1.01, 0) > 100 * rms(a, 0.99, 1.01, 1));
+        // The figure comes round after eight steps at the feedback's level.
+        CHECK(both(a, 1.375) == doctest::Approx(0.5 * both(a, 0.375)).epsilon(0.1));
+        CHECK(both(taps({{"shape", 0.f}, {"feedback", 0.f}}, 120.0), 1.375) < 1e-5);
+        // The steps are the clock's: at 90 BPM a sixteenth is 1/6 s.
+        const auto slow = taps({{"shape", 0.f}, {"feedback", 0.f}}, 90.0);
+        CHECK(both(slow, 0.5) > 0.01);
+        CHECK(both(slow, 1.0) > 0.01);
+        CHECK(both(slow, 0.375) < 1e-5);
+        // And as long as the note chosen: in eighths the first echo is at 0.75 s.
+        const auto eighths = taps({{"shape", 0.f}, {"feedback", 0.f}, {"step", 2.f}}, 120.0);
+        CHECK(both(eighths, 0.75) > 0.01);
+        CHECK(both(eighths, 0.375) < 1e-5);
+        // Shape: dying away, the last echo is the quietest; building up, the first is.
+        const auto dying = taps({{"shape", -1.f}, {"feedback", 0.f}}, 120.0);
+        const auto building = taps({{"shape", 1.f}, {"feedback", 0.f}}, 120.0);
+        CHECK(both(dying, 1.0) < 0.3 * both(dying, 0.375));
+        CHECK(both(building, 0.375) < 0.6 * both(building, 1.0));
+        // Without spread everything stays in the middle.
+        const auto middle = taps({{"spread", 0.f}}, 120.0);
+        CHECK(rms(middle, 0.365, 0.385, 0) == doctest::Approx(rms(middle, 0.365, 0.385, 1)));
+        // Every pattern puts at least two echoes out.
+        for (int p = 0; p < 8; ++p) {
+            const auto one = taps({{"pattern", float(p)}, {"feedback", 0.f}, {"shape", 0.f}}, 120.0);
+            int heard = 0;
+            for (int k = 1; k <= 8; ++k) heard += both(one, k * 0.125) > 0.01;
+            INFO("pattern " << p);
+            CHECK(heard >= 2);
+            if (p == 7) CHECK(heard == 8);
+        }
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/taps.dsp").processor, 3.0, &ph, {}, 100.0);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 1.5);
+        checkReference("taps", ref.audio);
+        checkSpeed("taps", ref);
+    }
+
     TEST_CASE("dub echo: repeats land on the clock, get thinner each time, build past feedback 1 without going over, and drift with wobble") {
         // A dotted eighth at 120 BPM is 0.375 s.
         const auto in = impulse(6.0);
