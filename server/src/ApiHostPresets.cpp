@@ -12,6 +12,7 @@
 // ~/.signalbox/presets/NAME/PRESET.json, one file each, and win over a
 // module's own preset of the same name. See docs/PRESETS.md.
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -136,7 +137,27 @@ void ApiHost::bindPresets() {
         int slot = 0;
         const fs::path module = slotOf(p, strip, slot);
         json list = json::array();
-        for (const auto& one : modulePresets(options_.modulesDir, module)) list.push_back(presetJson(one));
+        // The preset the sound is on now: every parameter sits where applying it would put it.
+        const auto now = session_.parameters(strip, slot);
+        auto isCurrent = [&now](const Preset& preset) {
+            if (now.empty()) return false;
+            for (const auto& v : now) {
+                const auto named = preset.values.find(v.info.id);
+                const float want = std::clamp(named != preset.values.end() ? named->second : v.info.defaultValue, v.info.min, v.info.max);
+                if (std::abs(v.value - want) > 0.0005f * (v.info.max - v.info.min) + 1e-6f) return false;
+            }
+            return true;
+        };
+        bool found = false;
+        for (const auto& one : modulePresets(options_.modulesDir, module)) {
+            json j = presetJson(one);
+            // Two presets can hold the same values; only the first is marked.
+            if (!found && isCurrent(one)) {
+                j["current"] = true;
+                found = true;
+            }
+            list.push_back(std::move(j));
+        }
         return json{{"presets", list}, {"canSave", !userPresetFolder(options_.modulesDir, module).empty()}};
     });
 

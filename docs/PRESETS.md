@@ -9,6 +9,8 @@ Signalbox, and the ones you write, all take presets. (Plugins keep their own pre
 
 Open the menu of the slot that holds the module: the instrument button on a track's header, or an effect
 slot's menu on a track or a group. **Presets** lists the module's presets. Picking one is a single undo step.
+The preset the sound is on has a tick, until a knob is turned. **Next** and **Previous** at the top step
+through the list from there and say where they lead, so a few clicks audition every preset of a sound.
 
 **Save preset...** keeps the current values under a name of your choice, for every project on this
 computer. **Remove** takes one of your own presets away; its file moves to `~/.signalbox/removed`, so a slip
@@ -128,7 +130,7 @@ cannot hold `/ \ : * ? " < > |`.
 
 | Call | Does |
 | --- | --- |
-| `mixer.presets {strip, slot}` | Lists the presets (`name`, and `source`: `module` or `user`) and says whether the slot can save any (`canSave`) |
+| `mixer.presets {strip, slot}` | Lists the presets (`name`, `source`: `module` or `user`, and `current: true` on the one the parameters sit on now) and says whether the slot can save any (`canSave`) |
 | `mixer.applyPreset {strip, slot, name, amount}` | Sets the parameters, one undo step; answers how many values the module took. With `amount` under 1 every knob goes only that part of the way from where it is to the preset |
 | `mixer.savePreset {strip, slot, name}` | Writes the current values to the presets folder |
 | `mixer.removePreset {strip, slot, name}` | Moves one of your own presets to `~/.signalbox/removed` |

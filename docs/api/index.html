@@ -14261,6 +14261,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   name: string;
   /** &quot;module&quot;: it came with the module (the NAME.presets.json file beside it). &quot;user&quot;: someone saved it on this computer. */
   source: &quot;module&quot; | &quot;user&quot;;
+  /** Only from mixer.presets, and only when true: the slot's parameters are where this preset puts them, so this is the preset the sound is on. Turning any knob clears it. */
+  current?: boolean;
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

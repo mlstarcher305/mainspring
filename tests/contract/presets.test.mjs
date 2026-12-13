@@ -47,11 +47,18 @@ test('a module brings presets, people save their own, and applying one is one un
     const value = async () => (await ok(s, 'mixer.parameters', { strip: 'bells', slot: 1 })).parameters[0].value;
 
     let list = await ok(s, 'mixer.presets', { strip: 'bells', slot: 1 });
-    assert.deepEqual(list, { presets: [{ name: 'As it starts', source: 'module' }, { name: 'Quiet', source: 'module' }], canSave: true });
+    // The module is as it starts, so that preset is the one the sound is on.
+    assert.deepEqual(list, { presets: [{ name: 'As it starts', source: 'module', current: true }, { name: 'Quiet', source: 'module' }], canSave: true });
 
     // Applying sets what the preset names and skips what the module does not have.
     assert.deepEqual(await ok(s, 'mixer.applyPreset', { strip: 'bells', slot: 1, name: 'Quiet' }), { name: 'Quiet', source: 'module', set: 1 });
     assert.ok(Math.abs((await value()) - quiet) < 1e-4);
+    // Now the sound is on Quiet, until a knob is turned; then it is on none.
+    const on = async () => (await ok(s, 'mixer.presets', { strip: 'bells', slot: 1 })).presets.filter((p) => p.current).map((p) => p.name);
+    assert.deepEqual(await on(), ['Quiet']);
+    await ok(s, 'mixer.setParameter', { strip: 'bells', slot: 1, id: first.id, value: first.min + (first.max - first.min) * 0.6 });
+    assert.deepEqual(await on(), []);
+    await ok(s, 'mixer.applyPreset', { strip: 'bells', slot: 1, name: 'Quiet' });
     // A preset that names nothing puts everything back where the module starts.
     await ok(s, 'mixer.applyPreset', { strip: 'bells', slot: 1, name: 'As it starts' });
     assert.ok(Math.abs((await value()) - first.default) < 1e-4);
@@ -91,9 +98,10 @@ test('a module brings presets, people save their own, and applying one is one un
     // A saved preset with a module preset's name is shown in its place.
     await ok(s, 'mixer.savePreset', { strip: 'bells', slot: 1, name: 'Quiet' });
     list = await ok(s, 'mixer.presets', { strip: 'bells', slot: 1 });
+    // Mine and the saved Quiet hold the same values; the first of the two is marked.
     assert.deepEqual(list.presets, [
       { name: 'As it starts', source: 'module' },
-      { name: 'Mine', source: 'user' },
+      { name: 'Mine', source: 'user', current: true },
       { name: 'Quiet', source: 'user' },
     ]);
     await ok(s, 'mixer.applyPreset', { strip: 'bells', slot: 1, name: 'As it starts' });

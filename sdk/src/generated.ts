@@ -1689,6 +1689,8 @@ export interface Preset {
   name: string;
   /** "module": it came with the module (the NAME.presets.json file beside it). "user": someone saved it on this computer. */
   source: "module" | "user";
+  /** Only from mixer.presets, and only when true: the slot's parameters are where this preset puts them, so this is the preset the sound is on. Turning any knob clears it. */
+  current?: boolean;
 }
 
 // ---------------------------------------------------------------- methods
