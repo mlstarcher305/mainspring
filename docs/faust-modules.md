@@ -20,6 +20,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Waves | `modules/instruments/waves.dsp` | One oscillator whose wave moves between sine, triangle, sawtooth, square and pulse while a note sounds: glassy pads, snarling basses, 8 voices |
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
+| Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -212,6 +213,30 @@ stands for the body.
 
 Playing harder picks brighter as well as louder. Sliding a note up (MPE timbre) picks it brighter, and pressing
 on it damps it like a finger laid on the string. Automate `mute` for palm-muted and open passages in one part.
+
+### Lead
+
+A synth for melodies that plays one note at a time. Two oscillators go through a filter that follows the keys.
+Play a new note while the last is held and the pitch slides there; hold a note and a vibrato comes in after a
+moment.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| shape | 0 to 1 | 0 | 0 is a sawtooth (bright), 1 a square (hollow) |
+| detune | 0 to 50 cents | 8 | How far apart in tune the two oscillators are |
+| second | -12 to 12 st | 0 | Where the second oscillator sits: 7 is a fifth up, 12 an octave up |
+| glide | 0 to 1 s | 0.08 | How long the pitch takes to slide to the next note |
+| vibrato | 0 to 1 | 0.3 | How deep the vibrato on a held note is; 1 is a semitone either way |
+| wait | 0 to 2 s | 0.3 | How long a note is held before the vibrato comes in |
+| cutoff | 100 to 12000 Hz | 1800 | Where the filter rests for a middle C; it follows the keys up and down |
+| resonance | 0 to 1 | 0.3 | A peak at the cutoff; high values whistle |
+| envelope | 0 to 5 oct | 1.5 | How far each note opens the filter; harder notes open it further |
+| attack | 0.001 to 1 s | 0.005 | How fast a note starts |
+| release | 0.005 to 3 s | 0.12 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressure on a note (MPE or aftertouch) deepens the vibrato and opens the filter, and timbre opens the filter.
+For a bass line use Bass, which is built the same way around a filter that snaps shut.
 
 ### Mallets
 

@@ -55,6 +55,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Waves | Start, Glass pad, Opening pad, Snarl bass, Hollow lead, Reedy, Pluck, Slow sweep, Pure with a floor |
 | Choir | Ah, Ooh pad, Boys' choir, Monks, Wandering vowels, Breathy and close, Solo voice, Ee lead |
 | Guitar | Steel string, Nylon, By the bridge, Palm mute, Harp, Koto, Banjo, Twelve feet of wire |
+| Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
 
 The bundled effects have them too:
 

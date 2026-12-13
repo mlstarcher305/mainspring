@@ -2359,6 +2359,92 @@ TEST_SUITE("modules") {
         checkSpeed("auto wah", ref);
     }
 
+    TEST_CASE("lead: one note at a time with glide, a vibrato that waits, two oscillators and a filter that follows the keys") {
+        auto m = load("instruments/lead.dsp");
+        CHECK(m.voices == 1);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> plain{{"vibrato", 0.f}, {"detune", 0.f}};
+        auto with = [&](std::map<std::string, float> more) {
+            auto p = plain;
+            for (const auto& [k, v] : more) p[k] = v;
+            return p;
+        };
+        auto note = [](std::map<std::string, float> p, int key = 69, double seconds = 2.0) {
+            auto r = render(*load("instruments/lead.dsp", std::move(p)).processor, seconds, nullptr, {{0.1, seconds - 0.3, key, 100}});
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        auto a = note(plain);
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.5, 1.5) > 0.03);
+        CHECK(pitchOf(a, 0.5, 0.9) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(rms(a, 1.95, 2.0) < rms(a, 0.5, 1.5) * 0.05);
+
+        // The highest and lowest pitch found in short stretches between two times.
+        auto pitches = [](const AudioData& x, double from, double to) {
+            double lo = 1e9, hi = 0.0;
+            for (double t = from; t + 0.03 <= to; t += 0.015) {
+                const double p = pitchOf(x, t, t + 0.03, 300, 700);
+                lo = std::min(lo, p);
+                hi = std::max(hi, p);
+            }
+            return std::pair<double, double>{lo, hi};
+        };
+        // Vibrato: none while the note is young, then the pitch swings both ways.
+        auto v = note(with({{"vibrato", 1.f}, {"wait", 0.4f}}));
+        const auto young = pitches(v, 0.15, 0.4), old = pitches(v, 1.1, 1.6);
+        CHECK(young.second / young.first < 1.02);
+        CHECK(old.second / old.first > 1.06);
+        CHECK(old.first < 440.0);
+        CHECK(old.second > 440.0);
+        const auto still = pitches(a, 1.1, 1.6);
+        CHECK(still.second / still.first < 1.02);
+
+        // Two oscillators apart in tune beat against each other: the level rises and falls.
+        auto levels = [](const AudioData& x) {
+            double lo = 1e9, hi = 0.0;
+            for (double t = 0.6; t < 1.6; t += 0.02) {
+                const double l = rms(x, t, t + 0.02);
+                lo = std::min(lo, l);
+                hi = std::max(hi, l);
+            }
+            return hi / lo;
+        };
+        CHECK(levels(note(with({{"detune", 30.f}, {"cutoff", 600.f}, {"envelope", 0.f}}))) > 1.5);
+        CHECK(levels(note(with({{"cutoff", 600.f}, {"envelope", 0.f}}))) < 1.2);
+        // The second oscillator a fifth up puts an E over the A.
+        CHECK(partialAt(note(with({{"second", 7.f}})), 659.26) > partialAt(a, 659.26) * 10);
+        // A lower cutoff is duller, and a square has little of the second partial a sawtooth has.
+        CHECK(partialAt(note(with({{"cutoff", 300.f}, {"envelope", 0.f}})), 2200.0) < partialAt(note(with({{"cutoff", 4000.f}, {"envelope", 0.f}})), 2200.0) * 0.2);
+        CHECK(partialAt(note(with({{"shape", 1.f}})), 880.0) < partialAt(a, 880.0) * 0.2);
+        // The filter follows the keys most of the way: two octaves up, the fifth partial has lost a quarter of
+        // its share, where a filter that stayed put would leave a sixtieth.
+        auto share = [&](int key, double hz) {
+            auto x = note(with({{"envelope", 0.f}, {"cutoff", 1000.f}}), key);
+            return partialAt(x, hz * 5) / partialAt(x, hz);
+        };
+        CHECK(share(81, 880.0) > share(57, 220.0) * 0.15);
+
+        // A second note played over the first takes over, and with a long glide the pitch is still on its way a moment later.
+        auto second = [&](float glide) {
+            auto x = render(*load("instruments/lead.dsp", with({{"glide", glide}})).processor, 2.0, nullptr, {{0.1, 1.0, 57, 100}, {0.8, 1.9, 69, 100}});
+            CHECK(allFinite(x.audio));
+            return std::pair<double, double>{pitchOf(x.audio, 0.85, 0.95, 100, 900), pitchOf(x.audio, 1.5, 1.8, 100, 900)};
+        };
+        const auto jump = second(0.f), slid = second(0.6f);
+        CHECK(jump.first == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(slid.first > 230.0);
+        CHECK(slid.first < 400.0);
+        CHECK(slid.second == doctest::Approx(440.0).epsilon(0.02));
+
+        auto ref = render(*load("instruments/lead.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.6, 69, 100}, {0.5, 1.0, 72, 90}, {0.9, 1.4, 76, 110}, {1.5, 2.7, 74, 100}});
+        CHECK(allFinite(ref.audio));
+        checkReference("lead", ref.audio);
+        checkSpeed("lead", ref);
+    }
+
     TEST_CASE("bass: one note at a time, the pitch slides between held notes, and the filter snaps shut") {
         auto m = load("instruments/bass.dsp", {{"sub", 0.f}, {"drive", 0.f}});
         CHECK(m.voices == 1);
