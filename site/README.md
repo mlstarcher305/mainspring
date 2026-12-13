@@ -1,23 +1,26 @@
-# Signalbox website
+# Signalbox downloads page
 
-The landing page served at https://signalbox.usekippy.com. It is plain static HTML with no build step:
-`index.html`, images in `img/`, and the icons. Open `index.html` in a browser to preview it.
+A one-page site at https://signalbox.usekippy.com where friends download the newest Mac build and any
+extension. It is plain static HTML with no build step: `index.html`, the icon and the favicons.
+
+## Where the downloads come from
+
+After every green push to `main`, the `publish` job in `.github/workflows/ci.yml` replaces the GitHub
+pre-release tagged `latest-build` with that run's files:
+
+- `Signalbox-macOS.zip`, the Mac build from the `app-macos` job;
+- one zip per folder in `extensions/` that has a `signalbox-extension.json`, made by
+  `tools/package-extensions.mjs` (tests left out). Each zip's label is
+  `<name> <version> | <first sentence of the description>`.
+
+The page reads that release from the GitHub API when it opens and lists what it finds, so a new extension
+folder on `main` shows up on the page with no change here. If the API can't be reached, the page links to the
+release instead. The page itself only changes when this folder does.
 
 ## Hosting
 
-The site is a Cloudflare Pages project connected to this repository, which is where the other usekippy.com
-sites live. Every push to `main` that touches `site/` deploys it; pull requests get preview URLs.
+Cloudflare Pages, connected to this repository (where the other usekippy.com sites live): production branch
+`main`, framework preset None, build command empty, build output directory `site`. The custom domain
+`signalbox.usekippy.com` is set under the project's Custom domains tab, which also makes the DNS record.
 
-Pages settings: production branch `main`, framework preset None, build command empty, build output directory
-`site`, build watch paths `site/*`. The custom domain `signalbox.usekippy.com` is added under the project's
-Custom domains tab, which creates the DNS record in the usekippy.com zone.
-
-## Changing the address
-
-Pages and links use relative paths. The full address appears only in the `og:url` and `og:image` lines near
-the top of `index.html`; change those two lines and the custom domain in Cloudflare.
-
-## Screenshots
-
-The pictures in `img/` are WebP copies of app screenshots. Replace them with newer ones of the same name when
-the app changes; keep them under about 100 KB each.
+Nothing in the page names its own address, so the domain can change in Cloudflare alone.

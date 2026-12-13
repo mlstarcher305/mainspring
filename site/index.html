@@ -5,188 +5,66 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Signalbox</title>
-<meta name="claude:search" content="Landing page for Signalbox, a free and open desktop music app for the Mac. It shows screenshots of the arrange view, cue list, drum machine and mixer, lists what the app does, explains how to extend it, and gives steps to try an early build. Also known as a DAW or digital audio workstation.">
-<meta name="description" content="Signalbox is a free, open desktop music app for the Mac: audio, MIDI, plugins, live cues and lights, with a public API so you or an AI agent can add what is missing.">
-<!-- The site's address appears only in the two lines below. Change them if the domain changes. -->
-<meta property="og:url" content="https://signalbox.usekippy.com/">
-<meta property="og:image" content="https://signalbox.usekippy.com/img/og.png">
-<meta property="og:title" content="Signalbox">
-<meta property="og:description" content="A free, open music app for the Mac that you can extend however you like.">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="claude:search" content="Download page for Signalbox, a desktop music app for the Mac. It has one button for the newest Mac build and a list of extensions, each with its own download button, read from the project's latest GitHub release.">
+<meta name="robots" content="noindex">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
---bg:light-dark(#f4eedf,#15161a);--ink:light-dark(#141414,#f1ece0);--soft:light-dark(#4a463e,#b9b3a6);
---panel:light-dark(#fffaf0,#1e2025);--line:light-dark(#d9cfb9,#30333a);
---night:#1b1d22;--nink:#f1ece0;--nsoft:#a9a59c;--blue:#3d9bff;--go:#2fb37a}
+:root{color-scheme:light dark;--bg:light-dark(#f4eedf,#16171a);--ink:light-dark(#141414,#f1ece0);--soft:light-dark(#5a554b,#a9a49a);--line:light-dark(#dcd2bd,#2f3238)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;margin:0 0 .5em}
-h1{font-size:clamp(34px,5.2vw,56px);font-weight:800;letter-spacing:-.01em}
-h2{font-size:clamp(28px,3.6vw,42px);font-weight:800}
-h3{font-size:19px;font-weight:800;margin-bottom:.35em}
-p{margin:0 0 1em;max-width:62ch}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,sans-serif}
+main{max-width:640px;margin:0 auto;padding:56px 20px 64px}
+header{display:flex;align-items:center;gap:16px;margin-bottom:32px}
+header img{width:64px;height:64px}
+h1{font-size:34px;line-height:1.1;margin:0}
+h2{font-size:20px;margin:48px 0 8px}
+p{margin:0 0 12px}
+.soft{color:var(--soft);font-size:15px}
 a{color:inherit}
-img{display:block;max-width:100%;height:auto}
-code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
-pre{overflow-x:auto;margin:0;padding:18px 20px;border-radius:10px;background:#0f1013;color:#e9e4d8;line-height:1.7}
-.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
-nav{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:18px 0}
-nav .brand{display:flex;align-items:center;gap:10px;font:800 20px Archivo,sans-serif;text-decoration:none;margin-right:auto}
-nav .brand img{width:36px;height:36px}
-nav .links{display:flex;gap:22px}
-nav a{text-decoration:none;font-weight:600;font-size:15px}
-nav a:hover,nav a:focus-visible{text-decoration:underline}
-.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px;align-items:center;padding:40px 0 72px}
-.lede{font-size:19px;color:var(--soft)}
-.btns{display:flex;gap:12px;flex-wrap:wrap;margin:28px 0 18px}
-.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;font-weight:600;text-decoration:none;border:2px solid var(--ink)}
-.btn.main{background:var(--ink);color:var(--bg)}
-.btn:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-.note{font-size:14px;color:var(--soft)}
-.shot{border-radius:12px;overflow:hidden;background:#000;box-shadow:0 24px 60px -20px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.25)}
-figure{margin:0}
-figcaption{font-size:14px;color:inherit;opacity:.75;margin-top:12px}
-.band{background:var(--night);color:var(--nink);padding:88px 0}
-.band p{color:var(--nsoft)}
-.band strong{color:var(--nink)}
-.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px;align-items:center}
-.clocks{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0 0}
-.clock{border:1px solid #3a3d45;border-radius:8px;padding:10px 14px;font:15px "JetBrains Mono",monospace;color:var(--nink)}
-.clock b{color:var(--blue);font-weight:400}
-section.plain{padding:88px 0}
-.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 40px;margin-top:40px}
-.feats p{font-size:16px;color:var(--soft);margin:0}
-.feats div{border-top:3px solid var(--ink);padding-top:16px}
-.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:64px}
-.big{font:800 clamp(40px,5vw,60px)/1 Archivo,sans-serif;color:var(--blue);display:block;margin-bottom:6px}
-.counts{display:flex;gap:48px;flex-wrap:wrap;margin:8px 0 32px}
-.counts span{display:block;font-size:15px;color:var(--soft)}
-.build pre{margin-top:10px}
-.build h3{margin-top:28px}
-.steps{list-style:none;padding:0;margin:32px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;counter-reset:s}
-.steps li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;counter-increment:s;font-size:16px}
-.steps li::before{content:counter(s);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--bg);font:800 17px Archivo,sans-serif;margin-bottom:14px}
-footer{border-top:1px solid var(--line);padding:32px 0 48px;font-size:15px;color:var(--soft)}
-footer .wrap{display:flex;gap:16px 28px;flex-wrap:wrap;align-items:center}
-footer img{width:28px;height:28px}
-@media(max-width:900px){.hero,.split{grid-template-columns:minmax(0,1fr);gap:36px}.feats,.gallery,.steps{grid-template-columns:minmax(0,1fr)}.hero{padding-top:16px}.band,section.plain{padding:64px 0}}
-@media(max-width:600px){nav .links{display:none}}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:600;text-decoration:none;white-space:nowrap}
+.btn.small{min-height:38px;padding:0 14px;font-size:15px;background:none;color:var(--ink);border:1.5px solid var(--ink)}
+.btn:focus-visible{outline:3px solid #3d9bff;outline-offset:3px}
+ul{list-style:none;padding:0;margin:16px 0 0}
+li{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:14px 0;border-top:1px solid var(--line)}
+li b{display:block}
+li .btn{flex:none}
+li span{color:var(--soft);font-size:15px}
 </style>
 </head>
 <body>
-<header class="wrap">
-  <nav>
-    <a class="brand" href="#top" id="top"><img src="img/icon-256.png" alt="">Signalbox</a>
-    <span class="links">
-      <a href="#features">What it does</a>
-      <a href="#build">Make your own</a>
-      <a href="#try">Try it</a>
-    </span>
-    <a href="https://github.com/mlstarcher305/mainspring">GitHub</a>
-  </nav>
-  <div class="hero">
-    <div>
-      <h1>A free, open music app you can change however you like.</h1>
-      <p class="lede">Signalbox is a desktop app for the Mac. It records and arranges audio and MIDI, plays your plugins and runs a live set. The same timeline can also drive lights and other gear. Every part of it is reachable through a public API, so you can add what it's missing yourself, or ask an AI agent like Claude Code to build it for you.</p>
-      <div class="btns">
-        <a class="btn main" href="#try">Try it on a Mac</a>
-        <a class="btn" href="https://github.com/mlstarcher305/mainspring">Source on GitHub</a>
-      </div>
-      <p class="note">Early and changing every day. A side project by Matthew, one of the Kippy music apps.</p>
-    </div>
-    <figure class="shot"><img src="img/arrange.webp" width="1280" height="780" alt="Signalbox arrange view with two MIDI tracks and automation lanes for volume, pan, synth tone and mute"></figure>
-  </div>
-</header>
-
-<section class="band">
-  <div class="wrap split">
-    <div>
-      <h2>Each track can keep its own time.</h2>
-      <p>Most music software has one tempo for the whole song. In Signalbox a track follows a <strong>clock</strong>, and you can have as many clocks as you want, each with its own tempo, meter, key and chords. A drum part can sit at 120 BPM in 4/4 while an arpeggio runs at 90 BPM in 7/8, and the two stay sample-accurate as they drift apart and meet again.</p>
-      <p>Plugins on a track are told that track's tempo, so a synced delay follows its own clock.</p>
-      <div class="clocks"><span class="clock">Clock A <b>120</b> 4/4</span><span class="clock">Clock B <b>90</b> 7/8</span></div>
-    </div>
-    <figure><div class="shot"><img src="img/cues-two-clocks.webp" width="1280" height="780" alt="Two clocks at different tempos, with the cue list and a large Go button for live shows" loading="lazy"></div>
-      <figcaption>Two clocks playing at once, with the cue list and stage view running a show.</figcaption></figure>
-  </div>
-</section>
-
-<section class="plain" id="features">
-  <div class="wrap">
-    <h2>What it does today</h2>
-    <div class="counts">
-      <div><b class="big">18</b><span>built-in instruments</span></div>
-      <div><b class="big">42</b><span>built-in audio effects</span></div>
-      <div><b class="big">3</b><span>plugin formats: AU, VST3, CLAP</span></div>
-    </div>
-    <div class="feats" id="feats"></div>
-    <div class="gallery">
-      <figure><div class="shot"><img src="img/drum-machine.webp" width="1600" height="1000" alt="Drum machine with sixteen pads and a step sequencer" loading="lazy"></div><figcaption>The drum machine and its step sequencer.</figcaption></figure>
-      <figure><div class="shot"><img src="img/mixer.webp" width="1600" height="1000" alt="Mixer with channel strips, meters and volume shown as dB numbers" loading="lazy"></div><figcaption>The mixer, docked under the tracks.</figcaption></figure>
-      <figure><div class="shot"><img src="img/piano-roll.webp" width="1280" height="780" alt="Piano roll with named drum lanes and velocity bars" loading="lazy"></div><figcaption>The piano roll, with a lane for each drum.</figcaption></figure>
-    </div>
-  </div>
-</section>
-
-<section class="band build" id="build">
-  <div class="wrap split">
-    <div>
-      <h2>Built to be added to.</h2>
-      <p>The core is a complete tool by itself. Everything else plugs in through the same documented API that anyone can use: new instruments and effects, programs that edit your project or talk to other software, panels with their own controls, drivers for hardware, and whole new kinds of track.</p>
-      <p>The documentation is written for people and for coding agents. Point Claude Code at the guides, describe the thing you wish existed, and it can build it, install it and drive the app to test it.</p>
-    </div>
-    <div>
-      <h3>Start an instrument of your own</h3>
-      <pre><code>signalbox ext new ~/signalbox-extensions/my-synth --kind instrument</code></pre>
-      <h3>Let Claude Code drive Signalbox</h3>
-      <pre><code>claude mcp add signalbox -- node /path/to/signalbox/mcp/bin/signalbox-mcp.js</code></pre>
-      <h3>Or script it from a terminal</h3>
-      <pre><code>signalbox clocks set-tempo a 128
-signalbox tracks add midi --name Lead --clock b
-signalbox transport play</code></pre>
-    </div>
-  </div>
-</section>
-
-<section class="plain" id="try">
-  <div class="wrap">
-    <h2>Try it on a Mac</h2>
-    <p>There's no installer yet. Builds come straight from the project's automated tests, so you need a free GitHub account to download one. It runs on Apple Silicon and Intel Macs with macOS 12 or newer.</p>
-    <ol class="steps">
-      <li>Open the <a href="https://github.com/mlstarcher305/mainspring/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess">list of builds</a>, click the newest green run, and download <b>Signalbox-macOS</b> from the Artifacts section at the bottom.</li>
-      <li>Unzip it. The app isn't signed yet, so macOS blocks it the first time: double-click <b>Signalbox.app</b>, close the warning, then click <b>Open Anyway</b> in System Settings, Privacy &amp; Security.</li>
-      <li>Pick your audio interface in Settings (Cmd-comma), then try File, Open Demo: Two Clocks. The <a href="https://github.com/mlstarcher305/mainspring/blob/main/docs/guides/make-a-song.md">make a song</a> guide walks through the rest.</li>
-    </ol>
-  </div>
-</section>
-
-<footer>
-  <div class="wrap">
+<main>
+  <header>
     <img src="img/icon-256.png" alt="">
-    <span>Signalbox is free software under the AGPLv3.</span>
-    <a href="https://github.com/mlstarcher305/mainspring">Source code</a>
-    <a href="https://github.com/mlstarcher305/mainspring/tree/main/docs/guides">Guides</a>
-    <a href="https://github.com/mlstarcher305/mainspring/issues">Report a problem</a>
-  </div>
-</footer>
+    <h1>Signalbox</h1>
+  </header>
 
+  <p><a class="btn" id="app" href="https://github.com/mlstarcher305/mainspring/releases/tag/latest-build">Download for Mac</a></p>
+  <p class="soft" id="built">The newest build, made automatically each time the code changes.</p>
+  <p class="soft">It isn't signed yet, so the first time you open it macOS will block it. Close the warning, then go to System Settings, Privacy &amp; Security and click Open Anyway.</p>
+
+  <h2>Extensions</h2>
+  <p class="soft">Unzip one, then in Signalbox open Settings, Extensions, click Add… and pick the folder.</p>
+  <ul id="ext"><li><span>Loading…</span></li></ul>
+</main>
 <script>
 {
-  const feats = [
-    ['Record and edit', 'Audio and MIDI recording with takes and comping, a piano roll, clip split, join and bounce, and automation lanes with touch and latch.'],
-    ['Sounds included', 'Synths, keys, strings, bells, a sampler and a drum machine, plus effects from dub delay to grains and freeze. Your AU, VST3 and CLAP plugins load too.'],
-    ['Mixing', 'Groups that nest inside each other and route anywhere, sends and sidechain, and loudness meters (LUFS, true peak) on every group.'],
-    ['Playing live', 'A cue list with a big Go button, follow actions and a stage view, a looper, and launch quantize for clips.'],
-    ['Lights and machines', 'Signal tracks send curves and cues to DMX lights over Art-Net, sACN or USB, and to OSC and serial devices.'],
-    ['Odd ideas welcome', 'Clips written as Tidal-style pattern text, keys and chord changes along each clock, and MPE note expression.']
-  ];
-  document.getElementById('feats').innerHTML = feats.map(([h, p]) => `<div><h3>${h}</h3><p>${p}</p></div>`).join('');
+  const release = 'https://api.github.com/repos/mlstarcher305/mainspring/releases/tags/latest-build';
+  const list = document.getElementById('ext');
+  const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  fetch(release).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(rel => {
+    const app = rel.assets.find(a => a.name === 'Signalbox-macOS.zip');
+    if (app) document.getElementById('app').href = app.browser_download_url;
+    const when = new Date(rel.created_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+    document.getElementById('built').textContent = `Built ${when}. This is always the newest build.`;
+    const exts = rel.assets.filter(a => a.name !== 'Signalbox-macOS.zip');
+    list.innerHTML = exts.map(a => {
+      const [name, about = ''] = (a.label || a.name).split(' | ');
+      return `<li><div><b>${esc(name)}</b><span>${esc(about)}</span></div><a class="btn small" href="${esc(a.browser_download_url)}">Download</a></li>`;
+    }).join('') || '<li><span>None yet.</span></li>';
+  }).catch(() => {
+    list.innerHTML = '<li><span>Couldn\'t load the list. They are all on the <a href="https://github.com/mlstarcher305/mainspring/releases/tag/latest-build">release page</a>.</span></li>';
+  });
 }
 </script>
 </body>
