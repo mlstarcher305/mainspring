@@ -4346,6 +4346,47 @@ TEST_SUITE("modules") {
         checkSpeed("taps", ref);
     }
 
+    TEST_CASE("tilt: the top goes up and the bottom down by so many dB around a pivot that stays, or the other way") {
+        // How many dB louder one pitch comes out than it went in.
+        auto change = [](double hz, std::map<std::string, float> p) {
+            const auto in = sine(hz, 1.0, 0.25);
+            auto out = render(*load("effects/tilt.dsp", std::move(p)).processor, 1.0, &in).audio;
+            CHECK(allFinite(out));
+            return 20.0 * std::log10(rms(out, 0.5, 1.0) / rms(in, 0.5, 1.0));
+        };
+        // 6 dB: well under the pivot it is 6 down, well over it 6 up, and at the pivot nothing.
+        CHECK(change(40.0, {{"tilt", 6.f}}) == doctest::Approx(-6.0).epsilon(0.05));
+        CHECK(change(12000.0, {{"tilt", 6.f}}) == doctest::Approx(6.0).epsilon(0.05));
+        CHECK(std::abs(change(700.0, {{"tilt", 6.f}})) < 0.1);
+        // It goes up all the way along: every octave is louder than the one below.
+        double before = -100.0;
+        for (double hz = 50.0; hz < 13000.0; hz *= 2.0) {
+            const double now = change(hz, {{"tilt", 6.f}});
+            CHECK(now > before);
+            before = now;
+        }
+        // Turned down it is the other way round, and as far.
+        CHECK(change(40.0, {{"tilt", -9.f}}) == doctest::Approx(9.0).epsilon(0.05));
+        CHECK(change(12000.0, {{"tilt", -9.f}}) == doctest::Approx(-9.0).epsilon(0.05));
+        CHECK(std::abs(change(700.0, {{"tilt", -9.f}})) < 0.1);
+        // The pivot moves.
+        CHECK(std::abs(change(2000.0, {{"tilt", 8.f}, {"pivot", 2000.f}})) < 0.3);
+        CHECK(change(700.0, {{"tilt", 8.f}, {"pivot", 2000.f}}) < -3.0);
+        CHECK(change(700.0, {{"tilt", 8.f}, {"pivot", 250.f}}) > 3.0);
+        // At 0 the sound is what came in.
+        const auto ph = phrase(2.0);
+        const auto flat = render(*load("effects/tilt.dsp").processor, 2.0, &ph).audio;
+        double off = 0.0;
+        for (size_t i = 0; i < flat.numFrames(); ++i) off = std::max(off, std::abs(double(flat.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+
+        auto ref = render(*load("effects/tilt.dsp", {{"tilt", 4.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("tilt", ref.audio);
+        checkSpeed("tilt", ref);
+    }
+
     TEST_CASE("duck delay: echoes land on the clock, stay down while there is playing and come up after it") {
         // A dotted eighth at 120 BPM is 0.375 s. A click is too short to count as playing.
         const auto click = impulse(2.0);

@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Flat", "values": {} },
+    { "name": "A little brighter", "values": { "tilt": 2 } },
+    { "name": "A little darker", "values": { "tilt": -2 } },
+    { "name": "Open up", "values": { "tilt": 4.5, "pivot": 1200 } },
+    { "name": "Warm and round", "values": { "tilt": -4, "pivot": 500 } },
+    { "name": "Thin, for behind a voice", "values": { "tilt": 6, "pivot": 400 } },
+    { "name": "Dark and far away", "values": { "tilt": -9, "pivot": 900 } },
+    { "name": "Telephone bright", "values": { "tilt": 12, "pivot": 2000 } }
+  ]
+}

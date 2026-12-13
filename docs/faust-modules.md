@@ -30,6 +30,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
+| Tilt | `modules/effects/tilt.dsp` | One knob for brighter or darker: tips the sound around a pivot (tilt, pivot) |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
 | Dub Echo | `modules/effects/dub.dsp` | Tape-style echo whose repeats get thinner, dirtier and less steady, and build into a howl with feedback past 1 |
@@ -570,6 +571,20 @@ says on which of them an echo falls. One hit on a snare comes back as a tresillo
 | mix | 0 to 1 | 0.3 | How loud the echoes are beside the sound itself |
 
 Both sides go into the echoes as one. A change of tempo moves the echoes at once, without bending their pitch.
+
+### Tilt
+
+One knob for brighter or darker. The sound is tipped like a seesaw around the pivot: turning up lifts what is
+above it and lowers what is below by the same number of dB, and turning down does the opposite. Quicker than the
+EQ when a sound is right but sits too dull or too thin.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| tilt | -12 to 12 dB | 0 | How far the top goes up and the bottom down; negative is darker. 0 leaves the sound as it is |
+| pivot | 200 to 3000 Hz | 700 | The pitch that stays as loud as it was |
+
+The slope is gentle (6 dB an octave at its steepest, around the pivot), and the full amount is reached about
+three octaves either side.
 
 ### Duck Delay
 
