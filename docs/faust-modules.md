@@ -46,6 +46,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tune | `modules/effects/tune.dsp` | Pitch correction: pulls a voice or any one-note sound onto the notes of the clock's key or chord, gently or as a hard robot step |
 | Harmony | `modules/effects/harmony.dsp` | Adds one or two voices that sing along a third, a fifth or any number of notes away, staying in the clock's key |
 | Sub | `modules/effects/sub.dsp` | Octaver: adds a round tone one and two octaves below the note being played, for weight under a bass, a guitar or a kick |
+| Gated Room | `modules/effects/gatedroom.dsp` | Gated reverb: every hit opens a big room that is cut off a moment later, the 1980s drum sound |
 | Reverse | `modules/effects/reverse.dsp` | Backwards echo: plays each beat of what just went by the wrong way round, so plucks swell up to their attack |
 | Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
 | Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
@@ -496,6 +497,24 @@ hit into a build.
 | damping | 1500 to 20000 Hz | 6000 | Above this the tail dies fast; lower is a softer room |
 | predelay | 20 to 100 ms | 20 | Gap before the reverb starts |
 | mix | 0 to 1 | 0.25 | Wet level; the dry level drops as it rises |
+
+### Gated Room
+
+The big drum sound of the 1980s: a loud room that is cut off before it can ring out. Every hit opens a gate on
+the room's sound; the room roars for the hold and is then shut, so the drums are huge and the gaps between
+them stay clean.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| threshold | -60 to 0 dB | -30 | How loud the playing must be to open the gate |
+| hold | 20 to 1000 ms | 180 | How long the room is heard after the playing drops under the threshold |
+| fade | 2 to 400 ms | 25 | How fast the gate shuts |
+| size | 0 to 1 | 0.6 | How big and dense the room is |
+| tone | 1500 to 18000 Hz | 7000 | How bright the room is |
+| mix | 0 to 1 | 0.35 | 0 = only the playing, 1 = only the room |
+
+Put it on a snare or toms, or on a drum group with the threshold set so only the hard hits open it. The gate
+listens to the playing, never to the room, so a long room cannot hold itself open.
 
 ### Vowel
 

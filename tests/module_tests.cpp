@@ -4033,6 +4033,61 @@ TEST_SUITE("modules") {
         checkSpeed("spring", ref);
     }
 
+    TEST_CASE("gated room: a hit opens the room, which roars for the hold and is then shut") {
+        // A tenth of a second of noise, then nothing.
+        auto hit = [](double level) {
+            auto a = hiss(2.0, level);
+            for (auto& ch : a.channels)
+                for (size_t i = static_cast<size_t>(0.1 * kRate); i < ch.size(); ++i) ch[i] = 0.0f;
+            return a;
+        };
+        auto roomOf = [](std::map<std::string, float> p, const AudioData& in) {
+            if (!p.count("mix")) p["mix"] = 1.f;
+            auto a = render(*load("effects/gatedroom.dsp", std::move(p)).processor, 2.0, &in).audio;
+            CHECK(allFinite(a));
+            return a;
+        };
+        const auto loud = hit(0.5);
+        // Held for 300 ms after the hit ends: the room is still roaring a quarter second on, and is gone
+        // soon after the hold is over.
+        const auto r = roomOf({{"hold", 300.f}, {"fade", 10.f}}, loud);
+        CHECK(rms(r, 0.15, 0.35) > 0.02);
+        CHECK(rms(r, 0.30, 0.38) > 0.3 * rms(r, 0.12, 0.20));
+        CHECK(rms(r, 0.45, 2.0) < 0.002 * rms(r, 0.15, 0.35));
+        // A shorter hold shuts it sooner, and a longer fade lets it down slowly.
+        const auto brief = roomOf({{"hold", 50.f}, {"fade", 10.f}}, loud);
+        CHECK(rms(brief, 0.25, 0.35) < 0.01 * rms(r, 0.25, 0.35));
+        const auto slow = roomOf({{"hold", 50.f}, {"fade", 400.f}}, loud);
+        CHECK(rms(slow, 0.25, 0.35) > 20 * rms(brief, 0.25, 0.35));
+        CHECK(rms(slow, 0.25, 0.35) < rms(r, 0.25, 0.35));
+        // Playing under the threshold never opens it; lowering the threshold lets it.
+        const auto soft = hit(0.01);
+        CHECK(rms(roomOf({{"hold", 300.f}}, soft), 0.0, 2.0) < 1e-5);
+        CHECK(rms(roomOf({{"hold", 300.f}, {"threshold", -50.f}}, soft), 0.15, 0.35) > 0.0004);
+        // A bigger room is louder and denser, a darker one has less top.
+        CHECK(rms(roomOf({{"hold", 300.f}, {"size", 1.f}}, loud), 0.25, 0.35) > 1.2 * rms(roomOf({{"hold", 300.f}, {"size", 0.f}}, loud), 0.25, 0.35));
+        auto top = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = static_cast<size_t>(0.15 * kRate); i < static_cast<size_t>(0.35 * kRate); ++i) d += std::abs(double(a.channels[0][i]) - a.channels[0][i - 1]);
+            return d / rms(a, 0.15, 0.35);
+        };
+        CHECK(top(roomOf({{"hold", 300.f}, {"tone", 1500.f}}, loud)) < 0.8 * top(roomOf({{"hold", 300.f}, {"tone", 18000.f}}, loud)));
+        // The two sides of the room differ, and mix 0 is the playing alone.
+        double apart = 0.0;
+        for (size_t i = 0; i < r.numFrames(); ++i) apart = std::max(apart, double(std::abs(r.channels[0][i] - r.channels[1][i])));
+        CHECK(apart > 0.01);
+        const auto dry = roomOf({{"mix", 0.f}}, loud);
+        CHECK(rms(dry, 0.0, 0.1) == doctest::Approx(rms(loud, 0.0, 0.1)).epsilon(0.001));
+        CHECK(rms(dry, 0.15, 2.0) < 1e-6);
+
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/gatedroom.dsp").processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 1.0);
+        checkReference("gatedroom", ref.audio);
+        checkSpeed("gated room", ref);
+    }
+
     TEST_CASE("reverb: an impulse becomes a tail that decays at the set rate") {
         auto m = load("effects/reverb.dsp", {{"mix", 1.f}, {"decay", 2.f}, {"low decay ratio", 1.f}});
         const auto in = impulse(3.0);
