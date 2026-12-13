@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Steel string", "values": {} },
+    { "name": "Nylon", "values": { "pick": 0.45, "bright": 0.35, "decay": 2.2, "damping": 0.65, "body": 0.6 } },
+    { "name": "By the bridge", "values": { "pick": 0.02, "bright": 0.9, "damping": 0.15, "body": 0.25 } },
+    { "name": "Palm mute", "values": { "mute": 0.7, "bright": 0.7, "body": 0.5 } },
+    { "name": "Harp", "values": { "pick": 0.8, "bright": 0.3, "decay": 5, "damping": 0.4, "body": 0.3, "release": 1.5 } },
+    { "name": "Koto", "values": { "pick": 0.08, "bright": 1, "decay": 1.8, "damping": 0.45, "body": 0.2 } },
+    { "name": "Banjo", "values": { "pick": 0.05, "bright": 0.85, "decay": 0.8, "damping": 0.25, "body": 0.1, "release": 0.1 } },
+    { "name": "Twelve feet of wire", "values": { "pick": 0.3, "bright": 0.8, "decay": 12, "damping": 0.05, "body": 0, "release": 3 } }
+  ]
+}

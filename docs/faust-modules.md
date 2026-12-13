@@ -19,6 +19,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Supersaw | `modules/instruments/super.dsp` | Seven sawtooth waves a note, apart in pitch and spread left to right, through a filter that can pluck or swell: trance leads and big chords, 8 voices |
 | Waves | `modules/instruments/waves.dsp` | One oscillator whose wave moves between sine, triangle, sawtooth, square and pulse while a note sounds: glassy pads, snarling basses, 8 voices |
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
+| Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -191,6 +192,26 @@ them for a vowel. Three singers share each note, a little apart in tune.
 
 Automate `vowel` to make a held chord talk. Pressure on a note (MPE) sings it louder, and timbre moves its
 vowel.
+
+### Guitar
+
+A plucked string. Each note is a short burst from the pick going round a delay as long as one swing of the
+string and losing a little of its top on every trip, which is what a string does. A box of two low resonances
+stands for the body.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pick | 0 to 1 | 0.25 | Where the string is picked: 0 by the bridge (thin, twangy), 1 in the middle (round, hollow) |
+| bright | 0 to 1 | 0.6 | How hard and sharp the pick is |
+| decay | 0.2 to 12 s | 3 | How long a middle C rings; higher notes ring for less |
+| damping | 0 to 1 | 0.3 | How fast the string loses its top as it rings: low is steel, high is nylon or gut |
+| mute | 0 to 1 | 0 | The side of a hand on the strings: shorter and duller |
+| body | 0 to 1 | 0.4 | How much of the wooden box is heard |
+| release | 0.01 to 3 s | 0.25 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Playing harder picks brighter as well as louder. Sliding a note up (MPE timbre) picks it brighter, and pressing
+on it damps it like a finger laid on the string. Automate `mute` for palm-muted and open passages in one part.
 
 ### Mallets
 
@@ -818,7 +839,7 @@ or a clock-aware effect:
   Modulation, Pitch and voice, Performance and Utility; use one of those or a name of your own.
   An instrument can say its kind the same way: it shows in the Library and is found by search ("pad" finds
   Strings, Drone and Choir), while the instrument menus stay one list. The bundled instruments use Synth,
-  Keys, Bass, Pad, Percussion and Sampler.
+  Keys, Bass, Pad, Plucked, Percussion and Sampler.
   `library.list` returns it as `category`.
   The last five sounds picked from a menu or dropped from the Library are also listed under "Recently used"
   at the foot of the instrument and effect menus, and under Recent in the Library.

@@ -1593,6 +1593,60 @@ TEST_SUITE("modules") {
         checkSpeed("electric piano (3 voices)", d);
     }
 
+    TEST_CASE("guitar: a plucked string is in tune, loses its top as it rings, and answers to the pick, a hand and the key") {
+        auto m = load("instruments/guitar.dsp");
+        CHECK(m.voices == 12);
+        CHECK(m.processor->isInstrument());
+        auto pluck = [](std::map<std::string, float> params, int key = 69, double seconds = 2.0, double held = 1.8, int velocity = 100) {
+            return render(*load("instruments/guitar.dsp", std::move(params)).processor, seconds, nullptr, {{0.1, 0.1 + held, key, velocity}});
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        auto plain = pluck({});
+        CHECK(allFinite(plain.audio));
+        CHECK(rms(plain.audio, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain.audio) < 1.0);
+        CHECK(rms(plain.audio, 0.15, 0.4) > 0.01);
+        // In tune from the bottom to the top of a guitar and beyond.
+        CHECK(pitchOf(plain.audio, 0.2, 0.5) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(pluck({}, 40).audio, 0.2, 0.6) == doctest::Approx(82.41).epsilon(0.02));
+        CHECK(pitchOf(pluck({}, 88).audio, 0.15, 0.3) == doctest::Approx(1318.5).epsilon(0.02));
+        // The top goes first: the fifth partial falls away faster than the note itself.
+        const auto early = part(plain.audio, 0.12, 0.32), late = part(plain.audio, 1.2, 1.4);
+        CHECK(partialAt(late, 2200.0) / partialAt(late, 440.0) < partialAt(early, 2200.0) / partialAt(early, 440.0) * 0.5);
+        // More damping takes the top sooner still.
+        const auto gut = part(pluck({{"damping", 1.f}}).audio, 0.5, 0.7), steel = part(pluck({{"damping", 0.f}}).audio, 0.5, 0.7);
+        CHECK(partialAt(gut, 2200.0) / partialAt(gut, 440.0) < partialAt(steel, 2200.0) / partialAt(steel, 440.0) * 0.5);
+        // A longer decay rings longer, and a hand on the strings cuts it short.
+        auto longer = pluck({{"decay", 10.f}}), shorter = pluck({{"decay", 0.5f}}), muted = pluck({{"mute", 1.f}});
+        CHECK(rms(longer.audio, 1.2, 1.5) > rms(shorter.audio, 1.2, 1.5) * 10);
+        CHECK(rms(muted.audio, 0.6, 0.9) < rms(plain.audio, 0.6, 0.9) * 0.1);
+        // Letting go stops the note.
+        auto let = pluck({{"release", 0.05f}}, 69, 2.0, 0.3);
+        CHECK(rms(let.audio, 0.8, 1.1) < rms(plain.audio, 0.8, 1.1) * 0.02);
+        // Picked in the middle, the string has almost none of its second partial; by the bridge it has.
+        const auto middle = part(pluck({{"pick", 1.f}, {"body", 0.f}}).audio, 0.15, 0.45), bridge = part(pluck({{"pick", 0.f}, {"body", 0.f}}).audio, 0.15, 0.45);
+        CHECK(partialAt(middle, 880.0) / partialAt(middle, 440.0) < partialAt(bridge, 880.0) / partialAt(bridge, 440.0) * 0.3);
+        // A hard pick and a hard touch are brighter.
+        const auto soft = part(pluck({{"bright", 0.f}}).audio, 0.12, 0.3), hard = part(pluck({{"bright", 1.f}}).audio, 0.12, 0.3);
+        CHECK(partialAt(hard, 3080.0) / partialAt(hard, 440.0) > partialAt(soft, 3080.0) / partialAt(soft, 440.0) * 2);
+        CHECK(rms(pluck({}, 69, 2.0, 1.8, 30).audio, 0.15, 0.5) < rms(plain.audio, 0.15, 0.5) * 0.6);
+        // The box adds weight under a low note.
+        const auto boxed = part(pluck({{"body", 1.f}}, 45).audio, 0.15, 0.6), bare = part(pluck({{"body", 0.f}}, 45).audio, 0.15, 0.6);
+        CHECK(partialAt(boxed, 110.0) > partialAt(bare, 110.0) * 2);
+
+        auto ref = render(*load("instruments/guitar.dsp").processor, 3.0, nullptr,
+                          {{0.1, 1.0, 40, 100}, {0.3, 1.0, 47, 90}, {0.5, 1.0, 52, 90}, {0.7, 1.0, 56, 80}, {1.2, 2.8, 59, 100}, {1.6, 2.8, 64, 110}});
+        CHECK(allFinite(ref.audio));
+        checkReference("guitar", ref.audio);
+        checkSpeed("guitar (6 notes)", ref);
+    }
+
     TEST_CASE("mallets: each bar rings at its own pitches, high ones die first, metal outlasts wood and a hard mallet is brighter") {
         auto m = load("instruments/mallet.dsp");
         CHECK(m.voices == 12);
@@ -2534,7 +2588,7 @@ TEST_SUITE("modules") {
     TEST_CASE("every bundled effect and instrument says what kind it is") {
         const std::map<std::string, std::set<std::string>> kindsOf{
             {"effects", {"Dynamics", "EQ and filter", "Distortion", "Delay and reverb", "Modulation", "Pitch and voice", "Performance", "Utility"}},
-            {"instruments", {"Synth", "Keys", "Bass", "Pad", "Percussion", "Sampler"}}};
+            {"instruments", {"Synth", "Keys", "Bass", "Pad", "Plucked", "Percussion", "Sampler"}}};
         for (const auto& [folder, kinds] : kindsOf) {
             std::set<std::string> used;
             for (const auto& entry : fs::directory_iterator(fs::path(SIGNALBOX_MODULES_DIR) / folder)) {
