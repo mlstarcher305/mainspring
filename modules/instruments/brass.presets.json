@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Horn section", "values": {} },
+    { "name": "Trumpet", "values": { "bright": 0.8, "swell": 0.04, "section": 0, "scoop": 0.15, "vibrato": 0.35 } },
+    { "name": "French horn", "values": { "bright": 0.2, "swell": 0.15, "section": 0.1, "scoop": 0.1, "vibrato": 0.1, "release": 0.25 } },
+    { "name": "Trombones", "values": { "bright": 0.45, "swell": 0.1, "section": 0.5, "scoop": 0.5, "vibrato": 0.1 } },
+    { "name": "Stabs", "values": { "bright": 0.9, "swell": 0.02, "section": 0.6, "scoop": 0.05, "vibrato": 0, "release": 0.06 } },
+    { "name": "Slow swell", "values": { "bright": 0.7, "swell": 1.2, "section": 0.5, "scoop": 0, "release": 0.6 } },
+    { "name": "Muted trumpet", "values": { "bright": 0.9, "mute": 1, "section": 0, "swell": 0.03, "vibrato": 0.4, "wait": 0.25 } },
+    { "name": "Growling", "values": { "bright": 0.8, "growl": 0.8, "section": 0.2, "scoop": 0.6 } },
+    { "name": "Synth brass", "values": { "bright": 0.65, "swell": 0.09, "section": 1, "scoop": 0, "vibrato": 0, "release": 0.3 } }
+  ]
+}

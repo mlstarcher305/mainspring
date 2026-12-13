@@ -1182,6 +1182,18 @@ signalbox mixer apply-preset <strip> <slot> <name> [--amount <number>]
 - `<name>` (string): The preset's name, from mixer.presets.
 - `--amount` (number): How far to go, 0 to 1. Left out or 1: the preset itself. Less: every knob moves that part of its travel from where it is towards the preset (0.5 is halfway between the two sounds), and switches and lists change over from a half up.
 
+### signalbox mixer step-preset
+
+Move a slot to the next or the previous of its presets.
+
+```
+signalbox mixer step-preset <strip> <slot> [--by <integer>]
+```
+
+- `<strip>` (string): A track id, a bus id or "master".
+- `<slot>` (integer): The slot: 0 (instrument) and up on tracks, 0 and up on buses.
+- `--by` (integer): 1 or left out: the next preset. -1: the previous one. Larger numbers skip that many.
+
 ### signalbox mixer save-preset
 
 Save a slot's parameter values as a preset.

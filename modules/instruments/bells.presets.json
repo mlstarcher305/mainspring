@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Church bell", "values": {} },
+    { "name": "Clock tower", "values": { "strike": 0.7, "decay": 14, "hum": 1, "shimmer": 0.5, "release": 12 } },
+    { "name": "Carillon", "values": { "strike": 0.35, "decay": 3, "hum": 0.4, "shimmer": 0.15, "release": 2 } },
+    { "name": "Tubular chimes", "values": { "bell": 1, "strike": 0.6, "decay": 5, "shimmer": 0.2 } },
+    { "name": "Handbells", "values": { "bell": 2, "strike": 0.45, "decay": 4, "shimmer": 0.2, "hum": 0.6 } },
+    { "name": "Glass", "values": { "bell": 2, "strike": 0.9, "decay": 1.5, "shimmer": 0.05, "release": 1 } },
+    { "name": "Singing bowl", "values": { "bell": 3, "strike": 0.2, "decay": 10, "shimmer": 0.6, "release": 10 } },
+    { "name": "Struck bowl", "values": { "bell": 3, "strike": 0.8, "decay": 6, "shimmer": 0.35 } }
+  ]
+}

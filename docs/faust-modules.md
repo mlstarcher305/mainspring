@@ -14,6 +14,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
+| Bells | `modules/instruments/bells.dsp` | Struck metal that rings on: church bell, tubular chimes, handbells and a singing bowl, each pitch slowly warbling, 8 voices |
 | Mallets | `modules/instruments/mallet.dsp` | Struck bars and tines: marimba, vibraphone (with its motor), glockenspiel and kalimba, from a soft mallet to a hard one, 12 voices |
 | FM | `modules/instruments/fm.dsp` | Two-sine FM synth: glassy bells, basses, clavs and brass, brighter the harder it is played, 8 voices |
 | Supersaw | `modules/instruments/super.dsp` | Seven sawtooth waves a note, apart in pitch and spread left to right, through a filter that can pluck or swell: trance leads and big chords, 8 voices |
@@ -21,6 +22,8 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
+| Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
+| Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -41,6 +44,9 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tune | `modules/effects/tune.dsp` | Pitch correction: pulls a voice or any one-note sound onto the notes of the clock's key or chord, gently or as a hard robot step |
 | Harmony | `modules/effects/harmony.dsp` | Adds one or two voices that sing along a third, a fifth or any number of notes away, staying in the clock's key |
 | Sub | `modules/effects/sub.dsp` | Octaver: adds a round tone one and two octaves below the note being played, for weight under a bass, a guitar or a kick |
+| Reverse | `modules/effects/reverse.dsp` | Backwards echo: plays each beat of what just went by the wrong way round, so plucks swell up to their attack |
+| Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
+| Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
@@ -237,6 +243,67 @@ moment.
 
 Pressure on a note (MPE or aftertouch) deepens the vibrato and opens the filter, and timbre opens the filter.
 For a bass line use Bass, which is built the same way around a filter that snaps shut.
+
+### Flute
+
+Blown pipes. A pipe gives a nearly pure tone with a few partials above it, and with it the sound of the breath:
+air hissing at the pitch of the note, and a puff as each note starts.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| bright | 0 to 1 | 0.4 | How much there is above the note itself: 0 is an ocarina, 1 a metal flute blown hard |
+| hollow | 0 to 1 | 0 | Which partials: 0 all of them (flute), 1 only the odd ones (recorder, pan pipe) |
+| breath | 0 to 1 | 0.3 | How much air is heard along with the note |
+| chiff | 0 to 1 | 0.4 | How strong the puff at the start of each note is |
+| vibrato | 0 to 1 | 0.3 | How deep the vibrato on a held note is |
+| wait | 0 to 2 s | 0.35 | How long a note is held before the vibrato comes in |
+| attack | 0.005 to 1 s | 0.05 | How fast a note starts |
+| release | 0.01 to 3 s | 0.15 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Harder notes are louder and brighter. Pressure on a note (MPE or aftertouch) blows harder: louder, more air and
+a deeper vibrato. Timbre brightens the note.
+
+### Brass
+
+Horns. What makes brass sound like brass is that it gets brighter as it gets louder: each note swells open
+after it starts, and a hard note opens much further than a soft one.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| bright | 0 to 1 | 0.5 | How far a note opens: low is a french horn, high a trumpet blown hard |
+| swell | 0.005 to 1.5 s | 0.07 | How long a note takes to open up |
+| section | 0 to 1 | 0.3 | How many players and how far apart in tune: 0 is one, 1 is three well apart |
+| scoop | 0 to 1 | 0.2 | How far under the pitch each note starts; 1 is a semitone |
+| growl | 0 to 1 | 0 | A rough flutter in the sound |
+| mute | 0 to 1 | 0 | A mute in the bell: thin and nasal |
+| vibrato | 0 to 1 | 0.25 | How deep the vibrato on a held note is |
+| wait | 0 to 2 s | 0.4 | How long a note is held before the vibrato comes in |
+| release | 0.01 to 3 s | 0.12 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Play soft and hard notes in one line and it phrases like a horn player. Pressure on a note (MPE or aftertouch)
+blows harder: brighter, louder and with more vibrato, which makes a held chord swell. Timbre brightens a note.
+
+### Bells
+
+Struck metal that rings on. A bell rings at several fixed pitches at once that are not a plain harmonic series,
+and each of them slowly warbles, a little differently on the two sides. Eight pitches per note, the high ones
+dying first, and a clank from the clapper.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| bell | Church bell, Tubular chimes, Handbell, Bowl | Church bell | What is struck |
+| strike | 0 to 1 | 0.5 | A soft strike is round, a hard one is bright with a clank |
+| decay | 0.3 to 30 s | 6 | How long a middle C rings; high notes ring for less, a bowl for twice as long |
+| shimmer | 0 to 1 | 0.3 | How much each pitch warbles, and how far apart the two sides are |
+| hum | 0 to 1 | 0.6 | How loud the lowest pitch is (a church bell's is an octave under the note) |
+| release | 0.02 to 20 s | 4 | How long a note rings on after the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+A church bell has its hum an octave under the note played, a minor third and a fifth above it and the octave,
+which is why bells sound minor whatever is played on them. Playing harder, pressing or sliding up brightens a
+note. For wooden and metal bars use Mallets.
 
 ### Mallets
 
@@ -482,6 +549,71 @@ another two octaves below, each as loud as the playing.
 
 It follows one note at a time. Under a chord it follows the lowest note it can find below `range`, so lower
 `range` when it jumps about.
+
+### Brake
+
+A tape or a record brought to a stop. Switch `stop` on and the sound slows down, falling in pitch until it
+stands still and is silent. Switch it off and it spins back up from where the tape stood, and once it is at
+speed the sound is again the one coming in.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| stop | Off, On | Off | On: the sound slows to a halt. Off: it spins back up |
+| time | 0.05 to 4 s | 0.8 | How long it takes to come to a stop |
+| start | 0.02 to 2 s | 0.3 | How long it takes to get back up to speed |
+
+Draw `stop` in an automation lane for a stop at the end of a section, or put it on a controller's button with
+MIDI learn. Put it on a group to stop the whole band.
+
+### Reverse
+
+A backwards echo. The sound is taken a piece at a time and each piece comes back out the wrong way round
+straight after it was played, so a pluck swells up to its attack. When synced the pieces start on the clock's
+beats wherever playback starts.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| sync | Off, On | On | On: a piece is a note length of the track's clock. Off: `time` |
+| division | Sixteenth, Eighth, Quarter, Half, Bar | Quarter | How long a piece is when synced (never more than 2 seconds) |
+| time | 20 to 2000 ms | 500 | How long a piece is when not synced |
+| soft | 0 to 1 | 0.1 | How gently each piece fades in and out: 0 is a short fade, 1 a swell over the whole piece |
+| feedback | 0 to 0.9 | 0 | How much of the backwards sound goes round again |
+| tone | 500 to 18000 Hz | 12000 | Takes the top off the backwards sound |
+| stagger | 0 to 1 | 0 | At 1 the right side's pieces start halfway through the left's |
+| mix | 0 to 1 | 0.5 | 0 = only the playing, 1 = only the backwards sound |
+
+The backwards sound of a piece is heard during the next one, so it is always between one and two pieces late.
+For repeats that play backwards at a chosen pitch use Grains, and for a caught moment played again use Stutter.
+
+### Chop
+
+A rhythmic gate. Sixteen steps go by in time with the track's own clock, and the sound is let through on some
+and shut off on the others. The steps sit on the clock's grid wherever playback starts.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pattern | see below | Trance | Which of the sixteen steps are open |
+| step | Eighth, Sixteenth, Thirty-second | Sixteenth | How long a step is |
+| length | 0.05 to 1 | 0.8 | How much of each open step the sound is let through for |
+| smooth | 1 to 60 ms | 4 | How soft the edges are |
+| depth | 0 to 1 | 1 | How far down a shut step goes: 1 is silence |
+| sides | 0 to 1 | 0 | At 1 the open steps take turns left and right |
+
+The patterns, with `x` for an open step and `.` for a shut one:
+
+| Pattern | Steps |
+| --- | --- |
+| Every step | `xxxx xxxx xxxx xxxx` |
+| Offbeats | `..x. ..x. ..x. ..x.` |
+| Gallop | `x.xx x.xx x.xx x.xx` |
+| Trance | `x.xx .xx. x.xx .xx.` |
+| Tresillo | `x..x ..x. x..x ..x.` |
+| Roll at the end | `x... x... x... xxxx` |
+| Pushes | `x..x ..x. .x.. x.x.` |
+| Broken | `xx.x ..xx .x.x ..x.` |
+
+Put it after a pad or a held chord. For a level that swells back after each beat use Pump, and for a smooth
+rise and fall use Tremolo.
 
 ### Tremolo
 
@@ -864,7 +996,7 @@ or a clock-aware effect:
   Modulation, Pitch and voice, Performance and Utility; use one of those or a name of your own.
   An instrument can say its kind the same way: it shows in the Library and is found by search ("pad" finds
   Strings, Drone and Choir), while the instrument menus stay one list. The bundled instruments use Synth,
-  Keys, Bass, Pad, Plucked, Percussion and Sampler.
+  Keys, Bass, Pad, Plucked, Wind, Percussion and Sampler.
   `library.list` returns it as `category`.
   The last five sounds picked from a menu or dropped from the Library are also listed under "Recently used"
   at the foot of the instrument and effect menus, and under Recent in the Library.

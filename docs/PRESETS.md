@@ -9,6 +9,9 @@ Signalbox, and the ones you write, all take presets. (Plugins keep their own pre
 
 Open the menu of the slot that holds the module: the instrument button on a track's header, or an effect
 slot's menu on a track or a group. **Presets** lists the module's presets. Picking one is a single undo step.
+The preset the sound is on has a tick and is written beside the device's name on its card in the Devices view, until a knob is turned. **Next preset** and **Previous preset** at the top step
+through the list from there, so a few clicks audition every preset of a sound. Presets that hold the same
+values count as one place in the list.
 
 **Save preset...** keeps the current values under a name of your choice, for every project on this
 computer. **Remove** takes one of your own presets away; its file moves to `~/.signalbox/removed`, so a slip
@@ -49,6 +52,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Strings | Section, Slow pad, Bright ensemble, Solo line, Dark cellos, Glass |
 | Simple Synth | Start, Soft pad, Pluck, Hollow lead, Brass, Fat bass, Squelch |
 | Drone | Slow bed, Pure, Deep hum, Glass organ, Breath, Unsteady, Twenty second swell |
+| Bells | Church bell, Clock tower, Carillon, Tubular chimes, Handbells, Glass, Singing bowl, Struck bowl |
 | Mallets | Marimba, Soft marimba, Xylophone, Vibraphone, Motor vibraphone, Glockenspiel, Music box, Kalimba |
 | FM | Start, Bell, Tubular, Electric bass, Slap bass, Clav, Brass, Glass pad, Buzz lead |
 | Supersaw | Start, Trance lead, Pluck, Big chords, Slow swell, Hoover-ish, Dark pad, Bass, one voice wide, Thin and mono |
@@ -56,6 +60,8 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Choir | Ah, Ooh pad, Boys' choir, Monks, Wandering vowels, Breathy and close, Solo voice, Ee lead |
 | Guitar | Steel string, Nylon, By the bridge, Palm mute, Harp, Koto, Banjo, Twelve feet of wire |
 | Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
+| Flute | Flute, Recorder, Pan pipes, Ocarina, Tin whistle, Bamboo, slow breath, Breath pad, Plain and steady |
+| Brass | Horn section, Trumpet, French horn, Trombones, Stabs, Slow swell, Muted trumpet, Growling, Synth brass |
 
 The bundled effects have them too:
 
@@ -96,6 +102,9 @@ The bundled effects have them too:
 | Tune | In key, gently, Robot, Just a helping hand, Follow the chords, Every semitone, Harmony a third up, Octave below, in tune |
 | Harmony | A third above, Third and fifth, A third below, A sixth below, Fifth and octave, Octave below, Robot choir, Only the harmony |
 | Sub | Octave below, Weight under a bass, Bass player for a guitar, Floor under a kick, Two octaves down, Organ pedal, Buzzing octaver, Only the sub |
+| Chop | Trance pad, Gallop, Offbeat pump, Tresillo, Fast stutter, Ping-pong chop, Roll into the next bar, Half down, broken |
+| Reverse | A beat backwards, Only backwards, Swells, Backwards eighths, Round and round, Wide, Whole bar, Ghost behind |
+| Brake | Tape stop, Record brought to a halt, Quick drop, Long wind down, Hiccup, Slow start |
 | Vinyl | Played a few times, Lo-fi beat, Found in the attic, Clean pressing, Warped, Crackle only, Seven inch single |
 | Vocoder | Robot, Clear words, Smooth choir, Small and bright, Giant, Whisper, Under the track |
 
@@ -128,8 +137,9 @@ cannot hold `/ \ : * ? " < > |`.
 
 | Call | Does |
 | --- | --- |
-| `mixer.presets {strip, slot}` | Lists the presets (`name`, and `source`: `module` or `user`) and says whether the slot can save any (`canSave`) |
+| `mixer.presets {strip, slot}` | Lists the presets (`name`, `source`: `module` or `user`, and `current: true` on the one the parameters sit on now) and says whether the slot can save any (`canSave`) |
 | `mixer.applyPreset {strip, slot, name, amount}` | Sets the parameters, one undo step; answers how many values the module took. With `amount` under 1 every knob goes only that part of the way from where it is to the preset |
+| `mixer.stepPreset {strip, slot, by}` | Applies the next preset (or the previous with `by` -1) from the one the sound is on, round the ends of the list; one undo step. For a controller's button or a key |
 | `mixer.savePreset {strip, slot, name}` | Writes the current values to the presets folder |
 | `mixer.removePreset {strip, slot, name}` | Moves one of your own presets to `~/.signalbox/removed` |
 | `mixer.resetParameters {strip, slot}` | Puts every parameter back to its default, one undo step. Works for any device with parameters, plugins and built-ins included |
@@ -138,6 +148,7 @@ cannot hold `/ \ : * ? " < > |`.
 ```sh
 signalbox mixer presets t2 0
 signalbox mixer apply-preset t2 0 Gospel
+signalbox mixer step-preset t2 0
 ```
 
 A slot that holds something other than a module file (a built-in, a plugin, Faust code typed in) lists no
@@ -152,6 +163,9 @@ signalbox mixer apply-preset t2 0 Jazz
 ```
 
 ## For people changing the code
+
+`api::currentPreset(presets, parameters)` in `ApiHost.h` is the one place that decides which preset a sound is on;
+`mixer.presets` and the device cards both ask it.
 
 `Session::setParameters` (engine) sets a preset's values as one undo step. The calls live in
 `server/src/ApiHostPresets.cpp`; the app's menu (`MainComponent::addModulePresetItems`) uses the same calls.

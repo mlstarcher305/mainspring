@@ -1,0 +1,64 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Trance pad",
+      "values": {}
+    },
+    {
+      "name": "Gallop",
+      "values": {
+        "pattern": 2,
+        "length": 0.7
+      }
+    },
+    {
+      "name": "Offbeat pump",
+      "values": {
+        "pattern": 1,
+        "length": 1,
+        "smooth": 25,
+        "step": 0
+      }
+    },
+    {
+      "name": "Tresillo",
+      "values": {
+        "pattern": 4,
+        "length": 0.9
+      }
+    },
+    {
+      "name": "Fast stutter",
+      "values": {
+        "pattern": 0,
+        "step": 2,
+        "length": 0.5,
+        "smooth": 1.5
+      }
+    },
+    {
+      "name": "Ping-pong chop",
+      "values": {
+        "pattern": 0,
+        "length": 0.6,
+        "sides": 1
+      }
+    },
+    {
+      "name": "Roll into the next bar",
+      "values": {
+        "pattern": 5,
+        "length": 0.6
+      }
+    },
+    {
+      "name": "Half down, broken",
+      "values": {
+        "pattern": 7,
+        "depth": 0.6,
+        "smooth": 10
+      }
+    }
+  ]
+}

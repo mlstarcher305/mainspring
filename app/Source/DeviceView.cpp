@@ -36,6 +36,8 @@ struct SlotView {
     juce::String name;  // what is loaded, or empty
     std::string kind;   // the slot's kind: "plugin", "faust", "builtin", ...
     juce::String about; // what it is, in a sentence: the tip on the card's title
+    std::string path;   // a sound module's file
+    juce::String preset; // the preset its parameters sit on, or empty
     juce::String error;
     bool bypass = false;
     float mix = 1.0f;
@@ -119,6 +121,7 @@ public:
         windowed_ = (plugin_ || sv.kind == "drums") && isTrack_;
         name_ = sv.name;
         about_ = sv.about;
+        preset_ = sv.preset;
         error_ = sv.error;
         state_ = view_.cardState(slot_, name_);
         menu_.setTooltip(empty_ ? "Load something into this slot" : "Change, clear or open this slot");
@@ -299,6 +302,10 @@ public:
 
     void update(const SlotView& sv) {
         if (empty_) return;
+        if (preset_ != sv.preset) {
+            preset_ = sv.preset;
+            repaint();
+        }
         power_.setToggleState(!sv.bypass, juce::dontSendNotification);
         if (takesKey_ && sv.key != keySource_) showKey(sv.key);
         if (bypassed_ != sv.bypass) {
@@ -383,6 +390,15 @@ public:
         g.setColour(empty_ ? t.textDim : bypassed_ ? t.textDim : t.text);
         g.setFont(t.font(t.fontSize - 1.0f, !empty_));
         g.drawText(empty_ ? slotName : name_, titleArea_, juce::Justification::centredLeft, true);
+        // The preset the sound is on, quieter, after the name where there is room for it.
+        if (!empty_ && preset_.isNotEmpty()) {
+            const int used = juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), name_) + 8;
+            if (titleArea_.getWidth() - used > 30) {
+                g.setColour(t.textDim);
+                g.setFont(t.font(t.fontSize - 2.0f));
+                g.drawText(preset_, titleArea_.withTrimmedLeft(used), juce::Justification::centredLeft, true);
+            }
+        }
         if (!error_.isEmpty()) {
             g.setColour(t.error);
             g.setFont(t.font(t.smallFontSize));
@@ -922,7 +938,7 @@ private:
     bool bypassed_ = false, dragOver_ = false, updating_ = false, ownMix_ = false;
     int dropZone_ = 0;  // while dragging over: -1 insert before, 1 insert after, 0 replace
     bool dragged_ = false;
-    juce::String name_, about_, error_;
+    juce::String name_, about_, preset_, error_;
     CardState state_;
     IconButton power_{"power", "On or off"};
     IconButton fold_{"fold", "Fold"};
@@ -1993,6 +2009,7 @@ void DeviceView::refresh() {
                 if (sl.loading) v.name = "Loading " + juce::String(sl.spec.name) + "...";
                 v.kind = sl.spec.kind;
                 if (host_.about && !sl.spec.empty()) v.about = host_.about(sl.spec.kind, sl.spec.name, sl.spec.path);
+                v.path = sl.spec.path;
                 v.error = sl.error;
                 if (sl.bypassedForCpu) v.error = "Bypassed: too slow for real time";
                 slots.push_back(v);
@@ -2006,6 +2023,7 @@ void DeviceView::refresh() {
                     if (!sl.kind.empty()) v.name = sl.loadedName.empty() ? juce::String(sl.name) : juce::String(sl.loadedName);
                     v.kind = sl.kind;
                     if (host_.about && !sl.kind.empty()) v.about = host_.about(sl.kind, sl.name, sl.path);
+                    v.path = sl.path;
                     v.error = sl.error;
                     slots.push_back(v);
                 }
@@ -2045,6 +2063,7 @@ void DeviceView::refresh() {
         if (v.name.isNotEmpty()) {
             v.params = session_.parameters(strip_, static_cast<int>(i));
             v.readouts = session_.readouts(strip_, static_cast<int>(i));
+            if (host_.preset && !v.path.empty()) v.preset = host_.preset(v.kind, v.path, v.params);
         }
         sig << "|" << v.name << ":" << juce::String(v.kind);
         if (v.takesKey) sig << ":key";

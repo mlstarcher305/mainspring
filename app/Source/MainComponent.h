@@ -209,6 +209,8 @@ private:
     void addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs, bool builtins = true);
     std::vector<LibraryItem> moduleItems() const;
     std::map<std::string, juce::String> aboutByPath_;  // what each sound file is, once looked up
+    // Each sound file's presets, read again every couple of seconds so a saved or removed one shows.
+    std::map<std::string, std::pair<juce::uint32, std::vector<api::ModulePreset>>> presetsByPath_;
     void noteSoundUsed(const SlotSpec& spec);
     void closeEditor(const std::string& key);
     void closeEditorsFor(const std::string& trackId);

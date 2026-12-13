@@ -621,6 +621,17 @@ MainComponent::MainComponent() {
         }
         return it->second;
     };
+    devHost.preset = [this](const std::string& kind, const std::string& path, const std::vector<ParameterValueInfo>& now) -> juce::String {
+        if (!api_ || (kind != "faust" && kind != "wasm") || path.empty() || now.empty()) return {};
+        // Asked on every redraw of the cards: the files are read at most every two seconds.
+        const auto time = juce::Time::getMillisecondCounter();
+        auto it = presetsByPath_.find(path);
+        if (it == presetsByPath_.end() || time - it->second.first > 2000) {
+            presetsByPath_[path] = {time, api::modulePresets(api_->modulesFolder(), std::filesystem::path(path))};
+            it = presetsByPath_.find(path);
+        }
+        return juce::String(api::currentPreset(it->second.second, now));
+    };
     devHost.closeEditors = [this](const std::string& strip) {
         for (auto it = editors_.begin(); it != editors_.end();) {
             const auto& k = it->first;  // "strip:slot"; windows of rack devices and MIDI effects check themselves
@@ -1835,9 +1846,24 @@ void MainComponent::addModulePresetItems(juce::PopupMenu& menu, const std::strin
     const api::json list = call("mixer.presets", {});
     if (!list.is_object() || !list.value("canSave", false)) return;
     juce::PopupMenu presets, remove, halfway;
+    // Stepping through them from the preset the sound is on, round the ends (mixer.stepPreset).
+    if (list["presets"].size() > 1) {
+        auto step = [safe, strip, slot](int by) {
+            if (!safe || !safe->api_) return;
+            try {
+                api::CallContext ctx;
+                safe->api_->api().call("mixer.stepPreset", api::json{{"strip", strip}, {"slot", slot}, {"by", by}}, ctx);
+            } catch (const std::exception& e) {
+                safe->log("Presets: " + juce::String(e.what()));
+            }
+        };
+        presets.addItem("Next preset", [step] { step(1); });
+        presets.addItem("Previous preset", [step] { step(-1); });
+        presets.addSeparator();
+    }
     for (const auto& one : list["presets"]) {
         const juce::String name(one.value("name", std::string()));
-        presets.addItem(name, [call, name] { call("mixer.applyPreset", name); });
+        presets.addItem(name, true, one.value("current", false), [call, name] { call("mixer.applyPreset", name); });
         // A sound between the one there is and the preset: every knob goes half of the way.
         halfway.addItem(name, [safe, strip, slot, name] {
             if (!safe || !safe->api_) return;

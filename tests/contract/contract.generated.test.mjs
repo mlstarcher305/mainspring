@@ -503,6 +503,12 @@ describe("mixer.applyPreset", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.applyPreset", { notAParam: 1 }, -32602)));
 });
 
+describe("mixer.stepPreset", () => {
+  test("example: A built-in synth has no presets to step through", () => withServer([], (s) => expectError(s, "mixer.stepPreset", {"strip":"bells","slot":0}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.stepPreset", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.stepPreset", { notAParam: 1 }, -32602)));
+});
+
 describe("mixer.savePreset", () => {
   test("example: A built-in synth takes no presets", () => withServer([], (s) => expectError(s, "mixer.savePreset", {"strip":"bells","slot":0,"name":"Glass"}, 1004)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.savePreset", {}, -32602)));

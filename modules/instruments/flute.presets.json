@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Flute", "values": {} },
+    { "name": "Recorder", "values": { "hollow": 1, "bright": 0.6, "breath": 0.15, "chiff": 0.6, "vibrato": 0.1, "attack": 0.02 } },
+    { "name": "Pan pipes", "values": { "hollow": 1, "bright": 0.3, "breath": 0.8, "chiff": 1, "vibrato": 0.15, "attack": 0.03, "release": 0.25 } },
+    { "name": "Ocarina", "values": { "bright": 0.05, "breath": 0.1, "chiff": 0.2, "vibrato": 0.2 } },
+    { "name": "Tin whistle", "values": { "bright": 0.8, "breath": 0.25, "chiff": 0.7, "vibrato": 0.05, "attack": 0.01, "release": 0.06 } },
+    { "name": "Bamboo, slow breath", "values": { "bright": 0.35, "hollow": 0.4, "breath": 1, "chiff": 0.5, "vibrato": 0.7, "wait": 0.6, "attack": 0.18, "release": 0.4 } },
+    { "name": "Breath pad", "values": { "bright": 0.2, "breath": 0.9, "chiff": 0, "vibrato": 0.2, "attack": 0.6, "release": 1.5 } },
+    { "name": "Plain and steady", "values": { "breath": 0, "chiff": 0, "vibrato": 0 } }
+  ]
+}

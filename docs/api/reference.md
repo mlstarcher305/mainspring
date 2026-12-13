@@ -4824,6 +4824,46 @@ await ms.mixer.applyPreset({ strip: "bells", slot: 0, name: "Glass" });
 // error 1001
 ```
 
+### mixer.stepPreset
+
+Move a slot to the next or the previous of its presets. Applies the preset after the one the sound is on (see `current` in mixer.presets), or the one before it with by -1, going round at the ends of the list. With the knobs somewhere of their own it starts at the first preset, or at the last with by -1. One undo step, like mixer.applyPreset. Made for a button on a controller or a key: stepping through the presets of a sound while it plays. A slot without presets is not found.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `strip` | `StripId` | yes | A track id, a bus id or "master". (1 to 64 characters) |
+| `slot` | `number` | yes | The slot: 0 (instrument) and up on tracks, 0 and up on buses. (≥ 0, ≤ 127) |
+| `by` | `number` | no | 1 or left out: the next preset. -1: the previous one. Larger numbers skip that many. (≥ -64, ≤ 64) |
+
+Result: `{ name: string; source: "module" | "user"; /** How many of the preset's values the module took. */ set: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/mixer/stepPreset` with arguments `strip`, `slot`, `by`
+
+Sends: `mixer.changed`
+
+Example, A built-in synth has no presets to step through:
+
+```ts
+await ms.mixer.stepPreset({ strip: "bells", slot: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.stepPreset",
+  "params": {
+    "strip": "bells",
+    "slot": 0
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### mixer.savePreset
 
 Save a slot's parameter values as a preset. Writes the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/MODULE/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; a module's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \ : * ? " < > |.
@@ -19497,6 +19537,8 @@ type Preset = {
   name: string;
   /** "module": it came with the module (the NAME.presets.json file beside it). "user": someone saved it on this computer. */
   source: "module" | "user";
+  /** Only from mixer.presets, and only when true: the slot's parameters are where this preset puts them, so this is the preset the sound is on. Turning any knob clears it. */
+  current?: boolean;
 };
 ```
 
