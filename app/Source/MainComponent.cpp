@@ -1977,8 +1977,14 @@ void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int 
     if (!api_) return;
     // Modules that say what kind they are (Dynamics, Modulation...) go in a
     // submenu for that kind, so a long list of effects stays easy to read.
-    std::map<std::string, juce::PopupMenu> kinds;
-    for (const auto& m : api_->enabledModules()) {
+    std::map<std::string, std::vector<std::pair<int, juce::String>>> kinds;
+    const auto modules = api_->enabledModules();
+    // A handful of instruments stay in one list, a click away; more than that
+    // are grouped by kind too (Keys, Wind...), and the usual ones are still a
+    // click away under "Recently used".
+    const auto isInstrument = [](const api::json& m) { return m.value("instrument", false) && m.value("role", std::string()) != "midi-effect"; };
+    const bool grouped = !instruments || std::count_if(modules.begin(), modules.end(), isInstrument) > 8;
+    for (const auto& m : modules) {
         if (m.value("instrument", false) != instruments) continue;
         if (m.value("role", std::string()) == "midi-effect") continue;  // these go in the MIDI-effect menu
         SlotSpec spec;
@@ -1992,11 +1998,22 @@ void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int 
         spec.name = m.value("name", std::string());
         spec.path = m.value("path", std::string());
         const auto category = m.value("category", std::string());
-        // Instruments stay in one list: there are few, and a synth should be a click away.
-        (category.empty() || instruments ? menu : kinds[category]).addItem(baseId + static_cast<int>(specs.size()), juce::String(spec.name));
+        const int id = baseId + static_cast<int>(specs.size());
+        if (category.empty() || !grouped)
+            menu.addItem(id, juce::String(spec.name));
+        else
+            kinds[category].emplace_back(id, juce::String(spec.name));
         specs.push_back(spec);
     }
-    for (auto& [title, sub] : kinds) menu.addSubMenu(juce::String(title), sub);
+    // A kind with one sound in it is that sound, without a submenu to open.
+    for (const auto& [title, items] : kinds)
+        if (items.size() == 1) menu.addItem(items[0].first, items[0].second);
+    for (const auto& [title, items] : kinds) {
+        if (items.size() == 1) continue;
+        juce::PopupMenu sub;
+        for (const auto& [id, name] : items) sub.addItem(id, name);
+        menu.addSubMenu(juce::String(title), sub);
+    }
     // The last few that were used, so the usual ones are one click away.
     const auto known = moduleItems();
     bool header = false;
