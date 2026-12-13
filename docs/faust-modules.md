@@ -15,6 +15,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | 808 Bass | `modules/instruments/bass808.dsp` | The long booming bass of hip-hop: a sine that drops onto its note like a kick and rings for seconds, with drive for small speakers and slides between notes |
+| Bass Guitar | `modules/instruments/bassguitar.dsp` | Electric bass: fingered or picked, neck or bridge pickup, a tone knob, palm mutes and an amp that growls, 4 voices |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
 | Bells | `modules/instruments/bells.dsp` | Struck metal that rings on: church bell, tubular chimes, handbells and a singing bowl, each pitch slowly warbling, 8 voices |
@@ -443,6 +444,24 @@ the percussion are. Automate `rotary` between 1 and 2 for the classic speed chan
 
 The Bass plays one note at a time. Write notes that overlap in the piano roll and the pitch slides from one
 to the next; leave a gap and each note starts on its own pitch.
+
+### Bass Guitar
+
+An electric bass: a heavy string, plucked with a finger or a pick and heard through a pickup.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| pluck | 0 to 1 | 0.3 | From the soft pad of a finger to a hard pick, which is brighter and has a click |
+| pickup | 0 to 1 | 0.3 | Where the string is heard: by the neck it is round and deep, by the bridge thin and growling |
+| tone | 0 to 1 | 0.6 | The tone knob: how much of the top is let through |
+| decay | 0.3 to 30 s | 10 | How long an open A rings; higher notes ring shorter |
+| mute | 0 to 1 | 0 | A palm resting on the strings: a short, dull thud |
+| growl | 0 to 1 | 0.2 | How hard the amp is pushed; it flattens the pluck and holds the note up |
+| release | 0.01 to 3 s | 0.12 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+A harder key is louder and brighter. With note expression, pressing on a held note damps it like a finger laid
+on the string. Up to 4 notes at once, so a note can ring on under the next as it does across two strings.
 
 ### 808 Bass
 

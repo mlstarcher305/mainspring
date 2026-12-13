@@ -3387,6 +3387,77 @@ TEST_SUITE("modules") {
         checkSpeed("reeds (3 notes)", ref);
     }
 
+    TEST_CASE("bass guitar: a plucked low string heard through a pickup, with a tone knob, a palm and an amp") {
+        auto m = load("instruments/bassguitar.dsp");
+        CHECK(m.voices == 4);
+        CHECK(m.processor->isInstrument());
+        auto pluck = [](std::map<std::string, float> params, int key = 45, double held = 1.8, int velocity = 100) {
+            if (!params.count("growl")) params["growl"] = 0.f;
+            if (!params.count("tone")) params["tone"] = 1.f;
+            return render(*load("instruments/bassguitar.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // How much of one overtone of the A at 110 Hz there is beside the note itself, between two times.
+        auto share = [&](const AudioData& a, int overtone, double from = 0.15, double to = 0.55) {
+            const auto x = part(a, from, to);
+            return partialAt(x, 110.0 * overtone) / partialAt(x, 110.0);
+        };
+        const auto plain = pluck({});
+        CHECK(allFinite(plain));
+        CHECK(rms(plain, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain) < 1.0);
+        CHECK(rms(plain, 0.15, 0.5) > 0.02);
+        // In tune from the low E of a bass up.
+        CHECK(pitchOf(plain, 0.2, 0.6, 60.0, 300.0) == doctest::Approx(110.0).epsilon(0.02));
+        CHECK(pitchOf(pluck({}, 28), 0.2, 0.9, 25.0, 120.0) == doctest::Approx(41.2).epsilon(0.02));
+        CHECK(pitchOf(pluck({}, 60), 0.2, 0.5, 120.0, 600.0) == doctest::Approx(261.63).epsilon(0.02));
+        // It rings for seconds, loses its top as it goes, and stops when the key comes up.
+        CHECK(rms(plain, 1.5, 1.8) > 0.1 * rms(plain, 0.2, 0.5));
+        CHECK(share(plain, 5, 1.3, 1.7) < 0.6 * share(plain, 5, 0.15, 0.55));
+        CHECK(rms(pluck({}, 45, 0.3), 0.9, 1.2) < 0.02 * rms(plain, 0.9, 1.2));
+        CHECK(rms(pluck({{"decay", 0.4f}}), 1.2, 1.5) < 0.1 * rms(plain, 1.2, 1.5));
+        // A pick is brighter than a finger, and so is a harder touch.
+        const auto finger = pluck({{"pluck", 0.f}, {"pickup", 1.f}}), picked = pluck({{"pluck", 1.f}, {"pickup", 1.f}});
+        // (One pluck's noise has more of some overtones than others, so the top is taken over several.)
+        auto top = [&](const AudioData& a) {
+            double sum = 0.0;
+            for (int n = 7; n <= 14; ++n) sum += share(a, n, 0.11, 0.3);
+            return sum;
+        };
+        CHECK(top(picked) > 2.0 * top(finger));
+        CHECK(top(pluck({{"pickup", 1.f}}, 45, 1.8, 120)) > 1.3 * top(pluck({{"pickup", 1.f}}, 45, 1.8, 40)));
+        CHECK(rms(pluck({}, 45, 1.8, 30), 0.15, 0.5) < 0.7 * rms(plain, 0.15, 0.5));
+        // The pickup: by the neck every fourth overtone is missing and the note is deep; by the bridge
+        // the fourth is there and the note itself is weaker.
+        const auto neck = pluck({{"pickup", 0.f}, {"pluck", 0.6f}}), bridge = pluck({{"pickup", 1.f}, {"pluck", 0.6f}});
+        CHECK(share(neck, 4) < 0.2 * share(bridge, 4));
+        CHECK(partialAt(part(bridge, 0.15, 0.55), 110.0) < 0.6 * partialAt(part(neck, 0.15, 0.55), 110.0));
+        // The tone knob takes the top off.
+        CHECK(share(pluck({{"tone", 0.f}, {"pluck", 0.6f}}), 6) < 0.2 * share(pluck({{"tone", 1.f}, {"pluck", 0.6f}}), 6));
+        // A palm on the strings: a short thud.
+        const auto palmed = pluck({{"mute", 0.8f}});
+        CHECK(rms(palmed, 0.11, 0.2) > 0.15 * rms(plain, 0.11, 0.2));
+        CHECK(rms(palmed, 0.7, 1.0) < 0.05 * rms(plain, 0.7, 1.0));
+        // The amp, pushed, holds the note up and adds overtones of its own.
+        const auto clean = pluck({{"pickup", 0.f}, {"pluck", 0.f}}), driven = pluck({{"pickup", 0.f}, {"pluck", 0.f}, {"growl", 1.f}});
+        CHECK(rms(driven, 1.3, 1.7) / rms(driven, 0.15, 0.4) > 1.5 * rms(clean, 1.3, 1.7) / rms(clean, 0.15, 0.4));
+        CHECK(share(driven, 15, 0.6, 1.0) > 2.0 * share(clean, 15, 0.6, 1.0));
+        CHECK(peak(driven) < 1.0);
+
+        auto ref = render(*load("instruments/bassguitar.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.55, 28, 100}, {0.6, 0.8, 28, 80}, {0.85, 1.3, 35, 100}, {1.35, 1.6, 40, 110}, {1.6, 2.8, 33, 100}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("bassguitar", ref.audio);
+        checkSpeed("bass guitar", ref);
+    }
+
     TEST_CASE("bass: one note at a time, the pitch slides between held notes, and the filter snaps shut") {
         auto m = load("instruments/bass.dsp", {{"sub", 0.f}, {"drive", 0.f}});
         CHECK(m.voices == 1);
