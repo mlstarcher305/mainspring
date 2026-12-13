@@ -14,6 +14,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
+| Bells | `modules/instruments/bells.dsp` | Struck metal that rings on: church bell, tubular chimes, handbells and a singing bowl, each pitch slowly warbling, 8 voices |
 | Mallets | `modules/instruments/mallet.dsp` | Struck bars and tines: marimba, vibraphone (with its motor), glockenspiel and kalimba, from a soft mallet to a hard one, 12 voices |
 | FM | `modules/instruments/fm.dsp` | Two-sine FM synth: glassy bells, basses, clavs and brass, brighter the harder it is played, 8 voices |
 | Supersaw | `modules/instruments/super.dsp` | Seven sawtooth waves a note, apart in pitch and spread left to right, through a filter that can pluck or swell: trance leads and big chords, 8 voices |
@@ -283,6 +284,26 @@ after it starts, and a hard note opens much further than a soft one.
 
 Play soft and hard notes in one line and it phrases like a horn player. Pressure on a note (MPE or aftertouch)
 blows harder: brighter, louder and with more vibrato, which makes a held chord swell. Timbre brightens a note.
+
+### Bells
+
+Struck metal that rings on. A bell rings at several fixed pitches at once that are not a plain harmonic series,
+and each of them slowly warbles, a little differently on the two sides. Eight pitches per note, the high ones
+dying first, and a clank from the clapper.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| bell | Church bell, Tubular chimes, Handbell, Bowl | Church bell | What is struck |
+| strike | 0 to 1 | 0.5 | A soft strike is round, a hard one is bright with a clank |
+| decay | 0.3 to 30 s | 6 | How long a middle C rings; high notes ring for less, a bowl for twice as long |
+| shimmer | 0 to 1 | 0.3 | How much each pitch warbles, and how far apart the two sides are |
+| hum | 0 to 1 | 0.6 | How loud the lowest pitch is (a church bell's is an octave under the note) |
+| release | 0.02 to 20 s | 4 | How long a note rings on after the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+A church bell has its hum an octave under the note played, a minor third and a fifth above it and the octave,
+which is why bells sound minor whatever is played on them. Playing harder, pressing or sliding up brightens a
+note. For wooden and metal bars use Mallets.
 
 ### Mallets
 

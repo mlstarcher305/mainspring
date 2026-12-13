@@ -1853,6 +1853,94 @@ TEST_SUITE("modules") {
         checkSpeed("guitar (6 notes)", ref);
     }
 
+    TEST_CASE("bells: each kind rings at its own pitches, high ones die first, and they warble apart on the two sides") {
+        auto m = load("instruments/bells.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        // One A at 440 Hz, cut to the stretch from `from` to `to` seconds.
+        auto struck = [](std::map<std::string, float> params, double seconds = 3.0, int velocity = 100) {
+            if (!params.count("shimmer")) params["shimmer"] = 0.f;
+            return render(*load("instruments/bells.dsp", std::move(params)).processor, seconds, nullptr,
+                          {{0.1, seconds - 0.1, 69, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto church = struck({});
+        CHECK(allFinite(church));
+        CHECK(rms(church, 0.0, 0.09) < 1e-6);
+        CHECK(peak(church) < 1.0);
+        // A church bell: the note, its hum an octave down, a minor third (1.2) and the octave.
+        const auto early = part(church, 0.1, 0.5);
+        const double note = partialAt(early, 440.0);
+        CHECK(note > 0.01);
+        CHECK(partialAt(early, 220.0) > note * 0.5);
+        CHECK(partialAt(early, 528.0) > note * 0.3);
+        CHECK(partialAt(early, 880.0) > note * 0.3);
+        CHECK(partialAt(early, 1320.0) < note * 0.8);
+        // Hum sets the lowest pitch alone.
+        const auto noHum = part(struck({{"hum", 0.f}}), 0.1, 0.5);
+        CHECK(partialAt(noHum, 220.0) < note * 0.01);
+        CHECK(partialAt(noHum, 440.0) == doctest::Approx(note).epsilon(0.02));
+        // A handbell is its note and the twelfth, with no minor third; a chime has the octave and near twelfth
+        // of a tube; a bowl's second pitch is at 2.71.
+        const auto hand = part(struck({{"bell", 2.f}}), 0.1, 0.5);
+        CHECK(partialAt(hand, 1320.0) > partialAt(hand, 440.0) * 0.15);
+        CHECK(partialAt(hand, 528.0) < partialAt(hand, 440.0) * 0.03);
+        const auto chime = part(struck({{"bell", 1.f}}), 0.1, 0.5);
+        CHECK(partialAt(chime, 880.0) > partialAt(chime, 440.0 * 0.62) * 2.0);
+        CHECK(partialAt(chime, 440.0 * 2.99) > partialAt(chime, 440.0 * 0.62));
+        const auto bowl = part(struck({{"bell", 3.f}}), 0.1, 0.5);
+        CHECK(partialAt(bowl, 440.0 * 2.71) > partialAt(bowl, 440.0) * 0.2);
+        CHECK(partialAt(bowl, 880.0) < partialAt(bowl, 440.0) * 0.01);
+        // The high pitches go first, and the hum outlasts the note.
+        const auto late = part(church, 2.0, 2.8);
+        CHECK(partialAt(late, 440.0 * 4.17) / partialAt(late, 440.0) < partialAt(early, 440.0 * 4.17) / partialAt(early, 440.0) * 0.3);
+        CHECK(partialAt(late, 220.0) / partialAt(late, 440.0) > partialAt(early, 220.0) / partialAt(early, 440.0) * 1.1);
+        // Decay sets how long it rings, and a bowl rings longer than a bell.
+        const auto brief = struck({{"decay", 1.f}});
+        CHECK(rms(brief, 2.0, 2.8) < rms(church, 2.0, 2.8) * 0.1);
+        CHECK(rms(struck({{"bell", 3.f}}), 2.0, 2.8) / rms(struck({{"bell", 3.f}}), 0.2, 0.5) > rms(struck({{"bell", 2.f}}), 2.0, 2.8) / rms(struck({{"bell", 2.f}}), 0.2, 0.5) * 2.0);
+        // It rings on after the key comes up for as long as release says.
+        auto let = [](float release) {
+            return render(*load("instruments/bells.dsp", {{"release", release}, {"shimmer", 0.f}}).processor, 3.0, nullptr, {{0.1, 0.5, 69, 100}}).audio;
+        };
+        CHECK(rms(let(0.05f), 1.0, 1.5) < rms(church, 1.0, 1.5) * 0.01);
+        CHECK(rms(let(20.f), 1.0, 1.5) > rms(church, 1.0, 1.5) * 0.7);
+        // A hard strike, and a hard hit, wake the high pitches.
+        const auto softly = part(struck({{"strike", 0.f}}), 0.1, 0.5);
+        const auto hardly = part(struck({{"strike", 1.f}}), 0.1, 0.5);
+        CHECK(partialAt(hardly, 1320.0) / partialAt(hardly, 440.0) > partialAt(softly, 1320.0) / partialAt(softly, 440.0) * 3.0);
+        const auto gentle = part(struck({}, 3.0, 30), 0.1, 0.5);
+        CHECK(partialAt(early, 1320.0) / partialAt(early, 440.0) > partialAt(gentle, 1320.0) / partialAt(gentle, 440.0) * 1.3);
+        CHECK(rms(struck({}, 3.0, 30), 0.2, 0.5) < rms(church, 0.2, 0.5) * 0.6);
+        // Without shimmer the two sides are the same; with it they differ and the level warbles.
+        double apart = 0.0;
+        for (size_t i = 0; i < church.numFrames(); ++i) apart = std::max(apart, double(std::abs(church.channels[0][i] - church.channels[1][i])));
+        CHECK(apart < 1e-5);
+        const auto warbling = struck({{"shimmer", 1.f}, {"bell", 2.f}, {"hum", 1.f}, {"strike", 0.f}, {"decay", 30.f}});
+        double differs = 0.0;
+        for (size_t i = 0; i < warbling.numFrames(); ++i) differs = std::max(differs, double(std::abs(warbling.channels[0][i] - warbling.channels[1][i])));
+        CHECK(differs > 0.01);
+        double lo = 1e9, hi = 0.0;
+        for (double t = 0.5; t < 2.5; t += 0.05) {
+            const double v = rms(warbling, t, t + 0.05, 0);
+            lo = std::min(lo, v);
+            hi = std::max(hi, v);
+        }
+        CHECK(hi > lo * 1.5);
+
+        auto def = load("instruments/bells.dsp");
+        auto d = render(*def.processor, 3.0, nullptr, {{0.25, 1.0, 45}, {1.5, 2.2, 60}, {1.5, 2.2, 64}, {1.5, 2.2, 67}});
+        CHECK(peak(d.audio) < 1.0);
+        checkReference("bells", d.audio);
+        checkSpeed("bells (3 voices)", d);
+    }
+
     TEST_CASE("mallets: each bar rings at its own pitches, high ones die first, metal outlasts wood and a hard mallet is brighter") {
         auto m = load("instruments/mallet.dsp");
         CHECK(m.voices == 12);
