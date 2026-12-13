@@ -1853,6 +1853,68 @@ TEST_SUITE("modules") {
         checkSpeed("guitar (6 notes)", ref);
     }
 
+    TEST_CASE("clav: struck strings in tune, stopped dead on key up, and shaped by the pickups, the switches and the amplifier") {
+        auto m = load("instruments/clav.dsp");
+        CHECK(m.voices == 10);
+        CHECK(m.processor->isInstrument());
+        auto play = [](std::map<std::string, float> params, int key = 57, double held = 1.3, int velocity = 100) {
+            if (!params.count("drive")) params["drive"] = 0.f;
+            return render(*load("instruments/clav.dsp", std::move(params)).processor, 1.5, nullptr, {{0.1, 0.1 + held, key, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // The bridge pickup alone, an A at 220 Hz.
+        const auto bridge = play({{"pickup", 1.f}});
+        CHECK(allFinite(bridge));
+        CHECK(rms(bridge, 0.0, 0.09) < 1e-6);
+        CHECK(peak(bridge) < 1.0);
+        CHECK(rms(bridge, 0.15, 0.4) > 0.01);
+        CHECK(pitchOf(bridge, 0.2, 0.5) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(pitchOf(play({{"pickup", 1.f}}, 36), 0.2, 0.7) == doctest::Approx(65.41).epsilon(0.02));
+        CHECK(pitchOf(play({{"pickup", 1.f}}, 84), 0.15, 0.3) == doctest::Approx(1046.5).epsilon(0.02));
+        // The neck pickup sits where the fourth partial stands still, so it hears almost none of it.
+        const auto b = part(bridge, 0.15, 0.45), n = part(play({{"pickup", 0.f}}), 0.15, 0.45);
+        CHECK(partialAt(n, 880.0) / partialAt(n, 220.0) < partialAt(b, 880.0) / partialAt(b, 220.0) * 0.2);
+        // Pulling against each other the pickups cancel much of the note itself and keep the top: thin and nasal.
+        const auto both = part(play({{"pickup", 2.f}}), 0.15, 0.45), against = part(play({{"pickup", 3.f}}), 0.15, 0.45);
+        CHECK(partialAt(against, 1100.0) / partialAt(against, 220.0) > partialAt(both, 1100.0) / partialAt(both, 220.0) * 3.0);
+        // The switches: Brilliant thins the bottom, Soft takes the top, Medium both.
+        auto tone = [&](float t) { return part(play({{"pickup", 1.f}, {"tone", t}}), 0.15, 0.45); };
+        const auto full = tone(0.f), brilliant = tone(1.f), medium = tone(2.f), soft = tone(3.f);
+        CHECK(partialAt(brilliant, 220.0) < partialAt(full, 220.0) * 0.5);
+        CHECK(partialAt(brilliant, 3300.0) > partialAt(full, 3300.0));
+        CHECK(partialAt(soft, 3300.0) < partialAt(full, 3300.0) * 0.2);
+        CHECK(partialAt(soft, 220.0) == doctest::Approx(partialAt(full, 220.0)).epsilon(0.1));
+        CHECK(partialAt(medium, 3300.0) / partialAt(medium, 660.0) < partialAt(full, 3300.0) / partialAt(full, 660.0) * 0.8);
+        CHECK(partialAt(medium, 220.0) / partialAt(medium, 660.0) < partialAt(full, 220.0) / partialAt(full, 660.0) * 0.9);
+        // A held note rings for its decay, less under the mute, and the yarn stops it at once on key up.
+        const auto held = play({});
+        CHECK(rms(play({{"decay", 6.f}}), 1.0, 1.3) > rms(play({{"decay", 0.3f}}), 1.0, 1.3) * 10);
+        CHECK(rms(play({{"mute", 1.f}}), 0.5, 0.8) < rms(held, 0.5, 0.8) * 0.1);
+        CHECK(rms(play({}, 57, 0.3), 0.5, 0.8) < rms(held, 0.5, 0.8) * 0.01);
+        CHECK(rms(play({{"release", 1.f}}, 57, 0.3), 0.5, 0.8) > rms(held, 0.5, 0.8) * 0.2);
+        // A harder hit, from the setting or the playing, is brighter; a soft touch is quieter.
+        const auto gentle = part(play({{"pickup", 1.f}, {"bite", 0.f}}), 0.12, 0.3), biting = part(play({{"pickup", 1.f}, {"bite", 1.f}}), 0.12, 0.3);
+        CHECK(partialAt(biting, 3300.0) / partialAt(biting, 220.0) > partialAt(gentle, 3300.0) / partialAt(gentle, 220.0) * 2);
+        CHECK(rms(play({}, 57, 1.3, 30), 0.15, 0.5) < rms(held, 0.15, 0.5) * 0.6);
+        // The amplifier holds a fading note up: pushed, the tail is louder next to the start.
+        const auto driven = play({{"drive", 1.f}});
+        CHECK(allFinite(driven));
+        CHECK(peak(driven) < 1.0);
+        CHECK(rms(driven, 0.9, 1.2) / rms(driven, 0.12, 0.2) > rms(held, 0.9, 1.2) / rms(held, 0.12, 0.2) * 1.3);
+
+        auto ref = render(*load("instruments/clav.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.25, 45, 100}, {0.35, 0.45, 57, 90}, {0.6, 0.7, 52, 110}, {0.85, 0.95, 57, 80}, {1.1, 1.6, 55, 100}, {1.1, 1.6, 59, 100}, {1.1, 1.6, 62, 100}, {2.0, 2.8, 45, 120}});
+        CHECK(allFinite(ref.audio));
+        checkReference("clav", ref.audio);
+        checkSpeed("clav (8 notes)", ref);
+    }
+
     TEST_CASE("bells: each kind rings at its own pitches, high ones die first, and they warble apart on the two sides") {
         auto m = load("instruments/bells.dsp");
         CHECK(m.voices == 8);

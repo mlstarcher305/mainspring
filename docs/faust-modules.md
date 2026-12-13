@@ -10,6 +10,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Simple Sampler | `modules/instruments/sampler.dsp` | Plays a WAV file at the pitch of each note, 8 voices |
 | Drums | `modules/instruments/drums.dsp` | Eight synthesized drums on the General MIDI drum notes (36 kick, 38 snare, 42 hat ...); Track > New Drum Track uses it |
 | Electric Piano | `modules/instruments/keys.dsp` | FM electric piano: round when played softly, barking when played hard, with a bell at the start of each note and a sway between the sides, 12 voices |
+| Clav | `modules/instruments/clav.dsp` | Electric clavichord for funk: short struck strings through two pickups that pull together or against each other, stopped dead on key up, 10 voices |
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
@@ -336,6 +337,25 @@ Pressure and timbre on a note (MPE) make that note brighter, like a harder malle
 | volume | -60 to 6 dB | -9 | Output level |
 
 Each note's own pressure and timbre (from an MPE controller or a clip's note lanes) brighten that note.
+
+### Clav
+
+An electric clavichord, the funk keyboard: short strings hit near one end, heard through two pickups and
+stopped dead by a strip of yarn when the key comes up.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pickup | Neck, Bridge, Both, Against each other | Both | Which pickups are heard. Neck is round, Bridge thin and sharp; against each other they cancel much of the note and leave a hollow, nasal top |
+| tone | Full, Brilliant, Medium, Soft | Full | The rocker switches: Brilliant thins the bottom, Soft takes the top, Medium both |
+| bite | 0 to 1 | 0.7 | How hard the string is hit |
+| decay | 0.2 to 6 s | 1.5 | How long a middle C rings while the key is held |
+| mute | 0 to 1 | 0 | The mute slider: shorter and duller |
+| drive | 0 to 1 | 0.2 | How hard the amplifier is pushed |
+| release | 0.01 to 1 s | 0.04 | How fast the yarn stops a note when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Play it short and rhythmic. Auto Wah after it is the classic pairing, and Phaser the other one. Sliding up on
+a note hits it harder and pressing on it damps it.
 
 ### Organ
 
