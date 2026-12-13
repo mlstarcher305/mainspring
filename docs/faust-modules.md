@@ -43,6 +43,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tune | `modules/effects/tune.dsp` | Pitch correction: pulls a voice or any one-note sound onto the notes of the clock's key or chord, gently or as a hard robot step |
 | Harmony | `modules/effects/harmony.dsp` | Adds one or two voices that sing along a third, a fifth or any number of notes away, staying in the clock's key |
 | Sub | `modules/effects/sub.dsp` | Octaver: adds a round tone one and two octaves below the note being played, for weight under a bass, a guitar or a kick |
+| Reverse | `modules/effects/reverse.dsp` | Backwards echo: plays each beat of what just went by the wrong way round, so plucks swell up to their attack |
 | Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
 | Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
@@ -542,6 +543,26 @@ speed the sound is again the one coming in.
 
 Draw `stop` in an automation lane for a stop at the end of a section, or put it on a controller's button with
 MIDI learn. Put it on a group to stop the whole band.
+
+### Reverse
+
+A backwards echo. The sound is taken a piece at a time and each piece comes back out the wrong way round
+straight after it was played, so a pluck swells up to its attack. When synced the pieces start on the clock's
+beats wherever playback starts.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| sync | Off, On | On | On: a piece is a note length of the track's clock. Off: `time` |
+| division | Sixteenth, Eighth, Quarter, Half, Bar | Quarter | How long a piece is when synced (never more than 2 seconds) |
+| time | 20 to 2000 ms | 500 | How long a piece is when not synced |
+| soft | 0 to 1 | 0.1 | How gently each piece fades in and out: 0 is a short fade, 1 a swell over the whole piece |
+| feedback | 0 to 0.9 | 0 | How much of the backwards sound goes round again |
+| tone | 500 to 18000 Hz | 12000 | Takes the top off the backwards sound |
+| stagger | 0 to 1 | 0 | At 1 the right side's pieces start halfway through the left's |
+| mix | 0 to 1 | 0.5 | 0 = only the playing, 1 = only the backwards sound |
+
+The backwards sound of a piece is heard during the next one, so it is always between one and two pieces late.
+For repeats that play backwards at a chosen pitch use Grains, and for a caught moment played again use Stutter.
 
 ### Chop
 

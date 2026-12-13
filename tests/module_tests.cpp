@@ -793,6 +793,84 @@ TEST_SUITE("modules") {
         CHECK(rms(chopped, 0.02, 0.11) > full * 0.95);
         CHECK(rms(chopped, 0.14, 0.24) > full * 0.95);
         CHECK(rms(chopped, 0.39, 0.49) < full * 0.05);
+        // Reverse, a quarter at a time: started half a beat in, the first piece ends on the beat a quarter
+        // of a second in, and the one after it plays back the quarter second heard so far and then nothing.
+        const auto back = from("effects/reverse.dsp", {{"mix", 1.f}, {"soft", 0.f}, {"tone", 18000.f}}, 0.5);
+        CHECK(rms(back, 0.0, 0.24) < full * 0.02);
+        CHECK(rms(back, 0.27, 0.48) > full * 0.9);
+        CHECK(rms(back, 0.52, 0.73) < full * 0.02);
+        // Started on a beat, the first half second is the first piece and comes back in the second.
+        const auto onBeat = from("effects/reverse.dsp", {{"mix", 1.f}, {"soft", 0.f}, {"tone", 18000.f}}, 4.0);
+        CHECK(rms(onBeat, 0.0, 0.49) < full * 0.02);
+        CHECK(rms(onBeat, 0.52, 0.73) > full * 0.9);
+    }
+
+    TEST_CASE("reverse: each piece of the sound comes back the wrong way round, a piece later") {
+        // A tone that rises from 300 to 600 Hz over half a second and gets quieter as it goes, then nothing.
+        AudioData up;
+        up.sampleRate = kRate;
+        up.channels.assign(2, std::vector<float>(static_cast<size_t>(2.0 * kRate), 0.0f));
+        double phase = 0.0;
+        for (size_t i = 0; i < static_cast<size_t>(0.5 * kRate); ++i) {
+            const double t = i / kRate;
+            phase += 2 * std::numbers::pi * (300.0 + 600.0 * t) / kRate;
+            up.channels[0][i] = up.channels[1][i] = static_cast<float>(0.6 * std::exp(-4.0 * t) * std::sin(phase));
+        }
+        const std::map<std::string, float> only{{"sync", 0.f}, {"time", 500.f}, {"mix", 1.f}, {"soft", 0.f}, {"tone", 18000.f}};
+        auto r = render(*load("effects/reverse.dsp", only).processor, 2.0, &up).audio;
+        CHECK(allFinite(r));
+        // Nothing during the first piece, the piece backwards during the second, nothing after.
+        CHECK(rms(r, 0.0, 0.49) < 0.001);
+        CHECK(rms(r, 1.02, 2.0) < 0.001);
+        // Backwards it falls in pitch and grows louder: what is heard at 0.5 + t was played at 0.5 - t.
+        CHECK(pitchOf(r, 0.58, 0.62, 200, 800) == doctest::Approx(300.0 + 600.0 * 0.4).epsilon(0.03));
+        CHECK(pitchOf(r, 0.88, 0.92, 200, 800) == doctest::Approx(300.0 + 600.0 * 0.1).epsilon(0.03));
+        CHECK(rms(r, 0.85, 0.95) > 2.5 * rms(r, 0.55, 0.65));
+        CHECK(rms(r, 0.85, 0.95) == doctest::Approx(rms(up, 0.05, 0.15)).epsilon(0.03));
+        // Synced, a piece is a note of the track's clock: an eighth at 120 BPM is a quarter of a second.
+        auto eighth = only;
+        eighth["sync"] = 1.f;
+        eighth["division"] = 1.f;
+        auto e = render(*load("effects/reverse.dsp", eighth).processor, 2.0, &up, {}, 120.0).audio;
+        CHECK(rms(e, 0.0, 0.24) < 0.001);
+        CHECK(rms(e, 0.40, 0.48) == doctest::Approx(rms(up, 0.02, 0.10)).epsilon(0.03));
+        CHECK(rms(e, 0.65, 0.73) == doctest::Approx(rms(up, 0.27, 0.35)).epsilon(0.03));
+        // Soft turns each piece into a swell: the edges of the piece go, its middle stays.
+        auto swell = only;
+        swell["soft"] = 1.f;
+        const auto in = sine(440.0, 2.0, 0.5);
+        auto hard = render(*load("effects/reverse.dsp", only).processor, 2.0, &in).audio;
+        auto s = render(*load("effects/reverse.dsp", swell).processor, 2.0, &in).audio;
+        CHECK(rms(hard, 1.03, 1.08) > 0.33);
+        CHECK(rms(s, 1.03, 1.08) < 0.1);
+        CHECK(rms(s, 1.22, 1.28) == doctest::Approx(rms(hard, 1.22, 1.28)).epsilon(0.02));
+        // Feedback sends the backwards piece round again, the right way round this time and quieter.
+        auto again = only;
+        again["feedback"] = 0.5f;
+        auto f = render(*load("effects/reverse.dsp", again).processor, 2.0, &up).audio;
+        CHECK(rms(f, 1.05, 1.15) == doctest::Approx(0.5 * rms(up, 0.05, 0.15)).epsilon(0.05));
+        CHECK(pitchOf(f, 1.08, 1.12, 200, 800) == doctest::Approx(300.0 + 600.0 * 0.1).epsilon(0.03));
+        // Tone takes the top off, stagger moves the right side's pieces, mix 0 leaves the playing alone.
+        auto dark = only;
+        dark["tone"] = 500.f;
+        const auto high = sine(4000.0, 2.0, 0.5);
+        CHECK(rms(render(*load("effects/reverse.dsp", dark).processor, 2.0, &high).audio, 1.2, 1.3) < 0.2 * rms(high, 1.2, 1.3));
+        auto wide = only;
+        wide["stagger"] = 1.f;
+        auto w = render(*load("effects/reverse.dsp", wide).processor, 2.0, &up).audio;
+        CHECK(rms(w, 0.3, 0.45, 0) < 0.001);
+        CHECK(rms(w, 0.3, 0.45, 1) > 0.05);
+        auto dry = only;
+        dry["mix"] = 0.f;
+        auto d = render(*load("effects/reverse.dsp", dry).processor, 2.0, &in).audio;
+        CHECK(rms(d, 1.0, 2.0) == doctest::Approx(rms(in, 1.0, 2.0)).epsilon(0.001));
+
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/reverse.dsp").processor, 3.0, &ph, {}, 120.0);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 1.0);
+        checkReference("reverse", ref.audio);
+        checkSpeed("reverse", ref);
     }
 
     TEST_CASE("chop: the sound is let through on the open steps of a pattern in time with the track's tempo") {

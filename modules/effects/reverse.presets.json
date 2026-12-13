@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "A beat backwards", "values": {} },
+    { "name": "Only backwards", "values": { "mix": 1 } },
+    { "name": "Swells", "values": { "soft": 1, "division": 3, "mix": 0.7, "tone": 6000 } },
+    { "name": "Backwards eighths", "values": { "division": 1, "soft": 0.3, "mix": 0.6 } },
+    { "name": "Round and round", "values": { "feedback": 0.6, "soft": 0.5, "tone": 5000, "mix": 0.45 } },
+    { "name": "Wide", "values": { "stagger": 1, "soft": 0.6, "mix": 0.6 } },
+    { "name": "Whole bar", "values": { "division": 4, "soft": 0.2, "mix": 1 } },
+    { "name": "Ghost behind", "values": { "sync": 0, "time": 350, "soft": 1, "tone": 3000, "mix": 0.3 } }
+  ]
+}
