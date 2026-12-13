@@ -585,6 +585,79 @@ TEST_SUITE("modules") {
         checkSpeed("tape", ref);
     }
 
+    TEST_CASE("vibrato: the pitch moves so many cents each way so many times a second, and can wait for long notes") {
+        // The pitch of every swing of the wave between two times, from where it crosses upwards.
+        auto pitches = [](const AudioData& a, double from, double to, int ch = 0) {
+            std::vector<double> hz;
+            const auto& x = a.channels[static_cast<size_t>(ch)];
+            double last = -1.0;
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i) {
+                if (!(x[i - 1] <= 0.0f && x[i] > 0.0f)) continue;
+                const double at = double(i - 1) + double(-x[i - 1]) / (double(x[i]) - x[i - 1]);
+                if (last >= 0.0) hz.push_back(kRate / (at - last));
+                last = at;
+            }
+            return hz;
+        };
+        auto most = [](const std::vector<double>& v) { return *std::max_element(v.begin(), v.end()); };
+        auto least = [](const std::vector<double>& v) { return *std::min_element(v.begin(), v.end()); };
+        // How many times the pitch comes up through the note's own.
+        auto turns = [](const std::vector<double>& v, double hz) {
+            int n = 0;
+            for (size_t i = 1; i < v.size(); ++i) n += v[i - 1] < hz && v[i] >= hz;
+            return n;
+        };
+        const auto in = sine(440.0, 2.0, 0.5);
+        auto vibrato = [&](std::map<std::string, float> p, const AudioData& from) {
+            auto a = render(*load("effects/vibrato.dsp", std::move(p)).processor, from.numFrames() / kRate, &from).audio;
+            CHECK(allFinite(a));
+            return a;
+        };
+        // No depth: the note as it was, a moment later.
+        const auto still = pitches(vibrato({{"depth", 0.f}}, in), 0.5, 2.0);
+        CHECK(most(still) < 440.3);
+        CHECK(least(still) > 439.7);
+        // 50 cents each way is 427.5 to 452.9 Hz, five times a second, at the level it came in.
+        const auto moved = vibrato({{"depth", 50.f}, {"rate", 5.f}}, in);
+        const auto hz = pitches(moved, 0.5, 1.5);
+        CHECK(most(hz) == doctest::Approx(452.9).epsilon(0.003));
+        CHECK(least(hz) == doctest::Approx(427.5).epsilon(0.003));
+        CHECK(turns(hz, 440.0) >= 4);
+        CHECK(turns(hz, 440.0) <= 6);
+        CHECK(rms(moved, 0.5, 1.5) == doctest::Approx(rms(in, 0.5, 1.5)).epsilon(0.02));
+        // Depth and rate are what they say.
+        const auto small = pitches(vibrato({{"depth", 10.f}, {"rate", 5.f}}, in), 0.5, 1.5);
+        CHECK(most(small) == doctest::Approx(442.55).epsilon(0.002));
+        const auto fast = pitches(vibrato({{"depth", 50.f}, {"rate", 10.f}}, in), 0.5, 1.5);
+        CHECK(turns(fast, 440.0) >= 9);
+        CHECK(turns(fast, 440.0) <= 11);
+        CHECK(most(fast) == doctest::Approx(452.9).epsilon(0.004));
+        // Both sides move together, or a quarter of a cycle apart.
+        auto apart = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = a.numFrames() / 2; i < a.numFrames(); ++i) d = std::max(d, std::abs(double(a.channels[0][i]) - a.channels[1][i]));
+            return d;
+        };
+        CHECK(apart(moved) < 1e-5);
+        CHECK(apart(vibrato({{"depth", 50.f}, {"spread", 1.f}}, in)) > 0.1);
+        // Onset: a note is plain for that long, then the vibrato grows; a new note after a gap starts plain again.
+        AudioData two = sine(440.0, 3.0, 0.5);
+        for (auto& ch : two.channels) std::fill(ch.begin() + static_cast<long>(1.5 * kRate), ch.begin() + static_cast<long>(1.9 * kRate), 0.0f);
+        const auto late = vibrato({{"depth", 50.f}, {"rate", 5.f}, {"onset", 0.6f}}, two);
+        const auto first = pitches(late, 0.1, 0.55), then = pitches(late, 1.0, 1.45), again = pitches(late, 2.0, 2.4), after = pitches(late, 2.75, 3.0);
+        CHECK(most(first) - least(first) < 1.0);
+        CHECK(most(then) - least(then) > 20.0);
+        CHECK(most(again) - least(again) < 1.0);
+        CHECK(most(after) - least(after) > 10.0);
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/vibrato.dsp").processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("vibrato", ref.audio);
+        checkSpeed("vibrato", ref);
+    }
+
     TEST_CASE("chorus: mix 0 is the original, and spread makes the sides differ") {
         const auto in = sine(440.0, 1.0, 0.5);
         auto dry = render(*load("effects/chorus.dsp", {{"mix", 0.f}}).processor, 1.0, &in);

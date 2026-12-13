@@ -45,6 +45,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Vinyl | `modules/effects/vinyl.dsp` | An old record: crackle and pops, hiss, a worn, narrow sound and the slow pitch sway of a warped disc, for lo-fi |
 | Radio | `modules/effects/radio.dsp` | A small speaker: telephone, transistor radio, megaphone or intercom, with a narrow band, a honk, drive and static |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
+| Vibrato | `modules/effects/vibrato.dsp` | The pitch rises and falls like a singer's or a violinist's, and can wait for long notes (depth, rate, onset, spread) |
 | Doubler | `modules/effects/doubler.dsp` | Double tracking: two copies follow a few hundredths of a second behind, one to each side, wandering in time and pitch like second takes |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
 | Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock and starts on its beats |
@@ -1147,6 +1148,20 @@ and each wanders a little in time and pitch the way a second take does, never in
 
 Chorus moves its copies in a steady cycle and close behind, which is heard as a shimmer; Doubler's copies are
 far enough behind and irregular enough to be heard as more players.
+
+### Vibrato
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| depth | 0 to 100 cents | 25 | How far the pitch moves each way; 100 is a semitone |
+| rate | 0.5 to 12 Hz | 5.5 | How many times a second it rises and falls |
+| onset | 0 to 2 s | 0 | How long a note is held before the vibrato comes in, growing over a quarter of a second; 0 = always on |
+| spread | 0 to 1 | 0 | How far apart in the cycle the two sides are; 1 is a quarter of a cycle, for width |
+
+There is no plain sound underneath, so the whole sound moves in pitch, where Chorus mixes moving copies with the
+original. The sound comes out 21.5 ms later than it went in, which the module declares so Signalbox lines the track up again. With `onset` the effect listens to the level: a note
+counts as held from when the sound comes up until it has died away, so short notes stay plain and long ones get
+the vibrato, the way players add it. Notes that run into each other without a gap count as one.
 
 ### Flanger
 

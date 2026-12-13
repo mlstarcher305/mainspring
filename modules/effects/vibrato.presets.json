@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Gentle", "values": {} },
+    { "name": "Singer, on long notes", "values": { "depth": 35, "rate": 5.8, "onset": 0.45 } },
+    { "name": "Violin", "values": { "depth": 22, "rate": 6.3, "onset": 0.25 } },
+    { "name": "Wide and slow", "values": { "depth": 70, "rate": 3.2 } },
+    { "name": "Nervous", "values": { "depth": 18, "rate": 9.5 } },
+    { "name": "Warped tape", "values": { "depth": 40, "rate": 0.8, "spread": 0.3 } },
+    { "name": "Wide stereo", "values": { "depth": 30, "rate": 4.5, "spread": 1 } },
+    { "name": "Seasick", "values": { "depth": 100, "rate": 2 } }
+  ]
+}
