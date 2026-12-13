@@ -4449,6 +4449,63 @@ TEST_SUITE("modules") {
         checkSpeed("taps", ref);
     }
 
+    TEST_CASE("widen: a sound in the middle spreads to the sides, the two sides together stay what came in, and the bass stays put") {
+        auto wide = [&](const AudioData& in, std::map<std::string, float> p) {
+            auto a = render(*load("effects/widen.dsp", std::move(p)).processor, in.numFrames() / kRate, &in).audio;
+            CHECK(allFinite(a));
+            return a;
+        };
+        // How far apart the sides are, and how far their sum is from the sum that came in.
+        auto apart = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = a.numFrames() / 2; i < a.numFrames(); ++i) d = std::max(d, std::abs(double(a.channels[0][i]) - a.channels[1][i]));
+            return d;
+        };
+        auto monoOff = [](const AudioData& a, const AudioData& in) {
+            double d = 0.0;
+            for (size_t i = 0; i < a.numFrames(); ++i)
+                d = std::max(d, std::abs((double(a.channels[0][i]) + a.channels[1][i]) - (double(in.channels[0][i]) + in.channels[1][i])));
+            return d;
+        };
+        AudioData ph = phrase(2.0);
+        ph.channels[1] = ph.channels[0];
+        const auto out = wide(ph, {});
+        CHECK(apart(ph) < 1e-6);
+        CHECK(apart(out) > 0.05);
+        CHECK(monoOff(out, ph) < 1e-5);
+        CHECK(apart(wide(ph, {{"amount", 1.f}})) > apart(out) * 1.5);
+        // At 0 nothing happens.
+        const auto none = wide(ph, {{"amount", 0.f}});
+        CHECK(apart(none) < 1e-6);
+        CHECK(monoOff(none, ph) < 1e-6);
+        // The copy is `size` late: a click comes out in the middle at once, and on the sides so much later.
+        const auto click = impulse(0.5);
+        auto firstSide = [&](float ms) {
+            const auto a = wide(click, {{"amount", 1.f}, {"size", ms}, {"bass", 20.f}});
+            for (size_t i = 0; i < a.numFrames(); ++i)
+                if (std::abs(a.channels[0][i] - a.channels[1][i]) > 0.2f) return 1000.0 * double(i) / kRate;
+            return -1.0;
+        };
+        CHECK(firstSide(5.f) == doctest::Approx(5.0).epsilon(0.02));
+        CHECK(firstSide(25.f) == doctest::Approx(25.0).epsilon(0.02));
+        // Under `bass` the sound stays in the middle; over it it spreads.
+        const auto low = sine(50.0, 1.0, 0.5), high = sine(1000.0, 1.0, 0.5);
+        CHECK(apart(wide(low, {{"amount", 1.f}, {"bass", 400.f}})) < 0.02);
+        CHECK(apart(wide(low, {{"amount", 1.f}, {"bass", 20.f}})) > 0.5);
+        CHECK(apart(wide(high, {{"amount", 1.f}, {"bass", 400.f}})) > 0.5);
+        // A sound that was already wide keeps its own sides.
+        AudioData lean = sine(1000.0, 1.0, 0.5);
+        for (auto& v : lean.channels[1]) v = 0.0f;
+        const auto kept = wide(lean, {{"amount", 0.f}});
+        CHECK(rms(kept, 0.5, 1.0, 1) < 1e-6);
+        CHECK(monoOff(wide(lean, {{"amount", 1.f}}), lean) < 1e-5);
+
+        auto ref = render(*load("effects/widen.dsp").processor, 2.0, &ph);
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("widen", ref.audio);
+        checkSpeed("widen", ref);
+    }
+
     TEST_CASE("tilt: the top goes up and the bottom down by so many dB around a pivot that stays, or the other way") {
         // How many dB louder one pitch comes out than it went in.
         auto change = [](double hz, std::map<std::string, float> p) {

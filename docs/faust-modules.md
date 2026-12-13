@@ -70,6 +70,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
+| Widen | `modules/effects/widen.dsp` | Makes a narrow sound wide in a way that vanishes in mono, with the bass left in the middle (amount, size, bass) |
 | Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
@@ -608,6 +609,19 @@ works on whole lines, such as a singer who moves around the microphone or takes 
 
 It also holds still in the moment a sound stops or starts, so a gap does not send the fader up. Both sides get
 the same turn. It starts with the fader in the middle, so the first seconds of a project are as they came.
+
+### Widen
+
+Makes a narrow sound wide. A copy of the middle, a few milliseconds late, is added to the left and taken from
+the right. What one side gains the other loses, so the two sides added together are exactly the sound that came
+in, and a system that plays in mono loses nothing. Utility's `width` can only spread a sound that already
+differs between its sides; Widen also works on one that is the same on both.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| amount | 0 to 1 | 0.5 | How wide; 0 leaves the sound as it is |
+| size | 3 to 30 ms | 12 | How late the copy is: longer is roomier, shorter is tighter |
+| bass | 20 to 600 Hz | 150 | Below this pitch the sound stays in the middle |
 
 ### Tilt
 
