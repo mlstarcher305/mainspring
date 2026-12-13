@@ -9,7 +9,7 @@ Signalbox, and the ones you write, all take presets. (Plugins keep their own pre
 
 Open the menu of the slot that holds the module: the instrument button on a track's header, or an effect
 slot's menu on a track or a group. **Presets** lists the module's presets. Picking one is a single undo step.
-The preset the sound is on has a tick, until a knob is turned. **Next** and **Previous** at the top step
+The preset the sound is on has a tick and is written beside the device's name on its card in the Devices view, until a knob is turned. **Next** and **Previous** at the top step
 through the list from there and say where they lead, so a few clicks audition every preset of a sound.
 
 **Save preset...** keeps the current values under a name of your choice, for every project on this
@@ -157,6 +157,9 @@ signalbox mixer apply-preset t2 0 Jazz
 ```
 
 ## For people changing the code
+
+`api::currentPreset(presets, parameters)` in `ApiHost.h` is the one place that decides which preset a sound is on;
+`mixer.presets` and the device cards both ask it.
 
 `Session::setParameters` (engine) sets a preset's values as one undo step. The calls live in
 `server/src/ApiHostPresets.cpp`; the app's menu (`MainComponent::addModulePresetItems`) uses the same calls.

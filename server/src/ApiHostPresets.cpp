@@ -115,6 +115,23 @@ std::vector<ModulePreset> modulePresets(const std::string& modulesDir, const fs:
     return list;
 }
 
+std::string currentPreset(const std::vector<ModulePreset>& presets, const std::vector<ParameterValueInfo>& now) {
+    if (now.empty()) return {};
+    for (const auto& preset : presets) {
+        bool same = true;
+        for (const auto& v : now) {
+            const auto named = preset.values.find(v.info.id);
+            const float want = std::clamp(named != preset.values.end() ? named->second : v.info.defaultValue, v.info.min, v.info.max);
+            if (std::abs(v.value - want) > 0.0005f * (v.info.max - v.info.min) + 1e-6f) {
+                same = false;
+                break;
+            }
+        }
+        if (same) return preset.name;
+    }
+    return {};
+}
+
 void ApiHost::bindPresets() {
     auto slotOf = [this](const json& p, std::string& strip, int& slot) {
         strip = p["strip"].get<std::string>();
@@ -137,25 +154,12 @@ void ApiHost::bindPresets() {
         int slot = 0;
         const fs::path module = slotOf(p, strip, slot);
         json list = json::array();
-        // The preset the sound is on now: every parameter sits where applying it would put it.
-        const auto now = session_.parameters(strip, slot);
-        auto isCurrent = [&now](const Preset& preset) {
-            if (now.empty()) return false;
-            for (const auto& v : now) {
-                const auto named = preset.values.find(v.info.id);
-                const float want = std::clamp(named != preset.values.end() ? named->second : v.info.defaultValue, v.info.min, v.info.max);
-                if (std::abs(v.value - want) > 0.0005f * (v.info.max - v.info.min) + 1e-6f) return false;
-            }
-            return true;
-        };
-        bool found = false;
-        for (const auto& one : modulePresets(options_.modulesDir, module)) {
+        const auto presets = modulePresets(options_.modulesDir, module);
+        // Two presets can hold the same values; only the first is marked.
+        const std::string on = currentPreset(presets, session_.parameters(strip, slot));
+        for (const auto& one : presets) {
             json j = presetJson(one);
-            // Two presets can hold the same values; only the first is marked.
-            if (!found && isCurrent(one)) {
-                j["current"] = true;
-                found = true;
-            }
+            if (!on.empty() && one.name == on) j["current"] = true;
             list.push_back(std::move(j));
         }
         return json{{"presets", list}, {"canSave", !userPresetFolder(options_.modulesDir, module).empty()}};

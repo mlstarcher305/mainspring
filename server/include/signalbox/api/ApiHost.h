@@ -45,6 +45,12 @@ struct ModulePreset {
 // folder (ApiHost::modulesFolder()), which the presets folder sits beside.
 std::vector<ModulePreset> modulePresets(const std::string& modulesDir, const std::filesystem::path& module);
 
+// The preset a sound is on: the first of `presets` that would leave every
+// one of the parameters in `now` where it is (what the preset names at its
+// value, the rest at their defaults). Empty when the knobs are somewhere of
+// their own.
+std::string currentPreset(const std::vector<ModulePreset>& presets, const std::vector<ParameterValueInfo>& now);
+
 class ApiHost {
 public:
     struct Options {

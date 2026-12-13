@@ -621,6 +621,17 @@ MainComponent::MainComponent() {
         }
         return it->second;
     };
+    devHost.preset = [this](const std::string& kind, const std::string& path, const std::vector<ParameterValueInfo>& now) -> juce::String {
+        if (!api_ || (kind != "faust" && kind != "wasm") || path.empty() || now.empty()) return {};
+        // Asked on every redraw of the cards: the files are read at most every two seconds.
+        const auto time = juce::Time::getMillisecondCounter();
+        auto it = presetsByPath_.find(path);
+        if (it == presetsByPath_.end() || time - it->second.first > 2000) {
+            presetsByPath_[path] = {time, api::modulePresets(api_->modulesFolder(), std::filesystem::path(path))};
+            it = presetsByPath_.find(path);
+        }
+        return juce::String(api::currentPreset(it->second.second, now));
+    };
     devHost.closeEditors = [this](const std::string& strip) {
         for (auto it = editors_.begin(); it != editors_.end();) {
             const auto& k = it->first;  // "strip:slot"; windows of rack devices and MIDI effects check themselves
