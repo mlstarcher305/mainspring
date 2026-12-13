@@ -298,6 +298,53 @@ TEST_SUITE("faust") {
         CHECK(hertz({bend3}) == doctest::Approx(466.16).epsilon(0.005));
     }
 
+    TEST_CASE("the sustain pedal holds a Faust instrument's notes until it comes up") {
+        auto r = compileFaust("import(\"stdfaust.lib\");\ndeclare nvoices \"4\";\n"
+                              "freq = hslider(\"freq\", 440, 20, 20000, 0.01);\ngate = button(\"gate\");\n"
+                              "gain = hslider(\"gain\", 1, 0, 1, 0.01);\nprocess = os.osc(freq) * gate * gain * 0.2 <: _, _;\n",
+                              "sine", 48000);
+        REQUIRE_MESSAGE(r.processor, r.error);
+        r.processor->prepare(48000, 512);
+        // The level of the block after these messages.
+        auto level = [&](std::vector<MidiEvent> first) {
+            Stereo s(512);
+            r.processor->process(s.ptrs.data(), 2, 512, first, {});
+            Stereo next(512);
+            r.processor->process(next.ptrs.data(), 2, 512, {}, {});
+            double sum = 0.0;
+            for (float v : next.l) sum += double(v) * v;
+            return std::sqrt(sum / 512.0);
+        };
+        const double one = 0.2 / std::sqrt(2.0);
+        const MidiEvent on{0, 0x90, 69, 127}, off{0, 0x80, 69, 0}, down{0, 0xB0, 64, 127}, up{0, 0xB0, 64, 0};
+        // Without the pedal a note ends with its key.
+        CHECK(level({on}) == doctest::Approx(one).epsilon(0.02));
+        CHECK(level({off}) < 1e-6);
+        // With it down, the note rings on after the key, and ends when the pedal comes up.
+        CHECK(level({down, on, off}) == doctest::Approx(one).epsilon(0.02));
+        CHECK(level({}) == doctest::Approx(one).epsilon(0.02));
+        CHECK(level({up}) < 1e-6);
+        // A key still under a finger when the pedal comes up keeps sounding.
+        CHECK(level({down, on, up}) == doctest::Approx(one).epsilon(0.02));
+        CHECK(level({off}) < 1e-6);
+        // The same key struck again under the pedal is one note, not two, and the pedal lets go of it.
+        level({down, on, off});
+        CHECK(level({on, off}) == doctest::Approx(one).epsilon(0.02));
+        CHECK(level({up}) < 1e-6);
+        // The pedal of one channel leaves the notes of another alone, but the pedal of channel 1 holds
+        // them all (an MPE controller sends it there).
+        const MidiEvent on2{0, 0x91, 69, 127}, off2{0, 0x81, 69, 0}, down3{0, 0xB2, 64, 127}, up3{0, 0xB2, 64, 0};
+        CHECK(level({down3, on2, off2}) < 1e-6);
+        CHECK(level({up3}) < 1e-6);
+        CHECK(level({down, on2, off2}) == doctest::Approx(one).epsilon(0.02));
+        CHECK(level({up}) < 1e-6);
+        // All notes off ends what the pedal holds, and nothing is owed an end after it.
+        level({down, on, off});
+        CHECK(level({MidiEvent{0, 0xB0, 123, 0}}) < 1e-6);
+        CHECK(level({up, on}) == doctest::Approx(one).epsilon(0.02));
+        CHECK(level({off}) < 1e-6);
+    }
+
     TEST_CASE("a control that picks one of a few things carries their names") {
         const std::string code =
             "import(\"stdfaust.lib\");\n"

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "signalbox/ChannelBends.h"
+#include "signalbox/SustainPedal.h"
 #include "signalbox/Processor.h"
 #include "signalbox/Wav.h"
 
@@ -92,6 +93,8 @@ private:
     int zoneFor(int note) const;
 
     ChannelBends bends_;
+
+    SustainPedal pedal_;
     std::array<float, 16> pressure_{};  // per channel, 0..1
     std::array<float, 16> timbre_ = centred();  // per channel, 0..1, 0.5 at rest
     static std::array<float, 16> centred() {

@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Funk clav", "values": {} },
+    { "name": "Nasal", "values": { "pickup": 3, "tone": 1, "bite": 0.8 } },
+    { "name": "Round neck", "values": { "pickup": 0, "tone": 2, "bite": 0.5, "drive": 0.1 } },
+    { "name": "Sharp bridge", "values": { "pickup": 1, "tone": 1, "bite": 0.9, "drive": 0.3 } },
+    { "name": "Muted", "values": { "mute": 0.6, "bite": 0.6, "tone": 2 } },
+    { "name": "Driven", "values": { "drive": 0.8, "pickup": 2, "bite": 0.85, "volume": -9 } },
+    { "name": "Soft and held", "values": { "tone": 3, "pickup": 0, "bite": 0.3, "decay": 3, "release": 0.2, "drive": 0 } },
+    { "name": "Harpsichord", "values": { "pickup": 1, "tone": 0, "bite": 1, "decay": 4, "release": 0.08, "drive": 0 } }
+  ]
+}

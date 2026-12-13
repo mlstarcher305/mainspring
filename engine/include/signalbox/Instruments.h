@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "signalbox/ChannelBends.h"
+#include "signalbox/SustainPedal.h"
 #include "signalbox/Processor.h"
 
 namespace signalbox {
@@ -75,6 +76,7 @@ private:
     // (channel 1 bends two semitones, the others 48 unless RPN 0 on one of
     // them says otherwise), pressure and timbre.
     ChannelBends bends_;
+    SustainPedal pedal_;
     std::array<float, 16> pressure_{};
     std::array<float, 16> timbre_{};
     void renderVoices(float* const* audio, int numChannels, int start, int end);

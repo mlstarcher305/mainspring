@@ -9,7 +9,9 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Simple Synth | `modules/instruments/synth.dsp` | Two-oscillator subtractive synth, 8 voices |
 | Simple Sampler | `modules/instruments/sampler.dsp` | Plays a WAV file at the pitch of each note, 8 voices |
 | Drums | `modules/instruments/drums.dsp` | Eight synthesized drums on the General MIDI drum notes (36 kick, 38 snare, 42 hat ...); Track > New Drum Track uses it |
+| Piano | `modules/instruments/piano.dsp` | A piano made of strings: a felt hammer on three strings a hair apart, from a soft felted upright to a bright grand or a bar-room piano, 16 voices |
 | Electric Piano | `modules/instruments/keys.dsp` | FM electric piano: round when played softly, barking when played hard, with a bell at the start of each note and a sway between the sides, 12 voices |
+| Clav | `modules/instruments/clav.dsp` | Electric clavichord for funk: short struck strings through two pickups that pull together or against each other, stopped dead on key up, 10 voices |
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
@@ -38,12 +40,14 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Vinyl | `modules/effects/vinyl.dsp` | An old record: crackle and pops, hiss, a worn, narrow sound and the slow pitch sway of a warped disc, for lo-fi |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
+| Doubler | `modules/effects/doubler.dsp` | Double tracking: two copies follow a few hundredths of a second behind, one to each side, wandering in time and pitch like second takes |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
 | Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock and starts on its beats |
 | Vowel | `modules/effects/vowel.dsp` | Filter shaped like a mouth: the sound says ah, eh, ee, oh or oo, and talks when the vowel moves with the clock or the playing |
 | Tune | `modules/effects/tune.dsp` | Pitch correction: pulls a voice or any one-note sound onto the notes of the clock's key or chord, gently or as a hard robot step |
 | Harmony | `modules/effects/harmony.dsp` | Adds one or two voices that sing along a third, a fifth or any number of notes away, staying in the clock's key |
 | Sub | `modules/effects/sub.dsp` | Octaver: adds a round tone one and two octaves below the note being played, for weight under a bass, a guitar or a kick |
+| Gated Room | `modules/effects/gatedroom.dsp` | Gated reverb: every hit opens a big room that is cut off a moment later, the 1980s drum sound |
 | Reverse | `modules/effects/reverse.dsp` | Backwards echo: plays each beat of what just went by the wrong way round, so plucks swell up to their attack |
 | Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
 | Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
@@ -323,6 +327,26 @@ low ones, and a harder hit is brighter.
 
 Pressure and timbre on a note (MPE) make that note brighter, like a harder mallet.
 
+### Piano
+
+A piano made of strings. Each note is a felt hammer hitting three strings tuned a hair apart, which drift in
+and out of step and give the note its slow shimmer and long fade. A hard hit is bright and a soft one round,
+and lifting the key drops the damper.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| hammer | 0 to 1 | 0.5 | How hard the felt is: soft and round, or hard and bright |
+| decay | 1 to 30 s | 9 | How long a middle C rings while the key is held; high notes ring for less |
+| felt | 0 to 1 | 0.2 | How fast the strings lose their top: more for a muffled, felted piano |
+| detune | 0 to 1 | 0.15 | How far apart the three strings of a note are tuned: a little is alive, a lot is a bar-room piano |
+| width | 0 to 1 | 0.6 | How far the strings of a note are spread between the sides |
+| body | 0 to 1 | 0.5 | How much of the wooden soundboard is heard |
+| release | 0.02 to 3 s | 0.18 | How fast the damper stops a note when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+The sustain pedal holds notes, as on every instrument in this list. It is a model, not a recording of a piano: light on the computer and playable across the whole keyboard, and
+plainer than a sampled grand. For a sampled one, load piano samples into the Simple Sampler.
+
 ### Electric Piano
 
 | Parameter | Range | Start | What it does |
@@ -336,6 +360,25 @@ Pressure and timbre on a note (MPE) make that note brighter, like a harder malle
 | volume | -60 to 6 dB | -9 | Output level |
 
 Each note's own pressure and timbre (from an MPE controller or a clip's note lanes) brighten that note.
+
+### Clav
+
+An electric clavichord, the funk keyboard: short strings hit near one end, heard through two pickups and
+stopped dead by a strip of yarn when the key comes up.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pickup | Neck, Bridge, Both, Against each other | Both | Which pickups are heard. Neck is round, Bridge thin and sharp; against each other they cancel much of the note and leave a hollow, nasal top |
+| tone | Full, Brilliant, Medium, Soft | Full | The rocker switches: Brilliant thins the bottom, Soft takes the top, Medium both |
+| bite | 0 to 1 | 0.7 | How hard the string is hit |
+| decay | 0.2 to 6 s | 1.5 | How long a middle C rings while the key is held |
+| mute | 0 to 1 | 0 | The mute slider: shorter and duller |
+| drive | 0 to 1 | 0.2 | How hard the amplifier is pushed |
+| release | 0.01 to 1 s | 0.04 | How fast the yarn stops a note when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Play it short and rhythmic. Auto Wah after it is the classic pairing, and Phaser the other one. Sliding up on
+a note hits it harder and pressing on it damps it.
 
 ### Organ
 
@@ -475,6 +518,24 @@ hit into a build.
 | damping | 1500 to 20000 Hz | 6000 | Above this the tail dies fast; lower is a softer room |
 | predelay | 20 to 100 ms | 20 | Gap before the reverb starts |
 | mix | 0 to 1 | 0.25 | Wet level; the dry level drops as it rises |
+
+### Gated Room
+
+The big drum sound of the 1980s: a loud room that is cut off before it can ring out. Every hit opens a gate on
+the room's sound; the room roars for the hold and is then shut, so the drums are huge and the gaps between
+them stay clean.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| threshold | -60 to 0 dB | -30 | How loud the playing must be to open the gate |
+| hold | 20 to 1000 ms | 180 | How long the room is heard after the playing drops under the threshold |
+| fade | 2 to 400 ms | 25 | How fast the gate shuts |
+| size | 0 to 1 | 0.6 | How big and dense the room is |
+| tone | 1500 to 18000 Hz | 7000 | How bright the room is |
+| mix | 0 to 1 | 0.35 | 0 = only the playing, 1 = only the room |
+
+Put it on a snare or toms, or on a drum group with the threshold set so only the hard hits open it. The gate
+listens to the playing, never to the room, so a long room cannot hold itself open.
 
 ### Vowel
 
@@ -921,6 +982,22 @@ shapes itself.
 Learn `freeze` to a controller button or draw it in an automation lane. The held sound goes round in two
 overlapping grains, so there is no seam; play over it, or set `live` to 0 to stop on the moment.
 
+### Doubler
+
+Makes one take sound like it was sung or played twice more. Two copies follow the original, one to each side,
+and each wanders a little in time and pitch the way a second take does, never in a regular cycle.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| delay | 5 to 80 ms | 22 | How far behind the first copy is; the second is a third later |
+| drift | 0 to 1 | 0.4 | How much the copies wander in time and pitch (up to 4 ms either way) |
+| spread | 0 to 1 | 1 | 0 = both copies in the middle, 1 = one hard left and one hard right |
+| tone | 1000 to 18000 Hz | 9000 | Takes the top off the copies so the original stays in front |
+| level | 0 to 1 | 0.7 | How loud the copies are next to the original, which always passes as it is |
+
+Chorus moves its copies in a steady cycle and close behind, which is heard as a shimmer; Doubler's copies are
+far enough behind and irregular enough to be heard as more players.
+
 ### Flanger
 
 | Parameter | Range | Start | What it does |
@@ -995,8 +1072,10 @@ or a clock-aware effect:
   search find it by it. The bundled effects use Dynamics, EQ and filter, Distortion, Delay and reverb,
   Modulation, Pitch and voice, Performance and Utility; use one of those or a name of your own.
   An instrument can say its kind the same way: it shows in the Library and is found by search ("pad" finds
-  Strings, Drone and Choir), while the instrument menus stay one list. The bundled instruments use Synth,
-  Keys, Bass, Pad, Plucked, Wind, Percussion and Sampler.
+  Strings, Drone and Choir). With more than eight instruments turned on, the instrument menus group them by
+  kind as well; up to eight stay one list. The bundled instruments use Synth, Keys, Bass, Pad, Plucked, Wind,
+  Percussion and Sampler. In either menu a kind with a single sound in it is listed as that sound, with no
+  submenu to open.
   `library.list` returns it as `category`.
   The last five sounds picked from a menu or dropped from the Library are also listed under "Recently used"
   at the foot of the instrument and effect menus, and under Recent in the Library.
@@ -1007,6 +1086,11 @@ or a clock-aware effect:
   must have no audio inputs. Notes start on the exact sample they are scheduled for. Each voice's `freq`
   follows the pitch bend of its note's channel, so [tunings](TUNING.md) and [note bends](MPE.md) work with
   no code in the module.
+- **The sustain pedal works by itself.** While the pedal (controller 64) is down, the notes of an instrument
+  ring on after their keys are let go, and end when the pedal comes up; a key struck again under the pedal
+  starts its note afresh. Nothing is needed in the module: its `gate` simply stays on. The pedal of channel 1
+  holds the notes of every channel. The engine's `SustainPedal` (engine/include/signalbox/SustainPedal.h) does
+  this for the built-in synth and sampler too.
 - **Pressure and timbre per note.** In an instrument, tag a control `[signalbox:pressure]` or
   `[signalbox:timbre]` and each voice gets its own note's value, from an MPE controller or a clip's note
   lanes: `pressure = hslider("pressure [signalbox:pressure]", 0, 0, 1, 0.001);`. Both run 0 to 1; pressure

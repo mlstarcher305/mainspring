@@ -9,7 +9,7 @@ Signalbox, and the ones you write, all take presets. (Plugins keep their own pre
 
 Open the menu of the slot that holds the module: the instrument button on a track's header, or an effect
 slot's menu on a track or a group. **Presets** lists the module's presets. Picking one is a single undo step.
-The preset the sound is on has a tick and is written beside the device's name on its card in the Devices view, until a knob is turned. **Next preset** and **Previous preset** at the top step
+The preset the sound is on has a tick and is written beside the device's name on its card in the Devices view, until a knob is turned. Click that name on the card and the presets open right there. **Next preset** and **Previous preset** at the top step
 through the list from there, so a few clicks audition every preset of a sound. Presets that hold the same
 values count as one place in the list.
 
@@ -46,7 +46,9 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 
 | Module | Presets |
 | --- | --- |
+| Clav | Funk clav, Nasal, Round neck, Sharp bridge, Muted, Driven, Soft and held, Harpsichord |
 | Organ | Jazz, Gospel, Rock, Ballad, Whistle, Reggae bubble, Church, Bass pedals |
+| Piano | Grand, Bright grand, Soft upright, Felt piano, Bar-room, Ballad, Short and dry, One string |
 | Electric Piano | Classic, Mellow, Bark, Bell ballad, Dry, Wide sway, Short clav-like |
 | Bass | Acid, Square acid, Sub, Round, Pluck, Growl, Long slide |
 | Strings | Section, Slow pad, Bright ensemble, Solo line, Dark cellos, Glass |
@@ -68,6 +70,7 @@ The bundled effects have them too:
 | Effect | Presets |
 | --- | --- |
 | Auto Wah | Funk guitar, Quack, Slow and vocal, Bass bubble, Closes when loud |
+| Doubler | Double tracked, Tight double, Loose second take, Thicker, not wider, Wide guitars, Soft behind, Slap either side |
 | Chorus | Classic, Subtle width, Thick, Fast shimmer, Mono wobble |
 | Compressor | Gentle glue, Vocal, Bass hold, Drum punch, Smash, mixed in, Catch the peaks |
 | Crush | Old sampler, Eight bit, Game console, Ringing, Buzz, A little dirt |
@@ -103,6 +106,7 @@ The bundled effects have them too:
 | Harmony | A third above, Third and fifth, A third below, A sixth below, Fifth and octave, Octave below, Robot choir, Only the harmony |
 | Sub | Octave below, Weight under a bass, Bass player for a guitar, Floor under a kick, Two octaves down, Organ pedal, Buzzing octaver, Only the sub |
 | Chop | Trance pad, Gallop, Offbeat pump, Tresillo, Fast stutter, Ping-pong chop, Roll into the next bar, Half down, broken |
+| Gated Room | Big snare, Stadium toms, Short crack, Dark thud, Only the hard hits, Slow close, Room only |
 | Reverse | A beat backwards, Only backwards, Swells, Backwards eighths, Round and round, Wide, Whole bar, Ghost behind |
 | Brake | Tape stop, Record brought to a halt, Quick drop, Long wind down, Hiccup, Slow start |
 | Vinyl | Played a few times, Lo-fi beat, Found in the attic, Clean pressing, Warped, Crackle only, Seven inch single |

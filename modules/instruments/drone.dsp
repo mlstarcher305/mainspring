@@ -52,15 +52,24 @@ own = 0.7 + 0.6 * ma.frac(freq * 0.618);
 
 // A slow wave between -1 and 1 that starts in the middle: straight lines up
 // and down, which is all a slow wander needs. `n` picks its speed.
-wander(n) = 1 - 4 * abs(ma.frac(os.phasor(1, (0.05 + 0.031 * n) * own) + 0.25) - 0.5);
+wander(n) = 1 - 4 * abs(turn - 0.25)
+with {
+    // Counts round from -0.25 to 0.75, so the wave starts in the middle.
+    turn = (+((0.05 + 0.031 * n) * own / ma.SR) : \(x).(x - (x >= 0.75))) ~ _;
+};
 
 // One cycle of a sine wave, looked up by how far through the cycle we are.
-sine(phase) = rdtable(4096, os.sinwaveform(4096), int(phase * 4096) % 4096);
+sine(phase) = rdtable(4096, os.sinwaveform(4096), int(phase * 4096));
+
+// Counts from 0 to 1, `hz` times a second. (A compare and a subtract are
+// much cheaper here than the floor inside os.phasor, and a drone has five
+// of these to a note.)
+round1(hz) = ((+(hz / ma.SR) : \(x).(x - (x >= 1))) ~ _)';
 
 // One pure tone: `times` the note, as loud as `amount`. Its pitch wanders
 // by up to `drift` cents (a cent is very nearly 0.058% of the pitch) and its
 // level dips by up to `motion`, following another of the three wanders.
-tone(n, times, amount) = sine(os.phasor(1, freq * times * (1 + 0.00057779 * drift * wander(n % 3))))
+tone(n, times, amount) = sine(round1(freq * times * (1 + 0.00057779 * drift * wander(n % 3))))
                        * amount * (1 - motion * (0.5 + 0.5 * wander((n + 1) % 3)));
 
 upper = harmonics * (1 + pressure + timbre) : max(0) : min(2);

@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its nine MIDI effects show up and load into a MIDI track', async () => {
+test('its ten MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Hold', 'Key range', 'Note echo', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Hold', 'Key range', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -217,4 +217,45 @@ test('Hold: keys keep sounding after they are let go, until the next chord or th
   fx.block([[0xb0, 123, 0, 0]]);
   fx.set('hold', 0);
   assert.deepEqual(fx.block([]), [[0x81, 60, 0, 0]], 'only the note on the other channel was still held');
+});
+
+test('One note: of the keys held only the lowest, highest or latest sounds, and the next one takes over', async () => {
+  const fx = await load('one-note');
+  assert.deepEqual(fx.params.map((p) => p.id), ['which', 'octaves', 'takesOver']);
+  assert.deepEqual(fx.params[0].choices, ['Lowest', 'Highest', 'Latest']);
+  // Lowest: a chord from the top down. Each lower key takes the note over; higher ones are not heard.
+  assert.deepEqual(fx.block([[0x90, 64, 100, 0], [0x90, 67, 90, 1], [0x90, 60, 80, 2]]), [[0x90, 64, 100, 0], [0x80, 64, 0, 2], [0x90, 60, 80, 2]]);
+  // Letting go of a key that is not sounding does nothing; letting go of the one that is hands over to
+  // the lowest still held, as hard as that key was played.
+  assert.deepEqual(fx.block([[0x80, 67, 0, 0]]), []);
+  assert.deepEqual(fx.block([[0x80, 60, 0, 5]]), [[0x80, 60, 0, 5], [0x90, 64, 100, 5]]);
+  assert.deepEqual(fx.block([[0x80, 64, 0, 9]]), [[0x80, 64, 0, 9]]);
+  // The same key again starts its note afresh.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x90, 60, 70, 4], [0x80, 60, 0, 8]]), [[0x90, 60, 100, 0], [0x80, 60, 0, 4], [0x90, 60, 70, 4], [0x80, 60, 0, 8]]);
+  // Highest and Latest.
+  fx.set('which', 1);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x90, 67, 100, 1], [0x90, 64, 100, 2], [0x80, 67, 0, 3]]),
+    [[0x90, 60, 100, 0], [0x80, 60, 0, 1], [0x90, 67, 100, 1], [0x80, 67, 0, 3], [0x90, 64, 100, 3]]);
+  fx.block([[0x80, 60, 0, 0], [0x80, 64, 0, 0]]);
+  fx.set('which', 2);
+  assert.deepEqual(fx.block([[0x90, 67, 100, 0], [0x90, 60, 100, 1], [0x90, 64, 100, 2], [0x80, 64, 0, 3]]),
+    [[0x90, 67, 100, 0], [0x80, 67, 0, 1], [0x90, 60, 100, 1], [0x80, 60, 0, 2], [0x90, 64, 100, 2], [0x80, 64, 0, 3], [0x90, 60, 100, 3]]);
+  assert.deepEqual(fx.block([[0x80, 60, 0, 0], [0x80, 67, 0, 1]]), [[0x80, 60, 0, 0], [0x90, 67, 100, 0], [0x80, 67, 0, 1]]);
+  // Silence when it is let go: the other held keys stay quiet.
+  fx.set('which', 0);
+  fx.set('takesOver', 0);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x90, 64, 100, 1], [0x80, 60, 0, 2], [0x80, 64, 0, 3]]), [[0x90, 60, 100, 0], [0x80, 60, 0, 2]]);
+  fx.set('takesOver', 1);
+  // Octaves move the note, as far as fits on the keyboard, and a change while a note sounds still ends
+  // the note that was sent. Each channel has its own note.
+  fx.set('octaves', -1);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x91, 5, 100, 1]]), [[0x90, 48, 100, 0], [0x91, 5, 100, 1]]);
+  fx.set('octaves', 2);
+  assert.deepEqual(fx.block([[0x80, 60, 0, 0], [0x81, 5, 0, 1], [0x90, 120, 100, 2], [0x80, 120, 0, 3]]),
+    [[0x80, 48, 0, 0], [0x81, 5, 0, 1], [0x90, 120, 100, 2], [0x80, 120, 0, 3]]);
+  fx.set('octaves', 0);
+  // Pressure goes with the sounding key only; controllers and bends pass; all notes off clears what is held.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x90, 64, 100, 0], [0xa0, 60, 40, 1], [0xa0, 64, 40, 2], [0xb0, 1, 64, 3], [0xe0, 0, 70, 4]]),
+    [[0x90, 60, 100, 0], [0xa0, 60, 40, 1], [0xb0, 1, 64, 3], [0xe0, 0, 70, 4]]);
+  assert.deepEqual(fx.block([[0xb0, 123, 0, 0], [0x80, 60, 0, 1], [0x80, 64, 0, 2]]), [[0xb0, 123, 0, 0]]);
 });

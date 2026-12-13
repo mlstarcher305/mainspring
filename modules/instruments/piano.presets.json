@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Grand", "values": {} },
+    { "name": "Bright grand", "values": { "hammer": 0.85, "felt": 0.08, "decay": 12, "body": 0.4 } },
+    { "name": "Soft upright", "values": { "hammer": 0.3, "felt": 0.45, "decay": 6, "width": 0.3, "body": 0.8 } },
+    { "name": "Felt piano", "values": { "hammer": 0.1, "felt": 0.85, "decay": 5, "detune": 0.1, "width": 0.4, "body": 0.7, "volume": -3 } },
+    { "name": "Bar-room", "values": { "hammer": 0.7, "detune": 0.8, "felt": 0.15, "decay": 7, "width": 0.8 } },
+    { "name": "Ballad", "values": { "hammer": 0.4, "decay": 14, "felt": 0.25, "detune": 0.2, "width": 0.9, "release": 0.4 } },
+    { "name": "Short and dry", "values": { "decay": 3, "release": 0.08, "hammer": 0.6, "width": 0.2, "body": 0.3 } },
+    { "name": "One string", "values": { "detune": 0, "width": 0, "hammer": 0.5 } }
+  ]
+}

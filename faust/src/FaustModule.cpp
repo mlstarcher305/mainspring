@@ -1,6 +1,7 @@
 // Signalbox - a time-based platform for sending and receiving signals.
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "signalbox/SustainPedal.h"
 #include "signalbox/FaustModule.h"
 
 #include <array>
@@ -395,6 +396,7 @@ public:
 
     void reset() override {
         if (poly_) poly_->allNotesOff(true);
+        pedal_.reset();
         bends_.reset();
         pressure_.fill(0.0f);
         timbre_.fill(0.5f);
@@ -501,11 +503,15 @@ private:
     void handleMidi(const MidiEvent& e) {
         const int channel = e.status & 0x0F;
         if (e.isNoteOn()) {
+            // A key the pedal was still holding is struck again: its old note ends first.
+            if (pedal_.struck(channel, e.data1)) poly_->keyOff(channel, e.data1, 0);
             poly_->keyOn(channel, e.data1, e.data2);
             if (bends_.semitones(channel) != 0.0f) bendVoices(channel);
             if (!expression.empty()) expressVoices(channel);
         } else if (e.isNoteOff()) {
-            poly_->keyOff(channel, e.data1, e.data2);
+            // With the sustain pedal down a note rings on until the pedal comes up.
+            if (!pedal_.holds(channel, e.data1)) poly_->keyOff(channel, e.data1, e.data2);
+        } else if (pedal_.handle(e, [this](int ch, int key) { poly_->keyOff(ch, key, 0); })) {
         } else if ((e.status & 0xF0) == 0xB0 && (e.data1 == 120 || e.data1 == 123)) {
             poly_->allNotesOff(e.data1 == 120);
         } else if ((e.status & 0xF0) == 0xD0) {
@@ -586,6 +592,7 @@ private:
     std::unique_ptr<::dsp> dsp_;
     mydsp_poly* poly_;
     ChannelBends bends_;
+    SustainPedal pedal_;
     std::array<float, 16> pressure_{};
     std::array<float, 16> timbre_ = [] {
         std::array<float, 16> a;
