@@ -58,6 +58,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Overdrive | `modules/effects/overdrive.dsp` | Warmth to fuzz: drive into a soft ceiling, `bite` for a buzzier, lopsided edge, tone, level, mix |
 | Fuzz | `modules/effects/fuzz.dsp` | Fuzz box: a nearly square, buzzing wall of sound with an octave above on top, a sputter that cuts quiet notes out, and a scooped tone |
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
+| Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
 | Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
@@ -785,6 +786,22 @@ its own sound. Overdrive is the gentler one: it keeps the playing's dynamics, an
 | release | 5 to 2000 ms | 120 | How fast it closes after that |
 
 Both sides open and close together, from the louder of the two.
+
+### Swell
+
+Takes the start off every note and fades it in, the way a guitarist rides a volume pedal. A guitar, a piano or
+a plucked synth comes up like a bowed string. The effect listens to the playing to find the notes: a note
+starts when the sound comes back after a gap, or when the level jumps while the last note is still ringing.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| attack | 10 to 3000 ms | 250 | How long each note takes to come up |
+| threshold | -70 to -10 dB | -45 | How loud the playing must be to count as a note; the note is over at half of that |
+| retrigger | 0 to 1 | 0.6 | How easily a louder note over a ringing one starts a new fade; 0 means only after a gap |
+| depth | 0 to 1 | 1 | How far down a note starts: 1 is from silence, 0.5 leaves half the attack in |
+
+Put it before a delay or a reverb, so the echoes of the last note ring on under the next fade. Both sides fade
+together, from the louder of the two.
 
 ### Multiband
 

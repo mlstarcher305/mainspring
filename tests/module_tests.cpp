@@ -1266,6 +1266,56 @@ TEST_SUITE("modules") {
         checkSpeed("overdrive", ref);
     }
 
+    TEST_CASE("swell: every note fades in, after a gap or on a jump in level") {
+        // Three notes: one from silence at 0.2 s, one after a gap at 1.2 s, and a louder one at 2.0 s
+        // while the second still rings.
+        AudioData in;
+        in.sampleRate = kRate;
+        in.channels.assign(2, std::vector<float>(static_cast<size_t>(3.0 * kRate), 0.0f));
+        for (size_t i = 0; i < in.numFrames(); ++i) {
+            const double t = i / kRate;
+            const double level = (t >= 0.2 && t < 0.9) ? 0.2 : (t >= 1.2 && t < 2.0) ? 0.1 : t >= 2.0 ? 0.5 : 0.0;
+            in.channels[0][i] = in.channels[1][i] = static_cast<float>(level * std::sin(2 * std::numbers::pi * 330.0 * t));
+        }
+        auto swelled = [&](std::map<std::string, float> p) {
+            auto a = render(*load("effects/swell.dsp", std::move(p)).processor, 3.0, &in).audio;
+            CHECK(allFinite(a));
+            return a;
+        };
+        const auto s = swelled({{"attack", 200.f}});
+        // The start of each note is taken off, and it is all there once the attack is over.
+        CHECK(rms(s, 0.2, 0.23) < 0.05 * rms(in, 0.2, 0.23));
+        CHECK(rms(s, 0.29, 0.31) < 0.5 * rms(in, 0.29, 0.31));
+        CHECK(rms(s, 0.29, 0.31) > 0.1 * rms(in, 0.29, 0.31));
+        CHECK(rms(s, 0.45, 0.85) == doctest::Approx(rms(in, 0.45, 0.85)).epsilon(0.01));
+        // After the gap the next note swells again.
+        CHECK(rms(s, 1.2, 1.23) < 0.05 * rms(in, 1.2, 1.23));
+        CHECK(rms(s, 1.5, 1.9) == doctest::Approx(rms(in, 1.5, 1.9)).epsilon(0.01));
+        // The louder note over the ringing one is a jump: it swells too.
+        CHECK(rms(s, 2.01, 2.04) < 0.1 * rms(in, 2.01, 2.04));
+        CHECK(rms(s, 2.4, 2.9) == doctest::Approx(rms(in, 2.4, 2.9)).epsilon(0.01));
+        // With retrigger at 0 only a gap starts a new swell.
+        const auto gaps = swelled({{"attack", 200.f}, {"retrigger", 0.f}});
+        CHECK(rms(gaps, 2.01, 2.04) == doctest::Approx(rms(in, 2.01, 2.04)).epsilon(0.02));
+        CHECK(rms(gaps, 1.2, 1.23) < 0.05 * rms(in, 1.2, 1.23));
+        // A longer attack takes longer.
+        const auto slow = swelled({{"attack", 1000.f}});
+        CHECK(rms(slow, 0.45, 0.55) < 0.3 * rms(in, 0.45, 0.55));
+        // Depth sets how far down a note starts; at 0 nothing changes.
+        const auto half = swelled({{"attack", 200.f}, {"depth", 0.5f}});
+        CHECK(rms(half, 0.205, 0.22) == doctest::Approx(0.5 * rms(in, 0.205, 0.22)).epsilon(0.08));
+        const auto none = swelled({{"depth", 0.f}});
+        CHECK(rms(none, 0.2, 2.9) == doctest::Approx(rms(in, 0.2, 2.9)).epsilon(0.001));
+        // Playing under the threshold is not a note.
+        CHECK(rms(swelled({{"threshold", -10.f}, {"retrigger", 0.f}}), 1.2, 1.9) < 1e-5);
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/swell.dsp", {{"attack", 80.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("swell", ref.audio);
+        checkSpeed("swell", ref);
+    }
+
     TEST_CASE("gate: quiet sound is shut off, loud sound passes, and hold and range do what they say") {
         // Half a second loud, then the same tone 40 dB down.
         AudioData in = sine(440.0, 2.0, 0.5);
