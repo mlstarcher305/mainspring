@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Tenor pan", "values": {} },
+    { "name": "Lead, bright", "values": { "stick": 0.8, "ring": 0.9, "bite": 0.7, "pan": 0 } },
+    { "name": "Double seconds", "values": { "stick": 0.4, "ring": 1.5, "pan": 0.5 } },
+    { "name": "Bass pans", "values": { "stick": 0.3, "ring": 2, "bite": 0.3, "pan": 1 } },
+    { "name": "Rolled, for long notes", "values": { "roll": 11, "stick": 0.4, "bite": 0.3 } },
+    { "name": "Slow roll", "values": { "roll": 6, "ring": 1.6, "pan": 0.5 } },
+    { "name": "Soft sticks", "values": { "stick": 0.1, "bite": 0.2, "ring": 1.6 } },
+    { "name": "Hammered", "values": { "stick": 1, "bite": 1, "ring": 0.7 } }
+  ]
+}

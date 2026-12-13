@@ -29,6 +29,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
+| Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
@@ -263,6 +264,24 @@ moment.
 
 Pressure on a note (MPE or aftertouch) deepens the vibrato and opens the filter, and timbre opens the filter.
 For a bass line use Bass, which is built the same way around a filter that snaps shut.
+
+### Steel Pan
+
+The steel drum of Trinidad. Each note rings at its own pitch, an octave above and a twelfth above, which gives
+the pan its sweet tone; hit harder and the steel bends, the upper pitches jump out and the note bites. Up to 10
+notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| stick | 0 to 1 | 0.5 | How hard the rubber of the stick is: soft is round, hard is bright |
+| ring | 0.1 to 6 s | 1.2 | How long a note rings; high notes ring for less time than low ones |
+| bite | 0 to 1 | 0.5 | How much a hard hit bends the steel: more pitches above while the note is loud, and a pitch that sags a hair as it settles |
+| roll | 0 to 16 Hz | 0 | Holding a key hits the note again this many times a second, the players' tremolo for long notes; 0 = one hit |
+| pan | 0 to 1 | 0.3 | Which drum: 0 a lead pan (bright and short), 1 bass pans (round and long) |
+| release | 0.01 to 3 s | 0.3 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) or sliding up (timbre) brightens that note.
 
 ### Bow
 

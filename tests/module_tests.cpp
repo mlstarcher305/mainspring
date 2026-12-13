@@ -2479,6 +2479,71 @@ TEST_SUITE("modules") {
         checkSpeed("bells (3 voices)", d);
     }
 
+    TEST_CASE("steel pan: a note with its octave and twelfth, brighter and bent when hit hard, that can be rolled") {
+        auto m = load("instruments/steelpan.dsp");
+        CHECK(m.voices == 10);
+        CHECK(m.processor->isInstrument());
+        auto strike = [](std::map<std::string, float> params, int velocity = 100, int key = 69) {
+            auto r = render(*load("instruments/steelpan.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 1.9, key, velocity}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto a = strike({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(rms(a, 0.1, 0.3) > 0.02);
+        CHECK(pitchOf(a, 0.3, 0.8) == doctest::Approx(440.0).epsilon(0.01));
+        CHECK(pitchOf(strike({}, 100, 57), 0.3, 0.8) == doctest::Approx(220.0).epsilon(0.01));
+        // It rings at the note, an octave above and a twelfth above, and not in between.
+        const auto early = part(a, 0.1, 0.2);
+        CHECK(partialAt(early, 880.0) > partialAt(early, 440.0) * 0.1);
+        CHECK(partialAt(early, 1320.0) > partialAt(early, 440.0) * 0.05);
+        CHECK(partialAt(early, 660.0) < partialAt(early, 440.0) * 0.02);
+        // It dies away, the upper pitches first, and `ring` says how fast.
+        CHECK(rms(a, 1.5, 1.8) < rms(a, 0.1, 0.3) * 0.2);
+        const auto late = part(a, 0.8, 1.2);
+        CHECK(partialAt(late, 880.0) / partialAt(late, 440.0) < partialAt(early, 880.0) / partialAt(early, 440.0) * 0.6);
+        CHECK(rms(strike({{"ring", 4.f}}), 1.5, 1.8) > rms(a, 1.5, 1.8) * 3.0);
+        // A harder stick has more of the upper pitches; a bass pan less, and it rings longer.
+        const auto hardStick = part(strike({{"stick", 1.f}}), 0.1, 0.2), softStick = part(strike({{"stick", 0.f}}), 0.1, 0.2);
+        CHECK(partialAt(hardStick, 880.0) > partialAt(softStick, 880.0) * 2.0);
+        const auto bassPan = strike({{"pan", 1.f}});
+        const auto bassEarly = part(bassPan, 0.1, 0.2);
+        CHECK(partialAt(bassEarly, 1320.0) / partialAt(bassEarly, 440.0) < partialAt(early, 1320.0) / partialAt(early, 440.0) * 0.7);
+        CHECK(rms(bassPan, 1.5, 1.8) > rms(a, 1.5, 1.8) * 1.5);
+        // Bite: a hard hit is bent, which puts pitches where a soft hit has none (four times the note).
+        const auto bitten = part(strike({{"bite", 1.f}, {"stick", 0.f}}, 127), 0.1, 0.25), plain = part(strike({{"bite", 0.f}, {"stick", 0.f}}, 127), 0.1, 0.25);
+        CHECK(partialAt(bitten, 1760.0) > partialAt(plain, 1760.0) * 3.0 + 1e-5);
+        // A soft hit is quieter than a hard one.
+        CHECK(rms(strike({}, 30), 0.1, 0.3) < rms(a, 0.1, 0.3) * 0.7);
+        // The key comes up and the note stops.
+        auto cut = render(*load("instruments/steelpan.dsp", {{"release", 0.02f}}).processor, 1.0, nullptr, {{0.1, 0.3, 69, 100}}).audio;
+        CHECK(rms(cut, 0.5, 1.0) < 1e-4);
+        // Roll: while the key is held the note is hit again so many times a second.
+        auto hits = [](const AudioData& x) {
+            int n = 0;
+            for (double t = 0.5; t < 1.5; t += 0.005) n += rms(x, t, t + 0.005) > rms(x, t - 0.005, t) * 1.3;
+            return n;
+        };
+        CHECK(hits(a) == 0);
+        const int rolled = hits(strike({{"roll", 8.f}, {"ring", 0.3f}}));
+        CHECK(rolled >= 7);
+        CHECK(rolled <= 9);
+
+        auto ref = render(*load("instruments/steelpan.dsp").processor, 3.0, nullptr, {{0.1, 1.0, 60, 100}, {0.5, 1.4, 67, 80}, {1.0, 2.2, 72, 120}, {1.6, 2.6, 64, 60}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("steelpan", ref.audio);
+        checkSpeed("steelpan", ref);
+    }
+
     TEST_CASE("mallets: each bar rings at its own pitches, high ones die first, metal outlasts wood and a hard mallet is brighter") {
         auto m = load("instruments/mallet.dsp");
         CHECK(m.voices == 12);
