@@ -2794,6 +2794,39 @@ export const commands = [
   },
   {
     "namespace": "mixer",
+    "verb": "step-preset",
+    "method": "mixer.stepPreset",
+    "summary": "Move a slot to the next or the previous of its presets.",
+    "description": "Applies the preset after the one the sound is on (see `current` in mixer.presets), or the one before it with by -1, going round at the ends of the list. With the knobs somewhere of their own it starts at the first preset, or at the last with by -1. One undo step, like mixer.applyPreset. Made for a button on a controller or a key: stepping through the presets of a sound while it plays. A slot without presets is not found.",
+    "params": [
+      {
+        "name": "strip",
+        "flag": "strip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track id, a bus id or \"master\"."
+      },
+      {
+        "name": "slot",
+        "flag": "slot",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "The slot: 0 (instrument) and up on tracks, 0 and up on buses."
+      },
+      {
+        "name": "by",
+        "flag": "by",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "1 or left out: the next preset. -1: the previous one. Larger numbers skip that many."
+      }
+    ]
+  },
+  {
+    "namespace": "mixer",
     "verb": "save-preset",
     "method": "mixer.savePreset",
     "summary": "Save a slot's parameter values as a preset.",

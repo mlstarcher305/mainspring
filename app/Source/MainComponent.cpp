@@ -1846,19 +1846,19 @@ void MainComponent::addModulePresetItems(juce::PopupMenu& menu, const std::strin
     const api::json list = call("mixer.presets", {});
     if (!list.is_object() || !list.value("canSave", false)) return;
     juce::PopupMenu presets, remove, halfway;
-    // Stepping through them: from the preset the sound is on to the one after or before, round the ends.
-    // With the knobs somewhere of their own, Next starts at the first and Previous at the last.
-    juce::StringArray names;
-    int on = -1;
-    for (const auto& one : list["presets"]) {
-        if (one.value("current", false)) on = names.size();
-        names.add(juce::String(one.value("name", std::string())));
-    }
-    if (names.size() > 1) {
-        const int n = names.size();
-        const auto next = names[on < 0 ? 0 : (on + 1) % n], previous = names[on < 0 ? n - 1 : (on + n - 1) % n];
-        presets.addItem("Next: " + next, [call, next] { call("mixer.applyPreset", next); });
-        presets.addItem("Previous: " + previous, [call, previous] { call("mixer.applyPreset", previous); });
+    // Stepping through them from the preset the sound is on, round the ends (mixer.stepPreset).
+    if (list["presets"].size() > 1) {
+        auto step = [safe, strip, slot](int by) {
+            if (!safe || !safe->api_) return;
+            try {
+                api::CallContext ctx;
+                safe->api_->api().call("mixer.stepPreset", api::json{{"strip", strip}, {"slot", slot}, {"by", by}}, ctx);
+            } catch (const std::exception& e) {
+                safe->log("Presets: " + juce::String(e.what()));
+            }
+        };
+        presets.addItem("Next preset", [step] { step(1); });
+        presets.addItem("Previous preset", [step] { step(-1); });
         presets.addSeparator();
     }
     for (const auto& one : list["presets"]) {

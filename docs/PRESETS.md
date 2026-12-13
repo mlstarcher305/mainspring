@@ -9,8 +9,9 @@ Signalbox, and the ones you write, all take presets. (Plugins keep their own pre
 
 Open the menu of the slot that holds the module: the instrument button on a track's header, or an effect
 slot's menu on a track or a group. **Presets** lists the module's presets. Picking one is a single undo step.
-The preset the sound is on has a tick and is written beside the device's name on its card in the Devices view, until a knob is turned. **Next** and **Previous** at the top step
-through the list from there and say where they lead, so a few clicks audition every preset of a sound.
+The preset the sound is on has a tick and is written beside the device's name on its card in the Devices view, until a knob is turned. **Next preset** and **Previous preset** at the top step
+through the list from there, so a few clicks audition every preset of a sound. Presets that hold the same
+values count as one place in the list.
 
 **Save preset...** keeps the current values under a name of your choice, for every project on this
 computer. **Remove** takes one of your own presets away; its file moves to `~/.signalbox/removed`, so a slip
@@ -135,6 +136,7 @@ cannot hold `/ \ : * ? " < > |`.
 | --- | --- |
 | `mixer.presets {strip, slot}` | Lists the presets (`name`, `source`: `module` or `user`, and `current: true` on the one the parameters sit on now) and says whether the slot can save any (`canSave`) |
 | `mixer.applyPreset {strip, slot, name, amount}` | Sets the parameters, one undo step; answers how many values the module took. With `amount` under 1 every knob goes only that part of the way from where it is to the preset |
+| `mixer.stepPreset {strip, slot, by}` | Applies the next preset (or the previous with `by` -1) from the one the sound is on, round the ends of the list; one undo step. For a controller's button or a key |
 | `mixer.savePreset {strip, slot, name}` | Writes the current values to the presets folder |
 | `mixer.removePreset {strip, slot, name}` | Moves one of your own presets to `~/.signalbox/removed` |
 | `mixer.resetParameters {strip, slot}` | Puts every parameter back to its default, one undo step. Works for any device with parameters, plugins and built-ins included |
@@ -143,6 +145,7 @@ cannot hold `/ \ : * ? " < > |`.
 ```sh
 signalbox mixer presets t2 0
 signalbox mixer apply-preset t2 0 Gospel
+signalbox mixer step-preset t2 0
 ```
 
 A slot that holds something other than a module file (a built-in, a plugin, Faust code typed in) lists no

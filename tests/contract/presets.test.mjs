@@ -108,6 +108,26 @@ test('a module brings presets, people save their own, and applying one is one un
     assert.deepEqual(await ok(s, 'mixer.applyPreset', { strip: 'bells', slot: 1, name: 'Mine' }), { name: 'Mine', source: 'user', set: params.length });
     assert.ok(Math.abs((await value()) - mine) < 1e-4);
 
+    // Stepping. Mine and Quiet hold the same values, so they are one place in the list: forward from
+    // there goes round to the first, forward again to Mine, and back from the first to Quiet, the last.
+    assert.equal((await ok(s, 'mixer.stepPreset', { strip: 'bells', slot: 1 })).name, 'As it starts');
+    assert.ok(Math.abs((await value()) - first.default) < 1e-4);
+    assert.equal((await ok(s, 'mixer.stepPreset', { strip: 'bells', slot: 1, by: 1 })).name, 'Mine');
+    assert.equal((await ok(s, 'mixer.stepPreset', { strip: 'bells', slot: 1, by: -1 })).name, 'As it starts');
+    assert.equal((await ok(s, 'mixer.stepPreset', { strip: 'bells', slot: 1, by: -1 })).name, 'Quiet');
+    await ok(s, 'mixer.stepPreset', { strip: 'bells', slot: 1 });
+    // One undo step each: the sound is on the first preset, and undo puts it back on Quiet's value.
+    assert.ok(Math.abs((await value()) - first.default) < 1e-4);
+    await ok(s, 'project.undo', {});
+    assert.ok(Math.abs((await value()) - mine) < 1e-4);
+    // With the knobs somewhere of their own, forward starts at the first and back at the last.
+    await ok(s, 'mixer.setParameter', { strip: 'bells', slot: 1, id: first.id, value: first.min + (first.max - first.min) * 0.6 });
+    assert.equal((await ok(s, 'mixer.stepPreset', { strip: 'bells', slot: 1 })).name, 'As it starts');
+    await ok(s, 'mixer.setParameter', { strip: 'bells', slot: 1, id: first.id, value: first.min + (first.max - first.min) * 0.6 });
+    assert.equal((await ok(s, 'mixer.stepPreset', { strip: 'bells', slot: 1, by: -1 })).name, 'Quiet');
+    // A slot without presets has nothing to step through.
+    await fails(s, 'mixer.stepPreset', { strip: 'bells', slot: 0 }, 1001);
+
     // Removing moves the file away; the module's own shows again and cannot be removed.
     const gone = await ok(s, 'mixer.removePreset', { strip: 'bells', slot: 1, name: 'Quiet' });
     assert.equal(gone.removed, 'Quiet');

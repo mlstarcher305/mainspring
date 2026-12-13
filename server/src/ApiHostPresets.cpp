@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Presets for sound modules (mixer.presets, mixer.applyPreset,
+// Presets for sound modules (mixer.presets, mixer.applyPreset, mixer.stepPreset,
 // mixer.savePreset, mixer.removePreset): named sets of parameter values for
 // the Faust or WebAssembly module in a slot.
 //
@@ -175,6 +175,33 @@ void ApiHost::bindPresets() {
         const float amount = p.value("amount", 1.0f);
         const int set = amount < 1.0f ? session_.setParameters(strip, slot, blendedParameters(session_.parameters(strip, slot), preset.values, amount), false, error)
                                       : session_.setParameters(strip, slot, preset.values, true, error);
+        if (set < 0) throw ApiError(errc::NotFound, error);
+        json out = presetJson(preset);
+        out["set"] = set;
+        return out;
+    });
+
+    api_->on("mixer.stepPreset", [this, slotOf, presetJson](const json& p, CallContext&) {
+        std::string strip;
+        int slot = 0;
+        const fs::path module = slotOf(p, strip, slot);
+        const auto presets = modulePresets(options_.modulesDir, module);
+        if (presets.empty()) throw ApiError(errc::NotFound, "This slot has no presets to step through", json{{"strip", strip}, {"slot", slot}});
+        const int n = static_cast<int>(presets.size());
+        const int by = p.value("by", 1);
+        // Presets that hold the same values sound the same, so they count as one place in the list:
+        // forward leaves from the last of them and back from the first, or a step would never get past them.
+        const auto now = session_.parameters(strip, slot);
+        int at = -1;
+        for (int i = 0; i < n; ++i) {
+            if (currentPreset({presets[static_cast<size_t>(i)]}, now).empty()) continue;
+            if (at < 0 || by >= 0) at = i;
+        }
+        // From no preset, one step forward lands on the first and one back on the last.
+        if (at < 0) at = by >= 0 ? -1 : 0;
+        const Preset& preset = presets[static_cast<size_t>((((at + by) % n) + n) % n)];
+        std::string error;
+        const int set = session_.setParameters(strip, slot, preset.values, true, error);
         if (set < 0) throw ApiError(errc::NotFound, error);
         json out = presetJson(preset);
         out["set"] = set;

@@ -2321,6 +2321,22 @@ export type MixerApplyPresetResult = {
     /** How many of the preset's values the module took. */
     set: number;
 };
+/** Parameters of mixer.stepPreset. */
+export interface MixerStepPresetParams {
+    /** A track id, a bus id or "master". */
+    strip: StripId;
+    /** The slot: 0 (instrument) and up on tracks, 0 and up on buses. */
+    slot: number;
+    /** 1 or left out: the next preset. -1: the previous one. Larger numbers skip that many. */
+    by?: number;
+}
+/** Result of mixer.stepPreset. */
+export type MixerStepPresetResult = {
+    name: string;
+    source: "module" | "user";
+    /** How many of the preset's values the module took. */
+    set: number;
+};
 /** Parameters of mixer.savePreset. */
 export interface MixerSavePresetParams {
     /** A track id, a bus id or "master". */
@@ -4398,6 +4414,10 @@ export interface Methods {
         params: MixerApplyPresetParams;
         result: MixerApplyPresetResult;
     };
+    "mixer.stepPreset": {
+        params: MixerStepPresetParams;
+        result: MixerStepPresetResult;
+    };
     "mixer.savePreset": {
         params: MixerSavePresetParams;
         result: MixerSavePresetResult;
@@ -5751,6 +5771,12 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         applyPreset: (params: MixerApplyPresetParams) => Promise<MixerApplyPresetResult>;
+        /**
+         * Move a slot to the next or the previous of its presets.
+         * Applies the preset after the one the sound is on (see `current` in mixer.presets), or the one before it with by -1, going round at the ends of the list. With the knobs somewhere of their own it starts at the first preset, or at the last with by -1. One undo step, like mixer.applyPreset. Made for a button on a controller or a key: stepping through the presets of a sound while it plays. A slot without presets is not found.
+         * Errors: NotFound.
+         */
+        stepPreset: (params: MixerStepPresetParams) => Promise<MixerStepPresetResult>;
         /**
          * Save a slot's parameter values as a preset.
          * Writes the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/MODULE/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; a module's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \ : * ? " < > |.
