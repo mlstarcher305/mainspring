@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Telephone", "values": {} },
+    { "name": "Transistor radio", "values": { "low": 250, "high": 4500, "honk": 0.2, "drive": 0.4, "static": 0.25 } },
+    { "name": "Megaphone", "values": { "low": 500, "high": 2800, "honk": 0.9, "drive": 0.8, "level": -3 } },
+    { "name": "Intercom", "values": { "low": 600, "high": 2200, "honk": 0.6, "drive": 0.6, "static": 0.1 } },
+    { "name": "Far station", "values": { "low": 300, "high": 2500, "honk": 0.3, "drive": 0.2, "static": 0.8, "level": -2 } },
+    { "name": "Laptop speaker", "values": { "low": 350, "high": 9000, "honk": 0.15, "drive": 0.1, "mono": 0 } },
+    { "name": "Next room", "values": { "low": 80, "high": 800, "honk": 0, "drive": 0, "mono": 0 } },
+    { "name": "Half and half", "values": { "mix": 0.5, "drive": 0.5, "honk": 0.5 } }
+  ]
+}

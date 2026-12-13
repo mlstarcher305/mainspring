@@ -42,6 +42,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Stutter | `modules/effects/stutter.dsp` | Beat repeat: while switched on, the last slice of sound repeats on the track's clock |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Vinyl | `modules/effects/vinyl.dsp` | An old record: crackle and pops, hiss, a worn, narrow sound and the slow pitch sway of a warped disc, for lo-fi |
+| Radio | `modules/effects/radio.dsp` | A small speaker: telephone, transistor radio, megaphone or intercom, with a narrow band, a honk, drive and static |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Doubler | `modules/effects/doubler.dsp` | Double tracking: two copies follow a few hundredths of a second behind, one to each side, wandering in time and pitch like second takes |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
@@ -769,6 +770,24 @@ Compressor with a key.
 | hold | 0 to 0.5 | 0.05 | How long it stays down, as a part of the cycle |
 | release | 0.05 to 1 | 0.6 | How long it takes to come back, as a part of the cycle |
 | curve | 0 to 1 | 0.35 | How it comes back: 0 fast at first, 1 slow at first and then all at once |
+
+### Radio
+
+The sound of a small speaker: a telephone, a transistor radio, a megaphone, a voice over an intercom.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| low | 80 to 2000 Hz | 400 | Nothing under this gets through |
+| high | 800 to 12000 Hz | 3200 | Nothing over this gets through; it never goes under one and a half times `low` |
+| honk | 0 to 1 | 0.3 | A boxy peak in the middle of the band, the horn of a megaphone |
+| drive | 0 to 1 | 0.3 | How hard the small speaker is pushed; quiet sounds come up and loud ones rattle |
+| static | 0 to 1 | 0 | Hiss from the air, heard through the same speaker |
+| mono | 0 to 1 | 1 | 1 is one speaker, as these things are; 0 keeps left and right apart |
+| level | -24 to 12 dB | 0 | Output level of the speaker's sound |
+| mix | 0 to 1 | 1 | The speaker's sound against the original |
+
+The static is made by the effect, so it is there when the track is silent too. Automate `mix` from 1 to 0 for
+the moment a song opens up from a radio into the full band.
 
 ### Vinyl
 

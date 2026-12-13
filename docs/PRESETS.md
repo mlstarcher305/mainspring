@@ -116,6 +116,7 @@ The bundled effects have them too:
 | Reverse | A beat backwards, Only backwards, Swells, Backwards eighths, Round and round, Wide, Whole bar, Ghost behind |
 | Brake | Tape stop, Record brought to a halt, Quick drop, Long wind down, Hiccup, Slow start |
 | Vinyl | Played a few times, Lo-fi beat, Found in the attic, Clean pressing, Warped, Crackle only, Seven inch single |
+| Radio | Telephone, Transistor radio, Megaphone, Intercom, Far station, Laptop speaker, Next room, Half and half |
 | Vocoder | Robot, Clear words, Smooth choir, Small and bright, Giant, Whisper, Under the track |
 
 ## Where they are kept

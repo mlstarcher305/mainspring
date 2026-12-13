@@ -2837,6 +2837,70 @@ TEST_SUITE("modules") {
         checkSpeed("flanger", ref);
     }
 
+    TEST_CASE("radio: only a band gets through a small speaker, with a honk, drive, static and one side") {
+        auto radio = [&](std::map<std::string, float> p, const AudioData& from) {
+            auto a = render(*load("effects/radio.dsp", std::move(p)).processor, 1.0, &from).audio;
+            CHECK(allFinite(a));
+            CHECK(peak(a) < 2.0);
+            return a;
+        };
+        const std::map<std::string, float> clean{{"honk", 0.f}, {"drive", 0.f}};
+        auto with = [&](std::map<std::string, float> more) {
+            auto p = clean;
+            for (const auto& [k, v] : more) p[k] = v;
+            return p;
+        };
+        const auto bass = sine(100.0, 1.0, 0.3), mid = sine(1000.0, 1.0, 0.3), treble = sine(9000.0, 1.0, 0.3);
+        auto kept = [&](std::map<std::string, float> p, const AudioData& in) { return rms(radio(std::move(p), in), 0.5, 1.0) / rms(in, 0.5, 1.0); };
+        // Mix 0 is the original.
+        CHECK(kept({{"mix", 0.f}}, mid) == doctest::Approx(1.0).epsilon(0.005));
+        // The middle gets through; the bottom and the top do not.
+        CHECK(kept(clean, mid) > 0.7);
+        CHECK(kept(clean, bass) < 0.05);
+        CHECK(kept(clean, treble) < 0.1);
+        // Low and high move the edges of the band.
+        CHECK(kept(with({{"low", 80.f}}), bass) > 0.5);
+        CHECK(kept(with({{"high", 12000.f}}), treble) > 0.5);
+        // The top never goes under the bottom.
+        CHECK(kept(with({{"low", 2000.f}, {"high", 800.f}}), sine(2500.0, 1.0, 0.3)) > 0.4);
+        // Honk lifts the middle of the band, which is at 1131 Hz between 400 and 3200.
+        const auto centre = sine(1131.0, 1.0, 0.1);
+        CHECK(kept(with({{"honk", 1.f}}), centre) > 3.0 * kept(clean, centre));
+        const auto edge = sine(3000.0, 1.0, 0.1);
+        CHECK(kept(with({{"honk", 1.f}}), edge) / kept(clean, edge) < 0.5 * kept(with({{"honk", 1.f}}), centre) / kept(clean, centre));
+        // Drive adds overtones, and a quiet sound comes up more than a loud one.
+        const auto driven = radio(with({{"drive", 1.f}}), mid), straight = radio(clean, mid);
+        CHECK(partialAt(driven, 3000.0) > 0.1 * partialAt(driven, 1000.0));
+        CHECK(partialAt(straight, 3000.0) < 0.01 * partialAt(straight, 1000.0));
+        const auto faint = sine(1000.0, 1.0, 0.01);
+        CHECK(kept(with({{"drive", 1.f}}), faint) > 2.0 * kept(with({{"drive", 1.f}}), mid));
+        // Static is there with nothing playing, different on each side, and inside the band.
+        const auto nothing = sine(1000.0, 1.0, 0.0);
+        const auto air = radio(with({{"static", 1.f}}), nothing);
+        CHECK(rms(air, 0.2, 1.0) > 0.003);
+        CHECK(rms(radio(clean, nothing), 0.2, 1.0) < 1e-6);
+        double apart = 0.0;
+        for (size_t i = air.numFrames() / 2; i < air.numFrames(); ++i) apart = std::max(apart, std::abs(double(air.channels[0][i]) - air.channels[1][i]));
+        CHECK(apart > 0.003);
+        CHECK(bandAt(air, 800.0, 1600.0) > 5.0 * bandAt(air, 8000.0, 8800.0));
+        // Mono: a sound on the left comes out of both sides alike; without it the right stays silent.
+        AudioData left = mid;
+        std::fill(left.channels[1].begin(), left.channels[1].end(), 0.0f);
+        const auto one = radio(clean, left), two = radio(with({{"mono", 0.f}}), left);
+        CHECK(rms(one, 0.5, 1.0, 1) == doctest::Approx(rms(one, 0.5, 1.0, 0)));
+        CHECK(rms(two, 0.5, 1.0, 1) < 1e-6);
+        CHECK(rms(two, 0.5, 1.0, 0) > 0.1);
+        // Level turns the speaker up and down.
+        CHECK(kept(with({{"level", -12.f}}), mid) == doctest::Approx(0.251 * kept(clean, mid)).epsilon(0.02));
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/radio.dsp").processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("radio", ref.audio);
+        checkSpeed("radio", ref);
+    }
+
     TEST_CASE("vinyl: crackle is sparse, hiss is steady, wear narrows the sound, warp sways the pitch once a turn") {
         const auto quiet = sine(440.0, 6.0, 0.0);
         auto played = [&](std::map<std::string, float> p, const AudioData* in = nullptr) {
