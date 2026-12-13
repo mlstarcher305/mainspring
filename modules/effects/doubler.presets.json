@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Double tracked", "values": {} },
+    { "name": "Tight double", "values": { "delay": 12, "drift": 0.25, "level": 0.6 } },
+    { "name": "Loose second take", "values": { "delay": 35, "drift": 0.9, "level": 0.8 } },
+    { "name": "Thicker, not wider", "values": { "spread": 0, "delay": 18, "level": 0.5 } },
+    { "name": "Wide guitars", "values": { "delay": 28, "drift": 0.5, "spread": 1, "level": 1, "tone": 14000 } },
+    { "name": "Soft behind", "values": { "delay": 40, "drift": 0.6, "tone": 3500, "level": 0.45 } },
+    { "name": "Slap either side", "values": { "delay": 70, "drift": 0.2, "level": 0.6, "tone": 6000 } }
+  ]
+}

@@ -607,6 +607,75 @@ TEST_SUITE("modules") {
         checkSpeed("chorus", ref);
     }
 
+    TEST_CASE("doubler: two copies follow behind, one to each side, and wander in time") {
+        // What the effect adds: the render less the input.
+        auto added = [](std::map<std::string, float> p, const AudioData& in, double seconds) {
+            auto a = render(*load("effects/doubler.dsp", std::move(p)).processor, seconds, &in).audio;
+            CHECK(allFinite(a));
+            for (size_t ch = 0; ch < 2; ++ch)
+                for (size_t i = 0; i < a.numFrames(); ++i) a.channels[ch][i] -= in.channels[ch][i];
+            return a;
+        };
+        auto loudestAt = [](const AudioData& a, int ch) {
+            size_t at = 0;
+            for (size_t i = 0; i < a.numFrames(); ++i)
+                if (std::abs(a.channels[ch][i]) > std::abs(a.channels[ch][at])) at = i;
+            return at / kRate;
+        };
+        // A click comes back 20 ms later on the left and a third later than that on the right.
+        const std::map<std::string, float> still{{"delay", 20.f}, {"drift", 0.f}, {"tone", 18000.f}, {"level", 1.f}};
+        const auto click = impulse(0.5);
+        const auto c = added(still, click, 0.5);
+        CHECK(loudestAt(c, 0) == doctest::Approx(0.020).epsilon(0.01));
+        CHECK(loudestAt(c, 1) == doctest::Approx(0.0274).epsilon(0.01));
+        CHECK(rms(c, 0.026, 0.029, 0) < 1e-4);
+        CHECK(rms(c, 0.019, 0.021, 1) < 1e-4);
+        // With no spread both copies are on both sides, half each.
+        auto middle = still;
+        middle["spread"] = 0.f;
+        const auto m = added(middle, click, 0.5);
+        CHECK(rms(m, 0.019, 0.021, 1) == doctest::Approx(rms(m, 0.019, 0.021, 0)).epsilon(0.001));
+        CHECK(rms(m, 0.019, 0.021, 0) == doctest::Approx(0.5 * rms(c, 0.019, 0.021, 0)).epsilon(0.02));
+        // Level sets how loud the copies are, and at 0 nothing is added.
+        const auto tone = sine(440.0, 3.0, 0.5);
+        auto quiet = still, none = still;
+        quiet["level"] = 0.5f;
+        none["level"] = 0.f;
+        const auto whole = added(still, tone, 3.0);
+        CHECK(rms(whole, 1.0, 3.0) == doctest::Approx(rms(tone, 1.0, 3.0)).epsilon(0.01));
+        CHECK(rms(added(quiet, tone, 3.0), 1.0, 3.0) == doctest::Approx(0.5 * rms(tone, 1.0, 3.0)).epsilon(0.01));
+        CHECK(rms(added(none, tone, 3.0), 1.0, 3.0) < 1e-5);
+        // Tone takes the top off the copies only.
+        const auto high = sine(8000.0, 1.0, 0.5);
+        auto dull = still;
+        dull["tone"] = 1000.f;
+        CHECK(rms(added(dull, high, 1.0), 0.5, 1.0) < 0.2 * rms(high, 0.5, 1.0));
+        // Drift moves the copies about: they part from the still ones, by no more than 4 ms either way,
+        // and the two sides wander differently.
+        auto loose = still;
+        loose["drift"] = 1.f;
+        const auto w = added(loose, tone, 3.0);
+        CHECK(rms(w, 1.0, 3.0) == doctest::Approx(rms(tone, 1.0, 3.0)).epsilon(0.03));
+        double apart = 0.0, sides = 0.0;
+        for (size_t i = static_cast<size_t>(kRate); i < w.numFrames(); ++i) {
+            apart = std::max(apart, double(std::abs(w.channels[0][i] - whole.channels[0][i])));
+            sides = std::max(sides, double(std::abs(std::abs(w.channels[0][i] - whole.channels[0][i]) - std::abs(w.channels[1][i] - whole.channels[1][i]))));
+        }
+        CHECK(apart > 0.2);
+        CHECK(sides > 0.1);
+        const auto late = added(loose, click, 0.5);
+        CHECK(loudestAt(late, 0) > 0.0155);
+        CHECK(loudestAt(late, 0) < 0.0245);
+        // The pitch of a copy stays within a few cents of the playing.
+        CHECK(pitchOf(w, 1.0, 3.0, 400, 480) == doctest::Approx(440.0).epsilon(0.01));
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/doubler.dsp").processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        checkReference("doubler", ref.audio);
+        checkSpeed("doubler", ref);
+    }
+
     TEST_CASE("phaser: mix 0 is the original, and the sweep carves a tone in and out") {
         const auto in = sine(800.0, 3.0, 0.5);
         auto dry = render(*load("effects/phaser.dsp", {{"mix", 0.f}}).processor, 3.0, &in);

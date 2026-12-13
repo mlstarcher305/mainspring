@@ -39,6 +39,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Vinyl | `modules/effects/vinyl.dsp` | An old record: crackle and pops, hiss, a worn, narrow sound and the slow pitch sway of a warped disc, for lo-fi |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
+| Doubler | `modules/effects/doubler.dsp` | Double tracking: two copies follow a few hundredths of a second behind, one to each side, wandering in time and pitch like second takes |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
 | Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock and starts on its beats |
 | Vowel | `modules/effects/vowel.dsp` | Filter shaped like a mouth: the sound says ah, eh, ee, oh or oo, and talks when the vowel moves with the clock or the playing |
@@ -940,6 +941,22 @@ shapes itself.
 
 Learn `freeze` to a controller button or draw it in an automation lane. The held sound goes round in two
 overlapping grains, so there is no seam; play over it, or set `live` to 0 to stop on the moment.
+
+### Doubler
+
+Makes one take sound like it was sung or played twice more. Two copies follow the original, one to each side,
+and each wanders a little in time and pitch the way a second take does, never in a regular cycle.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| delay | 5 to 80 ms | 22 | How far behind the first copy is; the second is a third later |
+| drift | 0 to 1 | 0.4 | How much the copies wander in time and pitch (up to 4 ms either way) |
+| spread | 0 to 1 | 1 | 0 = both copies in the middle, 1 = one hard left and one hard right |
+| tone | 1000 to 18000 Hz | 9000 | Takes the top off the copies so the original stays in front |
+| level | 0 to 1 | 0.7 | How loud the copies are next to the original, which always passes as it is |
+
+Chorus moves its copies in a steady cycle and close behind, which is heard as a shimmer; Doubler's copies are
+far enough behind and irregular enough to be heard as more players.
 
 ### Flanger
 

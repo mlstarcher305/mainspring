@@ -69,6 +69,7 @@ The bundled effects have them too:
 | Effect | Presets |
 | --- | --- |
 | Auto Wah | Funk guitar, Quack, Slow and vocal, Bass bubble, Closes when loud |
+| Doubler | Double tracked, Tight double, Loose second take, Thicker, not wider, Wide guitars, Soft behind, Slap either side |
 | Chorus | Classic, Subtle width, Thick, Fast shimmer, Mono wobble |
 | Compressor | Gentle glue, Vocal, Bass hold, Drum punch, Smash, mixed in, Catch the peaks |
 | Crush | Old sampler, Eight bit, Game console, Ringing, Buzz, A little dirt |
