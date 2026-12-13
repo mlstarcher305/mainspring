@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "On the beat", "values": {} },
+    { "name": "Backbeat", "values": { "rate": 0, "group": 2, "first": 1, "harder": 0.6, "softer": 0.2 } },
+    { "name": "Offbeat eighths", "values": { "rate": 1, "group": 2, "first": 1, "harder": 0.5, "softer": 0.4 } },
+    { "name": "Six eight lilt", "values": { "rate": 1, "group": 3, "harder": 0.5, "softer": 0.35 } },
+    { "name": "Threes over fours", "values": { "rate": 3, "group": 3, "harder": 0.7, "softer": 0.5 } },
+    { "name": "Downbeat only", "values": { "rate": 0, "group": 4, "harder": 0.6, "softer": 0.15 } },
+    { "name": "Ghost the rest", "values": { "harder": 0.3, "softer": 0.9 } }
+  ]
+}

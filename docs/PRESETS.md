@@ -194,6 +194,7 @@ of your own away. Choosing a preset is one undo step.
 | Strum (pack) | Strum up, Quick flick, Slow harp, Down, Up, then down |
 | Lay back (pack) | A little behind, Dragging backbeat, Loose hands, Sloppy on purpose, On time |
 | Euclid (pack) | Tresillo, Cinquillo, Bossa nova, Bell, seven over twelve, Four on the floor, Off beats, Five over thirteen, Fast and tight |
+| Accent (pack) | On the beat, Backbeat, Offbeat eighths, Six eight lilt, Threes over fours, Downbeat only, Ghost the rest |
 
 Where they are kept:
 

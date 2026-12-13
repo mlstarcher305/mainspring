@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its twelve MIDI effects show up and load into a MIDI track', async () => {
+test('its thirteen MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Chance', 'Chord tones', 'Euclid', 'Hold', 'Key range', 'Lay back', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'Key range', 'Lay back', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -377,6 +377,44 @@ test('Euclid: held keys play on hits spread evenly over the steps of the clock, 
   out = fx.block([[0xb0, 1, 64, 5], [0xb0, 123, 0, 10]], 512, [120, 512 / 24000, 1]);
   assert.deepEqual(out, [[0xb0, 1, 64, 5], [0x80, 60, 0, 10], [0xb0, 123, 0, 10]]);
   assert.deepEqual(fx.block([], 48000, [120, 2, 1]), []);
+});
+
+test('Accent: notes on the strong steps of the clock play harder, the rest softer, and a stopped clock leaves them alone', async () => {
+  const fx = await load('accent');
+  assert.deepEqual(fx.params.map((p) => p.id), ['rate', 'group', 'first', 'harder', 'softer']);
+  // At 120 BPM and 48 kHz a sixteenth is 6000 samples. As it starts, every fourth sixteenth is strong:
+  // 80 goes halfway to 127 on the beat and loses 0.8 * 0.3 of itself between beats.
+  const bar = (messages, quarter = 0, playing = 1) => fx.block(messages, 48000, [120, quarter, playing]);
+  const hard = (out) => out.filter((m) => m[0] === 0x90).map((m) => m[2]);
+  const sixteenths = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [0x90, 60 + i, 80, i * 6000]);
+  let out = bar(sixteenths);
+  assert.deepEqual(hard(out), [104, 61, 61, 61, 104, 61, 61, 61]);
+  // Keys, places and everything that is not a note-on stay as they were.
+  assert.deepEqual(out.map((m) => [m[1], m[3]]), sixteenths.map((m) => [m[1], m[3]]));
+  assert.deepEqual(bar([[0x80, 60, 64, 10], [0xb0, 1, 99, 20], [0x90, 61, 0, 30]], 2), [[0x80, 60, 64, 10], [0xb0, 1, 99, 20], [0x90, 61, 0, 30]]);
+  // The steps sit on the clock, wherever a block starts: at quarter 0.75 the beat is 6000 samples in.
+  assert.deepEqual(hard(bar([[0x90, 60, 80, 0], [0x90, 60, 80, 6000]], 0.75)), [61, 104]);
+  // A note a little early or late still counts as on its step; halfway between two it is on neither.
+  assert.deepEqual(hard(bar([[0x90, 60, 80, 1200], [0x90, 60, 80, 22900], [0x90, 60, 80, 3000]])), [104, 104, 61]);
+  // Every second quarter starting at the second one is the backbeat.
+  fx.set('rate', 0);
+  fx.set('group', 2);
+  fx.set('first', 1);
+  assert.deepEqual(hard(fx.block([0, 1, 2, 3].map((i) => [0x90, 60, 80, i * 24000]), 96000, [120, 0, 1])), [61, 104, 61, 104]);
+  // Every third eighth, and how much harder and softer: all the way is 127, and never softer than 1.
+  fx.set('rate', 1);
+  fx.set('group', 3);
+  fx.set('first', 0);
+  fx.set('harder', 1);
+  fx.set('softer', 1);
+  assert.deepEqual(hard(fx.block([0, 1, 2, 3, 4, 5].map((i) => [0x90, 60, i ? 80 : 3, i * 12000]), 72000, [120, 0, 1])), [127, 16, 16, 127, 16, 16]);
+  assert.deepEqual(hard(bar([[0x90, 60, 2, 12000]])), [1]);
+  fx.set('harder', 0);
+  fx.set('softer', 0);
+  assert.deepEqual(hard(bar(sixteenths)), sixteenths.map(() => 80));
+  // With the clock stopped there is no beat to go by.
+  fx.set('harder', 1);
+  assert.deepEqual(hard(bar([[0x90, 60, 80, 0]], 0, 0)), [80]);
 });
 
 test('the presets beside the effects name parameters the effect has, at values it takes', async () => {
