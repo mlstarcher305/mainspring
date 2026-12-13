@@ -21,6 +21,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
+| Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -238,6 +239,26 @@ moment.
 
 Pressure on a note (MPE or aftertouch) deepens the vibrato and opens the filter, and timbre opens the filter.
 For a bass line use Bass, which is built the same way around a filter that snaps shut.
+
+### Flute
+
+Blown pipes. A pipe gives a nearly pure tone with a few partials above it, and with it the sound of the breath:
+air hissing at the pitch of the note, and a puff as each note starts.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| bright | 0 to 1 | 0.4 | How much there is above the note itself: 0 is an ocarina, 1 a metal flute blown hard |
+| hollow | 0 to 1 | 0 | Which partials: 0 all of them (flute), 1 only the odd ones (recorder, pan pipe) |
+| breath | 0 to 1 | 0.3 | How much air is heard along with the note |
+| chiff | 0 to 1 | 0.4 | How strong the puff at the start of each note is |
+| vibrato | 0 to 1 | 0.3 | How deep the vibrato on a held note is |
+| wait | 0 to 2 s | 0.35 | How long a note is held before the vibrato comes in |
+| attack | 0.005 to 1 s | 0.05 | How fast a note starts |
+| release | 0.01 to 3 s | 0.15 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Harder notes are louder and brighter. Pressure on a note (MPE or aftertouch) blows harder: louder, more air and
+a deeper vibrato. Timbre brightens the note.
 
 ### Mallets
 
@@ -895,7 +916,7 @@ or a clock-aware effect:
   Modulation, Pitch and voice, Performance and Utility; use one of those or a name of your own.
   An instrument can say its kind the same way: it shows in the Library and is found by search ("pad" finds
   Strings, Drone and Choir), while the instrument menus stay one list. The bundled instruments use Synth,
-  Keys, Bass, Pad, Plucked, Percussion and Sampler.
+  Keys, Bass, Pad, Plucked, Wind, Percussion and Sampler.
   `library.list` returns it as `category`.
   The last five sounds picked from a menu or dropped from the Library are also listed under "Recently used"
   at the foot of the instrument and effect menus, and under Recent in the Library.

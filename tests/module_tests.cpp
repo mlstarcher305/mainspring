@@ -2508,6 +2508,90 @@ TEST_SUITE("modules") {
         checkSpeed("lead", ref);
     }
 
+    TEST_CASE("flute: a nearly pure tone with breath in tune, a puff at the start and a vibrato that waits") {
+        auto m = load("instruments/flute.dsp");
+        CHECK(m.voices == 6);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> plain{{"vibrato", 0.f}, {"breath", 0.f}, {"chiff", 0.f}};
+        auto note = [&](std::map<std::string, float> more, int key = 69) {
+            auto p = plain;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/flute.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.7, key, 100}});
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        // What one setting adds to the plain note: the two renders taken apart sample by sample.
+        auto apart = [](const AudioData& x, const AudioData& y) {
+            AudioData d = x;
+            for (size_t i = 0; i < d.channels[0].size(); ++i) d.channels[0][i] -= y.channels[0][i];
+            return d;
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.5, 1.5) > 0.02);
+        CHECK(pitchOf(a, 0.5, 0.9) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(note({}, 84), 0.5, 0.7) == doctest::Approx(1046.5).epsilon(0.02));
+        CHECK(rms(a, 1.95, 2.0) < rms(a, 0.5, 1.5) * 0.05);
+        // Mostly the note itself; bright adds what is above it, and with none there is almost nothing there.
+        CHECK(partialAt(a, 880.0) < partialAt(a, 440.0) * 0.3);
+        CHECK(partialAt(note({{"bright", 1.f}}), 1320.0) > partialAt(a, 1320.0) * 1.8);
+        CHECK(partialAt(note({{"bright", 0.f}}), 880.0) < partialAt(a, 440.0) * 0.005);
+        // Hollow leaves only the odd partials.
+        const auto pipe = note({{"hollow", 1.f}});
+        CHECK(partialAt(pipe, 880.0) < partialAt(a, 880.0) * 0.05);
+        CHECK(partialAt(pipe, 1320.0) > partialAt(a, 1320.0) * 0.8);
+        // Breath is there for as long as the note, and it hisses in tune: a low note's air has less up high than a high note's.
+        const auto air = apart(note({{"breath", 1.f}}), a);
+        CHECK(rms(air, 0.6, 1.5) > rms(a, 0.6, 1.5) * 0.05);
+        CHECK(rms(air, 1.95, 2.0) < rms(air, 0.6, 1.5) * 0.1);
+        auto rough = [](const AudioData& x) {
+            double hi = 0.0, all = 0.0;
+            for (size_t i = static_cast<size_t>(0.6 * kRate); i < static_cast<size_t>(1.5 * kRate); ++i) {
+                const double d = double(x.channels[0][i]) - x.channels[0][i - 1];
+                hi += d * d;
+                all += double(x.channels[0][i]) * x.channels[0][i];
+            }
+            return hi / std::max(all, 1e-12);
+        };
+        const auto lowAir = apart(note({{"breath", 1.f}}, 57), note({}, 57)), highAir = apart(note({{"breath", 1.f}}, 81), note({}, 81));
+        CHECK(rough(highAir) > rough(lowAir) * 4);
+        // The puff is at the start of the note and gone soon after.
+        const auto puff = apart(note({{"chiff", 1.f}}), a);
+        CHECK(rms(puff, 0.1, 0.16) > rms(a, 0.6, 1.5) * 0.05);
+        CHECK(rms(puff, 0.5, 1.5) < rms(puff, 0.1, 0.16) * 0.02);
+        // Vibrato: none while the note is young, then the pitch moves a little both ways.
+        auto pitches = [](const AudioData& x, double from, double to) {
+            // The time from one upward zero crossing to the next, shortest and longest.
+            double lo = 1e9, hi = 0.0, last = -1.0;
+            const auto& c = x.channels[0];
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i) {
+                if (!(c[i - 1] <= 0.0f && c[i] > 0.0f)) continue;
+                const double at = double(i) - c[i] / (double(c[i]) - c[i - 1]);
+                if (last >= 0.0) {
+                    lo = std::min(lo, kRate / (at - last));
+                    hi = std::max(hi, kRate / (at - last));
+                }
+                last = at;
+            }
+            return std::pair<double, double>{lo, hi};
+        };
+        const auto v = note({{"vibrato", 1.f}, {"wait", 0.4f}, {"bright", 0.f}});
+        const auto young = pitches(v, 0.2, 0.28), old = pitches(v, 1.1, 1.6);
+        CHECK(young.second / young.first < 1.004);
+        CHECK(old.second / old.first > 1.02);
+        CHECK(old.second / old.first < 1.06);
+        // A soft note is quieter than a hard one.
+        auto soft = render(*load("instruments/flute.dsp", plain).processor, 2.0, nullptr, {{0.1, 1.7, 69, 30}});
+        CHECK(rms(soft.audio, 0.6, 1.5) < rms(a, 0.6, 1.5) * 0.7);
+
+        auto ref = render(*load("instruments/flute.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.6, 72, 100}, {0.6, 1.0, 74, 90}, {1.0, 1.4, 76, 110}, {1.5, 2.7, 79, 100}, {1.5, 2.7, 72, 80}});
+        CHECK(allFinite(ref.audio));
+        checkReference("flute", ref.audio);
+        checkSpeed("flute (2 notes)", ref);
+    }
+
     TEST_CASE("bass: one note at a time, the pitch slides between held notes, and the filter snaps shut") {
         auto m = load("instruments/bass.dsp", {{"sub", 0.f}, {"drive", 0.f}});
         CHECK(m.voices == 1);
@@ -2737,7 +2821,7 @@ TEST_SUITE("modules") {
     TEST_CASE("every bundled effect and instrument says what kind it is") {
         const std::map<std::string, std::set<std::string>> kindsOf{
             {"effects", {"Dynamics", "EQ and filter", "Distortion", "Delay and reverb", "Modulation", "Pitch and voice", "Performance", "Utility"}},
-            {"instruments", {"Synth", "Keys", "Bass", "Pad", "Plucked", "Percussion", "Sampler"}}};
+            {"instruments", {"Synth", "Keys", "Bass", "Pad", "Plucked", "Wind", "Percussion", "Sampler"}}};
         for (const auto& [folder, kinds] : kindsOf) {
             std::set<std::string> used;
             for (const auto& entry : fs::directory_iterator(fs::path(SIGNALBOX_MODULES_DIR) / folder)) {
