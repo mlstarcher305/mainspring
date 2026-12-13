@@ -74,6 +74,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
 | Widen | `modules/effects/widen.dsp` | Makes a narrow sound wide in a way that vanishes in mono, with the bass left in the middle (amount, size, bass) |
+| Dehum | `modules/effects/dehum.dsp` | Takes 50 or 60 Hz mains hum and the buzz above it out with narrow notches (mains, tune, notches, narrow) |
 | Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
@@ -651,6 +652,22 @@ works on whole lines, such as a singer who moves around the microphone or takes 
 
 It also holds still in the moment a sound stops or starts, so a gap does not send the fader up. Both sides get
 the same turn. It starts with the fader in the middle, so the first seconds of a project are as they came.
+
+### Dehum
+
+Takes mains hum out of a recording: the low drone from a guitar pickup, a ground loop or a cheap power supply.
+Hum sits at the pitch of the mains and at whole multiples of it, so narrow notches cut it and leave the music
+between them alone.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| mains | 50 Hz, 60 Hz | 50 Hz | The mains where the recording was made: 50 Hz in most of the world, 60 Hz in the Americas |
+| tune | -2 to 2 Hz | 0 | A little above or below, for a recording that runs off speed |
+| notches | 1 to 8 | 4 | How many multiples are cut: 1 is the hum alone, 8 reaches the buzz above it |
+| narrow | 0 to 1 | 0.5 | How narrow each cut is, from 12 Hz down to 1 Hz. Narrower takes less of the music but needs `tune` to be right |
+
+The settings are not glided, so moving one while sound plays can click; set them and leave them. A note that
+sits exactly on a notch (G1 at 49 Hz is close to 50) loses some of its bottom at the wider settings.
 
 ### Widen
 

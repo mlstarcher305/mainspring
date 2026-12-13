@@ -4704,6 +4704,53 @@ TEST_SUITE("modules") {
         checkSpeed("widen", ref);
     }
 
+    TEST_CASE("dehum: the mains pitch and its multiples go, and what is between them stays") {
+        // How many dB one pitch changes on its way through.
+        auto change = [](double hz, std::map<std::string, float> p) {
+            const auto in = sine(hz, 4.0, 0.25);
+            auto out = render(*load("effects/dehum.dsp", std::move(p)).processor, 4.0, &in).audio;
+            CHECK(allFinite(out));
+            return 20.0 * std::log10(std::max(rms(out, 3.0, 4.0), 1e-9) / rms(in, 3.0, 4.0));
+        };
+        // 50 Hz and its first four multiples are gone; the music between them is as it was.
+        for (double hz : {50.0, 100.0, 150.0, 200.0}) CHECK(change(hz, {}) < -40.0);
+        for (double hz : {41.2, 82.4, 110.0, 130.8, 220.0, 440.0, 2000.0}) CHECK(std::abs(change(hz, {})) < 0.5);
+        // The fifth multiple is left alone until `notches` reaches it.
+        CHECK(std::abs(change(250.0, {})) < 0.1);
+        CHECK(change(250.0, {{"notches", 8.f}}) < -40.0);
+        CHECK(change(400.0, {{"notches", 8.f}}) < -40.0);
+        CHECK(std::abs(change(100.0, {{"notches", 1.f}})) < 0.1);
+        // 60 Hz mains.
+        CHECK(change(60.0, {{"mains", 1.f}}) < -40.0);
+        CHECK(change(120.0, {{"mains", 1.f}}) < -40.0);
+        CHECK(std::abs(change(50.0, {{"mains", 1.f}})) < 0.5);
+        // Narrow takes less of what is near the hum; wide takes more.
+        CHECK(change(52.0, {{"narrow", 1.f}}) > change(52.0, {{"narrow", 0.f}}) + 3.0);
+        CHECK(std::abs(change(55.0, {{"narrow", 1.f}})) < 0.2);
+        // Tune moves the notches for a recording off speed.
+        CHECK(change(50.8, {{"tune", 0.8f}, {"narrow", 1.f}}) < -40.0);
+        CHECK(change(101.6, {{"tune", 0.8f}, {"narrow", 1.f}}) < -40.0);
+
+        // A phrase with hum under it comes out close to the phrase alone.
+        AudioData ph = phrase(3.0);
+        AudioData dirty = ph;
+        for (size_t ch = 0; ch < 2; ++ch)
+            for (size_t i = 0; i < dirty.numFrames(); ++i)
+                dirty.channels[ch][i] += 0.05f * float(std::sin(2 * std::numbers::pi * 50.0 * double(i) / kRate) + 0.5 * std::sin(2 * std::numbers::pi * 150.0 * double(i) / kRate));
+        auto ref = render(*load("effects/dehum.dsp").processor, 3.0, &dirty);
+        auto alone = render(*load("effects/dehum.dsp").processor, 3.0, &ph).audio;
+        double left = 0.0, was = 0.0;
+        for (size_t i = static_cast<size_t>(2.0 * kRate); i < ref.audio.numFrames(); ++i) {
+            left += double(ref.audio.channels[0][i] - alone.channels[0][i]) * (ref.audio.channels[0][i] - alone.channels[0][i]);
+            was += double(dirty.channels[0][i] - ph.channels[0][i]) * (dirty.channels[0][i] - ph.channels[0][i]);
+        }
+        CHECK(left < was * 1e-4);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("dehum", ref.audio);
+        checkSpeed("dehum", ref);
+    }
+
     TEST_CASE("tilt: the top goes up and the bottom down by so many dB around a pivot that stays, or the other way") {
         // How many dB louder one pitch comes out than it went in.
         auto change = [](double hz, std::map<std::string, float> p) {
