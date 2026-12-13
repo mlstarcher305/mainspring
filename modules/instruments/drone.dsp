@@ -18,6 +18,7 @@
 //   volume     output level in dB
 
 declare name "Drone";
+declare category "Pad";
 declare options "[midi:on][nvoices:8]";
 
 import("stdfaust.lib");

@@ -14,6 +14,7 @@
 //   mix       0 = the original only, 1 = the deepest notches
 
 declare name "Phaser";
+declare category "Modulation";
 
 import("stdfaust.lib");
 

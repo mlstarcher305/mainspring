@@ -220,7 +220,7 @@ json ApiHost::moduleItems() {
             else role = text.find("[midi:on]") != std::string::npos || text.find("[nvoices:") != std::string::npos
                             ? "instrument" : "effect";
         }
-        std::string name, description;
+        std::string name, description, category;
         if (wasm) {
             const auto meta = text.find("{\"name\":\"");
             if (meta != std::string::npos) {
@@ -234,6 +234,7 @@ json ApiHost::moduleItems() {
         } else {
             name = faustDeclare(text, "name");
             description = faustDeclare(text, "description");
+            category = faustDeclare(text, "category");
             if (description.empty()) description = describeFromComments(text);
         }
         if (name.empty()) name = prettyName(f.stem().string());
@@ -242,6 +243,7 @@ json ApiHost::moduleItems() {
             description = std::string(wasm ? "A WebAssembly " : "A Faust ") + what + " you can load into a track.";
         json j = item("module", id, name);
         j["description"] = description;
+        if (!category.empty()) j["category"] = category;
         j["source"] = source;
         j["path"] = f.string();
         j["enabled"] = !off.count(id);
@@ -295,6 +297,8 @@ json ApiHost::enabledModules() {
         if (m["enabled"].get<bool>())
             out.push_back({{"name", m["name"]},
                            {"path", m["path"]},
+                           {"description", m.value("description", std::string())},
+                           {"category", m.value("category", std::string())},
                            {"kind", m["kind"]},
                            {"instrument", m["instrument"]},
                            {"role", m["role"]},

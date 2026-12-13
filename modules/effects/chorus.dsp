@@ -11,6 +11,7 @@
 //   mix     0 = the original only, 1 = the copies only
 
 declare name "Chorus";
+declare category "Modulation";
 
 import("stdfaust.lib");
 

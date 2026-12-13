@@ -9,6 +9,7 @@
 //   mix   0 = the original only, 1 = the crushed sound only
 
 declare name "Crush";
+declare category "Distortion";
 
 import("stdfaust.lib");
 

@@ -9,6 +9,7 @@
 // then min, max and step. Edit a starting value and save to hear the change.
 
 declare name "EQ";
+declare category "EQ and filter";
 
 import("stdfaust.lib");
 

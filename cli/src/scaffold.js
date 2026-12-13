@@ -9,7 +9,12 @@ export const KINDS = {
   program: 'edits the project or follows the clocks (writes clips, reacts to bars, bridges to another program)',
   driver: 'sends the values of signal tracks to a device or another program, on time',
   panel: 'a page with controls, opened in Signalbox or on a phone',
+  effect: 'changes audio passing through a track or group (a Faust sound module with presets)',
+  instrument: 'makes sound from notes (a Faust sound module with presets)',
 };
+
+// The kinds that are a sound module and no program: nothing to run, no permissions.
+const SOUNDS = new Set(['effect', 'instrument']);
 
 const ID_PATTERN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 
@@ -38,6 +43,26 @@ export function starterFiles({ kind = 'program', name, id, apiVersion = '0.1.0' 
   id ??= `local.${short}`;
   if (id.length > 128 || !ID_PATTERN.test(id)) throw new Error(`"${id}" is not a valid id. Use a reverse-domain name such as org.example.${short}`);
   const [major, minor] = apiVersion.split('.');
+  if (SOUNDS.has(kind)) {
+    const ctx = { id, name, short, kind };
+    const manifest = {
+      id,
+      name,
+      version: '0.1.0',
+      description: DESCRIPTION[kind],
+      usage: USAGE[kind],
+      licence: 'MIT',
+      api: `^${major}.${minor}`,
+      modules: [`modules/${short}.dsp`],
+    };
+    return {
+      'signalbox-extension.json': JSON.stringify(manifest, null, 2) + '\n',
+      [`modules/${short}.dsp`]: DSP[kind](ctx),
+      [`modules/${short}.presets.json`]: JSON.stringify(PRESETS[kind], null, 2) + '\n',
+      'README.md': soundReadme(ctx),
+      'AGENTS.md': soundAgents(ctx),
+    };
+  }
   const manifest = {
     id,
     name,
@@ -80,12 +105,16 @@ const DESCRIPTION = {
   program: 'A starter program: says the tempo of each clock and counts bars while the transport plays.',
   driver: 'A starter output driver: prints the values of its signal tracks at the moment they are due.',
   panel: 'A starter panel: a page with a play button and the tempo of the first clock.',
+  effect: 'A starter audio effect: a low-pass filter with drive, a slope to choose and a mix.',
+  instrument: 'A starter instrument: a sawtooth synth with a filter that opens on each note.',
 };
 
 const USAGE = {
   program: 'Press play and open the log of this extension: it prints a line at every new bar. Change main.js to make it do something of your own.',
   driver: 'Add a track from the + menu and pick "Starter value", draw a curve in its lane and press play. The log shows each value when it is due. Change send() in main.js to talk to your device.',
   panel: 'Press Open panel for a page with a play button and the tempo. Change panel/index.html to make it your own.',
+  effect: 'Open a track\'s devices, add an audio effect and pick it from the list (under EQ and filter). Its presets are in the Presets menu of its card. Edit the .dsp file in the modules folder to make it your own: the sound reloads when you save.',
+  instrument: 'On a MIDI track, click the instrument button and pick it from the list. Its presets are in the Presets menu of its card. Edit the .dsp file in the modules folder to make it your own: the sound reloads when you save.',
 };
 
 const PERMISSIONS = { program: ['clocks'], driver: ['signals', 'tracks'], panel: [] };
@@ -250,6 +279,206 @@ const panelHtml = ({ name }) => `<!doctype html>
 </script>
 </body>
 </html>
+`;
+
+const DSP = {
+  effect: ({ name }) => `// ${name}: an audio effect for Signalbox, written in Faust.
+// SPDX-License-Identifier: MIT
+//
+// A low-pass filter with some drive in front of it. Everything a Signalbox
+// effect usually has is here once: a name, a kind and a sentence for the
+// Library, knobs with units, a drop-down, and a mix. Change it into your own.
+
+declare name "${name}";
+// Which submenu of the effect menus it goes in, and what the Library shows
+// beside its name. The bundled effects use Dynamics, EQ and filter,
+// Distortion, Delay and reverb, Modulation, Pitch and voice, Performance and
+// Utility.
+declare category "EQ and filter";
+// One sentence saying what it is: the Library shows it as a tip and its
+// search looks in it.
+declare description "A low-pass filter with drive: darker and thicker";
+
+import("stdfaust.lib");
+
+// Moves a knob to a new value over about t seconds so changes never click,
+// but starts right at its value instead of fading in from zero.
+glide(t) = si.smooth(ba.tau2pole(t) * 1');
+
+// [1], [2]... set the order of the knobs. [unit:Hz] shows the unit, and
+// [scale:log] gives low values as much room on the knob as high ones.
+cutoff = hslider("[1]cutoff [unit:Hz] [scale:log]", 2000, 40, 18000, 1) : glide(0.03);
+drive  = hslider("[2]drive", 0.2, 0, 1, 0.01) : glide(0.03);
+// A choice with names becomes a drop-down. Name every whole number from 0 to the top.
+slope  = nentry("[3]slope [style:menu{'Gentle':0;'Steep':1}]", 0, 0, 1, 1);
+mix    = hslider("[4]mix", 1, 0, 1, 0.01) : glide(0.02);
+
+// Drive into a soft ceiling, scaled so a full-scale sound still peaks at full scale.
+pushed(x) = ma.tanh(x * k) / ma.tanh(k) with { k = 1 + drive * 6; };
+low = min(cutoff, ma.SR * 0.45);
+// Both slopes run; the drop-down picks one.
+filtered = _ <: fi.lowpass(2, low), fi.lowpass(4, low) : select2(slope);
+
+side(x) = x * (1 - mix) + (x : pushed : filtered) * mix;
+
+// Two inputs and two outputs: left and right.
+process = side, side;
+`,
+  instrument: ({ name }) => `// ${name}: an instrument for Signalbox, written in Faust.
+// SPDX-License-Identifier: MIT
+//
+// A sawtooth synth whose filter opens at the start of each note. Everything
+// a Signalbox instrument usually has is here once: the three controls each
+// note sets, an envelope, knobs with units, a drop-down, and a volume. Change
+// it into your own.
+
+declare name "${name}";
+// What the Library shows beside its name. The bundled instruments use
+// Synth, Keys, Bass, Pad, Percussion and Sampler.
+declare category "Synth";
+// One sentence saying what it is: the Library shows it as a tip and its
+// search looks in it.
+declare description "A sawtooth synth with a filter that opens on each note";
+// This is what makes it an instrument: up to 8 notes, one copy of process each.
+declare options "[midi:on][nvoices:8]";
+
+import("stdfaust.lib");
+
+glide(t) = si.smooth(ba.tau2pole(t) * 1');
+
+// ---- Set by each MIDI note (do not rename: Signalbox looks for these) ----
+freq = hslider("freq", 220, 20, 20000, 0.01);
+gain = hslider("gain", 0.8, 0, 1, 0.01);
+gate = button("gate");
+
+// Pressing harder on a key that is held (on a keyboard that sends it) opens that note's filter.
+pressure = hslider("pressure [signalbox:pressure]", 0, 0, 1, 0.001) : si.smoo;
+
+// A choice with names becomes a drop-down.
+wave    = nentry("[1]wave [style:menu{'Sawtooth':0;'Square':1}]", 0, 0, 1, 1);
+cutoff  = hslider("[2]cutoff [unit:Hz] [scale:log]", 900, 60, 12000, 1) : glide(0.03);
+sweep   = hslider("[3]sweep [unit:oct]", 2.5, 0, 6, 0.01);
+attack  = hslider("[4]attack [unit:s]", 0.005, 0.001, 4, 0.001);
+decay   = hslider("[5]decay [unit:s]", 0.4, 0.01, 8, 0.01);
+sustain = hslider("[6]sustain", 0.6, 0, 1, 0.01);
+release = hslider("[7]release [unit:s]", 0.3, 0.01, 8, 0.01);
+volume  = hslider("[8]volume [unit:dB]", -9, -60, 6, 0.1) : ba.db2linear : glide(0.02);
+
+f = min(freq, ma.SR * 0.45);
+tone = os.sawtooth(f), os.square(f) * 0.7 : select2(wave);
+// The filter starts sweep octaves above the cutoff and comes down as the note decays.
+open = cutoff * pow(2, sweep * (en.adsre(0.001, decay, 0, decay, gate) + pressure)) : min(ma.SR * 0.45);
+
+// One note. A harder hit (gain, from velocity) is louder.
+process = tone : fi.resonlp(open, 1.2, 1) : *(en.adsre(attack, decay, sustain, release, gate)) : *(0.3 * (0.4 + 0.6 * gain));
+
+// Runs once after all notes are mixed: the volume, a soft ceiling so big
+// chords never hard-clip, and the same sound on both sides.
+effect = *(volume) : ma.tanh <: _, _;
+`,
+};
+
+// Presets come with the module: NAME.presets.json beside NAME.dsp. A preset
+// sets the knobs it names and leaves every other one where the module starts.
+const PRESETS = {
+  effect: {
+    format: 'signalbox-presets',
+    presets: [
+      { name: 'Darker', values: {} },
+      { name: 'Muffled, next door', values: { cutoff: 400, slope: 1, drive: 0 } },
+      { name: 'Thick', values: { cutoff: 3500, drive: 0.8 } },
+      { name: 'Half and half', values: { cutoff: 800, slope: 1, mix: 0.5 } },
+    ],
+  },
+  instrument: {
+    format: 'signalbox-presets',
+    presets: [
+      { name: 'Pluck', values: {} },
+      { name: 'Soft pad', values: { cutoff: 700, sweep: 1, attack: 0.8, decay: 2, sustain: 0.8, release: 1.5 } },
+      { name: 'Hollow bass', values: { wave: 1, cutoff: 300, sweep: 3, decay: 0.25, sustain: 0.3, release: 0.1 } },
+      { name: 'Bright lead', values: { cutoff: 4000, sweep: 1.5, sustain: 0.9, release: 0.2 } },
+    ],
+  },
+};
+
+const soundReadme = ({ name, id, kind, short }) => `# ${name}
+
+A Signalbox extension that brings one sound: ${kind === 'effect' ? 'an audio effect' : 'an instrument'} written in Faust.
+
+## Try it
+
+\`\`\`sh
+signalbox extensions install "$(pwd)"     # once; Signalbox uses the files in this folder
+signalbox library list --human            # it is listed with the other sounds
+\`\`\`
+
+${kind === 'effect' ? 'Then add it to a track: open the track\'s devices, add an audio effect and pick it under EQ and filter.' : 'Then pick it as the instrument of a MIDI track.'}
+Save \`modules/${short}.dsp\` and the sound reloads while it plays. If it no longer compiles, the slot
+says what is wrong.
+
+It is also listed in Settings > Extensions, where it can be turned off and removed.
+
+## Files
+
+- \`signalbox-extension.json\`: the manifest (name, version, the modules it brings). The id is \`${id}\`.
+- \`modules/${short}.dsp\`: the sound.
+- \`modules/${short}.presets.json\`: the presets that come with it.
+- \`AGENTS.md\`: notes for coding agents working in this folder.
+`;
+
+const soundAgents = ({ name, id, kind, short }) => `# Working on ${name}
+
+This folder is a Signalbox extension that brings one sound, **${kind === 'effect' ? 'an audio effect' : 'an instrument'}**: it ${KINDS[kind]}.
+Signalbox is a desktop app for things in time (audio, MIDI, lights, machines). Sounds run inside its engine,
+one copy per slot they are loaded in. This file is for coding agents asked to change this sound.
+
+## What a sound module is
+
+- \`modules/${short}.dsp\` is a [Faust](https://faustdoc.grame.fr/) program. Signalbox compiles it when it loads
+  and again each time the file is saved.
+- ${kind === 'effect' ? 'An effect has two inputs and two outputs (left and right). It must pass sound through with no added delay unless it says so with `declare latency_samples "N";`.' : 'An instrument has no audio inputs. `declare options "[midi:on][nvoices:8]";` makes it one; `process` is one note and is copied per note; `effect` runs once on the mix of all notes. Keep the controls named `freq`, `gain` and `gate`: Signalbox sets them for each note.'}
+- Every \`hslider\`, \`nentry\` and \`checkbox\` becomes a knob or a drop-down on the device card, can be
+  automated and is saved with the project by its name. Renaming a control breaks projects and presets that
+  use it; add new ones instead.
+- There is no \`main.js\` and nothing to permit: a sound cannot call the API. If the person asks for
+  something that edits the project or follows the transport, that is a program extension, a different kind
+  of thing (\`signalbox ext new --kind program\`).
+
+## Rules that save time
+
+- Faust keeps some plain words for itself. \`floor\`, \`round\`, \`where\`, \`with\`, \`letrec\`, \`case\`,
+  \`route\` and the names of the maths functions cannot be names of your own.
+- A knob that changes a gain or a filter needs \`: glide(t)\` (defined at the top of the file) or it clicks
+  when moved.
+- \`[unit:Hz]\`, \`[unit:ms]\`, \`[unit:s]\`, \`[unit:dB]\` in a label show the unit; \`[scale:log]\` gives a
+  frequency or a time a usable knob. \`[1]\`, \`[2]\`... in front of the name set the order.
+- A choice needs names for every whole number from 0 to its top:
+  \`nentry("mode [style:menu{'A':0;'B':1}]", 0, 0, 1, 1)\`.
+- The track's own clock is there for the asking: a control tagged \`[signalbox:bpm]\` (tempo),
+  \`[signalbox:beat]\` (position in quarter notes), \`[signalbox:barbeat]\` or \`[signalbox:playing]\`, with
+  \`[hidden:1]\` so it is not a knob. Signalbox sets it before every block.
+- Keep the output under full scale at every setting: end with a soft ceiling (\`ma.tanh\`) if levels can add up.
+- \`ba.if\` computes both of its sides all the time. It does not save work.
+- Presets are in \`modules/${short}.presets.json\`: each names some controls and their values; controls it
+  does not name go back to where the module starts. Keep them true when controls change. A preset's name
+  may not contain \`: / \\\\ * ? " < > |\`.
+- Text shown to people is \`declare name\`, \`declare description\` (one sentence, found by the Library's
+  search) and \`declare category\` in the .dsp, and "description" and "usage" in the manifest. Keep them true.
+
+## Trying a change
+
+\`\`\`sh
+signalbox extensions install "$(pwd)"   # the first time
+signalbox library list --human          # the module, its kind and whether it is on
+signalbox commands                      # every API method with its parameters, as JSON
+\`\`\`
+
+To hear it or check it without the app, \`signalbox daemon\` runs the engine headless. Load the sound into a
+slot of a track (\`signalbox slots set --help\`), read its controls back with \`signalbox mixer parameters\`
+(a module that failed to compile has none, and the slot says why) and its presets with
+\`signalbox mixer presets\`. \`signalbox render\` writes what a project plays to a WAV file.
+
+Bump "version" in the manifest when the sound changes.
 `;
 
 const readme = ({ name, id, kind }) => `# ${name}

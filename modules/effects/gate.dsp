@@ -12,6 +12,7 @@
 //   release    how fast it closes after that
 
 declare name "Gate";
+declare category "Dynamics";
 
 import("stdfaust.lib");
 

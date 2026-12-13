@@ -30056,6 +30056,11 @@
             "type": "string",
             "description": "One plain sentence on what it is."
           },
+          "category": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "For a sound module that names one (`declare category \"Dynamics\";` in a Faust file): the kind of effect or instrument it is. Menus and the Library group and find modules by it."
+          },
           "version": {
             "type": "string",
             "description": "Extensions only; empty otherwise."

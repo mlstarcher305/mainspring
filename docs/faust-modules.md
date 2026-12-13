@@ -18,21 +18,29 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | FM | `modules/instruments/fm.dsp` | Two-sine FM synth: glassy bells, basses, clavs and brass, brighter the harder it is played, 8 voices |
 | Supersaw | `modules/instruments/super.dsp` | Seven sawtooth waves a note, apart in pitch and spread left to right, through a filter that can pluck or swell: trance leads and big chords, 8 voices |
 | Waves | `modules/instruments/waves.dsp` | One oscillator whose wave moves between sine, triangle, sawtooth, square and pulse while a note sounds: glassy pads, snarling basses, 8 voices |
+| Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
+| Dub Echo | `modules/effects/dub.dsp` | Tape-style echo whose repeats get thinner, dirtier and less steady, and build into a howl with feedback past 1 |
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
 | Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
+| Shimmer | `modules/effects/shimmer.dsp` | Reverb whose tail climbs: what rings comes back an octave or a fifth higher, or an octave lower, again and again |
 | Grains | `modules/effects/grains.dsp` | Granular delay: the sound comes back as overlapping grains taken from different moments, pitched, reversed and spread |
 | Amp | `modules/effects/amp.dsp` | Guitar amplifier and speaker cabinet: clean to a roar, with bass, middle and treble and a choice of cabinet |
 | Stutter | `modules/effects/stutter.dsp` | Beat repeat: while switched on, the last slice of sound repeats on the track's clock |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
+| Vinyl | `modules/effects/vinyl.dsp` | An old record: crackle and pops, hiss, a worn, narrow sound and the slow pitch sway of a warped disc, for lo-fi |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
-| Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock |
+| Filter | `modules/effects/filter.dsp` | Resonant low-pass, band-pass or high-pass with a sweep that keeps time with the track's own clock and starts on its beats |
+| Vowel | `modules/effects/vowel.dsp` | Filter shaped like a mouth: the sound says ah, eh, ee, oh or oo, and talks when the vowel moves with the clock or the playing |
+| Tune | `modules/effects/tune.dsp` | Pitch correction: pulls a voice or any one-note sound onto the notes of the clock's key or chord, gently or as a hard robot step |
+| Harmony | `modules/effects/harmony.dsp` | Adds one or two voices that sing along a third, a fifth or any number of notes away, staying in the clock's key |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
+| Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
 | Overdrive | `modules/effects/overdrive.dsp` | Warmth to fuzz: drive into a soft ceiling, `bite` for a buzzier, lopsided edge, tone, level, mix |
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
@@ -163,6 +171,25 @@ down) the line at its start and lets it settle; `wobble` sways it slowly for as 
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressure and timbre on a note (MPE) move that note along the line.
+
+### Choir
+
+Sung vowels. Each note is a buzz like a throat's, passed through four resonances placed where a mouth puts
+them for a vowel. Three singers share each note, a little apart in tune.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| vowel | 0 to 1 | 0 | Which vowel: 0 ah, 0.25 eh, 0.5 ee, 0.75 oh, 1 oo, or anywhere between two |
+| drift | 0 to 1 | 0.1 | How far the vowel wanders slowly while a note is held; each note at its own pace |
+| size | -1 to 1 | 0 | How big the singers are: under 0 larger and darker, over 0 smaller and brighter |
+| breath | 0 to 1 | 0.2 | How much air there is in the voice |
+| vibrato | 0 to 1 | 0.3 | How deep the vibrato is; it comes in over the first half second of a note |
+| singers | 0 to 1 | 0.4 | How far apart in tune the three singers are, and how far they spread between the sides. 0 is one steady voice in the middle |
+| attack, release | seconds | 0.15, 0.6 | How a note swells in and dies away |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Automate `vowel` to make a held chord talk. Pressure on a note (MPE) sings it louder, and timbre moves its
+vowel.
 
 ### Mallets
 
@@ -302,6 +329,29 @@ that one plays ([Mixing: Sidechain](MIXING.md#sidechain)).
 | tone | 500 to 18000 Hz | 4500 | Each repeat gets darker |
 | mix | 0 to 1 | 0.3 | Echo level added to the dry sound |
 
+### Dub Echo
+
+An echo that wears out as it repeats, like a tape echo on a desk send. Each time round, a repeat loses some
+bottom and some top, picks up a little grit and drifts a little in pitch. For clean repeats that bounce between
+the sides use Tempo Delay.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| sync | Off, On | On | On: the echo time is a note length on the track's own clock. Off: it is `time` |
+| division | Quarter, Dotted eighth, Eighth, Eighth triplet, Sixteenth, Half | Dotted eighth | The note length when `sync` is on |
+| time | 20 to 2000 ms | 350 | The echo time when `sync` is off |
+| feedback | 0 to 1.1 | 0.6 | How much of each repeat goes round again. At 1 repeats neither grow nor fade; past 1 they build into a howl that stays under full scale |
+| low cut | 20 to 1000 Hz | 250 | What each repeat loses at the bottom |
+| high cut | 500 to 12000 Hz | 3000 | What each repeat loses at the top |
+| drive | 0 to 1 | 0.3 | How hard the sound hits the tape |
+| wobble | 0 to 1 | 0.3 | How unsteady the tape is: the pitch of the repeats drifts |
+| width | 0 to 1 | 0.3 | How much later the right side's echo is than the left's, up to 4% |
+| mix | 0 to 1 | 0.35 | 0 is the sound as it came, 1 only the echoes (for use on a group fed by sends) |
+
+The time takes a fifth of a second to reach a new value, so changing `time` or `division` while echoes ring
+bends their pitch. Automate `feedback` up past 1 at the end of a phrase and back down to throw a word or a snare
+hit into a build.
+
 ### Reverb
 
 | Parameter | Range | Start | What it does |
@@ -311,6 +361,64 @@ that one plays ([Mixing: Sidechain](MIXING.md#sidechain)).
 | damping | 1500 to 20000 Hz | 6000 | Above this the tail dies fast; lower is a softer room |
 | predelay | 20 to 100 ms | 20 | Gap before the reverb starts |
 | mix | 0 to 1 | 0.25 | Wet level; the dry level drops as it rises |
+
+### Vowel
+
+A filter shaped like a mouth: three resonances placed where a mouth puts them for a vowel, so a synth or a
+guitar seems to say it. Move the vowel by hand, with the track's clock or with how loud the playing is, and
+the sound talks.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| vowel | 0 to 1 | 0 | Which vowel: 0 ah, 0.25 eh, 0.5 ee, 0.75 oh, 1 oo, or anywhere between two |
+| move | 0 to 1 | 0 | How far a cycle carries the vowel to either side; 1 is half the line each way |
+| sync | Off, On | On | On: a cycle is a note length on the track's own clock and sits on its beats. Off: it is `rate` |
+| division | 4 bars, 2 bars, Bar, Half, Quarter, Eighth | Bar | The length of a cycle when `sync` is on |
+| rate | 0.02 to 10 Hz | 0.5 | Cycles a second when `sync` is off |
+| follow | -1 to 1 | 0 | Louder playing moves the vowel: over 0 towards oo, under 0 towards ah |
+| size | -1 to 1 | 0 | How big the mouth is: under 0 larger and darker, over 0 smaller and brighter |
+| sharpness | 0 to 1 | 0.5 | How narrow the resonances are: low is a gentle colour, high a clear voice |
+| mix | 0 to 1 | 1 | 0 is the sound as it came, 1 only the vowel |
+
+It works best on sounds with plenty of overtones: a sawtooth, a distorted guitar, a full chord. For a voice
+made from scratch use the Choir instrument.
+
+### Tune
+
+Pitch correction. It listens for the pitch of what comes in, finds the nearest note that is allowed and moves
+the sound there. The allowed notes come from the track's own clock: its key, or the chord of the moment from
+the chord lane. A clock with no key, or a moment with no chord, allows every semitone. The clock's concert
+pitch is followed too.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| notes | Key, Chord, Every semitone | Key | Which notes the sound may land on |
+| amount | 0 to 1 | 1 | How much of the way to the note the sound is moved |
+| speed | 0 to 400 ms | 40 | How long it takes to get there: 0 jumps (the robot voice), longer glides |
+| shift | -12 to 12 st | 0 | Moves everything by semitones on top, for a harmony when mixed with the original |
+| mix | 0 to 1 | 1 | 0 is the sound as it came, 1 only the tuned sound |
+
+It follows one note at a time, so a voice, a bass or a lead works and a chord does not. While the sound is too
+quiet to have a pitch it keeps its last answer, so tails are not thrown about. The pitch is read from the
+`[signalbox:key]`, `[signalbox:chord]` and `[signalbox:a4]` controls described under the clock tags.
+
+### Harmony
+
+Sings along. It listens for the pitch of a voice or any one-note sound and adds up to two more voices a number
+of notes of the clock's key above or below. Because it counts notes of the key, two notes up is a major third
+over some notes and a minor third over others, as the key asks, and the added voices land on the notes of the
+key even when the singer is a little off. A clock with no key makes a voice move by semitones.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| first | -7 to 7 notes | 2 | The first voice: how many notes of the key above (or below) the sound; 0 is off |
+| second | -7 to 7 notes | 0 | The second voice, the same way |
+| speed | 0 to 400 ms | 30 | How long a voice takes to reach a new note: 0 jumps, longer glides |
+| wide | 0 to 1 | 0.5 | How far apart the two voices sit, left and right |
+| mix | 0 to 1 | 0.5 | 0 is the sound as it came, 1 only the added voices |
+
+In a seven-note key, 2 is a third, 4 a fifth and 7 an octave. Like Tune it follows one note at a time. Put Tune
+before it to tidy the lead as well.
 
 ### Tremolo
 
@@ -324,6 +432,40 @@ that one plays ([Mixing: Sidechain](MIXING.md#sidechain)).
 | rate | 0.05 to 20 Hz | 5 | Cycles a second when sync is 0 |
 
 Each cycle starts open, so a synced tremolo lets the beat itself through and dips between beats.
+
+With `sync` on, the cycle goes by where the track's clock is: it is open on the beat wherever playback starts
+and after every jump.
+
+### Pump
+
+Ducks the sound on every beat and lets it swell back, so pads and bass get out of a kick drum's way. It goes by
+where the track's own clock is instead of listening to the kick, so it needs no routing and lands in the same
+place every time, also while the clock stands still. To duck under a sound that is not on the grid, use the
+Compressor with a key.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| division | Bar, Half, Quarter, Eighth, Sixteenth | Quarter | How often it ducks |
+| depth | 0 to 1 | 0.7 | How far the level drops; 1 is to silence |
+| hold | 0 to 0.5 | 0.05 | How long it stays down, as a part of the cycle |
+| release | 0.05 to 1 | 0.6 | How long it takes to come back, as a part of the cycle |
+| curve | 0 to 1 | 0.35 | How it comes back: 0 fast at first, 1 slow at first and then all at once |
+
+### Vinyl
+
+Makes a track sound as if it is playing from a record. The crackle and hiss are there whether or not anything
+is playing, as on a real turntable: turn the device off, or automate `mix`, where the needle should lift.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| crackle | 0 to 1 | 0.3 | How many ticks and pops there are, and how loud. A little of the dust is on one side only |
+| hiss | 0 to 1 | 0.2 | How much surface noise and turntable rumble there is |
+| wear | 0 to 1 | 0.3 | How much top and bottom the record has lost, with a little grit |
+| warp | 0 to 1 | 0.2 | How far the pitch sways once per turn of the record |
+| speed | 33, 45, 78 | 33 | How fast the record turns, which is how fast the warp sways |
+| mix | 0 to 1 | 1 | 0 is the sound as it came, 1 the record |
+
+For the saturation and wow of tape without the dust use Tape.
 
 ### Overdrive
 
@@ -428,6 +570,25 @@ For a smooth tail use Plate or Reverb.
 | size | 0 to 1 | 0.5 | How long the springs are: the gap before the first splash and between one and the next |
 | tone | 1000 to 8000 Hz | 4000 | How bright the springs are; a real tank has little above 4 kHz |
 | mix | 0 to 1 | 0.25 | 0 is the sound as it came, 1 only the springs (for use on a group fed by sends) |
+
+### Shimmer
+
+A reverb whose tail climbs. What comes out of the reverb is moved up an octave and sent back in, so a note is
+followed by the same note an octave higher, then two octaves, each more blurred than the last. With `shimmer`
+at 0 it is a plain reverb.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| length | 0 to 1 | 0.7 | How long the reverb rings |
+| shimmer | 0 to 1 | 0.5 | How much of the tail comes back at the interval |
+| interval | Octave up, Fifth up, Octave down | Octave up | Where it comes back. Fifths stack into open chords; an octave down grows a floor under the sound |
+| damping | 0 to 1 | 0.4 | How fast the top of the reverb dies |
+| glow | 1000 to 12000 Hz | 5000 | How bright the part that comes back is; lower keeps the climb from getting shrill |
+| low cut | 20 to 800 Hz | 150 | Takes the bottom out of the tail |
+| mix | 0 to 1 | 0.35 | 0 is the sound as it came, 1 only the reverb (for use on a group fed by sends) |
+
+The part that comes back is held under a ceiling, so the tail stays in bounds even with `shimmer` and `length`
+both at 1, and it always dies away once the sound going in stops.
 
 ### Grains
 
@@ -620,9 +781,30 @@ It compares how fast the level is rising and falling, so it treats quiet and lou
 
 ## Writing your own
 
+The quick start is `signalbox ext new my-effect --kind effect` (or `--kind instrument`): it writes a small
+extension with a working Faust module, its presets and notes for a coding agent, ready to install and
+change. See [Build an extension](guides/build-an-extension.md).
+
 Any `.dsp` file works with **Faust...**. Three Signalbox conventions turn a Faust program into an instrument
 or a clock-aware effect:
 
+- **Say what it is.** The first sentence of the comment at the top of the file (after a title line), or
+  `declare description "...";` if you would rather, is the module's description. The Library shows it when
+  the pointer rests on the module, a device card shows it when the pointer rests on its title, and the
+  Library's search looks in it, so a module that calls itself "a spring
+  reverb" is found by typing "reverb". `library.list` returns it as `description`.
+- **Give it a name.** `declare name "Tempo Delay";` is what the module is called in the menus, in the Library
+  and on its device card. Without it, it goes by its file's name.
+- **Say what kind it is.** `declare category "Modulation";` puts an effect in that submenu of the effect
+  menus instead of at the top level, shows the kind beside its name in the Library, and lets the Library's
+  search find it by it. The bundled effects use Dynamics, EQ and filter, Distortion, Delay and reverb,
+  Modulation, Pitch and voice, Performance and Utility; use one of those or a name of your own.
+  An instrument can say its kind the same way: it shows in the Library and is found by search ("pad" finds
+  Strings, Drone and Choir), while the instrument menus stay one list. The bundled instruments use Synth,
+  Keys, Bass, Pad, Percussion and Sampler.
+  `library.list` returns it as `category`.
+  The last five sounds picked from a menu or dropped from the Library are also listed under "Recently used"
+  at the foot of the instrument and effect menus, and under Recent in the Library.
 - **Instruments.** Add `declare options "[midi:on][nvoices:8]";` and name three controls `freq` (Hz), `gain`
   (0 to 1, from velocity) and `gate` (a `button`, 1 while the key is held). Signalbox then plays one copy of
   `process` per note, mixes them, and runs `effect = ...;` (if you define one) once on the mix. If `effect` does not
@@ -640,8 +822,13 @@ or a clock-aware effect:
   listens to. Until one is picked, the key inputs carry the track's own audio. See `compressor.dsp`.
 - **The track's clock.** Put a tag in a control's label and Signalbox sets it before every block from the
   track's own clock: `[signalbox:bpm]` (tempo), `[signalbox:playing]` (0 or 1), `[signalbox:beat]` (position
-  in quarter notes) and `[signalbox:barbeat]` (quarter notes since the last bar line). See `bpm` in
-  `delay.dsp`. Modules written with the older `[mainspring:...]` tags still work. Add `[hidden:1]` so it does not show up as a knob.
+  in quarter notes) and `[signalbox:barbeat]` (quarter notes since the last bar line). The clock's
+  [key](KEYS.md) and chord arrive as the notes they hold, one bit a note whatever the octave: `[signalbox:key]`
+  and `[signalbox:chord]` are numbers from 0 to 4095 where bit 0 is C, bit 1 C sharp and so on up to bit 11
+  for B, and 0 means the clock has none (`(int(key) >> 9) & 1` is 1 when A is in the key).
+  `[signalbox:a4]` is the clock's concert pitch in Hz. See `bpm` in
+  `delay.dsp`. A cycle that should sit on the beat wherever playback starts goes by `[signalbox:beat]`: see `cycle`
+  in `tremolo.dsp`, `filter.dsp` and `pump.dsp`. Modules written with the older `[mainspring:...]` tags still work. Add `[hidden:1]` so it does not show up as a knob.
 - **Choices with names.** A control that picks one of a few things gets a drop-down on the device card when
   it names them, the way Faust itself does:
   `mode = nentry("mode [style:menu{'Low-pass':0;'Band-pass':1;'High-pass':2}]", 0, 0, 2, 1);`. There must be

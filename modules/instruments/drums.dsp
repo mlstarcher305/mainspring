@@ -12,6 +12,7 @@
 // number and save, and Signalbox reloads it while it plays.
 
 declare name "Drums";
+declare category "Percussion";
 declare options "[midi:on][nvoices:12]";
 
 import("stdfaust.lib");

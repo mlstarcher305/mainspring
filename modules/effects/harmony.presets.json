@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "A third above", "values": {} },
+    { "name": "Third and fifth", "values": { "first": 2, "second": 4, "wide": 0.8 } },
+    { "name": "A third below", "values": { "first": -2 } },
+    { "name": "A sixth below", "values": { "first": -5, "mix": 0.4 } },
+    { "name": "Fifth and octave", "values": { "first": 4, "second": 7, "wide": 0.6, "mix": 0.45 } },
+    { "name": "Octave below", "values": { "first": -7, "mix": 0.4 } },
+    { "name": "Robot choir", "values": { "first": 2, "second": -3, "speed": 0, "wide": 1, "mix": 0.6 } },
+    { "name": "Only the harmony", "values": { "first": 2, "mix": 1 } }
+  ]
+}

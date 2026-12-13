@@ -8,6 +8,7 @@
 // Set `sync` to 0 to use a free time in milliseconds instead.
 
 declare name "Tempo Delay";
+declare category "Delay and reverb";
 
 import("stdfaust.lib");
 

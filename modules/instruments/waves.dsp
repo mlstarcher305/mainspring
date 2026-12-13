@@ -18,6 +18,7 @@
 //   volume   output level in dB
 
 declare name "Waves";
+declare category "Synth";
 declare options "[midi:on][nvoices:8]";
 
 import("stdfaust.lib");

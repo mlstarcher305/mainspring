@@ -394,6 +394,15 @@ void runLibraryTests(const juce::PluginDescription& delay) {
               std::abs(presetBack->presetValues.at("release") - 0.75f) < 1e-6f && presetBack->key() != synthItem.key() &&
               presetBack->key() == presetItem.key(),
           "a preset dragged from the library arrives with its values, under a key of its own");
+    // What a sound is, in a sentence, goes with it and is found by search, also for its presets.
+    auto plate = LibraryItem::module("Plate", juce::File("/sounds/plate.dsp"), "faust", false);
+    plate.about = "The dense, bright, even wash of a plate reverb.";
+    juce::DragAndDropTarget::SourceDetails plateDrag(plate.toDrag(), nullptr, {});
+    const auto plateBack = LibraryItem::fromDrag(plateDrag);
+    check(plateBack && plateBack->about == plate.about && LibraryStore::get().matches(plate, "reverb") &&
+              LibraryStore::get().matches(plate, "plate bright") && !LibraryStore::get().matches(plate, "guitar") &&
+              LibraryStore::get().matches(LibraryItem::presetOf(plate, "Vocal plate", {}), "reverb vocal"),
+          "a sound is found by what it is as well as by its name");
     const auto presetTrack = importer.importItem(*presetBack, synthTrack, 0.0);
     bool presetSet = false;
     for (const auto& p : session.parameters(presetTrack, 0))
@@ -413,6 +422,28 @@ void runLibraryTests(const juce::PluginDescription& delay) {
               reread.recent().size() == 1 && reread.matches(fx, "delays sync"),
           "favorites, tags and recents are saved and searchable");
     file.deleteFile();
+
+    // The sounds used lately, for the foot of the add menus: effects and instruments apart, newest first, presets left out.
+    const auto usedFile = juce::File::createTempFile(".json");
+    {
+        LibraryStore store(usedFile);
+        const auto echo = LibraryItem::module("Echo", juce::File("/sounds/echo.dsp"), "faust", false);
+        const auto keys = LibraryItem::module("Keys", juce::File("/sounds/keys.dsp"), "faust", true);
+        store.noteUsed(echo);
+        juce::Thread::sleep(3);
+        store.noteUsed(keys);
+        juce::Thread::sleep(3);
+        store.noteUsed(LibraryItem::presetOf(plate, "Vocal plate", {}));
+        juce::Thread::sleep(3);
+        store.noteUsed(plate);
+        juce::Thread::sleep(3);
+        store.noteUsed(LibraryItem::fromFile(juce::File("/sounds/hit.wav")));
+        const auto effects = store.recentModules(false, 5), instruments = store.recentModules(true, 5);
+        check(effects.size() == 2 && effects[0].name == "Plate" && effects[1].name == "Echo" && instruments.size() == 1 &&
+                  instruments[0].name == "Keys" && store.recentModules(false, 1).size() == 1,
+              "the sounds used lately are listed newest first, effects and instruments apart, without presets or files");
+    }
+    usedFile.deleteFile();
 }
 
 int runSelfTest(const juce::StringArray& args) {

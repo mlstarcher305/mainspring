@@ -19,6 +19,7 @@
 //   volume     output level in dB
 
 declare name "Bass";
+declare category "Bass";
 declare options "[midi:on][nvoices:1]";   // one voice: a new note takes over the old one
 
 import("stdfaust.lib");

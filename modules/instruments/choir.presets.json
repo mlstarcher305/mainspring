@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Ah", "values": {} },
+    { "name": "Ooh pad", "values": { "vowel": 1, "drift": 0.2, "breath": 0.3, "attack": 0.6, "release": 1.5 } },
+    { "name": "Boys' choir", "values": { "vowel": 0.1, "size": 0.7, "breath": 0.35, "vibrato": 0.15, "singers": 0.5, "attack": 0.3, "release": 1.2 } },
+    { "name": "Monks", "values": { "vowel": 0.8, "size": -0.8, "breath": 0.1, "vibrato": 0.1, "singers": 0.6, "attack": 0.4, "release": 1.8 } },
+    { "name": "Wandering vowels", "values": { "vowel": 0.5, "drift": 1, "singers": 0.5, "attack": 0.5, "release": 2 } },
+    { "name": "Breathy and close", "values": { "vowel": 0.25, "breath": 0.9, "vibrato": 0.1, "singers": 0.1, "attack": 0.08, "release": 0.4 } },
+    { "name": "Solo voice", "values": { "vowel": 0, "drift": 0, "singers": 0, "vibrato": 0.6, "breath": 0.15, "attack": 0.06, "release": 0.3 } },
+    { "name": "Ee lead", "values": { "vowel": 0.5, "drift": 0, "singers": 0.2, "vibrato": 0.4, "breath": 0.05, "attack": 0.02, "release": 0.2, "volume": -8 } }
+  ]
+}

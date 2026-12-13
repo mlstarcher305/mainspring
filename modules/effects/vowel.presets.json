@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Ah", "values": {} },
+    { "name": "Talk box", "values": { "vowel": 0.5, "follow": -0.6, "sharpness": 0.7 } },
+    { "name": "Wow on the bar", "values": { "vowel": 0.5, "move": 1, "division": 2, "sharpness": 0.6 } },
+    { "name": "Yoy yoy, every quarter", "values": { "vowel": 0.35, "move": 0.6, "division": 4, "sharpness": 0.75 } },
+    { "name": "Small radio voice", "values": { "vowel": 0.25, "size": 0.8, "sharpness": 0.3 } },
+    { "name": "Giant", "values": { "vowel": 0.8, "size": -1, "sharpness": 0.6 } },
+    { "name": "Gentle colour", "values": { "vowel": 0.1, "sharpness": 0.1, "mix": 0.4 } },
+    { "name": "Slow drift, free", "values": { "vowel": 0.5, "move": 0.8, "sync": 0, "rate": 0.08, "sharpness": 0.5, "mix": 0.8 } }
+  ]
+}

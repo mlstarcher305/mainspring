@@ -17,6 +17,7 @@
 //   volume     output level in dB
 
 declare name "Supersaw";
+declare category "Synth";
 declare options "[midi:on][nvoices:8]";
 
 import("stdfaust.lib");

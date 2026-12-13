@@ -13,6 +13,7 @@
 //   mix       0 = the original only, 1 = the moved sound only
 
 declare name "Pitch Shifter";
+declare category "Pitch and voice";
 
 import("stdfaust.lib");
 

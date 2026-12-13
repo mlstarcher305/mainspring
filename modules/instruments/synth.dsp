@@ -11,6 +11,7 @@
 // same sliders live.
 
 declare name "Simple Synth";
+declare category "Synth";
 declare options "[midi:on][nvoices:8]";   // 8 voices, played by MIDI notes
 
 import("stdfaust.lib");

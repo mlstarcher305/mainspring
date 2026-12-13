@@ -15,6 +15,7 @@
 //   mix     0 = the sound as it came, 1 = only the springs
 
 declare name "Spring";
+declare category "Delay and reverb";
 
 import("stdfaust.lib");
 

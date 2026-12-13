@@ -11,6 +11,7 @@
 //   release  how fast the gain comes back after a peak
 
 declare name "Limiter";
+declare category "Dynamics";
 // Tells Signalbox how late the output is, so other tracks are lined up with it.
 declare latency_sec "0.005";
 

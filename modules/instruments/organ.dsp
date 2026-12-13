@@ -19,6 +19,7 @@
 //   volume      output level in dB
 
 declare name "Organ";
+declare category "Keys";
 declare options "[midi:on][nvoices:16]";
 
 import("stdfaust.lib");

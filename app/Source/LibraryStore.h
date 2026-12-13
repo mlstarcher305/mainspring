@@ -40,6 +40,9 @@ public:
     // Called when an item is put on a track or in a slot.
     void noteUsed(const LibraryItem& item);
     std::vector<LibraryItem> recent(int max = 30) const;  // most recent first
+    // The sound modules among them (not their presets, not MIDI effects):
+    // instruments or effects, most recent first.
+    std::vector<LibraryItem> recentModules(bool instruments, int max) const;
 
     // True when the item's name, detail or any tag contains every word of `search`.
     bool matches(const LibraryItem& item, const juce::String& search) const;

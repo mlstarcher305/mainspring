@@ -45,6 +45,50 @@ TEST_SUITE("faust") {
         CHECK(s.r[10] == doctest::Approx(0.25f));
     }
 
+    TEST_CASE("a module is called what it declares, or what it was loaded as") {
+        auto plain = compileFaust("process = *(0.5), *(0.25);", "gain", 48000);
+        REQUIRE_MESSAGE(plain.processor, plain.error);
+        CHECK(std::string(plain.processor->name()) == "gain");
+        auto named = compileFaust("declare name \"Half as Loud\";\nprocess = *(0.5), *(0.5);", "gain", 48000);
+        REQUIRE_MESSAGE(named.processor, named.error);
+        CHECK(std::string(named.processor->name()) == "Half as Loud");
+        // An instrument too, where the voices sit inside a mixer of their own.
+        auto synth = compileFaust("declare name \"Beep\";\ndeclare options \"[midi:on][nvoices:4]\";\nimport(\"stdfaust.lib\");\n"
+                                  "freq = hslider(\"freq\", 440, 20, 20000, 0.01);\ngain = hslider(\"gain\", 0.5, 0, 1, 0.01);\n"
+                                  "gate = button(\"gate\");\nprocess = os.osc(freq) * gain * gate;",
+                                  "beep", 48000);
+        REQUIRE_MESSAGE(synth.processor, synth.error);
+        CHECK(std::string(synth.processor->name()) == "Beep");
+    }
+
+    TEST_CASE("a module can ask for the clock's key, chord and concert pitch") {
+        auto r = compileFaust("key = hslider(\"key [signalbox:key] [hidden:1]\", 0, 0, 4095, 1);\n"
+                              "chord = hslider(\"chord [signalbox:chord] [hidden:1]\", 0, 0, 4095, 1);\n"
+                              "a4 = hslider(\"a4 [signalbox:a4] [hidden:1]\", 440, 300, 500, 0.01);\n"
+                              "process = _, _ : !, ! : key / 4096, chord / 4096 + a4;",
+                              "asks", 48000);
+        REQUIRE_MESSAGE(r.processor, r.error);
+        CHECK(r.processor->parameters().empty());  // none of the three is a knob
+        r.processor->prepare(48000, 64);
+        Stereo s(64);
+        TimeInfo t;
+        // No key and no chord: nothing set.
+        r.processor->process(s.ptrs.data(), 2, 64, {}, t);
+        CHECK(s.l[10] == doctest::Approx(0.0f));
+        CHECK(s.r[10] == doctest::Approx(440.0f));
+        // D major (steps 0 2 4 5 7 9 11 above D) is D E F# G A B C#; an A minor chord is A C E.
+        t.keyRoot = 2;
+        t.keyMask = 0b101010110101;
+        t.chordRoot = 9;
+        t.chordMask = 0b000010001001;
+        t.a4 = 432.0f;
+        r.processor->process(s.ptrs.data(), 2, 64, {}, t);
+        const int d = (1 << 2) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 9) | (1 << 11) | (1 << 1);
+        const int am = (1 << 9) | (1 << 0) | (1 << 4);
+        CHECK(s.l[10] == doctest::Approx(d / 4096.0f));
+        CHECK(s.r[10] == doctest::Approx(am / 4096.0f + 432.0f));
+    }
+
     TEST_CASE("a module's sliders are parameters that change its sound") {
         auto r = compileFaust("level = hslider(\"level\", 0.5, 0, 1, 0.01);\n"
                               "beat = hslider(\"beat[signalbox:beat]\", 0, 0, 1000, 1);\n"

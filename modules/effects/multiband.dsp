@@ -18,6 +18,7 @@
 // The splits do not glide: turning one while sound plays can tick.
 
 declare name "Multiband";
+declare category "Dynamics";
 
 import("stdfaust.lib");
 

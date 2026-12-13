@@ -606,6 +606,21 @@ MainComponent::MainComponent() {
     devHost.midiFxMenu = [this](const std::string& track, int index, juce::Component& t) { showMidiFxMenu(track, index, t); };
     devHost.openMidiFxEditor = [this](const std::string& track, int index) { openMidiFxEditor(track, index); };
     devHost.log = [this](const juce::String& line) { log(line); };
+    devHost.about = [this](const std::string& kind, const std::string& name, const std::string& path) -> juce::String {
+        if (kind == "builtin") {
+            for (const auto& b : builtinEffects())
+                if (name == b.name) return juce::String(b.description);
+            return {};
+        }
+        if ((kind != "faust" && kind != "wasm") || path.empty()) return {};
+        // Asked on every redraw of the cards, so each file is looked up once.
+        auto it = aboutByPath_.find(path);
+        if (it == aboutByPath_.end()) {
+            for (const auto& item : moduleItems()) aboutByPath_[item.file.getFullPathName().toStdString()] = item.about;
+            it = aboutByPath_.emplace(path, juce::String()).first;
+        }
+        return it->second;
+    };
     devHost.closeEditors = [this](const std::string& strip) {
         for (auto it = editors_.begin(); it != editors_.end();) {
             const auto& k = it->first;  // "strip:slot"; windows of rack devices and MIDI effects check themselves
@@ -625,26 +640,7 @@ MainComponent::MainComponent() {
             if (catalog_->isListed(d)) out.add(d);
         return out;
     };
-    libraryHost.modules = [this] {
-        std::vector<LibraryItem> out;
-        if (!api_) return out;
-        for (const auto& m : api_->enabledModules()) {
-            const auto kind = m.value("kind", std::string());
-#if !SIGNALBOX_WITH_FAUST
-            if (kind == "faust") continue;
-#endif
-#if !SIGNALBOX_WITH_WASM
-            if (kind == "wasm") continue;
-#endif
-            auto item = LibraryItem::module(juce::String(m.value("name", std::string())),
-                                            juce::File(juce::String(m.value("path", std::string()))), kind,
-                                            m.value("instrument", false));
-            item.midiEffect = m.value("role", std::string()) == "midi-effect";
-            if (item.midiEffect) item.instrument = false;
-            out.push_back(item);
-        }
-        return out;
-    };
+    libraryHost.modules = [this] { return moduleItems(); };
     libraryHost.presets = [this](const LibraryItem& module) {
         std::vector<LibraryItem> out;
         if (!api_ || module.kind != LibraryItem::Kind::Module) return out;
@@ -1902,6 +1898,44 @@ void MainComponent::toggleSandbox(const std::string& trackId, int slot) {
     }
 }
 
+// The Faust and Wasm sounds turned on in Settings > Extensions, as the
+// Library shows them.
+std::vector<LibraryItem> MainComponent::moduleItems() const {
+    std::vector<LibraryItem> out;
+    if (!api_) return out;
+    for (const auto& m : api_->enabledModules()) {
+        const auto kind = m.value("kind", std::string());
+#if !SIGNALBOX_WITH_FAUST
+        if (kind == "faust") continue;
+#endif
+#if !SIGNALBOX_WITH_WASM
+        if (kind == "wasm") continue;
+#endif
+        auto item = LibraryItem::module(juce::String(m.value("name", std::string())),
+                                        juce::File(juce::String(m.value("path", std::string()))), kind,
+                                        m.value("instrument", false));
+        item.midiEffect = m.value("role", std::string()) == "midi-effect";
+        if (item.midiEffect) item.instrument = false;
+        item.about = juce::String(m.value("description", std::string()));
+        // The kind of effect it is, where the module says, beside its name and found by search.
+        if (const auto category = m.value("category", std::string()); !category.empty()) item.detail = juce::String(category);
+        out.push_back(item);
+    }
+    return out;
+}
+
+// A sound picked from a menu counts as used, like one dragged from the
+// Library, so it turns up under Recent there and at the foot of the menus.
+void MainComponent::noteSoundUsed(const SlotSpec& spec) {
+    if ((spec.kind != "faust" && spec.kind != "wasm") || spec.path.empty()) return;
+    const juce::File file{juce::String(spec.path)};
+    for (const auto& item : moduleItems())
+        if (item.file == file && !item.midiEffect) {
+            LibraryStore::get().noteUsed(item);
+            return;
+        }
+}
+
 // The Faust and Wasm sounds turned on in Settings > Extensions: instruments
 // or effects, as slot specs, with their menu items added from baseId.
 void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int baseId, std::vector<SlotSpec>& specs, bool builtins) {
@@ -1915,6 +1949,9 @@ void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int 
             specs.push_back(spec);
         }
     if (!api_) return;
+    // Modules that say what kind they are (Dynamics, Modulation...) go in a
+    // submenu for that kind, so a long list of effects stays easy to read.
+    std::map<std::string, juce::PopupMenu> kinds;
     for (const auto& m : api_->enabledModules()) {
         if (m.value("instrument", false) != instruments) continue;
         if (m.value("role", std::string()) == "midi-effect") continue;  // these go in the MIDI-effect menu
@@ -1928,8 +1965,21 @@ void MainComponent::addModuleItems(juce::PopupMenu& menu, bool instruments, int 
 #endif
         spec.name = m.value("name", std::string());
         spec.path = m.value("path", std::string());
-        menu.addItem(baseId + static_cast<int>(specs.size()), juce::String(spec.name));
+        const auto category = m.value("category", std::string());
+        // Instruments stay in one list: there are few, and a synth should be a click away.
+        (category.empty() || instruments ? menu : kinds[category]).addItem(baseId + static_cast<int>(specs.size()), juce::String(spec.name));
         specs.push_back(spec);
+    }
+    for (auto& [title, sub] : kinds) menu.addSubMenu(juce::String(title), sub);
+    // The last few that were used, so the usual ones are one click away.
+    const auto known = moduleItems();
+    bool header = false;
+    for (const auto& item : LibraryStore::get().recentModules(instruments, 5)) {
+        if (std::none_of(known.begin(), known.end(), [&](const LibraryItem& k) { return k.key() == item.key(); })) continue;
+        if (!header) menu.addSectionHeader("Recently used");
+        header = true;
+        menu.addItem(baseId + static_cast<int>(specs.size()), item.name);
+        specs.push_back(item.spec);
     }
     menu.addSeparator();
     menu.addItem("Manage sounds...", [safe = juce::Component::SafePointer<MainComponent>(this)] {
@@ -2313,9 +2363,6 @@ void MainComponent::showTrackSlotMenu(const std::string& trackId, int slot, juce
     addModuleItems(m, false, 1000, *specs);
     addPluginItems(plugins, false, 1000, *specs);
     m.addSubMenu("Plugin effects", plugins);
-    juce::PopupMenu sounds;
-    addModuleItems(sounds, false, 1000, *specs, false);
-    m.addSubMenu("Faust and Wasm effects", sounds);
     m.addItem(1, "Faust file...");
     m.addSeparator();
     addRackItems(m, trackId, slot, false, [safe = juce::Component::SafePointer<MainComponent>(this), trackId, slot](const SlotSpec& spec) {
@@ -2415,7 +2462,9 @@ void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Co
     m.addSeparator();
     addRackItems(m, busId, slot, false, [safe = juce::Component::SafePointer<MainComponent>(this), busId, slot](const SlotSpec& spec) {
         std::string error;
-        if (safe && !safe->session_->setBusSlot(busId, slot, spec, error)) safe->log("Bus effect: " + juce::String(error));
+        if (!safe) return;
+        if (!safe->session_->setBusSlot(busId, slot, spec, error)) safe->log("Bus effect: " + juce::String(error));
+        else safe->noteSoundUsed(spec);
     });
     bool existing = false;
     for (const auto& b : session_->buses())
@@ -2438,6 +2487,7 @@ void MainComponent::showBusSlotMenu(const std::string& busId, int slot, juce::Co
             auto apply = [safe, busId, slot](const SlotSpec& spec) {
                 std::string error;
                 if (!safe->session_->setBusSlot(busId, slot, spec, error)) safe->log("Bus effect: " + juce::String(error));
+                else safe->noteSoundUsed(spec);
             };
             if (r == 3) apply({});
             else if (r >= 1000) {
@@ -2684,6 +2734,7 @@ void MainComponent::openRackDeviceEditor(const std::string& strip, int slot, con
 
 void MainComponent::setSlot(const std::string& trackId, int slot, const SlotSpec& spec) {
     if (spec.kind == "plugin") catalog_->noteUsed(juce::String(spec.pluginId));
+    noteSoundUsed(spec);
     closeEditor(slotKey(trackId, slot));
     session_->setSlot(trackId, slot, spec);
 }

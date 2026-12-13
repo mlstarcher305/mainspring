@@ -60,6 +60,8 @@ public:
         std::function<void(const std::string& track, int index, juce::Component& target)> midiFxMenu;
         std::function<void(const std::string& track, int index)> openMidiFxEditor;
         std::function<void(const juce::String&)> log;
+        // What a sound is, in a sentence, for the tip on its card's title ("" when nobody knows).
+        std::function<juce::String(const std::string& kind, const std::string& name, const std::string& path)> about;
         // A library item (plugin, sound, file) dropped on a strip; slot -1
         // means "wherever it fits".
         std::function<void(const std::string& strip, int slot, const LibraryItem& item)> dropItem;

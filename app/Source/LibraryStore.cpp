@@ -161,11 +161,22 @@ std::vector<LibraryItem> LibraryStore::recent(int max) const {
     return out;
 }
 
+std::vector<LibraryItem> LibraryStore::recentModules(bool instruments, int max) const {
+    std::vector<LibraryItem> out;
+    for (auto& i : recent(1000)) {
+        if (static_cast<int>(out.size()) >= max) break;
+        if (i.kind == LibraryItem::Kind::Module && i.preset.isEmpty() && !i.midiEffect && i.instrument == instruments)
+            out.push_back(std::move(i));
+    }
+    return out;
+}
+
 bool LibraryStore::matches(const LibraryItem& item, const juce::String& search) const {
     const auto words = juce::StringArray::fromTokens(search.trim(), true);
     if (words.isEmpty()) return true;
     const auto tags = tagsOf(item.key()).joinIntoString(" ");
-    const auto hay = item.name + " " + item.detail + " " + tags;
+    // Also by what it is: "reverb" finds a Plate, "guitar" an Amp.
+    const auto hay = item.name + " " + item.detail + " " + tags + " " + item.about;
     for (const auto& w : words)
         if (!hay.containsIgnoreCase(w)) return false;
     return true;

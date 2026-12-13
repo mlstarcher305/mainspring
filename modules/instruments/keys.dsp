@@ -16,6 +16,7 @@
 //   volume   output level in dB
 
 declare name "Electric Piano";
+declare category "Keys";
 declare options "[midi:on][nvoices:12]";
 
 import("stdfaust.lib");

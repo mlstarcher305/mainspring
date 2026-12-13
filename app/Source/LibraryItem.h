@@ -34,6 +34,7 @@ struct LibraryItem {
     bool instrument = false;   // Plugin, Module, Builtin: an instrument, not an effect
     bool midiEffect = false;   // goes in the MIDI-effect chain, in front of the instrument
     juce::String detail;       // what the browser shows next to the name (vendor, format, folder)
+    juce::String about;        // what it is, in a sentence: shown as a tip and found by search
     // A preset of a sound module: the module loads, then these values are
     // set and every other parameter goes to where it starts.
     juce::String preset;
@@ -139,6 +140,7 @@ struct LibraryItem {
         o->setProperty("midiEffect", midiEffect);
         o->setProperty("code", juce::String(spec.code));
         o->setProperty("detail", detail);
+        if (about.isNotEmpty()) o->setProperty("about", about);
         if (preset.isNotEmpty()) {
             o->setProperty("preset", preset);
             auto* values = new juce::DynamicObject();
@@ -167,6 +169,7 @@ struct LibraryItem {
         i.midiEffect = static_cast<bool>(v.getProperty("midiEffect", false));
         i.spec.code = v.getProperty("code", "").toString().toStdString();
         i.detail = v.getProperty("detail", "").toString();
+        i.about = v.getProperty("about", "").toString();
         i.preset = v.getProperty("preset", "").toString();
         if (auto* values = v.getProperty("presetValues", juce::var()).getDynamicObject())
             for (const auto& p : values->getProperties())

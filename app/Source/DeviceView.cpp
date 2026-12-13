@@ -35,6 +35,7 @@ constexpr int kStackedRackH = 240; // an open rack's chains and devices, stacked
 struct SlotView {
     juce::String name;  // what is loaded, or empty
     std::string kind;   // the slot's kind: "plugin", "faust", "builtin", ...
+    juce::String about; // what it is, in a sentence: the tip on the card's title
     juce::String error;
     bool bypass = false;
     float mix = 1.0f;
@@ -103,14 +104,21 @@ std::vector<std::string> guessKeyKnobs(const std::vector<ParameterValueInfo>& pa
 
 // ------------------------------------------------------------------ Card
 
-class DeviceView::Card final : public DeviceView::Tile, public juce::DragAndDropTarget {
+class DeviceView::Card final : public DeviceView::Tile, public juce::DragAndDropTarget, public juce::TooltipClient {
 public:
+    // Over the title: what the device is. Anywhere else on the card: what the panel says about cards.
+    juce::String getTooltip() override {
+        if (about_.isNotEmpty() && !folded() && header_.contains(getMouseXYRelative())) return about_;
+        return view_.cards_.getTooltip();
+    }
+
     Card(DeviceView& view, std::string strip, int slot, bool isTrack, const SlotView& sv)
         : view_(view), strip_(std::move(strip)), slot_(slot), isTrack_(isTrack), instrument_(isTrack && slot == 0),
           empty_(sv.name.isEmpty()), plugin_(sv.kind == "plugin"), rack_(sv.kind == "rack" && !sv.name.isEmpty()) {
         // Devices with their own window: plugins, and the Drum Machine's pads and steps.
         windowed_ = (plugin_ || sv.kind == "drums") && isTrack_;
         name_ = sv.name;
+        about_ = sv.about;
         error_ = sv.error;
         state_ = view_.cardState(slot_, name_);
         menu_.setTooltip(empty_ ? "Load something into this slot" : "Change, clear or open this slot");
@@ -914,7 +922,7 @@ private:
     bool bypassed_ = false, dragOver_ = false, updating_ = false, ownMix_ = false;
     int dropZone_ = 0;  // while dragging over: -1 insert before, 1 insert after, 0 replace
     bool dragged_ = false;
-    juce::String name_, error_;
+    juce::String name_, about_, error_;
     CardState state_;
     IconButton power_{"power", "On or off"};
     IconButton fold_{"fold", "Fold"};
@@ -1984,6 +1992,7 @@ void DeviceView::refresh() {
                 if (!sl.spec.empty()) v.name = sl.loadedName.empty() ? juce::String(sl.spec.name) : juce::String(sl.loadedName);
                 if (sl.loading) v.name = "Loading " + juce::String(sl.spec.name) + "...";
                 v.kind = sl.spec.kind;
+                if (host_.about && !sl.spec.empty()) v.about = host_.about(sl.spec.kind, sl.spec.name, sl.spec.path);
                 v.error = sl.error;
                 if (sl.bypassedForCpu) v.error = "Bypassed: too slow for real time";
                 slots.push_back(v);
@@ -1996,6 +2005,7 @@ void DeviceView::refresh() {
                     SlotView v;
                     if (!sl.kind.empty()) v.name = sl.loadedName.empty() ? juce::String(sl.name) : juce::String(sl.loadedName);
                     v.kind = sl.kind;
+                    if (host_.about && !sl.kind.empty()) v.about = host_.about(sl.kind, sl.name, sl.path);
                     v.error = sl.error;
                     slots.push_back(v);
                 }

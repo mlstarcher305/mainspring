@@ -36,6 +36,9 @@ finds the one. A preset there is a thing of its own. Double-click it or drag it 
 group, and its sound loads with the preset already set, as one undo step. Presets can be starred and tagged
 like anything else in the Library. They only show while you are searching, because there are a lot of them.
 
+The search also looks at what each sound is, in the sentence its tip shows: "reverb" finds Plate, Spring and
+Reverb and their presets, "guitar" finds Amp and Rotary.
+
 ## What comes with Signalbox
 
 | Module | Presets |
@@ -50,6 +53,7 @@ like anything else in the Library. They only show while you are searching, becau
 | FM | Start, Bell, Tubular, Electric bass, Slap bass, Clav, Brass, Glass pad, Buzz lead |
 | Supersaw | Start, Trance lead, Pluck, Big chords, Slow swell, Hoover-ish, Dark pad, Bass, one voice wide, Thin and mono |
 | Waves | Start, Glass pad, Opening pad, Snarl bass, Hollow lead, Reedy, Pluck, Slow sweep, Pure with a floor |
+| Choir | Ah, Ooh pad, Boys' choir, Monks, Wandering vowels, Breathy and close, Solo voice, Ee lead |
 
 The bundled effects have them too:
 
@@ -65,6 +69,7 @@ The bundled effects have them too:
 | Exciter | Air, Presence, Open a dull voice, Wake an old sample, Crisp drums, Just a touch |
 | Plate | Vocal plate, Snare plate, Short splash, Long and dark, Bright shimmer, Drum room stand-in, Wash |
 | Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
+| Dub Echo | Dotted eighth dub, Snare throw, Runaway, Worn tape slap, Thin and far, Clean and steady, Triplet skank, All wet, for a send |
 | EQ | Flat, Rumble cut, Vocal presence, Warm, Bright, Telephone, Scoop the mids, Kick, thump and click |
 | Filter | Low-pass, Slow sweep over four bars, Wobble on the quarter, Eighth note chop, Thin it out, Radio, Whistling peak |
 | Flanger | Jet, Slow metal, Hollow, Fast warble, Thicken |
@@ -76,13 +81,19 @@ The bundled effects have them too:
 | Phaser | Slow sweep, Deep and ringing, Fast swirl, Barely there, Low growl |
 | Pitch Shifter | Fifth above, Octave up, Octave down, Two octaves down, Doubler, Climbing octaves, Sinking fifths, Chipmunk |
 | Resonator | Major chord on drums, Minor, long, Open fifths, Deep octaves, Glass, Short and tuned, Seventh, strings only, Dark drone |
+| Shimmer | Halo, Cathedral organ, Open fifths, Floor underneath, Just a glint, Dark and slow, Plain reverb, All wet, for a send |
 | Spring | Amp tank, Surf, Dub snare, Short and dark, Tight slap, Long drip, All wet, for a send |
+| Pump | Four on the floor, Deep house pad, Just a nudge, Offbeat bass, Eighth note throb, Slow breath, every bar, Sixteenth flutter |
 | Reverb | Small room, Hall, Plate, Cathedral, Dark and long, Drum room, All wet, for a send |
 | Ring Mod | Bell, Robot voice, Tremolo, Shimmer, Slow beating, Metal, shifted up, Sinking, Wide clang |
 | Stutter | Sixteenths, Eighths, Buzz, Triplets, fading, Chopped, Backward eighths, Echo out, Under the band |
 | Tape | Light, Warm, Worn cassette, Hot, Wobble only |
 | Transient | Punch, Tight, Punch and tight, Soften, Bring up the room |
 | Tremolo | Eighths, Slow swell, Chopper, Triplet throb, Auto-pan, Fast pan, Amp tremolo |
+| Vowel | Ah, Talk box, Wow on the bar, Yoy yoy, every quarter, Small radio voice, Giant, Gentle colour, Slow drift, free |
+| Tune | In key, gently, Robot, Just a helping hand, Follow the chords, Every semitone, Harmony a third up, Octave below, in tune |
+| Harmony | A third above, Third and fifth, A third below, A sixth below, Fifth and octave, Octave below, Robot choir, Only the harmony |
+| Vinyl | Played a few times, Lo-fi beat, Found in the attic, Clean pressing, Warped, Crackle only, Seven inch single |
 | Vocoder | Robot, Clear words, Smooth choir, Small and bright, Giant, Whisper, Under the track |
 
 ## Where they are kept

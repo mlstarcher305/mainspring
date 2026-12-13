@@ -11,6 +11,7 @@
 //   gain     output level in dB
 
 declare name "Transient Shaper";
+declare category "Dynamics";
 
 import("stdfaust.lib");
 

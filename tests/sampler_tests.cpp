@@ -171,11 +171,11 @@ TEST_CASE("a track loads the sampler from a path, and says when it can't") {
             if (tr.id == t) return tr.slots[0].loadedName;
         return std::string();
     };
-    for (int i = 0; i < 200 && loaded() != "sampler"; ++i) {
+    for (int i = 0; i < 200 && loaded() != "Sampler"; ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
         s.idle();
     }
-    CHECK(loaded() == "sampler");
+    CHECK(loaded() == "Sampler");
 
     spec.path = (dir / "nope.wav").string();
     s.setSlot(t, 0, spec);

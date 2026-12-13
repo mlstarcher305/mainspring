@@ -13,6 +13,7 @@
 //   listen     1 = hear only the top part, to find the right frequency
 
 declare name "De-esser";
+declare category "Dynamics";
 
 import("stdfaust.lib");
 

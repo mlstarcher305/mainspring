@@ -17,6 +17,7 @@
 //   mix       0 = the sound as it came, 1 = only the grains
 
 declare name "Grains";
+declare category "Delay and reverb";
 
 import("stdfaust.lib");
 
