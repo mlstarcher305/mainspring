@@ -493,6 +493,52 @@ TEST_SUITE("modules") {
         checkSpeed("eq", r);
     }
 
+    TEST_CASE("leveler: quiet sound comes up and loud sound down to the target over seconds, no further than range, and it waits through silence") {
+        auto db = [](const AudioData& a, double from, double to) { return 20.0 * std::log10(std::max(rms(a, from, to), 1e-9)); };
+        auto ridden = [&](const AudioData& in, std::map<std::string, float> p) {
+            auto a = render(*load("effects/leveler.dsp", std::move(p)).processor, in.numFrames() / kRate, &in).audio;
+            CHECK(allFinite(a));
+            return a;
+        };
+        // A sine at 0.1 is -23 dB: it comes up 5 dB to the target of -18.
+        const auto quiet = sine(220.0, 6.0, 0.1);
+        const auto up = ridden(quiet, {{"speed", 0.5f}});
+        CHECK(db(quiet, 5.0, 6.0) == doctest::Approx(-23.0).epsilon(0.01));
+        CHECK(db(up, 5.0, 6.0) == doctest::Approx(-18.0).epsilon(0.01));
+        // It starts as it came and gets there by and by: sooner when speed is short.
+        CHECK(db(up, 0.0, 0.05) < -22.0);
+        const auto slowly = ridden(quiet, {{"speed", 4.f}});
+        CHECK(db(slowly, 1.0, 1.2) < db(up, 1.0, 1.2) - 2.0);
+        CHECK(db(slowly, 1.0, 1.2) > -23.0);
+        // A sine at 0.8 is -4.9 dB: 13 too loud, but it only goes down as far as range lets it.
+        const auto loud = sine(220.0, 6.0, 0.8);
+        CHECK(db(ridden(loud, {{"speed", 0.5f}}), 5.0, 6.0) == doctest::Approx(-13.9).epsilon(0.01));
+        CHECK(db(ridden(loud, {{"speed", 0.5f}, {"range", 18.f}}), 5.0, 6.0) == doctest::Approx(-18.0).epsilon(0.01));
+        CHECK(db(ridden(loud, {{"range", 0.f}}), 5.0, 6.0) == doctest::Approx(-4.95).epsilon(0.01));
+        CHECK(db(ridden(loud, {{"speed", 0.5f}, {"range", 18.f}, {"target", -10.f}}), 5.0, 6.0) == doctest::Approx(-10.0).epsilon(0.01));
+        // Through two seconds of silence it stays where it was, so the sound comes back at the target.
+        AudioData gap = sine(220.0, 6.0, 0.1);
+        for (auto& ch : gap.channels) std::fill(ch.begin() + long(3.0 * kRate), ch.begin() + long(5.0 * kRate), 0.0f);
+        const auto held = ridden(gap, {{"speed", 0.5f}});
+        CHECK(db(held, 5.05, 5.15) == doctest::Approx(-18.0).epsilon(0.03));
+        // Sound under `wait` is left alone too.
+        const auto faint = sine(220.0, 3.0, 0.002);
+        CHECK(db(ridden(faint, {{"speed", 0.2f}}), 2.0, 3.0) == doctest::Approx(db(faint, 2.0, 3.0)).epsilon(0.001));
+        CHECK(db(ridden(faint, {{"speed", 0.2f}, {"wait", -80.f}}), 2.0, 3.0) > db(faint, 2.0, 3.0) + 8.0);
+        // Both sides get the same turn.
+        AudioData lean = sine(220.0, 3.0, 0.1);
+        for (auto& v : lean.channels[1]) v *= 0.5f;
+        const auto both = ridden(lean, {{"speed", 0.3f}});
+        CHECK(rms(both, 2.0, 3.0, 1) == doctest::Approx(rms(both, 2.0, 3.0, 0) * 0.5).epsilon(0.001));
+
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/leveler.dsp", {{"speed", 0.5f}}).processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("leveler", ref.audio);
+        checkSpeed("leveler", ref);
+    }
+
     TEST_CASE("compressor: turns loud signals down by the ratio and leaves quiet ones alone") {
         auto m = load("effects/compressor.dsp", {{"knee", 0.f}, {"threshold", -20.f}, {"ratio", 4.f}});
         // A square wave at -2 dBFS (a steady level, so the detector does not

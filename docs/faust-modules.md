@@ -32,6 +32,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Tilt | `modules/effects/tilt.dsp` | One knob for brighter or darker: tips the sound around a pivot (tilt, pivot) |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
+| Leveler | `modules/effects/leveler.dsp` | Rides the volume slowly toward one level, like a hand on a fader, and waits through silence (target, speed, range, wait) |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
 | Dub Echo | `modules/effects/dub.dsp` | Tape-style echo whose repeats get thinner, dirtier and less steady, and build into a howl with feedback past 1 |
 | Duck Delay | `modules/effects/duckdelay.dsp` | Echo that stays out of the way while you play and comes up in the gaps (duck, recover, spread, level) |
@@ -571,6 +572,22 @@ says on which of them an echo falls. One hit on a snare comes back as a tresillo
 | mix | 0 to 1 | 0.3 | How loud the echoes are beside the sound itself |
 
 Both sides go into the echoes as one. A change of tempo moves the echoes at once, without bending their pitch.
+
+### Leveler
+
+Rides the volume slowly toward one level, like a hand on a fader: quiet passages come up and loud ones come
+down, over seconds, so the playing inside a phrase keeps its shape. The Compressor works on single notes; this
+works on whole lines, such as a singer who moves around the microphone or takes recorded on different days.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| target | -36 to -6 dB | -18 | The level it rides toward (measured over about a tenth of a second, on the louder side) |
+| speed | 0.2 to 8 s | 1.5 | How long it takes to get most of the way there |
+| range | 0 to 18 dB | 9 | The most it will turn up or down; 0 leaves the sound alone |
+| wait | -80 to -30 dB | -50 | Below this level it holds still, so silence and room noise are not turned up |
+
+It also holds still in the moment a sound stops or starts, so a gap does not send the fader up. Both sides get
+the same turn. It starts with the fader in the middle, so the first seconds of a project are as they came.
 
 ### Tilt
 
