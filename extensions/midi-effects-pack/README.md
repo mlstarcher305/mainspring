@@ -18,6 +18,12 @@ extension is on.
 | One note | Of all the keys held only one sounds: the lowest, the highest or the latest, moved by whole octaves if you like. In front of a bass, full left-hand chords give it only the root; in front of a lead, a chord track gives it only the top line. When the sounding key is let go the next one still held takes over, or nothing does ("When it is let go"). |
 | Lay back | Every note comes a little late. "Late" is a fixed amount in milliseconds, which sits a part behind the beat the way a drummer drags a backbeat. "Loose" is a different amount for every note, so a part drawn on the grid stops sounding like a machine. A note ends as late as it started, so its length stays the same, and the notes of a chord stay together unless "Chords" says every note is for itself. |
 
+Several of them come with presets, in a `NAME.presets.json` beside the
+`.wasm` file: see the Presets submenu of an effect's card, or
+`midifx.presets`. A preset file lists names and the values of the effect's
+parameters by id; [docs/PRESETS.md](../../docs/PRESETS.md#presets-for-midi-effects)
+has the format.
+
 The C sources are next to the `.wasm` files. Each is about 50 lines and uses
 [signalbox-midi.h](modules/signalbox-midi.h). Build one with:
 

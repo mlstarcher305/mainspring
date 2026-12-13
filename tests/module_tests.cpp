@@ -3755,8 +3755,10 @@ TEST_SUITE("modules") {
             const std::string file = entry.path().filename().string();
             const std::string ending = ".presets.json";
             if (file.size() <= ending.size() || file.compare(file.size() - ending.size(), ending.size(), ending) != 0) continue;
-            ++files;
             const auto rel = fs::relative(entry.path(), SIGNALBOX_MODULES_DIR).string();
+            // The built-in MIDI effects' presets have no module file; tests/contract/midifx-presets.test.mjs checks those.
+            if (rel.rfind("midi-effects", 0) == 0) continue;
+            ++files;
             CAPTURE(rel);
             std::ifstream in(entry.path());
             const auto doc = nlohmann::json::parse(in, nullptr, false);

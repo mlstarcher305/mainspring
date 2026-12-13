@@ -448,6 +448,45 @@ TEST_SUITE("midifx") {
         CHECK(s.midiEffects("keys").size() == 1);
     }
 
+    TEST_CASE("several parameters of a MIDI effect set together are one undo step") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        std::string error;
+        REQUIRE_MESSAGE(s.loadJson(kProject, {}, error), error);
+        REQUIRE_MESSAGE(s.addMidiEffect("keys", -1, builtin("arpeggiator"), error), error);
+        REQUIRE(s.setMidiEffectParameter("keys", 0, "gate", 0.9f, error));
+        auto value = [&](const std::string& id) {
+            const auto effects = s.midiEffects("keys");
+            for (const auto& p : effects[0].params)
+                if (p.info.id == id) return p.value;
+            return -1.0f;
+        };
+        // What is named is set (inside its range), what the effect does not have is skipped, and the
+        // rest goes back to how it starts.
+        CHECK(s.setMidiEffectParameters("keys", 0, {{"pattern", 2.f}, {"octaves", 9.f}, {"no such knob", 1.f}}, true, error) == 2);
+        CHECK(value("pattern") == doctest::Approx(2.0));
+        CHECK(value("octaves") == doctest::Approx(4.0));
+        CHECK(value("gate") == doctest::Approx(0.5));
+        // Without that, the rest stays.
+        REQUIRE(s.setMidiEffectParameter("keys", 0, "gate", 0.3f, error));
+        CHECK(s.setMidiEffectParameters("keys", 0, {{"rate", 1.f}}, false, error) == 1);
+        CHECK(value("gate") == doctest::Approx(0.3));
+        CHECK(value("pattern") == doctest::Approx(2.0));
+        // One undo each.
+        REQUIRE(s.undo());
+        CHECK(value("rate") == doctest::Approx(3.0));
+        REQUIRE(s.undo());
+        CHECK(value("gate") == doctest::Approx(0.5));
+        REQUIRE(s.undo());
+        CHECK(value("pattern") == doctest::Approx(0.0));
+        CHECK(value("octaves") == doctest::Approx(1.0));
+        CHECK(value("gate") == doctest::Approx(0.9));
+        // Nothing to set is no edit, and a place with no effect is an error.
+        CHECK(s.setMidiEffectParameters("keys", 0, {}, false, error) == 0);
+        CHECK(s.setMidiEffectParameters("keys", 3, {{"rate", 1.f}}, true, error) == -1);
+        CHECK(s.setMidiEffectParameters("nobody", 0, {{"rate", 1.f}}, true, error) == -1);
+    }
+
     TEST_CASE("live keys go through the arpeggiator with the transport stopped") {
         Session s;
         s.prepare(kRate, kBlock, 0, 2);

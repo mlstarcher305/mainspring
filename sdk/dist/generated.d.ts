@@ -3920,6 +3920,67 @@ export interface MidifxSetParameterParams {
 }
 /** Result of midifx.setParameter. */
 export type MidifxSetParameterResult = MidiEffect;
+/** Parameters of midifx.presets. */
+export interface MidifxPresetsParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The effect's place in the chain, from 0. */
+    index: number;
+}
+/** Result of midifx.presets. */
+export type MidifxPresetsResult = {
+    presets: Preset[];
+    /** Whether midifx.savePreset works for this effect. */
+    canSave: boolean;
+};
+/** Parameters of midifx.applyPreset. */
+export interface MidifxApplyPresetParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The effect's place in the chain, from 0. */
+    index: number;
+    /** The preset's name, from midifx.presets. */
+    name: string;
+}
+/** Result of midifx.applyPreset. */
+export type MidifxApplyPresetResult = {
+    name: string;
+    source: "module" | "user";
+    /** How many of the preset's values the module took. */
+    set: number;
+};
+/** Parameters of midifx.savePreset. */
+export interface MidifxSavePresetParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The effect's place in the chain, from 0. */
+    index: number;
+    /** What to call the preset. */
+    name: string;
+}
+/** Result of midifx.savePreset. */
+export type MidifxSavePresetResult = {
+    name: string;
+    source: "user";
+    /** The file it was written to. */
+    path: string;
+};
+/** Parameters of midifx.removePreset. */
+export interface MidifxRemovePresetParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The effect's place in the chain, from 0. */
+    index: number;
+    /** The preset's name, from midifx.presets. */
+    name: string;
+}
+/** Result of midifx.removePreset. */
+export type MidifxRemovePresetResult = {
+    /** The name of the preset that was removed. */
+    removed: string;
+    /** Where its file is now. */
+    movedTo: string;
+};
 /** Result of midifx.catalog. */
 export type MidifxCatalogResult = {
     effects: MidiEffectChoice[];
@@ -5017,6 +5078,22 @@ export interface Methods {
     "midifx.setParameter": {
         params: MidifxSetParameterParams;
         result: MidifxSetParameterResult;
+    };
+    "midifx.presets": {
+        params: MidifxPresetsParams;
+        result: MidifxPresetsResult;
+    };
+    "midifx.applyPreset": {
+        params: MidifxApplyPresetParams;
+        result: MidifxApplyPresetResult;
+    };
+    "midifx.savePreset": {
+        params: MidifxSavePresetParams;
+        result: MidifxSavePresetResult;
+    };
+    "midifx.removePreset": {
+        params: MidifxRemovePresetParams;
+        result: MidifxRemovePresetResult;
     };
     "midifx.catalog": {
         params: Record<string, never>;
@@ -6481,6 +6558,30 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue.
          */
         setParameter: (params: MidifxSetParameterParams) => Promise<MidifxSetParameterResult>;
+        /**
+         * List the presets of a MIDI effect.
+         * Presets are named sets of parameter values. A WebAssembly MIDI effect brings its own in a NAME.presets.json file beside it, the built-in effects (arpeggiator, chord, scale, note-length) come with theirs, and people save more with midifx.savePreset. A plugin has none here, and canSave is false for it. Sorted by name; a saved preset hides an effect's own preset of the same name. `current` marks the preset the effect's parameters sit on.
+         * Errors: NotFound.
+         */
+        presets: (params: MidifxPresetsParams) => Promise<MidifxPresetsResult>;
+        /**
+         * Set a MIDI effect's parameters to a preset.
+         * Every parameter the preset names goes to its value and the others go back to how they start, in one undo step. A value for a parameter the effect does not have is skipped; `set` counts the ones that were set.
+         * Errors: NotFound.
+         */
+        applyPreset: (params: MidifxApplyPresetParams) => Promise<MidifxApplyPresetResult>;
+        /**
+         * Save a MIDI effect's parameter values as a preset.
+         * Writes the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/midi-effects/EFFECT/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; an effect's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \ : * ? " < > |. Plugins keep their own presets and cannot be saved here.
+         * Errors: NotFound, InvalidValue, Unavailable, Failed.
+         */
+        savePreset: (params: MidifxSavePresetParams) => Promise<MidifxSavePresetResult>;
+        /**
+         * Remove a MIDI effect preset someone saved.
+         * Moves the preset's file to ~/.signalbox/removed, so a slip can be undone by moving it back. Presets that came with an effect stay; if a saved preset was hiding one of those, the effect's own shows again.
+         * Errors: NotFound, InvalidValue.
+         */
+        removePreset: (params: MidifxRemovePresetParams) => Promise<MidifxRemovePresetResult>;
         /**
          * What can go in a MIDI-effect chain on this computer.
          * The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.

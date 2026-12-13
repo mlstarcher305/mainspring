@@ -429,6 +429,30 @@ bool Session::setMidiEffectParameter(const std::string& trackId, int index, cons
     return true;
 }
 
+int Session::setMidiEffectParameters(const std::string& trackId, int index, const std::map<std::string, float>& values,
+                                     bool othersToDefault, std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    if (!m || index < 0 || index >= static_cast<int>(m->midiFx.size())) {
+        error = m ? "no MIDI effect " + std::to_string(index) : "no track " + trackId;
+        return -1;
+    }
+    // A copy: setting a parameter tells listeners, who may change the list.
+    const std::vector<ParameterInfo> infos = m->midiFx[static_cast<size_t>(index)].paramInfos;
+    // Nothing to set is no edit: no undo step for it.
+    if (infos.empty() || (values.empty() && !othersToDefault)) return 0;
+    EditScope editScope(*this, "Preset");
+    int named = 0;
+    for (const auto& info : infos) {
+        const auto it = values.find(info.id);
+        if (it == values.end() && !othersToDefault) continue;
+        if (it != values.end() && !std::isfinite(it->second)) continue;
+        std::string ignored;
+        if (setMidiEffectParameter(trackId, index, info.id, it != values.end() ? it->second : info.defaultValue, ignored) && it != values.end())
+            ++named;
+    }
+    return named;
+}
+
 std::vector<MidiEffectInfo> Session::midiEffects(const std::string& trackId) const {
     std::vector<MidiEffectInfo> out;
     const TrackModel* m = findModel(trackId);

@@ -1367,6 +1367,7 @@ private:
             if (safe && safe->view_.host_.midiFxMenu) safe->view_.host_.midiFxMenu(safe->track_, safe->index_, safe->menu_);
         });
         if (plugin_) m.addItem("Open its window", [this] { openEditor(); });
+        if (view_.host_.midiFxPresetItems) view_.host_.midiFxPresetItems(track_, index_, m);
         m.addItem("Move earlier", index_ > 0, false, [this] { move(index_ - 1); });
         m.addItem("Move later", index_ + 1 < count, false, [this] { move(index_ + 1); });
         m.addSeparator();

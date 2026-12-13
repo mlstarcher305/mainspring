@@ -517,6 +517,11 @@ public:
     bool setMidiEffectBypass(const std::string& trackId, int index, bool bypass, std::string& error);
     bool setMidiEffectParameter(const std::string& trackId, int index, const std::string& paramId, float value,
                                 std::string& error);
+    // Several of a MIDI effect's parameters in one undo step ("Preset").
+    // With `othersToDefault` the ones `values` does not name go back to how
+    // they start. Returns how many named values were set, or -1 with `error`.
+    int setMidiEffectParameters(const std::string& trackId, int index, const std::map<std::string, float>& values,
+                                bool othersToDefault, std::string& error);
     std::vector<MidiEffectInfo> midiEffects(const std::string& trackId) const;
 
     // The processor in that place (for opening a plugin's editor); null

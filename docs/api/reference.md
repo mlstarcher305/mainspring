@@ -14964,6 +14964,162 @@ await ms.midifx.setParameter({ track: "bells", index: 0, id: "nope", value: 1 })
 // error 1001
 ```
 
+### midifx.presets
+
+List the presets of a MIDI effect. Presets are named sets of parameter values. A WebAssembly MIDI effect brings its own in a NAME.presets.json file beside it, the built-in effects (arpeggiator, chord, scale, note-length) come with theirs, and people save more with midifx.savePreset. A plugin has none here, and canSave is false for it. Sorted by name; a saved preset hides an effect's own preset of the same name. `current` marks the preset the effect's parameters sit on.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The effect's place in the chain, from 0. (≥ 0, ≤ 63) |
+
+Result: `{ presets: Preset[]; /** Whether midifx.savePreset works for this effect. */ canSave: boolean; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Example, No such effect:
+
+```ts
+await ms.midifx.presets({ track: "bells", index: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.presets",
+  "params": {
+    "track": "bells",
+    "index": 0
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### midifx.applyPreset
+
+Set a MIDI effect's parameters to a preset. Every parameter the preset names goes to its value and the others go back to how they start, in one undo step. A value for a parameter the effect does not have is skipped; `set` counts the ones that were set.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The effect's place in the chain, from 0. (≥ 0, ≤ 63) |
+| `name` | `string` | yes | The preset's name, from midifx.presets. (1 to 80 characters) |
+
+Result: `{ name: string; source: "module" | "user"; /** How many of the preset's values the module took. */ set: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: `/signalbox/midifx/applyPreset` with arguments `track`, `index`, `name`
+
+Sends: `track.changed`
+
+Example, An unknown preset is not found (after midifx.add):
+
+```ts
+await ms.midifx.applyPreset({ track: "bells", index: 0, name: "No such preset" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.applyPreset",
+  "params": {
+    "track": "bells",
+    "index": 0,
+    "name": "No such preset"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### midifx.savePreset
+
+Save a MIDI effect's parameter values as a preset. Writes the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/midi-effects/EFFECT/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; an effect's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \ : * ? " < > |. Plugins keep their own presets and cannot be saved here.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The effect's place in the chain, from 0. (≥ 0, ≤ 63) |
+| `name` | `string` | yes | What to call the preset. (1 to 80 characters) |
+
+Result: `{ name: string; source: "user"; /** The file it was written to. */ path: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1003 Capability unavailable (This server was built without the capability the call needs.); 1006 Failed (A file operation failed; the message says why.)
+
+OSC: not available.
+
+Example, A name that cannot be a file's name (after midifx.add):
+
+```ts
+await ms.midifx.savePreset({ track: "bells", index: 0, name: "a/b" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.savePreset",
+  "params": {
+    "track": "bells",
+    "index": 0,
+    "name": "a/b"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### midifx.removePreset
+
+Remove a MIDI effect preset someone saved. Moves the preset's file to ~/.signalbox/removed, so a slip can be undone by moving it back. Presets that came with an effect stay; if a saved preset was hiding one of those, the effect's own shows again.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `index` | `number` | yes | The effect's place in the chain, from 0. (≥ 0, ≤ 63) |
+| `name` | `string` | yes | The preset's name, from midifx.presets. (1 to 80 characters) |
+
+Result: `{ /** The name of the preset that was removed. */ removed: string; /** Where its file is now. */ movedTo: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, An unknown preset is not found (after midifx.add):
+
+```ts
+await ms.midifx.removePreset({ track: "bells", index: 0, name: "No such preset" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "midifx.removePreset",
+  "params": {
+    "track": "bells",
+    "index": 0,
+    "name": "No such preset"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### midifx.catalog
 
 What can go in a MIDI-effect chain on this computer. The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.

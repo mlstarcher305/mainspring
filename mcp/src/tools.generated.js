@@ -8724,6 +8724,155 @@ export const tools = [
     }
   },
   {
+    "name": "midifx_presets",
+    "method": "midifx.presets",
+    "description": "List the presets of a MIDI effect.\n\nPresets are named sets of parameter values. A WebAssembly MIDI effect brings its own in a NAME.presets.json file beside it, the built-in effects (arpeggiator, chord, scale, note-length) come with theirs, and people save more with midifx.savePreset. A plugin has none here, and canSave is false for it. Sorted by name; a saved preset hides an effect's own preset of the same name. `current` marks the preset the effect's parameters sit on.\n\nCan fail with: 1001 Not found.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "The effect's place in the chain, from 0."
+        }
+      },
+      "required": [
+        "track",
+        "index"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_applyPreset",
+    "method": "midifx.applyPreset",
+    "description": "Set a MIDI effect's parameters to a preset.\n\nEvery parameter the preset names goes to its value and the others go back to how they start, in one undo step. A value for a parameter the effect does not have is skipped; `set` counts the ones that were set.\n\nCan fail with: 1001 Not found.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "The effect's place in the chain, from 0."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "The preset's name, from midifx.presets."
+        }
+      },
+      "required": [
+        "track",
+        "index",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_savePreset",
+    "method": "midifx.savePreset",
+    "description": "Save a MIDI effect's parameter values as a preset.\n\nWrites the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/midi-effects/EFFECT/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; an effect's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \\ : * ? \" < > |. Plugins keep their own presets and cannot be saved here.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1003 Capability unavailable; 1006 Failed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "The effect's place in the chain, from 0."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "What to call the preset."
+        }
+      },
+      "required": [
+        "track",
+        "index",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "midifx_removePreset",
+    "method": "midifx.removePreset",
+    "description": "Remove a MIDI effect preset someone saved.\n\nMoves the preset's file to ~/.signalbox/removed, so a slip can be undone by moving it back. Presets that came with an effect stay; if a saved preset was hiding one of those, the effect's own shows again.\n\nCan fail with: 1001 Not found; 1004 Invalid value.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63,
+          "description": "The effect's place in the chain, from 0."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "The preset's name, from midifx.presets."
+        }
+      },
+      "required": [
+        "track",
+        "index",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "midifx_catalog",
     "method": "midifx.catalog",
     "description": "What can go in a MIDI-effect chain on this computer.\n\nThe built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.",

@@ -173,7 +173,52 @@ signalbox slots set t2 0 faust --path modules/instruments/organ.dsp
 signalbox mixer apply-preset t2 0 Jazz
 ```
 
+## Presets for MIDI effects
+
+MIDI effects, the ones in front of a track's instrument, keep presets the same way. Open the **...** menu on
+a MIDI effect's card in the Devices view and choose **Presets**: the effect's own are listed with a tick on
+the one it is on, **Save preset...** keeps the settings as they are under a name, and **Remove** takes one
+of your own away. Choosing a preset is one undo step.
+
+| Effect | Presets |
+| --- | --- |
+| Arpeggiator | Up in sixteenths, Up and down, two octaves, Slow thumb, Triplet rise, Sparkle, Pulsing chord, Swung and short, Latched, as played, From the outside in |
+| Note length | Eighths, Short stabs, Quarter notes, Whole bars |
+| Note echo (MIDI effects pack) | Three eighths, Dotted eighths, fading, Rising fifths, Falling octaves, One answer, a beat later, Triplet tumble |
+| Ratchet (pack) | Doubles, Triplet threes, Buzz roll, Now and then, Eighths, dying away |
+| Velocity (pack) | As played, Soft touch, Even, Loose hands, Hard |
+| Strum (pack) | Strum up, Quick flick, Slow harp, Down, Up, then down |
+| Lay back (pack) | A little behind, Dragging backbeat, Loose hands, Sloppy on purpose, On time |
+
+Where they are kept:
+
+- A **WebAssembly MIDI effect** brings its presets in a `NAME.presets.json` beside its `.wasm` file, in the
+  format above. `values` maps the ids of its parameters (what `midifx.list` shows) to numbers.
+- The **built-in effects** have no file of their own, so theirs are in the modules that come with Signalbox:
+  `modules/midi-effects/arpeggiator.presets.json`, `note-length.presets.json`, and `chord` and `scale` if
+  someone writes them.
+- **Presets you save** go to `~/.signalbox/presets/midi-effects/EFFECT/NAME.json`, apart from the presets of
+  sounds, so an effect and a sound with the same name do not share a folder.
+- A **plugin** used as a MIDI effect keeps its own presets; it lists none here and cannot save one.
+
+| Call | Does |
+| --- | --- |
+| `midifx.presets {track, index}` | Lists the presets (`name`, `source`, `current: true` on the one the effect is on) and says whether it can save any (`canSave`) |
+| `midifx.applyPreset {track, index, name}` | Sets the parameters the preset names and puts the rest back to how they start, one undo step; answers how many values the effect took |
+| `midifx.savePreset {track, index, name}` | Writes the current values to the presets folder |
+| `midifx.removePreset {track, index, name}` | Moves one of your own presets to `~/.signalbox/removed` |
+
+```sh
+signalbox midifx add t2 builtin --name arpeggiator
+signalbox midifx presets t2 0
+signalbox midifx apply-preset t2 0 Sparkle
+```
+
 ## For people changing the code
+
+`Session::setMidiEffectParameters` sets several of a MIDI effect's parameters as one undo step, and
+`midiEffectModule` in `server/src/ApiHostPresets.cpp` says which file an effect's presets hang on.
+
 
 `api::currentPreset(presets, parameters)` in `ApiHost.h` is the one place that decides which preset a sound is on;
 `mixer.presets` and the device cards both ask it.

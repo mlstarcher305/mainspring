@@ -48,6 +48,11 @@ and `catalog` are in the [API reference](api/). Each change sends
 `track.changed`, and `tracks.get` shows the chain as `midiEffects`. Parameters
 that pick from a list carry `choices` (their names for 0, 1, 2 ...).
 
+Effects have presets: `midifx.presets`, `applyPreset`, `savePreset` and
+`removePreset`, and the Presets submenu of an effect's card. The arpeggiator
+and several effects of the pack come with some. See
+[PRESETS.md](PRESETS.md#presets-for-midi-effects).
+
 ## Libraries of MIDI effects
 
 Anything that loads into a slot can be a MIDI effect once it says so:

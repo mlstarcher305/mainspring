@@ -3697,6 +3697,53 @@ Example, arpeggiate in eighths:
 signalbox midifx set-parameter bells 0 rate 1
 ```
 
+### signalbox midifx presets
+
+List the presets of a MIDI effect.
+
+```
+signalbox midifx presets <track> <index>
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The effect's place in the chain, from 0.
+
+### signalbox midifx apply-preset
+
+Set a MIDI effect's parameters to a preset.
+
+```
+signalbox midifx apply-preset <track> <index> <name>
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The effect's place in the chain, from 0.
+- `<name>` (string): The preset's name, from midifx.presets.
+
+### signalbox midifx save-preset
+
+Save a MIDI effect's parameter values as a preset.
+
+```
+signalbox midifx save-preset <track> <index> <name>
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The effect's place in the chain, from 0.
+- `<name>` (string): What to call the preset.
+
+### signalbox midifx remove-preset
+
+Remove a MIDI effect preset someone saved.
+
+```
+signalbox midifx remove-preset <track> <index> <name>
+```
+
+- `<track>` (string): The track's id.
+- `<index>` (integer): The effect's place in the chain, from 0.
+- `<name>` (string): The preset's name, from midifx.presets.
+
 ### signalbox midifx catalog
 
 What can go in a MIDI-effect chain on this computer.

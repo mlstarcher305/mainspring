@@ -178,6 +178,7 @@ private:
     // Factory programs, saved presets and "Save preset..." for a plugin slot.
     void addPresetItems(juce::PopupMenu& menu, const std::string& trackId, int slot);
     void addModulePresetItems(juce::PopupMenu& menu, const std::string& strip, int slot);
+    void addMidiFxPresetItems(juce::PopupMenu& menu, const std::string& track, int index);
     void showAddMenu();
     void openDemo();
     void toggleLoop();

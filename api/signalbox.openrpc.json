@@ -23815,6 +23815,394 @@
       ]
     },
     {
+      "name": "midifx.presets",
+      "summary": "List the presets of a MIDI effect.",
+      "description": "Presets are named sets of parameter values. A WebAssembly MIDI effect brings its own in a NAME.presets.json file beside it, the built-in effects (arpeggiator, chord, scale, note-length) come with theirs, and people save more with midifx.savePreset. A plugin has none here, and canSave is false for it. Sorted by name; a saved preset hides an effect's own preset of the same name. `current` marks the preset the effect's parameters sit on.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "The effect's place in the chain, from 0.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "presets",
+            "canSave"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "presets": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Preset"
+              }
+            },
+            "canSave": {
+              "type": "boolean",
+              "description": "Whether midifx.savePreset works for this effect."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "No such effect",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "index",
+              "value": 0
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "slots"
+    },
+    {
+      "name": "midifx.applyPreset",
+      "summary": "Set a MIDI effect's parameters to a preset.",
+      "description": "Every parameter the preset names goes to its value and the others go back to how they start, in one undo step. A value for a parameter the effect does not have is skipped; `set` counts the ones that were set.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "The effect's place in the chain, from 0.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        },
+        {
+          "name": "name",
+          "description": "The preset's name, from midifx.presets.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "name",
+            "source",
+            "set"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "module",
+                "user"
+              ]
+            },
+            "set": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many of the preset's values the module took."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track",
+          "index",
+          "name"
+        ]
+      },
+      "x-emits": [
+        "track.changed"
+      ],
+      "examples": [
+        {
+          "name": "An unknown preset is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "index",
+              "value": 0
+            },
+            {
+              "name": "name",
+              "value": "No such preset"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "midifx.add",
+              "params": {
+                "track": "bells",
+                "kind": "builtin",
+                "name": "arpeggiator"
+              }
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "slots"
+    },
+    {
+      "name": "midifx.savePreset",
+      "summary": "Save a MIDI effect's parameter values as a preset.",
+      "description": "Writes the current value of every parameter to a file in the presets folder of this computer (~/.signalbox/presets/midi-effects/EFFECT/NAME.json), where every project finds it. Saving under a name that exists replaces that preset; an effect's own presets are never changed, a saved one of the same name is shown instead. The name is also the file's name, so it cannot hold / \\ : * ? \" < > |. Plugins keep their own presets and cannot be saved here.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "The effect's place in the chain, from 0.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        },
+        {
+          "name": "name",
+          "description": "What to call the preset.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "name",
+            "source",
+            "path"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "user"
+              ]
+            },
+            "path": {
+              "type": "string",
+              "description": "The file it was written to."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/Unavailable"
+        },
+        {
+          "$ref": "#/components/errors/Failed"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "A name that cannot be a file's name",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "index",
+              "value": 0
+            },
+            {
+              "name": "name",
+              "value": "a/b"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "midifx.add",
+              "params": {
+                "track": "bells",
+                "kind": "builtin",
+                "name": "arpeggiator"
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "slots"
+    },
+    {
+      "name": "midifx.removePreset",
+      "summary": "Remove a MIDI effect preset someone saved.",
+      "description": "Moves the preset's file to ~/.signalbox/removed, so a slip can be undone by moving it back. Presets that came with an effect stay; if a saved preset was hiding one of those, the effect's own shows again.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "index",
+          "description": "The effect's place in the chain, from 0.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        },
+        {
+          "name": "name",
+          "description": "The preset's name, from midifx.presets.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed",
+            "movedTo"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "removed": {
+              "type": "string",
+              "description": "The name of the preset that was removed."
+            },
+            "movedTo": {
+              "type": "string",
+              "description": "Where its file is now."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [],
+      "examples": [
+        {
+          "name": "An unknown preset is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "index",
+              "value": 0
+            },
+            {
+              "name": "name",
+              "value": "No such preset"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "midifx.add",
+              "params": {
+                "track": "bells",
+                "kind": "builtin",
+                "name": "arpeggiator"
+              }
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "slots"
+    },
+    {
       "name": "midifx.catalog",
       "summary": "What can go in a MIDI-effect chain on this computer.",
       "description": "The built-in effects, then the WebAssembly MIDI effects that are turned on in Settings > Extensions (from the modules folders and from extensions such as the MIDI effects pack). Plugins are listed by the desktop app's plugin browser.",

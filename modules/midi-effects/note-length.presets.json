@@ -1,0 +1,27 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "Eighths",
+      "values": {}
+    },
+    {
+      "name": "Short stabs",
+      "values": {
+        "length": 0
+      }
+    },
+    {
+      "name": "Quarter notes",
+      "values": {
+        "length": 3
+      }
+    },
+    {
+      "name": "Whole bars",
+      "values": {
+        "length": 5
+      }
+    }
+  ]
+}

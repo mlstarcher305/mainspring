@@ -11,6 +11,12 @@
 // a module can ship its sounds with it. Presets a person saves go to
 // ~/.signalbox/presets/NAME/PRESET.json, one file each, and win over a
 // module's own preset of the same name. See docs/PRESETS.md.
+//
+// MIDI effects have the same (midifx.presets, midifx.applyPreset,
+// midifx.savePreset, midifx.removePreset): a WebAssembly effect's own sit
+// beside its file, a built-in effect's in the bundled modules folder under
+// midi-effects/NAME.presets.json, and a person's go to
+// ~/.signalbox/presets/midi-effects/NAME/PRESET.json.
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -73,17 +79,46 @@ static fs::path presetModule(Session& session, const std::string& strip, int slo
     return fs::path(copy.spec.path);
 }
 
-static fs::path userPresetFolder(const std::string& modulesDir, const fs::path& module) {
+static fs::path userPresetFolder(const std::string& modulesDir, const fs::path& module, const std::string& group = {}) {
     if (modulesDir.empty() || module.empty()) return {};
-    return fs::path(modulesDir).parent_path() / "presets" / module.stem();
+    const fs::path presets = fs::path(modulesDir).parent_path() / "presets";
+    return (group.empty() ? presets : presets / group) / module.stem();
 }
 
-std::vector<ModulePreset> modulePresets(const std::string& modulesDir, const fs::path& module) {
+// What a MIDI effect's presets hang on. A WebAssembly effect: its file. A
+// built-in one has no file, so it gets a name for one in the bundled
+// modules folder, midi-effects/NAME, and its own presets are in
+// midi-effects/NAME.presets.json there. Empty for a plugin.
+static fs::path midiEffectModule(const std::string& bundledModulesDir, const MidiEffectInfo& fx) {
+    if (fx.spec.kind == "wasm" && !fx.spec.path.empty()) return fs::path(fx.spec.path);
+    if (fx.spec.kind == "builtin" && !fx.spec.name.empty() && !bundledModulesDir.empty())
+        return fs::path(bundledModulesDir) / "midi-effects" / ((fx.spec.name == "arp" ? std::string("arpeggiator") : fx.spec.name) + ".builtin");
+    return {};
+}
+
+static const char* const kMidiGroup = "midi-effects";
+
+// Writes a person's preset file and says where.
+static fs::path writePreset(const fs::path& folder, const fs::path& module, const std::string& name, const json& values) {
+    if (folder.empty()) throw ApiError(errc::Unavailable, "This Signalbox has no folder to keep presets in");
+    if (!nameOk(name))
+        throw ApiError(errc::InvalidValue, "A preset's name is also its file's name: up to 80 characters, without / \\ : * ? \" < > |",
+                       json{{"name", name}});
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    const fs::path file = folder / (name + ".json");
+    std::ofstream out(file, std::ios::trunc);
+    out << json{{"format", "signalbox-preset"}, {"name", name}, {"module", module.stem().string()}, {"values", values}}.dump(2) << "\n";
+    if (!out) throw ApiError(errc::Failed, "Could not write " + file.string());
+    return file;
+}
+
+std::vector<ModulePreset> modulePresets(const std::string& modulesDir, const fs::path& module, const std::string& group) {
     std::vector<Preset> list;
     if (module.empty()) return list;
     // A person's own, one file each.
     std::error_code ec;
-    const fs::path folder = userPresetFolder(modulesDir, module);
+    const fs::path folder = userPresetFolder(modulesDir, module, group);
     if (!folder.empty() && fs::is_directory(folder, ec))
         for (const auto& f : fs::directory_iterator(folder, ec)) {
             if (f.path().extension() != ".json") continue;
@@ -215,21 +250,9 @@ void ApiHost::bindPresets() {
         const std::string name = p["name"].get<std::string>();
         if (module.empty())
             throw ApiError(errc::InvalidValue, "Presets are for sound modules (Faust and WebAssembly files); this slot holds something else");
-        const fs::path folder = userPresetFolder(options_.modulesDir, module);
-        if (folder.empty()) throw ApiError(errc::Unavailable, "This Signalbox has no folder to keep presets in");
-        if (!nameOk(name))
-            throw ApiError(errc::InvalidValue, "A preset's name is also its file's name: up to 80 characters, without / \\ : * ? \" < > |",
-                           json{{"name", name}});
         json values = json::object();
         for (const auto& v : session_.parameters(strip, slot)) values[v.info.id] = v.value;
-        std::error_code ec;
-        fs::create_directories(folder, ec);
-        const fs::path file = folder / (name + ".json");
-        {
-            std::ofstream out(file, std::ios::trunc);
-            out << json{{"format", "signalbox-preset"}, {"name", name}, {"module", module.stem().string()}, {"values", values}}.dump(2) << "\n";
-            if (!out) throw ApiError(errc::Failed, "Could not write " + file.string());
-        }
+        const fs::path file = writePreset(userPresetFolder(options_.modulesDir, module), module, name, values);
         Preset saved;
         saved.name = name;
         saved.user = true;
@@ -245,6 +268,93 @@ void ApiHost::bindPresets() {
         const Preset preset = find(module, p["name"].get<std::string>());
         if (!preset.user)
             throw ApiError(errc::InvalidValue, preset.name + " comes with the module; only presets you saved can be removed",
+                           json{{"name", preset.name}});
+        return json{{"removed", preset.name}, {"movedTo", removeToTrash(preset.file.string())}};
+    });
+
+    // ---- The same for the effects of a track's MIDI-effect chain. ----
+    // The effect at that place, or "no such track" and "no such effect" as the other midifx calls say them.
+    auto effectOf = [this](const json& p, std::string& track, int& index) {
+        track = p["track"].get<std::string>();
+        index = p["index"].get<int>();
+        std::string error;
+        if (session_.setMidiEffectParameters(track, index, {}, false, error) < 0)
+            throw ApiError(errc::NotFound, error, json{{"track", track}, {"index", index}});
+        return session_.midiEffects(track)[static_cast<size_t>(index)];
+    };
+    auto midiPresets = [this](const MidiEffectInfo& fx) {
+        return modulePresets(options_.modulesDir, midiEffectModule(options_.bundledModulesDir, fx), kMidiGroup);
+    };
+    auto midiFind = [midiPresets](const MidiEffectInfo& fx, const std::string& name) {
+        for (auto& p : midiPresets(fx))
+            if (p.name == name) return p;
+        throw ApiError(errc::NotFound, "No preset named " + name, json{{"name", name}});
+    };
+    auto nowOf = [](const MidiEffectInfo& fx) {
+        std::vector<ParameterValueInfo> now;
+        for (const auto& p : fx.params) {
+            ParameterValueInfo v;
+            v.info = p.info;
+            v.value = p.value;
+            now.push_back(std::move(v));
+        }
+        return now;
+    };
+
+    api_->on("midifx.presets", [this, effectOf, midiPresets, nowOf, presetJson](const json& p, CallContext&) {
+        std::string track;
+        int index = 0;
+        const MidiEffectInfo fx = effectOf(p, track, index);
+        const fs::path module = midiEffectModule(options_.bundledModulesDir, fx);
+        const auto presets = midiPresets(fx);
+        const std::string on = currentPreset(presets, nowOf(fx));
+        json list = json::array();
+        for (const auto& one : presets) {
+            json j = presetJson(one);
+            if (!on.empty() && one.name == on) j["current"] = true;
+            list.push_back(std::move(j));
+        }
+        return json{{"presets", list}, {"canSave", !userPresetFolder(options_.modulesDir, module, kMidiGroup).empty()}};
+    });
+
+    api_->on("midifx.applyPreset", [this, effectOf, midiFind, presetJson](const json& p, CallContext&) {
+        std::string track;
+        int index = 0;
+        const MidiEffectInfo fx = effectOf(p, track, index);
+        const Preset preset = midiFind(fx, p["name"].get<std::string>());
+        std::string error;
+        const int set = session_.setMidiEffectParameters(track, index, preset.values, true, error);
+        if (set < 0) throw ApiError(errc::NotFound, error);
+        json out = presetJson(preset);
+        out["set"] = set;
+        return out;
+    });
+
+    api_->on("midifx.savePreset", [this, effectOf, presetJson](const json& p, CallContext&) {
+        std::string track;
+        int index = 0;
+        const MidiEffectInfo fx = effectOf(p, track, index);
+        const fs::path module = midiEffectModule(options_.bundledModulesDir, fx);
+        if (module.empty())
+            throw ApiError(errc::InvalidValue, "Presets are for built-in and WebAssembly MIDI effects; a plugin keeps its own");
+        json values = json::object();
+        for (const auto& v : fx.params) values[v.info.id] = v.value;
+        const fs::path file = writePreset(userPresetFolder(options_.modulesDir, module, kMidiGroup), module, p["name"].get<std::string>(), values);
+        Preset saved;
+        saved.name = p["name"].get<std::string>();
+        saved.user = true;
+        json out = presetJson(saved);
+        out["path"] = file.string();
+        return out;
+    });
+
+    api_->on("midifx.removePreset", [this, effectOf, midiFind](const json& p, CallContext&) {
+        std::string track;
+        int index = 0;
+        const MidiEffectInfo fx = effectOf(p, track, index);
+        const Preset preset = midiFind(fx, p["name"].get<std::string>());
+        if (!preset.user)
+            throw ApiError(errc::InvalidValue, preset.name + " comes with the effect; only presets you saved can be removed",
                            json{{"name", preset.name}});
         return json{{"removed", preset.name}, {"movedTo", removeToTrash(preset.file.string())}};
     });

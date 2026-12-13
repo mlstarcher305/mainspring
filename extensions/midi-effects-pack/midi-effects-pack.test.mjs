@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
 test('its eleven MIDI effects show up and load into a MIDI track', async () => {
@@ -314,4 +314,30 @@ test('Lay back: every note comes late by a fixed and a loose amount, ends as lat
   fx.set('late', 20);
   assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0xb0, 123, 0, 10]]), [[0xb0, 123, 0, 10]]);
   assert.deepEqual(fx.block([]), []);
+});
+
+test('the presets beside the effects name parameters the effect has, at values it takes', async () => {
+  const folder = new URL('./modules/', import.meta.url);
+  const files = readdirSync(folder).filter((f) => f.endsWith('.presets.json'));
+  assert.ok(files.length >= 5);
+  for (const file of files) {
+    const name = file.replace('.presets.json', '');
+    assert.ok(existsSync(new URL(`${name}.wasm`, folder)), `${file} is beside its effect`);
+    const fx = await load(name);
+    const { format, presets } = JSON.parse(readFileSync(new URL(file, folder), 'utf8'));
+    assert.equal(format, 'signalbox-presets');
+    assert.ok(presets.length >= 3, file);
+    assert.equal(new Set(presets.map((p) => p.name)).size, presets.length, `${file}: every name once`);
+    // The first one is the effect as it starts.
+    assert.deepEqual(presets[0].values, {}, file);
+    for (const preset of presets) {
+      assert.match(preset.name, /^[^/\\:*?"<>|]{1,80}$/, `${file}: ${preset.name}`);
+      for (const [id, value] of Object.entries(preset.values)) {
+        const param = fx.params.find((p) => p.id === id);
+        assert.ok(param, `${file}: ${preset.name} names ${id}`);
+        assert.ok(value >= param.min && value <= param.max, `${file}: ${preset.name} sets ${id} to ${value}`);
+        if (param.choices) assert.ok(Number.isInteger(value), `${file}: ${preset.name} picks a whole choice for ${id}`);
+      }
+    }
+  }
 });

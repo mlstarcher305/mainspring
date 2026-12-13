@@ -1,0 +1,36 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    {
+      "name": "A little behind",
+      "values": {}
+    },
+    {
+      "name": "Dragging backbeat",
+      "values": {
+        "late": 28
+      }
+    },
+    {
+      "name": "Loose hands",
+      "values": {
+        "late": 0,
+        "loose": 14
+      }
+    },
+    {
+      "name": "Sloppy on purpose",
+      "values": {
+        "late": 10,
+        "loose": 40,
+        "chords": 0
+      }
+    },
+    {
+      "name": "On time",
+      "values": {
+        "late": 0
+      }
+    }
+  ]
+}
