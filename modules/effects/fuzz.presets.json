@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Wall of fuzz", "values": {} },
+    { "name": "Octave up", "values": { "octave": 1, "fuzz": 42, "tone": 0.6 } },
+    { "name": "Dying battery", "values": { "sputter": 0.7, "fuzz": 48, "tone": 0.4 } },
+    { "name": "Dark and thick", "values": { "tone": 0.1, "fuzz": 40, "level": -4 } },
+    { "name": "Thin rasp", "values": { "tone": 0.95, "fuzz": 30 } },
+    { "name": "Just a little hair", "values": { "fuzz": 14, "tone": 0.45, "mix": 0.5, "level": -3 } },
+    { "name": "Synth shredder", "values": { "fuzz": 60, "octave": 0.5, "sputter": 0.3, "tone": 0.55, "level": -9 } }
+  ]
+}

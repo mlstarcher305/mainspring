@@ -56,6 +56,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
 | Overdrive | `modules/effects/overdrive.dsp` | Warmth to fuzz: drive into a soft ceiling, `bite` for a buzzier, lopsided edge, tone, level, mix |
+| Fuzz | `modules/effects/fuzz.dsp` | Fuzz box: a nearly square, buzzing wall of sound with an octave above on top, a sputter that cuts quiet notes out, and a scooped tone |
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
 | Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
@@ -755,6 +756,23 @@ For the saturation and wow of tape without the dust use Tape.
 
 Lows under 120 Hz are trimmed before the ceiling so bass notes stay clear. For a bass that keeps its bottom,
 turn `mix` down so the original comes through beside the driven sound.
+
+### Fuzz
+
+A fuzz box. The sound is pushed so far into a hard ceiling that it comes out nearly square, thick and buzzing,
+and holds its level as a note fades.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| fuzz | 6 to 60 dB | 36 | How hard the sound is pushed |
+| octave | 0 to 1 | 0 | How much of the folded-over wave is mixed in, which sings an octave above the note |
+| sputter | 0 to 1 | 0 | Notes quieter than this break up and cut out, like a pedal on a dying battery |
+| tone | 0 to 1 | 0.5 | 0 = dark, 0.5 = the middle scooped out, 1 = thin and bright |
+| level | -30 to 12 dB | -6 | Output level of the fuzz |
+| mix | 0 to 1 | 1 | 0 = the original only, 1 = the fuzz only |
+
+The octave is clearest on single notes high up the neck; chords turn to a ring-modulated clang, which is
+its own sound. Overdrive is the gentler one: it keeps the playing's dynamics, and Fuzz flattens them.
 
 ### Gate
 

@@ -1172,6 +1172,52 @@ TEST_SUITE("modules") {
         checkSpeed("amp", ref);
     }
 
+    TEST_CASE("fuzz: a nearly square wave that holds its level, with an octave above, a sputter and a scooped tone") {
+        const auto in = sine(220.0, 1.0, 0.3);
+        auto fuzzed = [&](std::map<std::string, float> p, const AudioData& from) {
+            if (!p.count("level")) p["level"] = 0.f;
+            auto a = render(*load("effects/fuzz.dsp", std::move(p)).processor, 1.0, &from).audio;
+            CHECK(allFinite(a));
+            CHECK(peak(a) < 2.0);
+            return a;
+        };
+        // Mix 0 is the original.
+        CHECK(rms(fuzzed({{"mix", 0.f}}, in), 0.3, 1.0) == doctest::Approx(rms(in, 0.3, 1.0)).epsilon(0.005));
+        // Before the tone, the fuzz is nearly a square wave: odd overtones at about a third and a fifth of
+        // the note. Seen here through the dark end of the tone, which leaves the low ones nearly alone.
+        const auto dark = fuzzed({{"tone", 0.f}}, in);
+        CHECK(partialAt(dark, 660.0) > 0.15 * partialAt(dark, 220.0));
+        CHECK(partialAt(dark, 440.0) < 0.2 * partialAt(dark, 660.0) + 0.1 * partialAt(dark, 220.0));
+        // It holds its level: a note ten times quieter comes out nearly as loud.
+        const auto faint = sine(220.0, 1.0, 0.03);
+        CHECK(rms(fuzzed({{"tone", 0.f}}, faint), 0.5, 1.0) > 0.7 * rms(dark, 0.5, 1.0));
+        // Less fuzz leaves the quiet note quieter.
+        CHECK(rms(fuzzed({{"tone", 0.f}, {"fuzz", 6.f}}, faint), 0.5, 1.0) < 0.3 * rms(dark, 0.5, 1.0));
+        // Octave: the octave above takes over from the note itself.
+        const auto up = fuzzed({{"tone", 0.f}, {"octave", 1.f}}, in);
+        CHECK(partialAt(up, 440.0) > 2.0 * partialAt(up, 220.0));
+        CHECK(partialAt(dark, 440.0) < 0.5 * partialAt(dark, 220.0));
+        // Sputter: a quiet note is cut out, a loud one still gets through.
+        CHECK(rms(fuzzed({{"sputter", 1.f}}, faint), 0.5, 1.0) < 1e-4);
+        const auto loud = sine(220.0, 1.0, 0.8);
+        CHECK(rms(fuzzed({{"sputter", 1.f}}, loud), 0.5, 1.0) > 0.5 * rms(fuzzed({}, loud), 0.5, 1.0));
+        // Tone: dark keeps the bottom, bright keeps the top, and the middle has the least in the middle.
+        const auto bright = fuzzed({{"tone", 1.f}}, in), scooped = fuzzed({{"tone", 0.5f}}, in);
+        CHECK(partialAt(dark, 220.0) > 5.0 * partialAt(bright, 220.0));
+        CHECK(partialAt(bright, 3300.0) > 5.0 * partialAt(dark, 3300.0));
+        CHECK(partialAt(scooped, 660.0) / partialAt(scooped, 220.0) < partialAt(bright, 660.0) / partialAt(bright, 220.0));
+        CHECK(partialAt(scooped, 220.0) < partialAt(dark, 220.0));
+        // Level turns the fuzz up and down.
+        CHECK(rms(fuzzed({{"level", -12.f}}, in), 0.5, 1.0) == doctest::Approx(0.251 * rms(fuzzed({}, in), 0.5, 1.0)).epsilon(0.02));
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/fuzz.dsp").processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 1.0);
+        checkReference("fuzz", ref.audio);
+        checkSpeed("fuzz", ref);
+    }
+
     TEST_CASE("overdrive: drive adds harmonics without adding level, bite adds the octave, tone darkens") {
         const auto in = sine(220.0, 1.0, 0.5);
         // The share of the sound that is not the tone itself, and the level of one harmonic.

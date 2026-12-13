@@ -89,6 +89,7 @@ The bundled effects have them too:
 | Grains | Clean echo, Cloud, Shimmer, Backwards, Half and half, Sinking, Stutter, Fifths climbing, Smear, all wet |
 | Amp | Clean, Edge of breakup, Crunch, Roar, Scooped metal, Jazz box, Bass amp, Dirty organ, Straight to the desk |
 | Gate | Quiet the gaps, Tight drum, Turn down, not off, Chop the tail |
+| Fuzz | Wall of fuzz, Octave up, Dying battery, Dark and thick, Thin rasp, Just a little hair, Synth shredder |
 | Overdrive | Warm it up, Crunch, Fuzz, Bright edge, Bass grit, Dark and heavy |
 | Phaser | Slow sweep, Deep and ringing, Fast swirl, Barely there, Low growl |
 | Pitch Shifter | Fifth above, Octave up, Octave down, Two octaves down, Doubler, Climbing octaves, Sinking fifths, Chipmunk |
