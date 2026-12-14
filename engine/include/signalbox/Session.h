@@ -655,6 +655,12 @@ public:
     // Keeps the top or the bottom line of a MIDI clip's notes (keepNoteLine).
     // Returns how many notes went away, -1 when it is not a MIDI clip.
     int keepClipNoteLine(const std::string& trackId, const std::string& clipId, NoteLine line, const std::vector<int>& which = {});
+    // Fit to the chords: moves a MIDI clip's notes onto the chords along its
+    // track's clock (see fitNotesToChords). One undo step. Returns how many
+    // moved; -1 when there is no such MIDI clip or the clock has no chords.
+    int fitClipToChords(const std::string& trackId, const std::string& clipId, const std::vector<int>& which = {});
+    // Chord inversion on a MIDI clip's notes (see turnChords). One undo step; -1 when there is no such MIDI clip.
+    int turnClipChords(const std::string& trackId, const std::string& clipId, ChordTurn turn, const std::vector<int>& which = {});
     // Makes a MIDI clip twice as long by writing what it plays a second time
     // after itself, ready to vary: the notes and controller points of its
     // content (its loop when it loops, else the part the clip shows) are
@@ -810,6 +816,10 @@ public:
     // clip ends takes over again there. One undo step. Returns how many
     // chords were written, or 0 with `error` (not a MIDI clip, no chords in it).
     int chordsFromClip(const std::string& trackId, const std::string& clipId, std::string& error);
+    // Guesses the key of a MIDI clip from its notes as they are heard (see
+    // keyFromNotes) and makes it the key of the track's clock. One undo step.
+    // False with `error` when it is not a MIDI clip or holds too few notes.
+    bool keyFromClip(const std::string& trackId, const std::string& clipId, std::string& error);
     // ---- time edits across the whole arrangement (SessionTimeEdit.cpp).
     // Times are seconds from the timeline start, so tracks on different
     // clocks move together. Each cuts clips that an edge falls inside, then

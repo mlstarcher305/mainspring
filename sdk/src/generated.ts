@@ -1882,6 +1882,35 @@ export interface ClocksSetKeyParams {
 /** Result of clocks.setKey. */
 export type ClocksSetKeyResult = ClockState;
 
+/** Parameters of clocks.keyChords. */
+export interface ClocksKeyChordsParams {
+  /** The clock's id. */
+  clock: ClockId;
+  /** The quarter of the clock whose key is meant, for a clock with key changes. Default 0. */
+  at?: number;
+  /** Four-note chords in place of triads. Default false. */
+  sevenths?: boolean;
+}
+
+/** Result of clocks.keyChords. */
+export type ClocksKeyChordsResult = {
+  clock: ClockId;
+  key: {
+    root: number;
+    scale: string;
+  };
+  chords: {
+    /** The step of the scale the chord stands on, from 1. */
+    step: number;
+    /** 0 is C. */
+    root: number;
+    /** A chord type id, as in `clocks.setChords`. */
+    type: string;
+    /** As written on a chart. */
+    name: string;
+  }[];
+};
+
 /** Parameters of clocks.setTuning. */
 export interface ClocksSetTuningParams {
   /** The clock's id. */
@@ -1967,6 +1996,17 @@ export interface ClocksChordsFromClipParams {
 
 /** Result of clocks.chordsFromClip. */
 export type ClocksChordsFromClipResult = ClockState;
+
+/** Parameters of clocks.keyFromClip. */
+export interface ClocksKeyFromClipParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+}
+
+/** Result of clocks.keyFromClip. */
+export type ClocksKeyFromClipResult = ClockState;
 
 /** Parameters of clocks.setTempoChanges. */
 export interface ClocksSetTempoChangesParams {
@@ -2426,6 +2466,42 @@ export interface ClipsKeepLineParams {
 export type ClipsKeepLineResult = {
   /** How many notes went away. */
   removed: number;
+  clip: Clip;
+};
+
+/** Parameters of clips.fitToChords. */
+export interface ClipsFitToChordsParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Indices into the clip's notes to work on. Leave out for every note. */
+  notes?: number[];
+}
+
+/** Result of clips.fitToChords. */
+export type ClipsFitToChordsResult = {
+  /** How many notes moved. */
+  changed: number;
+  clip: Clip;
+};
+
+/** Parameters of clips.turnChords. */
+export interface ClipsTurnChordsParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** `up`, `down` or `smooth`. Default `up`. */
+  direction?: "up" | "down" | "smooth";
+  /** Indices into the clip's notes to work on. Leave out for every note. */
+  notes?: number[];
+}
+
+/** Result of clips.turnChords. */
+export type ClipsTurnChordsResult = {
+  /** How many notes moved: one for each chord with `up` and `down`. */
+  changed: number;
   clip: Clip;
 };
 
@@ -5331,12 +5407,14 @@ export interface Methods {
   "clocks.setTempo": { params: ClocksSetTempoParams; result: ClocksSetTempoResult };
   "clocks.setMeter": { params: ClocksSetMeterParams; result: ClocksSetMeterResult };
   "clocks.setKey": { params: ClocksSetKeyParams; result: ClocksSetKeyResult };
+  "clocks.keyChords": { params: ClocksKeyChordsParams; result: ClocksKeyChordsResult };
   "clocks.setTuning": { params: ClocksSetTuningParams; result: ClocksSetTuningResult };
   "clocks.tunings": { params: Record<string, never>; result: ClocksTuningsResult };
   "clocks.setKeyChanges": { params: ClocksSetKeyChangesParams; result: ClocksSetKeyChangesResult };
   "clocks.setChords": { params: ClocksSetChordsParams; result: ClocksSetChordsResult };
   "clocks.writeChords": { params: ClocksWriteChordsParams; result: ClocksWriteChordsResult };
   "clocks.chordsFromClip": { params: ClocksChordsFromClipParams; result: ClocksChordsFromClipResult };
+  "clocks.keyFromClip": { params: ClocksKeyFromClipParams; result: ClocksKeyFromClipResult };
   "clocks.setTempoChanges": { params: ClocksSetTempoChangesParams; result: ClocksSetTempoChangesResult };
   "clocks.setMeterChanges": { params: ClocksSetMeterChangesParams; result: ClocksSetMeterChangesResult };
   "clocks.link": { params: ClocksLinkParams; result: ClocksLinkResult };
@@ -5366,6 +5444,8 @@ export interface Methods {
   "clips.divideNotes": { params: ClipsDivideNotesParams; result: ClipsDivideNotesResult };
   "clips.joinNotes": { params: ClipsJoinNotesParams; result: ClipsJoinNotesResult };
   "clips.keepLine": { params: ClipsKeepLineParams; result: ClipsKeepLineResult };
+  "clips.fitToChords": { params: ClipsFitToChordsParams; result: ClipsFitToChordsResult };
+  "clips.turnChords": { params: ClipsTurnChordsParams; result: ClipsTurnChordsResult };
   "clips.setNoteLengths": { params: ClipsSetNoteLengthsParams; result: ClipsSetNoteLengthsResult };
   "clips.setVelocities": { params: ClipsSetVelocitiesParams; result: ClipsSetVelocitiesResult };
   "clips.scaleNotes": { params: ClipsScaleNotesParams; result: ClipsScaleNotesResult };
@@ -5683,7 +5763,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.setTuning","clocks.tunings","clocks.setKeyChanges","clocks.setChords","clocks.writeChords","clocks.chordsFromClip","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.duplicate","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.glide","clips.legato","clips.fromChords","clips.transpose","clips.mirror","clips.divideNotes","clips.joinNotes","clips.keepLine","clips.setNoteLengths","clips.setVelocities","clips.scaleNotes","clips.double","clips.humanize","clips.strum","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.readouts","mixer.setParameter","mixer.resetParameters","mixer.varyParameters","mixer.presets","mixer.applyPreset","mixer.stepPreset","mixer.savePreset","mixer.removePreset","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.insertTime","project.deleteTime","project.duplicateTime","project.transpose","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.grant","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.arrange","clips.splitAt","clips.crop","clips.clear","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.repeat","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setColour","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.fromLooper","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","markers.duplicateSection","markers.removeSection","markers.moveSection","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.duplicateGroup","mixer.removeGroup","mixer.learn","mixer.oscControl","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.sources","samples.addRemote","samples.removeRemote","samples.fetch","samples.arrived","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.presets","midifx.applyPreset","midifx.savePreset","midifx.removePreset","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.keyChords","clocks.setTuning","clocks.tunings","clocks.setKeyChanges","clocks.setChords","clocks.writeChords","clocks.chordsFromClip","clocks.keyFromClip","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.duplicate","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.glide","clips.legato","clips.fromChords","clips.transpose","clips.mirror","clips.divideNotes","clips.joinNotes","clips.keepLine","clips.fitToChords","clips.turnChords","clips.setNoteLengths","clips.setVelocities","clips.scaleNotes","clips.double","clips.humanize","clips.strum","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.readouts","mixer.setParameter","mixer.resetParameters","mixer.varyParameters","mixer.presets","mixer.applyPreset","mixer.stepPreset","mixer.savePreset","mixer.removePreset","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.insertTime","project.deleteTime","project.duplicateTime","project.transpose","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.grant","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.arrange","clips.splitAt","clips.crop","clips.clear","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.repeat","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setColour","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.fromLooper","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","markers.duplicateSection","markers.removeSection","markers.moveSection","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.duplicateGroup","mixer.removeGroup","mixer.learn","mixer.oscControl","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.sources","samples.addRemote","samples.removeRemote","samples.fetch","samples.arrived","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.presets","midifx.applyPreset","midifx.savePreset","midifx.removePreset","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","samples.fetchRequested","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
@@ -5786,6 +5866,12 @@ export class GeneratedApi {
      */
     setKey: (params: ClocksSetKeyParams): Promise<ClocksSetKeyResult> => this.caller.call("clocks.setKey", params ?? {}),
     /**
+     * List the chords a clock's key offers: one on each step of its scale.
+     * The chords built in thirds on each step of the key in force on the clock (C major gives C, Dm, Em, F, G, Am, Bdim; with `sevenths`, Cmaj7, Dm7, Em7, Fmaj7, G7, Am7, Bm7b5). Use them to write a progression that fits: `clocks.setChords` or `clocks.writeChords` takes them from here. Only scales of seven notes have them; a step whose stack of thirds is no chord in the list is left out. Changes nothing. Refused when the clock has no key at that place.
+     * Errors: NotFound, InvalidValue.
+     */
+    keyChords: (params: ClocksKeyChordsParams): Promise<ClocksKeyChordsResult> => this.caller.call("clocks.keyChords", params ?? {}),
+    /**
      * Set or clear the tuning of a clock.
      * A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.
      * Errors: NotFound, InvalidValue, ShowLocked.
@@ -5820,6 +5906,12 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     chordsFromClip: (params: ClocksChordsFromClipParams): Promise<ClocksChordsFromClipResult> => this.caller.call("clocks.chordsFromClip", params ?? {}),
+    /**
+     * Guess the key of a MIDI clip from its notes and make it the key of its track's clock.
+     * Weighs how long each note name sounds in the clip (as it is heard, loops unrolled) against the usual weight of notes in every major and minor key, and sets the best fit as the key of the clock the track follows, as `clocks.setKey` would. A relative major and minor share their notes, so the guess between those two leans on which notes are held longest: check it by ear and set the other with `clocks.setKey` when it is wrong. One undo step. Refused when the clip holds notes of fewer than three different names.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    keyFromClip: (params: ClocksKeyFromClipParams): Promise<ClocksKeyFromClipResult> => this.caller.call("clocks.keyFromClip", params ?? {}),
     /**
      * Set every tempo along a clock: speed-ups, slow-downs and ramps.
      * The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.
@@ -6004,6 +6096,18 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     keepLine: (params: ClipsKeepLineParams): Promise<ClipsKeepLineResult> => this.caller.call("clips.keepLine", params ?? {}),
+    /**
+     * Fit a MIDI clip's notes to the chords along its track's clock.
+     * Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    fitToChords: (params: ClipsFitToChordsParams): Promise<ClipsFitToChordsResult> => this.caller.call("clips.fitToChords", params ?? {}),
+    /**
+     * Chord inversion: turn the chords of a MIDI clip into their next shape up or down.
+     * In each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. `smooth` leads one chord into the next: each note of a chord goes to the octave nearest the middle of the chord before it (the first chord stays), so the chords sit close together. Single notes stay, and so does a note that would leave the MIDI range. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    turnChords: (params: ClipsTurnChordsParams): Promise<ClipsTurnChordsResult> => this.caller.call("clips.turnChords", params ?? {}),
     /**
      * Make a MIDI clip's notes shorter or longer, or all one length.
      * Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").

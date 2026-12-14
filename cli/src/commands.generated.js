@@ -538,6 +538,47 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "key-chords",
+    "method": "clocks.keyChords",
+    "summary": "List the chords a clock's key offers: one on each step of its scale.",
+    "description": "The chords built in thirds on each step of the key in force on the clock (C major gives C, Dm, Em, F, G, Am, Bdim; with `sevenths`, Cmaj7, Dm7, Em7, Fmaj7, G7, Am7, Bm7b5). Use them to write a progression that fits: `clocks.setChords` or `clocks.writeChords` takes them from here. Only scales of seven notes have them; a step whose stack of thirds is no chord in the list is left out. Changes nothing. Refused when the clock has no key at that place.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "at",
+        "flag": "at",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter of the clock whose key is meant, for a clock with key changes. Default 0."
+      },
+      {
+        "name": "sevenths",
+        "flag": "sevenths",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Four-note chords in place of triads. Default false."
+      }
+    ],
+    "example": {
+      "name": "The chords of D minor",
+      "argv": [
+        "clocks",
+        "key-chords",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tuning",
     "method": "clocks.setTuning",
     "summary": "Set or clear the tuning of a clock.",
@@ -807,6 +848,40 @@ export const commands = [
       "argv": [
         "clocks",
         "chords-from-clip",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
+    "verb": "key-from-clip",
+    "method": "clocks.keyFromClip",
+    "summary": "Guess the key of a MIDI clip from its notes and make it the key of its track's clock.",
+    "description": "Weighs how long each note name sounds in the clip (as it is heard, loops unrolled) against the usual weight of notes in every major and minor key, and sets the best fit as the key of the clock the track follows, as `clocks.setKey` would. A relative major and minor share their notes, so the guess between those two leans on which notes are held longest: check it by ear and set the other with `clocks.setKey` when it is wrong. One undo step. Refused when the clip holds notes of fewer than three different names.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      }
+    ],
+    "example": {
+      "name": "A tune that sits on A, C and E reads as A minor",
+      "argv": [
+        "clocks",
+        "key-from-clip",
         "drums",
         "c1"
       ]
@@ -2222,6 +2297,103 @@ export const commands = [
       "argv": [
         "clips",
         "keep-line",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "fit-to-chords",
+    "method": "clips.fitToChords",
+    "summary": "Fit a MIDI clip's notes to the chords along its track's clock.",
+    "description": "Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "A line over C then F",
+      "argv": [
+        "clips",
+        "fit-to-chords",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "turn-chords",
+    "method": "clips.turnChords",
+    "summary": "Chord inversion: turn the chords of a MIDI clip into their next shape up or down.",
+    "description": "In each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. `smooth` leads one chord into the next: each note of a chord goes to the octave nearest the middle of the chord before it (the first chord stays), so the chords sit close together. Single notes stay, and so does a note that would leave the MIDI range. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "direction",
+        "flag": "direction",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "up",
+          "down",
+          "smooth"
+        ],
+        "description": "`up`, `down` or `smooth`. Default `up`."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "C major to its first inversion; the single note stays",
+      "argv": [
+        "clips",
+        "turn-chords",
         "drums",
         "c1"
       ]

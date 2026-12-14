@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "signalbox/Quantize.h"
+#include "signalbox/Scales.h"
 #include "signalbox/Scene.h"
 #include "signalbox/TapTempo.h"
 
@@ -241,4 +242,142 @@ TEST_CASE("chords are named from the notes that sound together") {
     CHECK(chordName(dim[0].root, dim[0].type, dim[0].bass) == "Bdim");
     CHECK(chordsFromNotes({}).empty());
     CHECK(chordsFromNotes({note(0, 1, 60), note(0, 1, 72), note(0, 1, 84)}).empty());
+}
+
+TEST_CASE("chord inversion moves one note of each chord past the others") {
+    using namespace signalbox;
+    auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 1.0;
+        n.pitch = pitch;
+        return n;
+    };
+    // C major, a strummed F major an octave and a half wide, a single note, and a chord at the top of the range.
+    std::vector<ClipNote> notes = {note(0, 60), note(0, 64), note(0, 67), note(2.0, 53), note(2.05, 69), note(2.1, 72),
+                                   note(4, 62), note(6, 120), note(6, 124), note(6, 127)};
+    auto pitches = [&] {
+        std::vector<int> out;
+        for (const auto& n : notes) out.push_back(n.pitch);
+        return out;
+    };
+    CHECK(turnChords(notes, {}, ChordTurn::Up) == 2);
+    // The low F goes up two octaves to clear the C above; the chord at the top has nowhere to go.
+    CHECK(pitches() == std::vector<int>{72, 64, 67, 77, 69, 72, 62, 120, 124, 127});
+    CHECK(turnChords(notes, {}, ChordTurn::Down) == 3);
+    CHECK(pitches() == std::vector<int>{60, 64, 67, 65, 69, 72, 62, 120, 124, 115});
+    // Only the notes named: the first chord's top two.
+    CHECK(turnChords(notes, {1, 2}, ChordTurn::Up) == 1);
+    CHECK(pitches()[1] == 76);
+    CHECK(turnChords(notes, {6}, ChordTurn::Up) == 0);
+}
+
+TEST_CASE("smooth chord inversion keeps each chord close to the one before") {
+    using namespace signalbox;
+    auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 1.0;
+        n.pitch = pitch;
+        return n;
+    };
+    // C (C4 E4 G4), F in root position a fourth up, G a fifth up, then a single note.
+    std::vector<ClipNote> notes = {note(0, 60), note(0, 64), note(0, 67), note(4, 65), note(4, 69), note(4, 72),
+                                   note(8, 67), note(8, 71), note(8, 74), note(12, 84)};
+    auto pitches = [&] {
+        std::vector<int> out;
+        for (const auto& n : notes) out.push_back(n.pitch);
+        return out;
+    };
+    CHECK(turnChords(notes, {}, ChordTurn::Smooth) == 3);
+    // The first chord's middle is 63.7: F's C comes down to C4. That chord's middle is 64.7: G's B and D come down.
+    CHECK(pitches() == std::vector<int>{60, 64, 67, 65, 69, 60, 67, 59, 62, 84});
+    // Close already: nothing moves.
+    CHECK(turnChords(notes, {}, ChordTurn::Smooth) == 0);
+    // A doubled root an octave apart stays apart, because its place is taken.
+    std::vector<ClipNote> wide = {note(0, 60), note(0, 64), note(0, 67), note(4, 48), note(4, 60), note(4, 64), note(4, 67)};
+    CHECK(turnChords(wide, {}, ChordTurn::Smooth) == 0);
+}
+
+TEST_CASE("the key is guessed from how long each note name sounds") {
+    using namespace signalbox;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    int root = -1;
+    bool minor = false;
+    // Up the C major scale with the triad held under it.
+    std::vector<ClipNote> c = {note(0, 8, 48), note(0, 8, 52), note(0, 8, 55)};
+    const int scale[] = {60, 62, 64, 65, 67, 69, 71, 72};
+    for (int i = 0; i < 8; ++i) c.push_back(note(i, 1, scale[i]));
+    REQUIRE(keyFromNotes(c, root, minor));
+    CHECK(root == 0);
+    CHECK_FALSE(minor);
+    // The same notes resting on A, C and E: A minor.
+    std::vector<ClipNote> a = {note(0, 8, 45), note(0, 8, 48), note(0, 8, 52)};
+    for (int i = 0; i < 8; ++i) a.push_back(note(i, 1, scale[i]));
+    REQUIRE(keyFromNotes(a, root, minor));
+    CHECK(root == 9);
+    CHECK(minor);
+    // Every note a fourth higher: F major.
+    for (auto& n : c) n.pitch += 5;
+    REQUIRE(keyFromNotes(c, root, minor));
+    CHECK(root == 5);
+    CHECK_FALSE(minor);
+    // Two note names say too little.
+    CHECK_FALSE(keyFromNotes({note(0, 1, 60), note(1, 1, 67), note(2, 1, 72)}, root, minor));
+    CHECK_FALSE(keyFromNotes({}, root, minor));
+}
+
+TEST_CASE("notes are fitted to the chord in force where each starts") {
+    using namespace signalbox;
+    auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 1.0;
+        n.pitch = pitch;
+        return n;
+    };
+    // On the clock: C from quarter 4, F over A from 8, no chord from 12.
+    const std::vector<ChordPoint> chords = {{4.0, 0, "maj", -1}, {8.0, 5, "maj", 9}, {12.0, 0, "none", -1}};
+    // The clip starts at quarter 2, so its notes are two quarters later on the clock.
+    std::vector<ClipNote> notes = {note(0, 61), note(2, 62), note(3, 64), note(6, 64), note(7, 67), note(10, 61)};
+    CHECK(fitNotesToChords(notes, {}, chords, 2.0) == 3);
+    std::vector<int> pitches;
+    for (const auto& n : notes) pitches.push_back(n.pitch);
+    // Before the first chord: stays. D over C goes down to C; E is a tone. E and G over F go to F. Under no chord: stays.
+    CHECK(pitches == std::vector<int>{61, 60, 64, 65, 65, 61});
+    // Only the notes named, and nothing more to do the second time.
+    std::vector<ClipNote> two = {note(2, 62), note(2, 66)};
+    CHECK(fitNotesToChords(two, {1}, chords, 2.0) == 1);
+    CHECK(two[0].pitch == 62);
+    CHECK(two[1].pitch == 67);
+    CHECK(fitNotesToChords(notes, {}, chords, 2.0) == 0);
+    CHECK(fitNotesToChords(notes, {}, {}, 0.0) == 0);
+}
+
+TEST_CASE("a key offers a chord on each step of its scale") {
+    using namespace signalbox;
+    auto names = [](int root, const char* scale, bool sevenths) {
+        std::string out;
+        for (const auto& c : chordsOfKey(root, findScale(scale)->mask, sevenths)) out += chordName(c.root, c.type) + " ";
+        return out;
+    };
+    CHECK(names(0, "major", false) == "C Dm Em F G Am Bdim ");
+    CHECK(names(0, "major", true) == "Cmaj7 Dm7 Em7 Fmaj7 G7 Am7 Bm7b5 ");
+    CHECK(names(9, "minor", false) == "Am Bdim C Dm Em F G ");
+    CHECK(names(2, "dorian", false) == "Dm Em F G Am Bdim C ");
+    // Harmonic minor: the third step is augmented and the fifth is major.
+    CHECK(names(9, "harmonicMinor", false) == "Am Bdim Caug Dm E F G#dim ");
+    // Scales that do not have seven notes offer none.
+    CHECK(chordsOfKey(0, findScale("majorPentatonic")->mask).empty());
+    CHECK(chordsOfKey(0, findScale("chromatic")->mask).empty());
+    const auto steps = chordsOfKey(7, findScale("major")->mask);
+    REQUIRE(steps.size() == 7);
+    CHECK(steps[4].quarter == doctest::Approx(5.0));
+    CHECK(steps[4].root == 2);
 }

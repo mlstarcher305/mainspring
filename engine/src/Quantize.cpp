@@ -422,6 +422,62 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
     return out;
 }
 
+int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which, ChordTurn turn) {
+    auto chosen = chosenNotes(notes, which);
+    std::stable_sort(chosen.begin(), chosen.end(), [&](size_t a, size_t b) { return notes[a].start < notes[b].start; });
+    int moved = 0;
+    bool haveCentre = false;
+    double centre = 0.0;
+    for (size_t i = 0; i < chosen.size();) {
+        size_t j = i;
+        while (j + 1 < chosen.size() && notes[chosen[j + 1]].start - notes[chosen[i]].start <= 0.125) ++j;
+        size_t low = chosen[i], high = chosen[i];
+        for (size_t k = i; k <= j; ++k) {
+            if (notes[chosen[k]].pitch < notes[low].pitch) low = chosen[k];
+            if (notes[chosen[k]].pitch > notes[high].pitch) high = chosen[k];
+        }
+        const size_t first = i, last = j;
+        i = j + 1;
+        if (notes[low].pitch == notes[high].pitch) continue;  // one note, or one pitch doubled
+        if (turn == ChordTurn::Smooth) {
+            // Each note goes to the octave nearest the middle of the chord before, unless
+            // another note of its chord is there already. The first chord sets the middle.
+            if (haveCentre) {
+                for (size_t k = first; k <= last; ++k) {
+                    ClipNote& n = notes[chosen[k]];
+                    int pitch = n.pitch;
+                    while (pitch - centre > 6.0) pitch -= 12;
+                    while (centre - pitch >= 6.0) pitch += 12;
+                    if (pitch == n.pitch || pitch < 0 || pitch > 127) continue;
+                    bool taken = false;
+                    for (size_t o = first; o <= last; ++o) taken = taken || (o != k && notes[chosen[o]].pitch == pitch);
+                    if (taken) continue;
+                    n.pitch = pitch;
+                    ++moved;
+                }
+            }
+            double sum = 0.0;
+            for (size_t k = first; k <= last; ++k) sum += notes[chosen[k]].pitch;
+            centre = sum / static_cast<double>(last - first + 1);
+            haveCentre = true;
+            continue;
+        }
+        if (turn == ChordTurn::Up) {
+            int pitch = notes[low].pitch;
+            while (pitch <= notes[high].pitch) pitch += 12;
+            if (pitch > 127) continue;
+            notes[low].pitch = pitch;
+        } else {
+            int pitch = notes[high].pitch;
+            while (pitch >= notes[low].pitch) pitch -= 12;
+            if (pitch < 0) continue;
+            notes[high].pitch = pitch;
+        }
+        ++moved;
+    }
+    return moved;
+}
+
 std::vector<ChordPoint> chordsFromNotes(const std::vector<ClipNote>& notes) {
     std::vector<ChordPoint> out;
     std::vector<double> starts;
@@ -472,6 +528,57 @@ std::vector<ChordPoint> chordsFromNotes(const std::vector<ClipNote>& notes) {
         out.push_back(found);
     }
     return out;
+}
+
+int fitNotesToChords(std::vector<ClipNote>& notes, const std::vector<int>& which, const std::vector<ChordPoint>& chords,
+                     double offset) {
+    int moved = 0;
+    for (size_t i : chosenNotes(notes, which)) {
+        const double at = offset + notes[i].start;
+        const ChordPoint* chord = nullptr;
+        for (const auto& c : chords)
+            if (c.quarter <= at + 1e-9 && (!chord || c.quarter >= chord->quarter)) chord = &c;
+        const ChordDef* def = chord ? findChord(chord->type) : nullptr;
+        if (!def || def->mask == 0) continue;
+        auto mask = def->mask;
+        if (chord->bass >= 0) mask = static_cast<uint16_t>(mask | (1u << (((chord->bass - chord->root) % 12 + 12) % 12)));
+        const int pitch = toScale(notes[i].pitch, chord->root, mask);
+        if (pitch == notes[i].pitch) continue;
+        notes[i].pitch = pitch;
+        ++moved;
+    }
+    return moved;
+}
+
+bool keyFromNotes(const std::vector<ClipNote>& notes, int& root, bool& minor) {
+    static constexpr double kMajor[12] = {6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88};
+    static constexpr double kMinor[12] = {6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17};
+    double held[12] = {};
+    int names = 0;
+    for (const auto& n : notes) {
+        if (!(n.length > 0) || !std::isfinite(n.length)) continue;
+        double& h = held[((n.pitch % 12) + 12) % 12];
+        if (h == 0.0) ++names;
+        h += std::min(n.length, 8.0);
+    }
+    if (names < 3) return false;
+    auto fit = [&](const double* profile, int tonic) {
+        double meanH = 0.0, meanP = 0.0;
+        for (int i = 0; i < 12; ++i) meanH += held[i] / 12.0, meanP += profile[i] / 12.0;
+        double top = 0.0, a = 0.0, b = 0.0;
+        for (int i = 0; i < 12; ++i) {
+            const double h = held[(tonic + i) % 12] - meanH, p = profile[i] - meanP;
+            top += h * p, a += h * h, b += p * p;
+        }
+        return a > 0.0 ? top / std::sqrt(a * b) : -1.0;
+    };
+    double best = -2.0;
+    for (int tonic = 0; tonic < 12; ++tonic)
+        for (int m = 0; m < 2; ++m) {
+            const double r = fit(m ? kMinor : kMajor, tonic);
+            if (r > best + 1e-12) best = r, root = tonic, minor = m == 1;
+        }
+    return true;
 }
 
 }  // namespace signalbox

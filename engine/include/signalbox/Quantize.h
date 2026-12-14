@@ -135,6 +135,17 @@ enum class ChordPart { Chords, Bass, Arpeggio };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0);
 
+// Chord inversion: in each chord (notes that start within an eighth of a
+// quarter of one another, two or more of them), Up lifts the lowest note by
+// octaves until it sits on top, and Down drops the highest note under the
+// rest. The same chord in another shape. A note that would leave the MIDI
+// range stays. Smooth leads one chord into the next: each note of a chord
+// goes to the octave nearest the middle of the chord before it (the first
+// chord stays), so the chords sit close together and the hands hardly move.
+// Returns how many notes moved.
+enum class ChordTurn { Up, Down, Smooth };
+int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, ChordTurn turn = ChordTurn::Up);
+
 // The other way round: names the chords a part plays. A chord is read at each
 // place where notes start (starts within an eighth of a quarter of one another
 // count as one place, so a strummed chord is one chord) and three or more
@@ -146,5 +157,21 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
 // chord's quarter is the place its notes start, to the nearest sixteenth;
 // a chord that repeats the one before it is left out.
 std::vector<ChordPoint> chordsFromNotes(const std::vector<ClipNote>& notes);
+
+// Fit to the chords: each note moves to the nearest tone of the chord in
+// force where it starts (ties go down; a slash chord's bass note counts as a
+// tone). `chords` are sorted by quarter on the clock; a note starts on the
+// clock at `offset` + its own start. Notes before the first chord, and under
+// "no chord", stay. Returns how many notes moved.
+int fitNotesToChords(std::vector<ClipNote>& notes, const std::vector<int>& which, const std::vector<ChordPoint>& chords,
+                     double offset = 0.0);
+
+// Guesses the key a part is in: the major or minor key whose usual weight of
+// notes (the Krumhansl-Kessler profiles) fits best how long each note name
+// sounds. Needs notes of at least three different names; returns false
+// otherwise. `root` is 0-11 with C = 0. A relative major and minor share
+// their notes, so the guess between those two leans on which notes are held
+// longest: check it by ear.
+bool keyFromNotes(const std::vector<ClipNote>& notes, int& root, bool& minor);
 
 }  // namespace signalbox

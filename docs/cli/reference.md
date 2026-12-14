@@ -273,6 +273,24 @@ Example, put clock a in D minor:
 signalbox clocks set-key a --root 2 --scale minor
 ```
 
+### signalbox clocks key-chords
+
+List the chords a clock's key offers: one on each step of its scale.
+
+```
+signalbox clocks key-chords <clock> [--at <number>] [--sevenths]
+```
+
+- `<clock>` (string): The clock's id.
+- `--at` (number): The quarter of the clock whose key is meant, for a clock with key changes. Default 0.
+- `--sevenths` (boolean): Four-note chords in place of triads. Default false.
+
+Example, the chords of D minor:
+
+```sh
+signalbox clocks key-chords a
+```
+
 ### signalbox clocks set-tuning
 
 Set or clear the tuning of a clock.
@@ -381,6 +399,23 @@ Example, c then A minor, played as block chords:
 
 ```sh
 signalbox clocks chords-from-clip drums c1
+```
+
+### signalbox clocks key-from-clip
+
+Guess the key of a MIDI clip from its notes and make it the key of its track's clock.
+
+```
+signalbox clocks key-from-clip <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, a tune that sits on A, C and E reads as A minor:
+
+```sh
+signalbox clocks key-from-clip drums c1
 ```
 
 ### signalbox clocks set-tempo-changes
@@ -921,6 +956,43 @@ Example, the melody over two chords:
 
 ```sh
 signalbox clips keep-line drums c1
+```
+
+### signalbox clips fit-to-chords
+
+Fit a MIDI clip's notes to the chords along its track's clock.
+
+```
+signalbox clips fit-to-chords <track> <clip> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, a line over C then F:
+
+```sh
+signalbox clips fit-to-chords drums c1
+```
+
+### signalbox clips turn-chords
+
+Chord inversion: turn the chords of a MIDI clip into their next shape up or down.
+
+```
+signalbox clips turn-chords <track> <clip> [--direction <string>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--direction` ("up" | "down" | "smooth"): `up`, `down` or `smooth`. Default `up`.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, c major to its first inversion; the single note stays:
+
+```sh
+signalbox clips turn-chords drums c1
 ```
 
 ### signalbox clips set-note-lengths

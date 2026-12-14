@@ -82,6 +82,22 @@ For agents: to sketch a song from a chord chart, write the chart with `clocks.wr
 `clips.fromChords` once per track with a different `part`. The function behind it is `notesFromChords` in
 `engine/include/signalbox/Quantize.h`.
 
+## The chords of the key
+
+When the clock has a key, a chord's menu on the chord lane starts with **In C Major** (or whatever the key
+is there): the seven chords built on the steps of the scale, as triads and as sevenths. Picking from that
+list keeps a progression inside the key without working the chords out. Scales that do not have seven
+notes offer no list.
+
+```js
+const { chords } = await sb.clocks.keyChords({ clock: 'A' });            // C Dm Em F G Am Bdim in C major
+const one = (step) => chords.find((c) => c.step === step);
+await sb.clocks.setChords({ clock: 'A', chords: [1, 6, 4, 5].map((s, i) => ({ at: i * 4, root: one(s).root, type: one(s).type })) });
+```
+
+`sevenths: true` gives four-note chords, and `at` picks the key in force at a quarter on a clock with key
+changes. The function behind it is `chordsOfKey` in `engine/include/signalbox/Scales.h`.
+
 ## Chords from a clip
 
 The other way round: play or draw the chords, then right-click the clip and choose **Write its chords to
@@ -100,6 +116,19 @@ console.log(clock.chords.map((c) => c.name).join(' '));
 
 The call is refused when the clip holds no chords. The function behind it is `chordsFromNotes` in
 `engine/include/signalbox/Quantize.h`.
+
+## Fitting notes to the chords
+
+In the piano roll, **Tools > Fit to the chords** moves each note (or each selected note) to the nearest
+tone of the chord in force where the note starts, so a melody or bass line written over one progression
+fits another. Ties go down, a slash chord's bass note counts as a tone, and notes before the first chord
+or under N.C. stay. The Scale effect does this to notes as they are played; this writes it into the clip.
+
+```js
+const { changed } = await sb.clips.fitToChords({ track: 'lead', clip: 'c7' });
+```
+
+The function behind it is `fitNotesToChords` in `engine/include/signalbox/Quantize.h`.
 
 ## By name
 

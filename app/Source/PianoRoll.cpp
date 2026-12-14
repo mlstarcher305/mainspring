@@ -1598,6 +1598,14 @@ void PianoRoll::quantize(double strength, bool ends) {
 void PianoRoll::showTools() {
     if (!hasClip_) return;
     const bool hasScale = scaleMask() != 0;
+    bool hasChords = false;
+    {
+        const auto state = session_.state();
+        for (const auto& t : state.tracks)
+            if (t.id == trackId_)
+                for (const auto& c : state.clocks)
+                    if (c.id == t.clock) hasChords = !c.chords.empty();
+    }
     juce::PopupMenu m, chordMenu;
     m.addSectionHeader(selected_.empty() ? "On every note" : "On the " + juce::String(static_cast<int>(selected_.size())) + " selected notes");
     m.addItem(1, "Quantize starts to the grid");
@@ -1606,6 +1614,7 @@ void PianoRoll::showTools() {
     m.addItem(4, "Humanize timing and velocity");
     m.addItem(5, "Legato: each note lasts until the next");
     m.addItem(6, "Fit to the scale", hasScale);
+    m.addItem(12, "Fit to the chords", hasChords);
     m.addItem(9, "Glide: slide each note into the next");
     m.addItem(10, "Strum chords upward");
     m.addItem(11, "Strum chords downward");
@@ -1640,6 +1649,14 @@ void PianoRoll::showTools() {
         keep.addItem(75, "The top line (the melody)");
         keep.addItem(76, "The bottom line (the bass)");
         m.addSubMenu("Keep only", keep);
+    }
+    {
+        // Ids 77..79: the same chords in another shape.
+        juce::PopupMenu turn;
+        turn.addItem(77, "Up: the lowest note goes on top");
+        turn.addItem(78, "Down: the highest note goes underneath");
+        turn.addItem(79, "Smooth: keep each chord close to the one before");
+        m.addSubMenu("Chord inversion", turn);
     }
     {
         // Ids 70..74: note lengths.
@@ -1717,6 +1734,16 @@ void PianoRoll::showTools() {
             const std::vector<int> which(self.selected_.begin(), self.selected_.end());
             // The notes' places in the list change, so the selection cannot be kept.
             if (self.session_.joinClipNotes(self.trackId_, self.clipId_, which) > 0) self.selected_.clear();
+            return;
+        }
+        if (r == 12) {
+            self.session_.fitClipToChords(self.trackId_, self.clipId_, std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r >= 77 && r <= 79) {
+            self.session_.turnClipChords(self.trackId_, self.clipId_,
+                                         r == 77 ? ChordTurn::Up : r == 78 ? ChordTurn::Down : ChordTurn::Smooth,
+                                         std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
         if (r == 75 || r == 76) {

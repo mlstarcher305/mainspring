@@ -630,6 +630,26 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
         return clockJson(clock(session_.state(), p["clock"]));
     });
+    api_.on("clocks.keyChords", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        const auto key = c.keyAt(p.value("at", 0.0));
+        const ScaleDef* scale = findScale(key.second);
+        if (!scale) throw ApiError(errc::InvalidValue, "Clock " + c.id + " has no key there: set one with clocks.setKey", json{{"clock", c.id}});
+        json chords = json::array();
+        for (const auto& ch : chordsOfKey(key.first, scale->mask, p.value("sevenths", false)))
+            chords.push_back({{"step", static_cast<int>(ch.quarter)}, {"root", ch.root}, {"type", ch.type}, {"name", chordName(ch.root, ch.type)}});
+        return json{{"clock", c.id}, {"key", {{"root", key.first}, {"scale", key.second}}}, {"chords", chords}};
+    });
+    api_.on("clocks.keyFromClip", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        std::string error;
+        if (!session_.keyFromClip(t, c, error)) throw ApiError(errc::InvalidValue, error, json{{"track", t}, {"clip", c}});
+        const SessionState s = session_.state();
+        for (const auto& tr : s.tracks)
+            if (tr.id == t) return clockJson(clock(s, json(tr.clock)));
+        throw ApiError(errc::NotFound, "No track '" + t + "'");
+    });
     api_.on("clocks.chordsFromClip", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);
@@ -1009,6 +1029,25 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
         const int changed = session_.setClipNoteLengths(t, c, p.value("scale", 1.0), p.value("length", 0.0), which);
         return json{{"changed", std::max(0, changed)}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.fitToChords", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const int changed = session_.fitClipToChords(t, c, which);
+        if (changed < 0)
+            throw ApiError(errc::InvalidValue, "The track's clock has no chords: write some on the chord lane or with clocks.writeChords");
+        return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.turnChords", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        const std::string direction = p.value("direction", std::string("up"));
+        const ChordTurn turn = direction == "down" ? ChordTurn::Down : direction == "smooth" ? ChordTurn::Smooth : ChordTurn::Up;
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        return json{{"changed", std::max(0, session_.turnClipChords(t, c, turn, which))}, {"clip", clipById(t, c)}};
     });
     api_.on("clips.joinNotes", [this, whichNotes](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();

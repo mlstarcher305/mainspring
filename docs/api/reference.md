@@ -909,6 +909,114 @@ await ms.clocks.setKey({ clock: "a", root: 2, scale: "minor" });
 }
 ```
 
+### clocks.keyChords
+
+List the chords a clock's key offers: one on each step of its scale. The chords built in thirds on each step of the key in force on the clock (C major gives C, Dm, Em, F, G, Am, Bdim; with `sevenths`, Cmaj7, Dm7, Em7, Fmaj7, G7, Am7, Bm7b5). Use them to write a progression that fits: `clocks.setChords` or `clocks.writeChords` takes them from here. Only scales of seven notes have them; a step whose stack of thirds is no chord in the list is left out. Changes nothing. Refused when the clock has no key at that place.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `at` | `number` | no | The quarter of the clock whose key is meant, for a clock with key changes. Default 0. (≥ 0) |
+| `sevenths` | `boolean` | no | Four-note chords in place of triads. Default false. |
+
+Result: `{ clock: ClockId; key: { root: number; scale: string; }; chords: { /** The step of the scale the chord stands on, from 1. */ step: number; /** 0 is C. */ root: number; /** A chord type id, as in `clocks.setChords`. */ type: string; /** As written on a chart. */ name: string; }[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, The chords of D minor (after clocks.setKey):
+
+```ts
+await ms.clocks.keyChords({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.keyChords",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "clock": "a",
+  "key": {
+    "root": 2,
+    "scale": "minor"
+  },
+  "chords": [
+    {
+      "step": 1,
+      "root": 2,
+      "type": "min",
+      "name": "Dm"
+    },
+    {
+      "step": 2,
+      "root": 4,
+      "type": "dim",
+      "name": "Edim"
+    },
+    {
+      "step": 3,
+      "root": 5,
+      "type": "maj",
+      "name": "F"
+    },
+    {
+      "step": 4,
+      "root": 7,
+      "type": "min",
+      "name": "Gm"
+    },
+    {
+      "step": 5,
+      "root": 9,
+      "type": "min",
+      "name": "Am"
+    },
+    {
+      "step": 6,
+      "root": 10,
+      "type": "maj",
+      "name": "A#"
+    },
+    {
+      "step": 7,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    }
+  ]
+}
+```
+
+Example, A clock with no key has none:
+
+```ts
+await ms.clocks.keyChords({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.keyChords",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.setTuning
 
 Set or clear the tuning of a clock. A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.
@@ -1404,6 +1512,83 @@ await ms.clocks.chordsFromClip({ track: "drums", clip: "c1" });
   "jsonrpc": "2.0",
   "id": 1,
   "method": "clocks.chordsFromClip",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clocks.keyFromClip
+
+Guess the key of a MIDI clip from its notes and make it the key of its track's clock. Weighs how long each note name sounds in the clip (as it is heard, loops unrolled) against the usual weight of notes in every major and minor key, and sets the best fit as the key of the clock the track follows, as `clocks.setKey` would. A relative major and minor share their notes, so the guess between those two leans on which notes are held longest: check it by ear and set the other with `clocks.setKey` when it is wrong. One undo step. Refused when the clip holds notes of fewer than three different names.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, A tune that sits on A, C and E reads as A minor (after clips.addMidi):
+
+```ts
+await ms.clocks.keyFromClip({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.keyFromClip",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "key": {
+    "root": 9,
+    "scale": "minor",
+    "name": "A Minor"
+  }
+}
+```
+
+Example, One note says too little (after clips.addMidi):
+
+```ts
+await ms.clocks.keyFromClip({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.keyFromClip",
   "params": {
     "track": "drums",
     "clip": "c1"
@@ -4152,6 +4337,201 @@ await ms.clips.keepLine({ track: "drums", clip: "nope" });
   "jsonrpc": "2.0",
   "id": 1,
   "method": "clips.keepLine",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.fitToChords
+
+Fit a MIDI clip's notes to the chords along its track's clock. Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes moved. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A line over C then F (after clocks.writeChords, clips.addMidi):
+
+```ts
+await ms.clips.fitToChords({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.fitToChords",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 8,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 4,
+        "length": 1,
+        "pitch": 65,
+        "velocity": 0.8
+      },
+      {
+        "start": 5,
+        "length": 1,
+        "pitch": 65,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.fitToChords({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.fitToChords",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.turnChords
+
+Chord inversion: turn the chords of a MIDI clip into their next shape up or down. In each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. `smooth` leads one chord into the next: each note of a chord goes to the octave nearest the middle of the chord before it (the first chord stays), so the chords sit close together. Single notes stay, and so does a note that would leave the MIDI range. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `direction` | `"up" \| "down" \| "smooth"` | no | `up`, `down` or `smooth`. Default `up`. (one of "up", "down", "smooth") |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes moved: one for each chord with `up` and `down`. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, C major to its first inversion; the single note stays (after clips.addMidi):
+
+```ts
+await ms.clips.turnChords({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.turnChords",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "changed": 1,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 2,
+        "pitch": 72,
+        "velocity": 0.8
+      },
+      {
+        "start": 0,
+        "length": 2,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 0,
+        "length": 2,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 62,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.turnChords({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.turnChords",
   "params": {
     "track": "drums",
     "clip": "nope"

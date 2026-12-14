@@ -164,4 +164,35 @@ inline int toScale(int pitch, int root, uint16_t mask) {
     return pitch;
 }
 
+// The chords a key offers: one on each step of a seven-note scale, built in
+// thirds from the notes of the scale (C major gives C, Dm, Em, F, G, Am,
+// Bdim; with `sevenths`, Cmaj7, Dm7, Em7, Fmaj7, G7, Am7, Bm7b5). A step
+// whose stack is not a chord in the list is left out, and so is every step
+// of a scale that does not have seven notes. `quarter` holds the step, from 1.
+inline std::vector<ChordPoint> chordsOfKey(int root, uint16_t scaleMask, bool sevenths = false) {
+    std::vector<ChordPoint> out;
+    std::vector<int> steps;
+    for (int i = 0; i < 12; ++i)
+        if ((scaleMask >> i) & 1) steps.push_back(i);
+    if (steps.size() != 7) return out;
+    for (int d = 0; d < 7; ++d) {
+        uint16_t mask = 0;
+        for (int k = 0; k < (sevenths ? 4 : 3); ++k) {
+            const int at = d + 2 * k;
+            const int above = (steps[static_cast<size_t>(at % 7)] + 12 * (at / 7) - steps[static_cast<size_t>(d)]) % 12;
+            mask = static_cast<uint16_t>(mask | (1u << above));
+        }
+        for (const auto& def : kChords)
+            if (def.mask == mask) {
+                ChordPoint p;
+                p.quarter = d + 1;
+                p.root = (((root + steps[static_cast<size_t>(d)]) % 12) + 12) % 12;
+                p.type = def.id;
+                out.push_back(p);
+                break;
+            }
+    }
+    return out;
+}
+
 }  // namespace signalbox

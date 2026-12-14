@@ -189,6 +189,29 @@ int Session::chordsFromClip(const std::string& trackId, const std::string& clipI
     return setChords(clockId, std::move(all), error) ? written : 0;
 }
 
+bool Session::keyFromClip(const std::string& trackId, const std::string& clipId, std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    const Clip* clip = nullptr;
+    if (m)
+        for (const auto& c : m->clips)
+            if (c.id == clipId) clip = &c;
+    if (!clip || clip->type != Clip::Type::Midi) {
+        error = "No MIDI clip '" + clipId + "' on track '" + trackId + "'";
+        return false;
+    }
+    std::vector<ClipNote> notes;
+    std::vector<ClipControl> controls;
+    heardContent(*clip, notes, controls);
+    int root = 0;
+    bool minor = false;
+    if (!keyFromNotes(notes, root, minor)) {
+        error = "Too few notes to tell a key: the clip needs notes of three different names";
+        return false;
+    }
+    const std::string clockId = m->clock;
+    return setClockKey(clockId, root, minor ? "minor" : "major", error);
+}
+
 std::vector<std::string> Session::repeatClipUntil(const std::string& trackId, const std::string& clipId, double untilSeconds,
                                                    std::string& error) {
     const TrackModel* m = findModel(trackId);
