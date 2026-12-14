@@ -21,6 +21,7 @@ to use the exact spot.
 | Insert silence | Shown with a time selection: opens a gap as long as the selection at its start, on every track (see [TIME-EDITS.md](TIME-EDITS.md)). |
 | Delete time | Shown with a time selection: cuts that stretch out of every track and closes the gap. |
 | Duplicate time | Shown with a time selection: repeats that stretch right after itself on every track. |
+| Insert a bar here / Delete this bar | Shown with no time selection: the same edits for the bar under the pointer, on every track. |
 | Loop | The loop on or off (Transport > Loop). |
 | Chord lane | Shows or hides the chord lane (see [CHORDS.md](CHORDS.md)). |
 | Zoom to fit | The whole song in view (View > Zoom to Fit). |

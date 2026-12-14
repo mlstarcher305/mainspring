@@ -3984,6 +3984,27 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             safe->host_.session().duplicateTime(a, b, error);
             safe->clearTimeSelection();
         });
+    } else {
+        // With no selection: the bar of the reference clock under the pointer.
+        double barStart = at, barEnd = barFrom(at, 1);
+        const auto clock = referenceClock();
+        if (const ClockInfo* c = findClock(state_, clock); c && c->map) {
+            auto& s = host_.session();
+            const double q = std::max(0.0, c->map->barStartAtOrBefore(s.quarterAt(clock, std::max(0.0, seconds))));
+            barStart = s.secondsAt(clock, q);
+            barEnd = s.secondsAt(clock, c->map->nextBarAtOrAfter(q + 1e-6));
+        }
+        const bool aBar = barEnd > barStart + 1e-3;
+        m.addItem("Insert a bar here", open && aBar, false, [safe, barStart, barEnd] {
+            if (!safe) return;
+            std::string error;
+            safe->host_.session().insertTime(barStart, barEnd - barStart, error);
+        });
+        m.addItem("Delete this bar", open && aBar, false, [safe, barStart, barEnd] {
+            if (!safe) return;
+            std::string error;
+            safe->host_.session().deleteTime(barStart, barEnd, error);
+        });
     }
     m.addItem("Loop", hasLoop, hasLoop && tr.loopEnabled, [safe, tr] {
         if (safe) safe->host_.session().setLoop(!tr.loopEnabled, tr.loopStartSeconds, tr.loopEndSeconds);
