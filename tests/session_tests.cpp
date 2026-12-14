@@ -2447,6 +2447,27 @@ TEST_CASE("chords to a clip: the chord lane as block chords or a bass line or an
     CHECK(bass[3].pitch == 31);  // G1
     CHECK(bass[3].start == 16.0);
 
+    // The rhythm parts over the first bar of C: a stab on each quarter, the offbeats between them,
+    // the bass note in eighths, and root and fifth turn about.
+    auto stabs = notesFromChords(chords, 0.0, 4.0, ChordPart::Stabs);
+    REQUIRE(stabs.size() == 12);
+    CHECK(stabs[3].start == doctest::Approx(1.0));
+    CHECK(stabs[0].length == doctest::Approx(0.5));
+    auto off = notesFromChords(chords, 0.0, 4.0, ChordPart::Offbeat);
+    REQUIRE(off.size() == 12);
+    CHECK(off[0].start == doctest::Approx(0.5));
+    CHECK(off[11].start == doctest::Approx(3.5));
+    auto eighths = notesFromChords(chords, 0.0, 4.0, ChordPart::BassEighths);
+    REQUIRE(eighths.size() == 8);
+    CHECK(eighths[7].pitch == 36);
+    CHECK(eighths[7].start == doctest::Approx(3.5));
+    auto fifths = notesFromChords(chords, 0.0, 4.0, ChordPart::BassFifths);
+    REQUIRE(fifths.size() == 4);
+    CHECK(fifths[0].pitch == 36);
+    CHECK(fifths[1].pitch == 43);  // G above the C
+    CHECK(fifths[2].pitch == 36);
+    CHECK(fifths[3].pitch == 43);
+
     // An arpeggio from the middle of the first chord: starts are counted from `from`.
     auto arp = notesFromChords(chords, 2.0, 4.0, ChordPart::Arpeggio);
     REQUIRE(arp.size() == 4);

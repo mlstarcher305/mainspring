@@ -871,7 +871,7 @@ signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <n
 ```
 
 - `<track>` (string): A track that holds MIDI clips. The chords are those of its clock.
-- `--part` ("chords" | "bass" | "arpeggio"): What to write. Default chords.
+- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths"): What to write. Default chords.
 - `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
 - `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
 

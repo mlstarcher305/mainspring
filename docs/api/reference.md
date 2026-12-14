@@ -3736,12 +3736,12 @@ await ms.clips.legato({ track: "drums", clip: "c1" });
 
 ### clips.fromChords
 
-Write the chords along a track's clock into a new MIDI clip on the track. Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
+Write the chords along a track's clock into a new MIDI clip on the track. Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Four more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, and `bassFifths` the bass note and the fifth above it turn about, in quarters. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | A track that holds MIDI clips. The chords are those of its clock. (1 to 64 characters) |
-| `part` | `"chords" \| "bass" \| "arpeggio"` | no | What to write. Default chords. (one of "chords", "bass", "arpeggio") |
+| `part` | `"chords" \| "bass" \| "arpeggio" \| "stabs" \| "offbeat" \| "bassEighths" \| "bassFifths"` | no | What to write. Default chords. (one of "chords", "bass", "arpeggio", "stabs", "offbeat", "bassEighths", "bassFifths") |
 | `from` | `number` | no | Where the clip starts, in quarters of the track's clock. Default: the first chord. (≥ 0, ≤ 1000000) |
 | `to` | `number` | no | Where it ends. Default: the end of the bar the last chord starts in. (≥ 0, ≤ 1000000) |
 

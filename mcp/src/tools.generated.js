@@ -2096,7 +2096,7 @@ export const tools = [
   {
     "name": "clips_fromChords",
     "method": "clips.fromChords",
-    "description": "Write the chords along a track's clock into a new MIDI clip on the track.\n\nTurns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A bass line under two bars of chords): {\"track\":\"drums\",\"part\":\"bass\"}",
+    "description": "Write the chords along a track's clock into a new MIDI clip on the track.\n\nTurns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Four more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, and `bassFifths` the bass note and the fifth above it turn about, in quarters. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A bass line under two bars of chords): {\"track\":\"drums\",\"part\":\"bass\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2111,7 +2111,11 @@ export const tools = [
           "enum": [
             "chords",
             "bass",
-            "arpeggio"
+            "arpeggio",
+            "stabs",
+            "offbeat",
+            "bassEighths",
+            "bassFifths"
           ],
           "default": "chords",
           "description": "What to write. Default chords."

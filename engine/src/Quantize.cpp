@@ -434,7 +434,8 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
         const ChordDef* def = findChord(c.type);
         if (!def || def->mask == 0) continue;
         std::vector<int> pitches;
-        if (part == ChordPart::Bass) {
+        const bool low = part == ChordPart::Bass || part == ChordPart::BassEighths || part == ChordPart::BassFifths;
+        if (low) {
             pitches.push_back(above(28, c.bass >= 0 ? c.bass : c.root));
         } else {
             for (int n = 0; n < 12; ++n)
@@ -450,6 +451,33 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
                 n.pitch = pitches[static_cast<size_t>(step) % pitches.size()];
                 n.velocity = step % 2 == 0 ? 0.7f : 0.55f;
                 out.push_back(n);
+            }
+            continue;
+        }
+        if (part == ChordPart::Stabs || part == ChordPart::Offbeat || part == ChordPart::BassEighths || part == ChordPart::BassFifths) {
+            // A short note (or the chord) at each step from where the chord starts.
+            const double every = part == ChordPart::BassEighths ? 0.5 : 1.0;
+            const double into = part == ChordPart::Offbeat ? 0.5 : 0.0;
+            const double sounds = part == ChordPart::Offbeat ? 0.25 : part == ChordPart::BassEighths ? 0.4375 : part == ChordPart::BassFifths ? 0.875 : 0.5;
+            int step = 0;
+            for (double at = c.quarter + into; at < end - 1e-9; at += every, ++step) {
+                if (at < start - 1e-9) continue;
+                std::vector<int> now = pitches;
+                // On every second quarter the chord's fifth above the bass note (its own: flat in a
+                // diminished chord, sharp in an augmented one), or the root over a slash chord's bass note.
+                if (part == ChordPart::BassFifths && step % 2 == 1) {
+                    const int fifth = (def->mask & (1u << 7)) ? 7 : (def->mask & (1u << 6)) ? 6 : (def->mask & (1u << 8)) ? 8 : 7;
+                    const bool slash = c.bass >= 0 && (c.bass - c.root) % 12 != 0;
+                    now = {above(pitches[0] + 1, slash ? c.root : c.root + fifth)};
+                }
+                for (int pitch : now) {
+                    ClipNote n;
+                    n.start = at - from;
+                    n.length = std::min(sounds, end - at);
+                    n.pitch = pitch;
+                    n.velocity = low ? (step % 2 == 0 ? 0.8f : 0.7f) : 0.7f;
+                    out.push_back(n);
+                }
             }
             continue;
         }
