@@ -27,6 +27,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
+| Electric Guitar | `modules/instruments/electricguitar.dsp` | A solid electric guitar plugged straight in: neck or bridge pickup, a tone knob, palm mutes and a little crunch, ready for the Amp, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
@@ -267,6 +268,26 @@ on after it stops, so set `tuning` to the home note of the piece.
 | volume | -60 to 6 dB | -6 | Output level |
 
 Sliding up on a note (MPE timbre) makes that note buzz more. Kind: Plucked.
+
+### Electric Guitar
+
+A solid electric guitar plugged straight in: steel strings heard through a pickup, with no wooden box to
+speak for them. It is made to go into the Amp, Overdrive and Fuzz effects, which is where an electric guitar
+gets most of its sound; `crunch` is a small amp of its own for when there is nothing after it.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pick | 0 to 1 | 0.6 | From a soft thumb (0) to a hard pick (1) |
+| pickup | 0 to 1 | 0.5 | Where the string is heard: 0 by the neck (round, warm), 1 by the bridge (thin, biting) |
+| tone | 0 to 1 | 0.7 | The tone knob: how much of the top is let through |
+| sustain | 0.3 to 30 s | 8 | How long an open A string rings; higher notes ring for less |
+| mute | 0 to 1 | 0 | The side of the hand resting on the strings: the short chug of rhythm parts |
+| crunch | 0 to 1 | 0.15 | How hard the amp is pushed: it holds notes up and makes chords grind |
+| release | 0.01 to 3 s | 0.15 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Sliding up on a note (MPE timbre) picks that note harder, and pressing on it damps it. For a strummed chord,
+put the Strum MIDI effect in front. Kind: Plucked.
 
 ### Lead
 
