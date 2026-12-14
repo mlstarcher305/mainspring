@@ -7,6 +7,7 @@
 // audio. See docs/SAMPLES.md.
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <map>
 #include <stdexcept>
@@ -31,6 +32,7 @@ json sampleJson(const SampleInfo& s) {
             {"format", s.format},
             {"root", s.root},
             {"folder", s.folder},
+            {"bytes", s.bytes},
             {"seconds", round(a.seconds, 0.001)},
             {"sampleRate", a.sampleRate},
             {"channels", a.channels},
@@ -48,7 +50,11 @@ json sampleJson(const SampleInfo& s) {
             {"collections", s.collections},
             {"uses", s.uses},
             {"lastUsed", s.lastUsed},
-            {"error", s.error}};
+            {"error", s.error},
+            {"pack", s.pack},
+            {"away", s.remote},
+            {"fetching", s.remote && s.fetching},
+            {"provider", s.remote ? s.provider : std::string()}};
 }
 
 json scanJson(const SampleScanStatus& st) {
@@ -80,10 +86,37 @@ json ApiHost::previewJson() const {
             {"seconds", st.playing ? std::round(st.seconds * 1000.0) / 1000.0 : 0.0},
             {"length", st.playing ? std::round(st.length * 1000.0) / 1000.0 : 0.0},
             {"speed", st.playing ? st.speed : 1.0},
-            {"loop", st.playing && st.loop}};
+            {"loop", st.playing && st.loop},
+            {"fetching", !pendingPreview().path.empty()}};
+}
+
+void ApiHost::setPendingPreview(PendingPreview p) {
+    std::lock_guard lock(pendingMutex_);
+    pendingPreview_ = std::move(p);
+}
+
+ApiHost::PendingPreview ApiHost::pendingPreview() const {
+    std::lock_guard lock(pendingMutex_);
+    return pendingPreview_;
+}
+
+std::optional<SampleInfo> ApiHost::fetchSample(const std::string& path) {
+    std::string provider;
+    if (!samples_->requestFetch(path, provider)) return std::nullopt;
+    server_->publish("samples.fetchRequested", {{"path", path}, {"provider", provider}});
+    return samples_->get(path);
 }
 
 void ApiHost::preview(const std::string& path, bool sync, bool loop, float gain, double start) {
+    setPendingPreview({});
+    std::error_code exists;
+    if (!fs::is_regular_file(path, exists) && fetchSample(path)) {
+        // Away: it has been asked for, and plays when it is here.
+        session_.preview().stop();
+        previewBpm_ = 0.0;
+        setPendingPreview({path, sync, loop, gain, start});
+        return;
+    }
     auto audio = std::make_shared<AudioData>();
     std::string error;
     if (!samples_->read(path, *audio, error)) throw std::runtime_error(error.empty() ? "can't read " + path : error);
@@ -161,6 +194,82 @@ void ApiHost::bindSamples() {
         }
         return scanJson(samples_->status());
     });
+    api_->on("samples.sources", [this](const json&, CallContext&) {
+        const char* home = std::getenv("HOME");
+        if (!home) home = std::getenv("USERPROFILE");
+        const auto all = samples_->roots();
+        json list = json::array();
+        for (const auto& s : knownSampleSources(home ? home : "")) {
+            const auto path = s.exists ? canonical(s.path) : s.path;
+            bool added = false;
+            for (const auto& r : all) {
+                const std::string under = r.back() == '/' ? r : r + "/";
+                if (path == r || path.compare(0, under.size(), under) == 0) added = true;
+            }
+            list.push_back({{"id", s.id}, {"name", s.name}, {"path", path}, {"exists", s.exists}, {"added", added}});
+        }
+        return json{{"sources", list}};
+    });
+    auto providerOf = [](const json& p, const CallContext& ctx) {
+        if (!ctx.extension.empty()) return ctx.extension;
+        const auto given = p.value("provider", std::string());
+        return given.empty() ? std::string("api") : given;
+    };
+    api_->on("samples.addRemote", [this, providerOf](const json& p, CallContext& ctx) {
+        std::vector<SampleInfo> list;
+        for (const auto& j : p.at("samples")) {
+            SampleInfo s;
+            s.path = j.at("path").get<std::string>();
+            if (!fs::path(s.path).is_absolute()) throw ApiError(errc::InvalidValue, "not an absolute path: " + s.path);
+            if (!SampleLibrary::isSampleFile(s.path)) throw ApiError(errc::InvalidValue, "not a sample file: " + s.path);
+            s.bytes = j.value("bytes", int64_t{0});
+            auto& a = s.analysis;
+            a.seconds = j.value("seconds", 0.0);
+            a.sampleRate = j.value("sampleRate", 0.0);
+            a.channels = j.value("channels", 0);
+            if (j.contains("bpm") && j["bpm"].is_number()) a.bpm = j["bpm"].get<double>();
+            if (a.bpm > 0) a.bpmFrom = "audio";
+            if (j.contains("key") && j["key"].is_string()) a.key = normaliseKey(j["key"].get<std::string>());
+            if (!a.key.empty()) a.keyFrom = "audio";
+            a.type = j.value("type", std::string("one-shot"));
+            a.category = j.value("category", std::string());
+            a.peak = j.value("peak", 0.0f);
+            a.loudness = j.value("loudness", 0.0f);
+            if (j.contains("overview"))
+                for (const auto& v : j["overview"]) a.overview.push_back(static_cast<uint8_t>(v.get<int>()));
+            list.push_back(std::move(s));
+        }
+        return json{{"listed", samples_->addRemote(providerOf(p, ctx), std::move(list))}};
+    });
+    api_->on("samples.removeRemote", [this, providerOf](const json& p, CallContext& ctx) {
+        const auto paths = p.value("paths", std::vector<std::string>());
+        const int removed = samples_->removeRemote(providerOf(p, ctx), paths);
+        if (const auto want = pendingPreview(); !want.path.empty() && !samples_->get(want.path)) setPendingPreview({});
+        return json{{"removed", removed}};
+    });
+    api_->on("samples.fetch", [this](const json& p, CallContext&) {
+        const auto path = p.at("path").get<std::string>();
+        auto s = fetchSample(path);
+        if (!s) throw ApiError(errc::NotFound, "not an away sample: " + path);
+        return sampleJson(*s);
+    });
+    api_->on("samples.arrived", [this](const json& p, CallContext& ctx) {
+        const auto path = p.at("path").get<std::string>();
+        if (!ctx.local) throw ApiError(errc::LocalOnly, "only a program on this computer can say a file has arrived");
+        std::string error;
+        auto s = samples_->arrived(path, p.value("error", std::string()), error);
+        if (!s) throw ApiError(errc::NotFound, error);
+        if (const auto want = pendingPreview(); want.path == path) {
+            setPendingPreview({});
+            if (!s->remote) {
+                try {
+                    preview(path, want.sync, want.loop, want.gain, want.start);
+                } catch (const std::runtime_error&) {
+                }
+            }
+        }
+        return sampleJson(*s);
+    });
     api_->on("samples.search", [this](const json& p, CallContext&) {
         SampleQuery q;
         q.text = p.value("text", std::string());
@@ -175,6 +284,7 @@ void ApiHost::bindSamples() {
         q.tag = p.value("tag", std::string());
         q.collection = p.value("collection", std::string());
         q.root = p.value("root", std::string());
+        q.where = p.value("where", std::string());
         q.maxSeconds = p.value("maxSeconds", 0.0);
         q.sort = p.value("sort", std::string("name"));
         q.offset = p.value("offset", size_t{0});
@@ -219,6 +329,7 @@ void ApiHost::bindSamples() {
                     {"loops", f.loops},
                     {"oneShots", f.oneShots},
                     {"favorites", f.favorites},
+                    {"away", f.away},
                     {"categories", facetJson(f.categories)},
                     {"keys", facetJson(f.keys)},
                     {"tags", facetJson(f.tags)},
@@ -230,7 +341,8 @@ void ApiHost::bindSamples() {
     api_->on("samples.preview", [this](const json& p, CallContext&) {
         const auto path = p.at("path").get<std::string>();
         std::error_code ec;
-        if (!fs::is_regular_file(path, ec)) throw ApiError(errc::NotFound, "no file " + path);
+        if (!fs::is_regular_file(path, ec) && !(samples_->get(path) && samples_->get(path)->remote))
+            throw ApiError(errc::NotFound, "no file " + path);
         try {
             preview(path, p.value("sync", false), p.value("loop", false), p.value("gain", 0.7f), p.value("start", 0.0));
         } catch (const std::runtime_error& e) {
@@ -241,7 +353,8 @@ void ApiHost::bindSamples() {
     api_->on("samples.stopPreview", [this](const json&, CallContext&) {
         session_.preview().stop();
         previewBpm_ = 0.0;
-        return json{{"playing", false}, {"path", ""}, {"seconds", 0.0}, {"length", 0.0}, {"speed", 1.0}, {"loop", false}};
+        setPendingPreview({});
+        return previewJson();
     });
     api_->on("samples.previewState", [this](const json&, CallContext&) { return previewJson(); });
     api_->on("samples.missing", [this](const json&, CallContext&) {

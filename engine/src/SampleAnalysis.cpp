@@ -364,6 +364,21 @@ NameHints readNameHints(const std::string& fileName, const std::string& folders)
         h.key = normaliseKey(w);
     }
 
+    // A name with a key and a bare number that could be a tempo is a pitched
+    // loop ("LK_90_keys_Am", "guitar_70_Dbm"): sample packs often leave the
+    // word "loop" to the folder.
+    if (h.bpm == 0.0 && !h.key.empty() && h.type != "one-shot") {
+        for (const auto& w : words) {
+            if (w.size() < 2 || w.size() > 3 || !std::all_of(w.begin(), w.end(), ::isdigit)) continue;
+            const int v = std::stoi(w);
+            if (v >= 60 && v <= 200) {
+                h.bpm = v;
+                if (h.type.empty()) h.type = "loop";
+                break;
+            }
+        }
+    }
+
     h.category = categoryOf(words);
     if (h.category.empty() && !folders.empty()) {
         // Nearest folder first: "Drums/Kicks" is about kicks.

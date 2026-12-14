@@ -11,6 +11,8 @@
 #include <filesystem>
 #include <fstream>
 #include <random>
+#include <thread>
+#include <chrono>
 
 #include "signalbox/SampleLibrary.h"
 #include "signalbox/Session.h"
@@ -273,6 +275,186 @@ TEST_SUITE("samples") {
 
             CHECK(lib.removeRoot(root.string()));
             CHECK(lib.status().samples == 0);
+        }
+        fs::remove_all(dir);
+    }
+
+    TEST_CASE("a Splice folder: found, packs become collections") {
+        const auto dir = tempDir("splice");
+        const auto home = dir / "home";
+        const auto sounds = home / "Splice" / "sounds";
+        writeFile(sounds / "packs" / "Lo-Fi Keys" / "loops" / "LK_90_keys_Am.wav", tones({note(57), note(60), note(64)}, 2.0));
+        writeFile(sounds / "packs" / "Lo-Fi Keys" / "one_shots" / "LK_kick.wav", tones({note(36)}, 0.4, 0.1));
+        writeFile(sounds / "packs" / "Dusty Drums" / "DD_snare.wav", tones({note(50)}, 0.3, 0.05));
+
+        const auto sources = knownSampleSources(home.string());
+        REQUIRE(sources.size() == 2);
+        CHECK(sources[0].id == "splice");
+        CHECK(sources[0].exists);
+        CHECK(sources[0].path == sounds.string());
+        CHECK_FALSE(sources[1].exists);  // no Ableton library here
+
+        CHECK(samplePackOf("Splice/sounds/packs/Lo-Fi Keys/loops") == "Lo-Fi Keys");
+        CHECK(samplePackOf("Samples/Drums/Kicks").empty());
+        CHECK(samplePackOf("Stuff/packs").empty());
+
+        SampleLibrary lib("");
+        std::string error;
+        REQUIRE(lib.addRoot(sources[0].path, error));
+        lib.waitForScan();
+        const auto loop = lib.get(fs::weakly_canonical(sounds / "packs" / "Lo-Fi Keys" / "loops" / "LK_90_keys_Am.wav").string());
+        REQUIRE(loop);
+        CHECK(loop->pack == "Lo-Fi Keys");
+        CHECK(loop->collections == std::vector<std::string>{"Lo-Fi Keys"});
+        CHECK(loop->bpm() == 90);
+        CHECK(loop->key() == "Am");
+
+        SampleQuery q;
+        q.collection = "Lo-Fi Keys";
+        CHECK(lib.search(q).total == 2);
+        q = {};
+        q.text = "dusty";
+        CHECK(lib.search(q).total == 1);
+        const auto f = lib.facets();
+        REQUIRE(f.collections.size() == 2);
+        CHECK(f.collections[0].name == "Dusty Drums");
+        CHECK(f.collections[1].count == 2);
+
+        // The user's own collections sit beside the pack, and the pack is not saved as theirs.
+        SampleLibrary::Change c;
+        c.collections = std::vector<std::string>{"Lo-Fi Keys", "Song 1"};
+        auto s = lib.update(loop->path, c, error);
+        REQUIRE(s);
+        CHECK(s->collections == std::vector<std::string>{"Lo-Fi Keys", "Song 1"});
+        c.collections = std::vector<std::string>{};
+        s = lib.update(loop->path, c, error);
+        REQUIRE(s);
+        CHECK(s->collections == std::vector<std::string>{"Lo-Fi Keys"});
+        fs::remove_all(dir);
+    }
+
+    TEST_CASE("a watched folder takes in new downloads by itself") {
+        const auto dir = tempDir("watch");
+        const auto root = dir / "Samples";
+        writeFile(root / "A" / "one.wav", tones({440}, 0.3));
+        SampleLibrary lib("");
+        std::string error;
+        REQUIRE(lib.addRoot(root.string(), error));
+        lib.waitForScan();
+        CHECK(lib.status().samples == 1);
+        lib.setWatch(0.05);
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));  // the watch has looked once
+        writeFile(root / "B" / "two.wav", tones({330}, 0.3));
+        bool seen = false;
+        for (int i = 0; i < 100 && !seen; ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            seen = lib.status().samples == 2;
+        }
+        CHECK(seen);
+        fs::remove(root / "A" / "one.wav");
+        seen = false;
+        for (int i = 0; i < 100 && !seen; ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            seen = lib.status().samples == 1;
+        }
+        CHECK(seen);
+        lib.setWatch(0.0);
+        fs::remove_all(dir);
+    }
+
+    TEST_CASE("away samples: listed, searched, fetched, and kept over a restart") {
+        const auto dir = tempDir("away");
+        const auto data = dir / "data";
+        const auto root = dir / "Samples";
+        writeFile(root / "here.wav", tones({440}, 0.3));
+        const auto rootPath = fs::weakly_canonical(root).string();
+        const auto awayPath = (fs::path(rootPath) / "packs" / "Far Pack" / "Far Loop 100.wav").string();
+        {
+            SampleLibrary lib(data.string());
+            std::string error;
+            REQUIRE(lib.addRoot(root.string(), error));
+            lib.waitForScan();
+
+            SampleInfo far;
+            far.path = awayPath;
+            far.bytes = 1234;
+            far.analysis.seconds = 4.8;
+            far.analysis.bpm = 100;
+            far.analysis.type = "loop";
+            SampleInfo relative;
+            relative.path = "not/absolute.wav";
+            SampleInfo present;
+            present.path = (fs::path(rootPath) / "here.wav").string();
+            CHECK(lib.addRemote("org.example.store", {far, relative, present}) == 1);
+            const auto before = lib.generation();
+            CHECK(lib.addRemote("org.example.store", {far}) == 1);
+            CHECK(lib.generation() == before);  // the same listing again changes nothing
+
+            auto s = lib.get(awayPath);
+            REQUIRE(s);
+            CHECK(s->remote);
+            CHECK(s->provider == "org.example.store");
+            CHECK(s->root == rootPath);
+            CHECK(s->folder == "packs/Far Pack");
+            CHECK(s->pack == "Far Pack");
+            CHECK(s->bpm() == 100);
+            CHECK_FALSE(lib.get(present.path)->remote);
+
+            SampleQuery q;
+            CHECK(lib.search(q).total == 2);
+            q.where = "away";
+            CHECK(lib.search(q).total == 1);
+            q.where = "here";
+            CHECK(lib.search(q).total == 1);
+            CHECK(lib.facets().away == 1);
+
+            // It can be starred before it is here, and a scan does not forget it.
+            SampleLibrary::Change c;
+            c.favorite = true;
+            REQUIRE(lib.update(awayPath, c, error));
+            lib.scan();
+            lib.waitForScan();
+            REQUIRE(lib.get(awayPath));
+            CHECK(lib.get(awayPath)->favorite);
+
+            std::string provider;
+            CHECK_FALSE(lib.requestFetch(present.path, provider));
+            REQUIRE(lib.requestFetch(awayPath, provider));
+            CHECK(provider == "org.example.store");
+            CHECK(lib.get(awayPath)->fetching);
+
+            // A fetch that failed says why, and the sample stays away.
+            s = lib.arrived(awayPath, "the store is unreachable", error);
+            REQUIRE(s);
+            CHECK(s->remote);
+            CHECK_FALSE(s->fetching);
+            CHECK(s->error == "the store is unreachable");
+            CHECK_FALSE(lib.arrived((root / "nothing.wav").string(), "", error));
+        }
+        {
+            SampleLibrary lib(data.string());
+            auto s = lib.get(awayPath);
+            REQUIRE(s);
+            CHECK(s->remote);
+            CHECK(s->favorite);
+
+            // The file arrives: an ordinary sample, analysed, still starred.
+            std::string error;
+            writeFile(awayPath, drumLoop(100, 8));
+            s = lib.arrived(awayPath, "", error);
+            REQUIRE(s);
+            CHECK_FALSE(s->remote);
+            CHECK(s->favorite);
+            CHECK(s->analysis.seconds == doctest::Approx(4.8).epsilon(0.01));
+            CHECK(lib.facets().away == 0);
+
+            // Forgetting a store's samples leaves the ones that arrived.
+            SampleInfo other;
+            other.path = (fs::path(rootPath) / "other.wav").string();
+            CHECK(lib.addRemote("org.example.store", {other}) == 1);
+            CHECK(lib.removeRemote("someone.else") == 0);
+            CHECK(lib.removeRemote("org.example.store") == 1);
+            CHECK(lib.status().samples == 2);
         }
         fs::remove_all(dir);
     }

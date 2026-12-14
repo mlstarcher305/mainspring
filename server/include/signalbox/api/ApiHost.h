@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <mutex>
+#include <optional>
+
 #include <functional>
 #include <memory>
 #include <filesystem>
@@ -164,6 +167,9 @@ private:
     // sample with a tempo follows the first clock, in time with the beat
     // when the transport runs. Throws std::runtime_error when unreadable.
     void preview(const std::string& path, bool sync, bool loop, float gain = 0.7f, double start = 0.0);
+    // Asks the provider of an away sample for its file (samples.fetch);
+    // nullopt when `path` is not an away sample.
+    std::optional<SampleInfo> fetchSample(const std::string& path);
   private:
     json moduleItems();
     std::vector<std::string> disabledModules() const;
@@ -181,6 +187,17 @@ private:
     std::unique_ptr<SampleLibrary> samples_;
     uint64_t samplesSeen_ = 0;
     double previewBpm_ = 0.0;  // the sample's tempo while a tempo-synced preview plays
+    // A preview of an away sample, waiting for its file.
+    struct PendingPreview {
+        std::string path;
+        bool sync = false, loop = false;
+        float gain = 0.7f;
+        double start = 0.0;
+    };
+    PendingPreview pendingPreview_;  // under pendingMutex_: the app's thread and API calls both set it
+    mutable std::mutex pendingMutex_;
+    void setPendingPreview(PendingPreview p);
+    PendingPreview pendingPreview() const;
     int64_t samplesPublishMs_ = 0;
     std::vector<std::pair<std::string, std::string>> lastLayoutFiles_;
     int64_t lastPublishMs_ = 0;

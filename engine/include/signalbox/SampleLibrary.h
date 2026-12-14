@@ -74,6 +74,13 @@ struct SampleInfo {
     int64_t modified = 0;  // seconds since the epoch
     SampleAnalysis analysis;
     std::string error;     // why it could not be read; analysis is empty then
+    std::string pack;      // the sample pack it came in ("…/packs/<pack>/…", the layout Splice uses); "" if none
+
+    // In a store somewhere else and not on this disk yet: the file at `path`
+    // does not exist. `provider` names who can fetch it (an extension's id).
+    bool remote = false;
+    std::string provider;
+    bool fetching = false;  // a fetch was asked for and has not come back
 
     // The user's.
     bool favorite = false;
@@ -102,6 +109,7 @@ struct SampleQuery {
     std::string tag;
     std::string collection;
     std::string root;      // only under this library folder
+    std::string where;     // "here": files on this disk; "away": not downloaded yet; "" for both
     double maxSeconds = 0.0;
     std::string sort = "name";  // name, bpm, key, length, recent (last used), added (newest file)
     size_t offset = 0;
@@ -120,6 +128,20 @@ struct SampleScanStatus {
     int64_t analysed = 0;  // of which new or changed, so analysed
     int64_t samples = 0;   // in the library now
 };
+
+// A place sample apps are known to keep their downloads, offered as a library
+// folder when it exists ("splice": ~/Splice/sounds and its relatives).
+struct SampleSource {
+    std::string id;    // "splice", "splice-ableton"
+    std::string name;  // "Splice", for people
+    std::string path;
+    bool exists = false;
+};
+// Every known place under `home`, found or not.
+std::vector<SampleSource> knownSampleSources(const std::string& home);
+// The pack a file belongs to, from its folders: the folder after one named
+// "packs" ("Splice/sounds/packs/Lo-Fi Keys/loops" -> "Lo-Fi Keys"). "" if none.
+std::string samplePackOf(const std::string& folders);
 
 // The user's sample library: folders they add, indexed in the background, with
 // metadata, tags and favorites kept in a data folder (~/.signalbox/samples):
@@ -168,7 +190,7 @@ public:
     };
     struct Facets {
         std::vector<Facet> categories, tags, collections, keys;
-        int loops = 0, oneShots = 0, favorites = 0, total = 0;
+        int loops = 0, oneShots = 0, favorites = 0, total = 0, away = 0;
     };
     Facets facets() const;
 
@@ -187,6 +209,29 @@ public:
     void markUsed(const std::string& path);
     // Renames or removes a collection on every sample.
     int renameCollection(const std::string& from, const std::string& to);
+
+    // ---- samples kept somewhere else (a bucket an extension mirrors the
+    // library to). They are listed and searched like any other; the file
+    // arrives when someone asks for it.
+    // Lists samples that are not on this disk. Each needs an absolute `path`
+    // (where the file will be put) and what is known about it in `analysis`.
+    // Paths with a file already there, or already in the library from a scan,
+    // are left alone. Returns how many are now listed as away.
+    int addRemote(const std::string& provider, std::vector<SampleInfo> samples);
+    // Forgets away samples of `provider` (`paths` empty: all of them). Files
+    // that have arrived are not touched.
+    int removeRemote(const std::string& provider, const std::vector<std::string>& paths = {});
+    // Marks an away sample as being fetched and says who fetches it. False
+    // when `path` is not an away sample.
+    bool requestFetch(const std::string& path, std::string& provider);
+    // The file at `path` has arrived (or `failure` says why not): analyses it
+    // now and makes it an ordinary sample. Also takes in any new file under a
+    // library folder without waiting for a scan.
+    std::optional<SampleInfo> arrived(const std::string& path, const std::string& failure, std::string& error);
+
+    // ---- noticing new files: every `seconds`, folders whose contents changed
+    // are scanned again. 0 turns it off (the default).
+    void setWatch(double seconds);
 
     // Goes up whenever the library changes (scan progress, edits). Hosts poll it.
     uint64_t generation() const { return generation_.load(std::memory_order_acquire); }
@@ -209,6 +254,8 @@ private:
     void saveUserLocked() const;
     void bump() { generation_.fetch_add(1, std::memory_order_acq_rel); }
     void stopScan();
+    void watchThread();
+    std::string folderStamp(const std::string& root) const;
 
     std::string dataDir_;
     Decoder decoder_;
@@ -222,6 +269,9 @@ private:
     std::atomic<bool> stop_{false};
     std::vector<std::string> pendingScan_;
     bool rescanAll_ = false;
+    std::thread watch_;
+    std::atomic<bool> stopWatch_{false};
+    std::atomic<int> watchMs_{0};
 };
 
 }  // namespace signalbox

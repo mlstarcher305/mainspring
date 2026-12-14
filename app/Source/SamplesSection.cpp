@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SamplesSection.h"
 
+#include <utility>
+
 #include <cmath>
 
 #include "LibraryStore.h"
@@ -261,6 +263,18 @@ void SamplesSection::runQuery(bool keepSelection) {
         results_ = std::move(r.samples);
         total_ = r.total;
         seenGeneration_ = lib->generation();
+        if (!useWhenHere_.empty()) {
+            const auto s = lib->get(useWhenHere_);
+            if (!s || !s->remote) {
+                const auto path = std::exchange(useWhenHere_, {});
+                if (s) {
+                    lib->markUsed(path);
+                    activate(LibraryItem::fromFile(juce::File(str(path))));
+                }
+            } else if (!s->fetching) {
+                useWhenHere_.clear();  // the download failed
+            }
+        }
     } else {
         results_.clear();
         total_ = 0;
@@ -291,6 +305,8 @@ void SamplesSection::updateFilterText() {
     if (!query_.tag.empty()) parts.add("#" + str(query_.tag));
     if (!query_.collection.empty()) parts.add("in " + str(query_.collection));
     if (!query_.root.empty()) parts.add("in " + juce::File(str(query_.root)).getFileName());
+    if (query_.where == "here") parts.add("on this computer");
+    if (query_.where == "away") parts.add("not downloaded");
     if (query_.sort != "name") parts.add("by " + str(query_.sort));
     const bool any = !parts.isEmpty() || query_.favorites || !query_.type.empty();
     filterText_.setText(parts.joinIntoString(juce::String::fromUTF8(" \xC2\xB7 ")), juce::dontSendNotification);
@@ -394,17 +410,18 @@ void SamplesSection::paintListBoxItem(int row, juce::Graphics& g, int width, int
 
     r.removeFromLeft(2);
     auto top = r.removeFromTop(height / 2 + 1);
-    g.setColour(T().text);
+    g.setColour(s.remote ? T().textDim : T().text);
     g.setFont(T().font(T().fontSize));
     g.drawText(str(s.name), top.withTrimmedTop(3), juce::Justification::bottomLeft, true);
 
     juce::StringArray bits;
+    if (s.remote) bits.add(s.fetching ? "Downloading" : !s.error.empty() ? "Download failed" : "Not downloaded");
     bits.add(s.type() == "loop" ? "Loop" : "One-shot");
     if (s.bpm() > 0) bits.add(bpmText(s.bpm()) + " BPM");
     if (!s.key().empty()) bits.add(str(s.key()));
     bits.add(secondsText(s.analysis.seconds));
     if (!s.category().empty()) bits.add(str(s.category()));
-    if (!s.error.empty()) bits.add("can't read");
+    if (!s.error.empty() && !s.remote) bits.add("can't read");
     g.setColour(T().textDim);
     g.setFont(T().font(T().smallFontSize));
     g.drawText(bits.joinIntoString(juce::String::fromUTF8(" \xC2\xB7 ")), r.withTrimmedBottom(3),
@@ -431,6 +448,11 @@ void SamplesSection::listBoxItemDoubleClicked(int row, const juce::MouseEvent&) 
 void SamplesSection::returnKeyPressed(int row) {
     if (row < 0 || row >= static_cast<int>(results_.size())) return;
     const auto& s = results_[static_cast<size_t>(row)];
+    if (s.remote) {
+        // Not on this computer yet: ask for it, and use it when it is here.
+        if (auto* a = host_.api ? host_.api() : nullptr; a && a->fetchSample(s.path)) useWhenHere_ = s.path;
+        return;
+    }
     if (auto* lib = library()) lib->markUsed(s.path);
     activate(LibraryItem::fromFile(juce::File(str(s.path))));
 }
@@ -444,6 +466,11 @@ juce::var SamplesSection::getDragSourceDescription(const juce::SparseSet<int>& r
     const int row = rows[0];
     if (row < 0 || row >= static_cast<int>(results_.size())) return {};
     const auto& s = results_[static_cast<size_t>(row)];
+    if (s.remote) {
+        // Nothing to drag until the file is here; trying brings it down.
+        if (auto* a = host_.api ? host_.api() : nullptr) a->fetchSample(s.path);
+        return {};
+    }
     if (auto* lib = library()) lib->markUsed(s.path);
     return LibraryItem::fromFile(juce::File(str(s.path))).toDrag();
 }
@@ -465,7 +492,11 @@ juce::String SamplesSection::getTooltipForRow(int row) {
         t << "\nTags: " << tags.joinIntoString(", ");
     }
     if (!s.error.empty()) t << "\n" << str(s.error);
-    t << "\nDrag onto a track or a sampler. Double-click: the selected track. Right-click for more.";
+    if (s.remote)
+        t << "\nNot on this computer yet. Select it to download and hear it; double-click downloads it onto the "
+             "selected track.";
+    else
+        t << "\nDrag onto a track or a sampler. Double-click: the selected track. Right-click for more.";
     return t;
 }
 
@@ -487,7 +518,7 @@ void SamplesSection::preview(int row, double start) {
     auto* a = host_.api ? host_.api() : nullptr;
     if (!a || row < 0 || row >= static_cast<int>(results_.size())) return;
     const auto& s = results_[static_cast<size_t>(row)];
-    if (!s.error.empty()) return;
+    if (!s.error.empty() && !s.remote) return;
     try {
         a->preview(s.path, syncPreview_, s.type() == "loop", previewGain_, start);
     } catch (const std::exception&) {
@@ -774,6 +805,14 @@ void SamplesSection::showFilterMenu() {
                             set([r](SampleQuery& q) { q.root = r; }));
         m.addSubMenu("Folder", folders);
     }
+    if (f.away > 0 || !query_.where.empty()) {
+        juce::PopupMenu where;
+        where.addItem("Everything", true, query_.where.empty(), set([](SampleQuery& q) { q.where.clear(); }));
+        where.addItem("On this computer", true, query_.where == "here", set([](SampleQuery& q) { q.where = "here"; }));
+        where.addItem("Not downloaded  (" + juce::String(f.away) + ")", true, query_.where == "away",
+                      set([](SampleQuery& q) { q.where = "away"; }));
+        m.addSubMenu("Where", where);
+    }
     m.addSeparator();
     juce::PopupMenu sort;
     for (auto [id, label] : std::vector<std::pair<std::string, const char*>>{{"name", "Name"},
@@ -804,6 +843,21 @@ void SamplesSection::showFoldersMenu() {
     }
     if (!roots.empty()) m.addSeparator();
     m.addItem("Add a folder...", [this] { addFolder(); });
+    // Folders sample apps keep their downloads in, when they are here and not added yet.
+    for (const auto& source : knownSampleSources(juce::File::getSpecialLocation(juce::File::userHomeDirectory).getFullPathName().toStdString())) {
+        if (!source.exists) continue;
+        const auto path = juce::File(str(source.path)).getFullPathName().toStdString();
+        bool added = false;
+        for (const auto& r : roots)
+            if (path == r || juce::File(str(path)).isAChildOf(juce::File(str(r)))) added = true;
+        if (added) continue;
+        m.addItem("Add your sounds from " + str(source.name), [this, lib, path] {
+            std::string error;
+            if (!lib->addRoot(path, error))
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Sample folders", str(error));
+            runQuery(false);
+        });
+    }
     m.addItem("Scan all again", !roots.empty(), false, [lib] { lib->scan(); });
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&foldersButton_));
 }

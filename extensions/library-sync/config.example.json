@@ -1,0 +1,11 @@
+{
+  "endpoint": "https://<account id>.r2.cloudflarestorage.com",
+  "region": "auto",
+  "bucket": "my-samples",
+  "prefix": "",
+  "accessKeyId": "<access key id>",
+  "secretAccessKey": "<secret access key>",
+  "upload": true,
+  "downloadAll": false,
+  "intervalSeconds": 120
+}

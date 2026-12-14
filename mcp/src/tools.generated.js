@@ -7610,6 +7610,213 @@ export const tools = [
     }
   },
   {
+    "name": "samples_sources",
+    "method": "samples.sources",
+    "description": "Folders where sample apps keep their downloads, found on this computer or not.\n\nToday this knows where Splice puts sounds (its desktop app and plugin, and its Ableton Live integration). Add one with samples.addRoot: files are indexed where they are, and each pack shows up as a collection.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_addRemote",
+    "method": "samples.addRemote",
+    "description": "List samples that are kept somewhere else and not on this computer yet.\n\nFor extensions that mirror the library to a store (see extensions/library-sync). Each sample is listed and searched like any other, marked away, until samples.fetch brings its file to path. Paths that already have a file, or are in the library from a scan, are left alone. Called by an extension, the samples belong to it; otherwise to provider.\n\nCan fail with: 1004 Invalid value.\n\nExample (One kick that is still in the store): {\"samples\":[{\"path\":\"{tmp}/cloud/kick.wav\",\"bytes\":88244,\"seconds\":0.5,\"sampleRate\":44100,\"channels\":2,\"type\":\"one-shot\",\"category\":\"kick\"}],\"provider\":\"org.example.store\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "samples": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path"
+            ],
+            "description": "A sample kept somewhere else, with what is known about it, so it can be listed and searched before its file is on this computer.",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096,
+                "description": "A sample file's absolute path on the computer running Signalbox."
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "seconds": {
+                "type": "number",
+                "minimum": 0
+              },
+              "sampleRate": {
+                "type": "number",
+                "minimum": 0
+              },
+              "channels": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "bpm": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "key": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "loop",
+                  "one-shot"
+                ],
+                "description": "A loop repeats in time with a tempo; a one-shot is a single sound (a hit, a note, an effect)."
+              },
+              "category": {
+                "type": "string"
+              },
+              "peak": {
+                "type": "number",
+                "minimum": 0
+              },
+              "loudness": {
+                "type": "number",
+                "minimum": 0
+              },
+              "overview": {
+                "type": "array",
+                "maxItems": 96,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "description": "The waveform, as samples.get returns it."
+              }
+            }
+          },
+          "description": "Up to 2000 per call."
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Who fetches them, when the caller is not an extension."
+        }
+      },
+      "required": [
+        "samples"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_removeRemote",
+    "method": "samples.removeRemote",
+    "description": "Forget away samples.\n\nOnly samples that are still away, and only the caller's own (an extension's, or provider's). Files that have arrived stay.\n\nExample (Forget everything from one store): {\"provider\":\"org.example.store\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "A sample file's absolute path on the computer running Signalbox."
+          },
+          "description": "Which; left out, all of them."
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Whose, when the caller is not an extension."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_fetch",
+    "method": "samples.fetch",
+    "description": "Ask for an away sample's file.\n\nReturns at once. Whoever listed the sample hears samples.fetchRequested, downloads the file to its path and calls samples.arrived; samples.changed follows and the sample is no longer away.\n\nCan fail with: 1001 Not found.\n\nExample (Fetch the kick): {\"path\":\"{tmp}/cloud/kick.wav\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "An away sample."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "samples_arrived",
+    "method": "samples.arrived",
+    "description": "Say that a file is now at its path (or could not be fetched).\n\nThe file is analysed at once and becomes an ordinary sample; a preview that was waiting for it starts. With error, the sample stays away and shows the reason. Also takes in any new sample file without waiting for a scan.\n\nCan fail with: 1001 Not found; 1007 Only from this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "The file."
+        },
+        "error": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Why the fetch failed, in words for a person."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "samples_search",
     "method": "samples.search",
     "description": "Find samples by words, type, tempo, key, tags and more.\n\nEvery word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.\n\nCan fail with: 1004 Invalid value.\n\nExample (An empty library): {\"text\":\"kick\",\"type\":\"one-shot\"}",
@@ -7668,6 +7875,14 @@ export const tools = [
         "root": {
           "type": "string",
           "description": "Only under this library folder."
+        },
+        "where": {
+          "type": "string",
+          "enum": [
+            "here",
+            "away"
+          ],
+          "description": "here: only files on this computer; away: only samples not downloaded yet. Left out, both."
         },
         "maxSeconds": {
           "type": "number",
@@ -7867,7 +8082,7 @@ export const tools = [
   {
     "name": "samples_preview",
     "method": "samples.preview",
-    "description": "Audition a sample on the main outputs, transport running or not.\n\nStarting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer.",
+    "description": "Audition a sample on the main outputs, transport running or not.\n\nStarting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat. An away sample is fetched first (fetching is true in the reply) and plays when it arrives.\n\nOnly works for programs on the same computer as Signalbox (this MCP server normally is).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1007 Only from this computer.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -10081,6 +10296,10 @@ export const events = [
   {
     "name": "samples.changed",
     "summary": "The sample library changed: a scan made progress or finished, or a sample was tagged, starred or corrected. At most a few times a second."
+  },
+  {
+    "name": "samples.fetchRequested",
+    "summary": "Someone asked for an away sample (samples.fetch, or a preview of it). The extension named in provider downloads the file to path and calls samples.arrived."
   },
   {
     "name": "cues.changed",

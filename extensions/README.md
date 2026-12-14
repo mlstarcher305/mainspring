@@ -43,6 +43,7 @@ its settings.
 | [OSC out](osc-out/) | Output driver + signal track types | A second output driver, for anything that speaks OSC (TouchDesigner, Max, Pure Data, QLab, robots on a microcontroller): curves as float messages, cues as messages, a dependency-free OSC encoder | signals, tracks |
 | [Serial out](serial-out/) | Output driver + signal track types | A third output driver, for an Arduino or any USB serial device: curves and cues as lines of text, a device that can be unplugged and put back | signals, tracks |
 | [Serial in](serial-in/) | Program (bridge) | Controls from a device: lines such as `knob 512` mapped in `config.json` to any API call, paced so a noisy sensor cannot flood the API; readings on the message bus for panels | transport, clocks, tracks, mixer, slots |
+| [Library sync](library-sync/) | Program (bridge) | Keeping the sample library, with its tags and stars, in a storage bucket of your own and fetching samples on demand on another computer: `samples.addRemote`, the `samples.fetchRequested` event, `samples.arrived`; an S3 client with request signing and no dependencies ([docs](../docs/LIBRARY-SYNC.md)) | samples |
 | [Setlist](setlist/) | View + program | Performance mode: preloading the next song, show-safe, and a panel that talks to its process over the message bus | project, transport, show |
 
 ## Running the tests

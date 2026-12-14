@@ -6683,7 +6683,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state", "drums.pads") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "samples.fetchRequested", "cues.changed", "cues.state", "drums.pads") |
 
 Result: `Subscriptions`
 
@@ -6724,7 +6724,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "cues.changed", "cues.state", "drums.pads") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "samples.fetchRequested", "cues.changed", "cues.state", "drums.pads") |
 
 Result: `Subscriptions`
 
@@ -13333,6 +13333,259 @@ await ms.samples.scan();
 }
 ```
 
+### samples.sources
+
+Folders where sample apps keep their downloads, found on this computer or not. Today this knows where Splice puts sounds (its desktop app and plugin, and its Ableton Live integration). Add one with samples.addRoot: files are indexed where they are, and each pack shows up as a collection.
+
+No parameters.
+
+Result: `{ sources: { /** splice or splice-ableton. */ id: string; name: string; path: string; /** The folder is there. */ exists: boolean; /** It is in the library already (itself or a folder above it). */ added: boolean; }[]; }`
+
+OSC: not available.
+
+Example, What is known:
+
+```ts
+await ms.samples.sources();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.sources",
+  "params": {}
+}
+```
+
+```json
+{
+  "sources": [
+    {
+      "id": "splice",
+      "name": "Splice",
+      "path": "/Users/me/Splice/sounds",
+      "exists": true,
+      "added": false
+    }
+  ]
+}
+```
+
+### samples.addRemote
+
+List samples that are kept somewhere else and not on this computer yet. For extensions that mirror the library to a store (see extensions/library-sync). Each sample is listed and searched like any other, marked away, until samples.fetch brings its file to path. Paths that already have a file, or are in the library from a scan, are left alone. Called by an extension, the samples belong to it; otherwise to provider.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `samples` | `RemoteSample[]` | yes | Up to 2000 per call. |
+| `provider` | `string` | no | Who fetches them, when the caller is not an extension. (up to 200 characters) |
+
+Result: `{ /** How many are now listed as away. */ listed: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `samples.changed`
+
+Example, One kick that is still in the store:
+
+```ts
+await ms.samples.addRemote({ samples: [{path: "{tmp}/cloud/kick.wav", bytes: 88244, seconds: 0.5, sampleRate: 44100, channels: 2, type: "one-shot", category: "kick"}], provider: "org.example.store" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.addRemote",
+  "params": {
+    "samples": [
+      {
+        "path": "{tmp}/cloud/kick.wav",
+        "bytes": 88244,
+        "seconds": 0.5,
+        "sampleRate": 44100,
+        "channels": 2,
+        "type": "one-shot",
+        "category": "kick"
+      }
+    ],
+    "provider": "org.example.store"
+  }
+}
+```
+
+```json
+{
+  "listed": 1
+}
+```
+
+### samples.removeRemote
+
+Forget away samples. Only samples that are still away, and only the caller's own (an extension's, or provider's). Files that have arrived stay.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `paths` | `SamplePath[]` | no | Which; left out, all of them. (each 1 to 4096 characters) |
+| `provider` | `string` | no | Whose, when the caller is not an extension. (up to 200 characters) |
+
+Result: `{ removed: number; }`
+
+OSC: not available.
+
+Sends: `samples.changed`
+
+Example, Forget everything from one store (after samples.addRemote):
+
+```ts
+await ms.samples.removeRemote({ provider: "org.example.store" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.removeRemote",
+  "params": {
+    "provider": "org.example.store"
+  }
+}
+```
+
+```json
+{
+  "removed": 1
+}
+```
+
+### samples.fetch
+
+Ask for an away sample's file. Returns at once. Whoever listed the sample hears samples.fetchRequested, downloads the file to its path and calls samples.arrived; samples.changed follows and the sample is no longer away.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `SamplePath` | yes | An away sample. (1 to 4096 characters) |
+
+Result: `Sample`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.)
+
+OSC: not available.
+
+Sends: `samples.fetchRequested`, `samples.changed`
+
+Example, Fetch the kick (after samples.addRemote):
+
+```ts
+await ms.samples.fetch({ path: "{tmp}/cloud/kick.wav" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.fetch",
+  "params": {
+    "path": "{tmp}/cloud/kick.wav"
+  }
+}
+```
+
+```json
+{
+  "path": "{tmp}/cloud/kick.wav",
+  "name": "kick",
+  "format": "wav",
+  "root": "",
+  "folder": "cloud",
+  "bytes": 88244,
+  "seconds": 0.5,
+  "sampleRate": 44100,
+  "channels": 2,
+  "bpm": null,
+  "bpmFrom": "",
+  "key": null,
+  "keyFrom": "",
+  "type": "one-shot",
+  "category": "kick",
+  "peak": 0,
+  "loudness": 0,
+  "overview": [],
+  "favorite": false,
+  "tags": [],
+  "collections": [],
+  "uses": 0,
+  "lastUsed": 0,
+  "error": "",
+  "pack": "",
+  "away": true,
+  "fetching": true,
+  "provider": "org.example.store"
+}
+```
+
+Example, Not an away sample:
+
+```ts
+await ms.samples.fetch({ path: "/no/such/file.wav" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.fetch",
+  "params": {
+    "path": "/no/such/file.wav"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### samples.arrived
+
+Say that a file is now at its path (or could not be fetched). The file is analysed at once and becomes an ordinary sample; a preview that was waiting for it starts. With error, the sample stays away and shows the reason. Also takes in any new sample file without waiting for a scan.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | `SamplePath` | yes | The file. (1 to 4096 characters) |
+| `error` | `string` | no | Why the fetch failed, in words for a person. (up to 500 characters) |
+
+Result: `Sample`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1007 Only from this computer (File access is only allowed to programs on the same computer as Signalbox.)
+
+OSC: not available.
+
+Sends: `samples.changed`
+
+Example, No file there:
+
+```ts
+await ms.samples.arrived({ path: "/no/such/file.wav" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "samples.arrived",
+  "params": {
+    "path": "/no/such/file.wav"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### samples.search
 
 Find samples by words, type, tempo, key, tags and more. Every word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.
@@ -13350,6 +13603,7 @@ Find samples by words, type, tempo, key, tags and more. Every word must appear i
 | `tag` | `string` | no | Only samples with this tag. |
 | `collection` | `string` | no | Only samples in this collection. |
 | `root` | `string` | no | Only under this library folder. |
+| `where` | `"here" \| "away"` | no | here: only files on this computer; away: only samples not downloaded yet. Left out, both. (one of "here", "away") |
 | `maxSeconds` | `number` | no | Only samples this short or shorter. (≥ 0) |
 | `sort` | `"name" \| "bpm" \| "key" \| "length" \| "recent" \| "added"` | no | Order: name (default), bpm, key, length, recent (last used first), added (newest file first). (one of "name", "bpm", "key", "length", "recent", "added") |
 | `offset` | `number` | no | Skip this many (paging). (≥ 0) |
@@ -13472,7 +13726,7 @@ What the library holds: counts by category, key, tag and collection. Useful for 
 
 No parameters.
 
-Result: `{ total: number; loops: number; oneShots: number; favorites: number; categories: { name: string; count: number; }[]; keys: { name: string; count: number; }[]; tags: { name: string; count: number; }[]; collections: { name: string; count: number; }[]; }`
+Result: `{ total: number; loops: number; oneShots: number; favorites: number; categories: { name: string; count: number; }[]; keys: { name: string; count: number; }[]; tags: { name: string; count: number; }[]; collections: { name: string; count: number; }[]; /** Samples not on this computer yet. */ away: number; }`
 
 OSC: not available.
 
@@ -13500,7 +13754,8 @@ await ms.samples.facets();
   "categories": [],
   "keys": [],
   "tags": [],
-  "collections": []
+  "collections": [],
+  "away": 0
 }
 ```
 
@@ -13545,7 +13800,7 @@ await ms.samples.renameCollection({ from: "Old", to: "New" });
 
 ### samples.preview
 
-Audition a sample on the main outputs, transport running or not. Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.
+Audition a sample on the main outputs, transport running or not. Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat. An away sample is fetched first (fetching is true in the reply) and plays when it arrives.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -13614,7 +13869,8 @@ await ms.samples.stopPreview();
   "seconds": 0,
   "length": 0,
   "speed": 1,
-  "loop": false
+  "loop": false,
+  "fetching": false
 }
 ```
 
@@ -13650,7 +13906,8 @@ await ms.samples.previewState();
   "seconds": 0,
   "length": 0,
   "speed": 1,
-  "loop": false
+  "loop": false,
+  "fetching": false
 }
 ```
 
@@ -17345,6 +17602,23 @@ Data: `SampleScan`
 }
 ```
 
+### samples.fetchRequested
+
+Someone asked for an away sample (samples.fetch, or a preview of it). The extension named in provider downloads the file to path and calls samples.arrived.
+
+Data: `{ path: string; provider: string; }`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "samples.fetchRequested",
+  "params": {
+    "path": "/Users/me/Splice/sounds/packs/Lo-Fi Keys/kick.wav",
+    "provider": "org.signalbox.library-sync"
+  }
+}
+```
+
 ### cues.changed
 
 The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved.
@@ -17461,7 +17735,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "cues.changed" | "cues.state" | "drums.pads";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "samples.fetchRequested" | "cues.changed" | "cues.state" | "drums.pads";
 ```
 
 ### Hello
@@ -18905,6 +19179,16 @@ type Sample = {
   lastUsed: number;
   /** Why it could not be read, or empty. */
   error: string;
+  /** The sample pack it came in: the folder after one named packs, which is how Splice lays out its downloads. Empty when there is none. A pack is also listed in collections. */
+  pack: string;
+  /** True when the file is not on this computer yet: it is kept in a store an extension mirrors the library to. samples.fetch (or samples.preview) brings it down. */
+  away: boolean;
+  /** True between samples.fetch and the file's arrival. */
+  fetching: boolean;
+  /** For an away sample, who can fetch it: an extension's id. Empty otherwise. */
+  provider: string;
+  /** The file's size. */
+  bytes: number;
 };
 ```
 
@@ -18951,6 +19235,8 @@ type SamplePreview = {
   /** 1 = the sample's own tempo; tempo sync stretches it to the project's. */
   speed: number;
   loop: boolean;
+  /** True when the sample asked for is away and is being fetched; it plays when it arrives. */
+  fetching: boolean;
 };
 ```
 
@@ -19695,6 +19981,28 @@ type Preset = {
   source: "module" | "user";
   /** Only from mixer.presets, and only when true: the slot's parameters are where this preset puts them, so this is the preset the sound is on. Turning any knob clears it. */
   current?: boolean;
+};
+```
+
+### RemoteSample
+
+A sample kept somewhere else, with what is known about it, so it can be listed and searched before its file is on this computer.
+
+```ts
+type RemoteSample = {
+  path: SamplePath;
+  bytes?: number;
+  seconds?: number;
+  sampleRate?: number;
+  channels?: number;
+  bpm?: number | null;
+  key?: string | null;
+  type?: SampleType;
+  category?: string;
+  peak?: number;
+  loudness?: number;
+  /** The waveform, as samples.get returns it. */
+  overview?: number[];
 };
 ```
 

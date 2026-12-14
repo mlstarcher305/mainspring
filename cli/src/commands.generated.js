@@ -7027,6 +7027,140 @@ export const commands = [
   },
   {
     "namespace": "samples",
+    "verb": "sources",
+    "method": "samples.sources",
+    "summary": "Folders where sample apps keep their downloads, found on this computer or not.",
+    "description": "Today this knows where Splice puts sounds (its desktop app and plugin, and its Ableton Live integration). Add one with samples.addRoot: files are indexed where they are, and each pack shows up as a collection.",
+    "params": [],
+    "example": {
+      "name": "What is known",
+      "argv": [
+        "samples",
+        "sources"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "add-remote",
+    "method": "samples.addRemote",
+    "summary": "List samples that are kept somewhere else and not on this computer yet.",
+    "description": "For extensions that mirror the library to a store (see extensions/library-sync). Each sample is listed and searched like any other, marked away, until samples.fetch brings its file to path. Paths that already have a file, or are in the library from a scan, are left alone. Called by an extension, the samples belong to it; otherwise to provider.",
+    "params": [
+      {
+        "name": "samples",
+        "flag": "samples",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "Up to 2000 per call."
+      },
+      {
+        "name": "provider",
+        "flag": "provider",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Who fetches them, when the caller is not an extension."
+      }
+    ],
+    "example": {
+      "name": "One kick that is still in the store",
+      "argv": [
+        "samples",
+        "add-remote",
+        "[{\"path\":\"{tmp}/cloud/kick.wav\",\"bytes\":88244,\"seconds\":0.5,\"sampleRate\":44100,\"channels\":2,\"type\":\"one-shot\",\"category\":\"kick\"}]",
+        "--provider",
+        "org.example.store"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "remove-remote",
+    "method": "samples.removeRemote",
+    "summary": "Forget away samples.",
+    "description": "Only samples that are still away, and only the caller's own (an extension's, or provider's). Files that have arrived stay.",
+    "params": [
+      {
+        "name": "paths",
+        "flag": "paths",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Which; left out, all of them."
+      },
+      {
+        "name": "provider",
+        "flag": "provider",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Whose, when the caller is not an extension."
+      }
+    ],
+    "example": {
+      "name": "Forget everything from one store",
+      "argv": [
+        "samples",
+        "remove-remote",
+        "--provider",
+        "org.example.store"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "fetch",
+    "method": "samples.fetch",
+    "summary": "Ask for an away sample's file.",
+    "description": "Returns at once. Whoever listed the sample hears samples.fetchRequested, downloads the file to its path and calls samples.arrived; samples.changed follows and the sample is no longer away.",
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "An away sample."
+      }
+    ],
+    "example": {
+      "name": "Fetch the kick",
+      "argv": [
+        "samples",
+        "fetch",
+        "{tmp}/cloud/kick.wav"
+      ]
+    }
+  },
+  {
+    "namespace": "samples",
+    "verb": "arrived",
+    "method": "samples.arrived",
+    "summary": "Say that a file is now at its path (or could not be fetched).",
+    "description": "The file is analysed at once and becomes an ordinary sample; a preview that was waiting for it starts. With error, the sample stays away and shows the reason. Also takes in any new sample file without waiting for a scan.",
+    "params": [
+      {
+        "name": "path",
+        "flag": "path",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The file."
+      },
+      {
+        "name": "error",
+        "flag": "error",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "Why the fetch failed, in words for a person."
+      }
+    ]
+  },
+  {
+    "namespace": "samples",
     "verb": "search",
     "method": "samples.search",
     "summary": "Find samples by words, type, tempo, key, tags and more.",
@@ -7124,6 +7258,18 @@ export const commands = [
         "positional": false,
         "type": "string",
         "description": "Only under this library folder."
+      },
+      {
+        "name": "where",
+        "flag": "where",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "here",
+          "away"
+        ],
+        "description": "here: only files on this computer; away: only samples not downloaded yet. Left out, both."
       },
       {
         "name": "maxSeconds",
@@ -7320,7 +7466,7 @@ export const commands = [
     "verb": "preview",
     "method": "samples.preview",
     "summary": "Audition a sample on the main outputs, transport running or not.",
-    "description": "Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.",
+    "description": "Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat. An away sample is fetched first (fetching is true in the reply) and plays when it arrives.",
     "localOnly": true,
     "params": [
       {
@@ -9082,6 +9228,10 @@ export const events = [
   {
     "name": "samples.changed",
     "summary": "The sample library changed: a scan made progress or finished, or a sample was tagged, starred or corrected. At most a few times a second."
+  },
+  {
+    "name": "samples.fetchRequested",
+    "summary": "Someone asked for an away sample (samples.fetch, or a preview of it). The extension named in provider downloads the file to path and calls samples.arrived."
   },
   {
     "name": "cues.changed",
