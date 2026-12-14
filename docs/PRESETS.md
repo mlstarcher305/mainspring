@@ -210,6 +210,7 @@ of your own away. Choosing a preset is one undo step.
 | In key (pack) | A third above, A third below, A sixth below, Thirds and fifths, A tenth above, Octaves, Only the harmony, Fourths, both ways |
 | Legato (pack) | Joined up, Glide every note, End to end, no overlap, Long pedal notes, Short breath |
 | Pedal (pack) | Root underneath, Deep root, Soft, an octave up, Drone on D, Drone on A, High shimmer on the root |
+| Mirror (pack) | Upside down around D, Upside down, in the key, With the notes played, Both, in the key, Around middle C, Around a low D |
 
 Where they are kept:
 

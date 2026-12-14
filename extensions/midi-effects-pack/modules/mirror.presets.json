@@ -1,0 +1,11 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Upside down around D", "values": {} },
+    { "name": "Upside down, in the key", "values": { "inKey": 1 } },
+    { "name": "With the notes played", "values": { "plays": 1 } },
+    { "name": "Both, in the key", "values": { "inKey": 1, "plays": 1 } },
+    { "name": "Around middle C", "values": { "middle": 60 } },
+    { "name": "Around a low D", "values": { "middle": 50, "inKey": 1 } }
+  ]
+}
