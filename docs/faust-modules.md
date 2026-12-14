@@ -31,6 +31,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
 | Tanpura | `modules/instruments/tanpura.dsp` | The drone of Indian classical music: four buzzing strings plucked in turn for as long as a key is held, tuned around the note played, 2 voices |
 | Pizzicato | `modules/instruments/pizzicato.dsp` | Orchestral strings plucked with the finger, on the body of violins, violas, cellos or basses, with a second player a touch late and out of tune, 8 voices |
+| Mandolin | `modules/instruments/mandolin.dsp` | Strings in pairs, picked hard: mandolin, bouzouki and twelve-string, with a tremolo that starts by itself on held notes, 8 voices |
 | Electric Guitar | `modules/instruments/electricguitar.dsp` | A solid electric guitar plugged straight in: neck or bridge pickup, a tone knob, palm mutes and a little crunch, ready for the Amp, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
@@ -295,6 +296,26 @@ on after it stops, so set `tuning` to the home note of the piece.
 | volume | -60 to 6 dB | -6 | Output level |
 
 Sliding up on a note (MPE timbre) makes that note buzz more. Kind: Plucked.
+
+### Mandolin
+
+Strings in pairs, picked hard. Every key plays two strings tuned almost alike, and the small difference between
+them is the shimmer of a mandolin, a bouzouki or a twelve-string. A short note is one stroke of the pick; hold a
+key and the pick starts going back and forth on it, the tremolo that lets these instruments sing a long note.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| bright | 0 to 1 | 0.7 | How bright the pick is. Harder notes and sliding up are brighter |
+| ring | 0.1 to 10 s | 2.5 | How long a stroke rings. High notes ring for less time than low ones |
+| pair | 0 to 25 cents | 5 | How far apart the two strings of a pair are tuned |
+| tremolo | 0 to 20 Hz | 12 | How many strokes a second on a held key. 0 is one stroke and no more |
+| wait | 0 to 2 s | 0.3 | How long a key is held before the tremolo starts, so quick notes stay single strokes |
+| body | 0 to 1 | 0.5 | How much of the small wooden box there is |
+| release | 0.01 to 3 s | 0.2 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Play melodies with short keys for single strokes and lean on the long notes for tremolo. The tremolo is not on
+the clock; for strokes in time, set tremolo to 0 and play the notes, or put Ratchet in front.
 
 ### Pizzicato
 

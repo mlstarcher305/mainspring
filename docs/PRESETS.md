@@ -69,6 +69,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Sitar | Sitar, Tanpura drone, Dry lute, All sympathy, Hard and bright, Soft buzz, Tuned to D, Short and dry |
 | Tanpura | Pa tuning, Ma tuning, Ni tuning, Slow and deep, Quick and bright, Soft, little buzz, Full bloom |
 | Pizzicato | Violins, Violas, Cellos, Basses, One violin, Jazz bass, plucked, Big loose section, Tight and dry, Snap pizzicato, Soft and dark |
+| Mandolin | Mandolin, No tremolo, Fast tremolo, at once, Slow Italian tremolo, Bouzouki, Twelve-string, Honky pair, Soft thumb, Dry and short |
 | Electric Guitar | Clean, both pickups, Neck, warm, Bridge, bright, Palm muted chug, Crunch chords, Jazz box, Funk scratch, Long singing lead |
 | Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
 | Synth Pluck | Pluck, Trance arp, Soft bell pluck, Tight sequence, Acid tick, Hollow marimba, Wide and long, Deep stab |

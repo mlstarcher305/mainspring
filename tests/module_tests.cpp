@@ -6133,6 +6133,71 @@ TEST_SUITE("modules") {
         checkSpeed("voicestrip", ref);
     }
 
+    TEST_CASE("mandolin: strings in pairs, and a pick that starts going back and forth on a held key") {
+        auto m = load("instruments/mandolin.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> once{{"tremolo", 0.f}, {"pair", 0.f}};
+        auto note = [&](std::map<std::string, float> more, int key = 69, int velocity = 100, double held = 1.6) {
+            auto p = once;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/mandolin.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}});
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.1, 0.4) > 0.02);
+        CHECK(pitchOf(a, 0.15, 0.4) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(note({}, 57), 0.15, 0.45) == doctest::Approx(220.0).epsilon(0.02));
+        // One stroke dies away, sooner with a shorter ring, and at once when the key comes up.
+        CHECK(rms(a, 1.3, 1.6) < rms(a, 0.15, 0.4) * 0.5);
+        CHECK(rms(note({{"ring", 0.4f}}), 1.0, 1.3) < rms(a, 1.0, 1.3) * 0.05);
+        CHECK(rms(note({{"release", 0.03f}}, 69, 100, 0.2), 0.6, 0.8) < rms(a, 0.6, 0.8) * 0.02);
+        // The pair: with the two strings apart there are two notes that far apart; together, one.
+        const double under = 440.0 * std::pow(2.0, -10.0 / 1200.0), over = 440.0 * std::pow(2.0, 10.0 / 1200.0);
+        const auto wide = note({{"pair", 20.f}, {"ring", 8.f}}), one = note({{"ring", 8.f}});
+        CHECK(partialAt(wide, under) > partialAt(one, under) * 3);
+        CHECK(partialAt(wide, over) > partialAt(one, over) * 3);
+        CHECK(partialAt(one, 440.0) > partialAt(wide, 440.0) * 3);
+        // Tremolo: nothing new until the key has been held for `wait`, then a stroke every so often
+        // that keeps a short note sounding for as long as the key is down.
+        const auto quick = note({{"ring", 0.25f}});
+        const auto trem = note({{"ring", 0.25f}, {"tremolo", 8.f}, {"wait", 0.4f}});
+        double off = 0.0;
+        for (size_t i = 0; i < static_cast<size_t>(0.49 * kRate); ++i) off = std::max(off, std::abs(double(trem.channels[0][i]) - quick.channels[0][i]));
+        CHECK(off < 1e-6);
+        CHECK(rms(trem, 1.2, 1.6) > rms(quick, 1.2, 1.6) * 30);
+        CHECK(rms(trem, 1.2, 1.6) > rms(trem, 0.1, 0.3) * 0.3);
+        // The strokes come at the speed it says: count the moments the level jumps.
+        auto strokes = [](const AudioData& x, double from, double to) {
+            int n = 0;
+            double before = 1e9;
+            for (double t = from; t < to; t += 0.01) {
+                const double now = peak(AudioData{x.sampleRate, {std::vector<float>(x.channels[0].begin() + static_cast<long>(t * kRate), x.channels[0].begin() + static_cast<long>((t + 0.01) * kRate))}});
+                if (now > before * 1.5) ++n;
+                before = now;
+            }
+            return n;
+        };
+        CHECK(strokes(trem, 0.6, 1.6) == 8);
+        CHECK(strokes(note({{"ring", 0.25f}, {"tremolo", 5.f}, {"wait", 0.4f}}), 0.6, 1.6) == 5);
+        // It stops with the key.
+        CHECK(rms(note({{"ring", 0.25f}, {"tremolo", 8.f}, {"wait", 0.1f}, {"release", 0.03f}}, 69, 100, 0.8), 1.3, 1.6) < 1e-5);
+        // Brighter has more high up, and a soft note is quieter.
+        auto edge = [](const AudioData& x) { return (partialAt(x, 2200.0) + partialAt(x, 2640.0) + partialAt(x, 3080.0)) / partialAt(x, 440.0); };
+        CHECK(edge(note({{"bright", 1.f}, {"ring", 8.f}})) > edge(note({{"bright", 0.f}, {"ring", 8.f}})) * 1.5);
+        CHECK(rms(note({}, 69, 30), 0.1, 0.4) < rms(a, 0.1, 0.4) * 0.6);
+
+        auto ref = render(*load("instruments/mandolin.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.3, 67, 100}, {0.35, 0.55, 71, 90}, {0.6, 0.8, 74, 110}, {0.9, 2.6, 79, 100}, {1.4, 2.6, 62, 90}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("mandolin", ref.audio);
+        checkSpeed("mandolin (2 notes)", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
