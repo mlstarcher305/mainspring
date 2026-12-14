@@ -953,6 +953,16 @@ private:
             });
         }
         {
+            // Room for a bridge: everything from here on moves later.
+            juce::PopupMenu room;
+            for (const int bars : {1, 2, 4, 8, 16})
+                room.addItem(bars == 1 ? juce::String("1 bar") : juce::String(bars) + " bars", [safe, marker, bars] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().insertSection(marker.id, bars, {}, error).empty()) safe->owner_.host_.log(juce::String(error));
+                });
+            menu.addSubMenu("Insert a section before this one", room, open);
+        }
+        {
             // Twice round the verse, or only half of it.
             juce::PopupMenu length;
             for (const bool longer : {true, false})

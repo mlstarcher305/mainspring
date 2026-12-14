@@ -285,6 +285,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.removeSection">markers.removeSection</a>
 <a href="#markers.moveSection">markers.moveSection</a>
 <a href="#markers.resizeSection">markers.resizeSection</a>
+<a href="#markers.insertSection">markers.insertSection</a>
 <h2>kinds</h2>
 <a href="#kinds.list">kinds.list</a>
 <a href="#kinds.get">kinds.get</a>
@@ -12578,6 +12579,50 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;markers.resizeSection&quot;,
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.insertSection"><h3>markers.insertSection</h3><p class="sum">Open an empty section before a marker.</p>
+<p class="desc">Everything from the marker on moves later by `bars` bars of the first clock, on every track, with clips, automation, chords, key changes and the markers after it, and a new marker starts the gap. Use it to make room for a bridge or a longer intro, then fill it. Tempo and meter changes stay where they are, as with `project.insertTime`. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends markers.changed</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>before</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the new section goes in front of. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bars</code></td><td><code>number</code></td><td>How long the new section is. Default 4. <span style="color:var(--muted)">(≥ 1, ≤ 64)</span></td></tr>
+<tr><td><code>name</code></td><td><code>string</code></td><td>The new marker's name. Default `Section`. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The new marker. */ marker: Marker; /** Where the section starts, in seconds. */ from: number; /** How long the new section is, in seconds. */ length: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two bars for a bridge before the chorus <span style="font-weight:400">(after clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.insertSection({ before: &quot;m2&quot;, bars: 2, name: &quot;Bridge&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.insertSection&quot;,
+  &quot;params&quot;: {
+    &quot;before&quot;: &quot;m2&quot;,
+    &quot;bars&quot;: 2,
+    &quot;name&quot;: &quot;Bridge&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;marker&quot;: {
+    &quot;id&quot;: &quot;m3&quot;,
+    &quot;seconds&quot;: 4,
+    &quot;name&quot;: &quot;Bridge&quot;,
+    &quot;colour&quot;: null
+  },
+  &quot;from&quot;: 4,
+  &quot;length&quot;: 4
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.insertSection({ before: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.insertSection&quot;,
+  &quot;params&quot;: {
+    &quot;before&quot;: &quot;m9&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

@@ -14052,6 +14052,77 @@ await ms.markers.resizeSection({ id: "m9" });
 // error 1001
 ```
 
+### markers.insertSection
+
+Open an empty section before a marker. Everything from the marker on moves later by `bars` bars of the first clock, on every track, with clips, automation, chords, key changes and the markers after it, and a new marker starts the gap. Use it to make room for a bridge or a longer intro, then fill it. Tempo and meter changes stay where they are, as with `project.insertTime`. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `before` | `MarkerId` | yes | The marker the new section goes in front of. (1 to 64 characters) |
+| `bars` | `number` | no | How long the new section is. Default 4. (≥ 1, ≤ 64) |
+| `name` | `string` | no | The new marker's name. Default `Section`. (up to 200 characters) |
+
+Result: `{ /** The new marker. */ marker: Marker; /** Where the section starts, in seconds. */ from: number; /** How long the new section is, in seconds. */ length: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`, `clips.changed`
+
+Example, Two bars for a bridge before the chorus (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.insertSection({ before: "m2", bars: 2, name: "Bridge" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.insertSection",
+  "params": {
+    "before": "m2",
+    "bars": 2,
+    "name": "Bridge"
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "id": "m3",
+    "seconds": 4,
+    "name": "Bridge",
+    "colour": null
+  },
+  "from": 4,
+  "length": 4
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.insertSection({ before: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.insertSection",
+  "params": {
+    "before": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### mixer.controls
 
 List a strip's controls: its faders, knobs and toggles, with their units and values. Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.

@@ -3850,6 +3850,24 @@ export type MarkersResizeSectionResult = {
     /** How long the section is now, in seconds. */
     length: number;
 };
+/** Parameters of markers.insertSection. */
+export interface MarkersInsertSectionParams {
+    /** The marker the new section goes in front of. */
+    before: MarkerId;
+    /** How long the new section is. Default 4. */
+    bars?: number;
+    /** The new marker's name. Default `Section`. */
+    name?: string;
+}
+/** Result of markers.insertSection. */
+export type MarkersInsertSectionResult = {
+    /** The new marker. */
+    marker: Marker;
+    /** Where the section starts, in seconds. */
+    from: number;
+    /** How long the new section is, in seconds. */
+    length: number;
+};
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
     /** The strip. */
@@ -5704,6 +5722,10 @@ export interface Methods {
         params: MarkersResizeSectionParams;
         result: MarkersResizeSectionResult;
     };
+    "markers.insertSection": {
+        params: MarkersInsertSectionParams;
+        result: MarkersInsertSectionResult;
+    };
     "mixer.controls": {
         params: MixerControlsParams;
         result: MixerControlsResult;
@@ -7515,6 +7537,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         resizeSection: (params: MarkersResizeSectionParams) => Promise<MarkersResizeSectionResult>;
+        /**
+         * Open an empty section before a marker.
+         * Everything from the marker on moves later by `bars` bars of the first clock, on every track, with clips, automation, chords, key changes and the markers after it, and a new marker starts the gap. Use it to make room for a bridge or a longer intro, then fill it. Tempo and meter changes stay where they are, as with `project.insertTime`. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        insertSection: (params: MarkersInsertSectionParams) => Promise<MarkersInsertSectionResult>;
     };
     readonly kinds: {
         /**

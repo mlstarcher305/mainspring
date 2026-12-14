@@ -84,6 +84,10 @@ Right-click a marker:
   it, with everything in both. The markers travel with their sections and keep their ids; the clips of the section that ends up later are
   copies, so they have new ids. Over the API this is
   `markers.moveSection` with `direction` `later` or `earlier`.
+- **Insert a section before this one** opens 1, 2, 4, 8 or 16 empty bars where the marker is: the marker
+  and everything after it move later on every track, and a new marker called Section starts the gap, ready
+  to be renamed and filled. This is how a bridge or a longer intro gets its room. Over the API this is
+  `markers.insertSection` with `before` (the marker), `bars` (default 4) and `name`.
 - **Make this section** has **Twice as long** and **Half as long**. Twice as long repeats everything in
   the section straight after it and leaves the marker where it is, so the verse simply goes round again.
   Half as long takes the second half out; the cut sits on the bar line nearest the middle (by the first

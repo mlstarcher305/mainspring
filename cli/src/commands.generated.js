@@ -7484,6 +7484,51 @@ export const commands = [
     }
   },
   {
+    "namespace": "markers",
+    "verb": "insert-section",
+    "method": "markers.insertSection",
+    "summary": "Open an empty section before a marker.",
+    "description": "Everything from the marker on moves later by `bars` bars of the first clock, on every track, with clips, automation, chords, key changes and the markers after it, and a new marker starts the gap. Use it to make room for a bridge or a longer intro, then fill it. Tempo and meter changes stay where they are, as with `project.insertTime`. One undo step.",
+    "params": [
+      {
+        "name": "before",
+        "flag": "before",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the new section goes in front of."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How long the new section is. Default 4."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The new marker's name. Default `Section`."
+      }
+    ],
+    "example": {
+      "name": "Two bars for a bridge before the chorus",
+      "argv": [
+        "markers",
+        "insert-section",
+        "m2",
+        "--bars",
+        "2",
+        "--name",
+        "Bridge"
+      ]
+    }
+  },
+  {
     "namespace": "mixer",
     "verb": "controls",
     "method": "mixer.controls",

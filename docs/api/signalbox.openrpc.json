@@ -23663,6 +23663,157 @@
       ]
     },
     {
+      "name": "markers.insertSection",
+      "summary": "Open an empty section before a marker.",
+      "description": "Everything from the marker on moves later by `bars` bars of the first clock, on every track, with clips, automation, chords, key changes and the markers after it, and a new marker starts the gap. Use it to make room for a bridge or a longer intro, then fill it. Tempo and meter changes stay where they are, as with `project.insertTime`. One undo step.",
+      "params": [
+        {
+          "name": "before",
+          "description": "The marker the new section goes in front of.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "bars",
+          "description": "How long the new section is. Default 4.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "default": 4
+          }
+        },
+        {
+          "name": "name",
+          "description": "The new marker's name. Default `Section`.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "marker",
+            "from",
+            "length"
+          ],
+          "properties": {
+            "marker": {
+              "$ref": "#/components/schemas/Marker",
+              "description": "The new marker."
+            },
+            "from": {
+              "type": "number",
+              "description": "Where the section starts, in seconds."
+            },
+            "length": {
+              "type": "number",
+              "description": "How long the new section is, in seconds."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "markers.changed",
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Two bars for a bridge before the chorus",
+          "params": [
+            {
+              "name": "before",
+              "value": "m2"
+            },
+            {
+              "name": "bars",
+              "value": 2
+            },
+            {
+              "name": "name",
+              "value": "Bridge"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 2,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "marker": {
+                "id": "m3",
+                "seconds": 4,
+                "name": "Bridge",
+                "colour": null
+              },
+              "from": 4,
+              "length": 4
+            }
+          },
+          "x-check": [
+            "/marker/seconds",
+            "/marker/name",
+            "/from",
+            "/length"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "before",
+              "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "mixer.controls",
       "summary": "List a strip's controls: its faders, knobs and toggles, with their units and values.",
       "params": [

@@ -916,6 +916,12 @@ public:
     // line of the first clock nearest the middle. The marker stays, what
     // comes after moves. One undo step.
     bool resizeSection(const std::string& markerId, bool longer, std::string& error);
+    // Opens an empty section of `bars` bars (1..64, of the first clock)
+    // where the marker is: everything from the marker on moves later
+    // (insertTime) and a new marker called `name` ("Section" when empty)
+    // starts the gap. Returns the new marker's id, empty with `error` when
+    // the marker is unknown or the bars are out of range. One undo step.
+    std::string insertSection(const std::string& beforeMarkerId, int bars, const std::string& name, std::string& error);
     // Moves the whole song to another key: every clock's key, key changes and
     // chords, and the notes of every MIDI clip on `trackIds`, by `semitones`
     // (-24 to 24, not 0). With no tracks named, every track that

@@ -4314,3 +4314,57 @@ TEST_CASE("each pitch of a clip goes to a track of its own and the clip stays") 
     CHECK(s.clipToTracksByPitch(track, one, error).empty());
     CHECK(s.clipToTracksByPitch(track, "nothing", error).empty());
 }
+
+TEST_CASE("an empty section opens before a marker and what follows moves later") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double q) { return s.secondsAt(clock, q); };
+    ClipNote n;
+    n.pitch = 60;
+    s.addMidiClip(track, 0.0, 8.0, {n});
+    n.pitch = 72;
+    s.addMidiClip(track, 8.0, 8.0, {n});
+    const std::string verse = s.addMarker(sec(0.0), "Verse");
+    const std::string chorus = s.addMarker(sec(8.0), "Chorus");
+    auto marker = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return m;
+        return MarkerInfo{};
+    };
+    auto startOf = [&](int pitch) {
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                if (!c.notes.empty() && c.notes.front().pitch == pitch) return c.start;
+        return -1.0;
+    };
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    const std::string bridge = s.insertSection(chorus, 2, "Bridge", error);
+    REQUIRE_FALSE(bridge.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(marker(bridge).name == "Bridge");
+    CHECK(marker(bridge).seconds == doctest::Approx(sec(8.0)));
+    CHECK(marker(chorus).seconds == doctest::Approx(sec(16.0)));
+    CHECK(marker(verse).seconds == doctest::Approx(sec(0.0)));
+    CHECK(startOf(60) == doctest::Approx(0.0));
+    CHECK(startOf(72) == doctest::Approx(16.0));
+    double from = 0.0, to = 0.0;
+    REQUIRE(s.sectionRange(bridge, from, to));
+    CHECK(to - from == doctest::Approx(sec(8.0)));
+
+    // Without a name it is called Section; before the first marker the whole song moves.
+    const std::string intro = s.insertSection(verse, 1, "", error);
+    REQUIRE_FALSE(intro.empty());
+    CHECK(marker(intro).name == "Section");
+    CHECK(marker(verse).seconds == doctest::Approx(sec(4.0)));
+    CHECK(startOf(60) == doctest::Approx(4.0));
+
+    CHECK(s.insertSection("nothing", 4, "", error).empty());
+    CHECK(s.insertSection(verse, 0, "", error).empty());
+    CHECK(s.insertSection(verse, 65, "", error).empty());
+}

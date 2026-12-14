@@ -122,6 +122,16 @@ void SessionApi::bindMarkers() {
             throw ApiError(errc::InvalidValue, error);
         return json{{"marker", markerJson(find(id))}};
     });
+    api_.on("markers.insertSection", [this, find](const json& p, CallContext&) {
+        const std::string before = p["before"].get<std::string>();
+        find(before);
+        std::string error;
+        const std::string made = session_.insertSection(before, p.value("bars", 4), p.value("name", std::string()), error);
+        if (made.empty()) throw ApiError(errc::InvalidValue, error);
+        double from = 0.0, to = 0.0;
+        session_.sectionRange(made, from, to);
+        return json{{"marker", markerJson(find(made))}, {"from", from}, {"length", to - from}};
+    });
     api_.on("markers.resizeSection", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

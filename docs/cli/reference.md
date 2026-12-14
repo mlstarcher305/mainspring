@@ -3321,6 +3321,24 @@ Example, play the verse twice:
 signalbox markers resize-section m1
 ```
 
+### signalbox markers insert-section
+
+Open an empty section before a marker.
+
+```
+signalbox markers insert-section <before> [--bars <integer>] [--name <string>]
+```
+
+- `<before>` (string): The marker the new section goes in front of.
+- `--bars` (integer): How long the new section is. Default 4.
+- `--name` (string): The new marker's name. Default `Section`.
+
+Example, two bars for a bridge before the chorus:
+
+```sh
+signalbox markers insert-section m2 --bars 2 --name Bridge
+```
+
 ## mixer
 
 ### signalbox mixer controls
