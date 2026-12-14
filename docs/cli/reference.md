@@ -366,6 +366,23 @@ Example, four bars typed from the start:
 signalbox clocks write-chords a 'C Am Fmaj7 G7'
 ```
 
+### signalbox clocks chords-from-clip
+
+Read the chords a MIDI clip plays and write them along its track's clock.
+
+```
+signalbox clocks chords-from-clip <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, c then A minor, played as block chords:
+
+```sh
+signalbox clocks chords-from-clip drums c1
+```
+
 ### signalbox clocks set-tempo-changes
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps.

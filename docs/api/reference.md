@@ -1329,6 +1329,92 @@ await ms.clocks.writeChords({ clock: "a", text: "C Am Fmaj7 G7" });
 }
 ```
 
+### clocks.chordsFromClip
+
+Read the chords a MIDI clip plays and write them along its track's clock. The reverse of `clips.fromChords`: play or draw the chords, then have them named. A chord is read at each place in the clip where notes start and three or more notes of different names then sound together (starts within an eighth of a quarter count as one place, so a strummed chord is one chord). The lowest note is the root when a chord fits that way, and the bass of a slash chord when it does not; a chord may be played without its fifth, and notes that fit no known chord are passed over. The clip is read as it is heard, loops unrolled. The chords go on the clock the track follows, over the clip's stretch and in place of the chords that were there; chords before and after the clip stay, and a chord that held where the clip ends takes over again there. One undo step. Refused when the clip holds no chords.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, C then A minor, played as block chords (after clips.addMidi):
+
+```ts
+await ms.clocks.chordsFromClip({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.chordsFromClip",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 4,
+      "root": 9,
+      "type": "min",
+      "name": "Am"
+    }
+  ]
+}
+```
+
+Example, A clip with no chords in it is refused (after clips.addMidi):
+
+```ts
+await ms.clocks.chordsFromClip({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.chordsFromClip",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.setTempoChanges
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps. The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.

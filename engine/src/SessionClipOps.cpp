@@ -142,6 +142,53 @@ std::vector<Session::ClipRef> Session::cropClips(const std::vector<ClipRef>& cli
     return done;
 }
 
+int Session::chordsFromClip(const std::string& trackId, const std::string& clipId, std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    const Clip* clip = nullptr;
+    if (m)
+        for (const auto& c : m->clips)
+            if (c.id == clipId) clip = &c;
+    if (!clip || clip->type != Clip::Type::Midi) {
+        error = "No MIDI clip '" + clipId + "' on track '" + trackId + "'";
+        return 0;
+    }
+    const ClockModel* clock = findClockModel(m->clock);
+    if (!clock) {
+        error = "The track follows no clock";
+        return 0;
+    }
+    std::vector<ClipNote> notes;
+    std::vector<ClipControl> controls;
+    heardContent(*clip, notes, controls);
+    std::vector<ChordPoint> read = chordsFromNotes(notes);
+    if (read.empty()) {
+        error = "No chords in the clip: three or more different notes have to sound together";
+        return 0;
+    }
+    const double from = clip->start, to = clip->start + clip->length;
+    std::vector<ChordPoint> all;
+    for (const auto& p : clock->chords)
+        if (p.quarter < from - 1e-9 || p.quarter >= to - 1e-9) all.push_back(p);
+    // The chord that held where the clip ends takes over again there.
+    const ChordPoint* held = nullptr;
+    for (const auto& p : clock->chords)
+        if (p.quarter < to - 1e-9 && (!held || p.quarter >= held->quarter)) held = &p;
+    const bool oneThere = std::any_of(clock->chords.begin(), clock->chords.end(),
+                                      [&](const ChordPoint& p) { return std::abs(p.quarter - to) <= 1e-9; });
+    if (held && held->quarter >= from - 1e-9 && !oneThere) {
+        ChordPoint again = *held;
+        again.quarter = to;
+        all.push_back(again);
+    }
+    for (auto& p : read) {
+        p.quarter += from;
+        if (p.quarter < to - 1e-9) all.push_back(p);
+    }
+    const int written = static_cast<int>(read.size());
+    const std::string clockId = m->clock;
+    return setChords(clockId, std::move(all), error) ? written : 0;
+}
+
 std::vector<std::string> Session::repeatClipUntil(const std::string& trackId, const std::string& clipId, double untilSeconds,
                                                    std::string& error) {
     const TrackModel* m = findModel(trackId);

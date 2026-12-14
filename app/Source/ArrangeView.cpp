@@ -1963,6 +1963,7 @@ private:
         if (c.type == Clip::Type::Midi) {
             m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(6, "Edit notes...");
+            m.addItem(23, "Write its chords to the chord lane");
         }
         {
             // Linked clips share their content: notes for MIDI clips, gain and gain envelope for audio clips of one file.
@@ -2097,6 +2098,12 @@ private:
                 }
             }
             if (r == 4) safe->owner_.selectedClip_ = s.duplicateClip(t, clip.id, end);
+            if (r == 23) {
+                std::string error;
+                const int written = s.chordsFromClip(t, clip.id, error);
+                safe->owner_.host_.log(written > 0 ? "Wrote " + juce::String(written) + (written == 1 ? " chord" : " chords")
+                                                   : "Couldn't read chords: " + juce::String(error));
+            }
             if (r >= 90 && r <= 94) {
                 const int counts[] = {2, 3, 4, 8, 16};
                 s.repeatClip(t, clip.id, counts[r - 90]);

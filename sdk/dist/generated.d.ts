@@ -1783,6 +1783,15 @@ export interface ClocksWriteChordsParams {
 }
 /** Result of clocks.writeChords. */
 export type ClocksWriteChordsResult = ClockState;
+/** Parameters of clocks.chordsFromClip. */
+export interface ClocksChordsFromClipParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+}
+/** Result of clocks.chordsFromClip. */
+export type ClocksChordsFromClipResult = ClockState;
 /** Parameters of clocks.setTempoChanges. */
 export interface ClocksSetTempoChangesParams {
     /** The clock's id. */
@@ -4746,6 +4755,10 @@ export interface Methods {
         params: ClocksWriteChordsParams;
         result: ClocksWriteChordsResult;
     };
+    "clocks.chordsFromClip": {
+        params: ClocksChordsFromClipParams;
+        result: ClocksChordsFromClipResult;
+    };
     "clocks.setTempoChanges": {
         params: ClocksSetTempoChangesParams;
         result: ClocksSetTempoChangesResult;
@@ -5974,6 +5987,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         writeChords: (params: ClocksWriteChordsParams) => Promise<ClocksWriteChordsResult>;
+        /**
+         * Read the chords a MIDI clip plays and write them along its track's clock.
+         * The reverse of `clips.fromChords`: play or draw the chords, then have them named. A chord is read at each place in the clip where notes start and three or more notes of different names then sound together (starts within an eighth of a quarter count as one place, so a strummed chord is one chord). The lowest note is the root when a chord fits that way, and the bass of a slash chord when it does not; a chord may be played without its fifth, and notes that fit no known chord are passed over. The clip is read as it is heard, loops unrolled. The chords go on the clock the track follows, over the clip's stretch and in place of the chords that were there; chords before and after the clip stay, and a chord that held where the clip ends takes over again there. One undo step. Refused when the clip holds no chords.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        chordsFromClip: (params: ClocksChordsFromClipParams) => Promise<ClocksChordsFromClipResult>;
         /**
          * Set every tempo along a clock: speed-ups, slow-downs and ramps.
          * The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.

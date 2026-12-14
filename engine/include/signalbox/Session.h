@@ -803,6 +803,13 @@ public:
     // last chord starts in. One undo step. Returns the clip's id, or empty
     // with `error` (no chords, not a MIDI track, nothing sounds there).
     std::string clipFromChords(const std::string& trackId, ChordPart part, double from, double to, std::string& error);
+    // The other way round: reads the chords a MIDI clip plays (as it is heard,
+    // loops unrolled; see chordsFromNotes) and writes them along the track's
+    // clock over the clip's stretch, in place of the chords that were there.
+    // Chords before and after the clip stay, and a chord that held where the
+    // clip ends takes over again there. One undo step. Returns how many
+    // chords were written, or 0 with `error` (not a MIDI clip, no chords in it).
+    int chordsFromClip(const std::string& trackId, const std::string& clipId, std::string& error);
     // ---- time edits across the whole arrangement (SessionTimeEdit.cpp).
     // Times are seconds from the timeline start, so tracks on different
     // clocks move together. Each cuts clips that an edge falls inside, then
