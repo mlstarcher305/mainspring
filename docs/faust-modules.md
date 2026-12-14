@@ -17,6 +17,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | 808 Bass | `modules/instruments/bass808.dsp` | The long booming bass of hip-hop: a sine that drops onto its note like a kick and rings for seconds, with drive for small speakers and slides between notes |
 | Bass Guitar | `modules/instruments/bassguitar.dsp` | Electric bass: fingered or picked, neck or bridge pickup, a tone knob, palm mutes and an amp that growls, 4 voices |
+| Upright Bass | `modules/instruments/uprightbass.dsp` | A double bass played with the fingers: thump, a deep woody note, growl when pulled hard, steel or gut strings, 4 voices |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
 | Bells | `modules/instruments/bells.dsp` | Struck metal that rings on: church bell, tubular chimes, handbells and a singing bowl, each pitch slowly warbling, 8 voices |
@@ -639,6 +640,26 @@ An electric bass: a heavy string, plucked with a finger or a pick and heard thro
 
 A harder key is louder and brighter. With note expression, pressing on a held note damps it like a finger laid
 on the string. Up to 4 notes at once, so a note can ring on under the next as it does across two strings.
+
+### Upright Bass
+
+A double bass played with the fingers, as in jazz, folk and old soul records. There is the thump of the
+finger and the string landing on the fingerboard, then a deep note that dies away sooner than a bass guitar's
+would. Pulled hard, the string rattles against the fingerboard as it rings, which players call growl: the tip
+of each swing is knocked flat, and that keeps the overtones coming while the note lasts.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pull | 0 to 1 | 0.5 | How far the string is pulled: soft and round to hard and woody |
+| growl | 0 to 1 | 0.3 | How much the string rattles against the fingerboard |
+| thump | 0 to 1 | 0.5 | How loud the finger and the fingerboard are at the start of a note |
+| decay | 0.3 to 15 s | 4 | How long an open A string rings; higher notes ring for less |
+| gut | 0 to 1 | 0.3 | 0 steel strings (long, clear), 1 gut strings (short, dark, thuddy) |
+| body | 0 to 1 | 0.6 | How much of the hollow body is heard |
+| release | 0.01 to 3 s | 0.15 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Sliding up on a note (MPE timbre) pulls that note harder, and pressing on it damps it. Kind: Bass.
 
 ### 808 Bass
 

@@ -54,6 +54,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Bass | Acid, Square acid, Sub, Round, Pluck, Growl, Long slide |
 | 808 Bass | Long 808, Clean sub, Distorted, Short and punchy, Kick drum, Sliding, Very long, Tom |
 | Bass Guitar | Fingers, Picked, Motown thump, Bridge pickup growl, Deep and round, Palm muted pick, Rock, driven, Reggae, Long notes |
+| Upright Bass | Walking bass, Gut strings, old record, Steel, long notes, Growling, Soft ballad, Rockabilly slap, All body, Dry, close microphone |
 | Strings | Section, Slow pad, Bright ensemble, Solo line, Dark cellos, Glass |
 | Simple Synth | Start, Soft pad, Pluck, Hollow lead, Brass, Fat bass, Squelch |
 | Drone | Slow bed, Pure, Deep hum, Glass organ, Breath, Unsteady, Twenty second swell |

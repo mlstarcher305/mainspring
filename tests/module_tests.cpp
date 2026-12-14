@@ -4041,6 +4041,64 @@ TEST_SUITE("modules") {
         checkSpeed("reeds (3 notes)", ref);
     }
 
+    TEST_CASE("upright bass: a thump, a deep note that dies away, growl when pulled hard, and gut or steel") {
+        auto m = load("instruments/uprightbass.dsp");
+        CHECK(m.voices == 4);
+        CHECK(m.processor->isInstrument());
+        auto pull = [](std::map<std::string, float> params, int key = 33, double held = 1.8, int velocity = 100) {
+            return render(*load("instruments/uprightbass.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // How much of the overtones of the A at 55 Hz from `first` to `last` there is beside the note itself.
+        auto top = [&](const AudioData& a, int first, int last, double from, double to) {
+            const auto x = part(a, from, to);
+            double sum = 0.0;
+            for (int n = first; n <= last; ++n) sum += partialAt(x, 55.0 * n);
+            return sum / partialAt(x, 55.0);
+        };
+        const auto plain = pull({});
+        CHECK(allFinite(plain));
+        CHECK(rms(plain, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain) < 1.0);
+        CHECK(rms(plain, 0.15, 0.5) > 0.02);
+        // In tune from the low E up.
+        const auto bare = pull({{"growl", 0.f}, {"thump", 0.f}});
+        CHECK(pitchOf(bare, 0.2, 0.8, 30.0, 150.0) == doctest::Approx(55.0).epsilon(0.02));
+        CHECK(pitchOf(pull({{"thump", 0.f}}, 28), 0.2, 0.9, 25.0, 120.0) == doctest::Approx(41.2).epsilon(0.02));
+        CHECK(pitchOf(pull({{"thump", 0.f}}, 48), 0.2, 0.6, 60.0, 400.0) == doctest::Approx(130.81).epsilon(0.02));
+        // It dies away, sooner with gut strings, and stops when the key comes up.
+        CHECK(rms(plain, 1.5, 1.8) < 0.5 * rms(plain, 0.2, 0.5));
+        CHECK(rms(pull({{"gut", 1.f}}), 1.2, 1.5) < 0.5 * rms(pull({{"gut", 0.f}}), 1.2, 1.5));
+        CHECK(rms(pull({}, 33, 0.3), 0.9, 1.2) < 0.02 * rms(plain, 0.9, 1.2));
+        CHECK(rms(pull({{"decay", 12.f}}), 1.4, 1.7) > 3 * rms(pull({{"decay", 1.f}}), 1.4, 1.7));
+        // Gut is darker than steel, and a hard pull is brighter than a soft one.
+        CHECK(top(pull({{"gut", 1.f}, {"growl", 0.f}}), 6, 12, 0.15, 0.5) < 0.5 * top(pull({{"gut", 0.f}, {"growl", 0.f}}), 6, 12, 0.15, 0.5));
+        CHECK(top(pull({{"pull", 1.f}, {"growl", 0.f}}), 6, 12, 0.15, 0.5) > 2.0 * top(pull({{"pull", 0.f}, {"growl", 0.f}}), 6, 12, 0.15, 0.5));
+        CHECK(rms(pull({}, 33, 1.8, 30), 0.15, 0.5) < 0.7 * rms(plain, 0.15, 0.5));
+        // Growl keeps the overtones coming while the note rings.
+        CHECK(top(pull({{"growl", 1.f}}), 16, 32, 0.7, 1.1) > 2.0 * top(pull({{"growl", 0.f}}), 16, 32, 0.7, 1.1));
+        // The thump is there at the start of the note and only there.
+        const auto thud = pull({{"thump", 1.f}}), none = pull({{"thump", 0.f}});
+        CHECK(rms(thud, 0.1, 0.12) > 1.3 * rms(none, 0.1, 0.12));
+        CHECK(rms(thud, 0.6, 0.9) == doctest::Approx(rms(none, 0.6, 0.9)).epsilon(0.05));
+        // The body adds weight under the note.
+        const auto boxed = part(pull({{"body", 1.f}, {"thump", 0.f}}), 0.15, 0.6), dry = part(pull({{"body", 0.f}, {"thump", 0.f}}), 0.15, 0.6);
+        CHECK(partialAt(boxed, 55.0) > 1.5 * partialAt(dry, 55.0));
+
+        auto ref = render(*load("instruments/uprightbass.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.55, 28, 100}, {0.6, 1.05, 31, 90}, {1.1, 1.55, 33, 100}, {1.6, 2.0, 35, 110}, {2.05, 2.8, 36, 120}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("uprightbass", ref.audio);
+        checkSpeed("upright bass", ref);
+    }
+
     TEST_CASE("bass guitar: a plucked low string heard through a pickup, with a tone knob, a palm and an amp") {
         auto m = load("instruments/bassguitar.dsp");
         CHECK(m.voices == 4);
