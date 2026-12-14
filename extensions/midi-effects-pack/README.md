@@ -1,6 +1,6 @@
 # MIDI effects pack
 
-An extension that brings sound modules instead of a program: twenty WebAssembly
+An extension that brings sound modules instead of a program: twenty-one WebAssembly
 MIDI effects that show up in every MIDI track's MIDI effects menu while the
 extension is on.
 
@@ -26,6 +26,7 @@ extension is on.
 | Mirror | Turns the keyboard upside down around "Middle note": a key so far above it plays the note as far below, so a rising tune falls and a major chord comes out as its minor reflection. "Keep to the key" moves the mirrored notes onto the nearest note of the clock's key, and "Plays" can sound the note you played as well. |
 | Bounce | Every note is played again and again like a dropped ball: each repeat comes sooner after the last and a little softer, until it comes to rest. "First bounce" is the time to the first repeat in milliseconds, "Springy" how much of each gap the next one keeps, and "Fade" how much of its loudness. Note echo repeats on the clock at even steps; Bounce keeps its own time. |
 | Trill | While a key is held, its note and a neighbour take turns, quickly, in time with the track's tempo. "Other note" is how many notes of the clock's key above (or below) the neighbour is: 1 is a trill, 2 a tremolo in thirds, 7 an octave shake. It starts on the note played, or on the other note, and ends with the key. |
+| Grace | Every note is led into by a quick grace note, as a singer scoops up to a note or a piper cuts one. "From" is how many notes of the clock's key below (or above) the grace note is. It sounds the moment the key goes down, and the note played follows "Length" later and is held as long as the key was. It can ornament every note or only the first of a phrase, a note played with no other key down. |
 
 Several of them come with presets, in a `NAME.presets.json` beside the
 `.wasm` file: see the Presets submenu of an effect's card, or

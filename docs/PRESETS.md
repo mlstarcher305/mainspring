@@ -222,6 +222,7 @@ of your own away. Choosing a preset is one undo step.
 | Mirror (pack) | Upside down around D, Upside down, in the key, With the notes played, Both, in the key, Around middle C, Around a low D |
 | Bounce (pack) | Dropped ball, Ping pong ball, Heavy ball, Coin spinning down, One late knock, Flam |
 | Trill (pack) | Trill, Fast trill, From the note above, Mordent below, Tremolo in thirds, Octave shake, Slow rocking fifth |
+| Grace (pack) | From below, From above, Scoop into the phrase, Piper's cut, Quick flick, Slow lean, From a third below |
 
 Where they are kept:
 

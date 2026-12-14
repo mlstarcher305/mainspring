@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its twenty MIDI effects show up and load into a MIDI track', async () => {
+test('its twenty-one MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Bounce', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Mirror', 'Note echo', 'One note', 'Pedal', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Trill', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Bounce', 'Chance', 'Chord tones', 'Euclid', 'Grace', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Mirror', 'Note echo', 'One note', 'Pedal', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Trill', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -679,4 +679,48 @@ test('the presets beside the effects name parameters the effect has, at values i
       }
     }
   }
+});
+
+test('Grace: a quick note of the key leads into each note, which comes as late as the grace note is long and ends as late', async () => {
+  const fx = await load('grace');
+  assert.deepEqual(fx.params.map((p) => p.id), ['from', 'length', 'level', 'on']);
+  // With no key set it is C major: the note under middle C is B. It sounds at once, softer, for 60 ms
+  // (2880 samples), and then the note played begins.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 5]]), [[0x90, 59, 70, 5]]);
+  for (let i = 0; i < 4; i++) assert.deepEqual(fx.block([]), []);
+  assert.deepEqual(fx.block([]), [[0x80, 59, 0, 325], [0x90, 60, 100, 325]]);
+  // The key comes up and the note ends 60 ms after that, so it is as long as it was played.
+  assert.deepEqual(fx.block([[0x80, 60, 0, 10]]), []);
+  for (let i = 0; i < 4; i++) assert.deepEqual(fx.block([]), []);
+  assert.deepEqual(fx.block([]), [[0x80, 60, 0, 330]]);
+  // A short note keeps its length too, and everything comes out in the order it sounds.
+  fx.set('length', 20);
+  assert.deepEqual(fx.block([[0x90, 64, 80, 0], [0x80, 64, 0, 100]], 2048), [[0x90, 62, 56, 0], [0x80, 62, 0, 960], [0x90, 64, 80, 960], [0x80, 64, 0, 1060]]);
+  // In D major the note under F sharp is E, and from above it is G; two away is A.
+  fx.harmony(2, 0xab5);
+  assert.deepEqual(fx.block([[0x90, 66, 100, 0], [0x80, 66, 0, 10]], 2048), [[0x90, 64, 70, 0], [0x80, 64, 0, 960], [0x90, 66, 100, 960], [0x80, 66, 0, 970]]);
+  fx.set('from', 1);
+  assert.deepEqual(fx.block([[0x90, 66, 100, 0], [0x80, 66, 0, 10]], 2048).slice(0, 1), [[0x90, 67, 70, 0]]);
+  fx.set('from', 2);
+  fx.set('level', 1);
+  assert.deepEqual(fx.block([[0x90, 66, 100, 0], [0x80, 66, 0, 10]], 2048).slice(0, 1), [[0x90, 69, 100, 0]]);
+  // A chord gets a grace note on each of its notes.
+  fx.set('from', -1);
+  assert.deepEqual(fx.block([[0x90, 62, 90, 0], [0x90, 66, 90, 0], [0x80, 62, 0, 50], [0x80, 66, 0, 50]], 2048), [
+    [0x90, 61, 90, 0], [0x90, 64, 90, 0], [0x80, 61, 0, 960], [0x90, 62, 90, 960], [0x80, 64, 0, 960], [0x90, 66, 90, 960], [0x80, 62, 0, 1010], [0x80, 66, 0, 1010],
+  ]);
+  // Only the first of a phrase: a note played while another key is down comes plain and on time.
+  fx.set('on', 1);
+  assert.deepEqual(fx.block([[0x90, 62, 90, 0], [0x90, 64, 90, 1500], [0x80, 62, 0, 1600]], 2048), [
+    [0x90, 61, 90, 0], [0x80, 61, 0, 960], [0x90, 62, 90, 960], [0x90, 64, 90, 1500],
+  ]);
+  assert.deepEqual(fx.block([[0x80, 64, 0, 0]], 2048), [[0x80, 64, 0, 0], [0x80, 62, 0, 512]]);
+  // Where there is no note of the key to come from, the note plays as it is.
+  fx.set('on', 0);
+  fx.set('from', -3);
+  assert.deepEqual(fx.block([[0x90, 1, 90, 0], [0x80, 1, 0, 5]]), [[0x90, 1, 90, 0], [0x80, 1, 0, 5]]);
+  // Other messages pass on time, and all notes off stops a note that has not begun yet.
+  fx.set('from', -1);
+  assert.deepEqual(fx.block([[0x90, 62, 90, 0], [0xe0, 0, 64, 3], [0xb0, 123, 0, 9]], 2048), [[0x90, 61, 90, 0], [0xe0, 0, 64, 3], [0xb0, 123, 0, 9], [0x80, 61, 0, 960]]);
+  assert.deepEqual(fx.block([[0x80, 62, 0, 0]], 2048), [[0x80, 62, 0, 0]]);
 });
