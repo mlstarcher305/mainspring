@@ -2762,7 +2762,7 @@ export const commands = [
     "verb": "set-velocities",
     "method": "clips.setVelocities",
     "summary": "Make a MIDI clip's notes louder or softer, or shape them into a crescendo.",
-    "description": "Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (\"Velocity\"). Returns how many notes changed and the clip.",
+    "description": "Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (\"Velocity\"). Returns how many notes changed and the clip. With `accent` the notes on the beat (or on the first beat of each bar, with `accentOn` `bar`) get louder and the rest a little softer, which gives a flat part a pulse.",
     "params": [
       {
         "name": "track",
@@ -2811,6 +2811,26 @@ export const commands = [
         "positional": false,
         "type": "number",
         "description": "The velocity of the last note, for a ramp. Needs from."
+      },
+      {
+        "name": "accent",
+        "flag": "accent",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "How much louder the notes on the beat become (0 to 1 of full velocity); every other note gets half of this softer. Applied after the scale, offset or ramp."
+      },
+      {
+        "name": "accentOn",
+        "flag": "accent-on",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "beat",
+          "bar"
+        ],
+        "description": "Which notes `accent` lifts: those on each `beat` (a quarter of the track's clock, the default) or only those on the first beat of each `bar`."
       },
       {
         "name": "notes",

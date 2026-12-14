@@ -384,7 +384,7 @@ export class GeneratedApi {
         setNoteLengths: (params) => this.caller.call("clips.setNoteLengths", params ?? {}),
         /**
          * Make a MIDI clip's notes louder or softer, or shape them into a crescendo.
-         * Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip.
+         * Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip. With `accent` the notes on the beat (or on the first beat of each bar, with `accentOn` `bar`) get louder and the rest a little softer, which gives a flat part a pulse.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setVelocities: (params) => this.caller.call("clips.setVelocities", params ?? {}),

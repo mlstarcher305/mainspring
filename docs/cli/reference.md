@@ -1117,7 +1117,7 @@ signalbox clips set-note-lengths drums c1 --scale 0.5
 Make a MIDI clip's notes louder or softer, or shape them into a crescendo.
 
 ```
-signalbox clips set-velocities <track> <clip> [--scale <number>] [--offset <number>] [--from <number>] [--to <number>] [--notes <json>]
+signalbox clips set-velocities <track> <clip> [--scale <number>] [--offset <number>] [--from <number>] [--to <number>] [--accent <number>] [--accent-on <string>] [--notes <json>]
 ```
 
 - `<track>` (string): The track's id.
@@ -1126,6 +1126,8 @@ signalbox clips set-velocities <track> <clip> [--scale <number>] [--offset <numb
 - `--offset` (number): Then add this. Default 0.
 - `--from` (number): The velocity of the first note, for a ramp. Needs to.
 - `--to` (number): The velocity of the last note, for a ramp. Needs from.
+- `--accent` (number): How much louder the notes on the beat become (0 to 1 of full velocity); every other note gets half of this softer. Applied after the scale, offset or ramp.
+- `--accent-on` ("beat" | "bar"): Which notes `accent` lifts: those on each `beat` (a quarter of the track's clock, the default) or only those on the first beat of each `bar`.
 - `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
 
 Example, half as hard:

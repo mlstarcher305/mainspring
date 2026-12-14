@@ -4444,7 +4444,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="clips.setVelocities"><h3>clips.setVelocities</h3><p class="sum">Make a MIDI clip's notes louder or softer, or shape them into a crescendo.</p>
-<p class="desc">Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (&quot;Velocity&quot;). Returns how many notes changed and the clip.</p>
+<p class="desc">Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (&quot;Velocity&quot;). Returns how many notes changed and the clip. With `accent` the notes on the beat (or on the first beat of each bar, with `accentOn` `bar`) get louder and the rest a little softer, which gives a flat part a pulse.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
@@ -4453,6 +4453,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>offset</code></td><td><code>number</code></td><td>Then add this. Default 0. <span style="color:var(--muted)">(≥ -1, ≤ 1)</span></td></tr>
 <tr><td><code>from</code></td><td><code>number</code></td><td>The velocity of the first note, for a ramp. Needs to. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
 <tr><td><code>to</code></td><td><code>number</code></td><td>The velocity of the last note, for a ramp. Needs from. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+<tr><td><code>accent</code></td><td><code>number</code></td><td>How much louder the notes on the beat become (0 to 1 of full velocity); every other note gets half of this softer. Applied after the scale, offset or ramp. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+<tr><td><code>accentOn</code></td><td><code>&quot;beat&quot; | &quot;bar&quot;</code></td><td>Which notes `accent` lifts: those on each `beat` (a quarter of the track's clock, the default) or only those on the first beat of each `bar`. <span style="color:var(--muted)">(one of &quot;beat&quot;, &quot;bar&quot;)</span></td></tr>
 <tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
 </table>
 <div>Result: <code>{ /** How many notes changed. */ changed: number; clip: Clip; }</code></div>

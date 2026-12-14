@@ -2752,7 +2752,7 @@ export const tools = [
   {
     "name": "clips_setVelocities",
     "method": "clips.setVelocities",
-    "description": "Make a MIDI clip's notes louder or softer, or shape them into a crescendo.\n\nWithout `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (\"Velocity\"). Returns how many notes changed and the clip.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Half as hard): {\"track\":\"drums\",\"clip\":\"c1\",\"scale\":0.5}",
+    "description": "Make a MIDI clip's notes louder or softer, or shape them into a crescendo.\n\nWithout `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (\"Velocity\"). Returns how many notes changed and the clip. With `accent` the notes on the beat (or on the first beat of each bar, with `accentOn` `bar`) get louder and the rest a little softer, which gives a flat part a pulse.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Half as hard): {\"track\":\"drums\",\"clip\":\"c1\",\"scale\":0.5}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2793,6 +2793,20 @@ export const tools = [
           "minimum": 0,
           "maximum": 1,
           "description": "The velocity of the last note, for a ramp. Needs from."
+        },
+        "accent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How much louder the notes on the beat become (0 to 1 of full velocity); every other note gets half of this softer. Applied after the scale, offset or ramp."
+        },
+        "accentOn": {
+          "type": "string",
+          "enum": [
+            "beat",
+            "bar"
+          ],
+          "description": "Which notes `accent` lifts: those on each `beat` (a quarter of the track's clock, the default) or only those on the first beat of each `bar`."
         },
         "notes": {
           "type": "array",

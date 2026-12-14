@@ -641,6 +641,8 @@ public:
     // mirrorNotes; undoable, "Reverse" or "Invert"), and changes their
     // velocities (see changeNoteVelocities; undoable, "Velocity"). Each
     // returns how many notes changed, or -1 when there is no such MIDI clip.
+    // Accents count beats and bars on the track's clock; a negative
+    // `accentEvery` means one bar of it.
     int mirrorClip(const std::string& trackId, const std::string& clipId, NoteMirror axis, const std::vector<int>& which = {});
     int changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
                              const std::vector<int>& which = {});

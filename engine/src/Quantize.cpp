@@ -476,6 +476,11 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
             const double along = last > first ? (n.start - first) / (last - first) : 0.0;
             v = change.rampFrom + (change.rampTo - change.rampFrom) * along;
         }
+        if (change.accent > 0.0 && std::isfinite(change.accent) && change.accentEvery >= 1.0 / 64.0) {
+            const double at = (n.start + change.accentOffset) / change.accentEvery;
+            const bool on = std::abs(at - std::round(at)) * change.accentEvery <= 1.0 / 32.0;
+            v += on ? change.accent : -change.accent / 2.0;
+        }
         const float next = static_cast<float>(std::clamp(v, 0.01, 1.0));
         if (std::abs(next - n.velocity) < 1e-6f) continue;
         n.velocity = next;

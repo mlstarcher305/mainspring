@@ -2028,8 +2028,20 @@ int Session::arpeggiateClip(const std::string& trackId, const std::string& clipI
 
 int Session::changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
                                   const std::vector<int>& which) {
+    VelocityChange fitted = change;
+    if (change.accent > 0.0) {
+        // Beats and bars are the clock's, so the notes' zero is placed on it; a negative step means a bar.
+        if (const TrackModel* m = findModel(trackId)) {
+            for (const auto& c : m->clips)
+                if (c.id == clipId) fitted.accentOffset = c.start - c.offset;
+            if (change.accentEvery < 0.0)
+                for (const auto& info : state().clocks)
+                    if (info.id == m->clock) fitted.accentEvery = Meter{info.numerator, info.denominator}.quartersPerBar();
+        }
+        if (fitted.accentEvery < 0.0) fitted.accentEvery = 4.0;
+    }
     return editClipNotes(trackId, clipId, "Velocity",
-                         [&](std::vector<ClipNote>& notes) { return changeNoteVelocities(notes, which, change); });
+                         [&](std::vector<ClipNote>& notes) { return changeNoteVelocities(notes, which, fitted); });
 }
 
 int Session::scaleClipNotes(const std::string& trackId, const std::string& clipId, double factor, const std::vector<int>& which) {

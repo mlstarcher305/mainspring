@@ -646,3 +646,33 @@ TEST_CASE("thin: every other place goes with its chord, or only the notes on the
     CHECK(some[2].start == doctest::Approx(3.0));
     CHECK(thinNotes(some, {0}, NoteThin::EveryOther) == 0);
 }
+
+TEST_CASE("velocity accents lift the notes on the beat and soften the rest") {
+    using namespace signalbox;
+    auto note = [](double start) {
+        ClipNote n;
+        n.start = start;
+        n.length = 0.25;
+        n.pitch = 42;
+        n.velocity = 0.6f;
+        return n;
+    };
+    std::vector<ClipNote> notes = {note(0.0), note(0.5), note(1.01), note(1.5), note(4.0)};
+    VelocityChange beats;
+    beats.accent = 0.2;
+    CHECK(changeNoteVelocities(notes, {}, beats) == 5);
+    CHECK(notes[0].velocity == doctest::Approx(0.8));
+    CHECK(notes[1].velocity == doctest::Approx(0.5));
+    CHECK(notes[2].velocity == doctest::Approx(0.8));
+    CHECK(notes[3].velocity == doctest::Approx(0.5));
+    // Every four quarters, with the notes' zero one quarter into the bar: only 3.0 would be a downbeat.
+    std::vector<ClipNote> bars = {note(0.0), note(3.0), note(4.0)};
+    VelocityChange bar;
+    bar.accent = 0.2;
+    bar.accentEvery = 4.0;
+    bar.accentOffset = 1.0;
+    changeNoteVelocities(bars, {}, bar);
+    CHECK(bars[0].velocity == doctest::Approx(0.5));
+    CHECK(bars[1].velocity == doctest::Approx(0.8));
+    CHECK(bars[2].velocity == doctest::Approx(0.5));
+}

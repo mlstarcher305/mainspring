@@ -5100,7 +5100,7 @@ await ms.clips.setNoteLengths({ track: "drums", clip: "c1" });
 
 ### clips.setVelocities
 
-Make a MIDI clip's notes louder or softer, or shape them into a crescendo. Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip.
+Make a MIDI clip's notes louder or softer, or shape them into a crescendo. Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip. With `accent` the notes on the beat (or on the first beat of each bar, with `accentOn` `bar`) get louder and the rest a little softer, which gives a flat part a pulse.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -5110,6 +5110,8 @@ Make a MIDI clip's notes louder or softer, or shape them into a crescendo. Witho
 | `offset` | `number` | no | Then add this. Default 0. (≥ -1, ≤ 1) |
 | `from` | `number` | no | The velocity of the first note, for a ramp. Needs to. (≥ 0, ≤ 1) |
 | `to` | `number` | no | The velocity of the last note, for a ramp. Needs from. (≥ 0, ≤ 1) |
+| `accent` | `number` | no | How much louder the notes on the beat become (0 to 1 of full velocity); every other note gets half of this softer. Applied after the scale, offset or ramp. (≥ 0, ≤ 1) |
+| `accentOn` | `"beat" \| "bar"` | no | Which notes `accent` lifts: those on each `beat` (a quarter of the track's clock, the default) or only those on the first beat of each `bar`. (one of "beat", "bar") |
 | `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
 
 Result: `{ /** How many notes changed. */ changed: number; clip: Clip; }`

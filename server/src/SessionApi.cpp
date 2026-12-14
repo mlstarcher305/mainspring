@@ -1144,6 +1144,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         change.scale = p.value("scale", 1.0);
         change.offset = p.value("offset", 0.0);
         if (p.contains("from")) change.rampFrom = p["from"].get<double>(), change.rampTo = p["to"].get<double>();
+        change.accent = p.value("accent", 0.0);
+        if (p.value("accentOn", std::string("beat")) == "bar") change.accentEvery = -1.0;
         const int changed = session_.changeClipVelocities(t, c, change, which);
         return json{{"changed", std::max(0, changed)}, {"clip", clipById(t, c)}};
     });

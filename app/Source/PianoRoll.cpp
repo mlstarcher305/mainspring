@@ -1714,6 +1714,9 @@ void PianoRoll::showTools() {
     velocity.addItem(52, "Crescendo: soft to loud");
     velocity.addItem(53, "Diminuendo: loud to soft");
     velocity.addItem(54, "All the same");
+    velocity.addSeparator();
+    velocity.addItem(55, "Accent the beats");
+    velocity.addItem(56, "Accent the first beat of each bar");
     m.addSubMenu("Velocity", velocity);
     {
         // Ids 210..212 (100 and up are the chord menu's): change which notes are chosen; nothing in the clip is edited.
@@ -1851,9 +1854,10 @@ void PianoRoll::showTools() {
                                      std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
-        if (r >= 50 && r <= 54) {
+        if (r >= 50 && r <= 56) {
             VelocityChange change;
-            if (r == 50) change.scale = 1.25;
+            if (r >= 55) change.accent = 0.15, change.accentEvery = r == 55 ? 1.0 : -1.0;
+            else if (r == 50) change.scale = 1.25;
             else if (r == 51) change.scale = 0.8;
             else if (r == 52) change.rampFrom = 0.35, change.rampTo = 1.0;
             else if (r == 53) change.rampFrom = 1.0, change.rampTo = 0.35;

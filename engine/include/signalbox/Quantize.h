@@ -148,6 +148,13 @@ struct VelocityChange {
     double scale = 1.0;
     double offset = 0.0;
     double rampFrom = -1.0, rampTo = -1.0;  // both 0..1 for a ramp
+    // Accents, applied last: with `accent` above 0, a note that starts within
+    // 1/32 of a quarter of a multiple of `accentEvery` quarters (counted from
+    // `accentOffset` before the notes' zero) gets `accent` more and every
+    // other note half of `accent` less.
+    double accent = 0.0;
+    double accentEvery = 1.0;
+    double accentOffset = 0.0;
 };
 int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& which, const VelocityChange& change);
 

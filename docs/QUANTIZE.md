@@ -90,6 +90,10 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   the first note to the last; All the same gives every note one level. From the API:
   `clips.setVelocities {track, clip, scale?, offset?, from?, to?, notes?}`: without `from` and `to` each
   velocity becomes velocity x `scale` + `offset`, and with both the notes ramp from one to the other.
+  **Accent the beats** makes the notes that start on a beat of the clock louder and the rest a little
+  softer, which gives a flat hi-hat or strummed part a pulse; **Accent the first beat of each bar** lifts
+  only the downbeats. From the API these are `accent` (how much louder, 0 to 1) and `accentOn` (`beat` or
+  `bar`) on the same method.
 
 ```sh
 signalbox clips transpose keys c1 12
