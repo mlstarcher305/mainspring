@@ -538,6 +538,47 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "key-chords",
+    "method": "clocks.keyChords",
+    "summary": "List the chords a clock's key offers: one on each step of its scale.",
+    "description": "The chords built in thirds on each step of the key in force on the clock (C major gives C, Dm, Em, F, G, Am, Bdim; with `sevenths`, Cmaj7, Dm7, Em7, Fmaj7, G7, Am7, Bm7b5). Use them to write a progression that fits: `clocks.setChords` or `clocks.writeChords` takes them from here. Only scales of seven notes have them; a step whose stack of thirds is no chord in the list is left out. Changes nothing. Refused when the clock has no key at that place.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "at",
+        "flag": "at",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter of the clock whose key is meant, for a clock with key changes. Default 0."
+      },
+      {
+        "name": "sevenths",
+        "flag": "sevenths",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Four-note chords in place of triads. Default false."
+      }
+    ],
+    "example": {
+      "name": "The chords of D minor",
+      "argv": [
+        "clocks",
+        "key-chords",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tuning",
     "method": "clocks.setTuning",
     "summary": "Set or clear the tuning of a clock.",

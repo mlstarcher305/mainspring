@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "signalbox/Quantize.h"
+#include "signalbox/Scales.h"
 #include "signalbox/Scene.h"
 #include "signalbox/TapTempo.h"
 
@@ -357,4 +358,26 @@ TEST_CASE("notes are fitted to the chord in force where each starts") {
     CHECK(two[1].pitch == 67);
     CHECK(fitNotesToChords(notes, {}, chords, 2.0) == 0);
     CHECK(fitNotesToChords(notes, {}, {}, 0.0) == 0);
+}
+
+TEST_CASE("a key offers a chord on each step of its scale") {
+    using namespace signalbox;
+    auto names = [](int root, const char* scale, bool sevenths) {
+        std::string out;
+        for (const auto& c : chordsOfKey(root, findScale(scale)->mask, sevenths)) out += chordName(c.root, c.type) + " ";
+        return out;
+    };
+    CHECK(names(0, "major", false) == "C Dm Em F G Am Bdim ");
+    CHECK(names(0, "major", true) == "Cmaj7 Dm7 Em7 Fmaj7 G7 Am7 Bm7b5 ");
+    CHECK(names(9, "minor", false) == "Am Bdim C Dm Em F G ");
+    CHECK(names(2, "dorian", false) == "Dm Em F G Am Bdim C ");
+    // Harmonic minor: the third step is augmented and the fifth is major.
+    CHECK(names(9, "harmonicMinor", false) == "Am Bdim Caug Dm E F G#dim ");
+    // Scales that do not have seven notes offer none.
+    CHECK(chordsOfKey(0, findScale("majorPentatonic")->mask).empty());
+    CHECK(chordsOfKey(0, findScale("chromatic")->mask).empty());
+    const auto steps = chordsOfKey(7, findScale("major")->mask);
+    REQUIRE(steps.size() == 7);
+    CHECK(steps[4].quarter == doctest::Approx(5.0));
+    CHECK(steps[4].root == 2);
 }

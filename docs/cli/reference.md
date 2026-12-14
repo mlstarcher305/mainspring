@@ -273,6 +273,24 @@ Example, put clock a in D minor:
 signalbox clocks set-key a --root 2 --scale minor
 ```
 
+### signalbox clocks key-chords
+
+List the chords a clock's key offers: one on each step of its scale.
+
+```
+signalbox clocks key-chords <clock> [--at <number>] [--sevenths]
+```
+
+- `<clock>` (string): The clock's id.
+- `--at` (number): The quarter of the clock whose key is meant, for a clock with key changes. Default 0.
+- `--sevenths` (boolean): Four-note chords in place of triads. Default false.
+
+Example, the chords of D minor:
+
+```sh
+signalbox clocks key-chords a
+```
+
 ### signalbox clocks set-tuning
 
 Set or clear the tuning of a clock.

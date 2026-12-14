@@ -538,7 +538,31 @@ private:
         if (index < 0 || index >= static_cast<int>(chords.size())) return;
         const ChordPoint now = chords[static_cast<size_t>(index)];
         juce::PopupMenu m, more;
-        // The usual choices first: every root as major and minor.
+        // The chords of the key in force there first (ids 700..713), when the clock has a key.
+        std::vector<ChordPoint> inKey;
+        {
+            const auto key = clock->keyAt(now.quarter);
+            if (const ScaleDef* scale = findScale(key.second)) {
+                const auto triads = chordsOfKey(key.first, scale->mask, false), sevenths = chordsOfKey(key.first, scale->mask, true);
+                if (!triads.empty()) {
+                    juce::PopupMenu keyMenu;
+                    for (const auto& c : triads) {
+                        keyMenu.addItem(700 + static_cast<int>(inKey.size()), chordName(c.root, c.type), true,
+                                        !adding && now.root == c.root && now.type == c.type);
+                        inKey.push_back(c);
+                    }
+                    keyMenu.addSeparator();
+                    for (const auto& c : sevenths) {
+                        keyMenu.addItem(700 + static_cast<int>(inKey.size()), chordName(c.root, c.type), true,
+                                        !adding && now.root == c.root && now.type == c.type);
+                        inKey.push_back(c);
+                    }
+                    m.addSubMenu("In " + juce::String(kNoteNames[static_cast<size_t>(key.first)]) + " " + scale->name, keyMenu);
+                    m.addSeparator();
+                }
+            }
+        }
+        // Then every root with every type.
         for (int r = 0; r < 12; ++r) {
             juce::PopupMenu types;
             for (size_t k = 0; k + 1 < kChords.size(); ++k)
@@ -575,7 +599,7 @@ private:
             m.addSeparator();
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
         }
-        m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt](int r) mutable {
+        m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey](int r) mutable {
             if (!safe || r <= 0) return;
             if (r >= 600 && r <= 602) {
                 auto& owner = safe->owner_;
@@ -605,6 +629,11 @@ private:
             const auto i = static_cast<size_t>(index);
             if (r == 1) chords.erase(chords.begin() + index);
             else if (r == 2) chords[i].type = "none";
+            else if (r >= 700 && r - 700 < static_cast<int>(inKey.size())) {
+                chords[i].root = inKey[static_cast<size_t>(r - 700)].root;
+                chords[i].type = inKey[static_cast<size_t>(r - 700)].type;
+                chords[i].bass = -1;
+            }
             else if (r >= 500 && r <= 512) chords[i].bass = r - 501;
             else if (r >= 1000) {
                 chords[i].root = (r - 1000) / 100;
