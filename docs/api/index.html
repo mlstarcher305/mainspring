@@ -109,6 +109,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.split">clips.split</a>
 <a href="#clips.splitAt">clips.splitAt</a>
 <a href="#clips.crop">clips.crop</a>
+<a href="#clips.clear">clips.clear</a>
 <a href="#clips.link">clips.link</a>
 <a href="#clips.unlink">clips.unlink</a>
 <a href="#clips.capture">clips.capture</a>
@@ -4433,6 +4434,46 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;clips.crop&quot;,
   &quot;params&quot;: {
     &quot;from&quot;: 0,
+    &quot;to&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.clear"><h3>clips.clear</h3><p class="sum">Empty a stretch of time on some tracks or on all of them, leaving a gap.</p>
+<p class="desc">Clips are cut at the edges of the stretch and the pieces inside are removed. Nothing moves, so what comes after stays in time: use it to drop the drums for two bars or to make a break. It is the opposite of `clips.crop`, and unlike `project.deleteTime` it closes no gap and leaves automation, markers and chords alone. With no `tracks`, every track is cleared. One undo step; nothing is recorded when the stretch is already empty.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the stretch starts, in seconds from the start of the timeline. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Where it ends, in seconds. After `from`. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>Clear these tracks only. Default: every track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many clips or pieces of clips were removed. */ removed: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Take the second beat out of a one-bar clip <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.clear({ from: 0.5, to: 1, tracks: [&quot;drums&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.clear&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 0.5,
+    &quot;to&quot;: 1,
+    &quot;tracks&quot;: [
+      &quot;drums&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: 1
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An end before the start is refused</div>
+<pre>await ms.clips.clear({ from: 2, to: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.clear&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 2,
     &quot;to&quot;: 1
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>

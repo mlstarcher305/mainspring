@@ -90,6 +90,18 @@ void SessionApi::bindClips() {
         for (const auto& r : session_.cropClips(refs, from, to)) list.push_back(clipById(r.track, r.clip));
         return json{{"clips", list}};
     });
+    api_.on("clips.clear", [this](const json& p, CallContext&) {
+        std::vector<std::string> tracks;
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) {
+                track(session_.state(), t);
+                tracks.push_back(t.get<std::string>());
+            }
+        const double from = p["from"].get<double>(), to = p["to"].get<double>();
+        if (!(to > from)) throw ApiError(errc::InvalidValue, "'to' must be after 'from'");
+        if (p.contains("tracks") && tracks.empty()) return json{{"removed", 0}};
+        return json{{"removed", std::max(0, session_.clearTime(tracks, from, to))}};
+    });
     api_.on("clips.link", [this, clipRefs](const json& p, CallContext&) {
         const auto refs = clipRefs(p["clips"]);
         std::string error;

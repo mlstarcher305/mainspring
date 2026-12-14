@@ -4676,6 +4676,50 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "clear",
+    "method": "clips.clear",
+    "summary": "Empty a stretch of time on some tracks or on all of them, leaving a gap.",
+    "description": "Clips are cut at the edges of the stretch and the pieces inside are removed. Nothing moves, so what comes after stays in time: use it to drop the drums for two bars or to make a break. It is the opposite of `clips.crop`, and unlike `project.deleteTime` it closes no gap and leaves automation, markers and chords alone. With no `tracks`, every track is cleared. One undo step; nothing is recorded when the stretch is already empty.",
+    "params": [
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the stretch starts, in seconds from the start of the timeline."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where it ends, in seconds. After `from`."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Clear these tracks only. Default: every track."
+      }
+    ],
+    "example": {
+      "name": "Take the second beat out of a one-bar clip",
+      "argv": [
+        "clips",
+        "clear",
+        "0.5",
+        "1",
+        "--tracks",
+        "[\"drums\"]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "link",
     "method": "clips.link",
     "summary": "Link clips so they share their content.",

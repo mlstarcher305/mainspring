@@ -2968,6 +2968,20 @@ export type ClipsCropResult = {
     /** The clips that were trimmed, as they are now. */
     clips: Clip[];
 };
+/** Parameters of clips.clear. */
+export interface ClipsClearParams {
+    /** Where the stretch starts, in seconds from the start of the timeline. */
+    from: number;
+    /** Where it ends, in seconds. After `from`. */
+    to: number;
+    /** Clear these tracks only. Default: every track. */
+    tracks?: TrackId[];
+}
+/** Result of clips.clear. */
+export type ClipsClearResult = {
+    /** How many clips or pieces of clips were removed. */
+    removed: number;
+};
 /** Parameters of clips.link. */
 export interface ClipsLinkParams {
     /** Two or more MIDI clips, or two or more audio clips of one file. The first one's content becomes everyone's. */
@@ -5103,6 +5117,10 @@ export interface Methods {
         params: ClipsCropParams;
         result: ClipsCropResult;
     };
+    "clips.clear": {
+        params: ClipsClearParams;
+        result: ClipsClearResult;
+    };
     "clips.link": {
         params: ClipsLinkParams;
         result: ClipsLinkResult;
@@ -6166,6 +6184,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         crop: (params: ClipsCropParams) => Promise<ClipsCropResult>;
+        /**
+         * Empty a stretch of time on some tracks or on all of them, leaving a gap.
+         * Clips are cut at the edges of the stretch and the pieces inside are removed. Nothing moves, so what comes after stays in time: use it to drop the drums for two bars or to make a break. It is the opposite of `clips.crop`, and unlike `project.deleteTime` it closes no gap and leaves automation, markers and chords alone. With no `tracks`, every track is cleared. One undo step; nothing is recorded when the stretch is already empty.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        clear: (params: ClipsClearParams) => Promise<ClipsClearResult>;
         /**
          * Link clips so they share their content.
          * Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.

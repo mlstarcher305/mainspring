@@ -9051,6 +9051,73 @@ await ms.clips.crop({ from: 0, to: 1 });
 // error 1004
 ```
 
+### clips.clear
+
+Empty a stretch of time on some tracks or on all of them, leaving a gap. Clips are cut at the edges of the stretch and the pieces inside are removed. Nothing moves, so what comes after stays in time: use it to drop the drums for two bars or to make a break. It is the opposite of `clips.crop`, and unlike `project.deleteTime` it closes no gap and leaves automation, markers and chords alone. With no `tracks`, every track is cleared. One undo step; nothing is recorded when the stretch is already empty.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `from` | `number` | yes | Where the stretch starts, in seconds from the start of the timeline. (≥ 0) |
+| `to` | `number` | yes | Where it ends, in seconds. After `from`. (≥ 0) |
+| `tracks` | `TrackId[]` | no | Clear these tracks only. Default: every track. (each 1 to 64 characters) |
+
+Result: `{ /** How many clips or pieces of clips were removed. */ removed: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Take the second beat out of a one-bar clip (after clips.addMidi):
+
+```ts
+await ms.clips.clear({ from: 0.5, to: 1, tracks: ["drums"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.clear",
+  "params": {
+    "from": 0.5,
+    "to": 1,
+    "tracks": [
+      "drums"
+    ]
+  }
+}
+```
+
+```json
+{
+  "removed": 1
+}
+```
+
+Example, An end before the start is refused:
+
+```ts
+await ms.clips.clear({ from: 2, to: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.clear",
+  "params": {
+    "from": 2,
+    "to": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.link
 
 Link clips so they share their content. Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.

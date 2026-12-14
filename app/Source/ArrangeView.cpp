@@ -4106,6 +4106,14 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             safe->host_.session().setLoop(true, a, b);
             safe->clearTimeSelection();
         });
+        // A gap: the clips inside go and nothing moves.
+        if (track)
+            m.addItem("Clear this track here", open, false, [safe, a = selStart_, b = selEnd_, id = track->id] {
+                if (safe) safe->host_.session().clearTime({id}, a, b);
+            });
+        m.addItem("Clear every track here", open, false, [safe, a = selStart_, b = selEnd_] {
+            if (safe) safe->host_.session().clearTime({}, a, b);
+        });
         // Edits to the whole arrangement: every track, automation, markers, chords and keys move together.
         m.addItem("Insert silence", open, false, [safe, a = selStart_, b = selEnd_] {
             if (!safe) return;

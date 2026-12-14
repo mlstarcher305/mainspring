@@ -830,6 +830,11 @@ public:
     // A MIDI track whose notes are pitches: not a trigger track, and no drum
     // rack in its slots.
     bool transposesWithSong(const std::string& trackId) const;
+    // Empties a stretch of time (seconds) on these tracks, or on every track
+    // when none are named: clips are cut at its edges and the pieces inside
+    // removed. Nothing moves, so a gap is left. One undo step. Returns how
+    // many pieces were removed, -1 when the stretch is not one.
+    int clearTime(std::vector<std::string> trackIds, double fromSeconds, double toSeconds);
     // The clips on these tracks that overlap [from, to) seconds.
     std::vector<ClipRef> clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
                                       double toSeconds) const;

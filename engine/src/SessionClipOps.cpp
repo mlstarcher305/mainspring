@@ -160,6 +160,30 @@ std::vector<Session::ClipRef> Session::splitClipsAt(const std::vector<ClipRef>& 
     return made;
 }
 
+int Session::clearTime(std::vector<std::string> trackIds, double fromSeconds, double toSeconds) {
+    if (!(toSeconds > fromSeconds) || fromSeconds < 0.0) return -1;
+    if (trackIds.empty())
+        for (const auto& t : tracks_) trackIds.push_back(t.id);
+    const auto touched = clipsBetween(trackIds, fromSeconds, toSeconds);
+    if (touched.empty()) return 0;  // nothing there: no undo step
+    EditScope editScope(*this, "Clear");
+    splitClipsAt(touched, {fromSeconds, toSeconds});
+    // What lies inside now starts and ends inside.
+    int removed = 0;
+    for (const auto& r : clipsBetween(trackIds, fromSeconds, toSeconds)) {
+        const TrackModel* m = findModel(r.track);
+        const Clip* c = nullptr;
+        if (m)
+            for (const auto& x : m->clips)
+                if (x.id == r.clip) c = &x;
+        if (!c) continue;
+        const double a = secondsAt(m->clock, c->start), b = secondsAt(m->clock, clipEndQuarter(*m, *c));
+        if (a < fromSeconds - 1e-4 || b > toSeconds + 1e-4) continue;  // a clip that could not be cut stays whole
+        if (removeClip(r.track, r.clip)) ++removed;
+    }
+    return removed;
+}
+
 std::vector<Session::ClipRef> Session::clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
                                                      double toSeconds) const {
     std::vector<ClipRef> out;

@@ -934,6 +934,14 @@ describe("clips.crop", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.crop", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.clear", () => {
+  test("example: Take the second beat out of a one-bar clip", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectResult(s, "clips.clear", {"from":0.5,"to":1,"tracks":["drums"]}, {"removed":1}, ["/removed"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectEvent(s, "clips.clear", {"from":0.5,"to":1,"tracks":["drums"]}, "clips.changed")));
+  test("example: An end before the start is refused", () => withServer([], (s) => expectError(s, "clips.clear", {"from":2,"to":1}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.clear", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.clear", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.link", () => {
   test("example: Make the second clip a linked copy of the first", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"pitch":60,"length":1,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"bells","start":4,"length":4}}], (s) => expectResult(s, "clips.link", {"clips":[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2"}]}, {"link":"k1","clips":[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2"}]}, [])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"pitch":60,"length":1,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"bells","start":4,"length":4}}], (s) => expectEvent(s, "clips.link", {"clips":[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2"}]}, "clips.changed")));

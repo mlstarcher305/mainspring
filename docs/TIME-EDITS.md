@@ -37,6 +37,18 @@ together.
 Tempo and meter changes stay where they are. With a tempo change after the edit, a clip that is counted in
 beats can last a different time once it has moved past it.
 
+## Clear: a gap, and nothing moves
+
+With a time selection, the timeline menu also has **Clear this track here** and **Clear every track
+here**. Clips are cut at the edges of the selection and the pieces inside are removed; everything after
+stays where it is. Use it to drop the drums for two bars, or to make a break before a chorus. Automation,
+markers and chords are left alone. Over the API it is `clips.clear`:
+
+```js
+await sb.clips.clear({ from: 16, to: 20, tracks: ["drums"] });  // a four-second drop on the drum track
+await sb.clips.clear({ from: 16, to: 20 });                     // on every track
+```
+
 ## Sections: from a marker to the next
 
 Markers name the sections of a song, so the edits you reach for most are on a marker's own menu.

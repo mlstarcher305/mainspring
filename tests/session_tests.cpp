@@ -3554,3 +3554,53 @@ TEST_CASE("duplicating a group copies its tracks, clips and nested groups") {
     CHECK(find("Kick 2").clips.empty());
     CHECK(s.duplicateGroup("nothing", true, error).empty());
 }
+
+TEST_CASE("clearing a stretch of time leaves a gap and moves nothing") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string a = s.addTrack(TrackKind::Midi, "A");
+    const std::string b = s.addTrack(TrackKind::Midi, "B");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == a) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    ClipNote early, late;
+    early.start = 1.0;
+    early.pitch = 60;
+    late.start = 13.0;
+    late.pitch = 72;
+    s.addMidiClip(a, 0.0, 16.0, {early, late});
+    s.addMidiClip(b, 4.0, 4.0, {});
+    auto clips = [&](const std::string& id) {
+        std::vector<Clip> out;
+        for (const auto& t : s.state().tracks)
+            if (t.id == id) out = t.clips;
+        std::sort(out.begin(), out.end(), [](const Clip& x, const Clip& y) { return x.start < y.start; });
+        return out;
+    };
+
+    // Nothing there: nothing happens.
+    CHECK(s.clearTime({b}, sec(20.0), sec(24.0)) == 0);
+    CHECK(s.clearTime({}, sec(4.0), sec(4.0)) == -1);
+
+    // One track: the long clip loses its middle and both ends stay in time.
+    CHECK(s.clearTime({a}, sec(4.0), sec(8.0)) == 1);
+    auto left = clips(a);
+    REQUIRE(left.size() == 2);
+    CHECK(left[0].start == doctest::Approx(0.0));
+    CHECK(left[0].length == doctest::Approx(4.0));
+    CHECK(left[1].start == doctest::Approx(8.0));
+    CHECK(left[1].length == doctest::Approx(8.0));
+    CHECK(clips(b).size() == 1);
+
+    // Every track.
+    s.undo();
+    CHECK(clips(a).size() == 1);
+    CHECK(s.clearTime({}, sec(4.0), sec(8.0)) == 2);
+    CHECK(clips(a).size() == 2);
+    CHECK(clips(b).empty());
+    s.undo();
+    CHECK(clips(a).size() == 1);
+    CHECK(clips(b).size() == 1);
+}

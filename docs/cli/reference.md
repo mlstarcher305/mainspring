@@ -2111,6 +2111,24 @@ Example, keep the second beat of a one-bar clip:
 signalbox clips crop 0.5 1 --tracks '["drums"]'
 ```
 
+### signalbox clips clear
+
+Empty a stretch of time on some tracks or on all of them, leaving a gap.
+
+```
+signalbox clips clear <from> <to> [--tracks <json>]
+```
+
+- `<from>` (number): Where the stretch starts, in seconds from the start of the timeline.
+- `<to>` (number): Where it ends, in seconds. After `from`.
+- `--tracks` (json): Clear these tracks only. Default: every track.
+
+Example, take the second beat out of a one-bar clip:
+
+```sh
+signalbox clips clear 0.5 1 --tracks '["drums"]'
+```
+
 ### signalbox clips link
 
 Link clips so they share their content.
