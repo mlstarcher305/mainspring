@@ -10,30 +10,34 @@
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4eedf,#16171a);--ink:light-dark(#141414,#f1ece0);--soft:light-dark(#5a554b,#a9a49a);--line:light-dark(#dcd2bd,#2f3238)}
+:root{color-scheme:light dark;--bg:light-dark(#f4eedf,#16171a);--ink:light-dark(#141414,#f1ece0);--soft:light-dark(#5a554b,#a9a49a);--line:light-dark(#dcd2bd,#2f3238);--edge:light-dark(#8f8676,#6b6f78)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,sans-serif}
 main{max-width:640px;margin:0 auto;padding:56px 20px 64px}
-header{display:flex;align-items:center;gap:16px;margin-bottom:32px}
+header{display:flex;align-items:center;gap:16px;margin-bottom:12px}
 header img{width:64px;height:64px}
 h1{font-size:34px;line-height:1.1;margin:0}
-h2{font-size:20px;margin:48px 0 8px}
+h2{font-size:20px;margin:56px 0 6px}
+h2 small{font-weight:400;color:var(--soft);font-size:16px}
+.steps{color:var(--soft);font-size:15px;margin:0 0 12px;padding-left:20px}
+footer{margin-top:48px;font-size:14px;color:var(--soft)}
 p{margin:0 0 12px}
 .soft{color:var(--soft);font-size:15px}
 a{color:inherit}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:600;text-decoration:none;white-space:nowrap}
-.btn.small{min-height:38px;padding:0 14px;font-size:15px;background:none;color:var(--ink);border:1.5px solid var(--ink)}
 .btn:focus-visible{outline:3px solid #3d9bff;outline-offset:3px}
 ul{list-style:none;padding:0;margin:16px 0 0}
-li{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
-li div{flex:1}
-li b{display:block;font-size:16px}
-li a.dl{flex:none;font-size:15px;font-weight:600}
-li span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;color:var(--soft);font-size:14px}
-@media(max-width:600px){li span{-webkit-line-clamp:2}}
-.warn{border:1.5px solid #c8371e;color:light-dark(#9b2a16,#f08a74);border-radius:10px;padding:10px 14px;font-size:15px;margin-bottom:28px}
-input{width:100%;font:16px system-ui,sans-serif;padding:10px 14px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);margin-top:8px}
+#ext li{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+#ext li div{flex:1}
+#ext li b{display:block;font-size:16px}
+#ext li a.dl{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--edge);font-size:15px;font-weight:600;text-decoration:none}
+#ext li a.dl:hover{border-color:var(--ink)}
+#ext li a.dl:focus-visible{outline:3px solid #3d9bff;outline-offset:2px}
+#ext li i{font-style:normal;font-weight:400;color:var(--soft);font-size:14px;margin-left:6px}
+#ext li span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--soft);font-size:14px}
+.warn{color:light-dark(#9b2a16,#f08a74);font-size:15px;margin:0 0 32px}
+input{width:100%;font:16px system-ui,sans-serif;padding:10px 14px;border-radius:10px;border:1.5px solid var(--edge);background:transparent;color:var(--ink)}
 input:focus-visible{outline:3px solid #3d9bff;outline-offset:1px}
 </style>
 </head>
@@ -44,16 +48,16 @@ input:focus-visible{outline:3px solid #3d9bff;outline-offset:1px}
     <h1>Signalbox</h1>
   </header>
 
-  <p class="warn">Everything here is experimental. Expect bugs, and don't trust it with anything you can't lose.</p>
+  <p class="warn">Experimental. Expect bugs, and don't trust it with anything you can't lose.</p>
   <p><a class="btn" id="app" href="https://github.com/mlstarcher305/mainspring/releases/tag/latest-build">Download for Mac</a></p>
-  <p class="soft" id="built">The newest build, made automatically each time the code changes.</p>
-  <p class="soft">It isn't signed yet, so the first time you open it macOS will block it. Close the warning, then go to System Settings, Privacy &amp; Security and click Open Anyway.</p>
+  <p class="soft" id="built">Always the newest build. macOS 12 or newer, Apple Silicon or Intel.</p>
+  <p class="soft">The app isn't signed yet. The first time, macOS blocks it: close the warning, then click Open Anyway in System Settings › Privacy &amp; Security.</p>
 
-  <h2>Extensions</h2>
-  <p class="soft">Unzip one, then in Signalbox open Settings, Extensions, click Add… and pick the folder.</p>
-  <label for="q" class="soft" id="count">Extensions</label>
-  <input id="q" type="search" placeholder="Search extensions" autocomplete="off">
+  <h2>Extensions <small id="count"></small></h2>
+  <ol class="steps"><li>Download and unzip one.</li><li>In Signalbox, open Settings › Extensions › Add… and pick the folder.</li></ol>
+  <input id="q" type="search" placeholder="Search extensions" aria-label="Search extensions" autocomplete="off">
   <ul id="ext"><li><span>Loading…</span></li></ul>
+  <footer>Found a bug? <a href="https://github.com/mlstarcher305/mainspring/issues">Report it on GitHub</a> or just tell Matthew.</footer>
 </main>
 <script>
 {
@@ -64,18 +68,21 @@ input:focus-visible{outline:3px solid #3d9bff;outline-offset:1px}
     const app = rel.assets.find(a => a.name === 'Signalbox-macOS.zip');
     if (app) document.getElementById('app').href = app.browser_download_url;
     const when = new Date(rel.created_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
-    document.getElementById('built').textContent = `Built ${when}. This is always the newest build.`;
+    const mb = app ? ` · ${Math.round(app.size / 1e6)} MB` : '';
+    document.getElementById('built').textContent = `Built ${when}${mb} · macOS 12 or newer, Apple Silicon or Intel`;
     const exts = rel.assets.filter(a => a.name !== 'Signalbox-macOS.zip');
     const items = exts.map(a => {
-      const [name, about = ''] = (a.label || a.name).split(' | ');
-      return { text: (name + ' ' + about).toLowerCase(),
-        html: `<li><div><b>${esc(name)}</b><span title="${esc(about)}">${esc(about)}</span></div><a class="dl" href="${esc(a.browser_download_url)}">Download</a></li>` };
+      const [full, about = ''] = (a.label || a.name).split(' | ');
+      const m = full.match(/^(.*) (\d+\.\d+\S*)$/);
+      const [name, ver] = m ? [m[1], m[2]] : [full, ''];
+      return { text: (full + ' ' + about).toLowerCase(),
+        html: `<li><div><b>${esc(name)}<i>${esc(ver)}</i></b><span title="${esc(about)}">${esc(about)}</span></div><a class="dl" href="${esc(a.browser_download_url)}" aria-label="Download ${esc(name)}">Download</a></li>` };
     });
     const q = document.getElementById('q');
     const show = () => {
       const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
       const hits = items.filter(i => words.every(w => i.text.includes(w)));
-      document.getElementById('count').textContent = hits.length === items.length ? `${items.length} extensions` : `${hits.length} of ${items.length} extensions`;
+      document.getElementById('count').textContent = hits.length === items.length ? `${items.length}` : `${hits.length} of ${items.length}`;
       list.innerHTML = hits.map(i => i.html).join('') || `<li><span>${items.length ? 'Nothing matches.' : 'None yet.'}</span></li>`;
     };
     q.addEventListener('input', show);
