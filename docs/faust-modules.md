@@ -73,6 +73,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Gated Room | `modules/effects/gatedroom.dsp` | Gated reverb: every hit opens a big room that is cut off a moment later, the 1980s drum sound |
 | Reverse | `modules/effects/reverse.dsp` | Backwards echo: plays each beat of what just went by the wrong way round, so plucks swell up to their attack |
 | Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
+| DJ Filter | `modules/effects/djfilter.dsp` | One knob as on a DJ mixer: left takes the highs away, right takes the lows away, and the middle leaves the sound alone |
 | Step Filter | `modules/effects/stepfilter.dsp` | A low-pass filter that jumps through sixteen-step patterns in time with the track's clock, for bubbling chords and loops that open and shut |
 | Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
@@ -1185,6 +1186,17 @@ The patterns, with each step's height from 0 (at `low`) to 7 (at the top of the 
 | Tresillo | `7005 0070 7005 0070` |
 | Wander | `3526 1472 5063 1742` |
 | Long climb | `0011 2233 4455 6677` |
+
+### DJ Filter
+
+One knob, as on a DJ mixer, made to be moved while the music plays. Put it on a group, learn `sweep` to a
+controller knob (right-click the knob), and sweep into and out of a section. In the middle the sound passes
+exactly as it came.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| sweep | -1 to 1 | 0 | Left of the middle is a low-pass that closes from 20 kHz down to 80 Hz; right of it is a high-pass that opens from 20 Hz up to 8 kHz. Equal turns are equal musical distances |
+| resonance | 0 to 1 | 0.3 | How much the filter rings at the place it is, which makes the sweep whistle |
 
 ### Chop
 

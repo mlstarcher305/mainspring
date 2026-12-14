@@ -140,6 +140,7 @@ The bundled effects have them too:
 | Harmony | A third above, Third and fifth, A third below, A sixth below, Fifth and octave, Octave below, Robot choir, Only the harmony |
 | Sub | Octave below, Weight under a bass, Bass player for a guitar, Floor under a kick, Two octaves down, Organ pedal, Buzzing octaver, Only the sub |
 | Chop | Trance pad, Gallop, Offbeat pump, Tresillo, Fast stutter, Ping-pong chop, Roll into the next bar, Half down, broken |
+| DJ Filter | Off, ready to sweep, Under water, Next room, Thin, before the drop, Telephone hiss, Whistling sweep, Smooth, no ring |
 | Step Filter | Zigzag, Bubbling chord, Opening over the bar, High and low, Tresillo on a loop, Acid steps, Fast ripple, Falling, half mixed |
 | Gated Room | Big snare, Stadium toms, Short crack, Dark thud, Only the hard hits, Slow close, Room only |
 | Reverse | A beat backwards, Only backwards, Swells, Backwards eighths, Round and round, Wide, Whole bar, Ghost behind |

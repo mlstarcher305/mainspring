@@ -5190,6 +5190,51 @@ TEST_SUITE("modules") {
         checkSpeed("mid side", ref);
     }
 
+    TEST_CASE("dj filter: one knob that takes the highs away to the left, the lows away to the right, and nothing in the middle") {
+        const auto lowTone = sine(200.0, 2.0, 0.4), highTone = sine(5000.0, 2.0, 0.4);
+        auto through = [&](const AudioData& in, std::map<std::string, float> p) {
+            auto a = render(*load("effects/djfilter.dsp", std::move(p)).processor, 2.0, &in).audio;
+            CHECK(allFinite(a));
+            return rms(a, 1.0, 2.0);
+        };
+        const double full = rms(lowTone, 1.0, 2.0);
+        // In the middle the sound passes exactly as it came.
+        auto untouched = render(*load("effects/djfilter.dsp").processor, 2.0, &highTone).audio;
+        double off = 0;
+        for (size_t i = 0; i < untouched.channels[0].size(); ++i) off = std::max(off, std::abs(double(untouched.channels[0][i]) - highTone.channels[0][i]));
+        CHECK(off < 1e-6);
+        CHECK(through(lowTone, {{"sweep", 0.02f}}) == doctest::Approx(full).epsilon(0.001));
+        // Half way left the filter is near 1.4 kHz: the low tone passes and the high one is mostly gone.
+        const std::map<std::string, float> left{{"sweep", -0.5f}, {"resonance", 0.f}}, right{{"sweep", 0.5f}, {"resonance", 0.f}};
+        CHECK(through(lowTone, left) == doctest::Approx(full).epsilon(0.05));
+        CHECK(through(highTone, left) < full * 0.12);
+        // All the way left only the bass is left.
+        CHECK(through(highTone, {{"sweep", -1.f}}) < full * 0.001);
+        CHECK(through(lowTone, {{"sweep", -1.f}, {"resonance", 0.f}}) < full * 0.25);
+        // Half way right the filter is near 370 Hz: the high tone passes and the low one is going.
+        CHECK(through(highTone, right) == doctest::Approx(full).epsilon(0.05));
+        CHECK(through(lowTone, right) < full * 0.4);
+        CHECK(through(lowTone, {{"sweep", 1.f}}) < full * 0.002);
+        // Further is further: each step left takes more of the high tone away.
+        double last = full * 1.01;
+        for (float at : {-0.2f, -0.4f, -0.6f, -0.8f}) {
+            const double level = through(highTone, {{"sweep", at}, {"resonance", 0.f}});
+            CAPTURE(at);
+            CHECK(level < last);
+            last = level;
+        }
+        // Resonance rings at the place the filter is.
+        const auto atPlace = sine(1374.0, 2.0, 0.1);
+        CHECK(through(atPlace, {{"sweep", -0.5f}, {"resonance", 1.f}}) > through(atPlace, left) * 3.0);
+
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/djfilter.dsp", {{"sweep", -0.45f}, {"resonance", 0.6f}}).processor, 3.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("djfilter", ref.audio);
+        checkSpeed("dj filter", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
