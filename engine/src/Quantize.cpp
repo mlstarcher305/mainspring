@@ -225,4 +225,109 @@ int scaleNoteTimes(std::vector<ClipNote>& notes, const std::vector<int>& which, 
     return changed;
 }
 
+int mirrorNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteMirror axis) {
+    const auto chosen = chosenNotes(notes, which);
+    if (chosen.empty()) return 0;
+    int changed = 0;
+    if (axis == NoteMirror::Pitch) {
+        int low = 127, high = 0;
+        for (size_t i : chosen) low = std::min(low, notes[i].pitch), high = std::max(high, notes[i].pitch);
+        for (size_t i : chosen) {
+            const int pitch = low + high - notes[i].pitch;
+            if (pitch == notes[i].pitch) continue;
+            notes[i].pitch = pitch;
+            ++changed;
+        }
+        return changed;
+    }
+    double from = notes[chosen.front()].start, to = from;
+    for (size_t i : chosen) {
+        from = std::min(from, notes[i].start);
+        to = std::max(to, notes[i].start + notes[i].length);
+    }
+    for (size_t i : chosen) {
+        ClipNote& n = notes[i];
+        const double start = from + (to - (n.start + n.length));
+        if (std::abs(start - n.start) > 1e-9) ++changed;
+        n.start = std::max(0.0, start);
+        if (!n.expression.empty()) {
+            for (auto& e : n.expression) e.at = std::max(0.0, n.length - e.at);
+            std::stable_sort(n.expression.begin(), n.expression.end(), [](const auto& x, const auto& y) { return x.at < y.at; });
+            ++changed;
+        }
+    }
+    return std::min(changed, static_cast<int>(chosen.size()));
+}
+
+int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& which, const VelocityChange& change) {
+    const auto chosen = chosenNotes(notes, which);
+    if (chosen.empty() || !std::isfinite(change.scale) || !std::isfinite(change.offset)) return 0;
+    const bool ramp = change.rampFrom >= 0.0 && change.rampTo >= 0.0;
+    double first = notes[chosen.front()].start, last = first;
+    for (size_t i : chosen) first = std::min(first, notes[i].start), last = std::max(last, notes[i].start);
+    int changed = 0;
+    for (size_t i : chosen) {
+        ClipNote& n = notes[i];
+        double v = n.velocity * change.scale + change.offset;
+        if (ramp) {
+            const double along = last > first ? (n.start - first) / (last - first) : 0.0;
+            v = change.rampFrom + (change.rampTo - change.rampFrom) * along;
+        }
+        const float next = static_cast<float>(std::clamp(v, 0.01, 1.0));
+        if (std::abs(next - n.velocity) < 1e-6f) continue;
+        n.velocity = next;
+        ++changed;
+    }
+    return changed;
+}
+
+std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
+                                      double bar) {
+    std::vector<ClipNote> out;
+    if (!(to > from) || !(bar > 0.0)) return out;
+    // The lowest pitch at or above `low` with this pitch class.
+    auto above = [](int low, int pitchClass) { return low + (((pitchClass - low) % 12) + 12) % 12; };
+    for (size_t i = 0; i < chords.size(); ++i) {
+        const ChordPoint& c = chords[i];
+        const double start = std::max(c.quarter, from);
+        const double end = std::min(i + 1 < chords.size() ? chords[i + 1].quarter : to, to);
+        if (!(end > start + 1e-9)) continue;
+        const ChordDef* def = findChord(c.type);
+        if (!def || def->mask == 0) continue;
+        std::vector<int> pitches;
+        if (part == ChordPart::Bass) {
+            pitches.push_back(above(28, c.bass >= 0 ? c.bass : c.root));
+        } else {
+            for (int n = 0; n < 12; ++n)
+                if (def->mask & (1u << n)) pitches.push_back(above(part == ChordPart::Chords ? 53 : 60, c.root + n));
+            std::sort(pitches.begin(), pitches.end());
+        }
+        if (part == ChordPart::Arpeggio) {
+            int step = 0;
+            for (double at = start; at < end - 1e-9; at += 0.5, ++step) {
+                ClipNote n;
+                n.start = at - from;
+                n.length = std::min(0.5, end - at);
+                n.pitch = pitches[static_cast<size_t>(step) % pitches.size()];
+                n.velocity = step % 2 == 0 ? 0.7f : 0.55f;
+                out.push_back(n);
+            }
+            continue;
+        }
+        // Played at the chord and again at each bar it lasts, with a breath before the next.
+        for (double at = start; at < end - 1e-9; at += bar) {
+            const double length = std::min(bar, end - at);
+            for (int pitch : pitches) {
+                ClipNote n;
+                n.start = at - from;
+                n.length = std::max(length * 0.5, length - 0.0625);
+                n.pitch = pitch;
+                n.velocity = part == ChordPart::Bass ? 0.8f : 0.7f;
+                out.push_back(n);
+            }
+        }
+    }
+    return out;
+}
+
 }  // namespace signalbox

@@ -26,6 +26,12 @@ The chord lane appears once a clock has chords; to show it empty, right-click th
   dropped onto gives way.
 - **Type chords...** in the same menu writes a run of chords by name from that chord's place on: `C Am F G7`
   is four bars, and `C Am | F G7` is two bars of two chords each (see "By name" below).
+- **Write to a clip on (track)** in the same menu turns the chords into notes on the selected track, when it
+  holds MIDI clips and follows this clock: **Chords** (every tone of each chord, voiced between F3 and E4 so
+  one chord leads to the next with little movement), **Bass line** (the root, or the bass note of a slash
+  chord, low) or **Arpeggio** (the tones from middle C up in eighths). With a time selection only that
+  stretch is written; without one, every chord. A chord longer than a bar is played again at each bar.
+  A clip already in that stretch of the lane gives way, as it does for any new clip.
 - **The piano roll** tints the tones of each chord over the stretch it holds, so you can see which notes of a
   part sit in the harmony. (For a looped clip the tint covers its first pass.)
 
@@ -58,6 +64,23 @@ signalbox clocks set-chords A '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,
   `{ "root": 0, "type": "maj", "bass": 4 }` is C/E. The bass note counts as a chord tone, so the Scale
   effect lets it through and the piano roll tints it. In the chord lane, a chord's menu has "Bass note".
 - Results and `state.get` add each chord's `name` as written on a chart ("F#m7", "C/E").
+
+## Chords as notes
+
+`clips.fromChords {track, part?, from?, to?}` makes a MIDI clip on the track from the chords of its clock.
+`part` is `chords` (the default), `bass` or `arpeggio`; `from` and `to` are quarters of the clock and default
+to the first chord and the end of the bar the last chord starts in. It returns the clip. The notes are
+ordinary notes afterwards, so the other note tools ([QUANTIZE.md](QUANTIZE.md)) work on them.
+
+```sh
+signalbox clocks write-chords a "Dm9 G13 | Cmaj9 A7"
+signalbox clips from-chords keys --part chords
+signalbox clips from-chords bass --part bass
+```
+
+For agents: to sketch a song from a chord chart, write the chart with `clocks.writeChords`, then call
+`clips.fromChords` once per track with a different `part`. The function behind it is `notesFromChords` in
+`engine/include/signalbox/Quantize.h`.
 
 ## By name
 

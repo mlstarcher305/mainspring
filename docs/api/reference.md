@@ -3389,6 +3389,88 @@ await ms.clips.legato({ track: "drums", clip: "c1" });
 }
 ```
 
+### clips.fromChords
+
+Write the chords along a track's clock into a new MIDI clip on the track. Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | A track that holds MIDI clips. The chords are those of its clock. (1 to 64 characters) |
+| `part` | `"chords" \| "bass" \| "arpeggio"` | no | What to write. Default chords. (one of "chords", "bass", "arpeggio") |
+| `from` | `number` | no | Where the clip starts, in quarters of the track's clock. Default: the first chord. (≥ 0, ≤ 1000000) |
+| `to` | `number` | no | Where it ends. Default: the end of the bar the last chord starts in. (≥ 0, ≤ 1000000) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A bass line under two bars of chords (after clocks.writeChords):
+
+```ts
+await ms.clips.fromChords({ track: "drums", part: "bass" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.fromChords",
+  "params": {
+    "track": "drums",
+    "part": "bass"
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "Bass line",
+  "start": 0,
+  "length": 8,
+  "notes": [
+    {
+      "start": 0,
+      "length": 3.9375,
+      "pitch": 36,
+      "velocity": 0.8
+    },
+    {
+      "start": 4,
+      "length": 3.9375,
+      "pitch": 33,
+      "velocity": 0.8
+    }
+  ]
+}
+```
+
+Example, A clock with no chords:
+
+```ts
+await ms.clips.fromChords({ track: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.fromChords",
+  "params": {
+    "track": "drums"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.transpose
 
 Move the notes of a MIDI clip up or down. Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.
@@ -3585,6 +3667,279 @@ await ms.clips.transpose({ track: "drums", clip: "c1", steps: 1, inKey: true });
     "clip": "c1",
     "steps": 1,
     "inKey": true
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clips.mirror
+
+Play a MIDI clip's notes backwards, or turn them upside down. With axis `time` the notes play backwards within the stretch they cover, from the first start to the last end; each keeps its length, and a note's own expression runs backwards with it. With axis `pitch` the line turns upside down around the middle of its lowest and highest notes, so it stays in the same range. One undo step ("Reverse" or "Invert"). Returns how many notes changed and the clip.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `axis` | `"time" \| "pitch"` | yes | `time` to reverse, `pitch` to invert. (one of "time", "pitch") |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes changed. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Backwards (after clips.addMidi):
+
+```ts
+await ms.clips.mirror({ track: "drums", clip: "c1", axis: "time" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.mirror",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "axis": "time"
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 3,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 1,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 0,
+        "length": 2,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, Upside down (after clips.addMidi):
+
+```ts
+await ms.clips.mirror({ track: "drums", clip: "c1", axis: "pitch" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.mirror",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "axis": "pitch"
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 63,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 60,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+### clips.setVelocities
+
+Make a MIDI clip's notes louder or softer, or shape them into a crescendo. Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `scale` | `number` | no | Multiply each velocity by this. Default 1. (≥ 0, ≤ 16) |
+| `offset` | `number` | no | Then add this. Default 0. (≥ -1, ≤ 1) |
+| `from` | `number` | no | The velocity of the first note, for a ramp. Needs to. (≥ 0, ≤ 1) |
+| `to` | `number` | no | The velocity of the last note, for a ramp. Needs from. (≥ 0, ≤ 1) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes changed. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Half as hard (after clips.addMidi):
+
+```ts
+await ms.clips.setVelocities({ track: "drums", clip: "c1", scale: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setVelocities",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "scale": 0.5
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.4
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 64,
+        "velocity": 0.4
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 67,
+        "velocity": 0.4
+      }
+    ]
+  }
+}
+```
+
+Example, A crescendo (after clips.addMidi):
+
+```ts
+await ms.clips.setVelocities({ track: "drums", clip: "c1", from: 0.2, to: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setVelocities",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "from": 0.2,
+    "to": 1
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.2
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 64,
+        "velocity": 0.6
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 67,
+        "velocity": 1
+      }
+    ]
+  }
+}
+```
+
+Example, Half a ramp (after clips.addMidi):
+
+```ts
+await ms.clips.setVelocities({ track: "drums", clip: "c1", from: 0.2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setVelocities",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "from": 0.2
   }
 }
 ```
@@ -6272,6 +6627,12 @@ await ms.project.templates();
       "builtin": true
     },
     {
+      "id": "demo",
+      "name": "Demo song",
+      "description": "A short finished lo-fi tune to play, pull apart and change: sixteen bars at 80 BPM.",
+      "builtin": true
+    },
+    {
       "id": "electronic",
       "name": "Electronic",
       "description": "Drums, an 808 bass, a pluck with echoes, a pad, a lead and a riser, with a limiter on the way out, at 126 BPM.",
@@ -8165,6 +8526,86 @@ await ms.clips.splitAt({ at: [1] });
 // error 1004
 ```
 
+### clips.crop
+
+Crop clips to a stretch of time, across tracks. Trims each clip to the part of it between two times (seconds from the start of the timeline), so clips on tracks with different clocks are cropped to the same stretch. What is left stays where it was. A clip wholly outside the stretch, or wholly inside it, is left alone. Name the clips, or tracks to crop every clip on them. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `from` | `number` | yes | Where the stretch starts, in seconds from the start of the timeline. (≥ 0) |
+| `to` | `number` | yes | Where it ends, in seconds. After `from`. (≥ 0) |
+| `clips` | `{ track: TrackId; clip: ClipId; }[]` | no | The clips to crop. |
+| `tracks` | `TrackId[]` | no | Crop every clip on these tracks. (each 1 to 64 characters) |
+
+Result: `{ /** The clips that were trimmed, as they are now. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Keep the second beat of a one-bar clip (after clips.addMidi):
+
+```ts
+await ms.clips.crop({ from: 0.5, to: 1, tracks: ["drums"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.crop",
+  "params": {
+    "from": 0.5,
+    "to": 1,
+    "tracks": [
+      "drums"
+    ]
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c1",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 1,
+      "length": 1,
+      "notes": [],
+      "offset": 1
+    }
+  ]
+}
+```
+
+Example, Naming neither clips nor tracks is refused:
+
+```ts
+await ms.clips.crop({ from: 0, to: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.crop",
+  "params": {
+    "from": 0,
+    "to": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.link
 
 Link clips so they share their content. Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.
@@ -8495,6 +8936,102 @@ await ms.clips.duplicate({ track: "bells", clip: "nope", start: 0 });
     "track": "bells",
     "clip": "nope",
     "start": 0
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.repeat
+
+Repeat a clip: copies one after another from its end. Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `times` | `number` | no | How many copies. 1 when left out. (≥ 1, ≤ 64) |
+
+Result: `{ /** The copies, in order. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Three more of a one-bar clip (after clips.addMidi):
+
+```ts
+await ms.clips.repeat({ track: "drums", clip: "c1", times: 3 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.repeat",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "times": 3
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c2",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 4,
+      "length": 4,
+      "notes": []
+    },
+    {
+      "id": "c3",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 8,
+      "length": 4,
+      "notes": []
+    },
+    {
+      "id": "c4",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 12,
+      "length": 4,
+      "notes": []
+    }
+  ]
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.repeat({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.repeat",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
   }
 }
 ```
@@ -9295,6 +9832,57 @@ await ms.clips.setMuted({ track: "bells", clip: "c1", muted: true });
   "name": "",
   "muted": true,
   "lane": 0,
+  "start": 0,
+  "length": 4,
+  "notes": []
+}
+```
+
+### clips.setColour
+
+Give a clip a colour of its own. A clip is drawn in its track's colour until it has one of its own: one of the theme's six, 0 to 5, the ones clocks, groups and markers use. -1 takes it away. Handy for marking sections or takes. Copies and pieces split from the clip keep it. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `colour` | `number` | yes | 0 to 5 for one of the theme's six colours, -1 for the track's colour again. (≥ -1, ≤ 5) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Colour a clip (after clips.addMidi):
+
+```ts
+await ms.clips.setColour({ track: "bells", clip: "c1", colour: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setColour",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "colour": 2
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "muted": false,
+  "lane": 0,
+  "colour": 2,
   "start": 0,
   "length": 4,
   "notes": []
@@ -19000,6 +19588,8 @@ type Clip = {
   muted?: boolean;
   /** The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own. */
   lane?: number;
+  /** The clip's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the clip is drawn in its track's colour. */
+  colour?: number;
   /** Quarters on the track's clock. */
   start: number;
   /** Quarters. For audio clips, the length at the clock's current tempo. */

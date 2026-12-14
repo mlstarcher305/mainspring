@@ -141,6 +141,8 @@ struct Clip {
     // overlap, and recording over a clip puts the new take on a lane of its own.
     bool muted = false;
     int lane = 0;
+    // The clip's own colour: one of the theme's six (0..5), or -1 for its track's.
+    int colour = -1;
     double start = 0.0;   // quarters on the track's clock
     double length = 4.0;  // quarters (MIDI clips); audio clips derive it from frames
     std::vector<ClipNote> notes;

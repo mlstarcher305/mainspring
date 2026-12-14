@@ -1875,6 +1875,62 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "from-chords",
+    "method": "clips.fromChords",
+    "summary": "Write the chords along a track's clock into a new MIDI clip on the track.",
+    "description": "Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track that holds MIDI clips. The chords are those of its clock."
+      },
+      {
+        "name": "part",
+        "flag": "part",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "chords",
+          "bass",
+          "arpeggio"
+        ],
+        "description": "What to write. Default chords."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Where the clip starts, in quarters of the track's clock. Default: the first chord."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Where it ends. Default: the end of the bar the last chord starts in."
+      }
+    ],
+    "example": {
+      "name": "A bass line under two bars of chords",
+      "argv": [
+        "clips",
+        "from-chords",
+        "drums",
+        "--part",
+        "bass"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "transpose",
     "method": "clips.transpose",
     "summary": "Move the notes of a MIDI clip up or down.",
@@ -1929,6 +1985,137 @@ export const commands = [
         "drums",
         "c1",
         "12"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "mirror",
+    "method": "clips.mirror",
+    "summary": "Play a MIDI clip's notes backwards, or turn them upside down.",
+    "description": "With axis `time` the notes play backwards within the stretch they cover, from the first start to the last end; each keeps its length, and a note's own expression runs backwards with it. With axis `pitch` the line turns upside down around the middle of its lowest and highest notes, so it stays in the same range. One undo step (\"Reverse\" or \"Invert\"). Returns how many notes changed and the clip.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "axis",
+        "flag": "axis",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "enum": [
+          "time",
+          "pitch"
+        ],
+        "description": "`time` to reverse, `pitch` to invert."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Backwards",
+      "argv": [
+        "clips",
+        "mirror",
+        "drums",
+        "c1",
+        "time"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-velocities",
+    "method": "clips.setVelocities",
+    "summary": "Make a MIDI clip's notes louder or softer, or shape them into a crescendo.",
+    "description": "Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (\"Velocity\"). Returns how many notes changed and the clip.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "scale",
+        "flag": "scale",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Multiply each velocity by this. Default 1."
+      },
+      {
+        "name": "offset",
+        "flag": "offset",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Then add this. Default 0."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The velocity of the first note, for a ramp. Needs to."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The velocity of the last note, for a ramp. Needs from."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Half as hard",
+      "argv": [
+        "clips",
+        "set-velocities",
+        "drums",
+        "c1",
+        "--scale",
+        "0.5"
       ]
     }
   },
@@ -4214,6 +4401,58 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "crop",
+    "method": "clips.crop",
+    "summary": "Crop clips to a stretch of time, across tracks.",
+    "description": "Trims each clip to the part of it between two times (seconds from the start of the timeline), so clips on tracks with different clocks are cropped to the same stretch. What is left stays where it was. A clip wholly outside the stretch, or wholly inside it, is left alone. Name the clips, or tracks to crop every clip on them. One undo step.",
+    "params": [
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the stretch starts, in seconds from the start of the timeline."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where it ends, in seconds. After `from`."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The clips to crop."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Crop every clip on these tracks."
+      }
+    ],
+    "example": {
+      "name": "Keep the second beat of a one-bar clip",
+      "argv": [
+        "clips",
+        "crop",
+        "0.5",
+        "1",
+        "--tracks",
+        "[\"drums\"]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "link",
     "method": "clips.link",
     "summary": "Link clips so they share their content.",
@@ -4362,6 +4601,50 @@ export const commands = [
         "bells",
         "c1",
         "8"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "repeat",
+    "method": "clips.repeat",
+    "summary": "Repeat a clip: copies one after another from its end.",
+    "description": "Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "times",
+        "flag": "times",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many copies. 1 when left out."
+      }
+    ],
+    "example": {
+      "name": "Three more of a one-bar clip",
+      "argv": [
+        "clips",
+        "repeat",
+        "drums",
+        "c1",
+        "--times",
+        "3"
       ]
     }
   },
@@ -4830,6 +5113,49 @@ export const commands = [
         "bells",
         "c1",
         "true"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-colour",
+    "method": "clips.setColour",
+    "summary": "Give a clip a colour of its own.",
+    "description": "A clip is drawn in its track's colour until it has one of its own: one of the theme's six, 0 to 5, the ones clocks, groups and markers use. -1 takes it away. Handy for marking sections or takes. Copies and pieces split from the clip keep it. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "colour",
+        "flag": "colour",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "0 to 5 for one of the theme's six colours, -1 for the track's colour again."
+      }
+    ],
+    "example": {
+      "name": "Colour a clip",
+      "argv": [
+        "clips",
+        "set-colour",
+        "bells",
+        "c1",
+        "2"
       ]
     }
   },

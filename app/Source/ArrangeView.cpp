@@ -563,8 +563,35 @@ private:
             m.addItem(3, "New chord here");
         }
         const std::string clockId = clock->id;
+        if (!adding) {
+            // The chords as notes, on the selected track when it holds MIDI and follows this clock.
+            const TrackInfo* target = nullptr;
+            for (const auto& t : owner_.state_.tracks)
+                if (t.id == owner_.selectedTrack_ && t.holdsType("midi") && t.clock == clockId) target = &t;
+            juce::PopupMenu write;
+            write.addItem(600, "Chords", target != nullptr && !owner_.locked_);
+            write.addItem(601, "Bass line", target != nullptr && !owner_.locked_);
+            write.addItem(602, "Arpeggio", target != nullptr && !owner_.locked_);
+            m.addSeparator();
+            m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
+        }
         m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt](int r) mutable {
             if (!safe || r <= 0) return;
+            if (r >= 600 && r <= 602) {
+                auto& owner = safe->owner_;
+                // A time selection picks the stretch; without one, every chord.
+                double from = -1.0, to = -1.0;
+                if (owner.hasTimeSelection()) {
+                    from = owner.host_.session().quarterAt(clockId, owner.selStart_);
+                    to = owner.host_.session().quarterAt(clockId, owner.selEnd_);
+                }
+                std::string error;
+                const ChordPart part = r == 601 ? ChordPart::Bass : r == 602 ? ChordPart::Arpeggio : ChordPart::Chords;
+                const std::string id = owner.host_.session().clipFromChords(owner.selectedTrack_, part, from, to, error);
+                if (id.empty()) owner.host_.log("Chords to a clip: " + juce::String(error));
+                else owner.selectedClip_ = id;
+                return;
+            }
             if (r == 3) {
                 juce::MessageManager::callAsync([safe, newAt] {
                     if (safe) safe->addAt(newAt);
@@ -1270,8 +1297,9 @@ public:
                 }
             } faded{g, c.muted};
             if (c.muted) g.beginTransparencyLayer(fade);
-            // The track's own colour when it has one, else the theme's for what the clip holds.
-            g.setColour((info_.colourIndex >= 0 ? T().clockColour(info_.colourIndex)
+            // The clip's own colour, then the track's when it has one, else the theme's for what the clip holds.
+            g.setColour((c.colour >= 0 ? T().clockColour(c.colour)
+                         : info_.colourIndex >= 0 ? T().clockColour(info_.colourIndex)
                                                 : c.type == Clip::Type::Midi ? T().clipMidi : T().clipAudio)
                             .withAlpha(0.85f));
             g.fillRoundedRectangle(r, 3.0f);
@@ -1500,7 +1528,9 @@ public:
             }
             if (!owner_.isSelected(clip.id)) owner_.selectOnly(clip.id);
             else owner_.selectedClip_ = clip.id;  // the clicked one leads; the rest stay selected
-            owner_.clearTimeSelection();  // Cmd-L now loops this clip
+            // A click chooses the clip over the time selection (Cmd-L now loops this clip); a right-click
+            // keeps it, for the menu's items that use it (crop, comp a range).
+            if (!e.mods.isPopupMenu()) owner_.clearTimeSelection();
             if (owner_.locked_) {  // show-safe: select only
                 owner_.repaint();
                 return;
@@ -1838,6 +1868,24 @@ private:
     }
 
 
+    // Asks for a clip's name.
+    void askClipName(const Clip& clip) {
+        auto* w = new juce::AlertWindow("Rename clip", {}, juce::MessageBoxIconType::NoIcon);
+        w->addTextEditor("name", juce::String(clip.name));
+        w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        juce::Component::SafePointer<TrackRow> safe(this);
+        const std::string clipId = clip.id;
+        w->enterModalState(true, juce::ModalCallbackFunction::create([safe, w, clipId](int result) {
+            const juce::String name = w->getTextEditorContents("name").trim();
+            if (safe && result == 1) safe->session().renameClip(safe->id_, clipId, name.toStdString());
+        }), true);
+        if (auto* editor = w->getTextEditor("name")) {
+            editor->grabKeyboardFocus();
+            editor->selectAll();
+        }
+    }
+
     // `clickQuarter` is where it was right-clicked (snapped), for "Split here".
     void clipMenu(const Clip& c, int warpMarker = -1, double clickQuarter = -1.0) {
         juce::PopupMenu m;
@@ -1848,6 +1896,20 @@ private:
         m.addItem(3, "Split at playhead", playQ > c.start && playQ < end);
         m.addItem(30, "Join selected clips", owner_.canJoin());
         m.addItem(4, "Duplicate after");
+        {
+            // Ids 90..94: that many copies, one after another.
+            juce::PopupMenu repeat;
+            const int counts[] = {2, 3, 4, 8, 16};
+            for (int i = 0; i < 5; ++i) repeat.addItem(90 + i, juce::String(counts[i]) + " more times");
+            m.addSubMenu("Repeat", repeat);
+        }
+        m.addItem(14, "Rename...");
+        {
+            // Only with a time selection that cuts into this clip.
+            const double a = session().quarterAt(info_.clock, owner_.selStart_), b = session().quarterAt(info_.clock, owner_.selEnd_);
+            const bool crops = owner_.selEnd_ > owner_.selStart_ && std::min(end, b) - std::max(c.start, a) > 1.0 / 64.0 && (a > c.start + 1e-9 || b < end - 1e-9);
+            if (crops) m.addItem(15, "Crop to the time selection");
+        }
         if (c.type == Clip::Type::Midi) {
             m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(6, "Edit notes...");
@@ -1907,6 +1969,14 @@ private:
             lanes.addItem(100 + l, "Lane " + juce::String(l + 1), l != c.lane, l == c.lane);
         m.addSubMenu("Move to lane", lanes);
         m.addItem(22, "Show takes on lanes", true, owner_.takesShown_.count(id_) > 0);
+        {
+            // The clip's own colour (ids 80 the track's, 81..86 the theme's six); goes to every selected clip when this one is selected.
+            juce::PopupMenu colours;
+            colours.addItem(80, "The track's", true, c.colour < 0);
+            for (int k = 0; k < 6; ++k)
+                colours.addItem(juce::PopupMenu::Item("Colour " + juce::String(k + 1)).setID(81 + k).setColour(T().clockColour(k)).setTicked(c.colour == k));
+            m.addSubMenu("Colour", colours);
+        }
         m.addSeparator();
         m.addItem(31, "Bounce to a new track");
         m.addItem(32, "Bounce in place on this track");
@@ -1941,6 +2011,15 @@ private:
             }
             if (r >= 50 && r <= 54) safe->owner_.warpAction(t, clip.id, r - 50, warpMarker, playQ);
             if (r == 20) s.setClipMuted(t, clip.id, !clip.muted);
+            if (r >= 80 && r <= 86) {
+                const auto refs = safe->owner_.selectedClipRefs();
+                if (safe->owner_.isSelected(clip.id) && refs.size() > 1) {
+                    s.beginEdit("Colour clips");
+                    for (const auto& ref : refs) s.setClipColour(ref.track, ref.clip, r - 81);
+                    s.endEdit();
+                } else
+                    s.setClipColour(t, clip.id, r - 81);
+            }
             if (r == 21) {
                 std::string error;
                 const auto heard = compRange ? s.compClip(t, clip.id, compA, compB, error) : s.compClip(t, clip.id, 0, 0, error);
@@ -1965,6 +2044,17 @@ private:
                 }
             }
             if (r == 4) safe->owner_.selectedClip_ = s.duplicateClip(t, clip.id, end);
+            if (r >= 90 && r <= 94) {
+                const int counts[] = {2, 3, 4, 8, 16};
+                s.repeatClip(t, clip.id, counts[r - 90]);
+            }
+            if (r == 14) safe->askClipName(clip);
+            if (r == 15) {
+                // Every selected clip is cropped with it.
+                std::vector<Session::ClipRef> crop{{t, clip.id}};
+                if (safe->owner_.isSelected(clip.id)) crop = safe->owner_.selectedClipRefs();
+                s.cropClips(crop, safe->owner_.selStart_, safe->owner_.selEnd_);
+            }
             if (r == 60) {
                 s.beginEdit("Duplicate linked");
                 const std::string copy = s.duplicateClip(t, clip.id, end);
@@ -3983,6 +4073,27 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             std::string error;
             safe->host_.session().duplicateTime(a, b, error);
             safe->clearTimeSelection();
+        });
+    } else {
+        // With no selection: the bar of the reference clock under the pointer.
+        double barStart = at, barEnd = barFrom(at, 1);
+        const auto clock = referenceClock();
+        if (const ClockInfo* c = findClock(state_, clock); c && c->map) {
+            auto& s = host_.session();
+            const double q = std::max(0.0, c->map->barStartAtOrBefore(s.quarterAt(clock, std::max(0.0, seconds))));
+            barStart = s.secondsAt(clock, q);
+            barEnd = s.secondsAt(clock, c->map->nextBarAtOrAfter(q + 1e-6));
+        }
+        const bool aBar = barEnd > barStart + 1e-3;
+        m.addItem("Insert a bar here", open && aBar, false, [safe, barStart, barEnd] {
+            if (!safe) return;
+            std::string error;
+            safe->host_.session().insertTime(barStart, barEnd - barStart, error);
+        });
+        m.addItem("Delete this bar", open && aBar, false, [safe, barStart, barEnd] {
+            if (!safe) return;
+            std::string error;
+            safe->host_.session().deleteTime(barStart, barEnd, error);
         });
     }
     m.addItem("Loop", hasLoop, hasLoop && tr.loopEnabled, [safe, tr] {

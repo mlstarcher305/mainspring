@@ -73,6 +73,23 @@ void SessionApi::bindClips() {
         }
         return refs;
     };
+    api_.on("clips.crop", [this, clipRefs](const json& p, CallContext&) {
+        std::vector<Session::ClipRef> refs;
+        if (p.contains("clips")) refs = clipRefs(p["clips"]);
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) {
+                track(session_.state(), t);
+                const auto on = session_.clipsBetween({t.get<std::string>()}, 0.0, 1e12);
+                refs.insert(refs.end(), on.begin(), on.end());
+            }
+        if (!p.contains("clips") && !p.contains("tracks"))
+            throw ApiError(errc::InvalidValue, "Name the clips or the tracks to crop");
+        const double from = p["from"].get<double>(), to = p["to"].get<double>();
+        if (!(to > from)) throw ApiError(errc::InvalidValue, "'to' must be after 'from'");
+        json list = json::array();
+        for (const auto& r : session_.cropClips(refs, from, to)) list.push_back(clipById(r.track, r.clip));
+        return json{{"clips", list}};
+    });
     api_.on("clips.link", [this, clipRefs](const json& p, CallContext&) {
         const auto refs = clipRefs(p["clips"]);
         std::string error;
@@ -118,6 +135,15 @@ void SessionApi::bindClips() {
         const std::string id = session_.duplicateClip(t, c, p["start"].get<double>());
         if (id.empty()) throw ApiError(errc::InvalidValue, "Could not duplicate clip '" + c + "'");
         return clipById(t, id);
+    });
+    api_.on("clips.repeat", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        const auto ids = session_.repeatClip(t, c, p.value("times", 1));
+        if (ids.empty()) throw ApiError(errc::InvalidValue, "Could not repeat clip '" + c + "'");
+        json clips = json::array();
+        for (const auto& id : ids) clips.push_back(clipById(t, id));
+        return json{{"clips", clips}};
     });
     api_.on("clips.setLoop", [this, edit](const json& p, CallContext&) {
         return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
@@ -182,6 +208,11 @@ void SessionApi::bindClips() {
     api_.on("clips.setMuted", [this, edit](const json& p, CallContext&) {
         return edit(p, [&](const std::string& t, const std::string& c, std::string&) {
             return session_.setClipMuted(t, c, p["muted"].get<bool>());
+        });
+    });
+    api_.on("clips.setColour", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string&) {
+            return session_.setClipColour(t, c, p["colour"].get<int>());
         });
     });
     api_.on("clips.setLane", [this, edit](const json& p, CallContext&) {

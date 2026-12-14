@@ -223,6 +223,8 @@ export interface Clip {
     muted?: boolean;
     /** The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own. */
     lane?: number;
+    /** The clip's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the clip is drawn in its track's colour. */
+    colour?: number;
     /** Quarters on the track's clock. */
     start: number;
     /** Quarters. For audio clips, the length at the clock's current tempo. */
@@ -2087,6 +2089,19 @@ export type ClipsLegatoResult = {
     changed: number;
     clip: Clip;
 };
+/** Parameters of clips.fromChords. */
+export interface ClipsFromChordsParams {
+    /** A track that holds MIDI clips. The chords are those of its clock. */
+    track: TrackId;
+    /** What to write. Default chords. */
+    part?: "chords" | "bass" | "arpeggio";
+    /** Where the clip starts, in quarters of the track's clock. Default: the first chord. */
+    from?: number;
+    /** Where it ends. Default: the end of the bar the last chord starts in. */
+    to?: number;
+}
+/** Result of clips.fromChords. */
+export type ClipsFromChordsResult = Clip;
 /** Parameters of clips.transpose. */
 export interface ClipsTransposeParams {
     /** The track's id. */
@@ -2103,6 +2118,46 @@ export interface ClipsTransposeParams {
 /** Result of clips.transpose. */
 export type ClipsTransposeResult = {
     /** How many notes moved. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.mirror. */
+export interface ClipsMirrorParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** `time` to reverse, `pitch` to invert. */
+    axis: "time" | "pitch";
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.mirror. */
+export type ClipsMirrorResult = {
+    /** How many notes changed. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.setVelocities. */
+export interface ClipsSetVelocitiesParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Multiply each velocity by this. Default 1. */
+    scale?: number;
+    /** Then add this. Default 0. */
+    offset?: number;
+    /** The velocity of the first note, for a ramp. Needs to. */
+    from?: number;
+    /** The velocity of the last note, for a ramp. Needs from. */
+    to?: number;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.setVelocities. */
+export type ClipsSetVelocitiesResult = {
+    /** How many notes changed. */
     changed: number;
     clip: Clip;
 };
@@ -2817,6 +2872,25 @@ export type ClipsSplitAtResult = {
         clip: ClipId;
     }[];
 };
+/** Parameters of clips.crop. */
+export interface ClipsCropParams {
+    /** Where the stretch starts, in seconds from the start of the timeline. */
+    from: number;
+    /** Where it ends, in seconds. After `from`. */
+    to: number;
+    /** The clips to crop. */
+    clips?: {
+        track: TrackId;
+        clip: ClipId;
+    }[];
+    /** Crop every clip on these tracks. */
+    tracks?: TrackId[];
+}
+/** Result of clips.crop. */
+export type ClipsCropResult = {
+    /** The clips that were trimmed, as they are now. */
+    clips: Clip[];
+};
 /** Parameters of clips.link. */
 export interface ClipsLinkParams {
     /** Two or more MIDI clips, or two or more audio clips of one file. The first one's content becomes everyone's. */
@@ -2881,6 +2955,20 @@ export interface ClipsDuplicateParams {
 }
 /** Result of clips.duplicate. */
 export type ClipsDuplicateResult = Clip;
+/** Parameters of clips.repeat. */
+export interface ClipsRepeatParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How many copies. 1 when left out. */
+    times?: number;
+}
+/** Result of clips.repeat. */
+export type ClipsRepeatResult = {
+    /** The copies, in order. */
+    clips: Clip[];
+};
 /** Parameters of clips.setLoop. */
 export interface ClipsSetLoopParams {
     /** The track's id. */
@@ -3005,6 +3093,17 @@ export interface ClipsSetMutedParams {
 }
 /** Result of clips.setMuted. */
 export type ClipsSetMutedResult = Clip;
+/** Parameters of clips.setColour. */
+export interface ClipsSetColourParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** 0 to 5 for one of the theme's six colours, -1 for the track's colour again. */
+    colour: number;
+}
+/** Result of clips.setColour. */
+export type ClipsSetColourResult = Clip;
 /** Parameters of clips.setLane. */
 export interface ClipsSetLaneParams {
     /** The track's id. */
@@ -4564,9 +4663,21 @@ export interface Methods {
         params: ClipsLegatoParams;
         result: ClipsLegatoResult;
     };
+    "clips.fromChords": {
+        params: ClipsFromChordsParams;
+        result: ClipsFromChordsResult;
+    };
     "clips.transpose": {
         params: ClipsTransposeParams;
         result: ClipsTransposeResult;
+    };
+    "clips.mirror": {
+        params: ClipsMirrorParams;
+        result: ClipsMirrorResult;
+    };
+    "clips.setVelocities": {
+        params: ClipsSetVelocitiesParams;
+        result: ClipsSetVelocitiesResult;
     };
     "clips.scaleNotes": {
         params: ClipsScaleNotesParams;
@@ -4844,6 +4955,10 @@ export interface Methods {
         params: ClipsSplitAtParams;
         result: ClipsSplitAtResult;
     };
+    "clips.crop": {
+        params: ClipsCropParams;
+        result: ClipsCropResult;
+    };
     "clips.link": {
         params: ClipsLinkParams;
         result: ClipsLinkResult;
@@ -4863,6 +4978,10 @@ export interface Methods {
     "clips.duplicate": {
         params: ClipsDuplicateParams;
         result: ClipsDuplicateResult;
+    };
+    "clips.repeat": {
+        params: ClipsRepeatParams;
+        result: ClipsRepeatResult;
     };
     "clips.setLoop": {
         params: ClipsSetLoopParams;
@@ -4903,6 +5022,10 @@ export interface Methods {
     "clips.setMuted": {
         params: ClipsSetMutedParams;
         result: ClipsSetMutedResult;
+    };
+    "clips.setColour": {
+        params: ClipsSetColourParams;
+        result: ClipsSetColourResult;
     };
     "clips.setLane": {
         params: ClipsSetLaneParams;
@@ -5777,11 +5900,29 @@ export declare class GeneratedApi {
          */
         legato: (params: ClipsLegatoParams) => Promise<ClipsLegatoResult>;
         /**
+         * Write the chords along a track's clock into a new MIDI clip on the track.
+         * Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        fromChords: (params: ClipsFromChordsParams) => Promise<ClipsFromChordsResult>;
+        /**
          * Move the notes of a MIDI clip up or down.
          * Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         transpose: (params: ClipsTransposeParams) => Promise<ClipsTransposeResult>;
+        /**
+         * Play a MIDI clip's notes backwards, or turn them upside down.
+         * With axis `time` the notes play backwards within the stretch they cover, from the first start to the last end; each keeps its length, and a note's own expression runs backwards with it. With axis `pitch` the line turns upside down around the middle of its lowest and highest notes, so it stays in the same range. One undo step ("Reverse" or "Invert"). Returns how many notes changed and the clip.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        mirror: (params: ClipsMirrorParams) => Promise<ClipsMirrorResult>;
+        /**
+         * Make a MIDI clip's notes louder or softer, or shape them into a crescendo.
+         * Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setVelocities: (params: ClipsSetVelocitiesParams) => Promise<ClipsSetVelocitiesResult>;
         /**
          * Play a MIDI clip's notes at half speed, double speed or anything between.
          * Makes notes last factor times as long and sit factor times as far apart: 2 is half speed, 0.5 double speed. Without notes the whole clip is stretched (its notes, controller points, length, loop and offset), so it plays the same music in factor times the time; clips after it on the lane are not moved. With notes only those move, measured from the earliest of them, and the clip grows to the next quarter that holds them if they pass its end. One undo step ("Change speed").
@@ -5836,6 +5977,12 @@ export declare class GeneratedApi {
          */
         splitAt: (params: ClipsSplitAtParams) => Promise<ClipsSplitAtResult>;
         /**
+         * Crop clips to a stretch of time, across tracks.
+         * Trims each clip to the part of it between two times (seconds from the start of the timeline), so clips on tracks with different clocks are cropped to the same stretch. What is left stays where it was. A clip wholly outside the stretch, or wholly inside it, is left alone. Name the clips, or tracks to crop every clip on them. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        crop: (params: ClipsCropParams) => Promise<ClipsCropResult>;
+        /**
          * Link clips so they share their content.
          * Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -5865,6 +6012,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         duplicate: (params: ClipsDuplicateParams) => Promise<ClipsDuplicateResult>;
+        /**
+         * Repeat a clip: copies one after another from its end.
+         * Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        repeat: (params: ClipsRepeatParams) => Promise<ClipsRepeatResult>;
         /**
          * Loop the start of a clip's content.
          * Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.
@@ -5925,6 +6078,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setMuted: (params: ClipsSetMutedParams) => Promise<ClipsSetMutedResult>;
+        /**
+         * Give a clip a colour of its own.
+         * A clip is drawn in its track's colour until it has one of its own: one of the theme's six, 0 to 5, the ones clocks, groups and markers use. -1 takes it away. Handy for marking sections or takes. Copies and pieces split from the clip keep it. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setColour: (params: ClipsSetColourParams) => Promise<ClipsSetColourResult>;
         /**
          * Move a clip to another lane.
          * Lanes are rows within one track, so takes can sit above each other. Muting decides what is heard. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.

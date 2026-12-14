@@ -173,6 +173,7 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
               {"start", std::max(0.0, c.start)},
               {"length", std::max(0.0, length)},
               {"notes", notes}};
+    if (c.colour >= 0) j["colour"] = c.colour;
     if (!c.file.empty()) j["file"] = c.file;
     if (c.inQuarters() && c.offset != 0.0) j["offset"] = c.offset;
     if (c.inQuarters() && c.loopLength > 0.0) j["loop"] = c.loopLength;
@@ -883,6 +884,17 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (id.empty()) throw ApiError(errc::InvalidValue, "Could not add a clip to track '" + t + "'");
         return clipById(t, id);
     });
+    api_.on("clips.fromChords", [this](const json& p, CallContext&) {
+        track(session_.state(), p["track"]);
+        const std::string t = p["track"].get<std::string>();
+        const std::string part = p.value("part", "chords");
+        std::string error;
+        const std::string id = session_.clipFromChords(
+            t, part == "bass" ? ChordPart::Bass : part == "arpeggio" ? ChordPart::Arpeggio : ChordPart::Chords,
+            p.value("from", -1.0), p.value("to", -1.0), error);
+        if (id.empty()) throw ApiError(errc::InvalidValue, error);
+        return clipById(t, id);
+    });
     api_.on("clips.addAudio", [this](const json& p, CallContext& ctx) {
         requireLocal(ctx, "Adding audio files");
         track(session_.state(), p["track"]);
@@ -956,6 +968,33 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             throw ApiError(errc::InvalidValue, inKey ? "The track's clock has no key where clip '" + c + "' starts: set one with clocks.setKey"
                                                      : "Clip '" + c + "' is not a MIDI clip");
         return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
+    // The notes a tool works on: `notes` when given, else every note. False when an empty list was given.
+    auto whichNotes = [](const json& p, std::vector<int>& which) {
+        if (!p.contains("notes")) return true;
+        for (const auto& i : p["notes"]) which.push_back(i.get<int>());
+        return !which.empty();
+    };
+    api_.on("clips.mirror", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const int changed = session_.mirrorClip(t, c, p["axis"].get<std::string>() == "pitch" ? NoteMirror::Pitch : NoteMirror::Time, which);
+        return json{{"changed", std::max(0, changed)}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.setVelocities", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        if (p.contains("from") != p.contains("to")) throw ApiError(errc::InvalidValue, "A ramp takes both from and to");
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        VelocityChange change;
+        change.scale = p.value("scale", 1.0);
+        change.offset = p.value("offset", 0.0);
+        if (p.contains("from")) change.rampFrom = p["from"].get<double>(), change.rampTo = p["to"].get<double>();
+        const int changed = session_.changeClipVelocities(t, c, change, which);
+        return json{{"changed", std::max(0, changed)}, {"clip", clipById(t, c)}};
     });
     api_.on("clips.scaleNotes", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();

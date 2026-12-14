@@ -1936,6 +1936,17 @@ int Session::transposeClip(const std::string& trackId, const std::string& clipId
                          [&](std::vector<ClipNote>& notes) { return transposeNotes(notes, which, steps, root, mask); });
 }
 
+int Session::mirrorClip(const std::string& trackId, const std::string& clipId, NoteMirror axis, const std::vector<int>& which) {
+    return editClipNotes(trackId, clipId, axis == NoteMirror::Pitch ? "Invert" : "Reverse",
+                         [&](std::vector<ClipNote>& notes) { return mirrorNotes(notes, which, axis); });
+}
+
+int Session::changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
+                                  const std::vector<int>& which) {
+    return editClipNotes(trackId, clipId, "Velocity",
+                         [&](std::vector<ClipNote>& notes) { return changeNoteVelocities(notes, which, change); });
+}
+
 int Session::scaleClipNotes(const std::string& trackId, const std::string& clipId, double factor, const std::vector<int>& which) {
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;
@@ -2193,6 +2204,23 @@ std::string Session::duplicateClip(const std::string& trackId, const std::string
     keepLaneClear(*m, copy.id);
     clipsChanged(*m);
     return copy.id;
+}
+
+std::vector<std::string> Session::repeatClip(const std::string& trackId, const std::string& clipId, int times) {
+    const TrackModel* m = findModel(trackId);
+    if (!m || times < 1 || times > 64) return {};
+    if (std::none_of(m->clips.begin(), m->clips.end(), [&](const Clip& c) { return c.id == clipId; })) return {};
+    EditScope editScope(*this, "Repeat clip");
+    std::vector<std::string> ids;
+    std::string last = clipId;
+    for (int i = 0; i < times; ++i) {
+        // Each copy starts where the one before it ends (an audio clip's end follows the tempo there).
+        const std::string id = duplicateClip(trackId, clipId, clipEnd(trackId, last));
+        if (id.empty()) break;
+        ids.push_back(id);
+        last = id;
+    }
+    return ids;
 }
 
 bool Session::setClipLoop(const std::string& trackId, const std::string& clipId, double loopLength) {
@@ -3044,6 +3072,7 @@ nlohmann::json Session::clipJson(const Clip& c) const {
     }
     if (c.muted) cj["muted"] = true;
     if (c.lane != 0) cj["lane"] = c.lane;
+    if (c.colour >= 0) cj["colour"] = c.colour;
     return cj;
 }
 
@@ -3446,6 +3475,7 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
         clip.start = c.value("start", 0.0);
         clip.muted = c.value("muted", false);
         clip.lane = std::clamp(c.value("lane", 0), 0, kMaxLanes - 1);
+        if (c.contains("colour") && c["colour"].is_number_integer()) clip.colour = std::clamp(c["colour"].get<int>(), -1, 5);
         if (c.value("type", std::string("midi")) == "audio") {
             clip.type = Clip::Type::Audio;
             fs::path f = c.at("file").get<std::string>();

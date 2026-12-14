@@ -37,6 +37,17 @@ bool Session::setClipMuted(const std::string& trackId, const std::string& clipId
     return true;
 }
 
+bool Session::setClipColour(const std::string& trackId, const std::string& clipId, int colour) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? clipIn(m->clips, clipId) : nullptr;
+    if (!c || colour < -1 || colour > 5) return false;
+    if (c->colour == colour) return true;
+    EditScope editScope(*this, "Colour clip");
+    c->colour = colour;
+    clipsChanged(*m);
+    return true;
+}
+
 bool Session::setClipLane(const std::string& trackId, const std::string& clipId, int lane) {
     EditScope editScope(*this, "Move clip to lane");
     TrackModel* m = findModel(trackId);

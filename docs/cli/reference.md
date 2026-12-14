@@ -792,6 +792,25 @@ Example, close the gaps in a line:
 signalbox clips legato drums c1
 ```
 
+### signalbox clips from-chords
+
+Write the chords along a track's clock into a new MIDI clip on the track.
+
+```
+signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <number>]
+```
+
+- `<track>` (string): A track that holds MIDI clips. The chords are those of its clock.
+- `--part` ("chords" | "bass" | "arpeggio"): What to write. Default chords.
+- `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
+- `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
+
+Example, a bass line under two bars of chords:
+
+```sh
+signalbox clips from-chords drums --part bass
+```
+
 ### signalbox clips transpose
 
 Move the notes of a MIDI clip up or down.
@@ -810,6 +829,47 @@ Example, up an octave:
 
 ```sh
 signalbox clips transpose drums c1 12
+```
+
+### signalbox clips mirror
+
+Play a MIDI clip's notes backwards, or turn them upside down.
+
+```
+signalbox clips mirror <track> <clip> <axis> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<axis>` ("time" | "pitch"): `time` to reverse, `pitch` to invert.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, backwards:
+
+```sh
+signalbox clips mirror drums c1 time
+```
+
+### signalbox clips set-velocities
+
+Make a MIDI clip's notes louder or softer, or shape them into a crescendo.
+
+```
+signalbox clips set-velocities <track> <clip> [--scale <number>] [--offset <number>] [--from <number>] [--to <number>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--scale` (number): Multiply each velocity by this. Default 1.
+- `--offset` (number): Then add this. Default 0.
+- `--from` (number): The velocity of the first note, for a ramp. Needs to.
+- `--to` (number): The velocity of the last note, for a ramp. Needs from.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, half as hard:
+
+```sh
+signalbox clips set-velocities drums c1 --scale 0.5
 ```
 
 ### signalbox clips scale-notes
@@ -1941,6 +2001,25 @@ Example, cut a track's clips at one second:
 signalbox clips split-at '[1]' --tracks '["bells"]'
 ```
 
+### signalbox clips crop
+
+Crop clips to a stretch of time, across tracks.
+
+```
+signalbox clips crop <from> <to> [--clips <json>] [--tracks <json>]
+```
+
+- `<from>` (number): Where the stretch starts, in seconds from the start of the timeline.
+- `<to>` (number): Where it ends, in seconds. After `from`.
+- `--clips` (json): The clips to crop.
+- `--tracks` (json): Crop every clip on these tracks.
+
+Example, keep the second beat of a one-bar clip:
+
+```sh
+signalbox clips crop 0.5 1 --tracks '["drums"]'
+```
+
 ### signalbox clips link
 
 Link clips so they share their content.
@@ -2022,6 +2101,24 @@ Example, copy a clip to quarter 8:
 
 ```sh
 signalbox clips duplicate bells c1 8
+```
+
+### signalbox clips repeat
+
+Repeat a clip: copies one after another from its end.
+
+```
+signalbox clips repeat <track> <clip> [--times <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--times` (integer): How many copies. 1 when left out.
+
+Example, three more of a one-bar clip:
+
+```sh
+signalbox clips repeat drums c1 --times 3
 ```
 
 ### signalbox clips set-loop
@@ -2201,6 +2298,24 @@ Example, mute a clip:
 
 ```sh
 signalbox clips set-muted bells c1 true
+```
+
+### signalbox clips set-colour
+
+Give a clip a colour of its own.
+
+```
+signalbox clips set-colour <track> <clip> <colour>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<colour>` (integer): 0 to 5 for one of the theme's six colours, -1 for the track's colour again.
+
+Example, colour a clip:
+
+```sh
+signalbox clips set-colour bells c1 2
 ```
 
 ### signalbox clips set-lane

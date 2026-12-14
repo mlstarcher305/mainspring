@@ -21,6 +21,7 @@ to use the exact spot.
 | Insert silence | Shown with a time selection: opens a gap as long as the selection at its start, on every track (see [TIME-EDITS.md](TIME-EDITS.md)). |
 | Delete time | Shown with a time selection: cuts that stretch out of every track and closes the gap. |
 | Duplicate time | Shown with a time selection: repeats that stretch right after itself on every track. |
+| Insert a bar here / Delete this bar | Shown with no time selection: the same edits for the bar under the pointer, on every track. |
 | Loop | The loop on or off (Transport > Loop). |
 | Chord lane | Shows or hides the chord lane (see [CHORDS.md](CHORDS.md)). |
 | Zoom to fit | The whole song in view (View > Zoom to Fit). |
@@ -28,7 +29,7 @@ to use the exact spot.
 ## Other surfaces
 
 - **A clip:** Copy, Split here (at the clicked moment, every selected clip with it), Split at playhead,
-  join, duplicate, links, fades, crossfades, warp, takes and lanes, bounce, convert to MIDI, delete.
+  join, duplicate, repeat, rename, crop to the time selection, links, fades, crossfades, warp, takes and lanes, colour, bounce, convert to MIDI, delete.
 - **A marker:** jump, rename, colour, loop to the next marker, delete.
 - **A track header or group row:** the track's or group's own menu (duplicate, colour, height, takes, swing,
   automation, freeze and so on).
@@ -61,8 +62,8 @@ signalbox tracks duplicate bass
 
 A track is drawn in its kind's colour until you give it one of its own: right-click its header, **Colour**,
 and pick one of the six. They are the theme's six colours, the ones clocks, groups and markers use, so a
-track's colour changes with the theme and still tells it apart. The bar on the track's edge and its clips
-take the colour. **Default** goes back to the kind's colour. The colour is saved with the project and a
+track's colour changes with the theme and still tells it apart. The bar on the track's edge, its clips
+and the bar at the top of its mixer strip take the colour. **Default** goes back to the kind's colour. The colour is saved with the project and a
 duplicated track keeps it.
 
 ```js
@@ -71,6 +72,51 @@ await sb.tracks.update({ track: "bass", colour: -1 });  // its kind's colour aga
 ```
 
 `tracks.get` and `tracks.list` give `colour` only for a track that has one.
+
+## Repeating and renaming a clip
+
+Right-click a clip and choose **Repeat** to put 2, 3, 4, 8 or 16 more of it on the track, one after another
+from its end: a one-bar beat becomes a verse in one step, and one undo takes the copies away. A clip that
+was in the way is pushed along after them. **Rename...** asks for the clip's name, the text drawn on it.
+
+```js
+const { clips } = await sb.clips.repeat({ track: "drums", clip: "c1", times: 7 });  // eight bars from one
+await sb.clips.rename({ track: "drums", clip: "c1", name: "Verse beat" });
+```
+
+`clips.repeat` takes 1 to 64 copies (1 when `times` is left out) and gives the copies in order. To have the
+copies share their notes, link them afterwards with `clips.link` (see [LINKED-CLIPS.md](LINKED-CLIPS.md)).
+
+## Cropping clips to the time selection
+
+Drag a time selection across a clip, right-click the clip and choose **Crop to the time selection**: the
+clip keeps only the part inside the selection, and that part stays where it was. When the clip is one of
+several selected, they are all cropped, one step to undo. The item shows only when the selection cuts into
+the clip. It is the quick way to keep the good two bars of a long take.
+
+```js
+// Seconds from the start of the timeline, so tracks on different clocks are cropped to the same stretch.
+await sb.clips.crop({ from: 8, to: 16, tracks: ["keys", "bass"] });
+await sb.clips.crop({ from: 8, to: 16, clips: [{ track: "keys", clip: "c3" }] });
+```
+
+`clips.crop` gives back the clips it trimmed. A clip wholly outside the stretch is left alone (delete it
+with `clips.remove` if you want it gone), and so is one that already fits inside.
+
+## A clip's colour
+
+A clip is drawn in its track's colour until you give it one of its own: right-click the clip, **Colour**,
+and pick one of the same six. It is a quick way to mark a chorus, a take worth keeping or a part still to
+fix. When the clip is one of several selected, they all take the colour, as one step to undo. **The
+track's** takes it away again. Pieces split from the clip and copies of it keep the colour, and it is saved
+with the project.
+
+```js
+await sb.clips.setColour({ track: "bass", clip: "c4", colour: 2 });   // 0 to 5
+await sb.clips.setColour({ track: "bass", clip: "c4", colour: -1 });  // its track's colour again
+```
+
+A clip has `colour` only when it has one of its own.
 
 ## For agents
 

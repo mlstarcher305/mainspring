@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "signalbox/Clip.h"
+#include "signalbox/Scales.h"
 
 namespace signalbox {
 
@@ -76,5 +77,36 @@ int transposeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which =
 // a phrase stays where it begins. Each note's own expression is stretched
 // with it. `factor` must be from 1/16 to 16. Returns how many notes changed.
 int scaleNoteTimes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double factor = 2.0);
+
+// Mirror. Time: the notes play backwards within the stretch they cover (from
+// the first start to the last end), each keeping its length, and a note's own
+// expression runs backwards with it. Pitch: the line turns upside down around
+// the middle of its lowest and highest notes, so it stays in the same range.
+// Returns how many notes changed.
+enum class NoteMirror { Time, Pitch };
+int mirrorNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteMirror axis = NoteMirror::Time);
+
+// Velocities. Without a ramp each becomes velocity x scale + offset. With one
+// (rampFrom and rampTo from 0 to 1) the notes go from rampFrom at the first
+// start to rampTo at the last, in a straight line: a crescendo or its
+// opposite, or one level for all when the two are equal. Kept from 0.01 to 1.
+// Returns how many notes changed.
+struct VelocityChange {
+    double scale = 1.0;
+    double offset = 0.0;
+    double rampFrom = -1.0, rampTo = -1.0;  // both 0..1 for a ramp
+};
+int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& which, const VelocityChange& change);
+
+// Notes that play the chords along a clock between two quarters, with starts
+// counted from `from`. Chords: every tone of each chord in one register
+// (F3 up to E4), so one chord leads to the next with little movement. Bass:
+// the root, or the bass note of a slash chord, low. Arpeggio: the tones from
+// middle C up, one after another in eighths. A chord that lasts longer than
+// `bar` quarters is played again at each bar from where it starts; a stretch
+// with no chord is left empty.
+enum class ChordPart { Chords, Bass, Arpeggio };
+std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
+                                      double bar = 4.0);
 
 }  // namespace signalbox

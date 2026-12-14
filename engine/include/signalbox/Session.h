@@ -627,6 +627,13 @@ public:
     // and the clock has no key there.
     int transposeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey = false,
                       const std::vector<int>& which = {});
+    // Plays a MIDI clip's notes backwards or turns them upside down (see
+    // mirrorNotes; undoable, "Reverse" or "Invert"), and changes their
+    // velocities (see changeNoteVelocities; undoable, "Velocity"). Each
+    // returns how many notes changed, or -1 when there is no such MIDI clip.
+    int mirrorClip(const std::string& trackId, const std::string& clipId, NoteMirror axis, const std::vector<int>& which = {});
+    int changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
+                             const std::vector<int>& which = {});
     // Half speed, double speed and anything between (see scaleNoteTimes;
     // undoable, "Change speed"). With `which` empty the whole clip is
     // stretched: its notes, controller points, length, loop and offset, so
@@ -655,6 +662,9 @@ public:
     bool trimClip(const std::string& trackId, const std::string& clipId, double start, double end);
     std::string splitClip(const std::string& trackId, const std::string& clipId, double at);
     std::string duplicateClip(const std::string& trackId, const std::string& clipId, double start);
+    // `times` copies (1..64) one after another from the clip's end, as one undo
+    // step. Returns the copies' ids in order, empty when refused.
+    std::vector<std::string> repeatClip(const std::string& trackId, const std::string& clipId, int times);
     bool setClipLoop(const std::string& trackId, const std::string& clipId, double loopLength);  // MIDI; 0 = off
     // Writes a MIDI clip as a text pattern (PatternText.h): the text becomes
     // its notes and the clip loops over the pattern's cycles. `cycleQuarters`
@@ -675,6 +685,8 @@ public:
 
     // ---- takes and comping (SessionTakes.cpp). Each is one undo step.
     bool setClipMuted(const std::string& trackId, const std::string& clipId, bool muted);
+    // A clip's own colour, 0..5 (the theme's six), or -1 for its track's. Undoable.
+    bool setClipColour(const std::string& trackId, const std::string& clipId, int colour);
     bool setClipLane(const std::string& trackId, const std::string& clipId, int lane);  // 0..63
     // Comping: makes `clipId` the one heard over [start, end) (quarters;
     // end <= start means the whole clip). Clips of the same type that
@@ -752,6 +764,17 @@ public:
     // that falls inside it: clips on tracks with different clocks cut at the
     // same moment. One undo step. Returns the new right-hand pieces.
     std::vector<ClipRef> splitClipsAt(const std::vector<ClipRef>& clips, std::vector<double> seconds);
+    // Trims each listed clip to the part of it between two times (seconds from
+    // the timeline start); clips wholly outside or already inside are left
+    // alone. One undo step. Returns the clips that were trimmed.
+    std::vector<ClipRef> cropClips(const std::vector<ClipRef>& clips, double fromSeconds, double toSeconds);
+    // Writes the chords along the track's clock into a new MIDI clip on the
+    // track: block chords, a bass line or an arpeggio (see notesFromChords).
+    // `from` and `to` are quarters of that clock; a negative `from` starts at
+    // the first chord, and a `to` at or before `from` ends with the bar the
+    // last chord starts in. One undo step. Returns the clip's id, or empty
+    // with `error` (no chords, not a MIDI track, nothing sounds there).
+    std::string clipFromChords(const std::string& trackId, ChordPart part, double from, double to, std::string& error);
     // ---- time edits across the whole arrangement (SessionTimeEdit.cpp).
     // Times are seconds from the timeline start, so tracks on different
     // clocks move together. Each cuts clips that an edge falls inside, then

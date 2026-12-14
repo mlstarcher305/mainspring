@@ -26,9 +26,14 @@ held into the new project folder.
 | `ambient` | Ambient | Glass, Air, a felt Piano, Chimes, Weather and Drone, with sends to a Shimmer group, at 72 BPM |
 | `lo-fi` | Lo-fi | Drum Machine through Drum Bus, Upright Bass, Keys through Tape, Kalimba and a nylon Guitar, sends to a Room group and Vinyl on Main, at 80 BPM |
 | `orchestra` | Orchestra sketch | Strings, a solo cello (Bow), Pizzicato, Flute, a clarinet (Woodwinds), horns (Brass), a harp (Guitar) and Timpani, all with sends to a Hall group, at 96 BPM |
+| `demo` | Demo song | A finished sixteen-bar tune on the Lo-fi sounds: an intro, a groove and an outro with MIDI clips on every track, the chords on the chord lane, the key set to C major and a marker for each part, at 80 BPM |
 
 They are the files in [`templates/`](../templates), built into the app. Each is a project document
 ([project-format.md](project-format.md)) with one extra key, `"template": {"name", "description"}`.
+
+The demo song is there to press play on and then take apart: every part is ordinary MIDI clips, so the notes,
+sounds and mix can all be changed, and File > New from Template always starts from the original. A template can hold
+clips, markers, chords and a key like any project; `demo` is the one built-in template that does.
 
 ### Sounds in a built-in template
 

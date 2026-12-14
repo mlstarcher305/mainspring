@@ -11,6 +11,9 @@ In the app, drag a range across the lanes to make a time selection, right-click 
 | Delete time | Cuts the selected stretch out and closes the gap. |
 | Duplicate time | Repeats the selected stretch right after itself. What came after moves later. |
 
+With no time selection the same menu has **Insert a bar here** and **Delete this bar**, which do the same for
+the bar under the pointer (a bar of the timeline's reference clock).
+
 Each is one undo step.
 
 ## What moves

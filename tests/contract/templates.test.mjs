@@ -102,3 +102,38 @@ for (const file of files) {
       }
     }));
 }
+
+test('the demo song opens with its clips, chords, key and markers', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'demo' });
+    const { tracks } = await ok(s, 'tracks.list', {});
+    assert.equal(tracks.length, 5);
+    let notes = 0;
+    let end = 0;
+    for (const t of tracks) {
+      const full = await ok(s, 'tracks.get', { track: t.id });
+      assert.ok(full.clips.length >= 1, `${full.name} has a clip`);
+      for (const c of full.clips) {
+        assert.equal(c.type, 'midi');
+        assert.equal(c.start % 16, 0, `${full.name}: ${c.name} starts on a part`);
+        assert.ok(c.notes.length > 0, `${full.name}: ${c.name} has notes`);
+        for (const n of c.notes) {
+          assert.ok(n.start >= 0 && n.start < c.length, `${full.name}: a note inside ${c.name}`);
+          assert.ok(n.velocity > 0 && n.velocity <= 1);
+        }
+        notes += c.notes.length;
+        end = Math.max(end, c.start + c.length);
+      }
+    }
+    assert.equal(end, 64, 'sixteen bars');
+    assert.ok(notes > 250);
+    const { markers } = await ok(s, 'markers.list', {});
+    assert.deepEqual(markers.map((m) => [m.name, m.seconds]), [['Intro', 0], ['Groove', 12], ['Outro', 36]]);
+    const clock = (await ok(s, 'clocks.list', {})).clocks[0];
+    assert.equal(clock.bpm, 80);
+    assert.equal(clock.chords[0].name, 'Dm9');
+    assert.ok(clock.chords.length >= 15);
+    assert.equal(clock.key?.scale, 'major');
+    // Nothing to undo and nothing to save yet.
+    assert.equal((await ok(s, 'project.get', {})).dirty, false);
+  }));

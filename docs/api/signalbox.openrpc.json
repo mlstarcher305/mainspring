@@ -5327,6 +5327,145 @@
       "x-show-lock": true
     },
     {
+      "name": "clips.fromChords",
+      "summary": "Write the chords along a track's clock into a new MIDI clip on the track.",
+      "description": "Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.",
+      "params": [
+        {
+          "name": "track",
+          "description": "A track that holds MIDI clips. The chords are those of its clock.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "part",
+          "description": "What to write. Default chords.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "chords",
+              "bass",
+              "arpeggio"
+            ],
+            "default": "chords"
+          }
+        },
+        {
+          "name": "from",
+          "description": "Where the clip starts, in quarters of the track's clock. Default: the first chord.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "to",
+          "description": "Where it ends. Default: the end of the bar the last chord starts in.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A bass line under two bars of chords",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "part",
+              "value": "bass"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.writeChords",
+              "params": {
+                "clock": "a",
+                "text": "C Am"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "Bass line",
+              "start": 0,
+              "length": 8,
+              "notes": [
+                {
+                  "start": 0,
+                  "length": 3.9375,
+                  "pitch": 36,
+                  "velocity": 0.8
+                },
+                {
+                  "start": 4,
+                  "length": 3.9375,
+                  "pitch": 33,
+                  "velocity": 0.8
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/type",
+            "/name",
+            "/start",
+            "/length",
+            "/notes/0/pitch",
+            "/notes/1/pitch",
+            "/notes/1/start"
+          ]
+        },
+        {
+          "name": "A clock with no chords",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "clips.transpose",
       "summary": "Move the notes of a MIDI clip up or down.",
       "description": "Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step (\"Transpose\"); nothing is recorded when no note changes.",
@@ -5739,6 +5878,596 @@
       ],
       "x-permission": "clips",
       "x-show-lock": true
+    },
+    {
+      "name": "clips.mirror",
+      "summary": "Play a MIDI clip's notes backwards, or turn them upside down.",
+      "description": "With axis `time` the notes play backwards within the stretch they cover, from the first start to the last end; each keeps its length, and a note's own expression runs backwards with it. With axis `pitch` the line turns upside down around the middle of its lowest and highest notes, so it stays in the same range. One undo step (\"Reverse\" or \"Invert\"). Returns how many notes changed and the clip.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "axis",
+          "description": "`time` to reverse, `pitch` to invert.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "time",
+              "pitch"
+            ]
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "changed",
+            "clip"
+          ],
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "description": "How many notes changed."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Backwards",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "axis",
+              "value": "time"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 3,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 3,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes"
+          ]
+        },
+        {
+          "name": "Upside down",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "axis",
+              "value": "pitch"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 3,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 63,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clips.setVelocities",
+      "summary": "Make a MIDI clip's notes louder or softer, or shape them into a crescendo.",
+      "description": "Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (\"Velocity\"). Returns how many notes changed and the clip.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "scale",
+          "description": "Multiply each velocity by this. Default 1.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 16,
+            "default": 1
+          }
+        },
+        {
+          "name": "offset",
+          "description": "Then add this. Default 0.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1,
+            "default": 0
+          }
+        },
+        {
+          "name": "from",
+          "description": "The velocity of the first note, for a ramp. Needs to.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        {
+          "name": "to",
+          "description": "The velocity of the last note, for a ramp. Needs from.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "changed",
+            "clip"
+          ],
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "description": "How many notes changed."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Half as hard",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "scale",
+              "value": 0.5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 3,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.4
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.4
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.4
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes"
+          ]
+        },
+        {
+          "name": "A crescendo",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "from",
+              "value": 0.2
+            },
+            {
+              "name": "to",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 3,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.2
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.6
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 1
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes"
+          ]
+        },
+        {
+          "name": "Half a ramp",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "from",
+              "value": 0.2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
     },
     {
       "name": "clips.scaleNotes",
@@ -10200,6 +10929,12 @@
                   "builtin": true
                 },
                 {
+                  "id": "demo",
+                  "name": "Demo song",
+                  "description": "A short finished lo-fi tune to play, pull apart and change: sixteen bars at 80 BPM.",
+                  "builtin": true
+                },
+                {
                   "id": "electronic",
                   "name": "Electronic",
                   "description": "Drums, an 808 bass, a pluck with echoes, a pad, a lead and a riser, with a limiter on the way out, at 126 BPM.",
@@ -12911,6 +13646,171 @@
       ]
     },
     {
+      "name": "clips.crop",
+      "summary": "Crop clips to a stretch of time, across tracks.",
+      "description": "Trims each clip to the part of it between two times (seconds from the start of the timeline), so clips on tracks with different clocks are cropped to the same stretch. What is left stays where it was. A clip wholly outside the stretch, or wholly inside it, is left alone. Name the clips, or tracks to crop every clip on them. One undo step.",
+      "params": [
+        {
+          "name": "from",
+          "description": "Where the stretch starts, in seconds from the start of the timeline.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "to",
+          "description": "Where it ends, in seconds. After `from`.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "clips",
+          "description": "The clips to crop.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "track",
+                "clip"
+              ],
+              "properties": {
+                "track": {
+                  "$ref": "#/components/schemas/TrackId"
+                },
+                "clip": {
+                  "$ref": "#/components/schemas/ClipId"
+                }
+              }
+            },
+            "maxItems": 4096
+          }
+        },
+        {
+          "name": "tracks",
+          "description": "Crop every clip on these tracks.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "maxItems": 1024
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "clips"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "clips": {
+              "type": "array",
+              "description": "The clips that were trimmed, as they are now.",
+              "items": {
+                "$ref": "#/components/schemas/Clip"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Keep the second beat of a one-bar clip",
+          "params": [
+            {
+              "name": "from",
+              "value": 0.5
+            },
+            {
+              "name": "to",
+              "value": 1
+            },
+            {
+              "name": "tracks",
+              "value": [
+                "drums"
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "id": "c1",
+                  "type": "midi",
+                  "name": "",
+                  "muted": false,
+                  "lane": 0,
+                  "start": 1,
+                  "length": 1,
+                  "notes": [],
+                  "offset": 1
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/clips/0/start",
+            "/clips/0/length"
+          ]
+        },
+        {
+          "name": "Naming neither clips nor tracks is refused",
+          "params": [
+            {
+              "name": "from",
+              "value": 0
+            },
+            {
+              "name": "to",
+              "value": 1
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "clips.link",
       "summary": "Link clips so they share their content.",
       "description": "Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.",
@@ -13556,6 +14456,159 @@
             {
               "name": "start",
               "value": 0
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.repeat",
+      "summary": "Repeat a clip: copies one after another from its end.",
+      "description": "Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "times",
+          "description": "How many copies. 1 when left out.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "clips"
+          ],
+          "properties": {
+            "clips": {
+              "type": "array",
+              "description": "The copies, in order.",
+              "items": {
+                "$ref": "#/components/schemas/Clip"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Three more of a one-bar clip",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "times",
+              "value": 3
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "id": "c2",
+                  "type": "midi",
+                  "name": "",
+                  "muted": false,
+                  "lane": 0,
+                  "start": 4,
+                  "length": 4,
+                  "notes": []
+                },
+                {
+                  "id": "c3",
+                  "type": "midi",
+                  "name": "",
+                  "muted": false,
+                  "lane": 0,
+                  "start": 8,
+                  "length": 4,
+                  "notes": []
+                },
+                {
+                  "id": "c4",
+                  "type": "midi",
+                  "name": "",
+                  "muted": false,
+                  "lane": 0,
+                  "start": 12,
+                  "length": 4,
+                  "notes": []
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/clips/0/start",
+            "/clips/2/start",
+            "/clips/2/length"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
             }
           ],
           "x-error": 1001
@@ -14919,6 +15972,108 @@
           },
           "x-check": [
             "/muted"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clips.setColour",
+      "summary": "Give a clip a colour of its own.",
+      "description": "A clip is drawn in its track's colour until it has one of its own: one of the theme's six, 0 to 5, the ones clocks, groups and markers use. -1 takes it away. Handy for marking sections or takes. Copies and pieces split from the clip keep it. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "colour",
+          "description": "0 to 5 for one of the theme's six colours, -1 for the track's colour again.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 5
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Colour a clip",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "colour",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "",
+              "muted": false,
+              "lane": 0,
+              "colour": 2,
+              "start": 0,
+              "length": 4,
+              "notes": []
+            }
+          },
+          "x-check": [
+            "/colour"
           ]
         }
       ]
@@ -30348,6 +31503,12 @@
             "minimum": 0,
             "maximum": 63,
             "description": "The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own."
+          },
+          "colour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "description": "The clip's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the clip is drawn in its track's colour."
           },
           "start": {
             "type": "number",

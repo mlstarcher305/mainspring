@@ -1,0 +1,44 @@
+// clips.fromChords over the API: the chords along a clock become a clip of notes on a track.
+// SPDX-License-Identifier: MIT
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { withServer } from './harness.mjs';
+
+const ok = async (s, name, params) => {
+  const reply = await s.rpc(name, params);
+  assert.equal(reply.error, undefined, `${name}: ${JSON.stringify(reply.error)}`);
+  return reply.result;
+};
+
+test('chords written by name become block chords, a bass line and an arpeggio', () =>
+  withServer([], async (s) => {
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys' });
+    const clock = keys.clock;
+    const none = await s.rpc('clips.fromChords', { track: keys.id });
+    assert.equal(none.error?.code, 1004, 'no chords yet');
+    await ok(s, 'clocks.writeChords', { clock, text: 'C Am F G7' });
+
+    const chords = await ok(s, 'clips.fromChords', { track: keys.id });
+    assert.equal(chords.name, 'Chords');
+    assert.equal(chords.start, 0);
+    assert.equal(chords.length, 16);
+    assert.equal(chords.notes.length, 3 + 3 + 3 + 4);
+    assert.ok(chords.notes.every((n) => n.pitch >= 53 && n.pitch <= 64));
+    assert.deepEqual(chords.notes.filter((n) => n.start === 4).map((n) => n.pitch).sort(), [57, 60, 64]);  // Am
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Chords to clip');
+    await ok(s, 'project.undo', {});
+
+    const bass = await ok(s, 'clips.fromChords', { track: keys.id, part: 'bass', from: 4, to: 12 });
+    assert.equal(bass.name, 'Bass line');
+    assert.equal(bass.start, 4);
+    assert.equal(bass.length, 8);
+    assert.deepEqual(bass.notes.map((n) => [n.start, n.pitch]), [[0, 33], [4, 29]]);  // A1, F1
+    await ok(s, 'project.undo', {});
+
+    const arp = await ok(s, 'clips.fromChords', { track: keys.id, part: 'arpeggio', to: 4 });
+    assert.equal(arp.notes.length, 8);
+    assert.deepEqual(arp.notes.slice(0, 4).map((n) => n.pitch), [60, 64, 67, 60]);
+
+    const audio = await ok(s, 'tracks.add', { kind: 'audio', name: 'Voice' });
+    assert.equal((await s.rpc('clips.fromChords', { track: audio.id })).error?.code, 1004);
+  }));
