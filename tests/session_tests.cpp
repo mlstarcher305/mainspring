@@ -2176,6 +2176,25 @@ TEST_CASE("transpose and change speed: by semitones or in the key, the whole cli
     CHECK(clip().notes[2].pitch == 81);  // G to A
     CHECK(s.transposeClip(t, "nothing", 1) == -1);
 
+    // A harmony in the key: a third above each note in G major (D F# A get F# A C), softer, after the old notes.
+    CHECK(s.harmonizeClip(t, c, 2, true) == 3);
+    REQUIRE(clip().notes.size() == 6);
+    CHECK(clip().notes[0].pitch == 74);
+    CHECK(clip().notes[3].pitch == 78);  // F sharp over D: a major third
+    CHECK(clip().notes[4].pitch == 81);  // A over F sharp: a minor third
+    CHECK(clip().notes[5].pitch == 84);  // C over A
+    CHECK(clip().notes[5].start == 2.0);
+    CHECK(clip().notes[5].length == 2.0);
+    CHECK(clip().notes[3].velocity == doctest::Approx(0.68f));
+    CHECK(s.history().undo.back() == "Add harmony");
+    // Only the first note, an octave below; a second time finds the place taken.
+    CHECK(s.harmonizeClip(t, c, -12, false, {0}) == 1);
+    CHECK(clip().notes.back().pitch == 62);
+    CHECK(s.harmonizeClip(t, c, -12, false, {0}) == 0);
+    s.undo();
+    s.undo();
+    REQUIRE(clip().notes.size() == 3);
+
     // Half speed: the clip plays the same music in twice the time.
     CHECK(s.scaleClipNotes(t, c, 2.0) == 3);
     CHECK(clip().length == doctest::Approx(8.0));

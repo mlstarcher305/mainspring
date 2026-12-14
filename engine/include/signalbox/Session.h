@@ -625,6 +625,11 @@ public:
     // track's clock is in where the clip starts. Returns how many notes
     // changed, or -1 when there is no such MIDI clip, or `inKey` is asked for
     // and the clock has no key there.
+    // Adds a harmony to a MIDI clip's notes (harmonizeNotes): `steps` in the
+    // key at the clip's start when `inKey`, in semitones otherwise. Returns
+    // how many notes were added, or -1 (no such MIDI clip, or no key).
+    int harmonizeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey = true,
+                      const std::vector<int>& which = {});
     int transposeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey = false,
                       const std::vector<int>& which = {});
     // Plays a MIDI clip's notes backwards or turns them upside down (see

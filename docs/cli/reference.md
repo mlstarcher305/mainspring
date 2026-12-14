@@ -1033,6 +1033,25 @@ Example, c major as eighth notes going up; the single note stays:
 signalbox clips arpeggiate drums c1
 ```
 
+### signalbox clips harmonize
+
+Add a harmony: a second note with each note of a MIDI clip, a third, a sixth or an octave away.
+
+```
+signalbox clips harmonize <track> <clip> [--interval <string>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--interval` ("thirdAbove" | "thirdBelow" | "sixthAbove" | "sixthBelow" | "octaveAbove" | "octaveBelow"): Default thirdAbove.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, a melody doubled an octave above:
+
+```sh
+signalbox clips harmonize drums c1 --interval octaveAbove
+```
+
 ### signalbox clips set-note-lengths
 
 Make a MIDI clip's notes shorter or longer, or all one length.

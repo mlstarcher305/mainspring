@@ -7941,6 +7941,196 @@
       ]
     },
     {
+      "name": "clips.harmonize",
+      "summary": "Add a harmony: a second note with each note of a MIDI clip, a third, a sixth or an octave away.",
+      "description": "For each note a new note is added that starts and ends with it, a little softer. Thirds and sixths are counted in the key of the track's clock where the clip starts, so they are major or minor as the key asks and a note outside the key counts from the scale note nearest to it; they are refused when the clock has no key there. Octaves need no key. A note whose harmony would leave the MIDI range, or that already has a note there, gets none. The new notes follow the old ones in the clip's list, so indices of the old notes hold. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "interval",
+          "description": "Default thirdAbove.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "thirdAbove",
+              "thirdBelow",
+              "sixthAbove",
+              "sixthBelow",
+              "octaveAbove",
+              "octaveBelow"
+            ],
+            "default": "thirdAbove"
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "added",
+            "clip"
+          ],
+          "properties": {
+            "added": {
+              "type": "integer",
+              "description": "How many notes were added."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A melody doubled an octave above",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "interval",
+              "value": "octaveAbove"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 62,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "added": 2,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 62,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 72,
+                    "velocity": 0.68
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 74,
+                    "velocity": 0.68
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/added",
+            "/clip/notes/2/pitch",
+            "/clip/notes/3/pitch"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "clips.setNoteLengths",
       "summary": "Make a MIDI clip's notes shorter or longer, or all one length.",
       "description": "Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step (\"Note lengths\").",

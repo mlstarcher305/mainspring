@@ -202,3 +202,28 @@ test('arpeggiate turns a held chord into single notes in one undo step', () =>
     const bad = await s.rpc('clips.arpeggiate', { track: 'bells', clip: made.id, step: 0 });
     assert.equal(bad.error.code, -32602);
   }));
+
+test('harmonize adds a third in the key or an octave, and needs a key for the third', () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const track = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock: clock.id });
+    const note = (start, pitch) => ({ start, length: 1, pitch, velocity: 0.8 });
+    const clip = await ok(s, 'clips.addMidi', { track: track.id, start: 0, length: 4, notes: [note(0, 60), note(1, 62), note(2, 64)] });
+    const args = { track: track.id, clip: clip.id };
+
+    // No key yet: a third has nothing to follow, an octave works.
+    assert.equal((await s.rpc('clips.harmonize', args)).error?.code, 1004);
+    const octave = await ok(s, 'clips.harmonize', { ...args, interval: 'octaveBelow' });
+    assert.equal(octave.added, 3);
+    assert.deepEqual(octave.clip.notes.map((n) => n.pitch), [60, 62, 64, 48, 50, 52]);
+    await ok(s, 'project.undo', {});
+
+    await ok(s, 'clocks.setKey', { clock: clock.id, root: 0, scale: 'major' });
+    const third = await ok(s, 'clips.harmonize', { ...args, notes: [0, 1] });
+    assert.equal(third.added, 2);
+    assert.deepEqual(third.clip.notes.map((n) => n.pitch), [60, 62, 64, 64, 65]);  // E over C, F over D
+    const sixth = await ok(s, 'clips.harmonize', { ...args, interval: 'sixthBelow', notes: [2] });
+    assert.equal(sixth.clip.notes.at(-1).pitch, 55);  // G under E
+    assert.equal((await ok(s, 'clips.harmonize', { ...args, notes: [] })).added, 0);
+    assert.equal((await s.rpc('clips.harmonize', { ...args, interval: 'fourth' })).error?.code, -32602);
+  }));

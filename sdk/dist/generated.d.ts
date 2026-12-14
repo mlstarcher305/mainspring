@@ -2296,6 +2296,23 @@ export type ClipsArpeggiateResult = {
     changed: number;
     clip: Clip;
 };
+/** Parameters of clips.harmonize. */
+export interface ClipsHarmonizeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Default thirdAbove. */
+    interval?: "thirdAbove" | "thirdBelow" | "sixthAbove" | "sixthBelow" | "octaveAbove" | "octaveBelow";
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.harmonize. */
+export type ClipsHarmonizeResult = {
+    /** How many notes were added. */
+    added: number;
+    clip: Clip;
+};
 /** Parameters of clips.setNoteLengths. */
 export interface ClipsSetNoteLengthsParams {
     /** The track's id. */
@@ -5083,6 +5100,10 @@ export interface Methods {
         params: ClipsArpeggiateParams;
         result: ClipsArpeggiateResult;
     };
+    "clips.harmonize": {
+        params: ClipsHarmonizeParams;
+        result: ClipsHarmonizeResult;
+    };
     "clips.setNoteLengths": {
         params: ClipsSetNoteLengthsParams;
         result: ClipsSetNoteLengthsResult;
@@ -6445,6 +6466,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         arpeggiate: (params: ClipsArpeggiateParams) => Promise<ClipsArpeggiateResult>;
+        /**
+         * Add a harmony: a second note with each note of a MIDI clip, a third, a sixth or an octave away.
+         * For each note a new note is added that starts and ends with it, a little softer. Thirds and sixths are counted in the key of the track's clock where the clip starts, so they are major or minor as the key asks and a note outside the key counts from the scale note nearest to it; they are refused when the clock has no key there. Octaves need no key. A note whose harmony would leave the MIDI range, or that already has a note there, gets none. The new notes follow the old ones in the clip's list, so indices of the old notes hold. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        harmonize: (params: ClipsHarmonizeParams) => Promise<ClipsHarmonizeResult>;
         /**
          * Make a MIDI clip's notes shorter or longer, or all one length.
          * Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").

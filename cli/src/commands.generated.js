@@ -2513,6 +2513,66 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "harmonize",
+    "method": "clips.harmonize",
+    "summary": "Add a harmony: a second note with each note of a MIDI clip, a third, a sixth or an octave away.",
+    "description": "For each note a new note is added that starts and ends with it, a little softer. Thirds and sixths are counted in the key of the track's clock where the clip starts, so they are major or minor as the key asks and a note outside the key counts from the scale note nearest to it; they are refused when the clock has no key there. Octaves need no key. A note whose harmony would leave the MIDI range, or that already has a note there, gets none. The new notes follow the old ones in the clip's list, so indices of the old notes hold. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "interval",
+        "flag": "interval",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "thirdAbove",
+          "thirdBelow",
+          "sixthAbove",
+          "sixthBelow",
+          "octaveAbove",
+          "octaveBelow"
+        ],
+        "description": "Default thirdAbove."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "A melody doubled an octave above",
+      "argv": [
+        "clips",
+        "harmonize",
+        "drums",
+        "c1",
+        "--interval",
+        "octaveAbove"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-note-lengths",
     "method": "clips.setNoteLengths",
     "summary": "Make a MIDI clip's notes shorter or longer, or all one length.",

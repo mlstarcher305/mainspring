@@ -254,6 +254,21 @@ int transposeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, 
     return changed;
 }
 
+int harmonizeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, int steps, int root, uint16_t mask) {
+    if (steps == 0) return 0;
+    std::vector<ClipNote> added;
+    for (size_t i : chosenNotes(notes, which)) {
+        std::vector<ClipNote> one = {notes[i]};
+        if (transposeNotes(one, {}, steps, root, mask) != 1) continue;
+        const auto taken = [&](const ClipNote& n) { return n.pitch == one[0].pitch && std::abs(n.start - one[0].start) < 1e-6; };
+        if (std::any_of(notes.begin(), notes.end(), taken) || std::any_of(added.begin(), added.end(), taken)) continue;
+        one[0].velocity = std::max(0.01f, one[0].velocity * 0.85f);
+        added.push_back(one[0]);
+    }
+    notes.insert(notes.end(), added.begin(), added.end());
+    return static_cast<int>(added.size());
+}
+
 int scaleNoteTimes(std::vector<ClipNote>& notes, const std::vector<int>& which, double factor) {
     if (!std::isfinite(factor) || factor < 1.0 / 16.0 || factor > 16.0 || factor == 1.0) return 0;
     const auto chosen = chosenNotes(notes, which);
