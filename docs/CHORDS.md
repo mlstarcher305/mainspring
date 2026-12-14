@@ -29,7 +29,9 @@ The chord lane appears once a clock has chords; to show it empty, right-click th
 - **Write to a clip on (track)** in the same menu turns the chords into notes on the selected track, when it
   holds MIDI clips and follows this clock: **Chords** (every tone of each chord, voiced between F3 and E4 so
   one chord leads to the next with little movement), **Bass line** (the root, or the bass note of a slash
-  chord, low) or **Arpeggio** (the tones from middle C up in eighths). With a time selection only that
+  chord, low) or **Arpeggio** (the tones from middle C up in eighths). Under those are four with a rhythm:
+  **Chords on every beat**, **Chords on the offbeats**, **Bass line in eighths** and **Bass line, root and
+  fifth**. With a time selection only that
   stretch is written; without one, every chord. A chord longer than a bar is played again at each bar.
   A clip already in that stretch of the lane gives way, as it does for any new clip.
 - **The piano roll** tints the tones of each chord over the stretch it holds, so you can see which notes of a
@@ -68,7 +70,7 @@ signalbox clocks set-chords A '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,
 ## Chords as notes
 
 `clips.fromChords {track, part?, from?, to?}` makes a MIDI clip on the track from the chords of its clock.
-`part` is `chords` (the default), `bass` or `arpeggio`; `from` and `to` are quarters of the clock and default
+`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths` or `bassFifths`; `from` and `to` are quarters of the clock and default
 to the first chord and the end of the bar the last chord starts in. It returns the clip. The notes are
 ordinary notes afterwards, so the other note tools ([QUANTIZE.md](QUANTIZE.md)) work on them.
 
@@ -104,6 +106,15 @@ the Canon's eight bars and a twelve-bar blues. Picking one writes it from the ch
 chords that were there. **The chords from here on** then makes each chord from that one on twice as long or
 half as long, for a progression that should move every two bars, or twice a bar. The list is `progressions()` in the same header; from the API, build the text from
 `clocks.keyChords` and hand it to `clocks.writeChords`.
+
+**Swap for** on a chord's menu lists chords that can stand in for it, each with a word on what it is: the
+relative minor or major (`C` to `Am`, `Am7` to `Cmaj7`), the other mode on the same root, the suspended
+chord, the chord with a seventh or a ninth added, the plain triad, and for a dominant seventh the chord a
+tritone away (`G7` to `C#7`). **Lead into the next chord** puts the dominant seventh of the next chord half
+way between the two: between `C` and `Am` it adds `E7`. It is greyed when there is no next chord, when the
+two are under a quarter apart, or when the chord is already a dominant on that root. Both are edits of the
+chord list (`chordSwaps` and `leadIntoNext` in `Scales.h`); from the API, write the chords you want with
+`clocks.setChords`.
 
 ## Chords from a clip
 

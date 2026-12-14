@@ -490,6 +490,8 @@ export interface ExportStatus {
   files: string[];
   /** Length of the audio being written. */
   seconds: number;
+  /** What normalize turned every file up (or down) by, in dB, once the export has finished. 0 without normalize. */
+  gainDb: number;
 }
 
 /** Which clocks send and follow outside clocks, and the timecode sent for the timeline. These are studio settings: they stay when another project opens and are not saved in projects. */
@@ -2377,7 +2379,7 @@ export interface ClipsFromChordsParams {
   /** A track that holds MIDI clips. The chords are those of its clock. */
   track: TrackId;
   /** What to write. Default chords. */
-  part?: "chords" | "bass" | "arpeggio";
+  part?: "chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths";
   /** Where the clip starts, in quarters of the track's clock. Default: the first chord. */
   from?: number;
   /** Where it ends. Default: the end of the bar the last chord starts in. */
@@ -3015,6 +3017,8 @@ export interface ExportStartParams {
   endSeconds?: number;
   /** Extra time after the last clip, for reverb and delay tails. Default 2. */
   tailSeconds?: number;
+  /** Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are. */
+  normalize?: number;
 }
 
 /** Result of export.start. */
@@ -6170,7 +6174,7 @@ export class GeneratedApi {
     legato: (params: ClipsLegatoParams): Promise<ClipsLegatoResult> => this.caller.call("clips.legato", params ?? {}),
     /**
      * Write the chords along a track's clock into a new MIDI clip on the track.
-     * Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
+     * Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Four more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, and `bassFifths` the bass note and the fifth above it turn about, in quarters. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     fromChords: (params: ClipsFromChordsParams): Promise<ClipsFromChordsResult> => this.caller.call("clips.fromChords", params ?? {}),

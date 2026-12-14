@@ -84,6 +84,7 @@ private:
     juce::ComboBox formatBox_;
     juce::ToggleButton stemsButton_{"Stems"};
     juce::ToggleButton loopOnlyButton_{"Loop only"};  // export only between the loop's ends
+    juce::ToggleButton normalizeButton_{"Normalize"};  // one gain for every file so the mix peaks at -1 dBFS
     juce::Label statusLabel_;
     juce::TextButton loudnessButton_;
     juce::Viewport viewport_;

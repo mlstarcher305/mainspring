@@ -935,7 +935,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const std::string part = p.value("part", "chords");
         std::string error;
         const std::string id = session_.clipFromChords(
-            t, part == "bass" ? ChordPart::Bass : part == "arpeggio" ? ChordPart::Arpeggio : ChordPart::Chords,
+            t,
+            part == "bass"          ? ChordPart::Bass
+            : part == "arpeggio"    ? ChordPart::Arpeggio
+            : part == "stabs"       ? ChordPart::Stabs
+            : part == "offbeat"     ? ChordPart::Offbeat
+            : part == "bassEighths" ? ChordPart::BassEighths
+            : part == "bassFifths"  ? ChordPart::BassFifths
+                                    : ChordPart::Chords,
             p.value("from", -1.0), p.value("to", -1.0), error);
         if (id.empty()) throw ApiError(errc::InvalidValue, error);
         return clipById(t, id);
@@ -1480,6 +1487,10 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         o.startSeconds = p.value("startSeconds", o.startSeconds);
         o.endSeconds = p.value("endSeconds", o.endSeconds);
         o.tailSeconds = p.value("tailSeconds", o.tailSeconds);
+        if (p.contains("normalize")) {
+            o.normalize = true;
+            o.normalizeDb = p["normalize"].get<double>();
+        }
         std::string error;
         if (!session_.startExport(o, error)) throw ApiError(errc::InvalidValue, "Could not export: " + error);
         return exportJson(session_.exportStatus());
@@ -1721,7 +1732,8 @@ json SessionApi::parameterJson(const ParameterValueInfo& v) {
 
 json SessionApi::exportJson(const ExportStatus& s) {
     return {{"running", s.running}, {"finished", s.finished}, {"progress", round6(std::clamp(s.progress, 0.0, 1.0))},
-            {"error", s.error},     {"files", s.files},       {"seconds", round6(std::max(0.0, s.seconds))}};
+            {"error", s.error},     {"files", s.files},       {"seconds", round6(std::max(0.0, s.seconds))},
+            {"gainDb", round6(s.gainDb)}};
 }
 
 void SessionApi::onSessionEvent(const SessionEvent& e) {

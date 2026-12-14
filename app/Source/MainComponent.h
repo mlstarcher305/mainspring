@@ -240,7 +240,8 @@ private:
     void openDrumMachine(const std::string& trackId, int slot, const juce::String& trackName);
     void confirmUnsaved(std::function<void()> then);
     void chooseProjectToOpen();
-    void exportMix();
+    void exportMix(double fromSeconds = 0.0, double toSeconds = -1.0, const juce::String& part = {});
+    void exportStretch(double fromSeconds, double toSeconds, const juce::String& name) override { exportMix(fromSeconds, toSeconds, name); }
     bool exportWatch_ = false;
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
     // Racks (RackPanel): devices to add to a chain, a device's own window,

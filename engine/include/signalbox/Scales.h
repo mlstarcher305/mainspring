@@ -210,6 +210,73 @@ inline int scaleChordTimes(std::vector<ChordPoint>& chords, double from, double 
     return moved;
 }
 
+// Chords that can stand in for one: its relative, the same root in the other
+// mode, a suspension, a seventh, the plain triad, the chord a tritone away for
+// a dominant. `what` says which, for a menu. The bass note is dropped.
+struct ChordSwap {
+    const char* what = "";
+    int root = 0;
+    std::string type;
+};
+inline std::vector<ChordSwap> chordSwaps(const ChordPoint& chord) {
+    std::vector<ChordSwap> out;
+    const ChordDef* def = findChord(chord.type);
+    if (!def || def->mask == 0) return out;
+    const auto has = [&](int step) { return (def->mask & (1u << step)) != 0; };
+    const bool major = has(4), minor = has(3) && !has(4), flatFive = has(6) && !has(7);
+    const bool seventh = has(10), majorSeventh = has(11);
+    const bool dominant = major && seventh;
+    const int root = ((chord.root % 12) + 12) % 12;
+    const auto add = [&](const char* what, int r, const char* type) {
+        r = ((r % 12) + 12) % 12;
+        if (r == root && chord.type == type) return;
+        for (const auto& o : out)
+            if (o.root == r && o.type == type) return;
+        out.push_back({what, r, type});
+    };
+    if (major && !dominant) add("relative minor", root + 9, seventh || majorSeventh || has(9) ? "m7" : "min");
+    if (minor && !flatFive) add("relative major", root + 3, seventh ? "maj7" : "maj");
+    if (major && !dominant) add("minor on the same root", root, majorSeventh ? "m7" : "min");
+    if (minor && !flatFive) add("major on the same root", root, seventh ? "maj7" : "maj");
+    if (dominant) add("tritone substitute", root + 6, "7");
+    if (major || minor) add("suspended", root, seventh ? "7sus4" : "sus4");
+    if (!seventh && !majorSeventh) {
+        if (major) {
+            add("with a major seventh", root, "maj7");
+            add("with a seventh", root, "7");
+        } else if (minor) add("with a seventh", root, flatFive ? "m7b5" : "m7");
+    } else {
+        if (chord.type == "7") add("with a ninth", root, "9");
+        if (chord.type == "maj7") add("with a ninth", root, "maj9");
+        if (chord.type == "m7") add("with a ninth", root, "m9");
+    }
+    add("plain", root, major ? (has(8) && !has(7) ? "aug" : "maj") : minor ? (flatFive ? "dim" : "min") : chord.type.c_str());
+    return out;
+}
+
+// The dominant seventh that leads into `next`, placed half way between
+// `chord` and it (`chord` is an index; the next chord must exist and be a
+// chord). Returns the index of the new chord, or -1 when there is no next
+// chord, no room (under a quarter) or `chord` is already a dominant seventh
+// on that root.
+inline int leadIntoNext(std::vector<ChordPoint>& chords, size_t chord) {
+    if (chord + 1 >= chords.size()) return -1;
+    const ChordPoint next = chords[chord + 1];
+    const ChordDef* def = findChord(next.type);
+    if (!def || def->mask == 0) return -1;
+    const double span = next.quarter - chords[chord].quarter;
+    if (span < 1.0 - 1e-9) return -1;
+    ChordPoint lead;
+    lead.quarter = chords[chord].quarter + span / 2.0;
+    lead.root = (((next.root + 7) % 12) + 12) % 12;
+    lead.type = "7";
+    // A dominant on that root already leads there, whatever its extensions.
+    const ChordDef* here = findChord(chords[chord].type);
+    if (here && chords[chord].root == lead.root && (here->mask & (1u << 4)) && (here->mask & (1u << 10))) return -1;
+    chords.insert(chords.begin() + static_cast<long>(chord) + 1, lead);
+    return static_cast<int>(chord) + 1;
+}
+
 // Stock chord progressions, written as steps of the key (1 to 7), a bar each.
 // Content: add a line to add one. A name is shown as it is; without one the
 // menu shows the chords themselves.

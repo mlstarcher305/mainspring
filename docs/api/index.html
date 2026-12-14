@@ -3443,11 +3443,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="clips.fromChords"><h3>clips.fromChords</h3><p class="sum">Write the chords along a track's clock into a new MIDI clip on the track.</p>
-<p class="desc">Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.</p>
+<p class="desc">Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Four more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, and `bassFifths` the bass note and the fifth above it turn about, in quarters. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A track that holds MIDI clips. The chords are those of its clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>part</code></td><td><code>&quot;chords&quot; | &quot;bass&quot; | &quot;arpeggio&quot;</code></td><td>What to write. Default chords. <span style="color:var(--muted)">(one of &quot;chords&quot;, &quot;bass&quot;, &quot;arpeggio&quot;)</span></td></tr>
+<tr><td><code>part</code></td><td><code>&quot;chords&quot; | &quot;bass&quot; | &quot;arpeggio&quot; | &quot;stabs&quot; | &quot;offbeat&quot; | &quot;bassEighths&quot; | &quot;bassFifths&quot;</code></td><td>What to write. Default chords. <span style="color:var(--muted)">(one of &quot;chords&quot;, &quot;bass&quot;, &quot;arpeggio&quot;, &quot;stabs&quot;, &quot;offbeat&quot;, &quot;bassEighths&quot;, &quot;bassFifths&quot;)</span></td></tr>
 <tr><td><code>from</code></td><td><code>number</code></td><td>Where the clip starts, in quarters of the track's clock. Default: the first chord. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
 <tr><td><code>to</code></td><td><code>number</code></td><td>Where it ends. Default: the end of the bar the last chord starts in. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
 </table>
@@ -9960,6 +9960,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>startSeconds</code></td><td><code>number</code></td><td>Where to start. Default 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 <tr><td><code>endSeconds</code></td><td><code>number</code></td><td>Where to stop. Default: the end of the last clip plus the tail. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 <tr><td><code>tailSeconds</code></td><td><code>number</code></td><td>Extra time after the last clip, for reverb and delay tails. Default 2. <span style="color:var(--muted)">(≥ 0, ≤ 60)</span></td></tr>
+<tr><td><code>normalize</code></td><td><code>number</code></td><td>Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are. <span style="color:var(--muted)">(≥ -60, ≤ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-ExportStatus">ExportStatus</a></code></div>
 <div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1007</code> Only from this computer, <code>1010</code> Show-safe mode is on</div>
@@ -9981,7 +9982,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;progress&quot;: 0,
   &quot;error&quot;: &quot;&quot;,
   &quot;files&quot;: [],
-  &quot;seconds&quot;: 1
+  &quot;seconds&quot;: 1,
+  &quot;gainDb&quot;: 0
 }</pre></div></div>
 </section>
 <section class="m" id="export.get"><h3>export.get</h3><p class="sum">Get the progress of the current or last export.</p>
@@ -10001,7 +10003,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;progress&quot;: 0,
   &quot;error&quot;: &quot;&quot;,
   &quot;files&quot;: [],
-  &quot;seconds&quot;: 0
+  &quot;seconds&quot;: 0,
+  &quot;gainDb&quot;: 0
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/export/get</pre>
 </section>
@@ -10022,7 +10025,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;progress&quot;: 0,
   &quot;error&quot;: &quot;cancelled&quot;,
   &quot;files&quot;: [],
-  &quot;seconds&quot;: 600
+  &quot;seconds&quot;: 600,
+  &quot;gainDb&quot;: 0
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/export/cancel</pre>
 </section>
@@ -15242,7 +15246,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;files&quot;: [
       &quot;/Users/me/bounce/mix.wav&quot;
     ],
-    &quot;seconds&quot;: 12.5
+    &quot;seconds&quot;: 12.5,
+    &quot;gainDb&quot;: 0
   }
 }</pre></section>
 <section class="m" id="event-project.changed"><h3>project.changed</h3><p class="sum">A project was opened, created or saved, or got unsaved changes.</p>
@@ -15993,6 +15998,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   files: string[];
   /** Length of the audio being written. */
   seconds: number;
+  /** What normalize turned every file up (or down) by, in dB, once the export has finished. 0 without normalize. */
+  gainDb: number;
 };</pre></section>
 <section class="m" id="type-SyncState"><h3>SyncState</h3><p class="desc">Which clocks send and follow outside clocks, and the timecode sent for the timeline. These are studio settings: they stay when another project opens and are not saved in projects.</p>
 <pre>type SyncState = {

@@ -2031,7 +2031,7 @@ export const commands = [
     "verb": "from-chords",
     "method": "clips.fromChords",
     "summary": "Write the chords along a track's clock into a new MIDI clip on the track.",
-    "description": "Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.",
+    "description": "Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Four more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, and `bassFifths` the bass note and the fifth above it turn about, in quarters. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.",
     "params": [
       {
         "name": "track",
@@ -2050,7 +2050,11 @@ export const commands = [
         "enum": [
           "chords",
           "bass",
-          "arpeggio"
+          "arpeggio",
+          "stabs",
+          "offbeat",
+          "bassEighths",
+          "bassFifths"
         ],
         "description": "What to write. Default chords."
       },
@@ -3872,6 +3876,14 @@ export const commands = [
         "positional": false,
         "type": "number",
         "description": "Extra time after the last clip, for reverb and delay tails. Default 2."
+      },
+      {
+        "name": "normalize",
+        "flag": "normalize",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are."
       }
     ],
     "example": {

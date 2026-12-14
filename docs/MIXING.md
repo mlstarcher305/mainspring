@@ -355,6 +355,13 @@ between the loop's ends (it does not matter whether looping is on): one section 
 elsewhere. Progress arrives as `export.progress` events. Files are named after the project
 (or `name`), and stems add the track or group name: `My song.wav`, `My song - Bass.wav`.
 
+**Normalize** (the tick box beside Loop only, the same item in the Export menu, or `normalize` in
+`export.start`, a peak in dBFS such as `-1`) turns the files up or down after rendering so that the mix peaks
+at that level. The app uses -1 dBFS. One gain is measured on the mix and used for every file, so stems and
+bounced groups still add up to the mix. The status line and `gainDb` in the export status say how much it
+was. It is a plain level change measured on sample peaks: it does not limit or compress, and a silent mix is
+left alone.
+
 ## From the API
 
 ```js

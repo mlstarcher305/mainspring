@@ -1641,15 +1641,17 @@ void MainComponent::addDrumTrack() {
     log("Added a drum track.");
 }
 
-// File > Export Mix: pick a file name, render the whole song to it.
-void MainComponent::exportMix() {
+// File > Export Mix: pick a file name, render the whole song to it. A
+// marker's "Export this section..." gives the stretch and the section's name.
+void MainComponent::exportMix(double fromSeconds, double toSeconds, const juce::String& part) {
     if (session_->exportStatus().running) {
         session_->cancelExport();
         log("Export cancelled.");
         return;
     }
     const juce::File project(session_->state().projectPath);
-    const auto name = project == juce::File() ? juce::String("song") : project.getFileNameWithoutExtension();
+    auto name = project == juce::File() ? juce::String("song") : project.getFileNameWithoutExtension();
+    if (part.isNotEmpty()) name += " - " + juce::File::createLegalFileName(part);
     const auto start = project == juce::File() ? juce::File::getSpecialLocation(juce::File::userMusicDirectory)
                                                : project.getParentDirectory();
     chooser_ = std::make_unique<juce::FileChooser>("Export the mix as a WAV file", start.getChildFile(name + ".wav"),
@@ -1657,7 +1659,7 @@ void MainComponent::exportMix() {
     chooser_->launchAsync(
         juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles |
             juce::FileBrowserComponent::warnAboutOverwriting,
-        [safe = juce::Component::SafePointer<MainComponent>(this)](const juce::FileChooser& fc) {
+        [safe = juce::Component::SafePointer<MainComponent>(this), fromSeconds, toSeconds](const juce::FileChooser& fc) {
             if (!safe) return;
             auto file = fc.getResult();
             if (file == juce::File()) return;
@@ -1667,6 +1669,10 @@ void MainComponent::exportMix() {
             o.folder = file.getParentDirectory().getFullPathName().toStdString();
             o.name = file.getFileNameWithoutExtension().toStdString();
             o.format = flac ? "flac24" : "wav24";
+            if (toSeconds > fromSeconds) {
+                o.startSeconds = fromSeconds;
+                o.endSeconds = toSeconds;
+            }
             std::string error;
             if (!safe->session_->startExport(o, error)) {
                 safe->log("Export failed: " + juce::String(error));

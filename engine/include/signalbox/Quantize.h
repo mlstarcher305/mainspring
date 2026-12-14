@@ -130,8 +130,11 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // the root, or the bass note of a slash chord, low. Arpeggio: the tones from
 // middle C up, one after another in eighths. A chord that lasts longer than
 // `bar` quarters is played again at each bar from where it starts; a stretch
-// with no chord is left empty.
-enum class ChordPart { Chords, Bass, Arpeggio };
+// with no chord is left empty. The rhythm parts count from where each chord
+// starts: Stabs plays the chord short on every quarter, Offbeat on the
+// eighth between quarters, BassEighths the bass note in eighths, and
+// BassFifths the bass note and the fifth above it turn about, in quarters.
+enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0);
 

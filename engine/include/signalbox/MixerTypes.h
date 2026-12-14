@@ -233,6 +233,8 @@ struct ExportOptions {
     double startSeconds = 0.0;
     double endSeconds = -1.0;        // < 0: the end of the last clip, plus the tail
     double tailSeconds = 2.0;
+    bool normalize = false;          // turn every file up or down by one gain so the mix peaks at normalizeDb
+    double normalizeDb = -1.0;       // dBFS, 0 or lower
 };
 
 struct ExportStatus {
@@ -242,6 +244,7 @@ struct ExportStatus {
     std::string error;
     std::vector<std::string> files;
     double seconds = 0.0;   // length rendered
+    double gainDb = 0.0;    // what normalize turned the files up (or down) by; 0 without it
 };
 
 }  // namespace signalbox

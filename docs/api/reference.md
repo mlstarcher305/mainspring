@@ -3736,12 +3736,12 @@ await ms.clips.legato({ track: "drums", clip: "c1" });
 
 ### clips.fromChords
 
-Write the chords along a track's clock into a new MIDI clip on the track. Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
+Write the chords along a track's clock into a new MIDI clip on the track. Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Four more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, and `bassFifths` the bass note and the fifth above it turn about, in quarters. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | A track that holds MIDI clips. The chords are those of its clock. (1 to 64 characters) |
-| `part` | `"chords" \| "bass" \| "arpeggio"` | no | What to write. Default chords. (one of "chords", "bass", "arpeggio") |
+| `part` | `"chords" \| "bass" \| "arpeggio" \| "stabs" \| "offbeat" \| "bassEighths" \| "bassFifths"` | no | What to write. Default chords. (one of "chords", "bass", "arpeggio", "stabs", "offbeat", "bassEighths", "bassFifths") |
 | `from` | `number` | no | Where the clip starts, in quarters of the track's clock. Default: the first chord. (≥ 0, ≤ 1000000) |
 | `to` | `number` | no | Where it ends. Default: the end of the bar the last chord starts in. (≥ 0, ≤ 1000000) |
 
@@ -7159,6 +7159,7 @@ Render the project to audio files: the mix, and optionally stems and chosen grou
 | `startSeconds` | `number` | no | Where to start. Default 0. (≥ 0) |
 | `endSeconds` | `number` | no | Where to stop. Default: the end of the last clip plus the tail. (≥ 0) |
 | `tailSeconds` | `number` | no | Extra time after the last clip, for reverb and delay tails. Default 2. (≥ 0, ≤ 60) |
+| `normalize` | `number` | no | Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are. (≥ -60, ≤ 0) |
 
 Result: `ExportStatus`
 
@@ -7194,7 +7195,8 @@ await ms.export.start({ folder: "{tmp}/bounce", stems: true, endSeconds: 1 });
   "progress": 0,
   "error": "",
   "files": [],
-  "seconds": 1
+  "seconds": 1,
+  "gainDb": 0
 }
 ```
 
@@ -7230,7 +7232,8 @@ await ms.export.get();
   "progress": 0,
   "error": "",
   "files": [],
-  "seconds": 0
+  "seconds": 0,
+  "gainDb": 0
 }
 ```
 
@@ -7268,7 +7271,8 @@ await ms.export.cancel();
   "progress": 0,
   "error": "cancelled",
   "files": [],
-  "seconds": 600
+  "seconds": 600,
+  "gainDb": 0
 }
 ```
 
@@ -20851,7 +20855,8 @@ Data: `ExportStatus`
     "files": [
       "/Users/me/bounce/mix.wav"
     ],
-    "seconds": 12.5
+    "seconds": 12.5,
+    "gainDb": 0
   }
 }
 ```
@@ -21914,6 +21919,8 @@ type ExportStatus = {
   files: string[];
   /** Length of the audio being written. */
   seconds: number;
+  /** What normalize turned every file up (or down) by, in dB, once the export has finished. 0 without normalize. */
+  gainDb: number;
 };
 ```
 

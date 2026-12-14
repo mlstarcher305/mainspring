@@ -681,20 +681,20 @@ describe("mixer.removePreset", () => {
 });
 
 describe("export.start", () => {
-  test("example: Export the mix and stems", () => withServer([], (s) => expectResult(s, "export.start", {"folder":"{tmp}/bounce","stems":true,"endSeconds":1}, {"running":true,"finished":false,"progress":0,"error":"","files":[],"seconds":1}, ["/running"])));
+  test("example: Export the mix and stems", () => withServer([], (s) => expectResult(s, "export.start", {"folder":"{tmp}/bounce","stems":true,"endSeconds":1}, {"running":true,"finished":false,"progress":0,"error":"","files":[],"seconds":1,"gainDb":0}, ["/running"])));
   test("emits export.progress", () => withServer([], (s) => expectEvent(s, "export.start", {"folder":"{tmp}/bounce","stems":true,"endSeconds":1}, "export.progress")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "export.start", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.start", { notAParam: 1 }, -32602)));
 });
 
 describe("export.get", () => {
-  test("example: No export yet", () => withServer([], (s) => expectResult(s, "export.get", {}, {"running":false,"finished":false,"progress":0,"error":"","files":[],"seconds":0}, ["/running"])));
+  test("example: No export yet", () => withServer([], (s) => expectResult(s, "export.get", {}, {"running":false,"finished":false,"progress":0,"error":"","files":[],"seconds":0,"gainDb":0}, ["/running"])));
   test("over OSC: No export yet", () => withServer([], (s) => expectOscAccepted(s, "export.get", [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.get", { notAParam: 1 }, -32602)));
 });
 
 describe("export.cancel", () => {
-  test("example: Cancel a long export", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectResult(s, "export.cancel", {}, {"running":false,"finished":true,"progress":0,"error":"cancelled","files":[],"seconds":600}, ["/running"])));
+  test("example: Cancel a long export", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectResult(s, "export.cancel", {}, {"running":false,"finished":true,"progress":0,"error":"cancelled","files":[],"seconds":600,"gainDb":0}, ["/running"])));
   test("emits export.progress", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectEvent(s, "export.cancel", {}, "export.progress")));
   test("over OSC: Cancel a long export", () => withServer([{"method":"export.start","params":{"folder":"{tmp}/long-bounce","endSeconds":600}}], (s) => expectOscAccepted(s, "export.cancel", [])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "export.cancel", { notAParam: 1 }, -32602)));

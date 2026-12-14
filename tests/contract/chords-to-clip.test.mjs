@@ -39,6 +39,16 @@ test('chords written by name become block chords, a bass line and an arpeggio', 
     assert.equal(arp.notes.length, 8);
     assert.deepEqual(arp.notes.slice(0, 4).map((n) => n.pitch), [60, 64, 67, 60]);
 
+    await ok(s, 'project.undo', {});
+    // The rhythm parts: the chord on each quarter, and the bass note with its fifth.
+    const stabs = await ok(s, 'clips.fromChords', { track: keys.id, part: 'stabs', to: 4 });
+    assert.deepEqual([...new Set(stabs.notes.map((n) => n.start))], [0, 1, 2, 3]);
+    await ok(s, 'project.undo', {});
+    const fifths = await ok(s, 'clips.fromChords', { track: keys.id, part: 'bassFifths', to: 4 });
+    assert.equal(fifths.notes.length, 4);
+    assert.equal(fifths.notes[1].pitch - fifths.notes[0].pitch, 7);
+    assert.equal((await s.rpc('clips.fromChords', { track: keys.id, part: 'polka' })).error?.code, -32602);
+
     const audio = await ok(s, 'tracks.add', { kind: 'audio', name: 'Voice' });
     assert.equal((await s.rpc('clips.fromChords', { track: audio.id })).error?.code, 1004);
   }));
