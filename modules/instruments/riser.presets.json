@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Four bars up", "values": {} },
+    { "name": "Eight bars, slow build", "values": { "length": 32, "pump": 0.5, "resonance": 0.5 } },
+    { "name": "One bar whoosh", "values": { "length": 4, "tone": 0, "pump": 0, "resonance": 0.2 } },
+    { "name": "Fall after the drop", "values": { "direction": 1, "length": 8, "tone": 0.2, "pump": 0 } },
+    { "name": "Siren tone", "values": { "noise": 0, "tone": 1, "bend": 2, "length": 8, "pump": 0.6 } },
+    { "name": "Whistling wind", "values": { "tone": 0, "resonance": 0.9, "length": 16, "pump": 0.1 } },
+    { "name": "Two beats in", "values": { "length": 2, "tone": 0.3, "pump": 0 } },
+    { "name": "Throbbing build", "values": { "pump": 1, "length": 16, "tone": 0.6, "bend": 1.5 } }
+  ]
+}

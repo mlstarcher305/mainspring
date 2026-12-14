@@ -82,8 +82,9 @@ Anything that loads into a slot can be a MIDI effect once it says so:
   Mirror (the keyboard turned upside down around one note, so a rising tune falls), Bounce (every
   note comes again like a dropped ball, sooner and softer each time), Trill (a held key and the next
   note of the clock's key take turns on the tempo), Grace (a quick note of the clock's key leads into
-  each note, or into the first of each phrase) and Voices (no more than so many notes sound at once; the
-  oldest, lowest or highest gives way to a new one). Its effects appear in
+  each note, or into the first of each phrase), Voices (no more than so many notes sound at once; the
+  oldest, lowest or highest gives way to a new one) and Run (the gap from the last note to the next is
+  filled with a quick run through the notes of the clock's key). Its effects appear in
   `midifx.catalog` and in Settings > Extensions while it is on.
 - **Plugins**: Audio Unit MIDI FX (`aumi`) and VST3 plugins with MIDI in and
   out but no audio out are hosted in the chain (desktop app; they run in

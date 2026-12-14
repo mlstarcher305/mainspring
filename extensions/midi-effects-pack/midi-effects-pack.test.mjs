@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its twenty-two MIDI effects show up and load into a MIDI track', async () => {
+test('its twenty-three MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Bounce', 'Chance', 'Chord tones', 'Euclid', 'Grace', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Mirror', 'Note echo', 'One note', 'Pedal', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Trill', 'Velocity', 'Voices']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Bounce', 'Chance', 'Chord tones', 'Euclid', 'Grace', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Mirror', 'Note echo', 'One note', 'Pedal', 'Ratchet', 'Run', 'Strum', 'Swing', 'Transpose', 'Trill', 'Velocity', 'Voices']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -757,4 +757,64 @@ test('Voices: no more than so many notes sound at once, and one that is sounding
   assert.deepEqual(fx.block([[0x91, 67, 100, 4]]), [[0x80, 64, 0, 4], [0x80, 67, 0, 4], [0x91, 67, 100, 4]]);
   // Other messages pass, and after all notes off nothing is counted as sounding.
   assert.deepEqual(fx.block([[0xe1, 0, 64, 0], [0xb1, 123, 0, 1], [0x91, 72, 100, 2]]), [[0xe1, 0, 64, 0], [0xb1, 123, 0, 1], [0x91, 72, 100, 2]]);
+});
+
+test('Run: the gap from the last note is filled with the notes of the key between, and the note played arrives at the end', async () => {
+  const fx = await load('run');
+  assert.deepEqual(fx.params.map((p) => p.id), ['rate', 'most', 'level', 'on']);
+  const wait = () => assert.deepEqual(fx.block([], 4800), []);
+  // The first note has nothing to run from.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0]]), [[0x90, 60, 100, 0]]);
+  wait();
+  // C up to G in C major (no key set): D, E and F lead to it, a thirty-second each (3000 samples at
+  // 120), softer, and the G arrives after them.
+  assert.deepEqual(fx.block([[0x80, 60, 0, 0], [0x90, 67, 100, 100]], 16384), [
+    [0x80, 60, 0, 0], [0x90, 62, 70, 100], [0x80, 62, 0, 3100], [0x90, 64, 70, 3100], [0x80, 64, 0, 6100],
+    [0x90, 65, 70, 6100], [0x80, 65, 0, 9100], [0x90, 67, 100, 9100],
+  ]);
+  // The key comes up, and the note ends as late as it began.
+  assert.deepEqual(fx.block([[0x80, 67, 0, 50]], 16384), [[0x80, 67, 0, 9050]]);
+  // Down again: F, E and D on the way to C. At twice the tempo the run is twice as fast.
+  assert.deepEqual(fx.block([[0x90, 60, 80, 0], [0x80, 60, 0, 10]], 16384, [240, 0, 1]), [
+    [0x90, 65, 56, 0], [0x80, 65, 0, 1500], [0x90, 64, 56, 1500], [0x80, 64, 0, 3000],
+    [0x90, 62, 56, 3000], [0x80, 62, 0, 4500], [0x90, 60, 80, 4500], [0x80, 60, 0, 4510],
+  ]);
+  // A neighbouring note has nothing between, and the same note again does not run.
+  assert.deepEqual(fx.block([[0x90, 62, 80, 0], [0x80, 62, 0, 10]], 16384), [[0x90, 62, 80, 0], [0x80, 62, 0, 10]]);
+  assert.deepEqual(fx.block([[0x90, 62, 80, 0], [0x80, 62, 0, 10]], 16384), [[0x90, 62, 80, 0], [0x80, 62, 0, 10]]);
+  // "Most notes" keeps the ones nearest the note played: from D up to the C above, only A and B.
+  fx.set('most', 2);
+  fx.set('level', 1);
+  assert.deepEqual(fx.block([[0x90, 72, 90, 0], [0x80, 72, 0, 10]], 16384), [
+    [0x90, 69, 90, 0], [0x80, 69, 0, 3000], [0x90, 71, 90, 3000], [0x80, 71, 0, 6000], [0x90, 72, 90, 6000], [0x80, 72, 0, 6010],
+  ]);
+  // In D major the notes between D and A are E, F sharp and G. Rate 1/16 is 6000 samples a note.
+  fx.harmony(2, 0xab5);
+  fx.set('most', 6);
+  fx.set('rate', 0);
+  assert.deepEqual(fx.block([[0x90, 62, 90, 0], [0x80, 62, 0, 10]], 32768).slice(-2), [[0x90, 62, 90, 30000], [0x80, 62, 0, 30010]]);
+  assert.deepEqual(fx.block([[0x90, 69, 90, 0], [0x80, 69, 0, 10]], 32768).filter((m) => (m[0] & 0xf0) === 0x90), [
+    [0x90, 64, 90, 0], [0x90, 66, 90, 6000], [0x90, 67, 90, 12000], [0x90, 69, 90, 18000],
+  ]);
+  // The notes of a chord come together: they do not run into each other.
+  wait();
+  assert.deepEqual(fx.block([[0x90, 69, 90, 0], [0x90, 62, 90, 5], [0x90, 66, 90, 9]]), [[0x90, 69, 90, 0], [0x90, 62, 90, 5], [0x90, 66, 90, 9]]);
+  assert.deepEqual(fx.block([[0x80, 69, 0, 0], [0x80, 62, 0, 0], [0x80, 66, 0, 0]]), [[0x80, 69, 0, 0], [0x80, 62, 0, 0], [0x80, 66, 0, 0]]);
+  // "Notes joined to the last": a run only from a note whose key is still down.
+  fx.set('on', 1);
+  fx.set('rate', 2);
+  wait();
+  assert.deepEqual(fx.block([[0x90, 74, 90, 0]], 16384), [[0x90, 74, 90, 0]]);
+  assert.deepEqual(fx.block([[0x90, 69, 90, 0], [0x80, 74, 0, 20]], 16384).filter((m) => (m[0] & 0xf0) === 0x90), [
+    [0x90, 73, 90, 0], [0x90, 71, 90, 3000], [0x90, 69, 90, 6000],
+  ]);
+  // Other messages pass on time. All notes off stops the rest of a run and the note it led to;
+  // the run's note that is sounding still ends.
+  fx.set('on', 0);
+  fx.block([[0x80, 69, 0, 0]], 16384);
+  wait();
+  assert.deepEqual(fx.block([[0x90, 74, 90, 0], [0xe0, 0, 64, 3], [0xb0, 123, 0, 9]], 16384), [
+    [0x90, 71, 90, 0], [0xe0, 0, 64, 3], [0xb0, 123, 0, 9], [0x80, 71, 0, 3000],
+  ]);
+  assert.deepEqual(fx.block([[0x80, 74, 0, 0]], 16384), [[0x80, 74, 0, 0]]);
 });

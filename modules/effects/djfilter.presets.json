@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Off, ready to sweep", "values": {} },
+    { "name": "Under water", "values": { "sweep": -0.75 } },
+    { "name": "Next room", "values": { "sweep": -0.55, "resonance": 0.1 } },
+    { "name": "Thin, before the drop", "values": { "sweep": 0.6 } },
+    { "name": "Telephone hiss", "values": { "sweep": 0.85, "resonance": 0.5 } },
+    { "name": "Whistling sweep", "values": { "sweep": -0.4, "resonance": 0.9 } },
+    { "name": "Smooth, no ring", "values": { "resonance": 0 } }
+  ]
+}

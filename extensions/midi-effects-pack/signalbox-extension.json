@@ -1,9 +1,9 @@
 {
   "id": "org.signalbox.midi-effects-pack",
   "name": "MIDI effects pack",
-  "version": "0.17.0",
-  "description": "Twenty-two MIDI effects for the MIDI effects chain: Transpose, Velocity (scale, range and humanize), Note echo, Chord tones (notes move to the chord or key of the clock), Chance (notes play some of the time, at random pitches), Ratchet (each note becomes a quick run of repeats), Strum (the notes of a chord start one after another), Key range (only the notes between two keys and two velocities pass, for keyboard splits and velocity layers), Hold (keys keep sounding after you let go, until the next chord), One note (of the keys held only the lowest, highest or latest sounds, for a bass under left-hand chords), Lay back (every note comes a little late, by a fixed amount or loosely, to sit a part behind the beat), Euclid (held keys play in a Euclidean rhythm on the clock: so many hits spread evenly over so many steps), Accent (notes on the strong steps of the clock play harder and the ones between softer), Swing (the notes on every second eighth or sixteenth come late), In key (every note gets one or two more beside it, so many steps of the key above or below), Legato (every note is held until the next one starts, so mono synths glide), Pedal (while any key is held, the root of the key or a note you choose sounds underneath), Mirror (the keyboard turned upside down around one note), Bounce (every note comes again like a dropped ball, sooner and softer each time), Trill (a held key and the next note of the key take turns on the tempo), Grace (a quick note of the key leads into each note) and Voices (no more than so many notes sound at once).",
-  "usage": "Open a MIDI track's devices, click + in MIDI effects, and pick Transpose, Velocity, Note echo, Chord tones, Chance, Ratchet, Strum, Key range, Hold, One note, Lay back, Euclid, Accent, Swing, In key, Legato, Pedal, Mirror, Bounce, Trill, Grace or Voices. They run in the track's MIDI effects chain in front of the instrument, on live playing and on clips.",
+  "version": "0.18.0",
+  "description": "Twenty-three MIDI effects for the MIDI effects chain: Transpose, Velocity (scale, range and humanize), Note echo, Chord tones (notes move to the chord or key of the clock), Chance (notes play some of the time, at random pitches), Ratchet (each note becomes a quick run of repeats), Strum (the notes of a chord start one after another), Key range (only the notes between two keys and two velocities pass, for keyboard splits and velocity layers), Hold (keys keep sounding after you let go, until the next chord), One note (of the keys held only the lowest, highest or latest sounds, for a bass under left-hand chords), Lay back (every note comes a little late, by a fixed amount or loosely, to sit a part behind the beat), Euclid (held keys play in a Euclidean rhythm on the clock: so many hits spread evenly over so many steps), Accent (notes on the strong steps of the clock play harder and the ones between softer), Swing (the notes on every second eighth or sixteenth come late), In key (every note gets one or two more beside it, so many steps of the key above or below), Legato (every note is held until the next one starts, so mono synths glide), Pedal (while any key is held, the root of the key or a note you choose sounds underneath), Mirror (the keyboard turned upside down around one note), Bounce (every note comes again like a dropped ball, sooner and softer each time), Trill (a held key and the next note of the key take turns on the tempo), Grace (a quick note of the key leads into each note), Voices (no more than so many notes sound at once) and Run (the gap from the last note is filled with a quick run through the key).",
+  "usage": "Open a MIDI track's devices, click + in MIDI effects, and pick Transpose, Velocity, Note echo, Chord tones, Chance, Ratchet, Strum, Key range, Hold, One note, Lay back, Euclid, Accent, Swing, In key, Legato, Pedal, Mirror, Bounce, Trill, Grace, Voices or Run. They run in the track's MIDI effects chain in front of the instrument, on live playing and on clips.",
   "licence": "MIT",
   "api": "^0.1",
   "modules": [
@@ -28,7 +28,8 @@
     "modules/bounce.wasm",
     "modules/trill.wasm",
     "modules/grace.wasm",
-    "modules/voices.wasm"
+    "modules/voices.wasm",
+    "modules/run.wasm"
   ],
   "signature": null
 }

@@ -29,6 +29,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
+| Tanpura | `modules/instruments/tanpura.dsp` | The drone of Indian classical music: four buzzing strings plucked in turn for as long as a key is held, tuned around the note played, 2 voices |
 | Electric Guitar | `modules/instruments/electricguitar.dsp` | A solid electric guitar plugged straight in: neck or bridge pickup, a tone knob, palm mutes and a little crunch, ready for the Amp, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
@@ -41,10 +42,12 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
 | Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
+| Riser | `modules/instruments/riser.dsp` | The sweep into a drop: noise and a tone that climb for a set number of beats, louder, brighter and faster, or fall away after it, 4 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Tilt | `modules/effects/tilt.dsp` | One knob for brighter or darker: tips the sound around a pivot (tilt, pivot) |
+| Graphic EQ | `modules/effects/graphiceq.dsp` | Ten bands an octave apart, each up or down by itself (31 Hz to 16 kHz, level) |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Leveler | `modules/effects/leveler.dsp` | Rides the volume slowly toward one level, like a hand on a fader, and waits through silence (target, speed, range, wait) |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -69,10 +72,12 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Vowel | `modules/effects/vowel.dsp` | Filter shaped like a mouth: the sound says ah, eh, ee, oh or oo, and talks when the vowel moves with the clock or the playing |
 | Tune | `modules/effects/tune.dsp` | Pitch correction: pulls a voice or any one-note sound onto the notes of the clock's key or chord, gently or as a hard robot step |
 | Harmony | `modules/effects/harmony.dsp` | Adds one or two voices that sing along a third, a fifth or any number of notes away, staying in the clock's key |
+| Frequency Shifter | `modules/effects/freqshift.dsp` | Moves every pitch up or down by the same number of Hz, for beating, hollow or bell-like sounds (shift, fine, feedback, spread, mix) |
 | Sub | `modules/effects/sub.dsp` | Octaver: adds a round tone one and two octaves below the note being played, for weight under a bass, a guitar or a kick |
 | Gated Room | `modules/effects/gatedroom.dsp` | Gated reverb: every hit opens a big room that is cut off a moment later, the 1980s drum sound |
 | Reverse | `modules/effects/reverse.dsp` | Backwards echo: plays each beat of what just went by the wrong way round, so plucks swell up to their attack |
 | Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
+| DJ Filter | `modules/effects/djfilter.dsp` | One knob as on a DJ mixer: left takes the highs away, right takes the lows away, and the middle leaves the sound alone |
 | Step Filter | `modules/effects/stepfilter.dsp` | A low-pass filter that jumps through sixteen-step patterns in time with the track's clock, for bubbling chords and loops that open and shut |
 | Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
@@ -86,6 +91,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
+| Mid Side | `modules/effects/midside.dsp` | Sets the middle and the sides of a stereo sound apart: their levels, the lows and the air of the sides, and a listen to either alone |
 | Test Tone | `modules/effects/testtone.dsp` | A steady tone, pink or white noise or a sweep for checking outputs, speakers, levels and anything that reacts to sound |
 | Widen | `modules/effects/widen.dsp` | Makes a narrow sound wide in a way that vanishes in mono, with the bass left in the middle (amount, size, bass) |
 | Dehum | `modules/effects/dehum.dsp` | Takes 50 or 60 Hz mains hum and the buzz above it out with narrow notches (mains, tune, notches, narrow) |
@@ -280,6 +286,24 @@ on after it stops, so set `tuning` to the home note of the piece.
 
 Sliding up on a note (MPE timbre) makes that note buzz more. Kind: Plucked.
 
+### Tanpura
+
+The drone behind Indian classical music. Hold a key and four long strings are plucked one after another, over
+and over. The key played is the home note (Sa): the first string is the fifth below it, the next two are the
+home note itself, a hair apart so that they shimmer, and the last is an octave below. A curved bridge makes the
+strings buzz, and the place they touch it wanders, so the overtones rise and fall. It plays well under Sitar
+and the tabla of Hand Drum. Up to 2 at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| first | Fifth (Pa), Fourth (Ma), Seventh (Ni) | Fifth | What the first string is tuned to, for ragas without a fifth |
+| pace | 0.25 to 3 s | 0.9 | How long between one pluck and the next |
+| buzz | 0 to 1 | 0.8 | How much the bridge makes the strings buzz and bloom |
+| bright | 0 to 1 | 0.5 | How hard the strings are plucked: soft and round to clear |
+| ring | 1 to 15 s | 7 | How long a string rings |
+| release | 0.05 to 8 s | 2 | How long the strings take to die away when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
 ### Electric Guitar
 
 A solid electric guitar plugged straight in: steel strings heard through a pickup, with no wooden box to
@@ -344,6 +368,26 @@ Arpeggiator in front of it and a delay behind it. Up to 10 notes at once.
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressing harder on a key (pressure) or sliding up (timbre) opens that note's filter.
+
+### Riser
+
+The sweep that leads into a drop. Hold a key and noise and a tone climb for a set number of beats, getting
+louder, brighter and more restless, and stay at the top until the key comes up. The climb is counted in beats
+of the track's own tempo, so a note that starts four bars before a section arrives exactly on it. The key
+played sets the pitch the tone starts from. Up to 4 at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| direction | Up, Down | Up | Up to the top, or down from it (the fall after a drop) |
+| length | 1 to 64 beats | 16 | How long the climb takes at the track's tempo |
+| noise | 0 to 1 | 0.8 | How much rushing noise there is |
+| tone | 0 to 1 | 0.4 | How much of a pitched tone there is |
+| range | 1 to 8 octaves | 6 | How far the noise sweeps, starting from 150 Hz |
+| bend | 0 to 3 octaves | 1 | How far the tone climbs above the note played |
+| resonance | 0 to 1 | 0.4 | How much the noise whistles at the place it has got to |
+| pump | 0 to 1 | 0.3 | A throb in the level that speeds up from twice a second to sixteen times |
+| release | 0.01 to 5 s | 0.3 | How fast it stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
 
 ### Steel Pan
 
@@ -975,6 +1019,20 @@ EQ when a sound is right but sits too dull or too thin.
 The slope is gentle (6 dB an octave at its steepest, around the pivot), and the full amount is reached about
 three octaves either side.
 
+### Graphic EQ
+
+Ten bands an octave apart, each with its own amount up or down, like the row of sliders on a hi-fi or a stage
+rack. The bands sit at fixed pitches, so there is nothing to tune: pull down the one that booms and push up the
+one that is missing. For a band you can move, use the EQ.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| 31 Hz, 63 Hz, 125 Hz, 250 Hz, 500 Hz, 1 kHz, 2 kHz, 4 kHz, 8 kHz, 16 kHz | -12 to 12 dB | 0 | How far that band goes up or down |
+| level | -12 to 12 dB | 0 | The level after the bands, to make up for what they did |
+
+Each band is a bell about an octave wide, so two neighbours pushed the same way join into one smooth rise. With
+every band at 0 the sound is what came in.
+
 ### Duck Delay
 
 An echo that stays out of the way while you play and comes up in the gaps. The echoes keep repeating underneath
@@ -1104,6 +1162,25 @@ key even when the singer is a little off. A clock with no key makes a voice move
 In a seven-note key, 2 is a third, 4 a fifth and 7 an octave. Like Tune it follows one note at a time. Put Tune
 before it to tidy the lead as well.
 
+### Frequency Shifter
+
+Moves every pitch in the sound up or down by the same number of Hz. That is different from transposing with
+Pitch: a note and its overtones stop being whole multiples of each other, so a small shift makes a slow, hollow
+beating and a large one turns a chord into a bell or a clang.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| shift | -1000 to 1000 Hz | 0 | How far everything moves; negative is down |
+| fine | -10 to 10 Hz | 0 | A small extra shift, for slow beating against the sound that came in |
+| feedback | 0 to 0.9 | 0 | How much of the shifted sound goes round and is shifted again, so it climbs or falls in steps |
+| spread | 0 to 1 | 0 | 0 moves both sides the same way; 1 sends the right side the other way |
+| mix | 0 to 1 | 1 | How much of the shifted sound against the sound that came in |
+
+The sound goes through two chains of all-pass filters whose outputs are a quarter turn apart from about 20 Hz
+up, and that pair is turned by a steady angle. Nothing is left where the sound was: the test checks that a tone
+moved 100 Hz is under a fiftieth of its level at the old pitch and at the mirror pitch. A sound moved down past
+0 Hz comes back up, as on any frequency shifter.
+
 ### Sub
 
 An octaver. It follows the lowest note of what comes in and adds a round tone one octave below it, and if asked
@@ -1184,6 +1261,17 @@ The patterns, with each step's height from 0 (at `low`) to 7 (at the top of the 
 | Tresillo | `7005 0070 7005 0070` |
 | Wander | `3526 1472 5063 1742` |
 | Long climb | `0011 2233 4455 6677` |
+
+### DJ Filter
+
+One knob, as on a DJ mixer, made to be moved while the music plays. Put it on a group, learn `sweep` to a
+controller knob (right-click the knob), and sweep into and out of a section. In the middle the sound passes
+exactly as it came.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| sweep | -1 to 1 | 0 | Left of the middle is a low-pass that closes from 20 kHz down to 80 Hz; right of it is a high-pass that opens from 20 Hz up to 8 kHz. Equal turns are equal musical distances |
+| resonance | 0 to 1 | 0.3 | How much the filter rings at the place it is, which makes the sweep whistle |
 
 ### Chop
 
@@ -1728,6 +1816,21 @@ playing.
 | side | Both, Left, Right, Take turns | Both | Which side it comes out of; "Take turns" gives a second on the left, then a second on the right |
 | sweep | 1 to 60 s | 10 | How long one sweep takes |
 | through | Off, On | On | On lets the track's own sound pass as well; Off leaves only the test sound |
+
+### Mid Side
+
+Splits a stereo sound into its middle (what the two sides share: usually the voice, the bass, the kick) and its
+sides (what differs between them: the room, the width), and sets each by itself. With nothing turned the sound
+passes exactly as it came. For plain width and mono lows in one knob use Utility; for making a narrow sound
+wider use Widen.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| mid | -24 to 12 dB | 0 | Level of the middle |
+| side | -24 to 12 dB | 0 | Level of the sides: up is wider, down is narrower |
+| side low cut | 20 to 1000 Hz | 20 | Takes the lows out of the sides below this pitch, so the bass sits still in the middle; 20 = off |
+| side air | -12 to 12 dB | 0 | Lifts or lowers the top of the sides (above about 6 kHz) |
+| listen | Everything, Middle, Sides | Everything | Hear the middle alone, or the sides alone (in both ears) |
 
 ### Utility
 

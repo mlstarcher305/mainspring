@@ -67,9 +67,11 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Choir | Ah, Ooh pad, Boys' choir, Monks, Wandering vowels, Breathy and close, Solo voice, Ee lead |
 | Guitar | Steel string, Nylon, By the bridge, Palm mute, Harp, Koto, Banjo, Twelve feet of wire |
 | Sitar | Sitar, Tanpura drone, Dry lute, All sympathy, Hard and bright, Soft buzz, Tuned to D, Short and dry |
+| Tanpura | Pa tuning, Ma tuning, Ni tuning, Slow and deep, Quick and bright, Soft, little buzz, Full bloom |
 | Electric Guitar | Clean, both pickups, Neck, warm, Bridge, bright, Palm muted chug, Crunch chords, Jazz box, Funk scratch, Long singing lead |
 | Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
 | Synth Pluck | Pluck, Trance arp, Soft bell pluck, Tight sequence, Acid tick, Hollow marimba, Wide and long, Deep stab |
+| Riser | Four bars up, Eight bars, slow build, One bar whoosh, Fall after the drop, Siren tone, Whistling wind, Two beats in, Throbbing build |
 | Steel Pan | Tenor pan, Lead, bright, Double seconds, Bass pans, Rolled, for long notes, Slow roll, Soft sticks, Hammered |
 | Kalimba | Thumb piano, Mbira with caps, Clean and round, Glassy, Hand on the holes, Slow waver, Short and woody, Long tines |
 | Timpani | Felt mallets, Wooden sticks, Soft and far away, Roll for held keys, Slow funeral roll, Middle of the head, Damped by hand, Long hall notes |
@@ -104,10 +106,12 @@ The bundled effects have them too:
 | Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
 | Dehum | 50 Hz hum, 60 Hz hum, 50 Hz, hum only, 60 Hz, hum only, 50 Hz, buzz too, 60 Hz, buzz too, Wide and safe |
 | Test Tone | 1 kHz at -18, Pink noise, Which side is which, Left only, Right only, Slow sweep, Tuning A, Low rumble check, White noise, quiet |
+| Mid Side | As it came, Bass in the middle, Air on the sides, Wider, Narrower, Bring out the room, Hear the middle, Hear the sides |
 | Dehiss | Tape hiss, Guitar amp between notes, Gentle, Noisy preamp on a voice, Old cassette, Only the very top |
 | Widen | Wider, Just a little, Mono synth, wide, Tight, for guitar, Roomy, Top only, All of it, bass too |
 | Harmonic Tremolo | Brown amp, Slow throb, Fast shimmer, On the quarter, Eighths, wide, Barely there, Low split, for bass, Side to side |
 | Tilt | Flat, A little brighter, A little darker, Open up, Warm and round, Thin, for behind a voice, Dark and far away, Telephone bright |
+| Graphic EQ | Flat, Smile, Less boom, Less mud, Voice forward, Small speaker, Soft top, Air, Big low end |
 | Duck Delay | Out of the way, Vocal throw, Lead trail, Quick answer, Long tail after, Slap, tucked under, Half ducked, Plain echo |
 | Dub Echo | Dotted eighth dub, Snare throw, Runaway, Worn tape slap, Thin and far, Clean and steady, Triplet skank, All wet, for a send |
 | Taps | Tresillo, Gallop behind the beat, Off beat skank, Swung pairs, Building up, Two slow answers, Scattered wide, Rain, Middle only |
@@ -137,8 +141,10 @@ The bundled effects have them too:
 | Vowel | Ah, Talk box, Wow on the bar, Yoy yoy, every quarter, Small radio voice, Giant, Gentle colour, Slow drift, free |
 | Tune | In key, gently, Robot, Just a helping hand, Follow the chords, Every semitone, Harmony a third up, Octave below, in tune |
 | Harmony | A third above, Third and fifth, A third below, A sixth below, Fifth and octave, Octave below, Robot choir, Only the harmony |
+| Frequency Shifter | Nothing moved, Slow beating, Wide and drifting, Hollow, Barber pole up, Barber pole down, Bell from a chord, Clang, Sinking, Robot radio |
 | Sub | Octave below, Weight under a bass, Bass player for a guitar, Floor under a kick, Two octaves down, Organ pedal, Buzzing octaver, Only the sub |
 | Chop | Trance pad, Gallop, Offbeat pump, Tresillo, Fast stutter, Ping-pong chop, Roll into the next bar, Half down, broken |
+| DJ Filter | Off, ready to sweep, Under water, Next room, Thin, before the drop, Telephone hiss, Whistling sweep, Smooth, no ring |
 | Step Filter | Zigzag, Bubbling chord, Opening over the bar, High and low, Tresillo on a loop, Acid steps, Fast ripple, Falling, half mixed |
 | Gated Room | Big snare, Stadium toms, Short crack, Dark thud, Only the hard hits, Slow close, Room only |
 | Reverse | A beat backwards, Only backwards, Swells, Backwards eighths, Round and round, Wide, Whole bar, Ghost behind |
@@ -230,6 +236,7 @@ of your own away. Choosing a preset is one undo step.
 | Trill (pack) | Trill, Fast trill, From the note above, Mordent below, Tremolo in thirds, Octave shake, Slow rocking fifth |
 | Grace (pack) | From below, From above, Scoop into the phrase, Piper's cut, Quick flick, Slow lean, From a third below |
 | Voices (pack) | Four voices, Six voices, Eight voices, Two voices, keep the bass, Three voices, keep the top, First four keys only, Sixteen, to spare the computer |
+| Run (pack) | Run up to it, Harp sweep, Two-note lead in, Only when joined, Slow walk, Triplet run, Light flourish |
 
 Where they are kept:
 

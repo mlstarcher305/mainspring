@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Flat", "values": {} },
+    { "name": "Smile", "values": { "31 Hz": 4, "63 Hz": 5, "125 Hz": 3, "500 Hz": -2, "1 kHz": -3, "2 kHz": -2, "8 kHz": 3, "16 kHz": 4, "level": -3 } },
+    { "name": "Less boom", "values": { "63 Hz": -3, "125 Hz": -5, "250 Hz": -3 } },
+    { "name": "Less mud", "values": { "250 Hz": -4, "500 Hz": -3 } },
+    { "name": "Voice forward", "values": { "31 Hz": -12, "63 Hz": -8, "125 Hz": -3, "2 kHz": 3, "4 kHz": 4, "8 kHz": 2, "level": -1.5 } },
+    { "name": "Small speaker", "values": { "31 Hz": -12, "63 Hz": -12, "125 Hz": -8, "1 kHz": 3, "2 kHz": 4, "8 kHz": -6, "16 kHz": -12, "level": -2 } },
+    { "name": "Soft top", "values": { "4 kHz": -2, "8 kHz": -4, "16 kHz": -6 } },
+    { "name": "Air", "values": { "8 kHz": 2, "16 kHz": 5, "level": -1 } },
+    { "name": "Big low end", "values": { "31 Hz": 5, "63 Hz": 6, "125 Hz": 2, "level": -3 } }
+  ]
+}

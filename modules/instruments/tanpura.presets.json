@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Pa tuning", "values": {} },
+    { "name": "Ma tuning", "values": { "first": 1 } },
+    { "name": "Ni tuning", "values": { "first": 2 } },
+    { "name": "Slow and deep", "values": { "pace": 1.6, "ring": 12, "bright": 0.3 } },
+    { "name": "Quick and bright", "values": { "pace": 0.5, "bright": 0.8, "buzz": 0.9 } },
+    { "name": "Soft, little buzz", "values": { "buzz": 0.3, "bright": 0.3 } },
+    { "name": "Full bloom", "values": { "buzz": 1, "ring": 10, "pace": 1.1 } }
+  ]
+}

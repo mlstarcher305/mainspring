@@ -1,6 +1,6 @@
 # MIDI effects pack
 
-An extension that brings sound modules instead of a program: twenty-two WebAssembly
+An extension that brings sound modules instead of a program: twenty-three WebAssembly
 MIDI effects that show up in every MIDI track's MIDI effects menu while the
 extension is on.
 
@@ -28,6 +28,7 @@ extension is on.
 | Trill | While a key is held, its note and a neighbour take turns, quickly, in time with the track's tempo. "Other note" is how many notes of the clock's key above (or below) the neighbour is: 1 is a trill, 2 a tremolo in thirds, 7 an octave shake. It starts on the note played, or on the other note, and ends with the key. |
 | Grace | Every note is led into by a quick grace note, as a singer scoops up to a note or a piper cuts one. "From" is how many notes of the clock's key below (or above) the grace note is. It sounds the moment the key goes down, and the note played follows "Length" later and is held as long as the key was. It can ornament every note or only the first of a phrase, a note played with no other key down. |
 | Voices | No more than so many notes sound at once. When one more key goes down, a note that is sounding gives way to it: the oldest, the lowest (which keeps the top of a chord) or the highest (which keeps the bass), or the new note is left out. Use it to keep a heavy instrument within what the computer can play, or for the feel of an old synth with four or six voices. |
+| Run | The gap between one note and the next is filled with a quick run through the notes of the clock's key between them, as a harpist sweeps up to a note. The run starts as the key goes down, in time with the tempo, and the note played arrives at the end of it and keeps its length. "Most notes" keeps a run short by using only the notes nearest the one played. Notes played together as a chord do not run into each other, and it can run only from a note whose key is still down. |
 
 Several of them come with presets, in a `NAME.presets.json` beside the
 `.wasm` file: see the Presets submenu of an effect's card, or
