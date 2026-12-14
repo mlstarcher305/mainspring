@@ -217,8 +217,8 @@ export class GeneratedApi {
         add: (params) => this.caller.call("tracks.add", params ?? {}),
         /**
          * Copy a track, with its sounds, settings and clips, right below it.
-         * The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.
-         * Errors: NotFound, ShowLocked.
+         * The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied. With `transpose`, the copy is a double of a part: every note in its clips is moved by that many semitones (12 for an octave up), the copied clips are unlinked from the ones they came from so the two tracks can differ, and the track is named for the move ("Lead +12"). Only a track that plays notes can be doubled this way, not a drum track or an audio track.
+         * Errors: NotFound, ShowLocked, InvalidValue.
          */
         duplicate: (params) => this.caller.call("tracks.duplicate", params ?? {}),
         /**

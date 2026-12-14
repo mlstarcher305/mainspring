@@ -3804,6 +3804,21 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
         };
         m.addItem("Duplicate track", open, false, [duplicate] { duplicate(true); });
         m.addItem("Duplicate without clips", open, false, [duplicate] { duplicate(false); });
+        // A double of a part that plays notes: the same clips an octave (or a fifth) away.
+        if (host_.session().transposesWithSong(trackId)) {
+            juce::PopupMenu doubles;
+            const std::pair<const char*, int> places[] = {{"An octave up", 12}, {"An octave down", -12}, {"A fifth up", 7}, {"Two octaves up", 24}};
+            for (const auto& [label, semitones] : places)
+                doubles.addItem(label, [safe, trackId, semitones = semitones] {
+                    if (!safe) return;
+                    Session* s = &safe->host_.session();
+                    juce::MessageManager::callAsync([safe, s, trackId, semitones] {
+                        std::string error;
+                        if (safe && s->doubleTrack(trackId, semitones, error).empty()) safe->host_.log("Double: " + juce::String(error));
+                    });
+                });
+            m.addSubMenu("Double this track", doubles, open);
+        }
         // The track's own colour: one of the theme's six, or its kind's.
         int colour = -1;
         for (const auto& t : state_.tracks)

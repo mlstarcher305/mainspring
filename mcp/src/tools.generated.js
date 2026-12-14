@@ -1330,7 +1330,7 @@ export const tools = [
   {
     "name": "tracks_duplicate",
     "method": "tracks.duplicate",
-    "description": "Copy a track, with its sounds, settings and clips, right below it.\n\nThe copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (A second bells track): {\"track\":\"bells\"}",
+    "description": "Copy a track, with its sounds, settings and clips, right below it.\n\nThe copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied. With `transpose`, the copy is a double of a part: every note in its clips is moved by that many semitones (12 for an octave up), the copied clips are unlinked from the ones they came from so the two tracks can differ, and the track is named for the move (\"Lead +12\"). Only a track that plays notes can be doubled this way, not a drum track or an audio track.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on; 1004 Invalid value.\n\nExample (A second bells track): {\"track\":\"bells\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1343,6 +1343,12 @@ export const tools = [
         "clips": {
           "type": "boolean",
           "description": "False to copy the track without its clips. Default true."
+        },
+        "transpose": {
+          "type": "integer",
+          "minimum": -48,
+          "maximum": 48,
+          "description": "Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips."
         }
       },
       "required": [

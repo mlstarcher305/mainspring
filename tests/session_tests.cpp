@@ -4524,3 +4524,45 @@ TEST_CASE("parts from the chords fill every empty track of the clock") {
     CHECK(s.partsFromChords(clock, -1.0, -1.0, error).size() == 3);
     CHECK(s.partsFromChords("nothing", -1.0, -1.0, error).empty());
 }
+
+TEST_CASE("a track is doubled an octave away with clips of its own") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    ClipNote a, b;
+    a.start = 0.0, a.length = 1.0, a.pitch = 60, a.velocity = 0.8f;
+    b.start = 1.0, b.length = 1.0, b.pitch = 64, b.velocity = 0.8f;
+    const std::string clip = s.addMidiClip(lead, 0.0, 4.0, {a, b});
+    REQUIRE(!clip.empty());
+    const size_t steps = s.history().undo.size();
+    const size_t tracks = s.state().tracks.size();
+    std::string error;
+    CHECK(s.doubleTrack(lead, 0, error).empty());
+    CHECK(s.doubleTrack("nothing", 12, error).empty());
+    CHECK(s.history().undo.size() == steps);
+    const std::string twin = s.doubleTrack(lead, 12, error);
+    REQUIRE(!twin.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    bool found = false;
+    for (const auto& t : s.state().tracks) {
+        if (t.id == lead) {
+            REQUIRE(t.clips.size() == 1);
+            CHECK(t.clips[0].notes[0].pitch == 60);
+        }
+        if (t.id != twin) continue;
+        found = true;
+        CHECK(t.name == "Lead +12");
+        REQUIRE(t.clips.size() == 1);
+        REQUIRE(t.clips[0].notes.size() == 2);
+        CHECK(t.clips[0].notes[0].pitch == 72);
+        CHECK(t.clips[0].notes[1].pitch == 76);
+        CHECK(t.clips[0].link.empty());
+    }
+    CHECK(found);
+    s.undo();
+    CHECK(s.state().tracks.size() == tracks);
+    // An audio track holds no notes to move.
+    const std::string voice = s.addTrack(TrackKind::Audio, "Voice");
+    CHECK(s.doubleTrack(voice, 12, error).empty());
+}

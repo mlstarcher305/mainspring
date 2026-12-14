@@ -488,6 +488,12 @@ public:
     // not frozen. One undo step. Returns the new id, or empty when there is
     // no such track.
     std::string duplicateTrack(const std::string& id, bool withClips = true);
+    // A double: a copy of a track that plays notes (see transposesWithSong),
+    // with its clips, every note moved by `semitones` (1 to 48 either way; 12
+    // is an octave up). The copies are unlinked from the clips they came from
+    // and the track is named for the move ("Lead +12"). One undo step.
+    // Returns the new track's id, or nothing and an error.
+    std::string doubleTrack(const std::string& id, int semitones, std::string& error);
     bool renameTrack(const std::string& id, const std::string& name);
     bool setTrackClock(const std::string& id, const std::string& clock);
     bool setGain(const std::string& id, float gain);

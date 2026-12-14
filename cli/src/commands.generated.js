@@ -1311,7 +1311,7 @@ export const commands = [
     "verb": "duplicate",
     "method": "tracks.duplicate",
     "summary": "Copy a track, with its sounds, settings and clips, right below it.",
-    "description": "The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.",
+    "description": "The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied. With `transpose`, the copy is a double of a part: every note in its clips is moved by that many semitones (12 for an octave up), the copied clips are unlinked from the ones they came from so the two tracks can differ, and the track is named for the move (\"Lead +12\"). Only a track that plays notes can be doubled this way, not a drum track or an audio track.",
     "params": [
       {
         "name": "track",
@@ -1328,6 +1328,14 @@ export const commands = [
         "positional": false,
         "type": "boolean",
         "description": "False to copy the track without its clips. Default true."
+      },
+      {
+        "name": "transpose",
+        "flag": "transpose",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips."
       }
     ],
     "example": {

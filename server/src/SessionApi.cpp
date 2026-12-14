@@ -791,7 +791,12 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     });
     api_.on("tracks.duplicate", [fullTrack, this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);
-        const std::string id = session_.duplicateTrack(p["track"].get<std::string>(), p.value("clips", true));
+        const int transpose = p.value("transpose", 0);
+        std::string error;
+        if (transpose != 0 && !p.value("clips", true)) throw ApiError(errc::InvalidValue, "transpose moves the copied clips, so it needs them: leave clips out");
+        const std::string id = transpose != 0 ? session_.doubleTrack(p["track"].get<std::string>(), transpose, error)
+                                              : session_.duplicateTrack(p["track"].get<std::string>(), p.value("clips", true));
+        if (id.empty() && transpose != 0) throw ApiError(errc::InvalidValue, error);
         if (id.empty()) throw ApiError(errc::Limit, "The track could not be duplicated");
         const SessionState s = session_.state();
         return fullTrack(s, track(s, json(id)));

@@ -2453,16 +2453,17 @@ await ms.tracks.add({ kind: "midi" });
 
 ### tracks.duplicate
 
-Copy a track, with its sounds, settings and clips, right below it. The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.
+Copy a track, with its sounds, settings and clips, right below it. The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied. With `transpose`, the copy is a double of a part: every note in its clips is moved by that many semitones (12 for an octave up), the copied clips are unlinked from the ones they came from so the two tracks can differ, and the track is named for the move ("Lead +12"). Only a track that plays notes can be doubled this way, not a drum track or an audio track.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track to copy. (1 to 64 characters) |
 | `clips` | `boolean` | no | False to copy the track without its clips. Default true. |
+| `transpose` | `number` | no | Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips. (≥ -48, ≤ 48) |
 
 Result: `Track`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
 
 OSC: `/signalbox/tracks/duplicate` with arguments `track`
 
@@ -2711,6 +2712,108 @@ await ms.tracks.duplicate({ track: "bells" });
 
 ```json
 // error 1010
+```
+
+Example, The bells again, an octave up:
+
+```ts
+await ms.tracks.duplicate({ track: "bells", transpose: 12 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.duplicate",
+  "params": {
+    "track": "bells",
+    "transpose": 12
+  }
+}
+```
+
+```json
+{
+  "armed": false,
+  "clips": [],
+  "clock": "b",
+  "gain": 0.8,
+  "id": "t3",
+  "input": {
+    "left": -1,
+    "midi": false,
+    "right": -1
+  },
+  "kind": "midi",
+  "look": {
+    "colour": "",
+    "editor": "piano-roll",
+    "holds": [
+      "midi"
+    ],
+    "kindName": "MIDI",
+    "lane": "notes"
+  },
+  "midiEffects": [],
+  "monitor": "auto",
+  "muted": false,
+  "name": "bells +12",
+  "pan": 0,
+  "player": "stretch",
+  "slots": [
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 0,
+      "kind": "builtin",
+      "loaded": "Basic synth",
+      "loading": false,
+      "name": "synth",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 1,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 2,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 3,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 4,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    }
+  ],
+  "solo": false
+}
 ```
 
 ### tracks.remove

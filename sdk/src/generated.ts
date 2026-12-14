@@ -2145,6 +2145,8 @@ export interface TracksDuplicateParams {
   track: TrackId;
   /** False to copy the track without its clips. Default true. */
   clips?: boolean;
+  /** Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips. */
+  transpose?: number;
 }
 
 /** Result of tracks.duplicate. */
@@ -6345,8 +6347,8 @@ export class GeneratedApi {
     add: (params: TracksAddParams): Promise<TracksAddResult> => this.caller.call("tracks.add", params ?? {}),
     /**
      * Copy a track, with its sounds, settings and clips, right below it.
-     * The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.
-     * Errors: NotFound, ShowLocked.
+     * The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied. With `transpose`, the copy is a double of a part: every note in its clips is moved by that many semitones (12 for an octave up), the copied clips are unlinked from the ones they came from so the two tracks can differ, and the track is named for the move ("Lead +12"). Only a track that plays notes can be doubled this way, not a drum track or an audio track.
+     * Errors: NotFound, ShowLocked, InvalidValue.
      */
     duplicate: (params: TracksDuplicateParams): Promise<TracksDuplicateResult> => this.caller.call("tracks.duplicate", params ?? {}),
     /**

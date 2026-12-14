@@ -616,11 +616,12 @@ signalbox tracks add midi --name Lead --clock b
 Copy a track, with its sounds, settings and clips, right below it.
 
 ```
-signalbox tracks duplicate <track> [--clips]
+signalbox tracks duplicate <track> [--clips] [--transpose <integer>]
 ```
 
 - `<track>` (string): The track to copy.
 - `--clips` (boolean): False to copy the track without its clips. Default true.
+- `--transpose` (integer): Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips.
 
 Example, a second bells track:
 
