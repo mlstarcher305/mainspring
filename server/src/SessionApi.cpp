@@ -943,6 +943,31 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (changed < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
         return json{{"changed", changed}, {"clip", clipById(t, c)}};
     });
+    api_.on("clips.transpose", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        std::vector<int> which;
+        if (p.contains("notes"))
+            for (const auto& i : p["notes"]) which.push_back(i.get<int>());
+        if (p.contains("notes") && which.empty()) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const bool inKey = p.value("inKey", false);
+        const int changed = session_.transposeClip(t, c, p["steps"].get<int>(), inKey, which);
+        if (changed < 0)
+            throw ApiError(errc::InvalidValue, inKey ? "The track's clock has no key where clip '" + c + "' starts: set one with clocks.setKey"
+                                                     : "Clip '" + c + "' is not a MIDI clip");
+        return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.scaleNotes", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        std::vector<int> which;
+        if (p.contains("notes"))
+            for (const auto& i : p["notes"]) which.push_back(i.get<int>());
+        if (p.contains("notes") && which.empty()) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const int changed = session_.scaleClipNotes(t, c, p["factor"].get<double>(), which);
+        if (changed < 0) throw ApiError(errc::InvalidValue, "factor must be from 1/16 to 16");
+        return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
     api_.on("clips.humanize", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);  // throws NotFound

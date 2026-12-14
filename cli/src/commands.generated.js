@@ -1875,6 +1875,116 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "transpose",
+    "method": "clips.transpose",
+    "summary": "Move the notes of a MIDI clip up or down.",
+    "description": "Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step (\"Transpose\"); nothing is recorded when no note changes.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "steps",
+        "flag": "steps",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "How far: semitones, or steps of the key with inKey. 12 is an octave up, -12 an octave down (7 and -7 with inKey in a seven-note scale)."
+      },
+      {
+        "name": "inKey",
+        "flag": "in-key",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "True to move by steps of the clock's key where the clip starts. InvalidValue when the clock has no key there. Default false."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Up an octave",
+      "argv": [
+        "clips",
+        "transpose",
+        "drums",
+        "c1",
+        "12"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "scale-notes",
+    "method": "clips.scaleNotes",
+    "summary": "Play a MIDI clip's notes at half speed, double speed or anything between.",
+    "description": "Makes notes last factor times as long and sit factor times as far apart: 2 is half speed, 0.5 double speed. Without notes the whole clip is stretched (its notes, controller points, length, loop and offset), so it plays the same music in factor times the time; clips after it on the lane are not moved. With notes only those move, measured from the earliest of them, and the clip grows to the next quarter that holds them if they pass its end. One undo step (\"Change speed\").",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "factor",
+        "flag": "factor",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "How many times as long: 2 for half speed, 0.5 for double speed. From 1/16 to 16."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Half speed",
+      "argv": [
+        "clips",
+        "scale-notes",
+        "drums",
+        "c1",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "humanize",
     "method": "clips.humanize",
     "summary": "Loosen the timing and velocity of a MIDI clip's notes.",

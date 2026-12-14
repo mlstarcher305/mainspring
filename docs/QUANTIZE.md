@@ -24,6 +24,24 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
 - **Glide: slide each note into the next.** Each note bends into the pitch of the one after it over its last
   sixteenth. See [MPE.md](MPE.md); from the API it is `clips.glide`.
 
+- **Transpose.** Up or down an octave or a semitone, and, when the clock has a key, a step or a third of
+  that key: a line moved in the key stays in the key (C E G up a third in C major is E G B), and a note
+  outside the key counts from the key's nearest note. A note that would leave the 128 MIDI notes stays where
+  it is. From the API: `clips.transpose {track, clip, steps, inKey?, notes?}`; with `inKey` a step is the
+  next note of the key the track's clock is in where the clip starts ([KEYS.md](KEYS.md)).
+- **Half speed** and **Double speed.** Every note lasts twice (or half) as long and sits twice (or half) as
+  far apart. With no notes selected the whole clip is stretched with them, its controller points, length
+  and loop too, so it plays the same music in twice or half the time; clips after it on the lane stay
+  where they are. With notes selected only they move, measured from the earliest of them, and the clip
+  grows if they pass its end. From the API: `clips.scaleNotes {track, clip, factor, notes?}`, where
+  `factor` is how many times as long (2 is half speed, 0.5 double speed, anything from 1/16 to 16).
+
+```sh
+signalbox clips transpose keys c1 12
+signalbox clips transpose keys c1 2 --in-key
+signalbox clips scale-notes keys c1 2
+```
+
 Grid lines are the timeline's. A clip that starts between lines still has its notes land on the bar
 grid you see in the arrangement.
 

@@ -117,7 +117,7 @@ PianoRoll::PianoRoll(Session& session) : session_(session) {
     };
     root_.setEnabled(false);
     addAndMakeVisible(scale_);
-    tools_.setTooltip("Quantize, humanize, legato, fit to scale, chords (on the selection, or every note); write the clip as pattern text");
+    tools_.setTooltip("Quantize, humanize, legato, transpose, half and double speed, fit to scale, chords (on the selection, or every note); write the clip as pattern text");
     tools_.onClick = [this] { showTools(); };
     addAndMakeVisible(tools_);
     lanesButton_.setTooltip("One lane per trigger (the drum kit's sounds, or triggers you add) instead of piano keys");
@@ -1612,6 +1612,19 @@ void PianoRoll::showTools() {
     for (size_t i = 0; i < chords().size(); ++i)
         chordMenu.addItem(100 + static_cast<int>(i), chords()[i].name, i > 0 || hasScale);
     m.addSubMenu("Add a chord on each note", chordMenu);
+    juce::PopupMenu transpose;
+    transpose.addItem(20, "Up an octave");
+    transpose.addItem(21, "Down an octave");
+    transpose.addItem(22, "Up a semitone");
+    transpose.addItem(23, "Down a semitone");
+    transpose.addSeparator();
+    transpose.addItem(24, "Up a step of the key", hasScale);
+    transpose.addItem(25, "Down a step of the key", hasScale);
+    transpose.addItem(26, "Up a third in the key", hasScale);
+    transpose.addItem(27, "Down a third in the key", hasScale);
+    m.addSubMenu("Transpose", transpose);
+    m.addItem(30, "Half speed: twice as long");
+    m.addItem(31, "Double speed: half as long");
     m.addSeparator();
     m.addItem(8, "Write as pattern text", true, patternRow());
     m.addSeparator();
@@ -1649,6 +1662,17 @@ void PianoRoll::showTools() {
         if (r == 9) {
             // Each note bends to the next one's pitch over its last sixteenth (MPE note bends).
             self.session_.glideClip(self.trackId_, self.clipId_, 0.25, std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r >= 20 && r <= 27) {
+            static const int kSteps[] = {12, -12, 1, -1, 1, -1, 2, -2};
+            self.session_.transposeClip(self.trackId_, self.clipId_, kSteps[r - 20], r >= 24,
+                                        std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r == 30 || r == 31) {
+            self.session_.scaleClipNotes(self.trackId_, self.clipId_, r == 30 ? 2.0 : 0.5,
+                                         std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
         if (r == 10 || r == 11) {

@@ -792,6 +792,45 @@ Example, close the gaps in a line:
 signalbox clips legato drums c1
 ```
 
+### signalbox clips transpose
+
+Move the notes of a MIDI clip up or down.
+
+```
+signalbox clips transpose <track> <clip> <steps> [--in-key] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<steps>` (integer): How far: semitones, or steps of the key with inKey. 12 is an octave up, -12 an octave down (7 and -7 with inKey in a seven-note scale).
+- `--in-key` (boolean): True to move by steps of the clock's key where the clip starts. InvalidValue when the clock has no key there. Default false.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, up an octave:
+
+```sh
+signalbox clips transpose drums c1 12
+```
+
+### signalbox clips scale-notes
+
+Play a MIDI clip's notes at half speed, double speed or anything between.
+
+```
+signalbox clips scale-notes <track> <clip> <factor> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<factor>` (number): How many times as long: 2 for half speed, 0.5 for double speed. From 1/16 to 16.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, half speed:
+
+```sh
+signalbox clips scale-notes drums c1 2
+```
+
 ### signalbox clips humanize
 
 Loosen the timing and velocity of a MIDI clip's notes.

@@ -620,6 +620,21 @@ public:
     int legatoClip(const std::string& trackId, const std::string& clipId, const std::vector<int>& which = {});
     int humanizeClip(const std::string& trackId, const std::string& clipId, double timing, float velocity, uint32_t seed,
                      const std::vector<int>& which = {});
+    // Transposes a MIDI clip's notes (see transposeNotes; undoable,
+    // "Transpose"): by semitones, or with `inKey` by steps of the key the
+    // track's clock is in where the clip starts. Returns how many notes
+    // changed, or -1 when there is no such MIDI clip, or `inKey` is asked for
+    // and the clock has no key there.
+    int transposeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey = false,
+                      const std::vector<int>& which = {});
+    // Half speed, double speed and anything between (see scaleNoteTimes;
+    // undoable, "Change speed"). With `which` empty the whole clip is
+    // stretched: its notes, controller points, length, loop and offset, so
+    // it plays the same music in `factor` times the time. With notes chosen
+    // only they move, and the clip grows if they pass its end. Returns how
+    // many notes changed, or -1 when there is no such MIDI clip or the
+    // factor is not from 1/16 to 16.
+    int scaleClipNotes(const std::string& trackId, const std::string& clipId, double factor, const std::vector<int>& which = {});
     // Strums the chords of a MIDI clip (see strumNotes; undoable, "Strum").
     // Returns how many notes changed, or -1 when there is no such MIDI clip
     // or the step is not above 0.

@@ -1911,6 +1911,56 @@ int Session::humanizeClip(const std::string& trackId, const std::string& clipId,
                          [&](std::vector<ClipNote>& notes) { return humanizeNotes(notes, which, timing, velocity, seed); });
 }
 
+int Session::transposeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey, const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    const Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi) return -1;
+    int root = 0;
+    uint16_t mask = 0;
+    if (inKey) {
+        const ClockModel* clock = findClockModel(m->clock);
+        if (!clock) return -1;
+        int keyRoot = clock->keyRoot;
+        const std::string* scale = &clock->keyScale;
+        for (const auto& k : clock->keyChanges)
+            if (k.quarter <= c->start + 1e-9) {
+                keyRoot = k.root;
+                scale = &k.scale;
+            }
+        const ScaleDef* def = scale->empty() ? nullptr : findScale(*scale);
+        if (!def) return -1;
+        root = keyRoot;
+        mask = def->mask;
+    }
+    return editClipNotes(trackId, clipId, "Transpose",
+                         [&](std::vector<ClipNote>& notes) { return transposeNotes(notes, which, steps, root, mask); });
+}
+
+int Session::scaleClipNotes(const std::string& trackId, const std::string& clipId, double factor, const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi || !std::isfinite(factor) || factor < 1.0 / 16.0 || factor > 16.0) return -1;
+    auto notes = c->notes;
+    const int changed = scaleNoteTimes(notes, which, factor);
+    if (changed <= 0) return changed;  // nothing changed: no undo step
+    EditScope editScope(*this, "Change speed");
+    c->notes = std::move(notes);
+    if (which.empty()) {
+        for (auto& k : c->controls) k.quarter *= factor;
+        c->length = std::max(c->length * factor, 1.0 / 64.0);
+        c->loopLength *= factor;
+        c->offset *= factor;
+    } else {
+        // Chosen notes that now pass the end: the clip grows to the next whole quarter that holds them.
+        double end = 0.0;
+        for (const auto& n : c->notes) end = std::max(end, n.start + n.length);
+        if (c->loopLength <= 0.0 && end > c->length + 1e-9) c->length = std::ceil(end - 1e-9);
+    }
+    keepLaneClear(*m, clipId);
+    clipsChanged(*m);
+    return changed;
+}
+
 int Session::strumClip(const std::string& trackId, const std::string& clipId, double step, bool down, const std::vector<int>& which) {
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;

@@ -3389,6 +3389,389 @@ await ms.clips.legato({ track: "drums", clip: "c1" });
 }
 ```
 
+### clips.transpose
+
+Move the notes of a MIDI clip up or down. Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `steps` | `number` | yes | How far: semitones, or steps of the key with inKey. 12 is an octave up, -12 an octave down (7 and -7 with inKey in a seven-note scale). (≥ -127, ≤ 127) |
+| `inKey` | `boolean` | no | True to move by steps of the clock's key where the clip starts. InvalidValue when the clock has no key there. Default false. |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes moved. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Up an octave (after clips.addMidi):
+
+```ts
+await ms.clips.transpose({ track: "drums", clip: "c1", steps: 12 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.transpose",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "steps": 12
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 72,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 76,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 79,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, Up a third in C major (after clocks.setKey, clips.addMidi):
+
+```ts
+await ms.clips.transpose({ track: "drums", clip: "c1", steps: 2, inKey: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.transpose",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "steps": 2,
+    "inKey": true
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 71,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, Only the first note, down a semitone (after clips.addMidi):
+
+```ts
+await ms.clips.transpose({ track: "drums", clip: "c1", steps: -1, notes: [0] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.transpose",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "steps": -1,
+    "notes": [
+      0
+    ]
+  }
+}
+```
+
+```json
+{
+  "changed": 1,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 59,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, In key on a clock with no key (after clips.addMidi):
+
+```ts
+await ms.clips.transpose({ track: "drums", clip: "c1", steps: 1, inKey: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.transpose",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "steps": 1,
+    "inKey": true
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clips.scaleNotes
+
+Play a MIDI clip's notes at half speed, double speed or anything between. Makes notes last factor times as long and sit factor times as far apart: 2 is half speed, 0.5 double speed. Without notes the whole clip is stretched (its notes, controller points, length, loop and offset), so it plays the same music in factor times the time; clips after it on the lane are not moved. With notes only those move, measured from the earliest of them, and the clip grows to the next quarter that holds them if they pass its end. One undo step ("Change speed").
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `factor` | `number` | yes | How many times as long: 2 for half speed, 0.5 for double speed. From 1/16 to 16. (≥ 0.0625, ≤ 16) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes changed. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Half speed (after clips.addMidi):
+
+```ts
+await ms.clips.scaleNotes({ track: "drums", clip: "c1", factor: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.scaleNotes",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "factor": 2
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 8,
+    "notes": [
+      {
+        "start": 0,
+        "length": 2,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 4,
+        "length": 4,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, Double speed (after clips.addMidi):
+
+```ts
+await ms.clips.scaleNotes({ track: "drums", clip: "c1", factor: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.scaleNotes",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "factor": 0.5
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 2,
+    "notes": [
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 0.5,
+        "length": 0.5,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, Stretch the last two notes (after clips.addMidi):
+
+```ts
+await ms.clips.scaleNotes({ track: "drums", clip: "c1", factor: 2, notes: [1, 2] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.scaleNotes",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "factor": 2,
+    "notes": [
+      1,
+      2
+    ]
+  }
+}
+```
+
+```json
+{
+  "changed": 2,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 7,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 2,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 3,
+        "length": 4,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
 ### clips.humanize
 
 Loosen the timing and velocity of a MIDI clip's notes. Moves each note's start a little earlier or later and its velocity a little up or down, by chance, so a line drawn on the grid sounds played. Starts never go below 0 and velocities stay from 0.05 to 1. Give `seed` to get the same result every time; without it every call differs. One undo step ("Humanize").

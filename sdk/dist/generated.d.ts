@@ -2087,6 +2087,42 @@ export type ClipsLegatoResult = {
     changed: number;
     clip: Clip;
 };
+/** Parameters of clips.transpose. */
+export interface ClipsTransposeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How far: semitones, or steps of the key with inKey. 12 is an octave up, -12 an octave down (7 and -7 with inKey in a seven-note scale). */
+    steps: number;
+    /** True to move by steps of the clock's key where the clip starts. InvalidValue when the clock has no key there. Default false. */
+    inKey?: boolean;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.transpose. */
+export type ClipsTransposeResult = {
+    /** How many notes moved. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.scaleNotes. */
+export interface ClipsScaleNotesParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How many times as long: 2 for half speed, 0.5 for double speed. From 1/16 to 16. */
+    factor: number;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.scaleNotes. */
+export type ClipsScaleNotesResult = {
+    /** How many notes changed. */
+    changed: number;
+    clip: Clip;
+};
 /** Parameters of clips.humanize. */
 export interface ClipsHumanizeParams {
     /** The track's id. */
@@ -4486,6 +4522,14 @@ export interface Methods {
         params: ClipsLegatoParams;
         result: ClipsLegatoResult;
     };
+    "clips.transpose": {
+        params: ClipsTransposeParams;
+        result: ClipsTransposeResult;
+    };
+    "clips.scaleNotes": {
+        params: ClipsScaleNotesParams;
+        result: ClipsScaleNotesResult;
+    };
     "clips.humanize": {
         params: ClipsHumanizeParams;
         result: ClipsHumanizeResult;
@@ -5678,6 +5722,18 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         legato: (params: ClipsLegatoParams) => Promise<ClipsLegatoResult>;
+        /**
+         * Move the notes of a MIDI clip up or down.
+         * Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        transpose: (params: ClipsTransposeParams) => Promise<ClipsTransposeResult>;
+        /**
+         * Play a MIDI clip's notes at half speed, double speed or anything between.
+         * Makes notes last factor times as long and sit factor times as far apart: 2 is half speed, 0.5 double speed. Without notes the whole clip is stretched (its notes, controller points, length, loop and offset), so it plays the same music in factor times the time; clips after it on the lane are not moved. With notes only those move, measured from the earliest of them, and the clip grows to the next quarter that holds them if they pass its end. One undo step ("Change speed").
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        scaleNotes: (params: ClipsScaleNotesParams) => Promise<ClipsScaleNotesResult>;
         /**
          * Loosen the timing and velocity of a MIDI clip's notes.
          * Moves each note's start a little earlier or later and its velocity a little up or down, by chance, so a line drawn on the grid sounds played. Starts never go below 0 and velocities stay from 0.05 to 1. Give `seed` to get the same result every time; without it every call differs. One undo step ("Humanize").

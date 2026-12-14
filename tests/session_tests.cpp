@@ -2112,6 +2112,91 @@ TEST_SUITE("session") {
     }
 }
 
+TEST_CASE("transpose and change speed: by semitones or in the key, the whole clip or chosen notes") {
+    using namespace signalbox;
+    // Semitones; a note that would leave the 128 notes stays.
+    std::vector<ClipNote> notes = {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 64, 0.8f}, {2.0, 2.0, 120, 0.8f}};
+    CHECK(transposeNotes(notes, {}, 12) == 2);
+    CHECK(notes[0].pitch == 72);
+    CHECK(notes[1].pitch == 76);
+    CHECK(notes[2].pitch == 120);
+    CHECK(transposeNotes(notes, {0}, -24) == 1);
+    CHECK(notes[0].pitch == 48);
+    CHECK(transposeNotes(notes, {}, 0) == 0);
+    // In C major: steps of the scale, and a note outside it counts from the nearest inside.
+    const uint16_t major = findScale("major")->mask;
+    std::vector<ClipNote> line = {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 64, 0.8f}, {2.0, 1.0, 71, 0.8f}, {3.0, 1.0, 61, 0.8f}};
+    CHECK(transposeNotes(line, {}, 2, 0, major) == 4);
+    CHECK(line[0].pitch == 64);  // C to E
+    CHECK(line[1].pitch == 67);  // E to G
+    CHECK(line[2].pitch == 74);  // B to D
+    CHECK(line[3].pitch == 64);  // C sharp counts as C
+    CHECK(transposeNotes(line, {}, -7, 0, major) == 4);
+    CHECK(line[0].pitch == 52);  // a seven-note scale: seven steps is an octave
+    // In D major the same step lands on F sharp.
+    std::vector<ClipNote> d = {{0.0, 1.0, 62, 0.8f}};
+    CHECK(transposeNotes(d, {}, 2, 2, major) == 1);
+    CHECK(d[0].pitch == 66);
+
+    // Speed: every note from the clip's start, chosen notes from the earliest of them.
+    std::vector<ClipNote> run = {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 62, 0.8f}, {2.0, 2.0, 64, 0.8f}};
+    run[2].expression = {{1.0, NoteExpression::Bend, 2.0f}};
+    CHECK(scaleNoteTimes(run, {}, 2.0) == 3);
+    CHECK(run[1].start == 2.0);
+    CHECK(run[1].length == 2.0);
+    CHECK(run[2].start == 4.0);
+    CHECK(run[2].expression[0].at == 2.0);
+    CHECK(scaleNoteTimes(run, {1, 2}, 0.5) == 2);
+    CHECK(run[0].start == 0.0);
+    CHECK(run[1].start == 2.0);  // the phrase stays where it begins
+    CHECK(run[1].length == 1.0);
+    CHECK(run[2].start == 3.0);
+    CHECK(scaleNoteTimes(run, {}, 1.0) == 0);
+    CHECK(scaleNoteTimes(run, {}, 100.0) == 0);
+
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string clock = s.state().tracks.back().clock;
+    const std::string c = s.addMidiClip(t, 4.0, 4.0, {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 64, 0.8f}, {2.0, 2.0, 67, 0.8f}});
+    auto clip = [&] { return s.state().tracks.back().clips[0]; };
+    const size_t steps = s.history().undo.size();
+    CHECK(s.transposeClip(t, c, 12) == 3);
+    CHECK(clip().notes[0].pitch == 72);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Transpose");
+    // No key on the clock: in key is refused, and nothing is recorded.
+    CHECK(s.transposeClip(t, c, 1, true) == -1);
+    CHECK(s.history().undo.size() == steps + 1);
+    std::string error;
+    REQUIRE_MESSAGE(s.setClockKey(clock, 7, "major", error), error);  // G major
+    CHECK(s.transposeClip(t, c, 1, true) == 3);
+    CHECK(clip().notes[0].pitch == 74);  // C to D
+    CHECK(clip().notes[1].pitch == 78);  // E to F sharp
+    CHECK(clip().notes[2].pitch == 81);  // G to A
+    CHECK(s.transposeClip(t, "nothing", 1) == -1);
+
+    // Half speed: the clip plays the same music in twice the time.
+    CHECK(s.scaleClipNotes(t, c, 2.0) == 3);
+    CHECK(clip().length == doctest::Approx(8.0));
+    CHECK(clip().start == doctest::Approx(4.0));
+    CHECK(clip().notes[2].start == doctest::Approx(4.0));
+    CHECK(clip().notes[2].length == doctest::Approx(4.0));
+    CHECK(s.history().undo.back() == "Change speed");
+    REQUIRE(s.undo());
+    CHECK(clip().length == doctest::Approx(4.0));
+    CHECK(clip().notes[2].start == doctest::Approx(2.0));
+    // Chosen notes: the clip grows to hold them.
+    CHECK(s.scaleClipNotes(t, c, 2.0, {1, 2}) == 2);
+    CHECK(clip().notes[0].start == doctest::Approx(0.0));
+    CHECK(clip().notes[1].start == doctest::Approx(1.0));
+    CHECK(clip().notes[2].start == doctest::Approx(3.0));
+    CHECK(clip().notes[2].length == doctest::Approx(4.0));
+    CHECK(clip().length == doctest::Approx(7.0));
+    CHECK(s.scaleClipNotes(t, c, 0.01) == -1);
+    CHECK(s.scaleClipNotes(t, c, 1.0) == 0);
+}
+
 TEST_CASE("legato and humanize: note tools that edit a clip in one undo step") {
     std::vector<ClipNote> line = {{0.0, 0.25, 60, 0.8f}, {1.0, 3.0, 64, 0.8f}, {1.0, 0.1, 67, 0.8f}, {2.5, 0.25, 62, 0.8f}};
     CHECK(legatoNotes(line) == 3);
