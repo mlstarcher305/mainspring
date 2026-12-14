@@ -83,6 +83,12 @@ colour, a part with no number gets eight bars, and markers that were in the way 
 `markers.writeForm {text, clock?, at?}`; the reader behind it is `parseSongForm` in
 `engine/include/signalbox/SongForm.h`.
 
+Once there are markers, the same menu has **Edit the song's sections...**: the form the markers make now is
+already in the box (`Intro 4 | Verse 8 | Chorus 8`), so making the second verse twice as long or adding a
+bridge is a matter of changing the text. It is written again from the first marker and replaces every marker there was. Only the markers move;
+clips stay where they are. Over the API, `markers.form {clock?}` returns `{clock, text, at}` to change and
+hand back to `markers.writeForm` with `replace: true`, which also clears the markers after the new form's end.
+
 ```js
 const { marker } = await sb.markers.duplicateSection({ id: "m2" });  // the copy's marker
 await sb.markers.removeSection({ id: marker.id });                    // and out again

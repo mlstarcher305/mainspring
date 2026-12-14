@@ -312,7 +312,7 @@ private:
     // spot in the markers lane, or an empty spot on a track's lane (`trackId`).
     // `seconds` is where the pointer was; `free` (Alt) skips snapping.
     void timelineMenu(double seconds, bool free, const std::string& trackId = {});
-    void typeSongForm(double seconds);
+    void typeSongForm(double seconds, const std::string& now = {});
 
     ArrangeHost& host_;
     SessionState state_;

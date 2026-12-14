@@ -6861,6 +6861,14 @@ export const commands = [
         "positional": false,
         "type": "number",
         "description": "Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0."
+      },
+      {
+        "name": "replace",
+        "flag": "replace",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "`true` also removes the markers after the end of the form, so a changed form replaces the old one whole. Default `false`: only markers inside the stretch the form covers go."
       }
     ],
     "example": {
@@ -6869,6 +6877,30 @@ export const commands = [
         "markers",
         "write-form",
         "Intro 2 | Verse 4 | Chorus 4 | Verse 4"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "form",
+    "method": "markers.form",
+    "summary": "Read the song's sections back as text.",
+    "description": "The markers as a form, `Intro 4 | Verse 8 | Chorus 8`: each marker's name and how many bars of the clock lie between it and the next marker (to the nearest bar, one at least). A last marker named `End` closes the form and is not a section; without one, the last section runs to the end of the last clip, and has no number when nothing follows its marker. Change the text and hand it to `markers.writeForm` with `at` to lay the song out again. Changes nothing. `text` is empty when the project has no markers.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The clock whose bars are counted. The first clock when left out."
+      }
+    ],
+    "example": {
+      "name": "Two sections and an End marker at 120 BPM in 4/4",
+      "argv": [
+        "markers",
+        "form"
       ]
     }
   },

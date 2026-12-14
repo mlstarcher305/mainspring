@@ -1976,6 +1976,14 @@ private:
             slice.addItem(17, "At every bar");
             slice.addItem(18, "At every quarter note");
             slice.addItem(19, "At every eighth note");
+            // Id 35: at the song's markers that fall inside the clip.
+            bool markerInside = false;
+            for (const auto& mk : session().markers()) {
+                const double q = session().quarterAt(info_.clock, mk.seconds);
+                if (q > c.start + 1.0 / 64.0 && q < end - 1.0 / 64.0) markerInside = true;
+            }
+            slice.addSeparator();
+            slice.addItem(35, "At the markers", markerInside);
             m.addSubMenu("Slice", slice);
         }
         m.addItem(30, "Join selected clips", owner_.canJoin());
@@ -2190,6 +2198,12 @@ private:
                 std::string error;
                 const auto cuts = s.gridCuts(t, clip.id, r == 17 ? 0.0 : r == 18 ? 1.0 : 0.5);
                 if (!cuts.empty()) s.sliceClip(t, clip.id, cuts, error);
+            }
+            if (r == 35) {
+                std::string error;
+                std::vector<double> cuts;
+                for (const auto& mk : s.markers()) cuts.push_back(s.quarterAt(safe->info_.clock, mk.seconds));
+                s.sliceClip(t, clip.id, cuts, error);
             }
             if (r == 33 || r == 34) {
                 std::vector<std::pair<double, std::string>> mine;
@@ -4179,18 +4193,18 @@ void ArrangeView::addMarkerAtPlayhead() {
 }
 
 // Asks for the song's form ("Intro 4 | Verse 8 | Chorus 8") and lays it out as markers from the bar at `seconds`.
-void ArrangeView::typeSongForm(double seconds) {
+void ArrangeView::typeSongForm(double seconds, const std::string& now) {
     auto* w = new juce::AlertWindow("Type the song's sections", "A name and a number of bars each:  Intro 4 | Verse 8 | Chorus 8",
                                     juce::MessageBoxIconType::NoIcon);
-    w->addTextEditor("form", {}, "Sections");
+    w->addTextEditor("form", juce::String(now), "Sections");
     w->addButton("Write", 1, juce::KeyPress(juce::KeyPress::returnKey));
     w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
-    w->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<ArrangeView>(this), w, seconds](int ok) {
+    w->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<ArrangeView>(this), w, seconds, edit = !now.empty()](int ok) {
                            if (!safe || !ok) return;
                            const auto text = w->getTextEditorContents("form").trim().toStdString();
                            if (text.empty()) return;
                            std::string error;
-                           if (safe->host_.session().writeSongForm(safe->referenceClock(), text, seconds, error).empty())
+                           if (safe->host_.session().writeSongForm(safe->referenceClock(), text, seconds, error, edit).empty())
                                safe->host_.log("Sections: " + juce::String(error));
                            safe->markerLane_->repaint();
                        }),
@@ -4226,6 +4240,15 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
     m.addItem("Type the song's sections...", open, false, [safe, at] {
         if (safe) safe->typeSongForm(at);
     });
+    {
+        // The form the markers make now, to change and write again from the first marker.
+        double first = 0.0;
+        const std::string now = host_.session().songForm(referenceClock(), first);
+        if (!now.empty())
+            m.addItem("Edit the song's sections...", open, false, [safe, first, now] {
+                if (safe) safe->typeSongForm(first, now);
+            });
+    }
     m.addItem("Move the playhead here", [safe, at] {
         if (safe) safe->host_.session().locateSeconds(at);
     });

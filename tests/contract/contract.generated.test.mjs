@@ -1334,6 +1334,11 @@ describe("markers.writeForm", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.writeForm", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.form", () => {
+  test("example: Two sections and an End marker at 120 BPM in 4/4", () => withServer([{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":10,"name":"Chorus"}},{"method":"markers.add","params":{"seconds":26,"name":"End"}}], (s) => expectResult(s, "markers.form", {}, {"clock":"a","text":"Verse 4 | Chorus 8","at":2}, ["/clock","/text","/at"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.form", { notAParam: 1 }, -32602)));
+});
+
 describe("markers.update", () => {
   test("example: Move a marker", () => withServer([{"method":"markers.add","params":{"seconds":32,"name":"Chorus"}}], (s) => expectResult(s, "markers.update", {"id":"m1","seconds":40}, {"id":"m1","name":"Chorus","seconds":40,"colour":null}, ["/seconds","/name"])));
   test("emits markers.changed", () => withServer([{"method":"markers.add","params":{"seconds":32,"name":"Chorus"}}], (s) => expectEvent(s, "markers.update", {"id":"m1","seconds":40}, "markers.changed")));

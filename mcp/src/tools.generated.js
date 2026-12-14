@@ -6991,11 +6991,38 @@ export const tools = [
           "type": "number",
           "minimum": 0,
           "description": "Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0."
+        },
+        "replace": {
+          "type": "boolean",
+          "description": "`true` also removes the markers after the end of the form, so a changed form replaces the old one whole. Default `false`: only markers inside the stretch the form covers go."
         }
       },
       "required": [
         "text"
       ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_form",
+    "method": "markers.form",
+    "description": "Read the song's sections back as text.\n\nThe markers as a form, `Intro 4 | Verse 8 | Chorus 8`: each marker's name and how many bars of the clock lie between it and the next marker (to the nearest bar, one at least). A last marker named `End` closes the form and is not a section; without one, the last section runs to the end of the last clip, and has no number when nothing follows its marker. Change the text and hand it to `markers.writeForm` with `at` to lay the song out again. Changes nothing. `text` is empty when the project has no markers.\n\nCan fail with: 1001 Not found; 1004 Invalid value.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock whose bars are counted. The first clock when left out."
+        }
+      },
+      "required": [],
       "additionalProperties": false
     },
     "annotations": {
