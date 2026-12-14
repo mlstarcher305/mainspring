@@ -225,6 +225,7 @@ of your own away. Choosing a preset is one undo step.
 | Bounce (pack) | Dropped ball, Ping pong ball, Heavy ball, Coin spinning down, One late knock, Flam |
 | Trill (pack) | Trill, Fast trill, From the note above, Mordent below, Tremolo in thirds, Octave shake, Slow rocking fifth |
 | Grace (pack) | From below, From above, Scoop into the phrase, Piper's cut, Quick flick, Slow lean, From a third below |
+| Voices (pack) | Four voices, Six voices, Eight voices, Two voices, keep the bass, Three voices, keep the top, First four keys only, Sixteen, to spare the computer |
 
 Where they are kept:
 
