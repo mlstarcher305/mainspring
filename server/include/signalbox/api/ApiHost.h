@@ -58,6 +58,14 @@ std::vector<ModulePreset> modulePresets(const std::string& modulesDir, const std
 // their own.
 std::string currentPreset(const std::vector<ModulePreset>& presets, const std::vector<ParameterValueInfo>& now);
 
+// A built-in project template as the session can open it. A template names
+// the bundled sounds it loads by where they sit in the bundled modules
+// folder ("instruments/piano.dsp"); this puts `bundledModulesDir` in front.
+// A slot whose sound is not there (no folder, or no such file) is taken out,
+// so the template still opens: a MIDI track that also names an "instrument"
+// plays that one. Text that is not a project comes back as it was.
+std::string builtinTemplateText(const std::string& text, const std::string& bundledModulesDir);
+
 class ApiHost {
 public:
     struct Options {

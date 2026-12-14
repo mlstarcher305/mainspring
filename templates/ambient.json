@@ -1,0 +1,27 @@
+{
+  "format": "signalbox-project", "version": 1,
+  "template": {"name": "Ambient", "description": "Glass, air, a felt piano, chimes, weather and a drone, all feeding a long shimmer, at 72 BPM."},
+  "clocks": [{"id": "A", "bpm": 72, "meter": [4, 4]}],
+  "tracks": [
+    {"id": "t1", "name": "Glass", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/glass.dsp"}]},
+    {"id": "t2", "name": "Air", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/air.dsp"}]},
+    {"id": "t3", "name": "Piano", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/piano.dsp"}]},
+    {"id": "t4", "name": "Chimes", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/chimes.dsp"}]},
+    {"id": "t5", "name": "Weather", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/weather.dsp"}]},
+    {"id": "t6", "name": "Drone", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/drone.dsp"}]}
+  ],
+  "mixer": {"routing": 2, "mixTarget": "out:1-2",
+    "groups": [
+      {"id": "main", "name": "Main", "mode": "sum", "output": "out:1-2"},
+      {"id": "g1", "name": "Shimmer", "mode": "sum", "output": "main", "slots": [{"kind": "faust", "path": "effects/shimmer.dsp"}], "parameters": {"0:length": 0.8, "0:shimmer": 0.6, "0:mix": 1}}
+    ],
+    "tracks": {
+      "t1": {"output": "main", "sends": [{"bus": "g1", "level": 0.35, "preFader": false}]},
+      "t2": {"output": "main", "sends": [{"bus": "g1", "level": 0.3, "preFader": false}]},
+      "t3": {"output": "main", "parameters": {"0:hammer": 0.1, "0:felt": 0.85, "0:decay": 5, "0:detune": 0.1, "0:width": 0.4, "0:body": 0.7, "0:volume": -3}, "sends": [{"bus": "g1", "level": 0.4, "preFader": false}]},
+      "t4": {"output": "main", "parameters": {"0:order": 2, "0:bars": 6, "0:sweep": 4, "0:span": 1.4, "0:tuning": 1, "0:ring": 3}, "sends": [{"bus": "g1", "level": 0.3, "preFader": false}]},
+      "t5": {"output": "main", "parameters": {"0:scene": 2, "0:strength": 0.25, "0:gusts": 0.6, "0:pace": 0.3, "0:tone": 0.4}},
+      "t6": {"output": "main", "parameters": {"0:attack": 3, "0:release": 5, "0:harmonics": 0.5, "0:sub": 0.2, "0:drift": 6, "0:motion": 0.5, "0:air": 0.1}, "sends": [{"bus": "g1", "level": 0.2, "preFader": false}]}
+    }
+  }
+}

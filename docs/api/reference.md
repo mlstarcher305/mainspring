@@ -5335,6 +5335,36 @@ await ms.project.templates();
 {
   "templates": [
     {
+      "id": "ambient",
+      "name": "Ambient",
+      "description": "Glass, air, a felt piano, chimes, weather and a drone, all feeding a long shimmer, at 72 BPM.",
+      "builtin": true
+    },
+    {
+      "id": "band",
+      "name": "Band",
+      "description": "Drums, bass guitar, electric guitar, piano and organ, a vocal track and a shared room, at 110 BPM.",
+      "builtin": true
+    },
+    {
+      "id": "electronic",
+      "name": "Electronic",
+      "description": "Drums, an 808 bass, a pluck with echoes, a pad, a lead and a riser, with a limiter on the way out, at 126 BPM.",
+      "builtin": true
+    },
+    {
+      "id": "lo-fi",
+      "name": "Lo-fi",
+      "description": "Dusty drums, upright bass, electric piano on tape, kalimba and nylon guitar, with vinyl on the way out, at 80 BPM.",
+      "builtin": true
+    },
+    {
+      "id": "orchestra",
+      "name": "Orchestra sketch",
+      "description": "Strings, a solo cello, pizzicato, flute, clarinet, horns, harp and timpani in one hall, at 96 BPM.",
+      "builtin": true
+    },
+    {
       "id": "recording-session",
       "name": "Recording session",
       "description": "Four audio tracks, the metronome on and a one-bar count-in.",

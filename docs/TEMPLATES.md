@@ -21,9 +21,35 @@ held into the new project folder.
 | --- | --- | --- |
 | `song-starter` | Song starter | Drums, bass, keys and two audio tracks at 120 BPM |
 | `recording-session` | Recording session | Four audio tracks, the metronome on and a one-bar count-in |
+| `band` | Band | Drum Machine through Drum Bus, Bass Guitar, Electric Guitar through Amp, Piano, Organ and a vocal track through Voice Strip, with sends to a Room group, at 110 BPM |
+| `electronic` | Electronic | Drum Machine through Drum Bus, 808 Bass, Synth Pluck through Tempo Delay, a Pulse pad, Lead and Riser, sends to a Reverb group and a Limiter on Main, at 126 BPM |
+| `ambient` | Ambient | Glass, Air, a felt Piano, Chimes, Weather and Drone, with sends to a Shimmer group, at 72 BPM |
+| `lo-fi` | Lo-fi | Drum Machine through Drum Bus, Upright Bass, Keys through Tape, Kalimba and a nylon Guitar, sends to a Room group and Vinyl on Main, at 80 BPM |
+| `orchestra` | Orchestra sketch | Strings, a solo cello (Bow), Pizzicato, Flute, a clarinet (Woodwinds), horns (Brass), a harp (Guitar) and Timpani, all with sends to a Hall group, at 96 BPM |
 
 They are the files in [`templates/`](../templates), built into the app. Each is a project document
 ([project-format.md](project-format.md)) with one extra key, `"template": {"name", "description"}`.
+
+### Sounds in a built-in template
+
+A built-in template names a bundled sound by where it sits in the bundled modules folder, not by a full path,
+because that folder is somewhere else on every computer:
+
+```json
+{"id": "t4", "name": "Piano", "kind": "midi", "clock": "A", "instrument": "synth",
+ "slots": [{"slot": 0, "kind": "faust", "path": "instruments/piano.dsp"}]}
+```
+
+The app puts the folder in front when it starts. The same goes for a group's `slots` under `mixer.groups`.
+Where a sound sits is set under `mixer`, as in any project: `"parameters": {"<slot>:<parameter id>": value}`
+on the track or group, and only for what differs from how the sound starts. If the sound is not there (a build
+without the bundled modules), the slot is left out and the template still opens; a MIDI track that also says
+`"instrument": "synth"` then plays the basic synth. A template of your own needs none of this: it is saved
+with full paths like any project.
+
+`tests/contract/templates.test.mjs` opens every file in `templates/` and checks that each sound loads, that
+each parameter it sets exists, is in range and lands, and that groups and sends are as written. A new file
+there is picked up by the build and by that test.
 
 ## Your own templates
 
