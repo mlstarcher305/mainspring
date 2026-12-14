@@ -512,7 +512,12 @@ namespace {
 // of the chord sounding there, the short ones step between them through the key (or, without a
 // key, through the chord), and each phrase comes to rest on its chord's root.
 std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, double from, double to, double bar,
-                                       int keyRoot, uint16_t keyMask) {
+                                       int keyRoot, uint16_t keyMask, int variation) {
+    variation = ((variation % 8) + 8) % 8;
+    // What a variation changes: the note the tune starts near, which bar's rhythm comes when, and the way the phrases turn.
+    static const int kAnchors[4] = {72, 76, 67, 79};
+    const int anchor = kAnchors[variation % 4];
+    const int turn = variation >= 4 ? -1 : 1;
     std::vector<ClipNote> out;
     struct Beat {
         double at, length;
@@ -536,7 +541,7 @@ std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, do
     const double firstBar = std::floor(from / bar + 1e-9);
     for (double b = firstBar; b * bar < to - 1e-9; b += 1.0) {
         const int inPhrase = static_cast<int>(b - firstBar) % 4;
-        const auto& beats = kBars[inPhrase];
+        const auto& beats = kBars[inPhrase == 3 ? 3 : (inPhrase + variation) % 3];
         for (size_t k = 0; k < beats.size(); ++k) {
             const double at = b * bar + beats[k].at;
             if (beats[k].at >= bar - 1e-9 || at < from - 1e-9 || at >= to - 1e-9) continue;
@@ -554,15 +559,15 @@ std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, do
                     if (inChord(beside) && !inKey(beside)) return false;
                 return true;
             };
-            int direction = inPhrase % 2 == 0 ? 1 : -1;
+            int direction = (inPhrase % 2 == 0 ? 1 : -1) * turn;
             if (previous >= 0 && previous >= kHigh - 3) direction = -1;
             if (previous >= 0 && previous <= kLow + 3) direction = 1;
             const bool rest = inPhrase == 3 && k + 1 == beats.size();
             int pitch = -1;
             if (previous < 0) {
-                // The chord's tone nearest the C above middle C.
+                // The chord's tone nearest the C above middle C (or the variation's own note).
                 for (int d = 0; d < 12 && pitch < 0; ++d)
-                    for (int candidate : {72 + d, 72 - d})
+                    for (int candidate : {anchor + d, anchor - d})
                         if (pitch < 0 && inChord(candidate)) pitch = candidate;
             } else if (rest) {
                 for (int d = 0; d < 12 && pitch < 0; ++d)
@@ -581,7 +586,7 @@ std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, do
                     if (candidate >= kLow && candidate <= kHigh && inScale(candidate)) pitch = candidate;
                 }
             }
-            if (pitch < 0) pitch = previous >= 0 ? previous : 72;
+            if (pitch < 0) pitch = previous >= 0 ? previous : anchor;
             previous = pitch;
             ClipNote n;
             n.start = at - from;
@@ -596,10 +601,10 @@ std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, do
 }  // namespace
 
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
-                                      double bar, int keyRoot, uint16_t keyMask) {
+                                      double bar, int keyRoot, uint16_t keyMask, int variation) {
     std::vector<ClipNote> out;
     if (!(to > from) || !(bar > 0.0)) return out;
-    if (part == ChordPart::Melody) return melodyFromChords(chords, from, to, bar, keyRoot, keyMask);
+    if (part == ChordPart::Melody) return melodyFromChords(chords, from, to, bar, keyRoot, keyMask, variation);
     // The lowest pitch at or above `low` with this pitch class.
     auto above = [](int low, int pitchClass) { return low + (((pitchClass - low) % 12) + 12) % 12; };
     for (size_t i = 0; i < chords.size(); ++i) {

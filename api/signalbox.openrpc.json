@@ -7523,6 +7523,17 @@
             "minimum": 0,
             "maximum": 1000000
           }
+        },
+        {
+          "name": "variation",
+          "description": "For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7,
+            "default": 0
+          }
         }
       ],
       "result": {
@@ -15346,7 +15357,7 @@
             },
             {
               "name": "length",
-              "value": 1e-7
+              "value": 1e-07
             }
           ],
           "x-setup": [

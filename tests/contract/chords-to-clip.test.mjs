@@ -60,6 +60,12 @@ test('chords written by name become block chords, a bass line and an arpeggio', 
     await ok(s, 'project.undo', {});
     const tuneAgain = await ok(s, 'clips.fromChords', { track: keys.id, part: 'melody', to: 8 });
     assert.deepEqual(tuneAgain.notes.map((n) => n.pitch), tune.notes.map((n) => n.pitch));
+    await ok(s, 'project.undo', {});
+    // A variation is another tune over the same chords, in the same range.
+    const other = await ok(s, 'clips.fromChords', { track: keys.id, part: 'melody', to: 8, variation: 3 });
+    assert.notDeepEqual(other.notes.map((n) => [n.start, n.pitch]), tune.notes.map((n) => [n.start, n.pitch]));
+    assert.ok(other.notes.every((n) => n.pitch >= 64 && n.pitch <= 84));
+    assert.equal((await s.rpc('clips.fromChords', { track: keys.id, part: 'melody', variation: 8 })).error?.code, -32602);
     assert.equal((await s.rpc('clips.fromChords', { track: keys.id, part: 'polka' })).error?.code, -32602);
 
     const audio = await ok(s, 'tracks.add', { kind: 'audio', name: 'Voice' });

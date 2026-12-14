@@ -182,10 +182,12 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // bar `from` is in: long notes on a tone of the chord sounding there, short
 // ones stepping between them through the key (`keyRoot` and `keyMask`, a
 // scale's mask; without one, through the chord), each phrase ending on its
-// chord's root. The same chords give the same tune.
+// chord's root. The same chords give the same tune; `variation` (0 to 7)
+// gives seven others: another note to start from, the bars' rhythms in
+// another order, the phrases turning the other way.
 enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
-                                      double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0);
+                                      double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0, int variation = 0);
 
 // Chord inversion: in each chord (notes that start within an eighth of a
 // quarter of one another, two or more of them), Up lifts the lowest note by

@@ -2396,6 +2396,14 @@ export const commands = [
         "positional": false,
         "type": "number",
         "description": "Where it ends. Default: the end of the bar the last chord starts in."
+      },
+      {
+        "name": "variation",
+        "flag": "variation",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it."
       }
     ],
     "example": {

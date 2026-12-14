@@ -85,6 +85,10 @@ signalbox clips from-chords bass --part bass
 sounding there and whose short notes step between them through the clock's key (through the chord when the
 clock has no key), each phrase ending on its chord's root. The same chords always give the same tune, so it
 is a draft to change by hand or with the note tools, in the chord menu as **Melody sketch**.
+When the tune is not the one, **Another melody sketch** right below it writes a different one in its place:
+there are eight over any chords (another note to start from, the bars' rhythms in another order, the phrases
+turning the other way), and the item goes round the other seven. It replaces the clips named Melody on the
+selected track, in one undo step. From the API, `variation` (0 to 7) on `clips.fromChords` picks the tune.
 
 ### A part on every empty track
 

@@ -2530,6 +2530,32 @@ TEST_CASE("chords to a clip: the chord lane as block chords or a bass line or an
         const auto again = notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major);
         REQUIRE(again.size() == tune.size());
         for (size_t k = 0; k < tune.size(); ++k) CHECK(again[k].pitch == tune[k].pitch);
+        // Seven variations: each another tune, all with the same care (in range, in the key, chord tones on the
+        // long notes, resting on the root), and each the same when asked for again.
+        std::vector<std::vector<int>> tunes = {{}};
+        for (const auto& n : tune) tunes[0].push_back(n.pitch * 1000 + static_cast<int>(n.start * 8.0));
+        for (int v = 1; v < 8; ++v) {
+            CAPTURE(v);
+            const auto other = notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major, v);
+            REQUIRE(other.size() >= 12);
+            std::vector<int> shape;
+            for (const auto& n : other) {
+                shape.push_back(n.pitch * 1000 + static_cast<int>(n.start * 8.0));
+                CHECK(n.pitch >= 64);
+                CHECK(n.pitch <= 84);
+                CHECK((major & (1u << (n.pitch % 12))) != 0);
+                const int root = roots[static_cast<int>(n.start / 4.0)];
+                if (n.velocity > 0.75f) CHECK((triad & (1u << ((n.pitch - root + 120) % 12))) != 0);
+            }
+            CHECK(other.back().pitch % 12 == 0);
+            for (const auto& seen : tunes) CHECK(shape != seen);
+            tunes.push_back(shape);
+            const auto same = notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major, v);
+            REQUIRE(same.size() == other.size());
+            for (size_t k = 0; k < same.size(); ++k) CHECK(same[k].pitch == other[k].pitch);
+        }
+        // A variation outside 0 to 7 wraps round.
+        CHECK(notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major, 8)[1].pitch == tune[1].pitch);
         // Without a key every note is a tone of its chord.
         for (const auto& n : notesFromChords(song, 0.0, 16.0, ChordPart::Melody)) {
             const int root = roots[static_cast<int>(n.start / 4.0)];

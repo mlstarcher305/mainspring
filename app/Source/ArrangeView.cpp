@@ -696,6 +696,7 @@ private:
             write.addItem(606, "Bass line, root and fifth", target != nullptr && !owner_.locked_);
             write.addItem(607, "Walking bass line", target != nullptr && !owner_.locked_);
             write.addItem(608, "Melody sketch", target != nullptr && !owner_.locked_);
+            write.addItem(609, "Another melody sketch", target != nullptr && !owner_.locked_);
             m.addSeparator();
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
             m.addItem(610, "Write a part on every empty track", !owner_.locked_);
@@ -725,7 +726,7 @@ private:
                 else owner.host_.log("Wrote a part on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
                 return;
             }
-            if (r >= 600 && r <= 608) {
+            if (r >= 600 && r <= 609) {
                 auto& owner = safe->owner_;
                 // A time selection picks the stretch; without one, every chord.
                 double from = -1.0, to = -1.0;
@@ -737,8 +738,22 @@ private:
                 const ChordPart parts[] = {ChordPart::Chords, ChordPart::Bass,        ChordPart::Arpeggio,  ChordPart::Stabs,
                                            ChordPart::Offbeat, ChordPart::BassEighths, ChordPart::BassFifths, ChordPart::BassWalk,
                                            ChordPart::Melody};
-                const ChordPart part = parts[r - 600];
-                const std::string id = owner.host_.session().clipFromChords(owner.selectedTrack_, part, from, to, error);
+                const ChordPart part = parts[r == 609 ? 8 : r - 600];
+                Session& session = owner.host_.session();
+                // Another melody: the next of the eight tunes, in place of the sketch that is there.
+                int variation = 0;
+                if (r == 609) {
+                    variation = owner.melodyVariation_ = owner.melodyVariation_ % 7 + 1;
+                    session.beginEdit("Another melody");
+                    std::vector<std::string> old;
+                    for (const auto& t : owner.state_.tracks)
+                        if (t.id == owner.selectedTrack_)
+                            for (const auto& c : t.clips)
+                                if (c.name == "Melody") old.push_back(c.id);
+                    for (const auto& c : old) session.removeClip(owner.selectedTrack_, c);
+                }
+                const std::string id = session.clipFromChords(owner.selectedTrack_, part, from, to, error, variation);
+                if (r == 609) session.endEdit();
                 if (id.empty()) owner.host_.log("Chords to a clip: " + juce::String(error));
                 else owner.selectedClip_ = id;
                 return;

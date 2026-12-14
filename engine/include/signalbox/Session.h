@@ -876,7 +876,9 @@ public:
     // the first chord, and a `to` at or before `from` ends with the bar the
     // last chord starts in. One undo step. Returns the clip's id, or empty
     // with `error` (no chords, not a MIDI track, nothing sounds there).
-    std::string clipFromChords(const std::string& trackId, ChordPart part, double from, double to, std::string& error);
+    // `variation` (0 to 7) picks one of eight tunes for the Melody part.
+    std::string clipFromChords(const std::string& trackId, ChordPart part, double from, double to, std::string& error,
+                               int variation = 0);
     // A part on every empty track of a clock from its chords, in one undo
     // step: a bass line on the track named for one, block chords, an arpeggio
     // and a melody sketch on up to three other pitched tracks (a name such as

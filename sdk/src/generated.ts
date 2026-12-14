@@ -2516,6 +2516,8 @@ export interface ClipsFromChordsParams {
   from?: number;
   /** Where it ends. Default: the end of the bar the last chord starts in. */
   to?: number;
+  /** For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it. */
+  variation?: number;
 }
 
 /** Result of clips.fromChords. */

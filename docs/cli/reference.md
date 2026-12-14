@@ -1008,13 +1008,14 @@ signalbox clips legato drums c1
 Write the chords along a track's clock into a new MIDI clip on the track.
 
 ```
-signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <number>]
+signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <number>] [--variation <integer>]
 ```
 
 - `<track>` (string): A track that holds MIDI clips. The chords are those of its clock.
 - `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody"): What to write. Default chords.
 - `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
 - `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
+- `--variation` (integer): For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it.
 
 Example, a bass line under two bars of chords:
 
