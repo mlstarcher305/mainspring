@@ -208,6 +208,7 @@ of your own away. Choosing a preset is one undo step.
 | Swing (pack) | Light swing, Straight, Triplet swing, Hard shuffle, Sixteenths, a touch, Sixteenths, drum machine, Sixteenths, triplet |
 | In key (pack) | A third above, A third below, A sixth below, Thirds and fifths, A tenth above, Octaves, Only the harmony, Fourths, both ways |
 | Legato (pack) | Joined up, Glide every note, End to end, no overlap, Long pedal notes, Short breath |
+| Pedal (pack) | Root underneath, Deep root, Soft, an octave up, Drone on D, Drone on A, High shimmer on the root |
 
 Where they are kept:
 

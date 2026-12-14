@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its sixteen MIDI effects show up and load into a MIDI track', async () => {
+test('its seventeen MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Note echo', 'One note', 'Pedal', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -525,6 +525,30 @@ test('Legato: a note is held until the next one starts and a little longer, and 
   again.block([[0x90, 60, 100, 0], [0x80, 60, 0, 10]], 12000);
   again.block([[0x90, 62, 100, 11900], [0x80, 62, 0, 11950]], 12000);
   assert.deepEqual(again.block([[0x90, 64, 100, 5000]], 12000), [[0x80, 60, 0, 860], [0x90, 64, 100, 5000], [0x80, 62, 0, 5960]]);
+});
+
+test('Pedal: one low note sounds from the first key to the last, at the root of the key or a note of your choice', async () => {
+  const fx = await load('pedal');
+  assert.deepEqual(fx.params.map((p) => p.id), ['note', 'octave', 'level']);
+  // With no key the root counts as C: C2 is 36. It comes ahead of the first key, softer than it.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 5]]), [[0x90, 36, 80, 5], [0x90, 60, 100, 5]]);
+  // More keys do not start it again, and it stays until the last key is up.
+  assert.deepEqual(fx.block([[0x90, 64, 90, 0], [0x80, 60, 0, 10]]), [[0x90, 64, 90, 0], [0x80, 60, 0, 10]]);
+  assert.deepEqual(fx.block([[0x80, 64, 0, 7]]), [[0x80, 64, 0, 7], [0x80, 36, 0, 7]]);
+  // In D the pedal is D2. When the key of the music changes under held keys, the next key moves it.
+  fx.harmony(2, 0xab5);
+  assert.deepEqual(fx.block([[0x90, 62, 100, 0]]), [[0x90, 38, 80, 0], [0x90, 62, 100, 0]]);
+  fx.harmony(7, 0xab5);
+  assert.deepEqual(fx.block([[0x90, 67, 50, 3]]), [[0x80, 38, 0, 3], [0x90, 43, 40, 3], [0x90, 67, 50, 3]]);
+  assert.deepEqual(fx.block([[0x80, 62, 0, 0], [0x80, 67, 0, 1]]), [[0x80, 62, 0, 0], [0x80, 67, 0, 1], [0x80, 43, 0, 1]]);
+  // A note of your choice, another octave and level: A1 is 33.
+  fx.set('note', 10);
+  fx.set('octave', 1);
+  fx.set('level', 1);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0]]), [[0x90, 33, 100, 0], [0x90, 60, 100, 0]]);
+  // Other messages pass, and all notes off lets go of the pedal.
+  assert.deepEqual(fx.block([[0xe0, 0, 64, 2], [0xb0, 123, 0, 9]]), [[0xe0, 0, 64, 2], [0x80, 33, 0, 9], [0xb0, 123, 0, 9]]);
+  assert.deepEqual(fx.block([[0x80, 60, 0, 0]]), [[0x80, 60, 0, 0]]);
 });
 
 test('the presets beside the effects name parameters the effect has, at values it takes', async () => {
