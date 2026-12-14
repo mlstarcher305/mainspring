@@ -145,6 +145,7 @@ The bundled effects have them too:
 | Tape | Light, Warm, Worn cassette, Hot, Wobble only |
 | Transient | Punch, Tight, Punch and tight, Soften, Bring up the room |
 | Drum Bus | A little glue, Punchy kit, Fat and low, 808 under the kick, Crunchy top, Smashed room, Soft and round, Tight and dry, Clean |
+| Voice Strip | Start here, Spoken word, Lead vocal, Soft and close, Thin voice, more body, Boomy room, cleaned up, Backing vocals, Podcast, phone guest, Nothing |
 | Tremolo | Eighths, Slow swell, Chopper, Triplet throb, Auto-pan, Fast pan, Amp tremolo |
 | Vowel | Ah, Talk box, Wow on the bar, Yoy yoy, every quarter, Small radio voice, Giant, Gentle colour, Slow drift, free |
 | Tune | In key, gently, Robot, Just a helping hand, Follow the chords, Every semitone, Harmony a third up, Octave below, in tune |

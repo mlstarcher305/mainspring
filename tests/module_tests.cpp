@@ -6084,6 +6084,55 @@ TEST_SUITE("modules") {
         checkSpeed("crystals", ref);
     }
 
+    TEST_CASE("voicestrip: low cut, body, presence, de-ess, squeeze and air for a voice, each left out at rest") {
+        const std::map<std::string, float> rest{{"low cut", 20.f}, {"de-ess", 0.f}, {"squeeze", 0.f}};
+        // How many dB louder one pitch comes out than it went in.
+        auto change = [&](double hz, std::map<std::string, float> more, double amp = 0.1) {
+            auto p = rest;
+            for (const auto& [k, v] : more) p[k] = v;
+            const auto in = sine(hz, 1.0, amp);
+            auto out = render(*load("effects/voicestrip.dsp", std::move(p)).processor, 1.0, &in).audio;
+            CHECK(allFinite(out));
+            return 20.0 * std::log10(rms(out, 0.5, 1.0) / rms(in, 0.5, 1.0));
+        };
+        // With everything at rest the sound is what came in.
+        const auto ph = phrase(2.0);
+        const auto same = render(*load("effects/voicestrip.dsp", rest).processor, 2.0, &ph).audio;
+        double off = 0.0;
+        for (size_t i = 0; i < same.numFrames(); ++i) off = std::max(off, std::abs(double(same.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-4);
+        // The low cut takes rumble and leaves the voice.
+        CHECK(change(40.0, {{"low cut", 120.f}}) < -15.0);
+        CHECK(std::abs(change(1000.0, {{"low cut", 120.f}})) < 0.2);
+        // Body, presence and air are where they say.
+        CHECK(change(220.0, {{"body", 6.f}}) == doctest::Approx(6.0).epsilon(0.05));
+        CHECK(change(220.0, {{"body", -6.f}}) == doctest::Approx(-6.0).epsilon(0.05));
+        CHECK(std::abs(change(3500.0, {{"body", 6.f}})) < 0.3);
+        CHECK(change(3500.0, {{"presence", 6.f}}) == doctest::Approx(6.0).epsilon(0.05));
+        CHECK(std::abs(change(220.0, {{"presence", 6.f}})) < 0.3);
+        CHECK(change(15000.0, {{"air", 6.f}}) > 4.5);
+        CHECK(std::abs(change(1000.0, {{"air", 6.f}})) < 0.5);
+        // De-ess: a loud "s" is held down far more than a quiet one, and the voice below it is left.
+        CHECK(change(8000.0, {{"de-ess", 1.f}}, 0.4) < -8.0);
+        CHECK(change(8000.0, {{"de-ess", 1.f}}, 0.01) > -3.0);
+        CHECK(change(8000.0, {{"de-ess", 1.f}}, 0.4) < change(8000.0, {{"de-ess", 0.3f}}, 0.4) - 3.0);
+        CHECK(std::abs(change(500.0, {{"de-ess", 1.f}}, 0.4)) < 0.6);
+        // Squeeze: quiet words come up and loud ones do not, so they end up closer together.
+        const double quiet = change(500.0, {{"squeeze", 0.8f}}, 0.01), loud = change(500.0, {{"squeeze", 0.8f}}, 0.6);
+        CHECK(quiet > 5.0);
+        CHECK(loud < quiet - 8.0);
+        CHECK(loud < 1.0);
+        CHECK(change(500.0, {{"squeeze", 0.3f}}, 0.01) < quiet - 2.0);
+        // The level is the level.
+        CHECK(change(500.0, {{"level", -6.f}}) == doctest::Approx(-6.0).epsilon(0.02));
+
+        auto ref = render(*load("effects/voicestrip.dsp", {{"presence", 3.f}, {"air", 3.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("voicestrip", ref.audio);
+        checkSpeed("voicestrip", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

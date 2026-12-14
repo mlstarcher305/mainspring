@@ -109,6 +109,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Wah | `modules/effects/wah.dsp` | A wah pedal you move yourself, with a knob, an expression pedal or automation (pedal, heel, toe, sharp, mix) |
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 | Drum Bus | `modules/effects/drumbus.dsp` | One effect for a drum group: drive, crunch on the top, snap for the start of each hit and a tuned boom under the kick (drive, crunch, snap, boom, tune, decay, damp, level) |
+| Voice Strip | `modules/effects/voicestrip.dsp` | What a recorded voice needs, one knob each: low cut, body, presence, de-ess, a squeeze that evens out the level, and air (low cut, body, presence, de-ess, squeeze, air, level) |
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
 | Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
 | Rotary | `modules/effects/rotary.dsp` | A cabinet with a turning horn and drum: stop, slow or fast, with the wind-up between them, drive and two microphones |
@@ -1958,6 +1959,25 @@ end stays underneath so a bass keeps its weight. Turn the track down a little if
 | release | 10 to 2000 ms | 150 | How fast it falls back |
 | direction | 0 or 1 | 0 | 0 = opens when louder, 1 = closes when louder |
 | mix | 0 to 1 | 1 | 0 = the original only, 1 = the filtered sound only |
+
+### Voice Strip
+
+What a recorded voice usually needs, in the order it needs it, with one knob for each. It works on spoken word
+and on singing, and on any one-voice instrument.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| low cut | 20 to 300 Hz | 80 | Takes away rumble, pops and handling noise below this. 20 leaves it out |
+| body | -9 to 9 dB | 0 | The warmth of the voice, around 220 Hz. Down for a boomy room, up for a thin voice |
+| presence | -9 to 9 dB | 0 | How forward the words are, around 3.5 kHz |
+| de-ess | 0 to 1 | 0.3 | How firmly harsh "s" and "t" sounds are held down. The louder the top of the voice, the further it is pulled down, up to 20 dB; quiet ones are left |
+| squeeze | 0 to 1 | 0.4 | How much the level is evened out. Quiet words come up and loud ones are held, so turning it up also sounds louder |
+| air | 0 to 9 dB | 0 | A lift at the very top, above about 9 kHz |
+| level | -24 to 12 dB | 0 | Output level |
+
+The order inside is low cut, body, presence, de-ess, squeeze, air. A stage whose knob is at rest is left out, so
+the "Nothing" preset passes the sound as it came. For more control over one stage use the EQ, De-esser or
+Compressor by themselves.
 
 ### Drum Bus
 
