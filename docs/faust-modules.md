@@ -112,6 +112,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 | Drum Bus | `modules/effects/drumbus.dsp` | One effect for a drum group: drive, crunch on the top, snap for the start of each hit and a tuned boom under the kick (drive, crunch, snap, boom, tune, decay, damp, level) |
 | Voice Strip | `modules/effects/voicestrip.dsp` | What a recorded voice needs, one knob each: low cut, body, presence, de-ess, a squeeze that evens out the level, and air (low cut, body, presence, de-ess, squeeze, air, level) |
+| Mix Bus | `modules/effects/mixbus.dsp` | The last thing on a whole song: glue, a tip of the tone, width, and loudness pushed up against a ceiling nothing goes over (glue, tone, width, loud, ceiling, release) |
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
 | Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
 | Rotary | `modules/effects/rotary.dsp` | A cabinet with a turning horn and drum: stop, slow or fast, with the wind-up between them, drive and two microphones |
@@ -1981,6 +1982,25 @@ end stays underneath so a bass keeps its weight. Turn the track down a little if
 | release | 10 to 2000 ms | 150 | How fast it falls back |
 | direction | 0 or 1 | 0 | 0 = opens when louder, 1 = closes when louder |
 | mix | 0 to 1 | 1 | 0 = the original only, 1 = the filtered sound only |
+
+### Mix Bus
+
+The last thing on a whole song. Put it on the Main group, after everything else, and it does the four things a
+finished mix usually wants.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| glue | 0 to 1 | 0.3 | How much the whole mix is held together: a slow, gentle hold on both sides at once that lets the start of each hit through. Quiet passages come up with it |
+| tone | -1 to 1 | 0 | Tips the whole mix darker or brighter around 700 Hz, up to 6 dB at the ends |
+| width | 0 to 1.5 | 1 | 0 is mono (a quick check of how the song sounds on one speaker), 1 is as it is, more is wider |
+| loud | 0 to 12 dB | 0 | How far the mix is pushed up against the ceiling. The first few dB are free; past that the loudest moments are held down and the song gets denser |
+| ceiling | -6 to 0 dB | -1 | The level nothing goes over. -1 leaves room for the file formats that streaming uses |
+| release | 20 to 500 ms | 120 | How fast the ceiling lets go after a peak: shorter is louder and rougher |
+
+The ceiling follows the louder of the two sides, at once on the way up, and turns both down together, so no
+sample is ever over it and the picture does not lean when one side peaks. The test pushes music and a full-level
+tone 12 dB into it at three ceilings and checks every sample. It adds no delay. For a ceiling that looks ahead
+and so treats sharp peaks more gently, use the Limiter; watch the Loudness view while you turn `loud`.
 
 ### Voice Strip
 

@@ -6248,6 +6248,73 @@ TEST_SUITE("modules") {
         checkSpeed("align", ref);
     }
 
+    TEST_CASE("mixbus: glue, a tip of the tone, width, and loudness against a ceiling nothing goes over") {
+        const std::map<std::string, float> rest{{"glue", 0.f}, {"ceiling", 0.f}};
+        auto through = [&](std::map<std::string, float> more, const AudioData& in) {
+            auto p = rest;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto out = render(*load("effects/mixbus.dsp", std::move(p)).processor, double(in.numFrames()) / kRate, &in).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        auto change = [&](double hz, std::map<std::string, float> more, double amp = 0.05) {
+            const auto in = sine(hz, 1.0, amp);
+            return 20.0 * std::log10(rms(through(std::move(more), in), 0.5, 1.0) / rms(in, 0.5, 1.0));
+        };
+        // At rest the sound is what came in.
+        const auto ph = phrase(2.0);
+        const auto same = through({}, ph);
+        double off = 0.0;
+        for (size_t i = 0; i < same.numFrames(); ++i) off = std::max(off, std::abs(double(same.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+        // Tone tips the mix: all the way up is 6 dB more at the top and 6 less at the bottom.
+        CHECK(change(12000.0, {{"tone", 1.f}}) == doctest::Approx(6.0).epsilon(0.08));
+        CHECK(change(40.0, {{"tone", 1.f}}) == doctest::Approx(-6.0).epsilon(0.08));
+        CHECK(change(12000.0, {{"tone", -0.5f}}) == doctest::Approx(-3.0).epsilon(0.1));
+        // Glue: quiet passages come up, loud ones do not, so they end up closer together.
+        const double quiet = change(300.0, {{"glue", 1.f}}, 0.01), full = change(300.0, {{"glue", 1.f}}, 0.5);
+        CHECK(quiet > 4.0);
+        CHECK(full < quiet - 6.0);
+        // Width: a sound on one side only is in the middle at 0, where it was at 1, and further out beyond.
+        AudioData leftOnly = sine(300.0, 1.0, 0.2);
+        std::fill(leftOnly.channels[1].begin(), leftOnly.channels[1].end(), 0.0f);
+        const auto mono = through({{"width", 0.f}}, leftOnly);
+        CHECK(rms(mono, 0.5, 1.0, 0) == doctest::Approx(rms(mono, 0.5, 1.0, 1)).epsilon(0.001));
+        CHECK(rms(mono, 0.5, 1.0, 0) == doctest::Approx(rms(leftOnly, 0.5, 1.0, 0) * 0.5).epsilon(0.01));
+        const auto as = through({{"width", 1.f}}, leftOnly);
+        CHECK(rms(as, 0.5, 1.0, 1) < 1e-6);
+        const auto wider = through({{"width", 1.5f}}, leftOnly);
+        CHECK(rms(wider, 0.5, 1.0, 0) == doctest::Approx(rms(leftOnly, 0.5, 1.0, 0) * 1.25).epsilon(0.01));
+        // Loud turns a quiet sound up by what it says.
+        CHECK(change(300.0, {{"loud", 6.f}}) == doctest::Approx(6.0).epsilon(0.02));
+        // Nothing goes over the ceiling, however hard it is pushed, and a loud sound sits right at it.
+        const auto hot = sine(300.0, 1.0, 0.9);
+        for (float ceilingDb : {0.f, -1.f, -6.f}) {
+            const double top = std::pow(10.0, ceilingDb / 20.0);
+            const auto pushed = through({{"loud", 12.f}, {"ceiling", ceilingDb}}, hot);
+            CHECK(peak(pushed) <= top * 1.0001);
+            CHECK(peak(pushed) > top * 0.97);
+            const auto music = through({{"loud", 12.f}, {"ceiling", ceilingDb}, {"glue", 0.6f}, {"tone", 0.5f}, {"width", 1.5f}}, ph);
+            CHECK(peak(music) <= top * 1.0001);
+        }
+        // Both sides come down together, so the picture does not lean when one side peaks.
+        AudioData uneven = sine(300.0, 1.0, 0.9);
+        for (auto& v : uneven.channels[1]) v *= 0.25f;
+        const auto held = through({{"loud", 9.f}}, uneven);
+        CHECK(rms(held, 0.5, 1.0, 1) / rms(held, 0.5, 1.0, 0) == doctest::Approx(0.25).epsilon(0.02));
+        // A shorter release lets go sooner after a peak.
+        AudioData burst = sine(300.0, 1.0, 0.05);
+        for (auto& ch : burst.channels)
+            for (size_t i = static_cast<size_t>(0.3 * kRate); i < static_cast<size_t>(0.32 * kRate); ++i) ch[i] *= 18.0f;
+        CHECK(rms(through({{"loud", 12.f}, {"release", 20.f}}, burst), 0.36, 0.4) > rms(through({{"loud", 12.f}, {"release", 500.f}}, burst), 0.36, 0.4) * 1.5);
+
+        auto ref = render(*load("effects/mixbus.dsp", {{"glue", 0.5f}, {"tone", 0.3f}, {"width", 1.2f}, {"loud", 6.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("mixbus", ref.audio);
+        checkSpeed("mixbus", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

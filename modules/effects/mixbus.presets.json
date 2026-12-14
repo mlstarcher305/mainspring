@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "A little glue", "values": {} },
+    { "name": "Louder", "values": { "glue": 0.4, "loud": 4 } },
+    { "name": "Loud", "values": { "glue": 0.5, "loud": 7 } },
+    { "name": "As loud as it goes", "values": { "glue": 0.7, "loud": 11, "release": 80 } },
+    { "name": "Brighter and wider", "values": { "tone": 0.3, "width": 1.2, "loud": 3 } },
+    { "name": "Warm and close", "values": { "tone": -0.3, "width": 0.9, "glue": 0.5, "loud": 3 } },
+    { "name": "Check in mono", "values": { "width": 0, "glue": 0 } },
+    { "name": "Only the ceiling", "values": { "glue": 0 } },
+    { "name": "Quiet master, lots of room", "values": { "glue": 0.2, "ceiling": -3 } }
+  ]
+}
