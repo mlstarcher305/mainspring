@@ -157,6 +157,15 @@ void SessionApi::bindMarkers() {
         session_.sectionRange(made, from, to);
         return json{{"marker", markerJson(find(made))}, {"from", from}, {"length", to - from}};
     });
+    api_.on("markers.breakBefore", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        const std::string length = p.value("length", std::string("bar")), tracks = p.value("tracks", std::string("all"));
+        std::string error;
+        const int removed = session_.breakBeforeSection(id, length != "beat", tracks == "drums" ? 1 : tracks == "others" ? 2 : 0, error);
+        if (removed < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"removed", removed}, {"marker", markerJson(find(id))}};
+    });
     api_.on("markers.resizeSection", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

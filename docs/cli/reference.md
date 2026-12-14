@@ -3473,6 +3473,24 @@ Example, two bars for a bridge before the chorus:
 signalbox markers insert-section m2 --bars 2 --name Bridge
 ```
 
+### signalbox markers break-before
+
+Silence the last beat or bar before a marker, so its section lands harder.
+
+```
+signalbox markers break-before <id> [--length <string>] [--tracks <string>]
+```
+
+- `<id>` (string): The marker the break leads into.
+- `--length` ("beat" | "bar"): How much goes silent. Default bar.
+- `--tracks` ("all" | "drums" | "others"): What stops. Default all.
+
+Example, a bar of silence before the chorus:
+
+```sh
+signalbox markers break-before m2
+```
+
 ### signalbox markers sketch-song
 
 Turn one section into the sketch of a whole song.

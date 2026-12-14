@@ -4615,3 +4615,55 @@ TEST_CASE("pan the tracks apart: drums and bass in the middle, the rest either s
     CHECK(s.spreadPans({"nothing"}, 0.6, error).empty());
     CHECK(s.spreadPans({}, 2.0, error).empty());
 }
+
+TEST_CASE("a break before a section: the bar or the beat before a marker goes silent") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    auto sec = [&](double q) { return s.secondsAt(clock, q); };
+    ClipNote n;
+    n.pitch = 60, n.length = 1.0, n.velocity = 0.8f;
+    s.addMidiClip(keys, 0.0, 16.0, {n});
+    s.addMidiClip(kit, 0.0, 16.0, {n});
+    const std::string verse = s.addMarker(sec(0.0), "Verse");
+    const std::string chorus = s.addMarker(sec(8.0), "Chorus");
+    // Whether anything of a track sounds in [a, b) quarters.
+    auto plays = [&](const std::string& track, double a, double b) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (c.start < b - 1e-6 && c.start + c.length > a + 1e-6) return true;
+        return false;
+    };
+    std::string error;
+    CHECK(s.breakBeforeSection("nothing", true, 0, error) == -1);
+    CHECK(s.breakBeforeSection(verse, true, 0, error) == -1);  // nothing comes before the start
+    const size_t steps = s.history().undo.size();
+    // Only the drums stop for the bar.
+    CHECK(s.breakBeforeSection(chorus, true, 1, error) == 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(!plays(kit, 4.0, 8.0));
+    CHECK(plays(kit, 0.0, 4.0));
+    CHECK(plays(kit, 8.0, 16.0));
+    CHECK(plays(keys, 4.0, 8.0));
+    // Again: nothing of the drums is left there, and no undo step is taken.
+    CHECK(s.breakBeforeSection(chorus, true, 1, error) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(plays(kit, 4.0, 8.0));
+    // Everything stops for the last beat.
+    CHECK(s.breakBeforeSection(chorus, false, 0, error) == 2);
+    CHECK(!plays(keys, 7.0, 8.0));
+    CHECK(!plays(kit, 7.0, 8.0));
+    CHECK(plays(keys, 6.0, 7.0));
+    s.undo();
+    // Only the drums play the bar.
+    CHECK(s.breakBeforeSection(chorus, true, 2, error) == 1);
+    CHECK(!plays(keys, 4.0, 8.0));
+    CHECK(plays(kit, 4.0, 8.0));
+}

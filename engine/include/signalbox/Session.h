@@ -966,6 +966,14 @@ public:
     // starts the gap. Returns the new marker's id, empty with `error` when
     // the marker is unknown or the bars are out of range. One undo step.
     std::string insertSection(const std::string& beforeMarkerId, int bars, const std::string& name, std::string& error);
+    // A break: silence in the last beat or bar (of the first clock) before a
+    // marker, so the section after it lands harder. `who` picks what stops:
+    // 0 every track, 1 only the drum tracks (trigger tracks and those with
+    // the Drum Machine), 2 every track but the drums. Clips are cut at the
+    // edges and what lies inside is removed, as clearTime does; automation
+    // stays. Returns how many clips or pieces went, -1 with `error` when the
+    // marker is unknown or at the start, 0 when nothing played there.
+    int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error);
     // Turns one section, a loop with every part playing, into the sketch of
     // a song: five copies follow it and the six sections are named Intro,
     // Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out

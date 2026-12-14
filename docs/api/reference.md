@@ -14802,6 +14802,75 @@ await ms.markers.insertSection({ before: "m9" });
 // error 1001
 ```
 
+### markers.breakBefore
+
+Silence the last beat or bar before a marker, so its section lands harder. A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the break leads into. (1 to 64 characters) |
+| `length` | `"beat" \| "bar"` | no | How much goes silent. Default bar. (one of "beat", "bar") |
+| `tracks` | `"all" \| "drums" \| "others"` | no | What stops. Default all. (one of "all", "drums", "others") |
+
+Result: `{ removed: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A bar of silence before the chorus (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.breakBefore({ id: "m2" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.breakBefore",
+  "params": {
+    "id": "m2"
+  }
+}
+```
+
+```json
+{
+  "removed": 1,
+  "marker": {
+    "id": "m2",
+    "seconds": 4,
+    "name": "Chorus",
+    "colour": null,
+    "end": null
+  }
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.breakBefore({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.breakBefore",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### markers.sketchSong
 
 Turn one section into the sketch of a whole song. Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.

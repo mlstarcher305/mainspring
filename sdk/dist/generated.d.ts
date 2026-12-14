@@ -3987,6 +3987,20 @@ export type MarkersInsertSectionResult = {
     /** How long the new section is, in seconds. */
     length: number;
 };
+/** Parameters of markers.breakBefore. */
+export interface MarkersBreakBeforeParams {
+    /** The marker the break leads into. */
+    id: MarkerId;
+    /** How much goes silent. Default bar. */
+    length?: "beat" | "bar";
+    /** What stops. Default all. */
+    tracks?: "all" | "drums" | "others";
+}
+/** Result of markers.breakBefore. */
+export type MarkersBreakBeforeResult = {
+    removed: number;
+    marker: Marker;
+};
 /** Parameters of markers.sketchSong. */
 export interface MarkersSketchSongParams {
     /** The marker the section starts at. */
@@ -5895,6 +5909,10 @@ export interface Methods {
         params: MarkersInsertSectionParams;
         result: MarkersInsertSectionResult;
     };
+    "markers.breakBefore": {
+        params: MarkersBreakBeforeParams;
+        result: MarkersBreakBeforeResult;
+    };
     "markers.sketchSong": {
         params: MarkersSketchSongParams;
         result: MarkersSketchSongResult;
@@ -7758,6 +7776,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         insertSection: (params: MarkersInsertSectionParams) => Promise<MarkersInsertSectionResult>;
+        /**
+         * Silence the last beat or bar before a marker, so its section lands harder.
+         * A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        breakBefore: (params: MarkersBreakBeforeParams) => Promise<MarkersBreakBeforeResult>;
         /**
          * Turn one section into the sketch of a whole song.
          * Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.

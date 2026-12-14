@@ -1287,6 +1287,28 @@ private:
                 safe->owner_.repaint();
             });
             menu.addSubMenu("Add a drum fill before this section", fills, open && !drums.empty() && marker.seconds > 1e-3);
+        {
+            // The other way to set a section up: everything, or only the drums, stops just before it.
+            juce::PopupMenu breaks;
+            const struct {
+                const char* label;
+                bool bar;
+                int who;
+            } kinds[] = {{"Everything stops for a beat", false, 0},
+                         {"Everything stops for a bar", true, 0},
+                         {"The drums stop for a bar", true, 1},
+                         {"Only the drums play the bar", true, 2}};
+            for (const auto& kind : kinds)
+                breaks.addItem(kind.label, [safe, marker, bar = kind.bar, who = kind.who] {
+                    if (!safe) return;
+                    std::string error;
+                    const int removed = safe->owner_.host_.session().breakBeforeSection(marker.id, bar, who, error);
+                    if (removed < 0) safe->owner_.host_.log(juce::String(error));
+                    else if (removed == 0) safe->owner_.host_.log("Nothing plays there to stop");
+                    safe->owner_.repaint();
+                });
+            menu.addSubMenu("A break before this section", breaks, open && marker.seconds > 1e-3);
+        }
         }
         menu.addItem("Export this section...", open && section, false, [safe, marker, sectionFrom, sectionTo] {
             if (safe) safe->owner_.host_.exportStretch(sectionFrom, sectionTo, juce::String(marker.name));

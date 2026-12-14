@@ -7899,6 +7899,56 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "break-before",
+    "method": "markers.breakBefore",
+    "summary": "Silence the last beat or bar before a marker, so its section lands harder.",
+    "description": "A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the break leads into."
+      },
+      {
+        "name": "length",
+        "flag": "length",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "beat",
+          "bar"
+        ],
+        "description": "How much goes silent. Default bar."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "all",
+          "drums",
+          "others"
+        ],
+        "description": "What stops. Default all."
+      }
+    ],
+    "example": {
+      "name": "A bar of silence before the chorus",
+      "argv": [
+        "markers",
+        "break-before",
+        "m2"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "sketch-song",
     "method": "markers.sketchSong",
     "summary": "Turn one section into the sketch of a whole song.",

@@ -1516,6 +1516,14 @@ describe("markers.insertSection", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.insertSection", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.breakBefore", () => {
+  test("example: A bar of silence before the chorus", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectResult(s, "markers.breakBefore", {"id":"m2"}, {"removed":1,"marker":{"id":"m2","seconds":4,"name":"Chorus","colour":null,"end":null}}, ["/removed","/marker/seconds","/marker/name"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectEvent(s, "markers.breakBefore", {"id":"m2"}, "clips.changed")));
+  test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.breakBefore", {"id":"m9"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.breakBefore", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.breakBefore", { notAParam: 1 }, -32602)));
+});
+
 describe("markers.sketchSong", () => {
   test("example: A loop becomes six sections", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}},{"method":"tracks.add","params":{"kind":"midi","name":"Keys","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":4}},{"method":"markers.add","params":{"seconds":0,"name":"Loop"}}], (s) => expectResult(s, "markers.sketchSong", {"id":"m1"}, {"markers":[{"id":"m1","seconds":0,"name":"Intro","colour":0,"end":null},{"id":"m6","seconds":2,"name":"Verse","colour":1,"end":null},{"id":"m5","seconds":4,"name":"Chorus","colour":2,"end":null},{"id":"m4","seconds":6,"name":"Breakdown","colour":3,"end":null},{"id":"m3","seconds":8,"name":"Chorus","colour":2,"end":null},{"id":"m2","seconds":10,"name":"Outro","colour":0,"end":null}]}, ["/markers"])));
   test("emits markers.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}},{"method":"tracks.add","params":{"kind":"midi","name":"Keys","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":4}},{"method":"markers.add","params":{"seconds":0,"name":"Loop"}}], (s) => expectEvent(s, "markers.sketchSong", {"id":"m1"}, "markers.changed")));
