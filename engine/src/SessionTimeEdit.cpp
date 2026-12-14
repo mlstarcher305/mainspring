@@ -369,6 +369,74 @@ int Session::transposeSection(const std::string& markerId, int semitones, std::s
     return clips;
 }
 
+int Session::fadeSection(const std::string& markerId, bool out, std::string& error) {
+    double a = 0.0, b = 0.0;
+    if (!sectionRange(markerId, a, b)) {
+        error = "No section starts at marker '" + markerId + "'";
+        return -1;
+    }
+    bool last = true;  // nothing after this section
+    for (const auto& m : markers_)
+        if (m.seconds > a + 1e-6) last = false;
+    struct Strip {
+        std::string id, clock;
+        float gain;
+    };
+    std::vector<Strip> strips;
+    const std::string mix = mixTarget();
+    for (const auto& bus : buses())
+        if (bus.output == mix) strips.push_back({bus.id, bus.clock, bus.gain});
+    for (const auto& t : state().tracks) {
+        StripInfo info;
+        if (stripInfo(t.id, info) && info.output == mix) strips.push_back({t.id, t.clock, t.gain});
+    }
+    if (strips.empty()) {
+        error = "Nothing reaches the mix outputs (" + mix + ")";
+        return -1;
+    }
+    EditScope editScope(*this, out ? "Fade out section" : "Fade in section");
+    const float bend = -0.25f;  // a squared ramp: fast at first, then easing, which sounds even on a linear gain
+    const double edge = 1.0 / 256.0;
+    int done = 0;
+    for (const auto& strip : strips) {
+        const double qa = quarterAt(strip.clock, a), qb = quarterAt(strip.clock, b);
+        if (!(qb > qa + 4.0 * edge)) continue;
+        StripInfo info;
+        stripInfo(strip.id, info);
+        std::vector<AutomationPoint> old;
+        for (const auto& lane : info.automation)
+            if (lane.target == "gain") old = lane.points;
+        const auto levelAt = [&](double q) { return old.empty() ? strip.gain : automationValueAt(old, q); };
+        const float atStart = levelAt(qa), atEnd = levelAt(qb);
+        // The point that closes the section carries on as the lane did there: the bend (or hold) of
+        // the old point at or before the section's end.
+        AutomationPoint closing{qb, atEnd, false, 0.0f};
+        for (const auto& p : old)
+            if (p.quarter < qb + 1e-9) {
+                closing.step = p.step;
+                closing.curve = p.curve;
+            }
+        std::vector<AutomationPoint> points;
+        for (const auto& p : old)
+            if (p.quarter < qa - 1e-9) points.push_back(p);
+        if (out) {
+            points.push_back({qa, atStart, false, bend});
+            points.push_back({qb - edge, 0.0f, false, 0.0f});
+            if (!last) points.push_back(closing);
+        } else {
+            if (qa > edge) points.push_back({qa - edge, atStart, false, 0.0f});
+            points.push_back({qa, 0.0f, false, bend});
+            points.push_back(closing);
+        }
+        if (!(out && last))
+            for (const auto& p : old)
+                if (p.quarter > qb + 1e-9) points.push_back(p);
+        if (!setAutomation(strip.id, "gain", std::move(points), error)) return -1;
+        ++done;
+    }
+    return done;
+}
+
 int Session::muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error) {
     double a = 0.0, b = 0.0;
     if (!sectionRange(markerId, a, b)) {

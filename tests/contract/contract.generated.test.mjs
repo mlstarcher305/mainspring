@@ -1379,6 +1379,14 @@ describe("markers.transposeSection", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.transposeSection", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.fadeSection", () => {
+  test("example: Fade out from the chorus to the end", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":4,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}}], (s) => expectResult(s, "markers.fadeSection", {"id":"m1"}, {"strips":1,"marker":{"id":"m1","name":"Chorus","seconds":2,"colour":null}}, ["/strips","/marker/name"])));
+  test("emits mixer.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":4,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}}], (s) => expectEvent(s, "markers.fadeSection", {"id":"m1"}, "mixer.changed")));
+  test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.fadeSection", {"id":"m9"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.fadeSection", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.fadeSection", { notAParam: 1 }, -32602)));
+});
+
 describe("markers.muteTrack", () => {
   test("example: No drums in the chorus", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":4,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}}], (s) => expectResult(s, "markers.muteTrack", {"id":"m1","track":"drums"}, {"clips":1,"marker":{"id":"m1","name":"Chorus","seconds":2,"colour":null}}, ["/clips","/marker/name"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":4,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}}], (s) => expectEvent(s, "markers.muteTrack", {"id":"m1","track":"drums"}, "clips.changed")));

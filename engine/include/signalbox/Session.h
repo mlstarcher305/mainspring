@@ -869,6 +869,15 @@ public:
     // at the section's edges and those inside are muted or unmuted. Returns
     // how many clips changed (0 when they were already so), or -1 with
     // `error` when the marker starts no section or the track is unknown.
+    // A fade over a section, as volume automation on everything that reaches
+    // the mix outputs directly (groups and tracks sent straight there): out
+    // falls from the level at the section's start to silence at its end, in
+    // rises from silence to the level at its end. Automation outside the
+    // section reads as before; a fade out of the last section stays silent,
+    // so tails do not come back. Returns how many strips got a fade, or -1
+    // with `error` when the marker starts no section or nothing reaches the
+    // mix outputs.
+    int fadeSection(const std::string& markerId, bool out, std::string& error);
     int muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);

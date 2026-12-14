@@ -3712,6 +3712,19 @@ export type MarkersTransposeSectionResult = {
     clips: number;
     marker: Marker;
 };
+/** Parameters of markers.fadeSection. */
+export interface MarkersFadeSectionParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** Default out. */
+    direction?: "out" | "in";
+}
+/** Result of markers.fadeSection. */
+export type MarkersFadeSectionResult = {
+    /** How many groups and tracks got the fade. */
+    strips: number;
+    marker: Marker;
+};
 /** Parameters of markers.muteTrack. */
 export interface MarkersMuteTrackParams {
     /** The marker the section starts at. */
@@ -5570,6 +5583,10 @@ export interface Methods {
         params: MarkersTransposeSectionParams;
         result: MarkersTransposeSectionResult;
     };
+    "markers.fadeSection": {
+        params: MarkersFadeSectionParams;
+        result: MarkersFadeSectionResult;
+    };
     "markers.muteTrack": {
         params: MarkersMuteTrackParams;
         result: MarkersMuteTrackResult;
@@ -7339,6 +7356,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         transposeSection: (params: MarkersTransposeSectionParams) => Promise<MarkersTransposeSectionResult>;
+        /**
+         * Fade the song out, or in, over a section.
+         * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The fade is written as volume automation on everything that reaches the mix outputs directly: the groups sent there and any track sent straight there. `out` falls from the level at the section's start to silence at its end; `in` rises from silence to the level at its end. The ramp falls fast and eases, which sounds even. Volume automation outside the section reads as before, except that a fade out of the last section stays silent after it, so reverb tails do not come back. The points are ordinary automation: edit them in the lanes or with mixer.setAutomation. One undo step. Refused when the marker starts no section.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        fadeSection: (params: MarkersFadeSectionParams) => Promise<MarkersFadeSectionResult>;
         /**
          * Silence one track over a section, or bring it back: drop the drums in the intro.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.

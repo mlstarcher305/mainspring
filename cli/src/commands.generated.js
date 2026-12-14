@@ -7079,6 +7079,43 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "fade-section",
+    "method": "markers.fadeSection",
+    "summary": "Fade the song out, or in, over a section.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The fade is written as volume automation on everything that reaches the mix outputs directly: the groups sent there and any track sent straight there. `out` falls from the level at the section's start to silence at its end; `in` rises from silence to the level at its end. The ramp falls fast and eases, which sounds even. Volume automation outside the section reads as before, except that a fade out of the last section stays silent after it, so reverb tails do not come back. The points are ordinary automation: edit them in the lanes or with mixer.setAutomation. One undo step. Refused when the marker starts no section.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "direction",
+        "flag": "direction",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "out",
+          "in"
+        ],
+        "description": "Default out."
+      }
+    ],
+    "example": {
+      "name": "Fade out from the chorus to the end",
+      "argv": [
+        "markers",
+        "fade-section",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "mute-track",
     "method": "markers.muteTrack",
     "summary": "Silence one track over a section, or bring it back: drop the drums in the intro.",

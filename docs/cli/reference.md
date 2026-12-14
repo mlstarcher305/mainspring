@@ -3159,6 +3159,23 @@ Example, the second half of a clip up a tone:
 signalbox markers transpose-section m1 2
 ```
 
+### signalbox markers fade-section
+
+Fade the song out, or in, over a section.
+
+```
+signalbox markers fade-section <id> [--direction <string>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--direction` ("out" | "in"): Default out.
+
+Example, fade out from the chorus to the end:
+
+```sh
+signalbox markers fade-section m1
+```
+
 ### signalbox markers mute-track
 
 Silence one track over a section, or bring it back: drop the drums in the intro.

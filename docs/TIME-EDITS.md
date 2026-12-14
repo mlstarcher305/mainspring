@@ -65,6 +65,12 @@ Right-click a marker:
   section's edges and the pieces inside are muted, so they stay in place, greyed, and ticking the track
   brings them back. Tracks with nothing in the section are greyed in the list. Over the API:
   `markers.muteTrack {id, track, muted?}`, which returns how many clips changed.
+- **Fade this section** > **Out** or **In** writes a fade over the section as volume automation on the
+  groups (and any tracks) that go straight to the mix outputs: out falls from the level at the section's
+  start to silence at its end, in rises from silence to the level at its end. The ramp is bent so it sounds
+  even. Automation outside the section reads as before; a fade out of the last section stays silent after
+  it, so reverb tails do not come back. The points are ordinary volume automation to reshape in the lanes
+  ([MIXING.md](MIXING.md)). Over the API: `markers.fadeSection {id, direction?}`.
 - **Add a drum fill before this section** puts one of the stock fills (snare roll, tom run, build-up, last
   beat) in the bar before the marker, on the selected drum track or, when another kind of track is
   selected, the first drum track. What that track had in that bar gives way; it is one undo step. The fills

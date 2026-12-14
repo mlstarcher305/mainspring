@@ -987,6 +987,16 @@ private:
             menu.addSubMenu("Tracks in this section", playing, open && section && any);
         }
         {
+            // A fade over the section, written as volume automation on what reaches the mix outputs.
+            juce::PopupMenu fade;
+            for (const bool out : {true, false})
+                fade.addItem(out ? "Out" : "In", [safe, marker, out] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().fadeSection(marker.id, out, error) < 0) safe->owner_.host_.log(juce::String(error));
+                });
+            menu.addSubMenu("Fade this section", fade, open && section);
+        }
+        {
             // A drum fill in the bar before this marker, on the selected drum track or the first one
             // (the tracks that do not transpose with the song). What was in that bar of the track goes.
             std::string drums, drumClock;

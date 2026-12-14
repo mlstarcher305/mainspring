@@ -4072,3 +4072,71 @@ TEST_CASE("a track is silenced over one section and brought back") {
     s.undo();
     CHECK(clips(drums).size() == 1);
 }
+
+TEST_CASE("a section fades out or in as volume automation on what reaches the mix") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    s.addMidiClip(track, 0.0, 16.0, {});
+    const std::string intro = s.addMarker(sec(0.0), "Intro");
+    const std::string verse = s.addMarker(sec(4.0), "Verse");
+    const std::string outro = s.addMarker(sec(12.0), "Outro");
+    // The groups that reach the mix outputs, and the gain lane of the first.
+    std::vector<BusInfo> reaching;
+    for (const auto& bus : s.buses())
+        if (bus.output == s.mixTarget()) reaching.push_back(bus);
+    REQUIRE_FALSE(reaching.empty());
+    const std::string main = reaching[0].id;
+    const float level = reaching[0].gain;
+    auto lane = [&] {
+        StripInfo info;
+        s.stripInfo(main, info);
+        for (const auto& l : info.automation)
+            if (l.target == "gain") return l.points;
+        return std::vector<AutomationPoint>{};
+    };
+    const double qa = s.quarterAt(reaching[0].clock, sec(12.0)), qb = s.quarterAt(reaching[0].clock, sec(16.0));
+
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    CHECK(s.fadeSection("nothing", true, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+
+    // Out of the last section: from the level down to silence, and it stays there.
+    REQUIRE_MESSAGE(s.fadeSection(outro, true, error) >= 1, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    auto points = lane();
+    REQUIRE(points.size() == 2);
+    CHECK(points[0].quarter == doctest::Approx(qa));
+    CHECK(points[0].value == doctest::Approx(level));
+    CHECK(points[1].quarter == doctest::Approx(qb).epsilon(0.001));
+    CHECK(points[1].value == 0.0f);
+    CHECK(automationValueAt(points, qa - 1.0) == doctest::Approx(level));  // before the fade: as it was
+    CHECK(automationValueAt(points, (qa + qb) / 2.0) < level * 0.5f);      // falls fast, then eases
+    CHECK(automationValueAt(points, qb + 4.0) == 0.0f);
+
+    // Into the first section: silence at its start, the level at its end; the fade out later on stays.
+    REQUIRE(s.fadeSection(intro, false, error) >= 1);
+    points = lane();
+    REQUIRE(points.size() == 4);
+    CHECK(points[0].quarter == doctest::Approx(0.0));
+    CHECK(points[0].value == 0.0f);
+    CHECK(points[1].value == doctest::Approx(level));
+    CHECK(automationValueAt(points, qa) == doctest::Approx(level));
+
+    // Out of a section in the middle: the level comes back where the next section starts.
+    REQUIRE(s.fadeSection(verse, true, error) >= 1);
+    points = lane();
+    const double verseEnd = s.quarterAt(reaching[0].clock, sec(12.0));
+    CHECK(automationValueAt(points, verseEnd - 0.01) < 0.05f);
+    CHECK(automationValueAt(points, verseEnd) == doctest::Approx(level));
+    s.undo();
+    s.undo();
+    s.undo();
+    CHECK(lane().empty());
+}
