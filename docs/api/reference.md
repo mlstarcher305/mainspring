@@ -5919,6 +5919,198 @@ await ms.project.redo();
 }
 ```
 
+### project.insertTime
+
+Open a gap in the whole arrangement: everything from a moment on moves later. Makes room for a new section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Automation holds its value across the gap, and a loop that the moment falls inside grows by the length.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `at` | `number` | yes | Where the gap opens. (≥ 0, ≤ 1000000) |
+| `length` | `number` | yes | How long the gap is, in seconds. (> 0, ≤ 1000000) |
+
+Result: `{ /** Where the edit starts, in seconds. */ from: number; /** How many seconds were put in, taken out or repeated. */ length: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Two seconds of room after the first second (after clips.addMidi):
+
+```ts
+await ms.project.insertTime({ at: 1, length: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.insertTime",
+  "params": {
+    "at": 1,
+    "length": 2
+  }
+}
+```
+
+```json
+{
+  "from": 1,
+  "length": 2
+}
+```
+
+Example, A gap of no length (after clips.addMidi):
+
+```ts
+await ms.project.insertTime({ at: 1, length: 1e-7 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.insertTime",
+  "params": {
+    "at": 1,
+    "length": 1e-7
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### project.deleteTime
+
+Cut a stretch of time out of the whole arrangement and close the gap. Removes a section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Clips, points, chords and key changes inside the stretch go, and so do markers inside it, with the cues that start at them. The chord and key that held at the end of the stretch hold from the cut on. A loop that lay inside the stretch is switched off.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `from` | `number` | yes | Where the stretch starts. (≥ 0, ≤ 1000000) |
+| `to` | `number` | yes | Where it ends. After from. (≥ 0, ≤ 1000000) |
+
+Result: `{ /** Where the edit starts, in seconds. */ from: number; /** How many seconds were put in, taken out or repeated. */ length: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Take out the second second (after clips.addMidi):
+
+```ts
+await ms.project.deleteTime({ from: 1, to: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.deleteTime",
+  "params": {
+    "from": 1,
+    "to": 2
+  }
+}
+```
+
+```json
+{
+  "from": 1,
+  "length": 1
+}
+```
+
+Example, An end before the start (after clips.addMidi):
+
+```ts
+await ms.project.deleteTime({ from: 2, to: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.deleteTime",
+  "params": {
+    "from": 2,
+    "to": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### project.duplicateTime
+
+Repeat a stretch of time right after itself, on every track. Plays a section twice. Everything after the stretch moves later by its length, then the stretch is copied into the room: clips (with ids of their own; linked clips stay linked), automation, signal points, chords and key changes. Markers are not copied, and a loop around the stretch stays on the original. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `from` | `number` | yes | Where the stretch starts. (≥ 0, ≤ 1000000) |
+| `to` | `number` | yes | Where it ends. After from. (≥ 0, ≤ 1000000) |
+
+Result: `{ /** Where the edit starts, in seconds. */ from: number; /** How many seconds were put in, taken out or repeated. */ length: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The first two seconds twice (after clips.addMidi):
+
+```ts
+await ms.project.duplicateTime({ from: 0, to: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.duplicateTime",
+  "params": {
+    "from": 0,
+    "to": 2
+  }
+}
+```
+
+```json
+{
+  "from": 0,
+  "length": 2
+}
+```
+
+Example, An end before the start (after clips.addMidi):
+
+```ts
+await ms.project.duplicateTime({ from: 2, to: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.duplicateTime",
+  "params": {
+    "from": 2,
+    "to": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### project.get
 
 Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.

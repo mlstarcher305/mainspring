@@ -1031,6 +1031,22 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     api_.on("project.redo", [this, historyJson](const json& p, CallContext&) {
         return historyJson(session_.redoSteps(std::max(1, p.value("steps", 1))));
     });
+    // Time edits across the whole arrangement.
+    api_.on("project.insertTime", [this](const json& p, CallContext&) {
+        const double at = p["at"].get<double>(), length = p["length"].get<double>();
+        std::string error;
+        if (!session_.insertTime(at, length, error)) throw ApiError(errc::InvalidValue, error);
+        return json{{"from", at}, {"length", length}};
+    });
+    auto stretch = [this](const json& p, bool duplicate) {
+        const double from = p["from"].get<double>(), to = p["to"].get<double>();
+        std::string error;
+        const bool ok = duplicate ? session_.duplicateTime(from, to, error) : session_.deleteTime(from, to, error);
+        if (!ok) throw ApiError(errc::InvalidValue, error);
+        return json{{"from", from}, {"length", to - from}};
+    };
+    api_.on("project.deleteTime", [stretch](const json& p, CallContext&) { return stretch(p, false); });
+    api_.on("project.duplicateTime", [stretch](const json& p, CallContext&) { return stretch(p, true); });
     api_.on("project.get", [this](const json& p, CallContext&) {
         return projectJson(session_.state(), p.value("document", false));
     });

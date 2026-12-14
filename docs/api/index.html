@@ -190,6 +190,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.history">project.history</a>
 <a href="#project.undo">project.undo</a>
 <a href="#project.redo">project.redo</a>
+<a href="#project.insertTime">project.insertTime</a>
+<a href="#project.deleteTime">project.deleteTime</a>
+<a href="#project.duplicateTime">project.duplicateTime</a>
 <a href="#project.get">project.get</a>
 <a href="#project.new">project.new</a>
 <a href="#project.templates">project.templates</a>
@@ -8592,6 +8595,117 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;redo&quot;: [],
   &quot;done&quot;: 1
 }</pre></div></div>
+</section>
+<section class="m" id="project.insertTime"><h3>project.insertTime</h3><p class="sum">Open a gap in the whole arrangement: everything from a moment on moves later.</p>
+<p class="desc">Makes room for a new section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Automation holds its value across the gap, and a loop that the moment falls inside grows by the length.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>at</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the gap opens. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>length</code> <span class="req">required</span></td><td><code>number</code></td><td>How long the gap is, in seconds. <span style="color:var(--muted)">(&gt; 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code>{ /** Where the edit starts, in seconds. */ from: number; /** How many seconds were put in, taken out or repeated. */ length: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two seconds of room after the first second <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.insertTime({ at: 1, length: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.insertTime&quot;,
+  &quot;params&quot;: {
+    &quot;at&quot;: 1,
+    &quot;length&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;from&quot;: 1,
+  &quot;length&quot;: 2
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A gap of no length <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.insertTime({ at: 1, length: 1e-7 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.insertTime&quot;,
+  &quot;params&quot;: {
+    &quot;at&quot;: 1,
+    &quot;length&quot;: 1e-7
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="project.deleteTime"><h3>project.deleteTime</h3><p class="sum">Cut a stretch of time out of the whole arrangement and close the gap.</p>
+<p class="desc">Removes a section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Clips, points, chords and key changes inside the stretch go, and so do markers inside it, with the cues that start at them. The chord and key that held at the end of the stretch hold from the cut on. A loop that lay inside the stretch is switched off.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the stretch starts. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Where it ends. After from. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code>{ /** Where the edit starts, in seconds. */ from: number; /** How many seconds were put in, taken out or repeated. */ length: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Take out the second second <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.deleteTime({ from: 1, to: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.deleteTime&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 1,
+    &quot;to&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;from&quot;: 1,
+  &quot;length&quot;: 1
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An end before the start <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.deleteTime({ from: 2, to: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.deleteTime&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 2,
+    &quot;to&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="project.duplicateTime"><h3>project.duplicateTime</h3><p class="sum">Repeat a stretch of time right after itself, on every track.</p>
+<p class="desc">Plays a section twice. Everything after the stretch moves later by its length, then the stretch is copied into the room: clips (with ids of their own; linked clips stay linked), automation, signal points, chords and key changes. Markers are not copied, and a loop around the stretch stays on the original. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the stretch starts. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Where it ends. After from. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code>{ /** Where the edit starts, in seconds. */ from: number; /** How many seconds were put in, taken out or repeated. */ length: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The first two seconds twice <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.duplicateTime({ from: 0, to: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.duplicateTime&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 0,
+    &quot;to&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;from&quot;: 0,
+  &quot;length&quot;: 2
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An end before the start <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.duplicateTime({ from: 2, to: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.duplicateTime&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 2,
+    &quot;to&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="project.get"><h3>project.get</h3><p class="sum">Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>

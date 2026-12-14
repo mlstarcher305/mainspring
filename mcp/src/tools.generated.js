@@ -3238,6 +3238,102 @@ export const tools = [
     }
   },
   {
+    "name": "project_insertTime",
+    "method": "project.insertTime",
+    "description": "Open a gap in the whole arrangement: everything from a moment on moves later.\n\nMakes room for a new section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Automation holds its value across the gap, and a loop that the moment falls inside grows by the length.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Two seconds of room after the first second): {\"at\":1,\"length\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Where the gap opens."
+        },
+        "length": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000000,
+          "description": "How long the gap is, in seconds."
+        }
+      },
+      "required": [
+        "at",
+        "length"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_deleteTime",
+    "method": "project.deleteTime",
+    "description": "Cut a stretch of time out of the whole arrangement and close the gap.\n\nRemoves a section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Clips, points, chords and key changes inside the stretch go, and so do markers inside it, with the cues that start at them. The chord and key that held at the end of the stretch hold from the cut on. A loop that lay inside the stretch is switched off.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Take out the second second): {\"from\":1,\"to\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Where the stretch starts."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Where it ends. After from."
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_duplicateTime",
+    "method": "project.duplicateTime",
+    "description": "Repeat a stretch of time right after itself, on every track.\n\nPlays a section twice. Everything after the stretch moves later by its length, then the stretch is copied into the room: clips (with ids of their own; linked clips stay linked), automation, signal points, chords and key changes. Markers are not copied, and a loop around the stretch stays on the original. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The first two seconds twice): {\"from\":0,\"to\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Where the stretch starts."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Where it ends. After from."
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "project_get",
     "method": "project.get",
     "description": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",

@@ -1,0 +1,53 @@
+# Insert, delete and duplicate time
+
+Three edits that work on the whole arrangement at once. Use them to make room for a new section, to take a
+section out, or to play a section twice, without moving every track by hand.
+
+In the app, drag a range across the lanes to make a time selection, right-click the timeline and pick one:
+
+| Item | What it does |
+| --- | --- |
+| Insert silence | Opens a gap as long as the selection at its start. Everything from there on moves later. |
+| Delete time | Cuts the selected stretch out and closes the gap. |
+| Duplicate time | Repeats the selected stretch right after itself. What came after moves later. |
+
+Each is one undo step.
+
+## What moves
+
+Times are measured in seconds from the start of the timeline, so tracks that follow different clocks move
+together.
+
+- **Clips** on every track. A clip that an edge of the edit falls inside is cut there first, so only the part
+  after the edge moves (or only the part inside is deleted or copied).
+- **Automation** on every track and group. A line holds its value across an inserted gap, and keeps its
+  shape on both sides of a cut.
+- **Markers**. A marker inside a deleted stretch goes, with the cues that start at it. Markers are not
+  copied by Duplicate time.
+- **Signal tracks** that do not loop: their points and cues.
+- **Chords and key changes** along each clock. The chord and key that held at the end of a deleted stretch
+  hold from the cut on. A copy starts with the chord and key that held where the original starts.
+- **The loop**. A loop after the edit moves with it. A loop the edit falls inside grows or shrinks. A loop
+  that lay inside a deleted stretch is switched off. Duplicate time leaves a loop around the stretch on the
+  original.
+
+Tempo and meter changes stay where they are. With a tempo change after the edit, a clip that is counted in
+beats can last a different time once it has moved past it.
+
+## From the API and the command line
+
+`project.insertTime {at, length}`, `project.deleteTime {from, to}` and `project.duplicateTime {from, to}`,
+all in seconds. Each returns `{from, length}` and needs the `clips` permission.
+
+```sh
+signalbox project insert-time 8 4        # four seconds of room at second 8
+signalbox project delete-time 8 12       # take seconds 8 to 12 out
+signalbox project duplicate-time 0 8     # the first eight seconds twice
+```
+
+## For agents
+
+To repeat a chorus, find its markers with `markers.list` and pass their `seconds` to
+`project.duplicateTime`. To add a bar before a section at 120 beats a minute in 4/4, insert 2 seconds at
+the section's marker. The engine functions are `Session::insertTime`, `deleteTime` and `duplicateTime` in
+`engine/src/SessionTimeEdit.cpp`.

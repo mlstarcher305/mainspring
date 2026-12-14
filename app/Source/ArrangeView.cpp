@@ -3965,6 +3965,25 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             safe->host_.session().setLoop(true, a, b);
             safe->clearTimeSelection();
         });
+        // Edits to the whole arrangement: every track, automation, markers, chords and keys move together.
+        m.addItem("Insert silence", open, false, [safe, a = selStart_, b = selEnd_] {
+            if (!safe) return;
+            std::string error;
+            safe->host_.session().insertTime(a, b - a, error);
+            safe->clearTimeSelection();
+        });
+        m.addItem("Delete time", open, false, [safe, a = selStart_, b = selEnd_] {
+            if (!safe) return;
+            std::string error;
+            safe->host_.session().deleteTime(a, b, error);
+            safe->clearTimeSelection();
+        });
+        m.addItem("Duplicate time", open, false, [safe, a = selStart_, b = selEnd_] {
+            if (!safe) return;
+            std::string error;
+            safe->host_.session().duplicateTime(a, b, error);
+            safe->clearTimeSelection();
+        });
     }
     m.addItem("Loop", hasLoop, hasLoop && tr.loopEnabled, [safe, tr] {
         if (safe) safe->host_.session().setLoop(!tr.loopEnabled, tr.loopStartSeconds, tr.loopEndSeconds);

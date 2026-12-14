@@ -2197,6 +2197,146 @@ TEST_CASE("transpose and change speed: by semitones or in the key, the whole cli
     CHECK(s.scaleClipNotes(t, c, 1.0) == 0);
 }
 
+TEST_CASE("insert, delete and duplicate time move everything after a moment, on every track, in one undo step") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string u = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string clock = s.state().tracks.back().clock;
+    // 120 a minute: a quarter is half a second, so seconds 2..4 are quarters 4..8.
+    const std::string first = s.addMidiClip(t, 0.0, 4.0, {{0.0, 1.0, 60, 0.8f}});
+    const std::string long_ = s.addMidiClip(t, 4.0, 8.0, {{0.0, 1.0, 62, 0.8f}, {5.0, 1.0, 65, 0.8f}});
+    const std::string bass = s.addMidiClip(u, 8.0, 4.0, {{0.0, 1.0, 36, 0.8f}});
+    std::string error;
+    REQUIRE_MESSAGE(s.setAutomation(t, "gain", {{0.0, 0.0f}, {16.0, 1.0f}}, error), error);
+    REQUIRE_MESSAGE(s.setChords(clock, {{0.0, 0, "maj"}, {6.0, 7, "maj"}, {12.0, 5, "maj"}}, error), error);
+    REQUIRE_MESSAGE(s.setKeyChanges(clock, {{12.0, 2, "major"}}, error), error);
+    const std::string verse = s.addMarker(1.0, "Verse");
+    const std::string chorus = s.addMarker(3.0, "Chorus");
+    const std::string end = s.addMarker(6.0, "End");
+    // The loop reaches the engine with the next block of audio.
+    auto block = [&] {
+        std::vector<float> l(kBlock), r(kBlock);
+        float* out[2] = {l.data(), r.data()};
+        s.process(nullptr, 0, out, 2, kBlock);
+    };
+    s.setLoop(true, 2.0, 4.0);
+    block();
+    auto track = [&](const std::string& id) {
+        for (const auto& tr : s.state().tracks)
+            if (tr.id == id) return tr;
+        return TrackInfo{};
+    };
+    auto clockInfo = [&] { return s.state().clocks.front(); };
+    auto marker = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return m.seconds;
+        return -1.0;
+    };
+    auto gainLane = [&] {
+        StripInfo info;
+        REQUIRE(s.stripInfo(t, info));
+        for (const auto& l : info.automation)
+            if (l.target == "gain") return l.points;
+        return std::vector<AutomationPoint>{};
+    };
+    auto starts = [&](const std::string& id) {
+        std::vector<double> out;
+        for (const auto& c : track(id).clips) out.push_back(c.start);
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    const std::string before = s.toJson();
+    const size_t steps = s.history().undo.size();
+
+    // Insert two seconds (four quarters) at second 3 (quarter 6), inside the long clip.
+    REQUIRE_MESSAGE(s.insertTime(3.0, 2.0, error), error);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Insert time");
+    CHECK(starts(t) == std::vector<double>{0.0, 4.0, 10.0});  // the long clip is cut, and its right part moves
+    CHECK(starts(u) == std::vector<double>{12.0});
+    CHECK(marker(verse) == doctest::Approx(1.0));
+    CHECK(marker(chorus) == doctest::Approx(5.0));  // a marker right where time goes in moves with what follows
+    CHECK(marker(end) == doctest::Approx(8.0));
+    block();
+    CHECK(s.state().transport.loopStartSeconds == doctest::Approx(2.0));
+    CHECK(s.state().transport.loopEndSeconds == doctest::Approx(6.0));  // the edit fell inside the loop
+    CHECK(clockInfo().chords[1].quarter == doctest::Approx(10.0));
+    CHECK(clockInfo().chords[2].quarter == doctest::Approx(16.0));
+    CHECK(clockInfo().keyChanges[0].quarter == doctest::Approx(16.0));
+    // The volume line holds its value across the gap and ends where it ended, four quarters later.
+    CHECK(automationValueAt(gainLane(), 6.0) == doctest::Approx(0.375f));
+    CHECK(automationValueAt(gainLane(), 9.0) == doctest::Approx(0.375f));
+    CHECK(automationValueAt(gainLane(), 12.0) == doctest::Approx(0.5f).epsilon(0.01));
+    CHECK(automationValueAt(gainLane(), 20.0) == doctest::Approx(1.0f));
+    REQUIRE(s.undo());
+    block();
+    CHECK(s.toJson() == before);
+
+    // Delete seconds 2..4 (quarters 4..8): the left part of the long clip goes, the rest closes up.
+    REQUIRE_MESSAGE(s.deleteTime(2.0, 4.0, error), error);
+    CHECK(s.history().undo.back() == "Delete time");
+    CHECK(starts(t) == std::vector<double>{0.0, 4.0});
+    CHECK(track(t).clips.back().offset == doctest::Approx(4.0));  // what is left of the long clip starts four quarters in
+    CHECK(track(t).clips.back().length == doctest::Approx(4.0));
+    CHECK(starts(u) == std::vector<double>{4.0});
+    CHECK(marker(verse) == doctest::Approx(1.0));
+    CHECK(marker(chorus) == -1.0);  // a marker inside the cut goes with it
+    CHECK(marker(end) == doctest::Approx(4.0));
+    block();
+    CHECK_FALSE(s.state().transport.loopEndSeconds > s.state().transport.loopStartSeconds);  // the loop was the cut
+    REQUIRE(clockInfo().chords.size() == 3);
+    CHECK(clockInfo().chords[1].quarter == doctest::Approx(4.0));  // G held at the end of the cut, so it holds after it
+    CHECK(clockInfo().chords[1].root == 7);
+    CHECK(clockInfo().chords[2].quarter == doctest::Approx(8.0));
+    CHECK(clockInfo().keyChanges[0].quarter == doctest::Approx(8.0));
+    CHECK(automationValueAt(gainLane(), 3.9) == doctest::Approx(0.24375f).epsilon(0.01));
+    CHECK(automationValueAt(gainLane(), 4.0) == doctest::Approx(0.5f).epsilon(0.01));
+    CHECK(automationValueAt(gainLane(), 12.0) == doctest::Approx(1.0f));
+    REQUIRE(s.undo());
+    block();
+    CHECK(s.toJson() == before);
+
+    // Duplicate seconds 2..4 (quarters 4..8: the first half of the long clip, where C turns to G).
+    REQUIRE_MESSAGE(s.duplicateTime(2.0, 4.0, error), error);
+    CHECK(s.history().undo.back() == "Duplicate time");
+    CHECK(starts(t) == std::vector<double>{0.0, 4.0, 8.0, 12.0});  // first, half, its copy, the other half
+    {
+        std::set<std::string> ids;
+        for (const auto& c : track(t).clips) ids.insert(c.id);
+        CHECK(ids.size() == 4);
+    }
+    CHECK(starts(u) == std::vector<double>{12.0});
+    CHECK(marker(verse) == doctest::Approx(1.0));
+    CHECK(marker(chorus) == doctest::Approx(3.0));  // markers are not copied, and those inside stay
+    CHECK(marker(end) == doctest::Approx(8.0));
+    block();
+    CHECK(s.state().transport.loopStartSeconds == doctest::Approx(2.0));  // the loop stays on the original
+    CHECK(s.state().transport.loopEndSeconds == doctest::Approx(4.0));
+    CHECK(automationValueAt(gainLane(), 6.0) == doctest::Approx(0.375f));
+    CHECK(automationValueAt(gainLane(), 10.0) == doctest::Approx(0.375f).epsilon(0.01));  // the copy of quarter 6
+    CHECK(automationValueAt(gainLane(), 12.0) == doctest::Approx(0.5f).epsilon(0.01));
+    CHECK(automationValueAt(gainLane(), 20.0) == doctest::Approx(1.0f));
+    // C, G at 6, then the copy: C again at 8, G at 10, and F four quarters later than it was.
+    REQUIRE(clockInfo().chords.size() == 5);
+    CHECK(clockInfo().chords[2].quarter == doctest::Approx(8.0));
+    CHECK(clockInfo().chords[2].root == 0);
+    CHECK(clockInfo().chords[3].quarter == doctest::Approx(10.0));
+    CHECK(clockInfo().chords[3].root == 7);
+    CHECK(clockInfo().chords[4].quarter == doctest::Approx(16.0));
+    CHECK(clockInfo().keyChanges[0].quarter == doctest::Approx(16.0));
+    REQUIRE(s.undo());
+    block();
+    CHECK(s.toJson() == before);
+
+    // Nonsense is refused and records nothing.
+    CHECK_FALSE(s.insertTime(1.0, 0.0, error));
+    CHECK_FALSE(s.deleteTime(3.0, 2.0, error));
+    CHECK_FALSE(s.duplicateTime(-1.0, 2.0, error));
+    CHECK(s.history().undo.size() == steps);
+}
+
 TEST_CASE("legato and humanize: note tools that edit a clip in one undo step") {
     std::vector<ClipNote> line = {{0.0, 0.25, 60, 0.8f}, {1.0, 3.0, 64, 0.8f}, {1.0, 0.1, 67, 0.8f}, {2.5, 0.25, 62, 0.8f}};
     CHECK(legatoNotes(line) == 3);

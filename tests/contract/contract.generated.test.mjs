@@ -599,6 +599,30 @@ describe("project.redo", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.redo", { notAParam: 1 }, -32602)));
 });
 
+describe("project.insertTime", () => {
+  test("example: Two seconds of room after the first second", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":8}}], (s) => expectResult(s, "project.insertTime", {"at":1,"length":2}, {"from":1,"length":2}, [])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":8}}], (s) => expectEvent(s, "project.insertTime", {"at":1,"length":2}, "clips.changed")));
+  test("example: A gap of no length", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":8}}], (s) => expectError(s, "project.insertTime", {"at":1,"length":1e-7}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.insertTime", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.insertTime", { notAParam: 1 }, -32602)));
+});
+
+describe("project.deleteTime", () => {
+  test("example: Take out the second second", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":8}}], (s) => expectResult(s, "project.deleteTime", {"from":1,"to":2}, {"from":1,"length":1}, [])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":8}}], (s) => expectEvent(s, "project.deleteTime", {"from":1,"to":2}, "clips.changed")));
+  test("example: An end before the start", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":8}}], (s) => expectError(s, "project.deleteTime", {"from":2,"to":1}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.deleteTime", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.deleteTime", { notAParam: 1 }, -32602)));
+});
+
+describe("project.duplicateTime", () => {
+  test("example: The first two seconds twice", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":8}}], (s) => expectResult(s, "project.duplicateTime", {"from":0,"to":2}, {"from":0,"length":2}, [])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":8}}], (s) => expectEvent(s, "project.duplicateTime", {"from":0,"to":2}, "clips.changed")));
+  test("example: An end before the start", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":8}}], (s) => expectError(s, "project.duplicateTime", {"from":2,"to":1}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.duplicateTime", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.duplicateTime", { notAParam: 1 }, -32602)));
+});
+
 describe("project.get", () => {
   test("example: Read the project", () => withServer([], (s) => expectResult(s, "project.get", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.get", { notAParam: 1 }, -32602)));

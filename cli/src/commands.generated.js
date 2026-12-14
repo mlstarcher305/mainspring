@@ -3235,6 +3235,108 @@ export const commands = [
   },
   {
     "namespace": "project",
+    "verb": "insert-time",
+    "method": "project.insertTime",
+    "summary": "Open a gap in the whole arrangement: everything from a moment on moves later.",
+    "description": "Makes room for a new section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Automation holds its value across the gap, and a loop that the moment falls inside grows by the length.",
+    "params": [
+      {
+        "name": "at",
+        "flag": "at",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the gap opens."
+      },
+      {
+        "name": "length",
+        "flag": "length",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "How long the gap is, in seconds."
+      }
+    ],
+    "example": {
+      "name": "Two seconds of room after the first second",
+      "argv": [
+        "project",
+        "insert-time",
+        "1",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "delete-time",
+    "method": "project.deleteTime",
+    "summary": "Cut a stretch of time out of the whole arrangement and close the gap.",
+    "description": "Removes a section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Clips, points, chords and key changes inside the stretch go, and so do markers inside it, with the cues that start at them. The chord and key that held at the end of the stretch hold from the cut on. A loop that lay inside the stretch is switched off.",
+    "params": [
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the stretch starts."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where it ends. After from."
+      }
+    ],
+    "example": {
+      "name": "Take out the second second",
+      "argv": [
+        "project",
+        "delete-time",
+        "1",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "duplicate-time",
+    "method": "project.duplicateTime",
+    "summary": "Repeat a stretch of time right after itself, on every track.",
+    "description": "Plays a section twice. Everything after the stretch moves later by its length, then the stretch is copied into the room: clips (with ids of their own; linked clips stay linked), automation, signal points, chords and key changes. Markers are not copied, and a loop around the stretch stays on the original. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step.",
+    "params": [
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the stretch starts."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where it ends. After from."
+      }
+    ],
+    "example": {
+      "name": "The first two seconds twice",
+      "argv": [
+        "project",
+        "duplicate-time",
+        "0",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
     "verb": "get",
     "method": "project.get",
     "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",

@@ -9672,6 +9672,360 @@
       ]
     },
     {
+      "name": "project.insertTime",
+      "summary": "Open a gap in the whole arrangement: everything from a moment on moves later.",
+      "description": "Makes room for a new section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Automation holds its value across the gap, and a loop that the moment falls inside grows by the length.",
+      "params": [
+        {
+          "name": "at",
+          "description": "Where the gap opens.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "length",
+          "description": "How long the gap is, in seconds.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "from",
+            "length"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "number",
+              "description": "Where the edit starts, in seconds."
+            },
+            "length": {
+              "type": "number",
+              "description": "How many seconds were put in, taken out or repeated."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Two seconds of room after the first second",
+          "params": [
+            {
+              "name": "at",
+              "value": 1
+            },
+            {
+              "name": "length",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "from": 1,
+              "length": 2
+            }
+          }
+        },
+        {
+          "name": "A gap of no length",
+          "params": [
+            {
+              "name": "at",
+              "value": 1
+            },
+            {
+              "name": "length",
+              "value": 1e-07
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "project.deleteTime",
+      "summary": "Cut a stretch of time out of the whole arrangement and close the gap.",
+      "description": "Removes a section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Clips, points, chords and key changes inside the stretch go, and so do markers inside it, with the cues that start at them. The chord and key that held at the end of the stretch hold from the cut on. A loop that lay inside the stretch is switched off.",
+      "params": [
+        {
+          "name": "from",
+          "description": "Where the stretch starts.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "to",
+          "description": "Where it ends. After from.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "from",
+            "length"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "number",
+              "description": "Where the edit starts, in seconds."
+            },
+            "length": {
+              "type": "number",
+              "description": "How many seconds were put in, taken out or repeated."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Take out the second second",
+          "params": [
+            {
+              "name": "from",
+              "value": 1
+            },
+            {
+              "name": "to",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "from": 1,
+              "length": 1
+            }
+          }
+        },
+        {
+          "name": "An end before the start",
+          "params": [
+            {
+              "name": "from",
+              "value": 2
+            },
+            {
+              "name": "to",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "project.duplicateTime",
+      "summary": "Repeat a stretch of time right after itself, on every track.",
+      "description": "Plays a section twice. Everything after the stretch moves later by its length, then the stretch is copied into the room: clips (with ids of their own; linked clips stay linked), automation, signal points, chords and key changes. Markers are not copied, and a loop around the stretch stays on the original. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step.",
+      "params": [
+        {
+          "name": "from",
+          "description": "Where the stretch starts.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "to",
+          "description": "Where it ends. After from.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "from",
+            "length"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "number",
+              "description": "Where the edit starts, in seconds."
+            },
+            "length": {
+              "type": "number",
+              "description": "How many seconds were put in, taken out or repeated."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The first two seconds twice",
+          "params": [
+            {
+              "name": "from",
+              "value": 0
+            },
+            {
+              "name": "to",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "from": 0,
+              "length": 2
+            }
+          }
+        },
+        {
+          "name": "An end before the start",
+          "params": [
+            {
+              "name": "from",
+              "value": 2
+            },
+            {
+              "name": "to",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "project.get",
       "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
       "params": [

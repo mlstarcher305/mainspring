@@ -1377,6 +1377,57 @@ Example, bring back an undone clip:
 signalbox project redo
 ```
 
+### signalbox project insert-time
+
+Open a gap in the whole arrangement: everything from a moment on moves later.
+
+```
+signalbox project insert-time <at> <length>
+```
+
+- `<at>` (number): Where the gap opens.
+- `<length>` (number): How long the gap is, in seconds.
+
+Example, two seconds of room after the first second:
+
+```sh
+signalbox project insert-time 1 2
+```
+
+### signalbox project delete-time
+
+Cut a stretch of time out of the whole arrangement and close the gap.
+
+```
+signalbox project delete-time <from> <to>
+```
+
+- `<from>` (number): Where the stretch starts.
+- `<to>` (number): Where it ends. After from.
+
+Example, take out the second second:
+
+```sh
+signalbox project delete-time 1 2
+```
+
+### signalbox project duplicate-time
+
+Repeat a stretch of time right after itself, on every track.
+
+```
+signalbox project duplicate-time <from> <to>
+```
+
+- `<from>` (number): Where the stretch starts.
+- `<to>` (number): Where it ends. After from.
+
+Example, the first two seconds twice:
+
+```sh
+signalbox project duplicate-time 0 2
+```
+
 ### signalbox project get
 
 Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.

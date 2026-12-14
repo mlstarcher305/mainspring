@@ -752,6 +752,18 @@ public:
     // that falls inside it: clips on tracks with different clocks cut at the
     // same moment. One undo step. Returns the new right-hand pieces.
     std::vector<ClipRef> splitClipsAt(const std::vector<ClipRef>& clips, std::vector<double> seconds);
+    // ---- time edits across the whole arrangement (SessionTimeEdit.cpp).
+    // Times are seconds from the timeline start, so tracks on different
+    // clocks move together. Each cuts clips that an edge falls inside, then
+    // moves clips, automation, markers, signal points, chords, key changes
+    // and the loop that come after. Tempo and meter changes stay where they
+    // are. One undo step each.
+    // Opens a gap of `length` seconds at `at`: everything from there on moves later.
+    bool insertTime(double atSeconds, double lengthSeconds, std::string& error);
+    // Removes [from, to) and closes the gap.
+    bool deleteTime(double fromSeconds, double toSeconds, std::string& error);
+    // Repeats [from, to) right after itself; what came after moves later.
+    bool duplicateTime(double fromSeconds, double toSeconds, std::string& error);
     // The clips on these tracks that overlap [from, to) seconds.
     std::vector<ClipRef> clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
                                       double toSeconds) const;
@@ -1547,6 +1559,7 @@ private:
     };
     int editDepth_ = 0;
     void applyProjectJson(const std::string& text);
+    void editTime(int kind, double a, double b, const char* label);
 
     std::unique_ptr<struct SessionMixer> mixer_;
     std::unique_ptr<struct SessionExporter> exporter_;

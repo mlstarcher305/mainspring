@@ -18,6 +18,9 @@ to use the exact spot.
 | New MIDI clip here | Empty MIDI lanes only: a one-bar clip at that bar, as a double-click does. |
 | Set loop start here / Set loop end here | Moves one end of the loop. With no loop yet, the loop is one bar long and switched on. |
 | Loop the time selection | Shown when a range has been dragged across the lanes; the same as Cmd-L. |
+| Insert silence | Shown with a time selection: opens a gap as long as the selection at its start, on every track (see [TIME-EDITS.md](TIME-EDITS.md)). |
+| Delete time | Shown with a time selection: cuts that stretch out of every track and closes the gap. |
+| Duplicate time | Shown with a time selection: repeats that stretch right after itself on every track. |
 | Loop | The loop on or off (Transport > Loop). |
 | Chord lane | Shows or hides the chord lane (see [CHORDS.md](CHORDS.md)). |
 | Zoom to fit | The whole song in view (View > Zoom to Fit). |

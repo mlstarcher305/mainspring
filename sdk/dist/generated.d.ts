@@ -2491,6 +2491,48 @@ export interface ProjectRedoParams {
 }
 /** Result of project.redo. */
 export type ProjectRedoResult = History;
+/** Parameters of project.insertTime. */
+export interface ProjectInsertTimeParams {
+    /** Where the gap opens. */
+    at: number;
+    /** How long the gap is, in seconds. */
+    length: number;
+}
+/** Result of project.insertTime. */
+export type ProjectInsertTimeResult = {
+    /** Where the edit starts, in seconds. */
+    from: number;
+    /** How many seconds were put in, taken out or repeated. */
+    length: number;
+};
+/** Parameters of project.deleteTime. */
+export interface ProjectDeleteTimeParams {
+    /** Where the stretch starts. */
+    from: number;
+    /** Where it ends. After from. */
+    to: number;
+}
+/** Result of project.deleteTime. */
+export type ProjectDeleteTimeResult = {
+    /** Where the edit starts, in seconds. */
+    from: number;
+    /** How many seconds were put in, taken out or repeated. */
+    length: number;
+};
+/** Parameters of project.duplicateTime. */
+export interface ProjectDuplicateTimeParams {
+    /** Where the stretch starts. */
+    from: number;
+    /** Where it ends. After from. */
+    to: number;
+}
+/** Result of project.duplicateTime. */
+export type ProjectDuplicateTimeResult = {
+    /** Where the edit starts, in seconds. */
+    from: number;
+    /** How many seconds were put in, taken out or repeated. */
+    length: number;
+};
 /** Parameters of project.get. */
 export interface ProjectGetParams {
     /** True to include the full project document (the same JSON as project.json on disk). Default false. */
@@ -4658,6 +4700,18 @@ export interface Methods {
         params: ProjectRedoParams;
         result: ProjectRedoResult;
     };
+    "project.insertTime": {
+        params: ProjectInsertTimeParams;
+        result: ProjectInsertTimeResult;
+    };
+    "project.deleteTime": {
+        params: ProjectDeleteTimeParams;
+        result: ProjectDeleteTimeResult;
+    };
+    "project.duplicateTime": {
+        params: ProjectDuplicateTimeParams;
+        result: ProjectDuplicateTimeResult;
+    };
     "project.get": {
         params: ProjectGetParams;
         result: ProjectGetResult;
@@ -6275,6 +6329,24 @@ export declare class GeneratedApi {
          * Errors: ShowLocked.
          */
         redo: (params?: ProjectRedoParams) => Promise<ProjectRedoResult>;
+        /**
+         * Open a gap in the whole arrangement: everything from a moment on moves later.
+         * Makes room for a new section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Automation holds its value across the gap, and a loop that the moment falls inside grows by the length.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        insertTime: (params: ProjectInsertTimeParams) => Promise<ProjectInsertTimeResult>;
+        /**
+         * Cut a stretch of time out of the whole arrangement and close the gap.
+         * Removes a section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Clips, points, chords and key changes inside the stretch go, and so do markers inside it, with the cues that start at them. The chord and key that held at the end of the stretch hold from the cut on. A loop that lay inside the stretch is switched off.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        deleteTime: (params: ProjectDeleteTimeParams) => Promise<ProjectDeleteTimeResult>;
+        /**
+         * Repeat a stretch of time right after itself, on every track.
+         * Plays a section twice. Everything after the stretch moves later by its length, then the stretch is copied into the room: clips (with ids of their own; linked clips stay linked), automation, signal points, chords and key changes. Markers are not copied, and a loop around the stretch stays on the original. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        duplicateTime: (params: ProjectDuplicateTimeParams) => Promise<ProjectDuplicateTimeResult>;
         /**
          * Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
          */
