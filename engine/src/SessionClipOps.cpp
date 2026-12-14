@@ -160,6 +160,126 @@ std::vector<Session::ClipRef> Session::splitClipsAt(const std::vector<ClipRef>& 
     return made;
 }
 
+bool Session::arrangeClips(const std::string& trackId, const std::vector<std::string>& order, std::string& error) {
+    TrackModel* m = findModel(trackId);
+    if (!m) {
+        error = "No track '" + trackId + "'";
+        return false;
+    }
+    if (order.size() < 2) {
+        error = "Name two clips or more, in the order they should play";
+        return false;
+    }
+    auto find = [&](const std::string& id) -> Clip* {
+        for (auto& c : m->clips)
+            if (c.id == id) return &c;
+        return nullptr;
+    };
+    int lane = 0;
+    for (size_t i = 0; i < order.size(); ++i) {
+        const Clip* c = find(order[i]);
+        if (!c) {
+            error = "No clip '" + order[i] + "' on track '" + trackId + "'";
+            return false;
+        }
+        if (std::count(order.begin(), order.end(), order[i]) > 1) {
+            error = "Clip '" + order[i] + "' is named twice";
+            return false;
+        }
+        if (i == 0) lane = c->lane;
+        else if (c->lane != lane) {
+            error = "The clips must be on one lane";
+            return false;
+        }
+    }
+    // As they lie now: the places, and the gaps between them, stay.
+    std::vector<const Clip*> now;
+    for (const auto& id : order) now.push_back(find(id));
+    std::sort(now.begin(), now.end(), [](const Clip* x, const Clip* y) { return x->start < y->start; });
+    std::vector<double> gaps;
+    for (size_t i = 0; i + 1 < now.size(); ++i) gaps.push_back(std::max(0.0, now[i + 1]->start - clipEndQuarter(*m, *now[i])));
+    const double first = now.front()->start, last = clipEndQuarter(*m, *now.back());
+    for (const auto& c : m->clips) {
+        if (c.lane != lane || std::find(order.begin(), order.end(), c.id) != order.end()) continue;
+        if (clipEndQuarter(*m, c) > first + 1e-9 && c.start < last - 1e-9) {
+            error = "Clip '" + c.id + "' lies among them: name every clip in the stretch";
+            return false;
+        }
+    }
+    bool same = true;
+    for (size_t i = 0; i < order.size(); ++i) same = same && now[i]->id == order[i];
+    if (same) return true;  // already in that order: no undo step
+    std::vector<double> lengths;
+    for (const auto& id : order) lengths.push_back(clipEndQuarter(*m, *find(id)) - find(id)->start);
+    EditScope editScope(*this, "Arrange clips");
+    double at = first;
+    for (size_t i = 0; i < order.size(); ++i) {
+        find(order[i])->start = at;
+        at += lengths[i] + (i < gaps.size() ? gaps[i] : 0.0);
+    }
+    pushClips(*m);
+    notify(SessionEvent::Kind::Clips, trackId);
+    markDirty();
+    return true;
+}
+
+std::vector<double> Session::gridCuts(const std::string& trackId, const std::string& clipId, double everyQuarters) const {
+    std::vector<double> none;
+    const TrackModel* m = findModel(trackId);
+    const Clip* c = nullptr;
+    if (m)
+        for (const auto& x : m->clips)
+            if (x.id == clipId) c = &x;
+    if (!c || !std::isfinite(everyQuarters) || (everyQuarters > 0.0 && everyQuarters < 1.0 / 64.0)) return none;
+    const double start = c->start, end = clipEndQuarter(*m, *c);
+    const ClockModel* cm = findClockModel(m->clock);
+    const TimeMap* map = cm && cm->map ? cm->map.get() : nullptr;
+    constexpr size_t kMost = 256;
+    std::vector<double> cuts;
+    if (everyQuarters <= 0.0) {
+        // Bar lines, which follow the meter changes.
+        double at = map ? map->nextBarAtOrAfter(start + 1e-6) : (std::floor(start / 4.0) + 1.0) * 4.0;
+        while (at < end - 1e-6 && cuts.size() <= kMost) {
+            cuts.push_back(at);
+            at = map ? map->nextBarAtOrAfter(at + 1e-6) : at + 4.0;
+        }
+    } else {
+        // Steps counted from the bar line before the clip, so the cuts sit on the grid.
+        const double origin = map ? map->barStartAtOrBefore(start + 1e-9) : std::floor(start / 4.0) * 4.0;
+        for (double k = std::floor((start - origin) / everyQuarters) + 1.0; cuts.size() <= kMost; k += 1.0) {
+            const double at = origin + k * everyQuarters;
+            if (at <= start + 1e-6) continue;
+            if (at >= end - 1e-6) break;
+            cuts.push_back(at);
+        }
+    }
+    return cuts.size() > kMost ? none : cuts;
+}
+
+int Session::clearTime(std::vector<std::string> trackIds, double fromSeconds, double toSeconds) {
+    if (!(toSeconds > fromSeconds) || fromSeconds < 0.0) return -1;
+    if (trackIds.empty())
+        for (const auto& t : tracks_) trackIds.push_back(t.id);
+    const auto touched = clipsBetween(trackIds, fromSeconds, toSeconds);
+    if (touched.empty()) return 0;  // nothing there: no undo step
+    EditScope editScope(*this, "Clear");
+    splitClipsAt(touched, {fromSeconds, toSeconds});
+    // What lies inside now starts and ends inside.
+    int removed = 0;
+    for (const auto& r : clipsBetween(trackIds, fromSeconds, toSeconds)) {
+        const TrackModel* m = findModel(r.track);
+        const Clip* c = nullptr;
+        if (m)
+            for (const auto& x : m->clips)
+                if (x.id == r.clip) c = &x;
+        if (!c) continue;
+        const double a = secondsAt(m->clock, c->start), b = secondsAt(m->clock, clipEndQuarter(*m, *c));
+        if (a < fromSeconds - 1e-4 || b > toSeconds + 1e-4) continue;  // a clip that could not be cut stays whole
+        if (removeClip(r.track, r.clip)) ++removed;
+    }
+    return removed;
+}
+
 std::vector<Session::ClipRef> Session::clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
                                                      double toSeconds) const {
     std::vector<ClipRef> out;

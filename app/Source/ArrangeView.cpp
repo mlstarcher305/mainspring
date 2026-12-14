@@ -1921,7 +1921,25 @@ private:
         m.addItem(12, "Copy");
         m.addItem(13, "Split here", clickQuarter > c.start + 1e-6 && clickQuarter < end - 1e-6);
         m.addItem(3, "Split at playhead", playQ > c.start && playQ < end);
+        {
+            // Into pieces on the grid (ids 17 bars, 18 quarters, 19 eighths).
+            juce::PopupMenu slice;
+            slice.addItem(17, "At every bar");
+            slice.addItem(18, "At every quarter note");
+            slice.addItem(19, "At every eighth note");
+            m.addSubMenu("Slice", slice);
+        }
         m.addItem(30, "Join selected clips", owner_.canJoin());
+        {
+            // The selected clips of this track in another order, over the stretch they occupy (ids 33, 34).
+            int onThisTrack = 0;
+            for (const auto& r : owner_.selectedClipRefs()) onThisTrack += r.track == id_ ? 1 : 0;
+            juce::PopupMenu order;
+            order.addItem(33, "Reverse their order");
+            order.addItem(34, "Shuffle");
+            m.addSubMenu("Rearrange selected clips", order, onThisTrack >= 2 && owner_.isSelected(c.id));
+        }
+
         m.addItem(4, "Duplicate after");
         {
             // Ids 90..94: that many copies, one after another.
@@ -2002,8 +2020,11 @@ private:
             colours.addItem(80, "The track's", true, c.colour < 0);
             for (int k = 0; k < 6; ++k)
                 colours.addItem(juce::PopupMenu::Item("Colour " + juce::String(k + 1)).setID(81 + k).setColour(T().clockColour(k)).setTicked(c.colour == k));
+            colours.addSeparator();
+            colours.addItem(87, "Select every clip of this colour");
             m.addSubMenu("Colour", colours);
         }
+        m.addItem(16, "Loop playback over this clip");
         m.addSeparator();
         m.addItem(31, "Bounce to a new track");
         m.addItem(32, "Bounce in place on this track");
@@ -2075,6 +2096,34 @@ private:
                 const int counts[] = {2, 3, 4, 8, 16};
                 s.repeatClip(t, clip.id, counts[r - 90]);
             }
+            if (r >= 17 && r <= 19) {
+                std::string error;
+                const auto cuts = s.gridCuts(t, clip.id, r == 17 ? 0.0 : r == 18 ? 1.0 : 0.5);
+                if (!cuts.empty()) s.sliceClip(t, clip.id, cuts, error);
+            }
+            if (r == 33 || r == 34) {
+                std::vector<std::pair<double, std::string>> mine;
+                for (const auto& ref : safe->owner_.selectedClipRefs())
+                    if (ref.track == t)
+                        for (const auto& track : safe->owner_.state_.tracks)
+                            if (track.id == t)
+                                for (const auto& o : track.clips)
+                                    if (o.id == ref.clip) mine.emplace_back(o.start, o.id);
+                std::sort(mine.begin(), mine.end());
+                std::vector<std::string> order;
+                for (const auto& [start, cid] : mine) order.push_back(cid);
+                if (r == 33) {
+                    std::reverse(order.begin(), order.end());
+                } else {
+                    // A shuffle that always changes something.
+                    const auto was = order;
+                    juce::Random random;
+                    for (int tries = 0; tries < 8 && order == was; ++tries)
+                        for (size_t i = order.size(); i > 1; --i) std::swap(order[i - 1], order[static_cast<size_t>(random.nextInt(static_cast<int>(i)))]);
+                }
+                std::string error;
+                if (!s.arrangeClips(t, order, error)) safe->owner_.host_.log("Couldn't rearrange: " + juce::String(error));
+            }
             if (r == 14) safe->askClipName(clip);
             if (r == 15) {
                 // Every selected clip is cropped with it.
@@ -2099,6 +2148,15 @@ private:
                 if (!s.linkClips(refs, error)) safe->owner_.host_.log("Couldn't link: " + juce::String(error));
             }
             if (r == 62) s.unlinkClips({{t, clip.id}});
+            if (r == 87) {
+                // Every clip painted like this one; with the track's colour, the unpainted clips of this track.
+                safe->owner_.selectOnly(clip.id);
+                for (const auto& track : safe->owner_.state_.tracks)
+                    for (const auto& o : track.clips)
+                        if (o.colour == clip.colour && o.id != clip.id && (clip.colour >= 0 || track.id == t)) safe->owner_.moreClips_.insert(o.id);
+                safe->owner_.repaint();
+            }
+            if (r == 16) s.setLoop(true, s.secondsAt(safe->info_.clock, clip.start), s.secondsAt(safe->info_.clock, end));
             if (r == 63) {
                 // Every clip that shares this one's notes, on any track; the clicked one leads.
                 safe->owner_.selectOnly(clip.id);
@@ -2571,6 +2629,18 @@ private:
         m.addItem("Group with the selection", open && owner_.canGroupSelection(), false, [safe] {
             if (safe) safe->owner_.groupSelection();
         });
+        for (const bool clips : {true, false})
+            m.addItem(clips ? "Duplicate group" : "Duplicate group without clips", open, false, [safe, clips] {
+                if (!safe) return;
+                auto* s = &safe->session();
+                auto* host = &safe->owner_.host_;
+                const std::string id = safe->id_;
+                // Later, because the rows are rebuilt while this menu's row is still in use.
+                juce::MessageManager::callAsync([s, host, id, clips] {
+                    std::string error;
+                    if (s->duplicateGroup(id, clips, error).empty()) host->log("Couldn't duplicate the group: " + juce::String(error));
+                });
+            });
         m.addItem("Ungroup (the tracks inside stay)", open, false, [safe] {
             if (!safe) return;
             auto* s = &safe->session();
@@ -4081,6 +4151,14 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             if (!safe) return;
             safe->host_.session().setLoop(true, a, b);
             safe->clearTimeSelection();
+        });
+        // A gap: the clips inside go and nothing moves.
+        if (track)
+            m.addItem("Clear this track here", open, false, [safe, a = selStart_, b = selEnd_, id = track->id] {
+                if (safe) safe->host_.session().clearTime({id}, a, b);
+            });
+        m.addItem("Clear every track here", open, false, [safe, a = selStart_, b = selEnd_] {
+            if (safe) safe->host_.session().clearTime({}, a, b);
         });
         // Edits to the whole arrangement: every track, automation, markers, chords and keys move together.
         m.addItem("Insert silence", open, false, [safe, a = selStart_, b = selEnd_] {

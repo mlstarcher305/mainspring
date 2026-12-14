@@ -1958,6 +1958,11 @@ int Session::joinClipNotes(const std::string& trackId, const std::string& clipId
     return editClipNotes(trackId, clipId, "Join notes", [&](std::vector<ClipNote>& notes) { return joinNotes(notes, which); });
 }
 
+int Session::keepClipNoteLine(const std::string& trackId, const std::string& clipId, NoteLine line, const std::vector<int>& which) {
+    return editClipNotes(trackId, clipId, line == NoteLine::Top ? "Keep the top line" : "Keep the bottom line",
+                         [&](std::vector<ClipNote>& notes) { return keepNoteLine(notes, which, line); });
+}
+
 int Session::changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
                                   const std::vector<int>& which) {
     return editClipNotes(trackId, clipId, "Velocity",

@@ -2399,6 +2399,25 @@ export type ClipsJoinNotesResult = {
   clip: Clip;
 };
 
+/** Parameters of clips.keepLine. */
+export interface ClipsKeepLineParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Which line stays. Default `top`. */
+  line?: "top" | "bottom";
+  /** Indices into the clip's notes to work on. Leave out for every note. */
+  notes?: number[];
+}
+
+/** Result of clips.keepLine. */
+export type ClipsKeepLineResult = {
+  /** How many notes went away. */
+  removed: number;
+  clip: Clip;
+};
+
 /** Parameters of clips.setNoteLengths. */
 export interface ClipsSetNoteLengthsParams {
   /** The track's id. */
@@ -3292,6 +3311,20 @@ export type ClipsSplitResult = {
   clips: Clip[];
 };
 
+/** Parameters of clips.arrange. */
+export interface ClipsArrangeParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clips, in the order they should play. */
+  clips: ClipId[];
+}
+
+/** Result of clips.arrange. */
+export type ClipsArrangeResult = {
+  /** The clips as they are now, in the new order. */
+  clips: Clip[];
+};
+
 /** Parameters of clips.splitAt. */
 export interface ClipsSplitAtParams {
   /** Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone. */
@@ -3333,6 +3366,22 @@ export interface ClipsCropParams {
 export type ClipsCropResult = {
   /** The clips that were trimmed, as they are now. */
   clips: Clip[];
+};
+
+/** Parameters of clips.clear. */
+export interface ClipsClearParams {
+  /** Where the stretch starts, in seconds from the start of the timeline. */
+  from: number;
+  /** Where it ends, in seconds. After `from`. */
+  to: number;
+  /** Clear these tracks only. Default: every track. */
+  tracks?: TrackId[];
+}
+
+/** Result of clips.clear. */
+export type ClipsClearResult = {
+  /** How many clips or pieces of clips were removed. */
+  removed: number;
 };
 
 /** Parameters of clips.link. */
@@ -3718,6 +3767,10 @@ export interface ClipsSliceParams {
   clip: ClipId;
   /** Where to cut, in quarters on the track's clock. Positions outside the clip are skipped. */
   at?: number[];
+  /** True to cut at every bar line inside the clip. */
+  bars?: boolean;
+  /** Cut every so many quarters, on the grid. */
+  every?: number;
   /** Without `at`: how readily transients are found, 0 to 1. */
   sensitivity?: number;
 }
@@ -4081,6 +4134,17 @@ export interface MixerUpdateGroupParams {
 
 /** Result of mixer.updateGroup. */
 export type MixerUpdateGroupResult = Group;
+
+/** Parameters of mixer.duplicateGroup. */
+export interface MixerDuplicateGroupParams {
+  /** The group. */
+  group: GroupId;
+  /** False for the same tracks with no clips. Default true. */
+  clips?: boolean;
+}
+
+/** Result of mixer.duplicateGroup. */
+export type MixerDuplicateGroupResult = Group;
 
 /** Parameters of mixer.removeGroup. */
 export interface MixerRemoveGroupParams {
@@ -5285,6 +5349,7 @@ export interface Methods {
   "clips.mirror": { params: ClipsMirrorParams; result: ClipsMirrorResult };
   "clips.divideNotes": { params: ClipsDivideNotesParams; result: ClipsDivideNotesResult };
   "clips.joinNotes": { params: ClipsJoinNotesParams; result: ClipsJoinNotesResult };
+  "clips.keepLine": { params: ClipsKeepLineParams; result: ClipsKeepLineResult };
   "clips.setNoteLengths": { params: ClipsSetNoteLengthsParams; result: ClipsSetNoteLengthsResult };
   "clips.setVelocities": { params: ClipsSetVelocitiesParams; result: ClipsSetVelocitiesResult };
   "clips.scaleNotes": { params: ClipsScaleNotesParams; result: ClipsScaleNotesResult };
@@ -5357,8 +5422,10 @@ export interface Methods {
   "sync.set": { params: SyncSetParams; result: SyncSetResult };
   "clips.trim": { params: ClipsTrimParams; result: ClipsTrimResult };
   "clips.split": { params: ClipsSplitParams; result: ClipsSplitResult };
+  "clips.arrange": { params: ClipsArrangeParams; result: ClipsArrangeResult };
   "clips.splitAt": { params: ClipsSplitAtParams; result: ClipsSplitAtResult };
   "clips.crop": { params: ClipsCropParams; result: ClipsCropResult };
+  "clips.clear": { params: ClipsClearParams; result: ClipsClearResult };
   "clips.link": { params: ClipsLinkParams; result: ClipsLinkResult };
   "clips.unlink": { params: ClipsUnlinkParams; result: ClipsUnlinkResult };
   "clips.capture": { params: ClipsCaptureParams; result: ClipsCaptureResult };
@@ -5414,6 +5481,7 @@ export interface Methods {
   "mixer.groups": { params: Record<string, never>; result: MixerGroupsResult };
   "mixer.addGroup": { params: MixerAddGroupParams; result: MixerAddGroupResult };
   "mixer.updateGroup": { params: MixerUpdateGroupParams; result: MixerUpdateGroupResult };
+  "mixer.duplicateGroup": { params: MixerDuplicateGroupParams; result: MixerDuplicateGroupResult };
   "mixer.removeGroup": { params: MixerRemoveGroupParams; result: MixerRemoveGroupResult };
   "mixer.learn": { params: MixerLearnParams; result: MixerLearnResult };
   "mixer.oscControl": { params: MixerOscControlParams; result: MixerOscControlResult };
@@ -5599,7 +5667,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.setTuning","clocks.tunings","clocks.setKeyChanges","clocks.setChords","clocks.writeChords","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.duplicate","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.glide","clips.legato","clips.fromChords","clips.transpose","clips.mirror","clips.divideNotes","clips.joinNotes","clips.setNoteLengths","clips.setVelocities","clips.scaleNotes","clips.double","clips.humanize","clips.strum","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.readouts","mixer.setParameter","mixer.resetParameters","mixer.varyParameters","mixer.presets","mixer.applyPreset","mixer.stepPreset","mixer.savePreset","mixer.removePreset","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.insertTime","project.deleteTime","project.duplicateTime","project.transpose","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.grant","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.splitAt","clips.crop","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.repeat","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setColour","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.fromLooper","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","markers.duplicateSection","markers.removeSection","markers.moveSection","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.removeGroup","mixer.learn","mixer.oscControl","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.sources","samples.addRemote","samples.removeRemote","samples.fetch","samples.arrived","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.presets","midifx.applyPreset","midifx.savePreset","midifx.removePreset","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.setTuning","clocks.tunings","clocks.setKeyChanges","clocks.setChords","clocks.writeChords","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.duplicate","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.glide","clips.legato","clips.fromChords","clips.transpose","clips.mirror","clips.divideNotes","clips.joinNotes","clips.keepLine","clips.setNoteLengths","clips.setVelocities","clips.scaleNotes","clips.double","clips.humanize","clips.strum","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.readouts","mixer.setParameter","mixer.resetParameters","mixer.varyParameters","mixer.presets","mixer.applyPreset","mixer.stepPreset","mixer.savePreset","mixer.removePreset","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.insertTime","project.deleteTime","project.duplicateTime","project.transpose","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.grant","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.arrange","clips.splitAt","clips.crop","clips.clear","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.repeat","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setColour","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.fromLooper","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.update","markers.remove","markers.duplicateSection","markers.removeSection","markers.moveSection","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.duplicateGroup","mixer.removeGroup","mixer.learn","mixer.oscControl","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.sources","samples.addRemote","samples.removeRemote","samples.fetch","samples.arrived","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.presets","midifx.applyPreset","midifx.savePreset","midifx.removePreset","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","samples.fetchRequested","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
@@ -5909,6 +5977,12 @@ export class GeneratedApi {
      */
     joinNotes: (params: ClipsJoinNotesParams): Promise<ClipsJoinNotesResult> => this.caller.call("clips.joinNotes", params ?? {}),
     /**
+     * Keep only the top or the bottom line of a MIDI clip's notes.
+     * Takes one line out of a part played in chords: the top line is the melody, the bottom line the bass. A note goes when another of the notes worked on sounds together with it and is higher (`top`) or lower (`bottom`); notes sounding alone stay. Duplicate the clip to another track first to give the line an instrument of its own and keep the chords. Indices of notes change afterwards: read them from the returned clip. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    keepLine: (params: ClipsKeepLineParams): Promise<ClipsKeepLineResult> => this.caller.call("clips.keepLine", params ?? {}),
+    /**
      * Make a MIDI clip's notes shorter or longer, or all one length.
      * Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").
      * Errors: NotFound, InvalidValue, ShowLocked.
@@ -5974,6 +6048,12 @@ export class GeneratedApi {
      */
     split: (params: ClipsSplitParams): Promise<ClipsSplitResult> => this.caller.call("clips.split", params ?? {}),
     /**
+     * Put clips of one track in a new order.
+     * The clips play in the order they are named, across the stretch they occupy now: the first starts where the earliest of them starts, each follows the one before, and the gaps between them stay where they were. Use it after `clips.slice` to rearrange a part bar by bar. The clips must be on one lane with no other clip of that lane among them. Automation does not move. One undo step; nothing is recorded when they are already in that order.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    arrange: (params: ClipsArrangeParams): Promise<ClipsArrangeResult> => this.caller.call("clips.arrange", params ?? {}),
+    /**
      * Split clips at moments in time, across tracks.
      * Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.
      * Errors: NotFound, InvalidValue, ShowLocked.
@@ -5985,6 +6065,12 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     crop: (params: ClipsCropParams): Promise<ClipsCropResult> => this.caller.call("clips.crop", params ?? {}),
+    /**
+     * Empty a stretch of time on some tracks or on all of them, leaving a gap.
+     * Clips are cut at the edges of the stretch and the pieces inside are removed. Nothing moves, so what comes after stays in time: use it to drop the drums for two bars or to make a break. It is the opposite of `clips.crop`, and unlike `project.deleteTime` it closes no gap and leaves automation, markers and chords alone. With no `tracks`, every track is cleared. One undo step; nothing is recorded when the stretch is already empty.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    clear: (params: ClipsClearParams): Promise<ClipsClearResult> => this.caller.call("clips.clear", params ?? {}),
     /**
      * Link clips so they share their content.
      * Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.
@@ -6137,7 +6223,7 @@ export class GeneratedApi {
     fromLooper: (params: ClipsFromLooperParams): Promise<ClipsFromLooperResult> => this.caller.call("clips.fromLooper", params ?? {}),
     /**
      * Cut a clip into pieces.
-     * Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
+     * Splits at each position in `at` that is inside the clip. With `bars`, at each bar line inside it, following meter changes. With `every`, every so many quarters, counted from the bar line before the clip so the cuts sit on the grid (`1` is quarter notes, `0.5` eighths). With none of them, at the transients clips.transients finds. Give at most one of `at`, `bars` and `every`. The pieces come back left to right and the first keeps the clip's id. One undo step for the whole slice. Use the grid to rearrange a part bar by bar or to chop a loop into steps.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     slice: (params: ClipsSliceParams): Promise<ClipsSliceResult> => this.caller.call("clips.slice", params ?? {}),
@@ -6314,6 +6400,12 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     updateGroup: (params: MixerUpdateGroupParams): Promise<MixerUpdateGroupResult> => this.caller.call("mixer.updateGroup", params ?? {}),
+    /**
+     * Make a second copy of a group with everything inside it.
+     * The copy holds a copy of every track in the group, with its clips, sounds, settings, sends and automation, and of every group nested in it. It goes where the original goes. Names get the next free number (`Drums 2`), and the copied tracks sit after the group's last track. Clips are copies with ids of their own. One undo step. Use it to try another arrangement of a whole section of the band, or to layer a second set of the same parts.
+     * Errors: NotFound, Limit, ShowLocked.
+     */
+    duplicateGroup: (params: MixerDuplicateGroupParams): Promise<MixerDuplicateGroupResult> => this.caller.call("mixer.duplicateGroup", params ?? {}),
     /**
      * Remove a group: its children move to where it went; sends to it turn off.
      * Errors: NotFound, ShowLocked.

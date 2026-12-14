@@ -652,6 +652,9 @@ public:
     // away, or -1 when there is no such MIDI clip or the values make no sense.
     int setClipNoteLengths(const std::string& trackId, const std::string& clipId, double scale, double fixed, const std::vector<int>& which = {});
     int joinClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<int>& which = {});
+    // Keeps the top or the bottom line of a MIDI clip's notes (keepNoteLine).
+    // Returns how many notes went away, -1 when it is not a MIDI clip.
+    int keepClipNoteLine(const std::string& trackId, const std::string& clipId, NoteLine line, const std::vector<int>& which = {});
     // Makes a MIDI clip twice as long by writing what it plays a second time
     // after itself, ready to vary: the notes and controller points of its
     // content (its loop when it loops, else the part the clip shows) are
@@ -830,6 +833,23 @@ public:
     // A MIDI track whose notes are pitches: not a trigger track, and no drum
     // rack in its slots.
     bool transposesWithSong(const std::string& trackId) const;
+    // Puts clips of one track in a new order across the stretch they
+    // occupy: the first named starts where the earliest of them starts now,
+    // each follows the one before, and the gaps between them stay where they
+    // were. The clips must be on one lane with no other clip of that lane
+    // among them. Automation does not move. One undo step; false with
+    // `error` when refused.
+    bool arrangeClips(const std::string& trackId, const std::vector<std::string>& order, std::string& error);
+    // Where the grid crosses a clip, for sliceClip: every bar line inside it
+    // (`everyQuarters` 0, following meter changes), or every so many quarters
+    // counted from the bar line before the clip. In quarters on the track's
+    // clock; empty when none falls inside or there would be more than 256.
+    std::vector<double> gridCuts(const std::string& trackId, const std::string& clipId, double everyQuarters = 0.0) const;
+    // Empties a stretch of time (seconds) on these tracks, or on every track
+    // when none are named: clips are cut at its edges and the pieces inside
+    // removed. Nothing moves, so a gap is left. One undo step. Returns how
+    // many pieces were removed, -1 when the stretch is not one.
+    int clearTime(std::vector<std::string> trackIds, double fromSeconds, double toSeconds);
     // The clips on these tracks that overlap [from, to) seconds.
     std::vector<ClipRef> clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
                                       double toSeconds) const;
@@ -1243,6 +1263,12 @@ public:
     // they move into it. kind: "sum", "vca" or "link" (a vca group with link on).
     std::string addGroup(const std::string& name, const std::string& kind, const std::vector<std::string>& members,
                          std::string& error);
+    // A second copy of a group with everything inside it: its tracks (with
+    // their clips unless `withClips` is false), the groups nested in it, and
+    // each one's sounds, settings, sends and automation. The copy goes where
+    // the original goes; names get the next free number ("Drums 2"). Returns
+    // the new group's id, "" with `error` when refused. One undo step.
+    std::string duplicateGroup(const std::string& id, bool withClips, std::string& error);
     // Ungroups: the children move to where the group went; sends to it stop.
     bool removeGroup(const std::string& id);
     // Deletes tracks and groups; a group goes with everything inside it.

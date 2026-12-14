@@ -2141,6 +2141,60 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "keep-line",
+    "method": "clips.keepLine",
+    "summary": "Keep only the top or the bottom line of a MIDI clip's notes.",
+    "description": "Takes one line out of a part played in chords: the top line is the melody, the bottom line the bass. A note goes when another of the notes worked on sounds together with it and is higher (`top`) or lower (`bottom`); notes sounding alone stay. Duplicate the clip to another track first to give the line an instrument of its own and keep the chords. Indices of notes change afterwards: read them from the returned clip. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "line",
+        "flag": "line",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "top",
+          "bottom"
+        ],
+        "description": "Which line stays. Default `top`."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "The melody over two chords",
+      "argv": [
+        "clips",
+        "keep-line",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-note-lengths",
     "method": "clips.setNoteLengths",
     "summary": "Make a MIDI clip's notes shorter or longer, or all one length.",
@@ -4581,6 +4635,40 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "arrange",
+    "method": "clips.arrange",
+    "summary": "Put clips of one track in a new order.",
+    "description": "The clips play in the order they are named, across the stretch they occupy now: the first starts where the earliest of them starts, each follows the one before, and the gaps between them stay where they were. Use it after `clips.slice` to rearrange a part bar by bar. The clips must be on one lane with no other clip of that lane among them. Automation does not move. One undo step; nothing is recorded when they are already in that order.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The clips, in the order they should play."
+      }
+    ],
+    "example": {
+      "name": "Swap two clips",
+      "argv": [
+        "clips",
+        "arrange",
+        "bells",
+        "[\"c2\",\"c1\"]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "split-at",
     "method": "clips.splitAt",
     "summary": "Split clips at moments in time, across tracks.",
@@ -4667,6 +4755,50 @@ export const commands = [
       "argv": [
         "clips",
         "crop",
+        "0.5",
+        "1",
+        "--tracks",
+        "[\"drums\"]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "clear",
+    "method": "clips.clear",
+    "summary": "Empty a stretch of time on some tracks or on all of them, leaving a gap.",
+    "description": "Clips are cut at the edges of the stretch and the pieces inside are removed. Nothing moves, so what comes after stays in time: use it to drop the drums for two bars or to make a break. It is the opposite of `clips.crop`, and unlike `project.deleteTime` it closes no gap and leaves automation, markers and chords alone. With no `tracks`, every track is cleared. One undo step; nothing is recorded when the stretch is already empty.",
+    "params": [
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the stretch starts, in seconds from the start of the timeline."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where it ends, in seconds. After `from`."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Clear these tracks only. Default: every track."
+      }
+    ],
+    "example": {
+      "name": "Take the second beat out of a one-bar clip",
+      "argv": [
+        "clips",
+        "clear",
         "0.5",
         "1",
         "--tracks",
@@ -5751,7 +5883,7 @@ export const commands = [
     "verb": "slice",
     "method": "clips.slice",
     "summary": "Cut a clip into pieces.",
-    "description": "Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.",
+    "description": "Splits at each position in `at` that is inside the clip. With `bars`, at each bar line inside it, following meter changes. With `every`, every so many quarters, counted from the bar line before the clip so the cuts sit on the grid (`1` is quarter notes, `0.5` eighths). With none of them, at the transients clips.transients finds. Give at most one of `at`, `bars` and `every`. The pieces come back left to right and the first keeps the clip's id. One undo step for the whole slice. Use the grid to rearrange a part bar by bar or to chop a loop into steps.",
     "params": [
       {
         "name": "track",
@@ -5776,6 +5908,22 @@ export const commands = [
         "positional": false,
         "type": "json",
         "description": "Where to cut, in quarters on the track's clock. Positions outside the clip are skipped."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "True to cut at every bar line inside the clip."
+      },
+      {
+        "name": "every",
+        "flag": "every",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Cut every so many quarters, on the grid."
       },
       {
         "name": "sensitivity",
@@ -6862,6 +7010,39 @@ export const commands = [
         "g1",
         "--gain",
         "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
+    "verb": "duplicate-group",
+    "method": "mixer.duplicateGroup",
+    "summary": "Make a second copy of a group with everything inside it.",
+    "description": "The copy holds a copy of every track in the group, with its clips, sounds, settings, sends and automation, and of every group nested in it. It goes where the original goes. Names get the next free number (`Drums 2`), and the copied tracks sit after the group's last track. Clips are copies with ids of their own. One undo step. Use it to try another arrangement of a whole section of the band, or to layer a second set of the same parts.",
+    "params": [
+      {
+        "name": "group",
+        "flag": "group",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The group."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "False for the same tracks with no clips. Default true."
+      }
+    ],
+    "example": {
+      "name": "A second drum group",
+      "argv": [
+        "mixer",
+        "duplicate-group",
+        "g1"
       ]
     }
   },

@@ -43,6 +43,15 @@ void SessionApi::bindClips() {
         if (right.empty()) throw ApiError(errc::InvalidValue, "The split point must be inside the clip");
         return pieces(t, {c, right});
     });
+    api_.on("clips.arrange", [this, pieces](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>();
+        track(session_.state(), p["track"]);
+        const auto order = p["clips"].get<std::vector<std::string>>();
+        for (const auto& c : order) clipById(t, c);
+        std::string error;
+        if (!session_.arrangeClips(t, order, error)) throw ApiError(errc::InvalidValue, error);
+        return pieces(t, order);
+    });
     api_.on("clips.splitAt", [this](const json& p, CallContext&) {
         std::vector<Session::ClipRef> refs;
         if (p.contains("clips"))
@@ -89,6 +98,18 @@ void SessionApi::bindClips() {
         json list = json::array();
         for (const auto& r : session_.cropClips(refs, from, to)) list.push_back(clipById(r.track, r.clip));
         return json{{"clips", list}};
+    });
+    api_.on("clips.clear", [this](const json& p, CallContext&) {
+        std::vector<std::string> tracks;
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) {
+                track(session_.state(), t);
+                tracks.push_back(t.get<std::string>());
+            }
+        const double from = p["from"].get<double>(), to = p["to"].get<double>();
+        if (!(to > from)) throw ApiError(errc::InvalidValue, "'to' must be after 'from'");
+        if (p.contains("tracks") && tracks.empty()) return json{{"removed", 0}};
+        return json{{"removed", std::max(0, session_.clearTime(tracks, from, to))}};
     });
     api_.on("clips.link", [this, clipRefs](const json& p, CallContext&) {
         const auto refs = clipRefs(p["clips"]);
@@ -288,8 +309,14 @@ void SessionApi::bindClips() {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);
         std::vector<double> at;
+        const bool bars = p.value("bars", false);
+        if (static_cast<int>(p.contains("at")) + static_cast<int>(bars) + static_cast<int>(p.contains("every")) > 1)
+            throw ApiError(errc::InvalidValue, "Give one of 'at', 'bars' and 'every'");
         if (p.contains("at")) {
             at = p["at"].get<std::vector<double>>();
+        } else if (bars || p.contains("every")) {
+            at = session_.gridCuts(t, c, bars ? 0.0 : p["every"].get<double>());
+            if (at.empty()) throw ApiError(errc::InvalidValue, "No grid line falls inside the clip, or there would be more than 256 pieces");
         } else {
             at = session_.clipTransients(t, c, p.value("sensitivity", 0.5));
         }

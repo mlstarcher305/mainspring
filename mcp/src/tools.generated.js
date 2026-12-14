@@ -2195,6 +2195,55 @@ export const tools = [
     }
   },
   {
+    "name": "clips_keepLine",
+    "method": "clips.keepLine",
+    "description": "Keep only the top or the bottom line of a MIDI clip's notes.\n\nTakes one line out of a part played in chords: the top line is the melody, the bottom line the bass. A note goes when another of the notes worked on sounds together with it and is higher (`top`) or lower (`bottom`); notes sounding alone stay. Duplicate the clip to another track first to give the line an instrument of its own and keep the chords. Indices of notes change afterwards: read them from the returned clip. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The melody over two chords): {\"track\":\"drums\",\"clip\":\"c1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "line": {
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom"
+          ],
+          "description": "Which line stays. Default `top`."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxItems": 100000,
+          "description": "Indices into the clip's notes to work on. Leave out for every note."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_setNoteLengths",
     "method": "clips.setNoteLengths",
     "description": "Make a MIDI clip's notes shorter or longer, or all one length.\n\nGive `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step (\"Note lengths\").\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Staccato): {\"track\":\"drums\",\"clip\":\"c1\",\"scale\":0.5}",
@@ -4524,6 +4573,44 @@ export const tools = [
     }
   },
   {
+    "name": "clips_arrange",
+    "method": "clips.arrange",
+    "description": "Put clips of one track in a new order.\n\nThe clips play in the order they are named, across the stretch they occupy now: the first starts where the earliest of them starts, each follows the one before, and the gaps between them stay where they were. Use it after `clips.slice` to rearrange a part bar by bar. The clips must be on one lane with no other clip of that lane among them. Automation does not move. One undo step; nothing is recorded when they are already in that order.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Swap two clips): {\"track\":\"bells\",\"clips\":[\"c2\",\"c1\"]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A clip's id, unique within the project."
+          },
+          "minItems": 2,
+          "maxItems": 1024,
+          "description": "The clips, in the order they should play."
+        }
+      },
+      "required": [
+        "track",
+        "clips"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_splitAt",
     "method": "clips.splitAt",
     "description": "Split clips at moments in time, across tracks.\n\nCuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a track's clips at one second): {\"at\":[1],\"tracks\":[\"bells\"]}",
@@ -4644,6 +4731,47 @@ export const tools = [
           },
           "maxItems": 1024,
           "description": "Crop every clip on these tracks."
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_clear",
+    "method": "clips.clear",
+    "description": "Empty a stretch of time on some tracks or on all of them, leaving a gap.\n\nClips are cut at the edges of the stretch and the pieces inside are removed. Nothing moves, so what comes after stays in time: use it to drop the drums for two bars or to make a break. It is the opposite of `clips.crop`, and unlike `project.deleteTime` it closes no gap and leaves automation, markers and chords alone. With no `tracks`, every track is cleared. One undo step; nothing is recorded when the stretch is already empty.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Take the second beat out of a one-bar clip): {\"from\":0.5,\"to\":1,\"tracks\":[\"drums\"]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where the stretch starts, in seconds from the start of the timeline."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where it ends, in seconds. After `from`."
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 1024,
+          "description": "Clear these tracks only. Default: every track."
         }
       },
       "required": [
@@ -5712,7 +5840,7 @@ export const tools = [
   {
     "name": "clips_slice",
     "method": "clips.slice",
-    "description": "Cut a clip into pieces.\n\nSplits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a clip into quarters): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":[3,1,2,7]}",
+    "description": "Cut a clip into pieces.\n\nSplits at each position in `at` that is inside the clip. With `bars`, at each bar line inside it, following meter changes. With `every`, every so many quarters, counted from the bar line before the clip so the cuts sit on the grid (`1` is quarter notes, `0.5` eighths). With none of them, at the transients clips.transients finds. Give at most one of `at`, `bars` and `every`. The pieces come back left to right and the first keeps the clip's id. One undo step for the whole slice. Use the grid to rearrange a part bar by bar or to chop a loop into steps.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a clip into quarters): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":[3,1,2,7]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5735,6 +5863,15 @@ export const tools = [
           },
           "maxItems": 4096,
           "description": "Where to cut, in quarters on the track's clock. Positions outside the clip are skipped."
+        },
+        "bars": {
+          "type": "boolean",
+          "description": "True to cut at every bar line inside the clip."
+        },
+        "every": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Cut every so many quarters, on the grid."
         },
         "sensitivity": {
           "type": "number",
@@ -7100,6 +7237,35 @@ export const tools = [
           "minimum": 0,
           "maximum": 1,
           "description": "0 to 1: scales the level lanes of signal tracks inside."
+        }
+      },
+      "required": [
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mixer_duplicateGroup",
+    "method": "mixer.duplicateGroup",
+    "description": "Make a second copy of a group with everything inside it.\n\nThe copy holds a copy of every track in the group, with its clips, sounds, settings, sends and automation, and of every group nested in it. It goes where the original goes. Names get the next free number (`Drums 2`), and the copied tracks sit after the group's last track. Clips are copies with ids of their own. One undo step. Use it to try another arrangement of a whole section of the band, or to layer a second set of the same parts.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1005 Limit reached; 1010 Show-safe mode is on.\n\nExample (A second drum group): {\"group\":\"g1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The group."
+        },
+        "clips": {
+          "type": "boolean",
+          "description": "False for the same tracks with no clips. Default true."
         }
       },
       "required": [

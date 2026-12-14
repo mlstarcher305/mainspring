@@ -313,6 +313,13 @@ void SessionApi::bindControls() {
         if (!session_.updateGroup(g, error)) throw ApiError(errc::InvalidValue, error);
         return groupJson(id);
     });
+    api_.on("mixer.duplicateGroup", [this](const json& p, CallContext&) {
+        const std::string id = groupJson(p["group"].get<std::string>())["id"].get<std::string>();  // NotFound
+        std::string error;
+        const std::string made = session_.duplicateGroup(id, p.value("clips", true), error);
+        if (made.empty()) throw ApiError(errc::Limit, "The group could not be duplicated: " + error);
+        return groupJson(made);
+    });
     api_.on("mixer.removeGroup", [this](const json& p, CallContext&) {
         const std::string id = groupJson(p["group"].get<std::string>())["id"].get<std::string>();
         session_.removeGroup(id);

@@ -887,6 +887,25 @@ Example, two touching notes become one:
 signalbox clips join-notes drums c1
 ```
 
+### signalbox clips keep-line
+
+Keep only the top or the bottom line of a MIDI clip's notes.
+
+```
+signalbox clips keep-line <track> <clip> [--line <string>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--line` ("top" | "bottom"): Which line stays. Default `top`.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, the melody over two chords:
+
+```sh
+signalbox clips keep-line drums c1
+```
+
 ### signalbox clips set-note-lengths
 
 Make a MIDI clip's notes shorter or longer, or all one length.
@@ -2074,6 +2093,23 @@ Example, cut a four-quarter clip in the middle:
 signalbox clips split bells c1 2
 ```
 
+### signalbox clips arrange
+
+Put clips of one track in a new order.
+
+```
+signalbox clips arrange <track> <clips>
+```
+
+- `<track>` (string): The track's id.
+- `<clips>` (json): The clips, in the order they should play.
+
+Example, swap two clips:
+
+```sh
+signalbox clips arrange bells '["c2","c1"]'
+```
+
 ### signalbox clips split-at
 
 Split clips at moments in time, across tracks.
@@ -2109,6 +2145,24 @@ Example, keep the second beat of a one-bar clip:
 
 ```sh
 signalbox clips crop 0.5 1 --tracks '["drums"]'
+```
+
+### signalbox clips clear
+
+Empty a stretch of time on some tracks or on all of them, leaving a gap.
+
+```
+signalbox clips clear <from> <to> [--tracks <json>]
+```
+
+- `<from>` (number): Where the stretch starts, in seconds from the start of the timeline.
+- `<to>` (number): Where it ends, in seconds. After `from`.
+- `--tracks` (json): Clear these tracks only. Default: every track.
+
+Example, take the second beat out of a one-bar clip:
+
+```sh
+signalbox clips clear 0.5 1 --tracks '["drums"]'
 ```
 
 ### signalbox clips link
@@ -2555,12 +2609,14 @@ signalbox clips from-looper <track> <slot> [--to-track <string>] [--start <numbe
 Cut a clip into pieces.
 
 ```
-signalbox clips slice <track> <clip> [--at <json>] [--sensitivity <number>]
+signalbox clips slice <track> <clip> [--at <json>] [--bars] [--every <number>] [--sensitivity <number>]
 ```
 
 - `<track>` (string): The track's id.
 - `<clip>` (string): The clip's id.
 - `--at` (json): Where to cut, in quarters on the track's clock. Positions outside the clip are skipped.
+- `--bars` (boolean): True to cut at every bar line inside the clip.
+- `--every` (number): Cut every so many quarters, on the grid.
 - `--sensitivity` (number): Without `at`: how readily transients are found, 0 to 1.
 
 Example, cut a clip into quarters:
@@ -3082,6 +3138,23 @@ Example, pull a group down:
 
 ```sh
 signalbox mixer update-group g1 --gain 0.5
+```
+
+### signalbox mixer duplicate-group
+
+Make a second copy of a group with everything inside it.
+
+```
+signalbox mixer duplicate-group <group> [--clips]
+```
+
+- `<group>` (string): The group.
+- `--clips` (boolean): False for the same tracks with no clips. Default true.
+
+Example, a second drum group:
+
+```sh
+signalbox mixer duplicate-group g1
 ```
 
 ### signalbox mixer remove-group

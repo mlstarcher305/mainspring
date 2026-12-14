@@ -42,6 +42,9 @@ and sets, with no browser code in it). `surface.js` is the part to copy:
 - `readReadouts(ms, device)` reads what a looper or tuner shows now, by readout id; `undoLastDub(ms, looper,
   dub)` takes a looper's last dub out or puts it back, whichever side its control was left on;
   `setLooperPlayback(ms, looper, "reverse" | "half", on)` switches its direction or speed.
+- `audioBlocks(ms, count)` waits until the engine has run that many more audio blocks. A device sees only
+  the latest value of a control at each block, so use it between two changes to the same control when the
+  device has to notice both.
 - `setLevel(ms, strip, db)` and `setMuted(ms, strip, muted)` work on tracks and groups alike.
 - `latestOnly(send)` is the pattern for anything dragged: one call in flight per control, and only the
   newest value waits.

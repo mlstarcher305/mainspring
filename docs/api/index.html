@@ -96,6 +96,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.mirror">clips.mirror</a>
 <a href="#clips.divideNotes">clips.divideNotes</a>
 <a href="#clips.joinNotes">clips.joinNotes</a>
+<a href="#clips.keepLine">clips.keepLine</a>
 <a href="#clips.setNoteLengths">clips.setNoteLengths</a>
 <a href="#clips.setVelocities">clips.setVelocities</a>
 <a href="#clips.scaleNotes">clips.scaleNotes</a>
@@ -107,8 +108,10 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.remove">clips.remove</a>
 <a href="#clips.trim">clips.trim</a>
 <a href="#clips.split">clips.split</a>
+<a href="#clips.arrange">clips.arrange</a>
 <a href="#clips.splitAt">clips.splitAt</a>
 <a href="#clips.crop">clips.crop</a>
+<a href="#clips.clear">clips.clear</a>
 <a href="#clips.link">clips.link</a>
 <a href="#clips.unlink">clips.unlink</a>
 <a href="#clips.capture">clips.capture</a>
@@ -167,6 +170,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.groups">mixer.groups</a>
 <a href="#mixer.addGroup">mixer.addGroup</a>
 <a href="#mixer.updateGroup">mixer.updateGroup</a>
+<a href="#mixer.duplicateGroup">mixer.duplicateGroup</a>
 <a href="#mixer.removeGroup">mixer.removeGroup</a>
 <a href="#mixer.learn">mixer.learn</a>
 <a href="#mixer.oscControl">mixer.oscControl</a>
@@ -3635,6 +3639,65 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
+<section class="m" id="clips.keepLine"><h3>clips.keepLine</h3><p class="sum">Keep only the top or the bottom line of a MIDI clip's notes.</p>
+<p class="desc">Takes one line out of a part played in chords: the top line is the melody, the bottom line the bass. A note goes when another of the notes worked on sounds together with it and is higher (`top`) or lower (`bottom`); notes sounding alone stay. Duplicate the clip to another track first to give the line an instrument of its own and keep the chords. Indices of notes change afterwards: read them from the returned clip. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>line</code></td><td><code>&quot;top&quot; | &quot;bottom&quot;</code></td><td>Which line stays. Default `top`. <span style="color:var(--muted)">(one of &quot;top&quot;, &quot;bottom&quot;)</span></td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes went away. */ removed: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The melody over two chords <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.keepLine({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.keepLine&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: 3,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 69,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.keepLine({ track: &quot;drums&quot;, clip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.keepLine&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
 <section class="m" id="clips.setNoteLengths"><h3>clips.setNoteLengths</h3><p class="sum">Make a MIDI clip's notes shorter or longer, or all one length.</p>
 <p class="desc">Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step (&quot;Note lengths&quot;).</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
@@ -4336,6 +4399,65 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
+<section class="m" id="clips.arrange"><h3>clips.arrange</h3><p class="sum">Put clips of one track in a new order.</p>
+<p class="desc">The clips play in the order they are named, across the stretch they occupy now: the first starts where the earliest of them starts, each follows the one before, and the gaps between them stay where they were. Use it after `clips.slice` to rearrange a part bar by bar. The clips must be on one lane with no other clip of that lane among them. Automation does not move. One undo step; nothing is recorded when they are already in that order.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clips</code> <span class="req">required</span></td><td><code>ClipId[]</code></td><td>The clips, in the order they should play. <span style="color:var(--muted)">(at least 2 items, each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The clips as they are now, in the new order. */ clips: Clip[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Swap two clips <span style="font-weight:400">(after clips.addMidi, clips.addMidi)</span></div>
+<pre>await ms.clips.arrange({ track: &quot;bells&quot;, clips: [&quot;c2&quot;, &quot;c1&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.arrange&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clips&quot;: [
+      &quot;c2&quot;,
+      &quot;c1&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;id&quot;: &quot;c2&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 0,
+      &quot;length&quot;: 2,
+      &quot;notes&quot;: []
+    },
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 2,
+      &quot;length&quot;: 4,
+      &quot;notes&quot;: []
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.arrange({ track: &quot;bells&quot;, clips: [&quot;nope&quot;, &quot;c1&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.arrange&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clips&quot;: [
+      &quot;nope&quot;,
+      &quot;c1&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
 <section class="m" id="clips.splitAt"><h3>clips.splitAt</h3><p class="sum">Split clips at moments in time, across tracks.</p>
 <p class="desc">Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
@@ -4432,6 +4554,46 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;clips.crop&quot;,
   &quot;params&quot;: {
     &quot;from&quot;: 0,
+    &quot;to&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.clear"><h3>clips.clear</h3><p class="sum">Empty a stretch of time on some tracks or on all of them, leaving a gap.</p>
+<p class="desc">Clips are cut at the edges of the stretch and the pieces inside are removed. Nothing moves, so what comes after stays in time: use it to drop the drums for two bars or to make a break. It is the opposite of `clips.crop`, and unlike `project.deleteTime` it closes no gap and leaves automation, markers and chords alone. With no `tracks`, every track is cleared. One undo step; nothing is recorded when the stretch is already empty.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the stretch starts, in seconds from the start of the timeline. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Where it ends, in seconds. After `from`. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>Clear these tracks only. Default: every track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many clips or pieces of clips were removed. */ removed: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Take the second beat out of a one-bar clip <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.clear({ from: 0.5, to: 1, tracks: [&quot;drums&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.clear&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 0.5,
+    &quot;to&quot;: 1,
+    &quot;tracks&quot;: [
+      &quot;drums&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: 1
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An end before the start is refused</div>
+<pre>await ms.clips.clear({ from: 2, to: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.clear&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 2,
     &quot;to&quot;: 1
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
@@ -5641,12 +5803,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="clips.slice"><h3>clips.slice</h3><p class="sum">Cut a clip into pieces.</p>
-<p class="desc">Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.</p>
+<p class="desc">Splits at each position in `at` that is inside the clip. With `bars`, at each bar line inside it, following meter changes. With `every`, every so many quarters, counted from the bar line before the clip so the cuts sit on the grid (`1` is quarter notes, `0.5` eighths). With none of them, at the transients clips.transients finds. Give at most one of `at`, `bars` and `every`. The pieces come back left to right and the first keeps the clip's id. One undo step for the whole slice. Use the grid to rearrange a part bar by bar or to chop a loop into steps.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>at</code></td><td><code>number[]</code></td><td>Where to cut, in quarters on the track's clock. Positions outside the clip are skipped.</td></tr>
+<tr><td><code>bars</code></td><td><code>boolean</code></td><td>True to cut at every bar line inside the clip.</td></tr>
+<tr><td><code>every</code></td><td><code>number</code></td><td>Cut every so many quarters, on the grid. <span style="color:var(--muted)">(&gt; 0)</span></td></tr>
 <tr><td><code>sensitivity</code></td><td><code>number</code></td><td>Without `at`: how readily transients are found, 0 to 1. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
 </table>
 <div>Result: <code>{ /** The pieces, left to right. */ clips: Clip[]; }</code></div>
@@ -5707,6 +5871,52 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two bars become two clips <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.slice({ track: &quot;drums&quot;, clip: &quot;c1&quot;, bars: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.slice&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;bars&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 0,
+      &quot;length&quot;: 4,
+      &quot;notes&quot;: []
+    },
+    {
+      &quot;id&quot;: &quot;c2&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 4,
+      &quot;length&quot;: 4,
+      &quot;notes&quot;: [],
+      &quot;offset&quot;: 4
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A clip inside one bar has no bar line to cut at <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.slice({ track: &quot;drums&quot;, clip: &quot;c1&quot;, bars: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.slice&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;bars&quot;: true
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">No position inside the clip is refused <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.slice({ track: &quot;bells&quot;, clip: &quot;c1&quot;, at: [9] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -7761,6 +7971,58 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;output&quot;: &quot;main&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="mixer.duplicateGroup"><h3>mixer.duplicateGroup</h3><p class="sum">Make a second copy of a group with everything inside it.</p>
+<p class="desc">The copy holds a copy of every track in the group, with its clips, sounds, settings, sends and automation, and of every group nested in it. It goes where the original goes. Names get the next free number (`Drums 2`), and the copied tracks sit after the group's last track. Clips are copies with ids of their own. One undo step. Use it to try another arrangement of a whole section of the band, or to layer a second set of the same parts.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/duplicateGroup group</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>group</code> <span class="req">required</span></td><td><code>GroupId</code></td><td>The group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clips</code></td><td><code>boolean</code></td><td>False for the same tracks with no clips. Default true.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Group">Group</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1005</code> Limit reached, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A second drum group <span style="font-weight:400">(after mixer.addGroup)</span></div>
+<pre>await ms.mixer.duplicateGroup({ group: &quot;g1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.duplicateGroup&quot;,
+  &quot;params&quot;: {
+    &quot;group&quot;: &quot;g1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;g2&quot;,
+  &quot;name&quot;: &quot;Drums 2&quot;,
+  &quot;kind&quot;: &quot;sum&quot;,
+  &quot;link&quot;: false,
+  &quot;members&quot;: [
+    &quot;t3&quot;
+  ],
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;port&quot;: &quot;&quot;,
+  &quot;gain&quot;: 1,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;intensity&quot;: 1,
+  &quot;colour&quot;: 0,
+  &quot;holdsAudio&quot;: true,
+  &quot;holdsSignal&quot;: false,
+  &quot;clock&quot;: &quot;a&quot;
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/duplicateGroup &quot;g1&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown group is not found</div>
+<pre>await ms.mixer.duplicateGroup({ group: &quot;g9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.duplicateGroup&quot;,
+  &quot;params&quot;: {
+    &quot;group&quot;: &quot;g9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/duplicateGroup &quot;g9&quot;</pre>
 </section>
 <section class="m" id="mixer.removeGroup"><h3>mixer.removeGroup</h3><p class="sum">Remove a group: its children move to where it went; sends to it turn off.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/removeGroup group</span><span class="tag">sends mixer.changed</span></div>

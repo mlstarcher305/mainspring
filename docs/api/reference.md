@@ -3991,6 +3991,92 @@ await ms.clips.joinNotes({ track: "drums", clip: "nope" });
 // error 1001
 ```
 
+### clips.keepLine
+
+Keep only the top or the bottom line of a MIDI clip's notes. Takes one line out of a part played in chords: the top line is the melody, the bottom line the bass. A note goes when another of the notes worked on sounds together with it and is higher (`top`) or lower (`bottom`); notes sounding alone stay. Duplicate the clip to another track first to give the line an instrument of its own and keep the chords. Indices of notes change afterwards: read them from the returned clip. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `line` | `"top" \| "bottom"` | no | Which line stays. Default `top`. (one of "top", "bottom") |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes went away. */ removed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The melody over two chords (after clips.addMidi):
+
+```ts
+await ms.clips.keepLine({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.keepLine",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "removed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 2,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 69,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.keepLine({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.keepLine",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.setNoteLengths
 
 Make a MIDI clip's notes shorter or longer, or all one length. Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").
@@ -8897,6 +8983,92 @@ await ms.clips.split({ track: "bells", clip: "nope", at: 1 });
 // error 1001
 ```
 
+### clips.arrange
+
+Put clips of one track in a new order. The clips play in the order they are named, across the stretch they occupy now: the first starts where the earliest of them starts, each follows the one before, and the gaps between them stay where they were. Use it after `clips.slice` to rearrange a part bar by bar. The clips must be on one lane with no other clip of that lane among them. Automation does not move. One undo step; nothing is recorded when they are already in that order.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clips` | `ClipId[]` | yes | The clips, in the order they should play. (at least 2 items, each 1 to 64 characters) |
+
+Result: `{ /** The clips as they are now, in the new order. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Swap two clips (after clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clips.arrange({ track: "bells", clips: ["c2", "c1"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.arrange",
+  "params": {
+    "track": "bells",
+    "clips": [
+      "c2",
+      "c1"
+    ]
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c2",
+      "type": "midi",
+      "name": "",
+      "start": 0,
+      "length": 2,
+      "notes": []
+    },
+    {
+      "id": "c1",
+      "type": "midi",
+      "name": "",
+      "start": 2,
+      "length": 4,
+      "notes": []
+    }
+  ]
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.arrange({ track: "bells", clips: ["nope", "c1"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.arrange",
+  "params": {
+    "track": "bells",
+    "clips": [
+      "nope",
+      "c1"
+    ]
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.splitAt
 
 Split clips at moments in time, across tracks. Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.
@@ -9042,6 +9214,73 @@ await ms.clips.crop({ from: 0, to: 1 });
   "method": "clips.crop",
   "params": {
     "from": 0,
+    "to": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clips.clear
+
+Empty a stretch of time on some tracks or on all of them, leaving a gap. Clips are cut at the edges of the stretch and the pieces inside are removed. Nothing moves, so what comes after stays in time: use it to drop the drums for two bars or to make a break. It is the opposite of `clips.crop`, and unlike `project.deleteTime` it closes no gap and leaves automation, markers and chords alone. With no `tracks`, every track is cleared. One undo step; nothing is recorded when the stretch is already empty.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `from` | `number` | yes | Where the stretch starts, in seconds from the start of the timeline. (≥ 0) |
+| `to` | `number` | yes | Where it ends, in seconds. After `from`. (≥ 0) |
+| `tracks` | `TrackId[]` | no | Clear these tracks only. Default: every track. (each 1 to 64 characters) |
+
+Result: `{ /** How many clips or pieces of clips were removed. */ removed: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Take the second beat out of a one-bar clip (after clips.addMidi):
+
+```ts
+await ms.clips.clear({ from: 0.5, to: 1, tracks: ["drums"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.clear",
+  "params": {
+    "from": 0.5,
+    "to": 1,
+    "tracks": [
+      "drums"
+    ]
+  }
+}
+```
+
+```json
+{
+  "removed": 1
+}
+```
+
+Example, An end before the start is refused:
+
+```ts
+await ms.clips.clear({ from: 2, to: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.clear",
+  "params": {
+    "from": 2,
     "to": 1
   }
 }
@@ -10896,13 +11135,15 @@ await ms.clips.fromLooper({ track: "bells", slot: 1 });
 
 ### clips.slice
 
-Cut a clip into pieces. Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
+Cut a clip into pieces. Splits at each position in `at` that is inside the clip. With `bars`, at each bar line inside it, following meter changes. With `every`, every so many quarters, counted from the bar line before the clip so the cuts sit on the grid (`1` is quarter notes, `0.5` eighths). With none of them, at the transients clips.transients finds. Give at most one of `at`, `bars` and `every`. The pieces come back left to right and the first keeps the clip's id. One undo step for the whole slice. Use the grid to rearrange a part bar by bar or to chop a loop into steps.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
 | `at` | `number[]` | no | Where to cut, in quarters on the track's clock. Positions outside the clip are skipped. |
+| `bars` | `boolean` | no | True to cut at every bar line inside the clip. |
+| `every` | `number` | no | Cut every so many quarters, on the grid. (> 0) |
 | `sensitivity` | `number` | no | Without `at`: how readily transients are found, 0 to 1. (≥ 0, ≤ 1) |
 
 Result: `{ /** The pieces, left to right. */ clips: Clip[]; }`
@@ -10977,6 +11218,72 @@ await ms.clips.slice({ track: "bells", clip: "c1", at: [3, 1, 2, 7] });
     }
   ]
 }
+```
+
+Example, Two bars become two clips (after clips.addMidi):
+
+```ts
+await ms.clips.slice({ track: "drums", clip: "c1", bars: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.slice",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "bars": true
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c1",
+      "type": "midi",
+      "name": "",
+      "start": 0,
+      "length": 4,
+      "notes": []
+    },
+    {
+      "id": "c2",
+      "type": "midi",
+      "name": "",
+      "start": 4,
+      "length": 4,
+      "notes": [],
+      "offset": 4
+    }
+  ]
+}
+```
+
+Example, A clip inside one bar has no bar line to cut at (after clips.addMidi):
+
+```ts
+await ms.clips.slice({ track: "drums", clip: "c1", bars: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.slice",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "bars": true
+  }
+}
+```
+
+```json
+// error 1004
 ```
 
 Example, No position inside the clip is refused (after clips.addMidi):
@@ -13062,6 +13369,83 @@ await ms.mixer.updateGroup({ group: "main", output: "main" });
 
 ```json
 // error 1004
+```
+
+### mixer.duplicateGroup
+
+Make a second copy of a group with everything inside it. The copy holds a copy of every track in the group, with its clips, sounds, settings, sends and automation, and of every group nested in it. It goes where the original goes. Names get the next free number (`Drums 2`), and the copied tracks sit after the group's last track. Clips are copies with ids of their own. One undo step. Use it to try another arrangement of a whole section of the band, or to layer a second set of the same parts.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `group` | `GroupId` | yes | The group. (1 to 64 characters) |
+| `clips` | `boolean` | no | False for the same tracks with no clips. Default true. |
+
+Result: `Group`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1005 Limit reached (Too many clocks or tracks.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/mixer/duplicateGroup` with arguments `group`
+
+Sends: `mixer.changed`
+
+Example, A second drum group (after mixer.addGroup):
+
+```ts
+await ms.mixer.duplicateGroup({ group: "g1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.duplicateGroup",
+  "params": {
+    "group": "g1"
+  }
+}
+```
+
+```json
+{
+  "id": "g2",
+  "name": "Drums 2",
+  "kind": "sum",
+  "link": false,
+  "members": [
+    "t3"
+  ],
+  "output": "main",
+  "port": "",
+  "gain": 1,
+  "pan": 0,
+  "muted": false,
+  "intensity": 1,
+  "colour": 0,
+  "holdsAudio": true,
+  "holdsSignal": false,
+  "clock": "a"
+}
+```
+
+Example, An unknown group is not found:
+
+```ts
+await ms.mixer.duplicateGroup({ group: "g9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.duplicateGroup",
+  "params": {
+    "group": "g9"
+  }
+}
+```
+
+```json
+// error 1001
 ```
 
 ### mixer.removeGroup

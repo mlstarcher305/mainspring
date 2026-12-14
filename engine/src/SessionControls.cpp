@@ -701,6 +701,116 @@ std::string Session::addGroup(const std::string& name, const std::string& kind, 
     return id;
 }
 
+std::string Session::duplicateGroup(const std::string& id, bool withClips, std::string& error) {
+    SessionMixer& mx = *mixer_;
+    const BusModel* root = mx.group(id);
+    if (!root) {
+        error = "no group " + id;
+        return {};
+    }
+    const std::string rootId = root->id;
+    // The group and every group inside it (parents first), and their tracks.
+    std::vector<std::string> groupIds{rootId};
+    std::vector<std::string> trackIds;
+    for (size_t i = 0; i < groupIds.size(); ++i)
+        for (const auto& c : mx.children(*this, groupIds[i])) {
+            if (mx.group(c)) groupIds.push_back(c);
+            else if (findModel(c)) trackIds.push_back(c);
+        }
+
+    // As duplicateTrack does: the copies are written into the project as it
+    // stands and the project applied, so sounds, settings, sends, automation
+    // and modulators come along.
+    json j = json::parse(toJson());
+    if (!j.contains("mixer") || !j["mixer"].contains("groups") || !j["mixer"]["groups"].is_array() || !j.contains("tracks")) {
+        error = "the project holds no groups";
+        return {};
+    }
+    EditScope editScope(*this, "Duplicate group");
+    json& groups = j["mixer"]["groups"];
+    json& tracks = j["tracks"];
+    if (!j["mixer"].contains("tracks") || !j["mixer"]["tracks"].is_object()) j["mixer"]["tracks"] = json::object();
+    json& strips = j["mixer"]["tracks"];
+
+    // "Drums" becomes "Drums 2", and "Drums 2" becomes "Drums 3".
+    std::set<std::string> names;
+    for (const auto& t : tracks_) names.insert(t.name);
+    for (const auto& b : mx.buses) names.insert(b.name);
+    auto nextName = [&](std::string base) {
+        if (const auto space = base.find_last_of(' '); space != std::string::npos && space + 1 < base.size() &&
+                                                        std::all_of(base.begin() + static_cast<long>(space) + 1, base.end(),
+                                                                    [](unsigned char c) { return std::isdigit(c) != 0; }))
+            base.erase(space);
+        int n = 2;
+        while (names.count(base + " " + std::to_string(n))) ++n;
+        names.insert(base + " " + std::to_string(n));
+        return base + " " + std::to_string(n);
+    };
+
+    std::map<std::string, std::string> fresh;  // old id -> the copy's
+    std::set<std::string> given;
+    for (const auto& g : groupIds) {
+        std::string made;
+        do made = "g" + std::to_string(++mx.groupCounter);
+        while (findModel(made) || mx.group(made) || given.count(made));
+        given.insert(made);
+        fresh[g] = made;
+    }
+    for (const auto& g : groupIds) {
+        size_t at = 0;
+        while (at < groups.size() && groups[at].value("id", "") != g) ++at;
+        if (at >= groups.size()) continue;
+        json copy = groups[at];
+        copy["id"] = fresh[g];
+        copy["name"] = nextName(copy.value("name", std::string("Group")));
+        // The outer copy goes where its original goes; the ones inside go to their copied parent.
+        if (g != rootId) copy["output"] = fresh[mx.outputOf(g)];
+        groups.push_back(std::move(copy));
+    }
+
+    // The tracks' copies sit together after the last track of the group.
+    size_t last = 0;
+    std::vector<json> copies;
+    for (size_t at = 0; at < tracks.size(); ++at) {
+        const std::string tid = tracks[at].value("id", "");
+        if (std::find(trackIds.begin(), trackIds.end(), tid) == trackIds.end()) continue;
+        last = at;
+        json copy = tracks[at];
+        std::string made;
+        do made = newId("t", trackCounter_, [this](const std::string& s) { return findModel(s) != nullptr; });
+        while (given.count(made));
+        given.insert(made);
+        fresh[tid] = made;
+        copy["id"] = made;
+        copy["name"] = nextName(copy.value("name", std::string("Track")));
+        copy.erase("frozen");
+        if (!withClips) {
+            copy["clips"] = json::array();
+        } else if (copy.contains("clips") && copy["clips"].is_array()) {
+            for (auto& c : copy["clips"]) {
+                std::string cid;
+                do cid = newClipId();
+                while (given.count(cid));
+                given.insert(cid);
+                c["id"] = cid;
+            }
+        }
+        json strip = strips.contains(tid) ? strips[tid] : json::object();
+        strip["output"] = fresh[mx.outputOf(tid)];
+        strips[made] = std::move(strip);
+        copies.push_back(std::move(copy));
+    }
+    for (size_t i = 0; i < copies.size(); ++i) tracks.insert(tracks.begin() + static_cast<long>(last + 1 + i), copies[i]);
+
+    applyProjectJson(j.dump());
+    if (!mx.group(fresh[rootId])) {
+        error = "the group could not be duplicated";
+        return {};
+    }
+    notify(SessionEvent::Kind::Mixer, fresh[rootId]);
+    return fresh[rootId];
+}
+
 bool Session::removeGroup(const std::string& id) {
     SessionMixer& mx = *mixer_;
     BusModel* b = mx.group(id);

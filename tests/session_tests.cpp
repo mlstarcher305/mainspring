@@ -3487,3 +3487,177 @@ TEST_CASE("transposing the song moves keys, chords and notes once each") {
     CHECK(s.transposeSong(30, {}, error) == -1);
     CHECK(s.transposeSong(1, {"nothing"}, error) == -1);
 }
+
+TEST_CASE("duplicating a group copies its tracks, clips and nested groups") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string kick = s.addTrack(TrackKind::Midi, "Kick");
+    const std::string snare = s.addTrack(TrackKind::Midi, "Snare");
+    const std::string other = s.addTrack(TrackKind::Midi, "Bass");
+    ClipNote n;
+    s.addMidiClip(kick, 0.0, 4.0, {n});
+    s.addMidiClip(snare, 4.0, 4.0, {n});
+    std::string error;
+    const std::string inner = s.addGroup("Shells", "sum", {snare}, error);
+    REQUIRE_FALSE(inner.empty());
+    const std::string drums = s.addGroup("Drums", "sum", {kick, inner}, error);
+    REQUIRE_FALSE(drums.empty());
+    const size_t tracksWere = s.state().tracks.size();
+    const size_t groupsWere = s.groups().size();
+
+    const std::string copy = s.duplicateGroup(drums, true, error);
+    REQUIRE_FALSE(copy.empty());
+    CHECK(copy != drums);
+    CHECK(s.state().tracks.size() == tracksWere + 2);
+    CHECK(s.groups().size() == groupsWere + 2);
+    GroupInfo was, made;
+    REQUIRE(s.group(drums, was));
+    REQUIRE(s.group(copy, made));
+    CHECK(made.name == "Drums 2");
+    CHECK(made.output == was.output);
+    // Inside the copy: one track and one group, and that group holds one track.
+    auto find = [&](const std::string& name) {
+        for (const auto& t : s.state().tracks)
+            if (t.name == name) return t;
+        return TrackInfo{};
+    };
+    const TrackInfo kick2 = find("Kick 2"), snare2 = find("Snare 2");
+    REQUIRE_FALSE(kick2.id.empty());
+    REQUIRE_FALSE(snare2.id.empty());
+    CHECK(kick2.clips.size() == 1);
+    CHECK(snare2.clips.size() == 1);
+    CHECK(snare2.clips.front().start == doctest::Approx(4.0));
+    CHECK(kick2.clips.front().id != find("Kick").clips.front().id);
+    std::string innerCopy;
+    for (const auto& g : s.groups())
+        if (g.name == "Shells 2") innerCopy = g.id;
+    REQUIRE_FALSE(innerCopy.empty());
+    GroupInfo shells2;
+    REQUIRE(s.group(innerCopy, shells2));
+    CHECK(shells2.output == copy);
+    CHECK(std::find(made.members.begin(), made.members.end(), kick2.id) != made.members.end());
+    CHECK(std::find(made.members.begin(), made.members.end(), innerCopy) != made.members.end());
+    CHECK(std::find(shells2.members.begin(), shells2.members.end(), snare2.id) != shells2.members.end());
+    // The originals are as they were.
+    CHECK(was.members.size() == 2);
+    CHECK(find("Bass").id == other);
+
+    // One step to undo.
+    s.undo();
+    CHECK(s.state().tracks.size() == tracksWere);
+    CHECK(s.groups().size() == groupsWere);
+
+    // Without clips: the same tracks, empty.
+    const std::string bare = s.duplicateGroup(drums, false, error);
+    REQUIRE_FALSE(bare.empty());
+    CHECK(find("Kick 2").clips.empty());
+    CHECK(s.duplicateGroup("nothing", true, error).empty());
+}
+
+TEST_CASE("clearing a stretch of time leaves a gap and moves nothing") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string a = s.addTrack(TrackKind::Midi, "A");
+    const std::string b = s.addTrack(TrackKind::Midi, "B");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == a) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    ClipNote early, late;
+    early.start = 1.0;
+    early.pitch = 60;
+    late.start = 13.0;
+    late.pitch = 72;
+    s.addMidiClip(a, 0.0, 16.0, {early, late});
+    s.addMidiClip(b, 4.0, 4.0, {});
+    auto clips = [&](const std::string& id) {
+        std::vector<Clip> out;
+        for (const auto& t : s.state().tracks)
+            if (t.id == id) out = t.clips;
+        std::sort(out.begin(), out.end(), [](const Clip& x, const Clip& y) { return x.start < y.start; });
+        return out;
+    };
+
+    // Nothing there: nothing happens.
+    CHECK(s.clearTime({b}, sec(20.0), sec(24.0)) == 0);
+    CHECK(s.clearTime({}, sec(4.0), sec(4.0)) == -1);
+
+    // One track: the long clip loses its middle and both ends stay in time.
+    CHECK(s.clearTime({a}, sec(4.0), sec(8.0)) == 1);
+    auto left = clips(a);
+    REQUIRE(left.size() == 2);
+    CHECK(left[0].start == doctest::Approx(0.0));
+    CHECK(left[0].length == doctest::Approx(4.0));
+    CHECK(left[1].start == doctest::Approx(8.0));
+    CHECK(left[1].length == doctest::Approx(8.0));
+    CHECK(clips(b).size() == 1);
+
+    // Every track.
+    s.undo();
+    CHECK(clips(a).size() == 1);
+    CHECK(s.clearTime({}, sec(4.0), sec(8.0)) == 2);
+    CHECK(clips(a).size() == 2);
+    CHECK(clips(b).empty());
+    s.undo();
+    CHECK(clips(a).size() == 1);
+    CHECK(clips(b).size() == 1);
+}
+
+TEST_CASE("the grid's cuts through a clip follow bar lines or a step from the bar before") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string clip = s.addMidiClip(track, 1.0, 10.0, {});  // quarters 1 to 11, in 4/4
+    CHECK(s.gridCuts(track, clip) == std::vector<double>{4.0, 8.0});
+    CHECK(s.gridCuts(track, clip, 2.0) == std::vector<double>{2.0, 4.0, 6.0, 8.0, 10.0});
+    CHECK(s.gridCuts(track, clip, 16.0).empty());   // no line inside
+    CHECK(s.gridCuts(track, clip, 0.001).empty());  // too fine
+    CHECK(s.gridCuts(track, clip, 1.0 / 32.0).empty());  // more than 256 pieces
+    CHECK(s.gridCuts(track, "nothing").empty());
+
+    std::string error;
+    const auto pieces = s.sliceClip(track, clip, s.gridCuts(track, clip), error);
+    REQUIRE(pieces.size() == 3);
+    CHECK(pieces.front() == clip);
+    s.undo();
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) CHECK(t.clips.size() == 1);
+}
+
+TEST_CASE("arranging clips puts them in a named order over the stretch they occupy") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string a = s.addMidiClip(track, 0.0, 4.0, {});
+    const std::string b = s.addMidiClip(track, 4.0, 2.0, {});
+    const std::string c = s.addMidiClip(track, 8.0, 1.0, {});
+    auto startOf = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& x : t.clips)
+                    if (x.id == id) return x.start;
+        return -1.0;
+    };
+    std::string error;
+    REQUIRE(s.arrangeClips(track, {c, b, a}, error));
+    CHECK(startOf(c) == doctest::Approx(0.0));
+    CHECK(startOf(b) == doctest::Approx(1.0));
+    CHECK(startOf(a) == doctest::Approx(5.0));  // after b and the gap of two
+    s.undo();
+    CHECK(startOf(a) == doctest::Approx(0.0));
+    CHECK(startOf(c) == doctest::Approx(8.0));
+
+    CHECK_FALSE(s.arrangeClips(track, {c, a}, error));   // b lies among them
+    CHECK_FALSE(s.arrangeClips(track, {a}, error));
+    CHECK_FALSE(s.arrangeClips(track, {a, a}, error));
+    CHECK_FALSE(s.arrangeClips(track, {a, "nothing"}, error));
+    CHECK_FALSE(s.arrangeClips("nothing", {a, b}, error));
+    // Refusals and the order they are in already leave nothing to undo: this undo takes away clip c.
+    CHECK(s.arrangeClips(track, {a, b, c}, error));
+    s.undo();
+    CHECK(startOf(c) == doctest::Approx(-1.0));
+}

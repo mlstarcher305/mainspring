@@ -46,6 +46,10 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
 - **Join touching notes of the same pitch.** Notes of one pitch that touch or overlap become a single note.
   It undoes Divide, and clears the doubled notes left by recording over a part. From the API:
   `clips.joinNotes {track, clip, notes?}`.
+- **Keep only.** The top line (the melody) or the bottom line (the bass) of a part played in chords: a note
+  goes when another sounds with it and is higher, or lower. Notes sounding alone stay. Duplicate the clip to
+  another track first to give the line its own instrument. From the API: `clips.keepLine {track, clip,
+  line?, notes?}` with `line` `top` or `bottom`.
 - **Length.** Staccato (half as long), twice as long, or every note a sixteenth, an eighth or a quarter.
   Starts stay where they are. From the API: `clips.setNoteLengths {track, clip, scale?, length?, notes?}`
   with `scale` (times as long) or `length` (quarters), one of them.

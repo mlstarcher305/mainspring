@@ -384,6 +384,14 @@ describe("clips.joinNotes", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.joinNotes", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.keepLine", () => {
+  test("example: The melody over two chords", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":2,"pitch":60,"velocity":0.8},{"start":0,"length":2,"pitch":64,"velocity":0.8},{"start":0,"length":2,"pitch":67,"velocity":0.8},{"start":2,"length":2,"pitch":62,"velocity":0.8},{"start":2,"length":2,"pitch":69,"velocity":0.8}]}}], (s) => expectResult(s, "clips.keepLine", {"track":"drums","clip":"c1"}, {"removed":3,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":4,"notes":[{"start":0,"length":2,"pitch":67,"velocity":0.8},{"start":2,"length":2,"pitch":69,"velocity":0.8}]}}, ["/removed","/clip/notes"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":2,"pitch":60,"velocity":0.8},{"start":0,"length":2,"pitch":64,"velocity":0.8},{"start":0,"length":2,"pitch":67,"velocity":0.8},{"start":2,"length":2,"pitch":62,"velocity":0.8},{"start":2,"length":2,"pitch":69,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.keepLine", {"track":"drums","clip":"c1"}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.keepLine", {"track":"drums","clip":"nope"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.keepLine", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.keepLine", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.setNoteLengths", () => {
   test("example: Staccato", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":60,"velocity":0.8},{"start":2,"length":2,"pitch":67,"velocity":0.8}]}}], (s) => expectResult(s, "clips.setNoteLengths", {"track":"drums","clip":"c1","scale":0.5}, {"changed":3,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":60,"velocity":0.8},{"start":1,"length":0.5,"pitch":60,"velocity":0.8},{"start":2,"length":1,"pitch":67,"velocity":0.8}]}}, ["/changed","/clip/notes"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":60,"velocity":0.8},{"start":2,"length":2,"pitch":67,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.setNoteLengths", {"track":"drums","clip":"c1","scale":0.5}, "clips.changed")));
@@ -918,6 +926,14 @@ describe("clips.split", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.split", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.arrange", () => {
+  test("example: Swap two clips", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":4,"length":2}}], (s) => expectResult(s, "clips.arrange", {"track":"bells","clips":["c2","c1"]}, {"clips":[{"id":"c2","type":"midi","name":"","start":0,"length":2,"notes":[]},{"id":"c1","type":"midi","name":"","start":2,"length":4,"notes":[]}]}, ["/clips/0/id","/clips/0/start","/clips/1/start"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":4,"length":2}}], (s) => expectEvent(s, "clips.arrange", {"track":"bells","clips":["c2","c1"]}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.arrange", {"track":"bells","clips":["nope","c1"]}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.arrange", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.arrange", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.splitAt", () => {
   test("example: Cut a track's clips at one second", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.splitAt", {"at":[1],"tracks":["bells"]}, {"pieces":[{"track":"bells","clip":"c2"}]}, ["/pieces/0/track"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.splitAt", {"at":[1],"tracks":["bells"]}, "clips.changed")));
@@ -932,6 +948,14 @@ describe("clips.crop", () => {
   test("example: Naming neither clips nor tracks is refused", () => withServer([], (s) => expectError(s, "clips.crop", {"from":0,"to":1}, 1004)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.crop", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.crop", { notAParam: 1 }, -32602)));
+});
+
+describe("clips.clear", () => {
+  test("example: Take the second beat out of a one-bar clip", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectResult(s, "clips.clear", {"from":0.5,"to":1,"tracks":["drums"]}, {"removed":1}, ["/removed"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectEvent(s, "clips.clear", {"from":0.5,"to":1,"tracks":["drums"]}, "clips.changed")));
+  test("example: An end before the start is refused", () => withServer([], (s) => expectError(s, "clips.clear", {"from":2,"to":1}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.clear", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.clear", { notAParam: 1 }, -32602)));
 });
 
 describe("clips.link", () => {
@@ -1130,6 +1154,9 @@ describe("clips.fromLooper", () => {
 describe("clips.slice", () => {
   test("example: Cut a clip into quarters", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.slice", {"track":"bells","clip":"c1","at":[3,1,2,7]}, {"clips":[{"id":"c1","type":"midi","name":"","start":0,"length":1,"notes":[]},{"id":"c2","type":"midi","name":"","start":1,"length":1,"notes":[],"offset":1},{"id":"c3","type":"midi","name":"","start":2,"length":1,"notes":[],"offset":2},{"id":"c4","type":"midi","name":"","start":3,"length":1,"notes":[],"offset":3}]}, ["/clips/3/start","/clips/3/offset"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.slice", {"track":"bells","clip":"c1","at":[3,1,2,7]}, "clips.changed")));
+  test("example: Two bars become two clips", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8}}], (s) => expectResult(s, "clips.slice", {"track":"drums","clip":"c1","bars":true}, {"clips":[{"id":"c1","type":"midi","name":"","start":0,"length":4,"notes":[]},{"id":"c2","type":"midi","name":"","start":4,"length":4,"notes":[],"offset":4}]}, ["/clips/0/length","/clips/1/start","/clips/1/length"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8}}], (s) => expectEvent(s, "clips.slice", {"track":"drums","clip":"c1","bars":true}, "clips.changed")));
+  test("example: A clip inside one bar has no bar line to cut at", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectError(s, "clips.slice", {"track":"drums","clip":"c1","bars":true}, 1004)));
   test("example: No position inside the clip is refused", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectError(s, "clips.slice", {"track":"bells","clip":"c1","at":[9]}, 1004)));
   test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.slice", {"track":"bells","clip":"nope"}, 1001)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.slice", {}, -32602)));
@@ -1346,6 +1373,15 @@ describe("mixer.updateGroup", () => {
   test("example: A group cannot go into itself", () => withServer([], (s) => expectError(s, "mixer.updateGroup", {"group":"main","output":"main"}, 1004)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.updateGroup", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.updateGroup", { notAParam: 1 }, -32602)));
+});
+
+describe("mixer.duplicateGroup", () => {
+  test("example: A second drum group", () => withServer([{"method":"mixer.addGroup","params":{"name":"Drums","members":["drums"]}}], (s) => expectResult(s, "mixer.duplicateGroup", {"group":"g1"}, {"id":"g2","name":"Drums 2","kind":"sum","link":false,"members":["t3"],"output":"main","port":"","gain":1,"pan":0,"muted":false,"intensity":1,"colour":0,"holdsAudio":true,"holdsSignal":false,"clock":"a"}, ["/id","/name","/kind","/output"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.addGroup","params":{"name":"Drums","members":["drums"]}}], (s) => expectEvent(s, "mixer.duplicateGroup", {"group":"g1"}, "mixer.changed")));
+  test("over OSC: A second drum group", () => withServer([{"method":"mixer.addGroup","params":{"name":"Drums","members":["drums"]}}], (s) => expectOscAccepted(s, "mixer.duplicateGroup", ["g1"])));
+  test("example: An unknown group is not found", () => withServer([], (s) => expectError(s, "mixer.duplicateGroup", {"group":"g9"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.duplicateGroup", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.duplicateGroup", { notAParam: 1 }, -32602)));
 });
 
 describe("mixer.removeGroup", () => {

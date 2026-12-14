@@ -207,6 +207,12 @@ strip"), or with `mixer.addGroup` (a new group goes where its members went, and 
 strip with its output, its menu, or `mixer.setOutput`. **Ungroup** (`mixer.removeGroup`) moves the children
 to where the group went. A group cannot go into itself or into a group inside it.
 
+**Duplicate group**, on a group row's menu in the arrange view (or `mixer.duplicateGroup`), makes a second
+copy of the group with everything inside it: its tracks with their clips, sounds, settings, sends and
+automation, and any groups nested in it. The copy goes where the original goes, names get the next free
+number ("Drums 2"), and it is one step to undo. **Duplicate group without clips** (`clips: false`) gives
+the same tracks, empty. The engine function is `Session::duplicateGroup`.
+
 Projects from before nested groups open unchanged in sound: the master becomes Main, buses become groups in
 Main, and VCA and link groups become VCA groups holding their old members.
 

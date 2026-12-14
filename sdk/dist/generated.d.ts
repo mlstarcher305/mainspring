@@ -2170,6 +2170,23 @@ export type ClipsJoinNotesResult = {
     joined: number;
     clip: Clip;
 };
+/** Parameters of clips.keepLine. */
+export interface ClipsKeepLineParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Which line stays. Default `top`. */
+    line?: "top" | "bottom";
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.keepLine. */
+export type ClipsKeepLineResult = {
+    /** How many notes went away. */
+    removed: number;
+    clip: Clip;
+};
 /** Parameters of clips.setNoteLengths. */
 export interface ClipsSetNoteLengthsParams {
     /** The track's id. */
@@ -2929,6 +2946,18 @@ export type ClipsSplitResult = {
     /** The pieces, left to right. */
     clips: Clip[];
 };
+/** Parameters of clips.arrange. */
+export interface ClipsArrangeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clips, in the order they should play. */
+    clips: ClipId[];
+}
+/** Result of clips.arrange. */
+export type ClipsArrangeResult = {
+    /** The clips as they are now, in the new order. */
+    clips: Clip[];
+};
 /** Parameters of clips.splitAt. */
 export interface ClipsSplitAtParams {
     /** Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone. */
@@ -2967,6 +2996,20 @@ export interface ClipsCropParams {
 export type ClipsCropResult = {
     /** The clips that were trimmed, as they are now. */
     clips: Clip[];
+};
+/** Parameters of clips.clear. */
+export interface ClipsClearParams {
+    /** Where the stretch starts, in seconds from the start of the timeline. */
+    from: number;
+    /** Where it ends, in seconds. After `from`. */
+    to: number;
+    /** Clear these tracks only. Default: every track. */
+    tracks?: TrackId[];
+}
+/** Result of clips.clear. */
+export type ClipsClearResult = {
+    /** How many clips or pieces of clips were removed. */
+    removed: number;
 };
 /** Parameters of clips.link. */
 export interface ClipsLinkParams {
@@ -3301,6 +3344,10 @@ export interface ClipsSliceParams {
     clip: ClipId;
     /** Where to cut, in quarters on the track's clock. Positions outside the clip are skipped. */
     at?: number[];
+    /** True to cut at every bar line inside the clip. */
+    bars?: boolean;
+    /** Cut every so many quarters, on the grid. */
+    every?: number;
     /** Without `at`: how readily transients are found, 0 to 1. */
     sensitivity?: number;
 }
@@ -3610,6 +3657,15 @@ export interface MixerUpdateGroupParams {
 }
 /** Result of mixer.updateGroup. */
 export type MixerUpdateGroupResult = Group;
+/** Parameters of mixer.duplicateGroup. */
+export interface MixerDuplicateGroupParams {
+    /** The group. */
+    group: GroupId;
+    /** False for the same tracks with no clips. Default true. */
+    clips?: boolean;
+}
+/** Result of mixer.duplicateGroup. */
+export type MixerDuplicateGroupResult = Group;
 /** Parameters of mixer.removeGroup. */
 export interface MixerRemoveGroupParams {
     /** The group. */
@@ -4798,6 +4854,10 @@ export interface Methods {
         params: ClipsJoinNotesParams;
         result: ClipsJoinNotesResult;
     };
+    "clips.keepLine": {
+        params: ClipsKeepLineParams;
+        result: ClipsKeepLineResult;
+    };
     "clips.setNoteLengths": {
         params: ClipsSetNoteLengthsParams;
         result: ClipsSetNoteLengthsResult;
@@ -5086,6 +5146,10 @@ export interface Methods {
         params: ClipsSplitParams;
         result: ClipsSplitResult;
     };
+    "clips.arrange": {
+        params: ClipsArrangeParams;
+        result: ClipsArrangeResult;
+    };
     "clips.splitAt": {
         params: ClipsSplitAtParams;
         result: ClipsSplitAtResult;
@@ -5093,6 +5157,10 @@ export interface Methods {
     "clips.crop": {
         params: ClipsCropParams;
         result: ClipsCropResult;
+    };
+    "clips.clear": {
+        params: ClipsClearParams;
+        result: ClipsClearResult;
     };
     "clips.link": {
         params: ClipsLinkParams;
@@ -5313,6 +5381,10 @@ export interface Methods {
     "mixer.updateGroup": {
         params: MixerUpdateGroupParams;
         result: MixerUpdateGroupResult;
+    };
+    "mixer.duplicateGroup": {
+        params: MixerDuplicateGroupParams;
+        result: MixerDuplicateGroupResult;
     };
     "mixer.removeGroup": {
         params: MixerRemoveGroupParams;
@@ -6077,6 +6149,12 @@ export declare class GeneratedApi {
          */
         joinNotes: (params: ClipsJoinNotesParams) => Promise<ClipsJoinNotesResult>;
         /**
+         * Keep only the top or the bottom line of a MIDI clip's notes.
+         * Takes one line out of a part played in chords: the top line is the melody, the bottom line the bass. A note goes when another of the notes worked on sounds together with it and is higher (`top`) or lower (`bottom`); notes sounding alone stay. Duplicate the clip to another track first to give the line an instrument of its own and keep the chords. Indices of notes change afterwards: read them from the returned clip. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        keepLine: (params: ClipsKeepLineParams) => Promise<ClipsKeepLineResult>;
+        /**
          * Make a MIDI clip's notes shorter or longer, or all one length.
          * Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -6142,6 +6220,12 @@ export declare class GeneratedApi {
          */
         split: (params: ClipsSplitParams) => Promise<ClipsSplitResult>;
         /**
+         * Put clips of one track in a new order.
+         * The clips play in the order they are named, across the stretch they occupy now: the first starts where the earliest of them starts, each follows the one before, and the gaps between them stay where they were. Use it after `clips.slice` to rearrange a part bar by bar. The clips must be on one lane with no other clip of that lane among them. Automation does not move. One undo step; nothing is recorded when they are already in that order.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        arrange: (params: ClipsArrangeParams) => Promise<ClipsArrangeResult>;
+        /**
          * Split clips at moments in time, across tracks.
          * Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -6153,6 +6237,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         crop: (params: ClipsCropParams) => Promise<ClipsCropResult>;
+        /**
+         * Empty a stretch of time on some tracks or on all of them, leaving a gap.
+         * Clips are cut at the edges of the stretch and the pieces inside are removed. Nothing moves, so what comes after stays in time: use it to drop the drums for two bars or to make a break. It is the opposite of `clips.crop`, and unlike `project.deleteTime` it closes no gap and leaves automation, markers and chords alone. With no `tracks`, every track is cleared. One undo step; nothing is recorded when the stretch is already empty.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        clear: (params: ClipsClearParams) => Promise<ClipsClearResult>;
         /**
          * Link clips so they share their content.
          * Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.
@@ -6305,7 +6395,7 @@ export declare class GeneratedApi {
         fromLooper: (params: ClipsFromLooperParams) => Promise<ClipsFromLooperResult>;
         /**
          * Cut a clip into pieces.
-         * Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
+         * Splits at each position in `at` that is inside the clip. With `bars`, at each bar line inside it, following meter changes. With `every`, every so many quarters, counted from the bar line before the clip so the cuts sit on the grid (`1` is quarter notes, `0.5` eighths). With none of them, at the transients clips.transients finds. Give at most one of `at`, `bars` and `every`. The pieces come back left to right and the first keeps the clip's id. One undo step for the whole slice. Use the grid to rearrange a part bar by bar or to chop a loop into steps.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         slice: (params: ClipsSliceParams) => Promise<ClipsSliceResult>;
@@ -6482,6 +6572,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         updateGroup: (params: MixerUpdateGroupParams) => Promise<MixerUpdateGroupResult>;
+        /**
+         * Make a second copy of a group with everything inside it.
+         * The copy holds a copy of every track in the group, with its clips, sounds, settings, sends and automation, and of every group nested in it. It goes where the original goes. Names get the next free number (`Drums 2`), and the copied tracks sit after the group's last track. Clips are copies with ids of their own. One undo step. Use it to try another arrangement of a whole section of the band, or to layer a second set of the same parts.
+         * Errors: NotFound, Limit, ShowLocked.
+         */
+        duplicateGroup: (params: MixerDuplicateGroupParams) => Promise<MixerDuplicateGroupResult>;
         /**
          * Remove a group: its children move to where it went; sends to it turn off.
          * Errors: NotFound, ShowLocked.
