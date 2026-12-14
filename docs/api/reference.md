@@ -10963,13 +10963,15 @@ await ms.clips.fromLooper({ track: "bells", slot: 1 });
 
 ### clips.slice
 
-Cut a clip into pieces. Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
+Cut a clip into pieces. Splits at each position in `at` that is inside the clip. With `bars`, at each bar line inside it, following meter changes. With `every`, every so many quarters, counted from the bar line before the clip so the cuts sit on the grid (`1` is quarter notes, `0.5` eighths). With none of them, at the transients clips.transients finds. Give at most one of `at`, `bars` and `every`. The pieces come back left to right and the first keeps the clip's id. One undo step for the whole slice. Use the grid to rearrange a part bar by bar or to chop a loop into steps.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
 | `at` | `number[]` | no | Where to cut, in quarters on the track's clock. Positions outside the clip are skipped. |
+| `bars` | `boolean` | no | True to cut at every bar line inside the clip. |
+| `every` | `number` | no | Cut every so many quarters, on the grid. (> 0) |
 | `sensitivity` | `number` | no | Without `at`: how readily transients are found, 0 to 1. (≥ 0, ≤ 1) |
 
 Result: `{ /** The pieces, left to right. */ clips: Clip[]; }`
@@ -11044,6 +11046,72 @@ await ms.clips.slice({ track: "bells", clip: "c1", at: [3, 1, 2, 7] });
     }
   ]
 }
+```
+
+Example, Two bars become two clips (after clips.addMidi):
+
+```ts
+await ms.clips.slice({ track: "drums", clip: "c1", bars: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.slice",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "bars": true
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c1",
+      "type": "midi",
+      "name": "",
+      "start": 0,
+      "length": 4,
+      "notes": []
+    },
+    {
+      "id": "c2",
+      "type": "midi",
+      "name": "",
+      "start": 4,
+      "length": 4,
+      "notes": [],
+      "offset": 4
+    }
+  ]
+}
+```
+
+Example, A clip inside one bar has no bar line to cut at (after clips.addMidi):
+
+```ts
+await ms.clips.slice({ track: "drums", clip: "c1", bars: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.slice",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "bars": true
+  }
+}
+```
+
+```json
+// error 1004
 ```
 
 Example, No position inside the clip is refused (after clips.addMidi):

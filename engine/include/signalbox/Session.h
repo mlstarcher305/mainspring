@@ -830,6 +830,11 @@ public:
     // A MIDI track whose notes are pitches: not a trigger track, and no drum
     // rack in its slots.
     bool transposesWithSong(const std::string& trackId) const;
+    // Where the grid crosses a clip, for sliceClip: every bar line inside it
+    // (`everyQuarters` 0, following meter changes), or every so many quarters
+    // counted from the bar line before the clip. In quarters on the track's
+    // clock; empty when none falls inside or there would be more than 256.
+    std::vector<double> gridCuts(const std::string& trackId, const std::string& clipId, double everyQuarters = 0.0) const;
     // Empties a stretch of time (seconds) on these tracks, or on every track
     // when none are named: clips are cut at its edges and the pieces inside
     // removed. Nothing moves, so a gap is left. One undo step. Returns how

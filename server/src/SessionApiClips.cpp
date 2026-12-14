@@ -300,8 +300,14 @@ void SessionApi::bindClips() {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);
         std::vector<double> at;
+        const bool bars = p.value("bars", false);
+        if (static_cast<int>(p.contains("at")) + static_cast<int>(bars) + static_cast<int>(p.contains("every")) > 1)
+            throw ApiError(errc::InvalidValue, "Give one of 'at', 'bars' and 'every'");
         if (p.contains("at")) {
             at = p["at"].get<std::vector<double>>();
+        } else if (bars || p.contains("every")) {
+            at = session_.gridCuts(t, c, bars ? 0.0 : p["every"].get<double>());
+            if (at.empty()) throw ApiError(errc::InvalidValue, "No grid line falls inside the clip, or there would be more than 256 pieces");
         } else {
             at = session_.clipTransients(t, c, p.value("sensitivity", 0.5));
         }

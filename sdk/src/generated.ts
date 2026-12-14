@@ -3734,6 +3734,10 @@ export interface ClipsSliceParams {
   clip: ClipId;
   /** Where to cut, in quarters on the track's clock. Positions outside the clip are skipped. */
   at?: number[];
+  /** True to cut at every bar line inside the clip. */
+  bars?: boolean;
+  /** Cut every so many quarters, on the grid. */
+  every?: number;
   /** Without `at`: how readily transients are found, 0 to 1. */
   sensitivity?: number;
 }
@@ -6172,7 +6176,7 @@ export class GeneratedApi {
     fromLooper: (params: ClipsFromLooperParams): Promise<ClipsFromLooperResult> => this.caller.call("clips.fromLooper", params ?? {}),
     /**
      * Cut a clip into pieces.
-     * Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.
+     * Splits at each position in `at` that is inside the clip. With `bars`, at each bar line inside it, following meter changes. With `every`, every so many quarters, counted from the bar line before the clip so the cuts sit on the grid (`1` is quarter notes, `0.5` eighths). With none of them, at the transients clips.transients finds. Give at most one of `at`, `bars` and `every`. The pieces come back left to right and the first keeps the clip's id. One undo step for the whole slice. Use the grid to rearrange a part bar by bar or to chop a loop into steps.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     slice: (params: ClipsSliceParams): Promise<ClipsSliceResult> => this.caller.call("clips.slice", params ?? {}),

@@ -18070,7 +18070,7 @@
     {
       "name": "clips.slice",
       "summary": "Cut a clip into pieces.",
-      "description": "Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.",
+      "description": "Splits at each position in `at` that is inside the clip. With `bars`, at each bar line inside it, following meter changes. With `every`, every so many quarters, counted from the bar line before the clip so the cuts sit on the grid (`1` is quarter notes, `0.5` eighths). With none of them, at the transients clips.transients finds. Give at most one of `at`, `bars` and `every`. The pieces come back left to right and the first keeps the clip's id. One undo step for the whole slice. Use the grid to rearrange a part bar by bar or to chop a loop into steps.",
       "params": [
         {
           "name": "track",
@@ -18098,6 +18098,23 @@
               "type": "number"
             },
             "maxItems": 4096
+          }
+        },
+        {
+          "name": "bars",
+          "description": "True to cut at every bar line inside the clip.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "every",
+          "description": "Cut every so many quarters, on the grid.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0
           }
         },
         {
@@ -18225,6 +18242,90 @@
             "/clips/3/start",
             "/clips/3/offset"
           ]
+        },
+        {
+          "name": "Two bars become two clips",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "bars",
+              "value": true
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "id": "c1",
+                  "type": "midi",
+                  "name": "",
+                  "start": 0,
+                  "length": 4,
+                  "notes": []
+                },
+                {
+                  "id": "c2",
+                  "type": "midi",
+                  "name": "",
+                  "start": 4,
+                  "length": 4,
+                  "notes": [],
+                  "offset": 4
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/clips/0/length",
+            "/clips/1/start",
+            "/clips/1/length"
+          ]
+        },
+        {
+          "name": "A clip inside one bar has no bar line to cut at",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "bars",
+              "value": true
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "x-error": 1004
         },
         {
           "name": "No position inside the clip is refused",

@@ -5795,7 +5795,7 @@ export const commands = [
     "verb": "slice",
     "method": "clips.slice",
     "summary": "Cut a clip into pieces.",
-    "description": "Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.",
+    "description": "Splits at each position in `at` that is inside the clip. With `bars`, at each bar line inside it, following meter changes. With `every`, every so many quarters, counted from the bar line before the clip so the cuts sit on the grid (`1` is quarter notes, `0.5` eighths). With none of them, at the transients clips.transients finds. Give at most one of `at`, `bars` and `every`. The pieces come back left to right and the first keeps the clip's id. One undo step for the whole slice. Use the grid to rearrange a part bar by bar or to chop a loop into steps.",
     "params": [
       {
         "name": "track",
@@ -5820,6 +5820,22 @@ export const commands = [
         "positional": false,
         "type": "json",
         "description": "Where to cut, in quarters on the track's clock. Positions outside the clip are skipped."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "True to cut at every bar line inside the clip."
+      },
+      {
+        "name": "every",
+        "flag": "every",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Cut every so many quarters, on the grid."
       },
       {
         "name": "sensitivity",

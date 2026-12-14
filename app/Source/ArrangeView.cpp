@@ -1921,6 +1921,14 @@ private:
         m.addItem(12, "Copy");
         m.addItem(13, "Split here", clickQuarter > c.start + 1e-6 && clickQuarter < end - 1e-6);
         m.addItem(3, "Split at playhead", playQ > c.start && playQ < end);
+        {
+            // Into pieces on the grid (ids 17 bars, 18 quarters, 19 eighths).
+            juce::PopupMenu slice;
+            slice.addItem(17, "At every bar");
+            slice.addItem(18, "At every quarter note");
+            slice.addItem(19, "At every eighth note");
+            m.addSubMenu("Slice", slice);
+        }
         m.addItem(30, "Join selected clips", owner_.canJoin());
         m.addItem(4, "Duplicate after");
         {
@@ -2077,6 +2085,11 @@ private:
             if (r >= 90 && r <= 94) {
                 const int counts[] = {2, 3, 4, 8, 16};
                 s.repeatClip(t, clip.id, counts[r - 90]);
+            }
+            if (r >= 17 && r <= 19) {
+                std::string error;
+                const auto cuts = s.gridCuts(t, clip.id, r == 17 ? 0.0 : r == 18 ? 1.0 : 0.5);
+                if (!cuts.empty()) s.sliceClip(t, clip.id, cuts, error);
             }
             if (r == 14) safe->askClipName(clip);
             if (r == 15) {

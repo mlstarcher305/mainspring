@@ -3604,3 +3604,25 @@ TEST_CASE("clearing a stretch of time leaves a gap and moves nothing") {
     CHECK(clips(a).size() == 1);
     CHECK(clips(b).size() == 1);
 }
+
+TEST_CASE("the grid's cuts through a clip follow bar lines or a step from the bar before") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string clip = s.addMidiClip(track, 1.0, 10.0, {});  // quarters 1 to 11, in 4/4
+    CHECK(s.gridCuts(track, clip) == std::vector<double>{4.0, 8.0});
+    CHECK(s.gridCuts(track, clip, 2.0) == std::vector<double>{2.0, 4.0, 6.0, 8.0, 10.0});
+    CHECK(s.gridCuts(track, clip, 16.0).empty());   // no line inside
+    CHECK(s.gridCuts(track, clip, 0.001).empty());  // too fine
+    CHECK(s.gridCuts(track, clip, 1.0 / 32.0).empty());  // more than 256 pieces
+    CHECK(s.gridCuts(track, "nothing").empty());
+
+    std::string error;
+    const auto pieces = s.sliceClip(track, clip, s.gridCuts(track, clip), error);
+    REQUIRE(pieces.size() == 3);
+    CHECK(pieces.front() == clip);
+    s.undo();
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) CHECK(t.clips.size() == 1);
+}

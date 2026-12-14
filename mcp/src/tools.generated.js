@@ -5753,7 +5753,7 @@ export const tools = [
   {
     "name": "clips_slice",
     "method": "clips.slice",
-    "description": "Cut a clip into pieces.\n\nSplits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a clip into quarters): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":[3,1,2,7]}",
+    "description": "Cut a clip into pieces.\n\nSplits at each position in `at` that is inside the clip. With `bars`, at each bar line inside it, following meter changes. With `every`, every so many quarters, counted from the bar line before the clip so the cuts sit on the grid (`1` is quarter notes, `0.5` eighths). With none of them, at the transients clips.transients finds. Give at most one of `at`, `bars` and `every`. The pieces come back left to right and the first keeps the clip's id. One undo step for the whole slice. Use the grid to rearrange a part bar by bar or to chop a loop into steps.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a clip into quarters): {\"track\":\"bells\",\"clip\":\"c1\",\"at\":[3,1,2,7]}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5776,6 +5776,15 @@ export const tools = [
           },
           "maxItems": 4096,
           "description": "Where to cut, in quarters on the track's clock. Positions outside the clip are skipped."
+        },
+        "bars": {
+          "type": "boolean",
+          "description": "True to cut at every bar line inside the clip."
+        },
+        "every": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Cut every so many quarters, on the grid."
         },
         "sensitivity": {
           "type": "number",

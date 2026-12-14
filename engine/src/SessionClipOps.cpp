@@ -160,6 +160,39 @@ std::vector<Session::ClipRef> Session::splitClipsAt(const std::vector<ClipRef>& 
     return made;
 }
 
+std::vector<double> Session::gridCuts(const std::string& trackId, const std::string& clipId, double everyQuarters) const {
+    std::vector<double> none;
+    const TrackModel* m = findModel(trackId);
+    const Clip* c = nullptr;
+    if (m)
+        for (const auto& x : m->clips)
+            if (x.id == clipId) c = &x;
+    if (!c || !std::isfinite(everyQuarters) || (everyQuarters > 0.0 && everyQuarters < 1.0 / 64.0)) return none;
+    const double start = c->start, end = clipEndQuarter(*m, *c);
+    const ClockModel* cm = findClockModel(m->clock);
+    const TimeMap* map = cm && cm->map ? cm->map.get() : nullptr;
+    constexpr size_t kMost = 256;
+    std::vector<double> cuts;
+    if (everyQuarters <= 0.0) {
+        // Bar lines, which follow the meter changes.
+        double at = map ? map->nextBarAtOrAfter(start + 1e-6) : (std::floor(start / 4.0) + 1.0) * 4.0;
+        while (at < end - 1e-6 && cuts.size() <= kMost) {
+            cuts.push_back(at);
+            at = map ? map->nextBarAtOrAfter(at + 1e-6) : at + 4.0;
+        }
+    } else {
+        // Steps counted from the bar line before the clip, so the cuts sit on the grid.
+        const double origin = map ? map->barStartAtOrBefore(start + 1e-9) : std::floor(start / 4.0) * 4.0;
+        for (double k = std::floor((start - origin) / everyQuarters) + 1.0; cuts.size() <= kMost; k += 1.0) {
+            const double at = origin + k * everyQuarters;
+            if (at <= start + 1e-6) continue;
+            if (at >= end - 1e-6) break;
+            cuts.push_back(at);
+        }
+    }
+    return cuts.size() > kMost ? none : cuts;
+}
+
 int Session::clearTime(std::vector<std::string> trackIds, double fromSeconds, double toSeconds) {
     if (!(toSeconds > fromSeconds) || fromSeconds < 0.0) return -1;
     if (trackIds.empty())

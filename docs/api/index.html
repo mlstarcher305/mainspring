@@ -5683,12 +5683,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="clips.slice"><h3>clips.slice</h3><p class="sum">Cut a clip into pieces.</p>
-<p class="desc">Splits at each position inside the clip, or, with no positions, at the transients clips.transients finds. One undo step for the whole slice.</p>
+<p class="desc">Splits at each position in `at` that is inside the clip. With `bars`, at each bar line inside it, following meter changes. With `every`, every so many quarters, counted from the bar line before the clip so the cuts sit on the grid (`1` is quarter notes, `0.5` eighths). With none of them, at the transients clips.transients finds. Give at most one of `at`, `bars` and `every`. The pieces come back left to right and the first keeps the clip's id. One undo step for the whole slice. Use the grid to rearrange a part bar by bar or to chop a loop into steps.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>at</code></td><td><code>number[]</code></td><td>Where to cut, in quarters on the track's clock. Positions outside the clip are skipped.</td></tr>
+<tr><td><code>bars</code></td><td><code>boolean</code></td><td>True to cut at every bar line inside the clip.</td></tr>
+<tr><td><code>every</code></td><td><code>number</code></td><td>Cut every so many quarters, on the grid. <span style="color:var(--muted)">(&gt; 0)</span></td></tr>
 <tr><td><code>sensitivity</code></td><td><code>number</code></td><td>Without `at`: how readily transients are found, 0 to 1. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
 </table>
 <div>Result: <code>{ /** The pieces, left to right. */ clips: Clip[]; }</code></div>
@@ -5749,6 +5751,52 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two bars become two clips <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.slice({ track: &quot;drums&quot;, clip: &quot;c1&quot;, bars: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.slice&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;bars&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 0,
+      &quot;length&quot;: 4,
+      &quot;notes&quot;: []
+    },
+    {
+      &quot;id&quot;: &quot;c2&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 4,
+      &quot;length&quot;: 4,
+      &quot;notes&quot;: [],
+      &quot;offset&quot;: 4
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A clip inside one bar has no bar line to cut at <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.slice({ track: &quot;drums&quot;, clip: &quot;c1&quot;, bars: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.slice&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;bars&quot;: true
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">No position inside the clip is refused <span style="font-weight:400">(after clips.addMidi)</span></div>
 <pre>await ms.clips.slice({ track: &quot;bells&quot;, clip: &quot;c1&quot;, at: [9] });</pre>
 <div class="ex"><div><div class="lbl">Request</div>

@@ -2573,12 +2573,14 @@ signalbox clips from-looper <track> <slot> [--to-track <string>] [--start <numbe
 Cut a clip into pieces.
 
 ```
-signalbox clips slice <track> <clip> [--at <json>] [--sensitivity <number>]
+signalbox clips slice <track> <clip> [--at <json>] [--bars] [--every <number>] [--sensitivity <number>]
 ```
 
 - `<track>` (string): The track's id.
 - `<clip>` (string): The clip's id.
 - `--at` (json): Where to cut, in quarters on the track's clock. Positions outside the clip are skipped.
+- `--bars` (boolean): True to cut at every bar line inside the clip.
+- `--every` (number): Cut every so many quarters, on the grid.
 - `--sensitivity` (number): Without `at`: how readily transients are found, 0 to 1.
 
 Example, cut a clip into quarters:
