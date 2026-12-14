@@ -80,6 +80,14 @@ int transposeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which =
 int harmonizeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, int steps = 2, int root = 0,
                    uint16_t mask = 0);
 
+// Echo: after each note come `repeats` copies (1..16), `step` quarters apart
+// (at least 1/64), each `decay` (0.1..1) times as loud as the one before. A
+// copy that would start at or after `end` (0 = no end) is left out, and so
+// is one that would start where a note of its pitch already starts. The new
+// notes follow the old ones in the list. Returns how many were added.
+int echoNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double step = 0.5, int repeats = 3,
+              double decay = 0.6, double end = 0.0);
+
 // Makes notes last `factor` times as long and sit `factor` times as far
 // apart: 2 is half speed, 0.5 double speed. Every note (`which` empty) is
 // measured from the clip's start; chosen notes from the earliest of them, so

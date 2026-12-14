@@ -2313,6 +2313,27 @@ export type ClipsHarmonizeResult = {
     added: number;
     clip: Clip;
 };
+/** Parameters of clips.echo. */
+export interface ClipsEchoParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Quarters between a note and its echo, and between echoes. Default 0.5, an eighth. */
+    step?: number;
+    /** How many echoes each note gets. Default 3. */
+    repeats?: number;
+    /** Each echo's loudness as a share of the one before. Default 0.6. */
+    decay?: number;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.echo. */
+export type ClipsEchoResult = {
+    /** How many notes were added. */
+    added: number;
+    clip: Clip;
+};
 /** Parameters of clips.setNoteLengths. */
 export interface ClipsSetNoteLengthsParams {
     /** The track's id. */
@@ -5134,6 +5155,10 @@ export interface Methods {
         params: ClipsHarmonizeParams;
         result: ClipsHarmonizeResult;
     };
+    "clips.echo": {
+        params: ClipsEchoParams;
+        result: ClipsEchoResult;
+    };
     "clips.setNoteLengths": {
         params: ClipsSetNoteLengthsParams;
         result: ClipsSetNoteLengthsResult;
@@ -6510,6 +6535,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         harmonize: (params: ClipsHarmonizeParams) => Promise<ClipsHarmonizeResult>;
+        /**
+         * Echo a MIDI clip's notes: each one again and again, softer every time.
+         * After each note (or each of `notes`) come `repeats` copies, `step` quarters apart, each `decay` times as loud as the one before, like a delay written into the notes so each echo can be moved or removed. A copy that would start at or after the end of the clip's content (the loop, when the clip loops) is left out, and so is one that would start where a note of its pitch already starts. The new notes follow the old ones in the list. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        echo: (params: ClipsEchoParams) => Promise<ClipsEchoResult>;
         /**
          * Make a MIDI clip's notes shorter or longer, or all one length.
          * Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").

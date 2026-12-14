@@ -8131,6 +8131,208 @@
       ]
     },
     {
+      "name": "clips.echo",
+      "summary": "Echo a MIDI clip's notes: each one again and again, softer every time.",
+      "description": "After each note (or each of `notes`) come `repeats` copies, `step` quarters apart, each `decay` times as loud as the one before, like a delay written into the notes so each echo can be moved or removed. A copy that would start at or after the end of the clip's content (the loop, when the clip loops) is left out, and so is one that would start where a note of its pitch already starts. The new notes follow the old ones in the list. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "step",
+          "description": "Quarters between a note and its echo, and between echoes. Default 0.5, an eighth.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0.015625,
+            "maximum": 16,
+            "default": 0.5
+          }
+        },
+        {
+          "name": "repeats",
+          "description": "How many echoes each note gets. Default 3.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "default": 3
+          }
+        },
+        {
+          "name": "decay",
+          "description": "Each echo's loudness as a share of the one before. Default 0.6.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1,
+            "default": 0.6
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "added",
+            "clip"
+          ],
+          "properties": {
+            "added": {
+              "type": "integer",
+              "description": "How many notes were added."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A note with two echoes a quarter apart",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "step",
+              "value": 1
+            },
+            {
+              "name": "repeats",
+              "value": 2
+            },
+            {
+              "name": "decay",
+              "value": 0.5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "added": 2,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.4
+                  },
+                  {
+                    "start": 2,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.2
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/added",
+            "/clip/notes/1/start",
+            "/clip/notes/2/start"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "clips.setNoteLengths",
       "summary": "Make a MIDI clip's notes shorter or longer, or all one length.",
       "description": "Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step (\"Note lengths\").",

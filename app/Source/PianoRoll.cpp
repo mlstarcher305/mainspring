@@ -1683,6 +1683,15 @@ void PianoRoll::showTools() {
         m.addSubMenu("Add a harmony", harmony);
     }
     {
+        // Ids 240..243: each note again, softer each time, like a delay written into the notes.
+        juce::PopupMenu echo;
+        echo.addItem(240, "In sixteenths");
+        echo.addItem(241, "In eighths");
+        echo.addItem(242, "In dotted eighths");
+        echo.addItem(243, "In quarters");
+        m.addSubMenu("Echo", echo);
+    }
+    {
         // Ids 70..74: note lengths.
         juce::PopupMenu length;
         length.addItem(70, "Staccato: half as long");
@@ -1783,6 +1792,12 @@ void PianoRoll::showTools() {
         }
         if (r == 12) {
             self.session_.fitClipToChords(self.trackId_, self.clipId_, std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r >= 240 && r <= 243) {
+            static const double kEcho[] = {0.25, 0.5, 0.75, 1.0};
+            const std::vector<int> which(self.selected_.begin(), self.selected_.end());
+            self.session_.echoClip(self.trackId_, self.clipId_, kEcho[r - 240], 3, 0.6, which);
             return;
         }
         if (r >= 230 && r <= 235) {

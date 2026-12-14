@@ -4821,6 +4821,103 @@ await ms.clips.harmonize({ track: "drums", clip: "nope" });
 // error 1001
 ```
 
+### clips.echo
+
+Echo a MIDI clip's notes: each one again and again, softer every time. After each note (or each of `notes`) come `repeats` copies, `step` quarters apart, each `decay` times as loud as the one before, like a delay written into the notes so each echo can be moved or removed. A copy that would start at or after the end of the clip's content (the loop, when the clip loops) is left out, and so is one that would start where a note of its pitch already starts. The new notes follow the old ones in the list. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `step` | `number` | no | Quarters between a note and its echo, and between echoes. Default 0.5, an eighth. (≥ 0.015625, ≤ 16) |
+| `repeats` | `number` | no | How many echoes each note gets. Default 3. (≥ 1, ≤ 16) |
+| `decay` | `number` | no | Each echo's loudness as a share of the one before. Default 0.6. (≥ 0.1, ≤ 1) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes were added. */ added: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A note with two echoes a quarter apart (after clips.addMidi):
+
+```ts
+await ms.clips.echo({ track: "drums", clip: "c1", step: 1, repeats: 2, decay: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.echo",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "step": 1,
+    "repeats": 2,
+    "decay": 0.5
+  }
+}
+```
+
+```json
+{
+  "added": 2,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.4
+      },
+      {
+        "start": 2,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.2
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.echo({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.echo",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.setNoteLengths
 
 Make a MIDI clip's notes shorter or longer, or all one length. Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").

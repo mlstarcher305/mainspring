@@ -1052,6 +1052,27 @@ Example, a melody doubled an octave above:
 signalbox clips harmonize drums c1 --interval octaveAbove
 ```
 
+### signalbox clips echo
+
+Echo a MIDI clip's notes: each one again and again, softer every time.
+
+```
+signalbox clips echo <track> <clip> [--step <number>] [--repeats <integer>] [--decay <number>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--step` (number): Quarters between a note and its echo, and between echoes. Default 0.5, an eighth.
+- `--repeats` (integer): How many echoes each note gets. Default 3.
+- `--decay` (number): Each echo's loudness as a share of the one before. Default 0.6.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, a note with two echoes a quarter apart:
+
+```sh
+signalbox clips echo drums c1 --step 1 --repeats 2 --decay 0.5
+```
+
 ### signalbox clips set-note-lengths
 
 Make a MIDI clip's notes shorter or longer, or all one length.

@@ -2586,6 +2586,68 @@ export const tools = [
     }
   },
   {
+    "name": "clips_echo",
+    "method": "clips.echo",
+    "description": "Echo a MIDI clip's notes: each one again and again, softer every time.\n\nAfter each note (or each of `notes`) come `repeats` copies, `step` quarters apart, each `decay` times as loud as the one before, like a delay written into the notes so each echo can be moved or removed. A copy that would start at or after the end of the clip's content (the loop, when the clip loops) is left out, and so is one that would start where a note of its pitch already starts. The new notes follow the old ones in the list. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A note with two echoes a quarter apart): {\"track\":\"drums\",\"clip\":\"c1\",\"step\":1,\"repeats\":2,\"decay\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "step": {
+          "type": "number",
+          "minimum": 0.015625,
+          "maximum": 16,
+          "default": 0.5,
+          "description": "Quarters between a note and its echo, and between echoes. Default 0.5, an eighth."
+        },
+        "repeats": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16,
+          "default": 3,
+          "description": "How many echoes each note gets. Default 3."
+        },
+        "decay": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "default": 0.6,
+          "description": "Each echo's loudness as a share of the one before. Default 0.6."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxItems": 100000,
+          "description": "Indices into the clip's notes to work on. Leave out for every note."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_setNoteLengths",
     "method": "clips.setNoteLengths",
     "description": "Make a MIDI clip's notes shorter or longer, or all one length.\n\nGive `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step (\"Note lengths\").\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Staccato): {\"track\":\"drums\",\"clip\":\"c1\",\"scale\":0.5}",

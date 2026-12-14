@@ -2573,6 +2573,78 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "echo",
+    "method": "clips.echo",
+    "summary": "Echo a MIDI clip's notes: each one again and again, softer every time.",
+    "description": "After each note (or each of `notes`) come `repeats` copies, `step` quarters apart, each `decay` times as loud as the one before, like a delay written into the notes so each echo can be moved or removed. A copy that would start at or after the end of the clip's content (the loop, when the clip loops) is left out, and so is one that would start where a note of its pitch already starts. The new notes follow the old ones in the list. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "step",
+        "flag": "step",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Quarters between a note and its echo, and between echoes. Default 0.5, an eighth."
+      },
+      {
+        "name": "repeats",
+        "flag": "repeats",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many echoes each note gets. Default 3."
+      },
+      {
+        "name": "decay",
+        "flag": "decay",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Each echo's loudness as a share of the one before. Default 0.6."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "A note with two echoes a quarter apart",
+      "argv": [
+        "clips",
+        "echo",
+        "drums",
+        "c1",
+        "--step",
+        "1",
+        "--repeats",
+        "2",
+        "--decay",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-note-lengths",
     "method": "clips.setNoteLengths",
     "summary": "Make a MIDI clip's notes shorter or longer, or all one length.",

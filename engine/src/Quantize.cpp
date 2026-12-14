@@ -269,6 +269,25 @@ int harmonizeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, 
     return static_cast<int>(added.size());
 }
 
+int echoNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double step, int repeats, double decay, double end) {
+    if (!std::isfinite(step) || step < 1.0 / 64.0 || repeats < 1 || repeats > 16 || !std::isfinite(decay)) return 0;
+    decay = std::clamp(decay, 0.1, 1.0);
+    std::vector<ClipNote> added;
+    for (size_t i : chosenNotes(notes, which)) {
+        ClipNote echo = notes[i];
+        for (int k = 1; k <= repeats; ++k) {
+            echo.start = notes[i].start + step * k;
+            echo.velocity = std::max(0.01f, echo.velocity * static_cast<float>(decay));
+            if (end > 0.0 && echo.start >= end - 1e-9) break;
+            const auto taken = [&](const ClipNote& n) { return n.pitch == echo.pitch && std::abs(n.start - echo.start) < 1e-6; };
+            if (std::any_of(notes.begin(), notes.end(), taken) || std::any_of(added.begin(), added.end(), taken)) continue;
+            added.push_back(echo);
+        }
+    }
+    notes.insert(notes.end(), added.begin(), added.end());
+    return static_cast<int>(added.size());
+}
+
 int scaleNoteTimes(std::vector<ClipNote>& notes, const std::vector<int>& which, double factor) {
     if (!std::isfinite(factor) || factor < 1.0 / 16.0 || factor > 16.0 || factor == 1.0) return 0;
     const auto chosen = chosenNotes(notes, which);

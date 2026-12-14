@@ -227,3 +227,25 @@ test('harmonize adds a third in the key or an octave, and needs a key for the th
     assert.equal((await ok(s, 'clips.harmonize', { ...args, notes: [] })).added, 0);
     assert.equal((await s.rpc('clips.harmonize', { ...args, interval: 'fourth' })).error?.code, -32602);
   }));
+
+test('echo repeats notes softer each time and stops at the end of the clip', () =>
+  withServer([], async (s) => {
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys' });
+    const clip = await ok(s, 'clips.addMidi', {
+      track: keys.id, start: 0, length: 4,
+      notes: [{ start: 0, length: 0.25, pitch: 60, velocity: 0.8 }, { start: 3, length: 0.25, pitch: 64, velocity: 1 }],
+    });
+    const args = { track: keys.id, clip: clip.id };
+    const echoed = await ok(s, 'clips.echo', { ...args, step: 0.5, repeats: 3, decay: 0.5 });
+    assert.equal(echoed.added, 4);
+    assert.deepEqual(echoed.clip.notes.map((n) => [n.start, n.pitch]), [[0, 60], [3, 64], [0.5, 60], [1, 60], [1.5, 60], [3.5, 64]]);
+    assert.ok(Math.abs(echoed.clip.notes[2].velocity - 0.4) < 1e-6);
+    assert.ok(Math.abs(echoed.clip.notes[5].velocity - 0.5) < 1e-6);
+
+    await ok(s, 'project.undo', {});
+    const only = await ok(s, 'clips.echo', { ...args, notes: [1], step: 0.25, repeats: 1 });
+    assert.equal(only.added, 1);
+    assert.equal(only.clip.notes.at(-1).start, 3.25);
+    assert.equal((await ok(s, 'clips.echo', { ...args, notes: [] })).added, 0);
+    assert.equal((await s.rpc('clips.echo', { ...args, repeats: 0 })).error?.code, -32602);
+  }));

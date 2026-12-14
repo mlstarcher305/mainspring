@@ -630,6 +630,11 @@ public:
     // how many notes were added, or -1 (no such MIDI clip, or no key).
     int harmonizeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey = true,
                       const std::vector<int>& which = {});
+    // Echoes a MIDI clip's notes (echoNotes); copies stop at the end of the
+    // clip's content (its loop when it loops). Returns how many notes were
+    // added, or -1 when there is no such MIDI clip.
+    int echoClip(const std::string& trackId, const std::string& clipId, double step, int repeats, double decay,
+                 const std::vector<int>& which = {});
     int transposeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey = false,
                       const std::vector<int>& which = {});
     // Plays a MIDI clip's notes backwards or turns them upside down (see

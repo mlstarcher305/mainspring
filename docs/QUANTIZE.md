@@ -55,6 +55,12 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   above or below. The thirds and sixths are greyed until the clock has a key. With notes selected only those
   get a harmony. From the API: `clips.harmonize {track, clip, interval?, notes?}`, which returns how many
   notes were added; the new notes follow the old ones in the clip's list.
+- **Echo.** Each note comes again three times, in sixteenths, eighths, dotted eighths or quarters, softer
+  each time, like a delay written into the notes, so any one echo can be moved, changed or removed. Echoes
+  stop at the end of the clip (or of its loop), and none lands where a note of that pitch already starts.
+  With notes selected only those echo. From the API: `clips.echo {track, clip, step?, repeats?, decay?,
+  notes?}` with `step` in quarters (default 0.5), `repeats` 1 to 16 (default 3) and `decay` 0.1 to 1
+  (default 0.6); it returns how many notes were added.
 - **Select.** With one or more notes selected: every note of the same pitch (all the snare hits from one of
   them), the same pitch in every octave (every C), or the notes that were not selected. It changes only which
   notes are selected, so the tools above then work on them. It is in the app only; from the API, pass the
