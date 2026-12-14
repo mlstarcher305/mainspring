@@ -6525,6 +6525,152 @@ TEST_SUITE("modules") {
         checkSpeed("expander", ref);
     }
 
+    TEST_CASE("musicbox: teeth in pairs that shimmer, a chime that is gone in a moment, the click of the pin and a case that sings along") {
+        auto m = load("instruments/musicbox.dsp");
+        CHECK(m.voices == 10);
+        CHECK(m.processor->isInstrument());
+        auto pluck = [](std::map<std::string, float> params, int velocity = 100, int key = 69) {
+            auto r = render(*load("instruments/musicbox.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 1.9, key, velocity}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const std::map<std::string, float> bare{{"pair", 0.f}, {"pin", 0.f}, {"case", 0.f}};
+        auto with = [&](std::map<std::string, float> more) {
+            auto p = bare;
+            for (const auto& [k, v] : more) p[k] = v;
+            return p;
+        };
+        const auto a = pluck({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(rms(a, 0.1, 0.3) > 0.02);
+        CHECK(pitchOf(a, 0.3, 0.5) == doctest::Approx(440.0).epsilon(0.01));
+        const auto plain = pluck(bare);
+        CHECK(pitchOf(plain, 0.3, 0.8) == doctest::Approx(440.0).epsilon(0.005));
+        CHECK(pitchOf(pluck(bare, 100, 81), 0.3, 0.8) == doctest::Approx(880.0).epsilon(0.01));
+        // Both sides are the same.
+        CHECK(rms(a, 0.1, 0.5, 1) == doctest::Approx(rms(a, 0.1, 0.5, 0)).epsilon(0.001));
+        // It dies away, `ring` says how fast, and a high tooth rings for less time than a low one.
+        CHECK(rms(plain, 1.6, 1.9) < rms(plain, 0.1, 0.3) * 0.08);
+        CHECK(rms(pluck(with({{"ring", 6.f}})), 1.6, 1.9) > rms(plain, 1.6, 1.9) * 5.0);
+        const auto high = pluck(bare, 100, 93), low = pluck(bare, 100, 57);
+        CHECK(rms(high, 1.0, 1.2) / rms(high, 0.1, 0.3) < rms(low, 1.0, 1.2) / rms(low, 0.1, 0.3) * 0.5);
+        // The chime sits at 6.27 times the note, more of it with a bright tooth, and is gone long before the note.
+        const double chime = 440.0 * 6.27;
+        const auto early = part(plain, 0.1, 0.16), later = part(plain, 0.6, 1.0);
+        CHECK(partialAt(early, chime) > partialAt(early, 440.0) * 0.02);
+        CHECK(partialAt(later, chime) / partialAt(later, 440.0) < partialAt(early, chime) / partialAt(early, 440.0) * 0.05);
+        CHECK(partialAt(part(plain, 0.2, 0.6), 880.0) < partialAt(part(plain, 0.2, 0.6), 440.0) * 0.02);
+        const auto glassy = part(pluck(with({{"tooth", 1.f}})), 0.1, 0.16), dull = part(pluck(with({{"tooth", 0.f}})), 0.1, 0.16);
+        CHECK(partialAt(glassy, chime) > partialAt(dull, chime) * 2.5);
+        // Two teeth a little apart beat so many times a second: at 4 the note is nearly gone an eighth of a second in.
+        const auto paired = pluck(with({{"pair", 4.f}}));
+        CHECK(rms(paired, 0.215, 0.235) < rms(plain, 0.215, 0.235) * 0.25);
+        CHECK(rms(paired, 0.34, 0.36) == doctest::Approx(rms(plain, 0.34, 0.36)).epsilon(0.08));
+        CHECK(rms(paired, 0.465, 0.485) < rms(plain, 0.465, 0.485) * 0.25);
+        // The pin clicks high above a low note in its first few thousandths of a second.
+        const auto clicked = pluck(with({{"pin", 1.f}, {"tooth", 0.f}}), 100, 57), quiet = pluck(with({{"tooth", 0.f}}), 100, 57);
+        AudioData snap = clicked;
+        for (size_t c = 0; c < snap.channels.size(); ++c)
+            for (size_t n = 0; n < snap.numFrames(); ++n) snap.channels[c][n] -= quiet.channels[c][n];
+        CHECK(rms(snap, 0.1, 0.104) > 0.003);
+        CHECK(rms(snap, 0.2, 0.3) < rms(snap, 0.1, 0.104) * 0.01);
+        CHECK(bandAt(part(snap, 0.09, 0.11), 4000.0, 14000.0) > bandAt(part(snap, 0.09, 0.11), 100.0, 1500.0) * 3.0);
+        // The case sings along with a note near one of its rings and leaves a far one nearly alone.
+        CHECK(rms(pluck(with({{"case", 1.f}})), 0.2, 0.5) > rms(plain, 0.2, 0.5) * 1.2);
+        const auto far = pluck(bare, 100, 96);
+        CHECK(rms(pluck(with({{"case", 1.f}}), 100, 96), 0.15, 0.3) == doctest::Approx(rms(far, 0.15, 0.3)).epsilon(0.12));
+        // A soft pluck is quieter than a hard one.
+        CHECK(rms(pluck({}, 30), 0.1, 0.3) < rms(a, 0.1, 0.3) * 0.7);
+        // The key comes up and the note rings on, unless the release is short.
+        auto let = render(*load("instruments/musicbox.dsp", bare).processor, 1.0, nullptr, {{0.1, 0.2, 69, 100}}).audio;
+        CHECK(rms(let, 0.5, 0.7) > rms(plain, 0.5, 0.7) * 0.5);
+        auto cut = render(*load("instruments/musicbox.dsp", {{"release", 0.02f}}).processor, 1.0, nullptr, {{0.1, 0.3, 69, 100}}).audio;
+        CHECK(rms(cut, 0.5, 1.0) < 1e-4);
+        // Nothing sounds when the instrument is loaded and no key has been played.
+        auto idle = render(*load("instruments/musicbox.dsp").processor, 0.5, nullptr, {}).audio;
+        CHECK(peak(idle) < 1e-6);
+
+        auto ref = render(*load("instruments/musicbox.dsp", {{"pin", 0.5f}}).processor, 2.0, nullptr, {{0.1, 0.4, 72, 100}, {0.5, 0.8, 79, 90}, {0.9, 1.2, 88, 110}, {1.3, 1.6, 84, 80}});
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("musicbox", ref.audio);
+        checkSpeed("musicbox", ref);
+    }
+
+    TEST_CASE("dynamiceq: a band that is left alone while it is quiet and moved as it gets loud") {
+        auto through = [&](std::map<std::string, float> p, const AudioData& in) {
+            auto out = render(*load("effects/dynamiceq.dsp", std::move(p)).processor, double(in.numFrames()) / kRate, &in).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        auto kept = [&](std::map<std::string, float> p, const AudioData& in) { return rms(through(std::move(p), in), 0.5, 1.0) / rms(in, 0.5, 1.0); };
+        const auto loud = sine(3000.0, 1.0, 0.5);       // -6 dB, 24 over the threshold
+        const auto some = sine(3000.0, 1.0, 0.0631f);   // -24 dB, 6 over
+        const auto quiet = sine(3000.0, 1.0, 0.01f);    // -40 dB, under it
+        // Under the threshold nothing moves; well over it the band is down by the whole amount; half way, by half.
+        CHECK(kept({}, quiet) == doctest::Approx(1.0).epsilon(0.001));
+        CHECK(kept({}, loud) == doctest::Approx(std::pow(10.0, -6.0 / 20.0)).epsilon(0.02));
+        CHECK(kept({}, some) == doctest::Approx(std::pow(10.0, -3.0 / 20.0)).epsilon(0.04));
+        CHECK(kept({{"amount", -18.f}}, loud) == doctest::Approx(std::pow(10.0, -18.0 / 20.0)).epsilon(0.03));
+        // Turned the other way it lifts the band when it is loud.
+        CHECK(kept({{"amount", 6.f}}, sine(3000.0, 1.0, 0.25)) == doctest::Approx(std::pow(10.0, 6.0 / 20.0)).epsilon(0.02));
+        CHECK(kept({{"amount", 6.f}}, quiet) == doctest::Approx(1.0).epsilon(0.001));
+        // The threshold says where that starts.
+        CHECK(kept({{"threshold", -60.f}}, quiet) == doctest::Approx(std::pow(10.0, -6.0 / 20.0)).epsilon(0.02));
+        CHECK(kept({{"threshold", 0.f}}, loud) == doctest::Approx(1.0).epsilon(0.001));
+        // A loud sound somewhere else does not move the band, and is not moved by it.
+        CHECK(kept({}, sine(200.0, 1.0, 0.5)) == doctest::Approx(1.0).epsilon(0.01));
+        AudioData two = sine(200.0, 1.0, 0.3);
+        const auto top = sine(3000.0, 1.0, 0.3);
+        for (size_t c = 0; c < two.channels.size(); ++c)
+            for (size_t n = 0; n < two.numFrames(); ++n) two.channels[c][n] += top.channels[c][n];
+        const auto tamed = through({{"amount", -12.f}}, two);
+        CHECK(partialAt(tamed, 200.0) == doctest::Approx(partialAt(two, 200.0)).epsilon(0.03));
+        CHECK(partialAt(tamed, 3000.0) == doctest::Approx(partialAt(two, 3000.0) * std::pow(10.0, -12.0 / 20.0)).epsilon(0.05));
+        // A sharp band reaches less far to each side than a wide one.
+        const auto beside = sine(2000.0, 1.0, 0.5);
+        CHECK(kept({{"sharp", 8.f}, {"amount", -12.f}}, beside) > kept({{"sharp", 0.7f}, {"amount", -12.f}}, beside) * 1.5);
+        // The band by itself, to find the place.
+        const auto only = through({{"listen", 1.f}}, two);
+        CHECK(partialAt(only, 3000.0) == doctest::Approx(partialAt(two, 3000.0)).epsilon(0.03));
+        CHECK(partialAt(only, 200.0) < partialAt(two, 200.0) * 0.06);
+        // With no amount the sound is as it came, sample for sample.
+        const auto ph = phrase(1.0);
+        const auto same = through({{"amount", 0.f}, {"threshold", -70.f}}, ph);
+        double off = 0.0;
+        for (size_t i = 0; i < ph.numFrames(); ++i) off = std::max(off, std::abs(double(same.channels[1][i]) - ph.channels[1][i]));
+        CHECK(off < 1e-6);
+        // Loud and then quiet: the release says how long the band stays down afterwards.
+        AudioData fall = sine(3000.0, 2.0, 0.5);
+        const auto drop = static_cast<size_t>(0.5 * kRate);
+        for (auto& ch : fall.channels)
+            for (size_t i = drop; i < ch.size(); ++i) ch[i] *= 0.01f;
+        const auto quick = through({{"amount", -12.f}, {"release", 20.f}}, fall);
+        const auto slow = through({{"amount", -12.f}, {"release", 1000.f}}, fall);
+        CHECK(rms(quick, 0.7, 0.8) == doctest::Approx(rms(fall, 0.7, 0.8)).epsilon(0.02));
+        CHECK(rms(slow, 0.7, 0.8) < rms(fall, 0.7, 0.8) * 0.5);
+        CHECK(rms(slow, 0.3, 0.45) == doctest::Approx(rms(quick, 0.3, 0.45)).epsilon(0.01));
+        // Both sides move together, from the louder of the two.
+        AudioData lean = loud;
+        for (auto& x : lean.channels[1]) x *= 0.02f;
+        const auto leaned = through({}, lean);
+        CHECK(rms(leaned, 0.5, 1.0, 1) / rms(lean, 0.5, 1.0, 1) == doctest::Approx(std::pow(10.0, -6.0 / 20.0)).epsilon(0.02));
+
+        const auto longer = phrase(2.0);
+        auto ref = render(*load("effects/dynamiceq.dsp", {{"frequency", 900.f}, {"threshold", -36.f}, {"amount", -12.f}}).processor, 2.0, &longer);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("dynamiceq", ref.audio);
+        checkSpeed("dynamiceq", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

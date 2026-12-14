@@ -78,6 +78,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Riser | Four bars up, Eight bars, slow build, One bar whoosh, Fall after the drop, Siren tone, Whistling wind, Two beats in, Throbbing build |
 | Steel Pan | Tenor pan, Lead, bright, Double seconds, Bass pans, Rolled, for long notes, Slow roll, Soft sticks, Hammered |
 | Kalimba | Thumb piano, Mbira with caps, Clean and round, Glassy, Hand on the holes, Slow waver, Short and woody, Long tines |
+| Music Box | Music box, Lullaby, Old and worn, Jewellery box, Glass bells, Single teeth, Big case, Stops with the key |
 | Timpani | Felt mallets, Wooden sticks, Soft and far away, Roll for held keys, Slow funeral roll, Middle of the head, Damped by hand, Long hall notes |
 | Gong | Gong, Tam-tam, Soft boom, Opera gong, falling, Opera gong, rising, Singing bowl, Hard and clangy, Slow swell, Stopped by hand |
 | Hand Drum | Congas, Bongos, Djembe, Tabla, singing, Tabla bass, bending, Muted congas, All slaps, Deep and round |
@@ -121,6 +122,7 @@ The bundled effects have them too:
 | Harmonic Tremolo | Brown amp, Slow throb, Fast shimmer, On the quarter, Eighths, wide, Barely there, Low split, for bass, Side to side |
 | Tilt | Flat, A little brighter, A little darker, Open up, Warm and round, Thin, for behind a voice, Dark and far away, Telephone bright |
 | Graphic EQ | Flat, Smile, Less boom, Less mud, Voice forward, Small speaker, Soft top, Air, Big low end |
+| Dynamic EQ | Tame the harsh notes, Boom on some notes, Boxy when loud, Sibilance, Thump on the hard hits, Snap on the hard hits, Cymbals back when they wash, One ringing note |
 | Duck Delay | Out of the way, Vocal throw, Lead trail, Quick answer, Long tail after, Slap, tucked under, Half ducked, Plain echo |
 | Dub Echo | Dotted eighth dub, Snare throw, Runaway, Worn tape slap, Thin and far, Clean and steady, Triplet skank, All wet, for a send |
 | Taps | Tresillo, Gallop behind the beat, Off beat skank, Swung pairs, Building up, Two slow answers, Scattered wide, Rain, Middle only |

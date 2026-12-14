@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Tame the harsh notes", "values": {} },
+    { "name": "Boom on some notes", "values": { "frequency": 140, "sharp": 3, "threshold": -24, "amount": -8, "attack": 15, "release": 200 } },
+    { "name": "Boxy when loud", "values": { "frequency": 450, "sharp": 1.5, "threshold": -28, "amount": -5, "release": 180 } },
+    { "name": "Sibilance", "values": { "frequency": 7000, "sharp": 1.5, "threshold": -36, "amount": -10, "attack": 1, "release": 60 } },
+    { "name": "Thump on the hard hits", "values": { "frequency": 70, "sharp": 2, "threshold": -26, "amount": 6, "attack": 2, "release": 150 } },
+    { "name": "Snap on the hard hits", "values": { "frequency": 4500, "sharp": 1.2, "threshold": -30, "amount": 5, "attack": 0.5, "release": 80 } },
+    { "name": "Cymbals back when they wash", "values": { "frequency": 9000, "sharp": 0.8, "threshold": -34, "amount": -7, "attack": 20, "release": 400 } },
+    { "name": "One ringing note", "values": { "frequency": 880, "sharp": 9, "threshold": -32, "amount": -12, "attack": 10, "release": 250 } }
+  ]
+}

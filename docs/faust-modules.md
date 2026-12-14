@@ -43,6 +43,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
 | Kalimba | `modules/instruments/kalimba.dsp` | A thumb piano: round steel notes with a glassy chime, a knock on the box and caps that rattle, 10 voices |
+| Music Box | `modules/instruments/musicbox.dsp` | The steel comb of a music box: tiny bell-like teeth in pairs that shimmer, the click of the pins and a wooden case that sings along, 10 voices |
 | Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
 | Gong | `modules/instruments/gong.dsp` | A big sheet of metal hit with a mallet: gongs, tam-tams and singing bowls, with a boom first, a bloom after it and a bend as it settles, 4 voices |
 | Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
@@ -54,6 +55,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Tilt | `modules/effects/tilt.dsp` | One knob for brighter or darker: tips the sound around a pivot (tilt, pivot) |
 | Graphic EQ | `modules/effects/graphiceq.dsp` | Ten bands an octave apart, each up or down by itself (31 Hz to 16 kHz, level) |
+| Dynamic EQ | `modules/effects/dynamiceq.dsp` | An EQ band that only moves when that part of the sound is loud: tames a harsh note or a boom when it happens and leaves the rest alone (frequency, sharp, threshold, amount, attack, release, listen) |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Leveler | `modules/effects/leveler.dsp` | Rides the volume slowly toward one level, like a hand on a fader, and waits through silence (target, speed, range, wait) |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -526,6 +528,25 @@ along while a note is loud, as on an mbira. Up to 10 notes at once.
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressing harder on a key (pressure) or sliding up (timbre) brightens that note.
+
+### Music Box
+
+The steel comb of a music box. A pin on the turning drum lifts a tooth and lets it go, and the tooth rings like
+a tiny bell. Each note is two teeth tuned a hair apart, so held notes shimmer. A tooth is a bar held at one
+end, so above its note it chimes at about 6.3 times the pitch for a moment. The pin clicks as it leaves, and
+the wooden case sings along. Up to 10 notes at once; play it high, where music boxes live.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| tooth | 0 to 1 | 0.5 | How bright the chime of each tooth is |
+| ring | 0.2 to 8 s | 2.2 | How long the A above middle C rings; high teeth ring for less time, low ones for more |
+| pair | 0 to 8 Hz | 1.2 | How far apart the two teeth of a note are tuned, as beats a second; 0 is a single tooth |
+| pin | 0 to 1 | 0.3 | The click of the pin leaving the tooth |
+| case | 0 to 1 | 0.4 | How much the wooden case sings along (it rings near 480 and 1150 Hz) |
+| release | 0.01 to 6 s | 1.5 | How fast a note stops when the key comes up; long lets it ring as a box does |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key, or sliding up it, brightens that note on a controller that sends those.
 
 ### Timpani
 
@@ -1161,6 +1182,29 @@ EQ when a sound is right but sits too dull or too thin.
 
 The slope is gentle (6 dB an octave at its steepest, around the pivot), and the full amount is reached about
 three octaves either side.
+
+### Dynamic EQ
+
+An EQ band that only moves when there is something there to move. An ordinary cut at 3 kHz dulls a voice all
+the time to tame the few words that are harsh. This one listens to the band, leaves it alone while it is quiet
+and turns it down as it gets loud. Turned the other way it lifts a band only when the playing is strong there,
+so a kick's thump grows with the hard hits.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| frequency | 30 to 16000 Hz | 3000 | The middle of the band |
+| sharp | 0.5 to 10 | 2 | How narrow the band is |
+| threshold | -70 to 0 dB | -30 | How loud the band must be before anything happens |
+| amount | -18 to 18 dB | -6 | The most the band is moved: under 0 cuts it, over 0 lifts it. It gets there when the band is 12 dB over the threshold |
+| attack | 0.1 to 100 ms | 5 | How fast the band moves when it gets loud |
+| release | 5 to 2000 ms | 120 | How fast it comes back |
+| listen | Everything, The band | Everything | The band by itself, to find the place |
+
+The card shows how far the band is moved at the moment. To set it up, choose "The band" under listen and move
+the frequency until the trouble is all you hear, switch back to Everything, and lower the threshold until the
+band moves only on the notes that need it. With the amount at 0, or while the band is under the threshold, the
+sound passes exactly as it came. Both sides move together. For several bands that are always squeezed, use
+Multiband; for esses alone, the De-esser.
 
 ### Graphic EQ
 

@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Music box", "values": {} },
+    { "name": "Lullaby", "values": { "tooth": 0.3, "ring": 3, "pair": 0.8, "pin": 0.15, "case": 0.55 } },
+    { "name": "Old and worn", "values": { "tooth": 0.2, "ring": 1.2, "pair": 3.5, "pin": 0.6, "case": 0.7 } },
+    { "name": "Jewellery box", "values": { "tooth": 0.8, "ring": 1.6, "pair": 1.6, "pin": 0.45, "case": 0.25 } },
+    { "name": "Glass bells", "values": { "tooth": 1, "ring": 4, "pair": 0.5, "pin": 0, "case": 0 } },
+    { "name": "Single teeth", "values": { "pair": 0, "tooth": 0.4 } },
+    { "name": "Big case", "values": { "case": 1, "ring": 2.6, "tooth": 0.35 } },
+    { "name": "Stops with the key", "values": { "release": 0.08, "pin": 0.2 } }
+  ]
+}
