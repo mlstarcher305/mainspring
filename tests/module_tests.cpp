@@ -7284,6 +7284,89 @@ TEST_SUITE("modules") {
         checkSpeed("weather", ref);
     }
 
+    TEST_CASE("wobble: a bass whose filter opens and shuts so many times to the beat, with the clock") {
+        auto m = load("instruments/wobble.dsp");
+        CHECK(m.voices == 1);
+        CHECK(m.processor->isInstrument());
+        // One held A (110 Hz) with no drive, a square below or slide unless asked for.
+        auto hold = [](std::map<std::string, float> p, double bpm = 120.0, int velocity = 100) {
+            for (const auto& [k, v] : std::map<std::string, float>{{"drive", 0.f}, {"sub", 0.f}, {"detune", 0.f}})
+                if (!p.count(k)) p[k] = v;
+            auto r = render(*load("instruments/wobble.dsp", std::move(p)).processor, 3.0, nullptr, {{0.0, 2.9, 45, velocity}}, bpm).audio;
+            CHECK(allFinite(r));
+            CHECK(peak(r) < 1.0);
+            return r;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const double f = 110.0;
+        // How much of the sound is well above the note, around the time `at`.
+        auto top = [&](const AudioData& a, double at) { return bandAt(part(a, at - 0.07, at + 0.03), 900.0, 6000.0); };
+        // At 120 a wobble every quarter is two a second: shut on each beat, open half way between.
+        const auto quarter = hold({{"division", 2.f}});
+        for (double b : {1.0, 1.5, 2.0}) {
+            CAPTURE(b);
+            CHECK(top(quarter, b + 0.25) > top(quarter, b) * 5.0);
+            CHECK(top(quarter, b + 0.25) > top(quarter, b + 0.5) * 5.0);
+        }
+        CHECK(pitchOf(quarter, 1.0, 2.0, 30.0, 400.0) == doctest::Approx(f).epsilon(0.02));
+        CHECK(rms(quarter, 1.0, 2.0, 1) == doctest::Approx(rms(quarter, 1.0, 2.0, 0)).epsilon(0.001));
+        // An eighth is twice as often: open where the quarter was half way, and shut again where it was open.
+        const auto eighth = hold({{"division", 3.f}});
+        CHECK(top(eighth, 1.125) > top(eighth, 1.25) * 3.0);
+        CHECK(top(eighth, 1.375) > top(eighth, 1.25) * 3.0);
+        // It goes by the tempo: at 60 the quarter wobble takes a second.
+        const auto slow = hold({{"division", 2.f}}, 60.0);
+        CHECK(top(slow, 1.5) > top(slow, 1.0) * 5.0);
+        CHECK(top(slow, 1.5) > top(slow, 2.0) * 5.0);
+        // Off the clock it goes by its own rate: at 1 Hz from the start, open at a half and at one and a half.
+        const auto loose = hold({{"sync", 0.f}, {"rate", 1.f}});
+        CHECK(top(loose, 1.5) > top(loose, 1.0) * 5.0);
+        CHECK(top(loose, 1.5) > top(loose, 2.0) * 5.0);
+        // With no depth it does not move, and the floor says where it sits.
+        const auto still = hold({{"depth", 0.f}});
+        CHECK(top(still, 1.25) == doctest::Approx(top(still, 1.0)).epsilon(0.15));
+        CHECK(top(hold({{"depth", 0.f}, {"floor", 1500.f}}), 1.25) > top(still, 1.25) * 4.0);
+        // More depth opens further.
+        CHECK(bandAt(part(hold({{"division", 2.f}, {"depth", 6.f}}), 1.2, 1.3), 2500.0, 8000.0) > bandAt(part(hold({{"division", 2.f}, {"depth", 2.f}}), 1.2, 1.3), 2500.0, 8000.0) * 4.0);
+        // A snapping curve jumps open and stays there: it is at least three quarters as bright as its brightest for more of each turn.
+        auto wideOpen = [&](const AudioData& a) {
+            std::vector<double> tops;
+            for (double t = 1.0; t < 2.0; t += 0.02) tops.push_back(top(a, t));
+            const double most = *std::max_element(tops.begin(), tops.end());
+            return double(std::count_if(tops.begin(), tops.end(), [&](double v) { return v > most * 0.75; })) / double(tops.size());
+        };
+        const double snappedOpen = wideOpen(hold({{"division", 2.f}, {"curve", 1.f}})), smoothOpen = wideOpen(hold({{"division", 2.f}, {"curve", 0.f}}));
+        INFO("snapped " << snappedOpen << ", smooth " << smoothOpen);
+        CHECK(snappedOpen > smoothOpen + 0.08);
+        // The square below is an octave under the note and stays when the filter is shut.
+        const auto under = hold({{"sub", 1.f}, {"depth", 0.f}, {"floor", 40.f}});
+        CHECK(partialAt(part(under, 1.0, 2.0), f / 2) > partialAt(part(still, 1.0, 2.0), f / 2) * 10.0 + 1e-4);
+        // A new note while the last is held slides there.
+        auto slid = render(*load("instruments/wobble.dsp", {{"depth", 0.f}, {"floor", 800.f}, {"glide", 0.6f}, {"sub", 0.f}, {"detune", 0.f}}).processor, 3.0, nullptr,
+                           {{0.0, 2.9, 33, 100}, {1.0, 2.9, 45, 100}}).audio;
+        const double mid = pitchOf(slid, 1.08, 1.2, 30.0, 300.0);
+        CHECK(mid > 60.0);
+        CHECK(mid < 105.0);
+        CHECK(pitchOf(slid, 2.3, 2.8, 30.0, 300.0) == doctest::Approx(110.0).epsilon(0.02));
+        // A soft note is quieter, a note stops when its key comes up, and nothing sounds before a key is played.
+        CHECK(rms(hold({}, 120.0, 30), 1.0, 2.0) < rms(hold({}), 1.0, 2.0) * 0.7);
+        auto cut = render(*load("instruments/wobble.dsp", {{"release", 0.02f}}).processor, 1.0, nullptr, {{0.1, 0.3, 33, 100}}).audio;
+        CHECK(rms(cut, 0.5, 1.0) < 1e-4);
+        auto idle = render(*load("instruments/wobble.dsp").processor, 0.5, nullptr, {}).audio;
+        CHECK(peak(idle) < 1e-6);
+
+        auto ref = render(*load("instruments/wobble.dsp").processor, 2.0, nullptr, {{0.1, 0.9, 33, 100}, {0.8, 1.8, 40, 90}});
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("wobble", ref.audio);
+        checkSpeed("wobble", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

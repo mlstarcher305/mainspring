@@ -54,6 +54,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Electric Piano | Classic, Mellow, Bark, Bell ballad, Dry, Wide sway, Short clav-like |
 | Bass | Acid, Square acid, Sub, Round, Pluck, Growl, Long slide |
 | 808 Bass | Long 808, Clean sub, Distorted, Short and punchy, Kick drum, Sliding, Very long, Tom |
+| Wobble | Wub, Slow yawn, Rolling sixteenths, Triplet growl, Snapping gate, Buzz saw, Sub with a shimmer, Free and slow, Still |
 | Bass Guitar | Fingers, Picked, Motown thump, Bridge pickup growl, Deep and round, Palm muted pick, Rock, driven, Reggae, Long notes |
 | Upright Bass | Walking bass, Gut strings, old record, Steel, long notes, Growling, Soft ballad, Rockabilly slap, All body, Dry, close microphone |
 | Strings | Section, Slow pad, Bright ensemble, Solo line, Dark cellos, Glass |

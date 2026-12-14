@@ -17,6 +17,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Pipe Organ | `modules/instruments/pipeorgan.dsp` | A church organ: seven stops from a soft flute to the full organ with mixture and trumpet, a tremulant, and the church it stands in, 12 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | 808 Bass | `modules/instruments/bass808.dsp` | The long booming bass of hip-hop: a sine that drops onto its note like a kick and rings for seconds, with drive for small speakers and slides between notes |
+| Wobble | `modules/instruments/wobble.dsp` | A bass whose filter opens and shuts in time with the track, so many times to the beat: the wub of dubstep and the rolling basses of drum and bass, one note at a time |
 | Bass Guitar | `modules/instruments/bassguitar.dsp` | Electric bass: fingered or picked, neck or bridge pickup, a tone knob, palm mutes and an amp that growls, 4 voices |
 | Upright Bass | `modules/instruments/uprightbass.dsp` | A double bass played with the fingers: thump, a deep woody note, growl when pulled hard, steel or gut strings, 4 voices |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
@@ -1180,6 +1181,34 @@ kick drum, then rings for seconds. One note at a time; a new note over a held on
 
 A pure sine this low is felt on big speakers and missing on small ones; drive adds the overtones a phone or
 laptop can play. Short decay with a long drop makes a kick or a tom of it.
+
+### Wobble
+
+A bass whose filter opens and shuts in time with the track: the "wub" of dubstep and the rolling basses of
+drum and bass. Two sawtooth waves a little apart and a square below them go through a low-pass filter that a
+steady wobble sweeps, a set number of times to the beat. The wobble goes by the track's own clock, so it is
+shut on the beat and open half way to the next wherever playback starts. One note at a time; a new note played
+while the last is held slides there.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| division | Bar, Half, Quarter, Eighth, Eighth triplet, Sixteenth, Thirty-second | Eighth | One wobble every so long |
+| depth | 0 to 7 oct | 4 | How far the wobble opens the filter |
+| floor | 40 to 4000 Hz | 120 | Where the filter sits when it is shut |
+| curve | 0 to 1 | 0.3 | 0 = a smooth swell, 1 = snaps open and shut |
+| resonance | 0 to 1 | 0.4 | How much the filter rings |
+| shape | 0 to 1 | 0 | 0 = sawtooth, 1 = square |
+| detune | 0 to 50 cents | 12 | How far apart the two waves are |
+| sub | 0 to 1 | 0.5 | The square an octave below, which the filter leaves alone |
+| drive | 0 to 1 | 0.3 | How hard the sound is pushed after the filter |
+| glide | 0 to 1 s | 0.05 | How long a slide to a new note takes |
+| sync | Off, On | On | On goes with the clock, Off uses `rate` |
+| rate | 0.05 to 30 Hz | 4 | Wobbles a second when not synced |
+| release | 0.005 to 2 s | 0.08 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+A bass line of this kind is written by changing the division from note to note: automate `division`, or keep
+a few copies of the track's clip with different settings. With depth at 0 it is a plain filtered bass.
 
 ### Strings
 
