@@ -4522,6 +4522,20 @@ TEST_CASE("parts from the chords fill every empty track of the clock") {
     CHECK(s.history().undo.size() == steps + 1);
     s.undo();
     CHECK(s.partsFromChords(clock, -1.0, -1.0, error).size() == 3);
+    s.undo();
+    // Another stock beat by name, in any case; a fill or an unknown name is refused with nothing written.
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error, "Fill: tom run").empty());
+    CHECK(error.find("Disco") != std::string::npos);
+    CHECK(s.history().undo.size() == steps);
+    const auto disco = s.partsFromChords(clock, -1.0, -1.0, error, "disco");
+    REQUIRE(disco.size() == 3);
+    for (const auto& w : disco) {
+        if (w.track != kit) continue;
+        for (const auto& t : s.state().tracks)
+            if (t.id == kit)
+                for (const auto& c : t.clips)
+                    if (c.id == w.clip) CHECK(c.name == "Disco");
+    }
     CHECK(s.partsFromChords("nothing", -1.0, -1.0, error).empty());
 }
 

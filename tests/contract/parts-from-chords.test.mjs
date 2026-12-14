@@ -48,6 +48,11 @@ test('every empty track of the clock gets a part that suits its name', () =>
     assert.equal((await s.rpc('clips.partsFromChords', { clock })).error?.code, 1004);
     assert.equal((await ok(s, 'project.history', {})).undo.length, before + 1, 'a refused call leaves no undo step');
     await ok(s, 'project.undo', {});
+    // Another stock beat by name; an unknown one is refused.
+    assert.equal((await s.rpc('clips.partsFromChords', { clock, beat: 'polka' })).error?.code, 1004);
+    const bossa = await ok(s, 'clips.partsFromChords', { clock, beat: 'bossa nova' });
+    assert.equal(bossa.clips.find((c) => c.part === 'beat').clip.name, 'Bossa nova');
+    await ok(s, 'project.undo', {});
     // A track that has a clip there keeps it; the others are filled.
     await ok(s, 'clips.addMidi', { track: pad.id, start: 4, length: 4 });
     const again = await ok(s, 'clips.partsFromChords', { clock, from: 0, to: 8 });

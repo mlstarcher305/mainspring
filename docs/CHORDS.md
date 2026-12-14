@@ -88,7 +88,7 @@ is a draft to change by hand or with the note tools, in the chord menu as **Melo
 
 ### A part on every empty track
 
-`clips.partsFromChords {clock?, from?, to?}` does the round in one call and one undo step, and so does
+`clips.partsFromChords {clock?, from?, to?, beat?}` does the round in one call and one undo step, and so does
 **Write a part on every empty track** on a chord's menu. Every track that follows the clock, holds MIDI
 clips and has no clip in the stretch gets a part:
 
@@ -96,7 +96,7 @@ clips and has no clip in the stretch gets a part:
 | --- | --- |
 | the first with "bass" in its name | `bassFifths`: roots and fifths |
 | up to three other pitched tracks | `chords`, `arpeggio` and `melody` |
-| the first drum track (a trigger track, one with the Drum Machine, or one named Drums, Kit, Perc or Beat) | `beat`: a stock backbeat as a pattern clip |
+| the first drum track (a trigger track, one with the Drum Machine, or one named Drums, Kit, Perc or Beat) | `beat`: a stock beat as a pattern clip (the Backbeat, or the one `beat` names, such as `"Disco"`; the names are in [DRUMS.md](DRUMS.md)) |
 
 A name picks among the three pitched parts (Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck,
 Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody) and the rest are

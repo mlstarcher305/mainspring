@@ -979,12 +979,13 @@ signalbox clips from-chords drums --part bass
 Write a part from a clock's chords on every empty track that follows it.
 
 ```
-signalbox clips parts-from-chords [--clock <string>] [--from <number>] [--to <number>]
+signalbox clips parts-from-chords [--clock <string>] [--from <number>] [--to <number>] [--beat <string>]
 ```
 
 - `--clock` (string): The clock whose chords to write. Default: the first clock.
 - `--from` (number): Where the clips start, in quarters of the clock. Default: the first chord.
 - `--to` (number): Where they end. Default: the end of the bar the last chord starts in.
+- `--beat` (string): The stock beat for the drum track, by name in any case: Four on the floor, Backbeat, Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step, Twelve-eight or Ride swing. Default: Backbeat. An unknown name is refused and the error lists the names.
 
 Example, a beat under two bars of chords:
 

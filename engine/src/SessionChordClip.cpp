@@ -64,8 +64,26 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
 }
 
 std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& clockId, double from, double to,
-                                                            std::string& error) {
+                                                            std::string& error, const std::string& beat) {
     std::vector<ChordPartClip> written;
+    const auto lowered = [](std::string text) {
+        for (char& ch : text) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        return text;
+    };
+    const StarterBeat* stock = &kStarterBeats[1];
+    if (!beat.empty()) {
+        stock = nullptr;
+        std::string names;
+        for (const auto& b : kStarterBeats) {
+            if (b.fill) continue;
+            if (lowered(b.name) == lowered(beat)) stock = &b;
+            names += (names.empty() ? "" : ", ") + std::string(b.name);
+        }
+        if (!stock) {
+            error = "no stock beat '" + beat + "': the beats are " + names;
+            return written;
+        }
+    }
     const ClockModel* clock = findClockModel(clockId);
     if (!clock) {
         error = "no clock '" + clockId + "'";
@@ -154,8 +172,8 @@ std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& 
         if (to > first + 1e-9) {
             const std::string id = addMidiClip(drums, first, to - first);
             std::string patternError;
-            if (!id.empty() && setClipPattern(drums, id, kStarterBeats[1].pattern, bar, patternError)) {
-                renameClip(drums, id, kStarterBeats[1].name);
+            if (!id.empty() && setClipPattern(drums, id, stock->pattern, bar, patternError)) {
+                renameClip(drums, id, stock->name);
                 written.push_back({drums, id, "beat"});
             } else if (!id.empty()) {
                 removeClip(drums, id);

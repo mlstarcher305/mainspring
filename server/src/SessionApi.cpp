@@ -1022,7 +1022,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (clockId.empty() && !session_.state().clocks.empty()) clockId = session_.state().clocks.front().id;
         clock(session_.state(), json(clockId));
         std::string error;
-        const auto written = session_.partsFromChords(clockId, p.value("from", -1.0), p.value("to", -1.0), error);
+        const auto written = session_.partsFromChords(clockId, p.value("from", -1.0), p.value("to", -1.0), error,
+                                                      p.value("beat", std::string()));
         if (written.empty()) throw ApiError(errc::InvalidValue, error);
         json clips = json::array();
         for (const auto& w : written) clips.push_back({{"track", w.track}, {"part", w.part}, {"clip", clipById(w.track, w.clip)}});
