@@ -35,8 +35,13 @@ test('refuses files that are not MIDI', () => {
 
 test('example.mid imports into two tracks', () =>
   withExtension('midi-import', {}, async ({ ms }) => {
-    const chords = await waitFor(async () => trackNamed(ms, 'Chords'), 5000, 'the Chords track');
-    const bass = await trackNamed(ms, 'Bass');
+    // A track shows up a moment before its clip and notes do, so wait for those.
+    const withClip = async (name) => {
+      const track = await trackNamed(ms, name);
+      return track?.clips?.[0]?.notes?.length ? track : null;
+    };
+    const chords = await waitFor(() => withClip('Chords'), 5000, 'the Chords track and its clip');
+    const bass = await waitFor(() => withClip('Bass'), 5000, 'the Bass track and its clip');
     const expected = parseMidi(readFileSync(new URL('./example.mid', import.meta.url)));
     assert.equal(bass.clips[0].notes.length, expected.tracks[0].notes.length);
     assert.equal(chords.clips[0].notes.length, 12);
