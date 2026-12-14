@@ -2229,6 +2229,60 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "turn-chords",
+    "method": "clips.turnChords",
+    "summary": "Chord inversion: turn the chords of a MIDI clip into their next shape up or down.",
+    "description": "In each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. Single notes stay, and so does a note that would leave the MIDI range. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "direction",
+        "flag": "direction",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "up",
+          "down"
+        ],
+        "description": "`up` or `down`. Default `up`."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "C major to its first inversion; the single note stays",
+      "argv": [
+        "clips",
+        "turn-chords",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-note-lengths",
     "method": "clips.setNoteLengths",
     "summary": "Make a MIDI clip's notes shorter or longer, or all one length.",

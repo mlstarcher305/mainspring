@@ -242,3 +242,31 @@ TEST_CASE("chords are named from the notes that sound together") {
     CHECK(chordsFromNotes({}).empty());
     CHECK(chordsFromNotes({note(0, 1, 60), note(0, 1, 72), note(0, 1, 84)}).empty());
 }
+
+TEST_CASE("chord inversion moves one note of each chord past the others") {
+    using namespace signalbox;
+    auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 1.0;
+        n.pitch = pitch;
+        return n;
+    };
+    // C major, a strummed F major an octave and a half wide, a single note, and a chord at the top of the range.
+    std::vector<ClipNote> notes = {note(0, 60), note(0, 64), note(0, 67), note(2.0, 53), note(2.05, 69), note(2.1, 72),
+                                   note(4, 62), note(6, 120), note(6, 124), note(6, 127)};
+    auto pitches = [&] {
+        std::vector<int> out;
+        for (const auto& n : notes) out.push_back(n.pitch);
+        return out;
+    };
+    CHECK(turnChords(notes, {}, ChordTurn::Up) == 2);
+    // The low F goes up two octaves to clear the C above; the chord at the top has nowhere to go.
+    CHECK(pitches() == std::vector<int>{72, 64, 67, 77, 69, 72, 62, 120, 124, 127});
+    CHECK(turnChords(notes, {}, ChordTurn::Down) == 3);
+    CHECK(pitches() == std::vector<int>{60, 64, 67, 65, 69, 72, 62, 120, 124, 115});
+    // Only the notes named: the first chord's top two.
+    CHECK(turnChords(notes, {1, 2}, ChordTurn::Up) == 1);
+    CHECK(pitches()[1] == 76);
+    CHECK(turnChords(notes, {6}, ChordTurn::Up) == 0);
+}

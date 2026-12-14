@@ -422,6 +422,36 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
     return out;
 }
 
+int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which, ChordTurn turn) {
+    auto chosen = chosenNotes(notes, which);
+    std::stable_sort(chosen.begin(), chosen.end(), [&](size_t a, size_t b) { return notes[a].start < notes[b].start; });
+    int moved = 0;
+    for (size_t i = 0; i < chosen.size();) {
+        size_t j = i;
+        while (j + 1 < chosen.size() && notes[chosen[j + 1]].start - notes[chosen[i]].start <= 0.125) ++j;
+        size_t low = chosen[i], high = chosen[i];
+        for (size_t k = i; k <= j; ++k) {
+            if (notes[chosen[k]].pitch < notes[low].pitch) low = chosen[k];
+            if (notes[chosen[k]].pitch > notes[high].pitch) high = chosen[k];
+        }
+        i = j + 1;
+        if (notes[low].pitch == notes[high].pitch) continue;  // one note, or one pitch doubled
+        if (turn == ChordTurn::Up) {
+            int pitch = notes[low].pitch;
+            while (pitch <= notes[high].pitch) pitch += 12;
+            if (pitch > 127) continue;
+            notes[low].pitch = pitch;
+        } else {
+            int pitch = notes[high].pitch;
+            while (pitch >= notes[low].pitch) pitch -= 12;
+            if (pitch < 0) continue;
+            notes[high].pitch = pitch;
+        }
+        ++moved;
+    }
+    return moved;
+}
+
 std::vector<ChordPoint> chordsFromNotes(const std::vector<ClipNote>& notes) {
     std::vector<ChordPoint> out;
     std::vector<double> starts;

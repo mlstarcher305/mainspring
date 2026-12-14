@@ -923,6 +923,25 @@ Example, the melody over two chords:
 signalbox clips keep-line drums c1
 ```
 
+### signalbox clips turn-chords
+
+Chord inversion: turn the chords of a MIDI clip into their next shape up or down.
+
+```
+signalbox clips turn-chords <track> <clip> [--direction <string>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--direction` ("up" | "down"): `up` or `down`. Default `up`.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, c major to its first inversion; the single note stays:
+
+```sh
+signalbox clips turn-chords drums c1
+```
+
 ### signalbox clips set-note-lengths
 
 Make a MIDI clip's notes shorter or longer, or all one length.

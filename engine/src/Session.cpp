@@ -1963,6 +1963,10 @@ int Session::keepClipNoteLine(const std::string& trackId, const std::string& cli
                          [&](std::vector<ClipNote>& notes) { return keepNoteLine(notes, which, line); });
 }
 
+int Session::turnClipChords(const std::string& trackId, const std::string& clipId, ChordTurn turn, const std::vector<int>& which) {
+    return editClipNotes(trackId, clipId, "Chord inversion", [&](std::vector<ClipNote>& notes) { return turnChords(notes, which, turn); });
+}
+
 int Session::changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
                                   const std::vector<int>& which) {
     return editClipNotes(trackId, clipId, "Velocity",

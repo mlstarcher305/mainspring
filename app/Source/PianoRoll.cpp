@@ -1642,6 +1642,13 @@ void PianoRoll::showTools() {
         m.addSubMenu("Keep only", keep);
     }
     {
+        // Ids 77, 78: the same chords in another shape.
+        juce::PopupMenu turn;
+        turn.addItem(77, "Up: the lowest note goes on top");
+        turn.addItem(78, "Down: the highest note goes underneath");
+        m.addSubMenu("Chord inversion", turn);
+    }
+    {
         // Ids 70..74: note lengths.
         juce::PopupMenu length;
         length.addItem(70, "Staccato: half as long");
@@ -1717,6 +1724,11 @@ void PianoRoll::showTools() {
             const std::vector<int> which(self.selected_.begin(), self.selected_.end());
             // The notes' places in the list change, so the selection cannot be kept.
             if (self.session_.joinClipNotes(self.trackId_, self.clipId_, which) > 0) self.selected_.clear();
+            return;
+        }
+        if (r == 77 || r == 78) {
+            self.session_.turnClipChords(self.trackId_, self.clipId_, r == 77 ? ChordTurn::Up : ChordTurn::Down,
+                                         std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
         if (r == 75 || r == 76) {

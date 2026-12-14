@@ -135,6 +135,14 @@ enum class ChordPart { Chords, Bass, Arpeggio };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0);
 
+// Chord inversion: in each chord (notes that start within an eighth of a
+// quarter of one another, two or more of them), Up lifts the lowest note by
+// octaves until it sits on top, and Down drops the highest note under the
+// rest. The same chord in another shape. A note that would leave the MIDI
+// range stays. Returns how many notes moved.
+enum class ChordTurn { Up, Down };
+int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, ChordTurn turn = ChordTurn::Up);
+
 // The other way round: names the chords a part plays. A chord is read at each
 // place where notes start (starts within an eighth of a quarter of one another
 // count as one place, so a strummed chord is one chord) and three or more

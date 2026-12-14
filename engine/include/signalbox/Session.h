@@ -655,6 +655,8 @@ public:
     // Keeps the top or the bottom line of a MIDI clip's notes (keepNoteLine).
     // Returns how many notes went away, -1 when it is not a MIDI clip.
     int keepClipNoteLine(const std::string& trackId, const std::string& clipId, NoteLine line, const std::vector<int>& which = {});
+    // Chord inversion on a MIDI clip's notes (see turnChords). One undo step; -1 when there is no such MIDI clip.
+    int turnClipChords(const std::string& trackId, const std::string& clipId, ChordTurn turn, const std::vector<int>& which = {});
     // Makes a MIDI clip twice as long by writing what it plays a second time
     // after itself, ready to vary: the notes and controller points of its
     // content (its loop when it loops, else the part the clip shows) are

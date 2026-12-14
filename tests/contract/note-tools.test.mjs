@@ -136,3 +136,25 @@ test('keeping the top or the bottom line leaves one note where several sounded t
     assert.equal((await ok(s, 'clips.keepLine', { track: track.id, clip: clip.id, line: 'bottom' })).removed, 0);
     assert.ok((await s.rpc('clips.keepLine', { track: track.id, clip: 'nope' })).error);
   }));
+
+test('chord inversion turns each chord to its next shape and leaves single notes', () =>
+  withServer([], async (s) => {
+    const track = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys' });
+    const n = (start, pitch) => ({ start, length: 2, pitch, velocity: 0.8 });
+    const clip = await ok(s, 'clips.addMidi', { track: track.id, start: 0, length: 4, notes: [n(0, 60), n(0, 64), n(0, 67), n(2, 62)] });
+
+    const up = await ok(s, 'clips.turnChords', { track: track.id, clip: clip.id });
+    assert.equal(up.changed, 1);
+    assert.deepEqual(up.clip.notes.map((x) => x.pitch), [72, 64, 67, 62]);
+    const again = await ok(s, 'clips.turnChords', { track: track.id, clip: clip.id, direction: 'up' });
+    assert.deepEqual(again.clip.notes.map((x) => x.pitch), [72, 76, 67, 62]);
+    await ok(s, 'project.undo', {});
+    await ok(s, 'project.undo', {});
+
+    const down = await ok(s, 'clips.turnChords', { track: track.id, clip: clip.id, direction: 'down' });
+    assert.deepEqual(down.clip.notes.map((x) => x.pitch), [60, 64, 55, 62]);
+    // Only the single note named: nothing to turn.
+    assert.equal((await ok(s, 'clips.turnChords', { track: track.id, clip: clip.id, notes: [3] })).changed, 0);
+    assert.ok((await s.rpc('clips.turnChords', { track: track.id, clip: clip.id, direction: 'sideways' })).error);
+    assert.ok((await s.rpc('clips.turnChords', { track: track.id, clip: 'nope' })).error);
+  }));

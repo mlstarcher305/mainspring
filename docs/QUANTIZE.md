@@ -50,6 +50,10 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   goes when another sounds with it and is higher, or lower. Notes sounding alone stay. Duplicate the clip to
   another track first to give the line its own instrument. From the API: `clips.keepLine {track, clip,
   line?, notes?}` with `line` `top` or `bottom`.
+- **Chord inversion.** Up puts the lowest note of each chord on top, an octave or more higher; Down puts
+  the highest note underneath. The chord keeps its name and takes its next shape, which is how one chord is
+  led smoothly into the next. Choose it again for the inversion after that. Single notes stay. From the API:
+  `clips.turnChords {track, clip, direction?, notes?}` with `direction` `up` or `down`.
 - **Length.** Staccato (half as long), twice as long, or every note a sixteenth, an eighth or a quarter.
   Starts stay where they are. From the API: `clips.setNoteLengths {track, clip, scale?, length?, notes?}`
   with `scale` (times as long) or `length` (quarters), one of them.

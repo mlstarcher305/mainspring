@@ -2196,6 +2196,23 @@ export type ClipsKeepLineResult = {
     removed: number;
     clip: Clip;
 };
+/** Parameters of clips.turnChords. */
+export interface ClipsTurnChordsParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** `up` or `down`. Default `up`. */
+    direction?: "up" | "down";
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.turnChords. */
+export type ClipsTurnChordsResult = {
+    /** How many notes moved: one for each chord. */
+    changed: number;
+    clip: Clip;
+};
 /** Parameters of clips.setNoteLengths. */
 export interface ClipsSetNoteLengthsParams {
     /** The track's id. */
@@ -4875,6 +4892,10 @@ export interface Methods {
         params: ClipsKeepLineParams;
         result: ClipsKeepLineResult;
     };
+    "clips.turnChords": {
+        params: ClipsTurnChordsParams;
+        result: ClipsTurnChordsResult;
+    };
     "clips.setNoteLengths": {
         params: ClipsSetNoteLengthsParams;
         result: ClipsSetNoteLengthsResult;
@@ -6177,6 +6198,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         keepLine: (params: ClipsKeepLineParams) => Promise<ClipsKeepLineResult>;
+        /**
+         * Chord inversion: turn the chords of a MIDI clip into their next shape up or down.
+         * In each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. Single notes stay, and so does a note that would leave the MIDI range. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        turnChords: (params: ClipsTurnChordsParams) => Promise<ClipsTurnChordsResult>;
         /**
          * Make a MIDI clip's notes shorter or longer, or all one length.
          * Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").
