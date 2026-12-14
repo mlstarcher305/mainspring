@@ -366,6 +366,23 @@ Example, four bars typed from the start:
 signalbox clocks write-chords a 'C Am Fmaj7 G7'
 ```
 
+### signalbox clocks chords-from-clip
+
+Read the chords a MIDI clip plays and write them along its track's clock.
+
+```
+signalbox clocks chords-from-clip <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, c then A minor, played as block chords:
+
+```sh
+signalbox clocks chords-from-clip drums c1
+```
+
 ### signalbox clocks set-tempo-changes
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps.
@@ -2250,15 +2267,17 @@ signalbox clips duplicate bells c1 8
 
 ### signalbox clips repeat
 
-Repeat a clip: copies one after another from its end.
+Repeat a clip: copies one after another from its end, a number of them or up to a time.
 
 ```
-signalbox clips repeat <track> <clip> [--times <integer>]
+signalbox clips repeat <track> <clip> [--times <integer>] [--until <number>] [--to-end]
 ```
 
 - `<track>` (string): The track's id.
 - `<clip>` (string): The clip's id.
-- `--times` (integer): How many copies. 1 when left out.
+- `--times` (integer): How many copies. 1 when `until` and `toEnd` are left out too.
+- `--until` (number): Fill up to this time, in seconds from the timeline start.
+- `--to-end` (boolean): Fill up to where the last clip of the project ends.
 
 Example, three more of a one-bar clip:
 

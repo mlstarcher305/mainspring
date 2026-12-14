@@ -135,4 +135,16 @@ enum class ChordPart { Chords, Bass, Arpeggio };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0);
 
+// The other way round: names the chords a part plays. A chord is read at each
+// place where notes start (starts within an eighth of a quarter of one another
+// count as one place, so a strummed chord is one chord) and three or more
+// notes of different names then sound together; fewer leave the chord before
+// it standing. The lowest note is taken as the root when a chord fits that
+// way ("C6" over C, "Am7" over A), and as the bass of a slash chord when it
+// does not ("C/E"). A chord may be played without its fifth. Notes that fit
+// no known chord are passed over. Each
+// chord's quarter is the place its notes start, to the nearest sixteenth;
+// a chord that repeats the one before it is left out.
+std::vector<ChordPoint> chordsFromNotes(const std::vector<ClipNote>& notes);
+
 }  // namespace signalbox

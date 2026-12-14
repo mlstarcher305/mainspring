@@ -1946,6 +1946,11 @@ private:
             juce::PopupMenu repeat;
             const int counts[] = {2, 3, 4, 8, 16};
             for (int i = 0; i < 5; ++i) repeat.addItem(90 + i, juce::String(counts[i]) + " more times");
+            // Ids 95, 96: as many as it takes to reach a place.
+            repeat.addSeparator();
+            const double selEndQ = session().quarterAt(info_.clock, owner_.selEnd_);
+            repeat.addItem(95, "To fill the time selection", owner_.hasTimeSelection() && selEndQ > end + 1.0 / 64.0);
+            repeat.addItem(96, "To the end of the song");
             m.addSubMenu("Repeat", repeat);
         }
         m.addItem(14, "Rename...");
@@ -1958,6 +1963,7 @@ private:
         if (c.type == Clip::Type::Midi) {
             m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(6, "Edit notes...");
+            m.addItem(23, "Write its chords to the chord lane");
         }
         {
             // Linked clips share their content: notes for MIDI clips, gain and gain envelope for audio clips of one file.
@@ -2092,9 +2098,20 @@ private:
                 }
             }
             if (r == 4) safe->owner_.selectedClip_ = s.duplicateClip(t, clip.id, end);
+            if (r == 23) {
+                std::string error;
+                const int written = s.chordsFromClip(t, clip.id, error);
+                safe->owner_.host_.log(written > 0 ? "Wrote " + juce::String(written) + (written == 1 ? " chord" : " chords")
+                                                   : "Couldn't read chords: " + juce::String(error));
+            }
             if (r >= 90 && r <= 94) {
                 const int counts[] = {2, 3, 4, 8, 16};
                 s.repeatClip(t, clip.id, counts[r - 90]);
+            }
+            if (r == 95 || r == 96) {
+                std::string error;
+                if (s.repeatClipUntil(t, clip.id, r == 95 ? safe->owner_.selEnd_ : -1.0, error).empty())
+                    safe->owner_.host_.log("Couldn't repeat: " + juce::String(error));
             }
             if (r >= 17 && r <= 19) {
                 std::string error;

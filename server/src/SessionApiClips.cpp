@@ -160,7 +160,19 @@ void SessionApi::bindClips() {
     api_.on("clips.repeat", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);
-        const auto ids = session_.repeatClip(t, c, p.value("times", 1));
+        const bool toEnd = p.value("toEnd", false);
+        if ((p.contains("times") ? 1 : 0) + (p.contains("until") ? 1 : 0) + (toEnd ? 1 : 0) > 1)
+            throw ApiError(errc::InvalidValue, "Give at most one of times, until and toEnd");
+        std::vector<std::string> ids;
+        if (toEnd || p.contains("until")) {
+            const double until = toEnd ? -1.0 : p["until"].get<double>();
+            if (!toEnd && !(until >= 0.0)) throw ApiError(errc::InvalidValue, "until must be 0 or more");
+            std::string error;
+            ids = session_.repeatClipUntil(t, c, until, error);
+            if (ids.empty()) throw ApiError(errc::InvalidValue, error);
+        } else {
+            ids = session_.repeatClip(t, c, p.value("times", 1));
+        }
         if (ids.empty()) throw ApiError(errc::InvalidValue, "Could not repeat clip '" + c + "'");
         json clips = json::array();
         for (const auto& id : ids) clips.push_back(clipById(t, id));

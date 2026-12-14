@@ -3661,3 +3661,138 @@ TEST_CASE("arranging clips puts them in a named order over the stretch they occu
     s.undo();
     CHECK(startOf(c) == doctest::Approx(-1.0));
 }
+
+TEST_CASE("repeating a clip up to a time fills the gap and cuts the last copy") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string other = s.addTrack(TrackKind::Midi, "Bass");
+    ClipNote n;
+    n.start = 0.5;
+    n.length = 1.0;
+    n.pitch = 64;
+    const std::string clip = s.addMidiClip(track, 0.0, 4.0, {n});
+    std::string clock;
+    auto clips = [&] {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track) {
+                clock = t.clock;
+                return t.clips;
+            }
+        return std::vector<Clip>{};
+    };
+    clips();
+    const size_t steps = s.history().undo.size();
+    std::string error;
+
+    // Up to quarter 14: three whole copies would pass it, so the third is cut to two quarters.
+    auto ids = s.repeatClipUntil(track, clip, s.secondsAt(clock, 14.0), error);
+    REQUIRE_MESSAGE(ids.size() == 3, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    auto all = clips();
+    REQUIRE(all.size() == 4);
+    auto find = [&](const std::string& id) {
+        for (const auto& c : clips())
+            if (c.id == id) return c;
+        return Clip{};
+    };
+    CHECK(find(ids[0]).start == doctest::Approx(4.0));
+    CHECK(find(ids[1]).start == doctest::Approx(8.0));
+    CHECK(find(ids[2]).start == doctest::Approx(12.0));
+    CHECK(find(ids[2]).length == doctest::Approx(2.0));
+    CHECK(find(ids[1]).length == doctest::Approx(4.0));
+    REQUIRE(find(ids[2]).notes.size() == 1);
+    REQUIRE(s.undo());
+    CHECK(clips().size() == 1);
+
+    // The next clip on the lane is a wall, and it stays where it is.
+    const std::string wall = s.addMidiClip(track, 10.0, 2.0, {});
+    ids = s.repeatClipUntil(track, clip, s.secondsAt(clock, 40.0), error);
+    REQUIRE(ids.size() == 2);
+    CHECK(find(ids[1]).start == doctest::Approx(8.0));
+    CHECK(find(ids[1]).length == doctest::Approx(2.0));
+    CHECK(find(wall).start == doctest::Approx(10.0));
+    REQUIRE(s.undo());
+
+    // To the end of the song: where the last clip of any track ends.
+    REQUIRE(s.removeClip(track, wall));
+    s.addMidiClip(other, 0.0, 9.0, {});
+    ids = s.repeatClipUntil(track, clip, -1.0, error);
+    REQUIRE(ids.size() == 2);
+    CHECK(find(ids[1]).length == doctest::Approx(1.0));
+    REQUIRE(s.undo());
+
+    // Refused with nothing recorded: no room, or no such clip.
+    const size_t before = s.history().undo.size();
+    CHECK(s.repeatClipUntil(track, clip, s.secondsAt(clock, 4.0), error).empty());
+    CHECK_FALSE(error.empty());
+    CHECK(s.repeatClipUntil(track, "nothing", 100.0, error).empty());
+    CHECK(s.repeatClipUntil("nothing", clip, 100.0, error).empty());
+    CHECK(s.history().undo.size() == before);
+}
+
+TEST_CASE("a clip's chords are written along its track's clock over the clip's stretch") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto chords = [&] {
+        for (const auto& c : s.state().clocks)
+            if (c.id == clock) return c.chords;
+        return std::vector<ChordPoint>{};
+    };
+    std::string error;
+    // Chords that were there: one before the clip, one inside its stretch, one after.
+    REQUIRE(s.setChords(clock, {{0.0, 2, "min", -1}, {10.0, 7, "7", -1}, {40.0, 5, "maj", -1}}, error));
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    // Two bars, looped over four: C then Am, heard twice.
+    const std::string clip = s.addMidiClip(track, 8.0, 16.0,
+                                           {note(0, 4, 48), note(0, 4, 52), note(0, 4, 55), note(4, 4, 45), note(4, 4, 48), note(4, 4, 52)});
+    REQUIRE(s.setClipLoop(track, clip, 8.0));
+    const size_t steps = s.history().undo.size();
+    CHECK(s.chordsFromClip(track, clip, error) == 4);
+    CHECK(s.history().undo.size() == steps + 1);
+    const auto now = chords();
+    REQUIRE(now.size() == 7);
+    CHECK(now[0].quarter == doctest::Approx(0.0));
+    CHECK(chordName(now[1].root, now[1].type, now[1].bass) == "C");
+    CHECK(now[1].quarter == doctest::Approx(8.0));
+    CHECK(chordName(now[2].root, now[2].type, now[2].bass) == "Am");
+    CHECK(now[2].quarter == doctest::Approx(12.0));
+    CHECK(chordName(now[3].root, now[3].type, now[3].bass) == "C");
+    CHECK(now[4].quarter == doctest::Approx(20.0));
+    // The G7 that was inside the clip's stretch held at its end, so it takes over again there.
+    CHECK(now[5].quarter == doctest::Approx(24.0));
+    CHECK(chordName(now[5].root, now[5].type, now[5].bass) == "G7");
+    CHECK(now[6].quarter == doctest::Approx(40.0));
+    REQUIRE(s.undo());
+    CHECK(chords().size() == 3);
+
+    // A chord that starts right where the clip ends is left as it is.
+    REQUIRE(s.setChords(clock, {{0.0, 2, "min", -1}, {10.0, 7, "7", -1}, {24.0, 5, "maj", -1}}, error));
+    CHECK(s.chordsFromClip(track, clip, error) == 4);
+    REQUIRE(chords().size() == 6);
+    CHECK(chordName(chords()[5].root, chords()[5].type, chords()[5].bass) == "F");
+    REQUIRE(s.undo());
+    REQUIRE(s.undo());
+    CHECK(chords().size() == 3);
+
+    // Nothing to read, or not a MIDI clip: refused, and nothing is recorded.
+    const std::string tune = s.addMidiClip(track, 30.0, 4.0, {note(0, 1, 60), note(1, 1, 62)});
+    const size_t before = s.history().undo.size();
+    CHECK(s.chordsFromClip(track, tune, error) == 0);
+    CHECK_FALSE(error.empty());
+    CHECK(s.chordsFromClip(track, "nothing", error) == 0);
+    CHECK(s.history().undo.size() == before);
+    CHECK(chords().size() == 3);
+}

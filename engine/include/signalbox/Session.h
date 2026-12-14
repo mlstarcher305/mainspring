@@ -686,6 +686,13 @@ public:
     // `times` copies (1..64) one after another from the clip's end, as one undo
     // step. Returns the copies' ids in order, empty when refused.
     std::vector<std::string> repeatClip(const std::string& trackId, const std::string& clipId, int times);
+    // Copies of the clip one after another from its end up to a time (seconds
+    // from the timeline start; negative: where the last clip of the project
+    // ends), or up to the next clip on its lane when that comes first. The last
+    // copy is cut short to end there. At most 256 copies, one undo step.
+    // Returns the copies' ids in order; empty with `error` set when refused.
+    std::vector<std::string> repeatClipUntil(const std::string& trackId, const std::string& clipId, double untilSeconds,
+                                             std::string& error);
     bool setClipLoop(const std::string& trackId, const std::string& clipId, double loopLength);  // MIDI; 0 = off
     // Writes a MIDI clip as a text pattern (PatternText.h): the text becomes
     // its notes and the clip loops over the pattern's cycles. `cycleQuarters`
@@ -796,6 +803,13 @@ public:
     // last chord starts in. One undo step. Returns the clip's id, or empty
     // with `error` (no chords, not a MIDI track, nothing sounds there).
     std::string clipFromChords(const std::string& trackId, ChordPart part, double from, double to, std::string& error);
+    // The other way round: reads the chords a MIDI clip plays (as it is heard,
+    // loops unrolled; see chordsFromNotes) and writes them along the track's
+    // clock over the clip's stretch, in place of the chords that were there.
+    // Chords before and after the clip stay, and a chord that held where the
+    // clip ends takes over again there. One undo step. Returns how many
+    // chords were written, or 0 with `error` (not a MIDI clip, no chords in it).
+    int chordsFromClip(const std::string& trackId, const std::string& clipId, std::string& error);
     // ---- time edits across the whole arrangement (SessionTimeEdit.cpp).
     // Times are seconds from the timeline start, so tracks on different
     // clocks move together. Each cuts clips that an edge falls inside, then

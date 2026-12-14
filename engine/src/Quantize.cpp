@@ -6,6 +6,7 @@
 #include "signalbox/Scales.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 
@@ -417,6 +418,58 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
                 out.push_back(n);
             }
         }
+    }
+    return out;
+}
+
+std::vector<ChordPoint> chordsFromNotes(const std::vector<ClipNote>& notes) {
+    std::vector<ChordPoint> out;
+    std::vector<double> starts;
+    for (const auto& n : notes)
+        if (std::isfinite(n.start) && n.length > 0) starts.push_back(n.start);
+    std::sort(starts.begin(), starts.end());
+    auto rotate = [](uint16_t mask, int by) {
+        return static_cast<uint16_t>(((mask << by) | (mask >> (12 - by))) & 0x0FFF);
+    };
+    for (size_t i = 0; i < starts.size();) {
+        // One place: the starts that follow one another within an eighth of a quarter.
+        size_t j = i;
+        while (j + 1 < starts.size() && starts[j + 1] - starts[i] <= 0.125) ++j;
+        const double at = starts[i], when = starts[j] + 1e-6;
+        i = j + 1;
+        uint16_t sounding = 0;
+        int lowest = 128;
+        for (const auto& n : notes) {
+            if (!(n.start <= when && n.start + n.length > when)) continue;
+            sounding = static_cast<uint16_t>(sounding | (1u << (((n.pitch % 12) + 12) % 12)));
+            lowest = std::min(lowest, n.pitch);
+        }
+        if (lowest > 127 || std::popcount(sounding) < 3) continue;
+        const int bass = ((lowest % 12) + 12) % 12;
+        ChordPoint found;
+        bool any = false;
+        // The lowest note as the root first, then every other root, simpler chords before richer ones.
+        // Every tone first; then with the fifth left out, as players often do.
+        for (int pass = 0; pass < 2 && !any; ++pass)
+        for (int step = 0; step < 12 && !any; ++step) {
+            const int root = (bass + step) % 12;
+            const auto fifth = static_cast<uint16_t>(1u << ((root + 7) % 12));
+            if (pass == 1 && (sounding & fifth)) continue;
+            const auto heard = static_cast<uint16_t>(pass == 1 ? sounding | fifth : sounding);
+            for (const auto& def : kChords) {
+                if (def.mask == 0 || (pass == 1 && !(def.mask & (1u << 7))) || rotate(def.mask, root) != heard) continue;
+                found.root = root;
+                found.type = def.id;
+                found.bass = root == bass ? -1 : bass;
+                any = true;
+                break;
+            }
+        }
+        if (!any) continue;
+        found.quarter = std::max(0.0, std::round(at * 4.0) / 4.0);
+        if (!out.empty() && out.back().root == found.root && out.back().type == found.type && out.back().bass == found.bass) continue;
+        if (!out.empty() && out.back().quarter >= found.quarter - 1e-9) out.pop_back();
+        out.push_back(found);
     }
     return out;
 }

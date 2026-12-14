@@ -142,6 +142,111 @@ std::vector<Session::ClipRef> Session::cropClips(const std::vector<ClipRef>& cli
     return done;
 }
 
+int Session::chordsFromClip(const std::string& trackId, const std::string& clipId, std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    const Clip* clip = nullptr;
+    if (m)
+        for (const auto& c : m->clips)
+            if (c.id == clipId) clip = &c;
+    if (!clip || clip->type != Clip::Type::Midi) {
+        error = "No MIDI clip '" + clipId + "' on track '" + trackId + "'";
+        return 0;
+    }
+    const ClockModel* clock = findClockModel(m->clock);
+    if (!clock) {
+        error = "The track follows no clock";
+        return 0;
+    }
+    std::vector<ClipNote> notes;
+    std::vector<ClipControl> controls;
+    heardContent(*clip, notes, controls);
+    std::vector<ChordPoint> read = chordsFromNotes(notes);
+    if (read.empty()) {
+        error = "No chords in the clip: three or more different notes have to sound together";
+        return 0;
+    }
+    const double from = clip->start, to = clip->start + clip->length;
+    std::vector<ChordPoint> all;
+    for (const auto& p : clock->chords)
+        if (p.quarter < from - 1e-9 || p.quarter >= to - 1e-9) all.push_back(p);
+    // The chord that held where the clip ends takes over again there.
+    const ChordPoint* held = nullptr;
+    for (const auto& p : clock->chords)
+        if (p.quarter < to - 1e-9 && (!held || p.quarter >= held->quarter)) held = &p;
+    const bool oneThere = std::any_of(clock->chords.begin(), clock->chords.end(),
+                                      [&](const ChordPoint& p) { return std::abs(p.quarter - to) <= 1e-9; });
+    if (held && held->quarter >= from - 1e-9 && !oneThere) {
+        ChordPoint again = *held;
+        again.quarter = to;
+        all.push_back(again);
+    }
+    for (auto& p : read) {
+        p.quarter += from;
+        if (p.quarter < to - 1e-9) all.push_back(p);
+    }
+    const int written = static_cast<int>(read.size());
+    const std::string clockId = m->clock;
+    return setChords(clockId, std::move(all), error) ? written : 0;
+}
+
+std::vector<std::string> Session::repeatClipUntil(const std::string& trackId, const std::string& clipId, double untilSeconds,
+                                                   std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    const Clip* clip = nullptr;
+    if (m)
+        for (const auto& c : m->clips)
+            if (c.id == clipId) clip = &c;
+    if (!clip) {
+        error = "No clip '" + clipId + "' on track '" + trackId + "'";
+        return {};
+    }
+    if (untilSeconds < 0.0) {
+        untilSeconds = 0.0;
+        for (const auto& t : tracks_)
+            for (const auto& c : t.clips) untilSeconds = std::max(untilSeconds, secondsAt(t.clock, clipEndQuarter(t, c)));
+    }
+    const double kLeast = 1.0 / 64.0;
+    const double end = clipEndQuarter(*m, *clip);
+    double until = quarterAt(m->clock, untilSeconds);
+    // The next clip on its lane is a wall: the copies stop there.
+    for (const auto& c : m->clips)
+        if (c.id != clipId && c.lane == clip->lane && c.start >= end - 1e-9) until = std::min(until, c.start);
+    if (until - end < kLeast) {
+        error = "There is no room after the clip to repeat it into";
+        return {};
+    }
+    EditScope editScope(*this, "Repeat clip");
+    std::vector<std::string> ids;
+    const double from = clip->start;
+    double at = end;
+    for (int i = 0; i < 256 && until - at >= kLeast; ++i) {
+        // Each copy is put straight where it goes and cut before anything is
+        // moved out of its way: nothing is in its way once it is cut.
+        TrackModel* model = findModel(trackId);
+        Clip copy;
+        for (const auto& c : model->clips)
+            if (c.id == clipId) copy = c;
+        copy.id = newClipId();
+        copy.start = at;
+        const std::string id = copy.id;
+        model->clips.push_back(std::move(copy));
+        const double next = clipEnd(trackId, id);
+        const bool last = next > until + 1e-9;
+        if (last && !trimClip(trackId, id, at, until)) {
+            model = findModel(trackId);
+            std::erase_if(model->clips, [&](const Clip& c) { return c.id == id; });
+            break;
+        }
+        if (automationFollowsClips()) shiftAutomation(trackId, from, last ? from + (until - at) : end, at - from, true);
+        clipsChanged(*findModel(trackId));
+        ids.push_back(id);
+        if (last || !(next > at)) break;
+        at = next;
+    }
+    if (ids.empty()) error = "Could not repeat clip '" + clipId + "'";
+    return ids;
+}
+
 std::vector<Session::ClipRef> Session::splitClipsAt(const std::vector<ClipRef>& clips, std::vector<double> seconds) {
     std::vector<ClipRef> made;
     std::sort(seconds.begin(), seconds.end());

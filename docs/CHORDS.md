@@ -82,6 +82,25 @@ For agents: to sketch a song from a chord chart, write the chart with `clocks.wr
 `clips.fromChords` once per track with a different `part`. The function behind it is `notesFromChords` in
 `engine/include/signalbox/Quantize.h`.
 
+## Chords from a clip
+
+The other way round: play or draw the chords, then right-click the clip and choose **Write its chords to
+the chord lane**. A chord is read wherever notes start and three or more notes of different names then
+sound together, so a strummed chord counts once and a melody note over held notes is read with them. The
+lowest note is the root when a chord fits that way (C, E, G, A over A is Am7) and the bass of a slash
+chord when it does not (E, C, G is C/E). A chord may be played without its fifth. Notes that fit no chord in the list are passed over, and a lone
+note or two notes leave the chord before them standing. The chords go on the track's clock over the
+clip's stretch, in place of the chords that were there; chords before and after it stay, and the chord that held where the
+clip ends takes over again there.
+
+```js
+const clock = await sb.clocks.chordsFromClip({ track: 'keys', clip: 'c3' });
+console.log(clock.chords.map((c) => c.name).join(' '));
+```
+
+The call is refused when the clip holds no chords. The function behind it is `chordsFromNotes` in
+`engine/include/signalbox/Quantize.h`.
+
 ## By name
 
 `clocks.writeChords` takes chords the way they are written on a chart:

@@ -195,3 +195,50 @@ TEST_CASE("keeping one line takes the top or the bottom note of what sounds toge
     CHECK(keepNoteLine(line, {}, NoteLine::Top) == 0);
     CHECK(line.size() == 2);
 }
+
+TEST_CASE("chords are named from the notes that sound together") {
+    using namespace signalbox;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    std::vector<ClipNote> notes = {
+        // C major, root low.
+        note(0.0, 4.0, 48), note(0.0, 4.0, 64), note(0.0, 4.0, 67),
+        // A minor seventh over A: the same notes as C6, named from the lowest.
+        note(4.0, 4.0, 45), note(4.0, 4.0, 60), note(4.0, 4.0, 64), note(4.0, 4.0, 67),
+        // C over E, strummed: the starts are a little apart and count as one place.
+        note(8.0, 4.0, 52), note(8.04, 3.9, 60), note(8.08, 3.9, 67),
+        // The same chord again says nothing new; a lone note and two notes leave it standing.
+        note(12.0, 1.0, 52), note(12.0, 1.0, 60), note(12.0, 1.0, 67),
+        note(13.0, 1.0, 72), note(14.0, 1.0, 60), note(14.0, 1.0, 67),
+        // G7 played without its fifth is still G7; a cluster fits no chord and is passed over.
+        note(16.0, 1.0, 43), note(16.0, 1.0, 59), note(16.0, 1.0, 65),
+        note(17.0, 1.0, 60), note(17.0, 1.0, 61), note(17.0, 1.0, 62),
+        // F major, then a melody note over the held notes: read with them, F major seventh.
+        note(18.0, 4.0, 53), note(18.0, 4.0, 57), note(18.0, 4.0, 60), note(20.02, 1.0, 76),
+    };
+    const auto chords = chordsFromNotes(notes);
+    REQUIRE(chords.size() == 6);
+    CHECK(chordName(chords[0].root, chords[0].type, chords[0].bass) == "C");
+    CHECK(chords[0].quarter == doctest::Approx(0.0));
+    CHECK(chordName(chords[1].root, chords[1].type, chords[1].bass) == "Am7");
+    CHECK(chords[1].quarter == doctest::Approx(4.0));
+    CHECK(chordName(chords[2].root, chords[2].type, chords[2].bass) == "C/E");
+    CHECK(chords[2].quarter == doctest::Approx(8.0));
+    CHECK(chordName(chords[3].root, chords[3].type, chords[3].bass) == "G7");
+    CHECK(chords[3].quarter == doctest::Approx(16.0));
+    CHECK(chordName(chords[4].root, chords[4].type, chords[4].bass) == "F");
+    CHECK(chords[4].quarter == doctest::Approx(18.0));
+    CHECK(chordName(chords[5].root, chords[5].type, chords[5].bass) == "Fmaj7");
+    CHECK(chords[5].quarter == doctest::Approx(20.0));
+    // A chord with no fifth of its own is read too: B diminished.
+    const auto dim = chordsFromNotes({note(0, 1, 59), note(0, 1, 62), note(0, 1, 65)});
+    REQUIRE(dim.size() == 1);
+    CHECK(chordName(dim[0].root, dim[0].type, dim[0].bass) == "Bdim");
+    CHECK(chordsFromNotes({}).empty());
+    CHECK(chordsFromNotes({note(0, 1, 60), note(0, 1, 72), note(0, 1, 84)}).empty());
+}

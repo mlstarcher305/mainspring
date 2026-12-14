@@ -1329,6 +1329,92 @@ await ms.clocks.writeChords({ clock: "a", text: "C Am Fmaj7 G7" });
 }
 ```
 
+### clocks.chordsFromClip
+
+Read the chords a MIDI clip plays and write them along its track's clock. The reverse of `clips.fromChords`: play or draw the chords, then have them named. A chord is read at each place in the clip where notes start and three or more notes of different names then sound together (starts within an eighth of a quarter count as one place, so a strummed chord is one chord). The lowest note is the root when a chord fits that way, and the bass of a slash chord when it does not; a chord may be played without its fifth, and notes that fit no known chord are passed over. The clip is read as it is heard, loops unrolled. The chords go on the clock the track follows, over the clip's stretch and in place of the chords that were there; chords before and after the clip stay, and a chord that held where the clip ends takes over again there. One undo step. Refused when the clip holds no chords.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, C then A minor, played as block chords (after clips.addMidi):
+
+```ts
+await ms.clocks.chordsFromClip({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.chordsFromClip",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 4,
+      "root": 9,
+      "type": "min",
+      "name": "Am"
+    }
+  ]
+}
+```
+
+Example, A clip with no chords in it is refused (after clips.addMidi):
+
+```ts
+await ms.clocks.chordsFromClip({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.chordsFromClip",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.setTempoChanges
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps. The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.
@@ -9630,13 +9716,15 @@ await ms.clips.duplicate({ track: "bells", clip: "nope", start: 0 });
 
 ### clips.repeat
 
-Repeat a clip: copies one after another from its end. Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.
+Repeat a clip: copies one after another from its end, a number of them or up to a time. Puts copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. With `times`, that many copies; a clip already there is pushed along, as with any clip put on top of another. With `until` or `toEnd`, as many copies as it takes to reach that time (256 at most), the last one cut short to end there; the next clip on the clip's lane is a wall, and the copies stop at it. Give at most one of `times`, `until` and `toEnd`. One undo step.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `times` | `number` | no | How many copies. 1 when left out. (≥ 1, ≤ 64) |
+| `times` | `number` | no | How many copies. 1 when `until` and `toEnd` are left out too. (≥ 1, ≤ 64) |
+| `until` | `number` | no | Fill up to this time, in seconds from the timeline start. (≥ 0) |
+| `toEnd` | `boolean` | no | Fill up to where the last clip of the project ends. |
 
 Result: `{ /** The copies, in order. */ clips: Clip[]; }`
 
@@ -9696,6 +9784,72 @@ await ms.clips.repeat({ track: "drums", clip: "c1", times: 3 });
       "lane": 0,
       "start": 12,
       "length": 4,
+      "notes": []
+    }
+  ]
+}
+```
+
+Example, Fill three and a half bars after a one-bar clip (after clips.addMidi):
+
+```ts
+await ms.clips.repeat({ track: "drums", clip: "c1", until: 9 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.repeat",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "until": 9
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c2",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 4,
+      "length": 4,
+      "notes": []
+    },
+    {
+      "id": "c3",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 8,
+      "length": 4,
+      "notes": []
+    },
+    {
+      "id": "c4",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 12,
+      "length": 4,
+      "notes": []
+    },
+    {
+      "id": "c5",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 16,
+      "length": 2,
       "notes": []
     }
   ]
