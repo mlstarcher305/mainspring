@@ -51,8 +51,9 @@ await sb.clips.clear({ from: 16, to: 20 });                     // on every trac
 
 ## Sections: from a marker to the next
 
-A section runs from its marker to the next marker, unless the marker has an **end marker**. Right-click a
-marker and choose **Add an end marker** (it starts where the section would end anyway, or four bars on for
+A section runs from its marker to the next marker, unless the marker has an **end marker**. Drag the right
+edge of a marker's flag to give it one where you let go (the pointer turns into a left-right arrow there), or
+right-click a marker and choose **Add an end marker** (it starts where the section would end anyway, or four bars on for
 the last marker), then drag its handle (the small flag pointing back at the marker) to where the section
 stops. The section, and the marker's cue in the cue list, end there instead. Sections with ends can leave
 gaps (a cue that goes on jumps across them) or overlap. Moving a marker moves its end with it; the end can't

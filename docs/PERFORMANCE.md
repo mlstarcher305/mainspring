@@ -111,8 +111,8 @@ after a wait land on the sample whatever the computer is doing. Moving a marker 
   (Play next, Stop, Wait N seconds, Loop the cue, Loop bars). Drag a row to reorder.
   Right-click for jumps at the next bar or at the end of the cue, "stand ready here", Skip, Rename (renames
   the marker), where it ends, and removing it.
-- In the markers lane, a marker whose cue does something other than go on shows a tag (Stop, Wait, Loop,
-  Skip), and its right-click menu has **When this cue ends**.
+- Follow actions show only in the cue list. In the markers lane a skipped cue's marker is dimmed, and a
+  marker's right-click menu has **When this cue ends**.
 - While show-safe is on, the list can't be edited, but Go, Stop and jumps stay live.
 
 **View > Stage View** opens the same state in big type for a second screen or across the room: the cue

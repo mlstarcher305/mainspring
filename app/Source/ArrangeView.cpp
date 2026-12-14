@@ -798,7 +798,7 @@ class ArrangeView::MarkerLane final : public juce::Component, public juce::Setta
 public:
     explicit MarkerLane(ArrangeView& owner) : owner_(owner) {
         setTooltip("Markers, which are also the cues in the Cue list. Double-click to add one; click one to jump there; "
-                   "drag to move; double-click to rename; right-click for more.");
+                   "drag to move; drag the right edge of one to set where it ends; double-click to rename; right-click for more.");
     }
 
     void paint(juce::Graphics& g) override {
@@ -830,40 +830,24 @@ public:
                 }
             }
             // Its label runs until its end or the next marker (or 160 px).
-            float right = x + 160.0f;
+            // With an end, the flag reaches it (so its edge is the end handle).
+            float right = end > at ? owner_.secondsToX(end) - 2.0f : x + 160.0f;
             if (i + 1 < markers.size()) right = std::min(right, owner_.secondsToX(markers[i + 1].seconds) - 2.0f);
-            if (end > at) right = std::min(right, owner_.secondsToX(end) - 10.0f);
             if (right < 0 || x > getWidth()) continue;
             auto flag = juce::Rectangle<float>(x, 2.0f, std::max(6.0f, right - x), static_cast<float>(getHeight()) - 5.0f);
             g.setColour(colour.withAlpha(m.id == selected_ ? 0.55f : 0.28f));
             g.fillRoundedRectangle(flag, 3.0f);
             g.setColour(colour);
             g.fillRect(x, 0.0f, 2.0f, static_cast<float>(getHeight()));
-            // What its cue does at its end, when that is not just going on: a
-            // tag on the right of the flag, coloured as in the Cue list.
-            const CueInfo* cue = nullptr;
+            // A skipped cue's marker is dimmed; follow actions show only in the Cue list.
+            bool skipped = false;
             for (const auto& q : owner_.host_.session().cues())
                 if (q.marker == m.id) {
-                    cue = &q;
+                    skipped = q.skip;
                     break;
                 }
             auto label = flag.reduced(6, 0);
-            if (cue && (cue->skip || cue->follow != CueFollow::Next) && label.getWidth() > 60) {
-                const juce::String tag = cue->skip ? "Skip"
-                                         : cue->follow == CueFollow::Stop ? "Stop"
-                                         : cue->follow == CueFollow::Wait ? "Wait"
-                                                                          : "Loop";
-                const auto tagColour = cue->skip ? t.textDim
-                                       : cue->follow == CueFollow::Stop ? t.record
-                                       : cue->follow == CueFollow::Wait ? t.warning
-                                                                        : t.automation;
-                auto box = label.removeFromRight(34.0f).reduced(0.0f, 2.0f);
-                g.setColour(tagColour);
-                g.drawRoundedRectangle(box.reduced(0.5f), 2.0f, 1.0f);
-                g.drawText(tag, box, juce::Justification::centred, false);
-                label.removeFromRight(4.0f);
-            }
-            g.setColour(cue && cue->skip ? t.textDim : t.text);
+            g.setColour(skipped ? t.textDim : t.text);
             if (flag.getWidth() > 14) g.drawText(juce::String(m.name), label, juce::Justification::centredLeft, true);
         }
         owner_.paintPlayhead(g, static_cast<float>(getHeight()));
@@ -873,8 +857,11 @@ public:
         dragId_.clear();
         dragEndId_.clear();
         grabbedEnd_ = {};
-        if (const MarkerInfo* em = endAt(e.position.x)) {
+        double edge = -1.0;
+        if (const MarkerInfo* em = endAt(e.position.x, &edge); em && (em->end > em->seconds || !e.mods.isPopupMenu())) {
             grabbedEnd_ = *em;
+            grabbedEdgeOnly_ = !(em->end > em->seconds);  // no end yet: dragging the flag's edge makes one
+            grabbedEnd_.end = edge;
             selected_ = em->id;
             if (e.mods.isPopupMenu()) showEndMenu(*em);
             repaint();
@@ -925,8 +912,9 @@ public:
             repaint();
             return;
         }
-        if (!grabbedEnd_.id.empty()) {  // a click on an end: the playhead goes there
-            if (!e.mods.isPopupMenu() && e.getNumberOfClicks() == 1) s.locateSeconds(grabbedEnd_.end);
+        if (!grabbedEnd_.id.empty()) {  // a click on an end (or a flag's edge): the playhead goes there (or to the marker)
+            if (!e.mods.isPopupMenu() && e.getNumberOfClicks() == 1)
+                s.locateSeconds(grabbedEdgeOnly_ ? grabbedEnd_.seconds : grabbedEnd_.end);
             grabbedEnd_ = {};
             repaint();
             return;
@@ -992,11 +980,36 @@ public:
 
 private:
     // A marker whose end handle is under x.
-    const MarkerInfo* endAt(float x) const {
-        for (const auto& m : owner_.host_.session().markers())
-            if (m.end > m.seconds && std::abs(owner_.secondsToX(m.end) - 1.0f - x) <= 5.0f) return &m;
+    // A marker whose end handle is under x, or, for a marker with no end, the
+    // right edge of its flag (dragging that edge gives it an end). `edgeAt`
+    // gets the time of that edge.
+    const MarkerInfo* endAt(float x, double* edgeAt = nullptr) const {
+        const auto& markers = owner_.host_.session().markers();
+        for (const auto& m : markers)
+            if (m.end > m.seconds && std::abs(owner_.secondsToX(m.end) - 1.0f - x) <= 5.0f) {
+                if (edgeAt) *edgeAt = m.end;
+                return &m;
+            }
+        for (size_t i = 0; i < markers.size(); ++i) {
+            const auto& m = markers[i];
+            if (m.end > m.seconds) continue;
+            const float mx = owner_.secondsToX(m.seconds);
+            float right = mx + 160.0f;
+            if (i + 1 < markers.size()) right = std::min(right, owner_.secondsToX(markers[i + 1].seconds) - 2.0f);
+            if (right - mx < 24.0f) continue;  // too narrow to tell the edge from the marker
+            if (std::abs(right - x) <= 5.0f) {
+                if (edgeAt) *edgeAt = owner_.xToSeconds(right);
+                return &m;
+            }
+        }
         return nullptr;
     }
+
+    void mouseMove(const juce::MouseEvent& e) override {
+        setMouseCursor(!owner_.locked_ && endAt(e.position.x) ? juce::MouseCursor::LeftRightResizeCursor
+                                                               : juce::MouseCursor::NormalCursor);
+    }
+    void mouseExit(const juce::MouseEvent&) override { setMouseCursor(juce::MouseCursor::NormalCursor); }
 
     void showEndMenu(const MarkerInfo& m) {
         juce::PopupMenu menu;
@@ -1333,6 +1346,7 @@ private:
     ArrangeView& owner_;
     std::string selected_, dragId_, dragEndId_;
     MarkerInfo grabbed_, grabbedEnd_;  // grabbedEnd_: the marker whose end handle was pressed
+    bool grabbedEdgeOnly_ = false;     // it had no end: the press was on its flag's right edge
     double dragSeconds_ = 0.0, dragEndSeconds_ = 0.0;
     std::unique_ptr<juce::TextEditor> editor_;
 };
