@@ -616,6 +616,35 @@ private:
             pace.addItem(851, "Half as long each", later);
             m.addSubMenu("The chords from here on", pace, later && !owner_.locked_);
         }
+        // Ids 870, 871: the chords of the time selection (without one, every chord up to the end of the bar the
+        // last one starts in) again and again, to the end of the song or to the next marker.
+        double repeatFrom = 0.0, repeatTo = 0.0, repeatEnd = 0.0, repeatMarker = 0.0;
+        if (!adding && !chords.empty()) {
+            auto& s = owner_.host_.session();
+            if (owner_.hasTimeSelection()) {
+                repeatFrom = s.quarterAt(clock->id, owner_.selStart_);
+                repeatTo = s.quarterAt(clock->id, owner_.selEnd_);
+            } else if (clock->map) {
+                repeatFrom = chords.front().quarter;
+                repeatTo = clock->map->nextBarAtOrAfter(chords.back().quarter + 1e-6);
+            }
+            repeatEnd = s.quarterAt(clock->id, owner_.contentEndSeconds());
+            const double toSeconds = s.secondsAt(clock->id, repeatTo);
+            for (const auto& marker : s.markers())
+                if (marker.seconds > toSeconds + 1e-6) {
+                    repeatMarker = s.quarterAt(clock->id, marker.seconds);
+                    break;
+                }
+            const auto can = [&](double until) {
+                auto tried = chords;
+                return repeatChords(tried, repeatFrom, repeatTo, until) > 0;
+            };
+            juce::PopupMenu again;
+            const bool toEnd = can(repeatEnd), toMarker = can(repeatMarker);
+            again.addItem(870, "To the end of the song", toEnd);
+            again.addItem(871, "To the next marker", toMarker);
+            m.addSubMenu(owner_.hasTimeSelection() ? "Repeat the selected chords" : "Repeat the chords", again, (toEnd || toMarker) && !owner_.locked_);
+        }
         m.addItem(2, "No chord", true, !adding && now.type == "none");
         if (!adding) m.addItem(1, "Delete");
         if (!adding && newAt >= 0.0 && std::fabs(newAt - now.quarter) > 1e-6) {
@@ -637,11 +666,12 @@ private:
             write.addItem(604, "Chords on the offbeats", target != nullptr && !owner_.locked_);
             write.addItem(605, "Bass line in eighths", target != nullptr && !owner_.locked_);
             write.addItem(606, "Bass line, root and fifth", target != nullptr && !owner_.locked_);
+            write.addItem(607, "Walking bass line", target != nullptr && !owner_.locked_);
             m.addSeparator();
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
         }
         m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey,
-                             progressionTexts, swaps](int r) mutable {
+                             progressionTexts, swaps, repeatFrom, repeatTo, repeatEnd, repeatMarker](int r) mutable {
             if (!safe || r <= 0) return;
             if (r >= 800 && r - 800 < static_cast<int>(progressionTexts.size())) {
                 std::string error;
@@ -651,7 +681,7 @@ private:
                     safe->owner_.host_.log("Chords: " + juce::String(error));
                 return;
             }
-            if (r >= 600 && r <= 606) {
+            if (r >= 600 && r <= 607) {
                 auto& owner = safe->owner_;
                 // A time selection picks the stretch; without one, every chord.
                 double from = -1.0, to = -1.0;
@@ -661,7 +691,7 @@ private:
                 }
                 std::string error;
                 const ChordPart parts[] = {ChordPart::Chords, ChordPart::Bass,        ChordPart::Arpeggio,  ChordPart::Stabs,
-                                           ChordPart::Offbeat, ChordPart::BassEighths, ChordPart::BassFifths};
+                                           ChordPart::Offbeat, ChordPart::BassEighths, ChordPart::BassFifths, ChordPart::BassWalk};
                 const ChordPart part = parts[r - 600];
                 const std::string id = owner.host_.session().clipFromChords(owner.selectedTrack_, part, from, to, error);
                 if (id.empty()) owner.host_.log("Chords to a clip: " + juce::String(error));
@@ -679,7 +709,8 @@ private:
                 return;
             }
             const auto i = static_cast<size_t>(index);
-            if (r == 860) leadIntoNext(chords, i);
+            if (r == 870 || r == 871) repeatChords(chords, repeatFrom, repeatTo, r == 870 ? repeatEnd : repeatMarker);
+            else if (r == 860) leadIntoNext(chords, i);
             else if (r >= 900 && r - 900 < static_cast<int>(swaps.size())) {
                 chords[i].root = swaps[static_cast<size_t>(r - 900)].root;
                 chords[i].type = swaps[static_cast<size_t>(r - 900)].type;
@@ -934,6 +965,70 @@ private:
                 });
             }
             menu.addSubMenu("Transpose this section", transpose, open && section);
+        }
+        {
+            // Which tracks play in this section: a tick on each that has a clip sounding here. Unticking mutes
+            // the track's clips inside the section (cut at its edges); ticking brings them back.
+            juce::PopupMenu playing;
+            bool any = false;
+            for (const auto& t : owner_.state_.tracks) {
+                const auto here = owner_.host_.session().clipsBetween({t.id}, sectionFrom, sectionTo);
+                bool sounding = false;
+                for (const auto& r : here)
+                    for (const auto& c : t.clips)
+                        if (c.id == r.clip && !c.muted) sounding = true;
+                any = any || !here.empty();
+                playing.addItem(juce::String(t.name.empty() ? t.id : t.name), section && !here.empty(), sounding, [safe, marker, id = t.id, sounding] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().muteSectionTrack(marker.id, id, sounding, error) < 0)
+                        safe->owner_.host_.log(juce::String(error));
+                });
+            }
+            menu.addSubMenu("Tracks in this section", playing, open && section && any);
+        }
+        {
+            // A fade over the section, written as volume automation on what reaches the mix outputs.
+            juce::PopupMenu fade;
+            for (const bool out : {true, false})
+                fade.addItem(out ? "Out" : "In", [safe, marker, out] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().fadeSection(marker.id, out, error) < 0) safe->owner_.host_.log(juce::String(error));
+                });
+            menu.addSubMenu("Fade this section", fade, open && section);
+        }
+        {
+            // A drum fill in the bar before this marker, on the selected drum track or the first one
+            // (the tracks that do not transpose with the song). What was in that bar of the track goes.
+            std::string drums, drumClock;
+            for (const auto& t : owner_.state_.tracks)
+                if (!owner_.host_.session().transposesWithSong(t.id) && t.holdsType("midi") &&
+                    (drums.empty() || t.id == owner_.selectedTrack_)) {
+                    drums = t.id;
+                    drumClock = t.clock;
+                }
+            juce::PopupMenu fills;
+            for (const auto& beat : kStarterBeats) {
+                if (!beat.fill) continue;
+                fills.addItem(beat.name, [safe, marker, drums, drumClock, text = std::string(beat.pattern)] {
+                    if (!safe) return;
+                    auto& s = safe->owner_.host_.session();
+                    const ClockInfo* c = findClock(safe->owner_.state_, drumClock);
+                    if (!c || !c->map) return;
+                    const double end = s.quarterAt(drumClock, marker.seconds);
+                    const double start = std::max(0.0, c->map->barStartAtOrBefore(end - 1e-3));
+                    if (!(end > start + 1e-6)) return;
+                    const double bar = c->map->nextBarAtOrAfter(start + 1e-6) - start;
+                    s.beginEdit("Add a fill");
+                    s.clearTime({drums}, s.secondsAt(drumClock, start), marker.seconds);
+                    const std::string clip = s.addMidiClip(drums, start, end - start);
+                    std::string error;
+                    if (!clip.empty() && !s.setClipPattern(drums, clip, text, bar, error)) safe->owner_.host_.log("Fill: " + juce::String(error));
+                    s.endEdit();
+                    safe->owner_.selectedClip_ = clip;
+                    safe->owner_.repaint();
+                });
+            }
+            menu.addSubMenu("Add a drum fill before this section", fills, open && !drums.empty() && marker.seconds > 1e-3);
         }
         menu.addItem("Export this section...", open && section, false, [safe, marker, sectionFrom, sectionTo] {
             if (safe) safe->owner_.host_.exportStretch(sectionFrom, sectionTo, juce::String(marker.name));

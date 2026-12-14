@@ -60,6 +60,21 @@ Right-click a marker:
 - **Duplicate this section** plays the stretch from this marker to the next one twice. The copy gets a
   marker with the same name and colour, so a Verse, Chorus arrangement becomes Verse, Verse, Chorus in one
   step.
+- **Tracks in this section** lists the tracks with a tick on each one that plays in the section. Untick a
+  track to drop it there (no drums in the intro, no bass in the breakdown): its clips are cut at the
+  section's edges and the pieces inside are muted, so they stay in place, greyed, and ticking the track
+  brings them back. Tracks with nothing in the section are greyed in the list. Over the API:
+  `markers.muteTrack {id, track, muted?}`, which returns how many clips changed.
+- **Fade this section** > **Out** or **In** writes a fade over the section as volume automation on the
+  groups (and any tracks) that go straight to the mix outputs: out falls from the level at the section's
+  start to silence at its end, in rises from silence to the level at its end. The ramp is bent so it sounds
+  even. Automation outside the section reads as before; a fade out of the last section stays silent after
+  it, so reverb tails do not come back. The points are ordinary volume automation to reshape in the lanes
+  ([MIXING.md](MIXING.md)). Over the API: `markers.fadeSection {id, direction?}`.
+- **Add a drum fill before this section** puts one of the stock fills (snare roll, tom run, build-up, last
+  beat) in the bar before the marker, on the selected drum track or, when another kind of track is
+  selected, the first drum track. What that track had in that bar gives way; it is one undo step. The fills
+  are the ones under **Add a beat here** ([DRUMS.md](DRUMS.md)).
 - **Export this section...** asks for a file and renders just that stretch of the mix to it, with the
   section's name in the suggested file name. It is the mix as File > Export Mix writes it, cut at the
   section's ends with no tail, so a section that loops cleanly in the song loops cleanly as a file. Over the

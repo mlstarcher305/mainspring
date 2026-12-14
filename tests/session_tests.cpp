@@ -2467,6 +2467,23 @@ TEST_CASE("chords to a clip: the chord lane as block chords or a bass line or an
     CHECK(fifths[1].pitch == 43);  // G above the C
     CHECK(fifths[2].pitch == 36);
     CHECK(fifths[3].pitch == 43);
+    // A walk: up the chord in quarters, and on the last quarter a semitone from the next bass note.
+    const std::vector<ChordPoint> two = {{0.0, 0, "maj", -1}, {4.0, 5, "7", -1}, {8.0, 5, "7", 9}, {12.0, 0, "none", -1}};
+    auto walk = notesFromChords(two, 0.0, 12.0, ChordPart::BassWalk);
+    REQUIRE(walk.size() == 12);
+    CHECK(walk[0].pitch == 36);  // C
+    CHECK(walk[1].pitch == 40);  // E
+    CHECK(walk[2].pitch == 43);  // G
+    CHECK(walk[3].pitch == 30);  // F#, a semitone above the low F that follows
+    CHECK(walk[4].pitch == 29);  // F1
+    CHECK(walk[5].pitch == 33);  // A
+    CHECK(walk[6].pitch == 36);  // C
+    CHECK(walk[7].pitch == 34);  // A# above the A that follows (F7/A)
+    CHECK(walk[8].pitch == 33);  // the A under F7/A
+    CHECK(walk[9].pitch == 36);   // then the chord's other tones above it: C, D#, F
+    CHECK(walk[10].pitch == 39);
+    CHECK(walk[11].pitch == 41);  // nothing follows: the walk goes on up the chord
+    CHECK(walk[11].start == doctest::Approx(11.0));
 
     // An arpeggio from the middle of the first chord: starts are counted from `from`.
     auto arp = notesFromChords(chords, 2.0, 4.0, ChordPart::Arpeggio);
@@ -4005,4 +4022,121 @@ TEST_CASE("a section is transposed: its notes and its chords, with the rest left
     s.undo();
     for (const auto& c : s.state().clocks)
         if (c.id == clock) CHECK(c.chords.size() == 2);
+}
+
+TEST_CASE("a track is silenced over one section and brought back") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string drums = s.addTrack(TrackKind::Midi, "Drums");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == drums) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    s.addMidiClip(drums, 0.0, 12.0, {});  // one clip over intro, verse and what follows
+    s.addMidiClip(keys, 0.0, 12.0, {});
+    s.addMarker(sec(0.0), "Intro");
+    const std::string verse = s.addMarker(sec(4.0), "Verse");
+    s.addMarker(sec(8.0), "Chorus");
+    auto clips = [&](const std::string& track) {
+        std::vector<std::tuple<double, double, bool>> out;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips) out.emplace_back(c.start, c.length, c.muted);
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    CHECK(s.muteSectionTrack("nothing", drums, true, error) == -1);
+    CHECK(s.muteSectionTrack(verse, "nothing", true, error) == -1);
+    CHECK(s.muteSectionTrack(verse, drums, false, error) == 0);  // already playing
+    CHECK(s.history().undo.size() == steps);
+
+    REQUIRE_MESSAGE(s.muteSectionTrack(verse, drums, true, error) == 1, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    auto now = clips(drums);
+    REQUIRE(now.size() == 3);  // cut at the verse's edges, the middle piece muted
+    CHECK(now[0] == std::tuple<double, double, bool>{0.0, 4.0, false});
+    CHECK(now[1] == std::tuple<double, double, bool>{4.0, 4.0, true});
+    CHECK(now[2] == std::tuple<double, double, bool>{8.0, 4.0, false});
+    CHECK(clips(keys).size() == 1);  // the other track is not touched
+    CHECK(s.muteSectionTrack(verse, drums, true, error) == 0);  // nothing more to do
+    CHECK(s.history().undo.size() == steps + 1);
+
+    REQUIRE(s.muteSectionTrack(verse, drums, false, error) == 1);
+    CHECK(std::get<2>(clips(drums)[1]) == false);
+    s.undo();
+    s.undo();
+    CHECK(clips(drums).size() == 1);
+}
+
+TEST_CASE("a section fades out or in as volume automation on what reaches the mix") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    s.addMidiClip(track, 0.0, 16.0, {});
+    const std::string intro = s.addMarker(sec(0.0), "Intro");
+    const std::string verse = s.addMarker(sec(4.0), "Verse");
+    const std::string outro = s.addMarker(sec(12.0), "Outro");
+    // The groups that reach the mix outputs, and the gain lane of the first.
+    std::vector<BusInfo> reaching;
+    for (const auto& bus : s.buses())
+        if (bus.output == s.mixTarget()) reaching.push_back(bus);
+    REQUIRE_FALSE(reaching.empty());
+    const std::string main = reaching[0].id;
+    const float level = reaching[0].gain;
+    auto lane = [&] {
+        StripInfo info;
+        s.stripInfo(main, info);
+        for (const auto& l : info.automation)
+            if (l.target == "gain") return l.points;
+        return std::vector<AutomationPoint>{};
+    };
+    const double qa = s.quarterAt(reaching[0].clock, sec(12.0)), qb = s.quarterAt(reaching[0].clock, sec(16.0));
+
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    CHECK(s.fadeSection("nothing", true, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+
+    // Out of the last section: from the level down to silence, and it stays there.
+    REQUIRE_MESSAGE(s.fadeSection(outro, true, error) >= 1, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    auto points = lane();
+    REQUIRE(points.size() == 2);
+    CHECK(points[0].quarter == doctest::Approx(qa));
+    CHECK(points[0].value == doctest::Approx(level));
+    CHECK(points[1].quarter == doctest::Approx(qb).epsilon(0.001));
+    CHECK(points[1].value == 0.0f);
+    CHECK(automationValueAt(points, qa - 1.0) == doctest::Approx(level));  // before the fade: as it was
+    CHECK(automationValueAt(points, (qa + qb) / 2.0) < level * 0.5f);      // falls fast, then eases
+    CHECK(automationValueAt(points, qb + 4.0) == 0.0f);
+
+    // Into the first section: silence at its start, the level at its end; the fade out later on stays.
+    REQUIRE(s.fadeSection(intro, false, error) >= 1);
+    points = lane();
+    REQUIRE(points.size() == 4);
+    CHECK(points[0].quarter == doctest::Approx(0.0));
+    CHECK(points[0].value == 0.0f);
+    CHECK(points[1].value == doctest::Approx(level));
+    CHECK(automationValueAt(points, qa) == doctest::Approx(level));
+
+    // Out of a section in the middle: the level comes back where the next section starts.
+    REQUIRE(s.fadeSection(verse, true, error) >= 1);
+    points = lane();
+    const double verseEnd = s.quarterAt(reaching[0].clock, sec(12.0));
+    CHECK(automationValueAt(points, verseEnd - 0.01) < 0.05f);
+    CHECK(automationValueAt(points, verseEnd) == doctest::Approx(level));
+    s.undo();
+    s.undo();
+    s.undo();
+    CHECK(lane().empty());
 }

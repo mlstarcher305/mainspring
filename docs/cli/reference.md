@@ -871,7 +871,7 @@ signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <n
 ```
 
 - `<track>` (string): A track that holds MIDI clips. The chords are those of its clock.
-- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths"): What to write. Default chords.
+- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk"): What to write. Default chords.
 - `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
 - `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
 
@@ -3157,6 +3157,41 @@ Example, the second half of a clip up a tone:
 
 ```sh
 signalbox markers transpose-section m1 2
+```
+
+### signalbox markers fade-section
+
+Fade the song out, or in, over a section.
+
+```
+signalbox markers fade-section <id> [--direction <string>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--direction` ("out" | "in"): Default out.
+
+Example, fade out from the chorus to the end:
+
+```sh
+signalbox markers fade-section m1
+```
+
+### signalbox markers mute-track
+
+Silence one track over a section, or bring it back: drop the drums in the intro.
+
+```
+signalbox markers mute-track <id> <track> [--muted]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `<track>` (string): The track to silence in the section.
+- `--muted` (boolean): false brings the track back in the section. Default true.
+
+Example, no drums in the chorus:
+
+```sh
+signalbox markers mute-track m1 drums
 ```
 
 ### signalbox markers remove-section

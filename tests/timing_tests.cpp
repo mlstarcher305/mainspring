@@ -492,6 +492,45 @@ TEST_CASE("chords from a place on are spread out or pulled together") {
     CHECK(scaleChordTimes(fast, 100.0, 2.0) == 0);
 }
 
+TEST_CASE("repeat chords: a stretch of the chord lane again and again") {
+    using namespace signalbox;
+    // C and G in the first two bars, an old F in bar four, an Am that starts the next section at bar five.
+    std::vector<ChordPoint> chords = {{0.0, 0, "maj", -1}, {4.0, 7, "maj", -1}, {12.0, 5, "maj", -1}, {16.0, 9, "min", -1}};
+    auto all = chords;
+    CHECK(repeatChords(all, 0.0, 8.0, 16.0) == 2);
+    REQUIRE(all.size() == 5);  // C G C G, and the Am where it was
+    CHECK(all[2].quarter == doctest::Approx(8.0));
+    CHECK(all[2].root == 0);
+    CHECK(all[3].quarter == doctest::Approx(12.0));
+    CHECK(all[3].root == 7);
+    CHECK(all[4].root == 9);
+
+    // Up to a place inside the old F: the last pass is cut short and the F comes back there.
+    auto cut = chords;
+    CHECK(repeatChords(cut, 0.0, 8.0, 14.0) == 2);
+    REQUIRE(cut.size() == 6);
+    CHECK(cut[3].root == 7);
+    CHECK(cut[4].quarter == doctest::Approx(14.0));
+    CHECK(cut[4].root == 5);
+
+    // A stretch that starts inside a chord opens each pass with that chord.
+    auto inside = chords;
+    CHECK(repeatChords(inside, 2.0, 6.0, 12.0) == 3);  // C at 6, G at 8, C at 10
+    CHECK(inside[2].quarter == doctest::Approx(6.0));
+    CHECK(inside[2].root == 0);
+    CHECK(inside[3].quarter == doctest::Approx(8.0));
+    CHECK(inside[3].root == 7);
+    CHECK(inside[4].quarter == doctest::Approx(10.0));
+    CHECK(inside[5].quarter == doctest::Approx(12.0));  // the F, untouched
+
+    auto none = chords;
+    CHECK(repeatChords(none, 0.0, 8.0, 8.0) == 0);
+    CHECK(repeatChords(none, 8.0, 8.0, 16.0) == 0);
+    CHECK(none == chords);
+    std::vector<ChordPoint> empty;
+    CHECK(repeatChords(empty, 0.0, 4.0, 16.0) == 0);
+}
+
 TEST_CASE("chord swaps and a lead into the next chord") {
     using namespace signalbox;
     const auto names = [](const ChordPoint& c) {

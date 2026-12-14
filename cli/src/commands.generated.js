@@ -2031,7 +2031,7 @@ export const commands = [
     "verb": "from-chords",
     "method": "clips.fromChords",
     "summary": "Write the chords along a track's clock into a new MIDI clip on the track.",
-    "description": "Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Four more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, and `bassFifths` the bass note and the fifth above it turn about, in quarters. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.",
+    "description": "Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.",
     "params": [
       {
         "name": "track",
@@ -2054,7 +2054,8 @@ export const commands = [
           "stabs",
           "offbeat",
           "bassEighths",
-          "bassFifths"
+          "bassFifths",
+          "bassWalk"
         ],
         "description": "What to write. Default chords."
       },
@@ -7073,6 +7074,85 @@ export const commands = [
         "transpose-section",
         "m1",
         "2"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "fade-section",
+    "method": "markers.fadeSection",
+    "summary": "Fade the song out, or in, over a section.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The fade is written as volume automation on everything that reaches the mix outputs directly: the groups sent there and any track sent straight there. `out` falls from the level at the section's start to silence at its end; `in` rises from silence to the level at its end. The ramp falls fast and eases, which sounds even. Volume automation outside the section reads as before, except that a fade out of the last section stays silent after it, so reverb tails do not come back. The points are ordinary automation: edit them in the lanes or with mixer.setAutomation. One undo step. Refused when the marker starts no section.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "direction",
+        "flag": "direction",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "out",
+          "in"
+        ],
+        "description": "Default out."
+      }
+    ],
+    "example": {
+      "name": "Fade out from the chorus to the end",
+      "argv": [
+        "markers",
+        "fade-section",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "mute-track",
+    "method": "markers.muteTrack",
+    "summary": "Silence one track over a section, or bring it back: drop the drums in the intro.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track to silence in the section."
+      },
+      {
+        "name": "muted",
+        "flag": "muted",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "false brings the track back in the section. Default true."
+      }
+    ],
+    "example": {
+      "name": "No drums in the chorus",
+      "argv": [
+        "markers",
+        "mute-track",
+        "m1",
+        "drums"
       ]
     }
   },

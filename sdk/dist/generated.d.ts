@@ -2152,7 +2152,7 @@ export interface ClipsFromChordsParams {
     /** A track that holds MIDI clips. The chords are those of its clock. */
     track: TrackId;
     /** What to write. Default chords. */
-    part?: "chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths";
+    part?: "chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk";
     /** Where the clip starts, in quarters of the track's clock. Default: the first chord. */
     from?: number;
     /** Where it ends. Default: the end of the bar the last chord starts in. */
@@ -3709,6 +3709,34 @@ export interface MarkersTransposeSectionParams {
 /** Result of markers.transposeSection. */
 export type MarkersTransposeSectionResult = {
     /** How many clips had notes moved. */
+    clips: number;
+    marker: Marker;
+};
+/** Parameters of markers.fadeSection. */
+export interface MarkersFadeSectionParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** Default out. */
+    direction?: "out" | "in";
+}
+/** Result of markers.fadeSection. */
+export type MarkersFadeSectionResult = {
+    /** How many groups and tracks got the fade. */
+    strips: number;
+    marker: Marker;
+};
+/** Parameters of markers.muteTrack. */
+export interface MarkersMuteTrackParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** The track to silence in the section. */
+    track: TrackId;
+    /** false brings the track back in the section. Default true. */
+    muted?: boolean;
+}
+/** Result of markers.muteTrack. */
+export type MarkersMuteTrackResult = {
+    /** How many clips were muted or unmuted. */
     clips: number;
     marker: Marker;
 };
@@ -5555,6 +5583,14 @@ export interface Methods {
         params: MarkersTransposeSectionParams;
         result: MarkersTransposeSectionResult;
     };
+    "markers.fadeSection": {
+        params: MarkersFadeSectionParams;
+        result: MarkersFadeSectionResult;
+    };
+    "markers.muteTrack": {
+        params: MarkersMuteTrackParams;
+        result: MarkersMuteTrackResult;
+    };
     "markers.removeSection": {
         params: MarkersRemoveSectionParams;
         result: MarkersRemoveSectionResult;
@@ -6357,7 +6393,7 @@ export declare class GeneratedApi {
         legato: (params: ClipsLegatoParams) => Promise<ClipsLegatoResult>;
         /**
          * Write the chords along a track's clock into a new MIDI clip on the track.
-         * Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Four more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, and `bassFifths` the bass note and the fifth above it turn about, in quarters. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
+         * Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         fromChords: (params: ClipsFromChordsParams) => Promise<ClipsFromChordsResult>;
@@ -7320,6 +7356,18 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         transposeSection: (params: MarkersTransposeSectionParams) => Promise<MarkersTransposeSectionResult>;
+        /**
+         * Fade the song out, or in, over a section.
+         * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The fade is written as volume automation on everything that reaches the mix outputs directly: the groups sent there and any track sent straight there. `out` falls from the level at the section's start to silence at its end; `in` rises from silence to the level at its end. The ramp falls fast and eases, which sounds even. Volume automation outside the section reads as before, except that a fade out of the last section stays silent after it, so reverb tails do not come back. The points are ordinary automation: edit them in the lanes or with mixer.setAutomation. One undo step. Refused when the marker starts no section.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        fadeSection: (params: MarkersFadeSectionParams) => Promise<MarkersFadeSectionResult>;
+        /**
+         * Silence one track over a section, or bring it back: drop the drums in the intro.
+         * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        muteTrack: (params: MarkersMuteTrackParams) => Promise<MarkersMuteTrackResult>;
         /**
          * Take a section out: the stretch from a marker to the next one, with the marker.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.

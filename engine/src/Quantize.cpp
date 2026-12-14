@@ -434,7 +434,8 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
         const ChordDef* def = findChord(c.type);
         if (!def || def->mask == 0) continue;
         std::vector<int> pitches;
-        const bool low = part == ChordPart::Bass || part == ChordPart::BassEighths || part == ChordPart::BassFifths;
+        const bool low = part == ChordPart::Bass || part == ChordPart::BassEighths || part == ChordPart::BassFifths ||
+                         part == ChordPart::BassWalk;
         if (low) {
             pitches.push_back(above(28, c.bass >= 0 ? c.bass : c.root));
         } else {
@@ -450,6 +451,47 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
                 n.length = std::min(0.5, end - at);
                 n.pitch = pitches[static_cast<size_t>(step) % pitches.size()];
                 n.velocity = step % 2 == 0 ? 0.7f : 0.55f;
+                out.push_back(n);
+            }
+            continue;
+        }
+        if (part == ChordPart::BassWalk) {
+            // The chord's own tones above the bass note: third (or the suspended note), fifth, then
+            // the seventh, the sixth or the third again.
+            const auto tone = [&](std::initializer_list<int> steps, int fallback) {
+                for (int s : steps)
+                    if (def->mask & (1u << s)) return s;
+                return fallback;
+            };
+            const int third = tone({4, 3, 5, 2}, 4), fifth = tone({7, 6, 8}, 7);
+            const int top = tone({10, 11, 9}, third);
+            const int root = pitches[0];
+            // In rising order above the bass note, which over a slash chord is not the root.
+            std::vector<int> walk = {root};
+            for (int step : {0, third, fifth, top}) {
+                const int pitch = above(root + 1, c.root + step);
+                if ((pitch - root) % 12 != 0 && std::find(walk.begin(), walk.end(), pitch) == walk.end()) walk.push_back(pitch);
+            }
+            std::sort(walk.begin() + 1, walk.end());
+            // Where the next chord's bass note is, when there is a chord there on another note.
+            int next = -1;
+            if (i + 1 < chords.size()) {
+                const ChordDef* nd = findChord(chords[i + 1].type);
+                const int nb = chords[i + 1].bass >= 0 ? chords[i + 1].bass : chords[i + 1].root;
+                if (nd && nd->mask != 0 && ((nb - root) % 12 + 12) % 12 != 0) next = above(28, nb);
+            }
+            const double chordEnd = i + 1 < chords.size() ? chords[i + 1].quarter : to;
+            int step = 0, last = root;
+            for (double at = c.quarter; at < end - 1e-9; at += 1.0, ++step) {
+                int pitch = walk[static_cast<size_t>(step) % walk.size()];
+                if (step > 0 && next >= 0 && at + 1.0 >= chordEnd - 1e-9) pitch = last < next ? next - 1 : next + 1;
+                last = pitch;
+                if (at < start - 1e-9) continue;
+                ClipNote n;
+                n.start = at - from;
+                n.length = std::min(0.9375, end - at);
+                n.pitch = pitch;
+                n.velocity = step % 2 == 0 ? 0.8f : 0.72f;
                 out.push_back(n);
             }
             continue;
