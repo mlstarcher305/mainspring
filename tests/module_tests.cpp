@@ -5526,6 +5526,86 @@ TEST_SUITE("modules") {
         checkSpeed("wah", ref);
     }
 
+    TEST_CASE("gong: struck metal with partials out of tune, a bloom after the boom, a wash and a bend") {
+        auto m = load("instruments/gong.dsp");
+        CHECK(m.voices == 4);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> still{{"shimmer", 0.f}, {"wash", 0.f}};
+        auto hit = [&](std::map<std::string, float> more, int key = 45, double held = 1.8, int velocity = 100) {
+            auto p = still;
+            for (const auto& [k, v] : more) p[k] = v;
+            return render(*load("instruments/gong.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto plain = hit({});
+        CHECK(allFinite(plain));
+        CHECK(rms(plain, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain) < 1.0);
+        CHECK(rms(plain, 0.15, 0.5) > 0.02);
+        // The note is the lowest thing in it, and what is above is not in tune with it.
+        const auto body = part(plain, 0.3, 1.5);
+        CHECK(partialAt(body, 110.0) > 0.02);
+        CHECK(partialAt(body, 162.8) > partialAt(body, 110.0) * 0.1);
+        CHECK(partialAt(body, 216.7) > partialAt(body, 110.0) * 0.05);
+        CHECK(partialAt(body, 220.0) < partialAt(body, 216.7) * 0.5);
+        CHECK(partialAt(body, 137.0) < partialAt(body, 110.0) * 0.05);
+        CHECK(partialAt(body, 55.0) < partialAt(body, 110.0) * 0.05);
+        // Another key, another pitch.
+        const auto high = part(hit({}, 57), 0.3, 1.5);
+        CHECK(partialAt(high, 220.0) > partialAt(high, 110.0) * 5);
+        // Wood is brighter than felt.
+        const auto felt = part(hit({{"mallet", 0.f}}), 0.3, 1.5), wood = part(hit({{"mallet", 1.f}}), 0.3, 1.5);
+        CHECK(partialAt(wood, 320.1) / partialAt(wood, 110.0) > partialAt(felt, 320.1) / partialAt(felt, 110.0) * 4);
+        // Bloom: the upper partials are still coming in after the boom has started.
+        auto upper = [&](const AudioData& a, double from, double to) {
+            const auto x = part(a, from, to);
+            return partialAt(x, 267.3) + partialAt(x, 320.1) + partialAt(x, 381.7);
+        };
+        const auto bloomed = hit({{"bloom", 1.f}, {"ring", 15.f}}), flat = hit({{"bloom", 0.f}, {"ring", 15.f}});
+        CHECK(upper(bloomed, 0.5, 0.9) > upper(bloomed, 0.1, 0.3) * 1.3);
+        CHECK(upper(flat, 0.5, 0.9) < upper(flat, 0.1, 0.3));
+        // The wash is hiss high up that is not there without it.
+        // Taken apart from the same stroke without it, it is there under the note and comes in after the stroke.
+        auto washed = hit({{"wash", 1.f}});
+        for (size_t i = 0; i < washed.channels[0].size(); ++i) washed.channels[0][i] -= plain.channels[0][i];
+        CHECK(rms(washed, 0.5, 1.2) > rms(plain, 0.5, 1.2) * 0.08);
+        CHECK(rms(washed, 0.5, 1.2) < rms(plain, 0.5, 1.2) * 0.6);
+        CHECK(rms(washed, 0.1, 0.13) < rms(washed, 0.5, 1.2) * 0.5);
+        // Shimmer makes the level above the note go up and down slowly.
+        auto swing = [&](const AudioData& a) {
+            double lo = 1e9, hi = 0.0;
+            for (double t = 0.5; t < 1.7; t += 0.1) {
+                const double now = upper(a, t, t + 0.2) / std::max(partialAt(part(a, t, t + 0.2), 110.0), 1e-9);
+                lo = std::min(lo, now);
+                hi = std::max(hi, now);
+            }
+            return hi / lo;
+        };
+        CHECK(swing(hit({{"shimmer", 1.f}, {"bloom", 0.f}, {"ring", 20.f}})) > swing(hit({{"bloom", 0.f}, {"ring", 20.f}})) * 1.3);
+        // The bend: the pitch starts off the note and settles on it.
+        const auto falls = hit({{"bend", -1.f}}), rises = hit({{"bend", 1.f}});
+        CHECK(partialAt(part(falls, 0.1, 0.25), 110.0) < partialAt(part(plain, 0.1, 0.25), 110.0) * 0.7);
+        CHECK(partialAt(part(rises, 0.1, 0.25), 110.0) < partialAt(part(plain, 0.1, 0.25), 110.0) * 0.7);
+        CHECK(partialAt(part(falls, 1.2, 1.8), 110.0) == doctest::Approx(partialAt(part(plain, 1.2, 1.8), 110.0)).epsilon(0.2));
+        // A longer ring rings longer, a hand stops it when the key comes up, and a soft stroke is quieter.
+        CHECK(rms(hit({{"ring", 15.f}}), 1.4, 1.7) > rms(hit({{"ring", 0.5f}}), 1.4, 1.7) * 10);
+        CHECK(rms(hit({{"release", 0.05f}}, 45, 0.3), 0.9, 1.2) < rms(plain, 0.9, 1.2) * 0.02);
+        CHECK(rms(hit({}, 45, 1.8, 30), 0.15, 0.5) < rms(plain, 0.15, 0.5) * 0.6);
+
+        auto ref = render(*load("instruments/gong.dsp").processor, 3.0, nullptr,
+                          {{0.1, 1.4, 45, 100}, {0.8, 1.6, 52, 80}, {1.5, 2.8, 38, 120}, {1.9, 2.8, 57, 60}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("gong", ref.audio);
+        checkSpeed("gong (4 voices)", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

@@ -40,6 +40,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
 | Kalimba | `modules/instruments/kalimba.dsp` | A thumb piano: round steel notes with a glassy chime, a knock on the box and caps that rattle, 10 voices |
 | Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
+| Gong | `modules/instruments/gong.dsp` | A big sheet of metal hit with a mallet: gongs, tam-tams and singing bowls, with a boom first, a bloom after it and a bend as it settles, 4 voices |
 | Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
 | Riser | `modules/instruments/riser.dsp` | The sweep into a drop: noise and a tone that climb for a set number of beats, louder, brighter and faster, or fall away after it, 4 voices |
@@ -445,6 +446,25 @@ its own sine with its own fade; a short thud below the note and a puff of noise 
 
 Real timpani play from about D2 to A3 (keys 38 to 57); outside that it is a drum no orchestra has. Sliding
 up on a note (MPE timbre) makes that stroke harder. Kind: Percussion.
+
+### Gong
+
+A big sheet of metal hit with a mallet. The note you play is the lowest thing it sings; above it sit eight
+partials that are not in tune with it or with each other, which is what makes metal sound like metal. Play it
+low for a gong or a tam-tam and high for a singing bowl or a small opera gong.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| mallet | 0 to 1 | 0.35 | Soft felt (mostly boom) to hard wood (bright and clangy). Harder notes and sliding up on a pad do the same |
+| bloom | 0 to 1 | 0.5 | How much the upper partials swell in after the stroke, as a real gong answers late |
+| wash | 0 to 1 | 0.3 | How much of a tam-tam's hissing shimmer there is; it comes in after the boom |
+| shimmer | 0 to 1 | 0.4 | How much the partials slowly waver, each at its own speed |
+| bend | -1 to 1 | 0 | The pitch starts up to 3 semitones below (negative) or above (positive) and settles in about half a second; harder strokes bend further |
+| ring | 0.3 to 20 s | 6 | How long it rings. High notes ring for less time than low ones |
+| release | 0.02 to 10 s | 2.5 | How fast a hand stops it when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Hold the key for as long as the gong should ring: letting go is the hand on the metal.
 
 ### Hand Drum
 

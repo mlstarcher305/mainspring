@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Gong", "values": {} },
+    { "name": "Tam-tam", "values": { "mallet": 0.5, "bloom": 1, "wash": 1, "shimmer": 0.7, "ring": 12 } },
+    { "name": "Soft boom", "values": { "mallet": 0, "bloom": 0.2, "wash": 0, "shimmer": 0.2, "ring": 8 } },
+    { "name": "Opera gong, falling", "values": { "mallet": 0.8, "bloom": 0.2, "wash": 0.1, "bend": -0.7, "ring": 2.5 } },
+    { "name": "Opera gong, rising", "values": { "mallet": 0.8, "bloom": 0.2, "wash": 0.1, "bend": 0.6, "ring": 2 } },
+    { "name": "Singing bowl", "values": { "mallet": 0.15, "bloom": 0.1, "wash": 0, "shimmer": 1, "ring": 14, "release": 6 } },
+    { "name": "Hard and clangy", "values": { "mallet": 1, "bloom": 0.3, "wash": 0.5, "ring": 4 } },
+    { "name": "Slow swell", "values": { "mallet": 0.3, "bloom": 1, "wash": 0.6, "shimmer": 0.5, "ring": 16 } },
+    { "name": "Stopped by hand", "values": { "mallet": 0.6, "ring": 5, "release": 0.08 } }
+  ]
+}
