@@ -938,6 +938,52 @@ TEST_SUITE("modules") {
         checkSpeed("exciter", ref);
     }
 
+    TEST_CASE("bass enhancer: the bottom grows overtones above itself, the rest is left alone, and the real bottom can go") {
+        const std::map<std::string, float> set = {{"frequency", 90.f}, {"drive", 0.5f}, {"amount", 0.5f}};
+        auto with = [&](std::map<std::string, float> more, const AudioData& in) {
+            auto p = set;
+            for (const auto& [k, v] : more) p[k] = v;
+            return render(*load("effects/bassenhancer.dsp", std::move(p)).processor, 1.0, &in).audio;
+        };
+        // A 60 Hz note grows overtones at 120 and 180 Hz, and the note itself stays about as loud.
+        const auto note = sine(60.0, 1.0, 0.4);
+        const auto r = with({}, note);
+        CHECK(allFinite(r));
+        CHECK(peak(r) < 1.0);
+        CHECK(partialAt(note, 120.0) < 1e-4);
+        CHECK(partialAt(r, 120.0) > 0.02);
+        CHECK(partialAt(r, 180.0) > 0.02);
+        CHECK(partialAt(r, 60.0) == doctest::Approx(0.4).epsilon(0.25));
+        // The fizz far above is not added.
+        CHECK(partialAt(r, 1500.0) < partialAt(r, 180.0) * 0.02);
+        // More drive, more overtones; amount 0 with all of the bottom changes nothing at all.
+        CHECK(partialAt(with({{"drive", 1.f}}, note), 180.0) + partialAt(with({{"drive", 1.f}}, note), 240.0)
+              > (partialAt(with({{"drive", 0.f}}, note), 180.0) + partialAt(with({{"drive", 0.f}}, note), 240.0)) * 1.3);
+        const auto none = with({{"amount", 0.f}}, note);
+        for (size_t i = 0; i < note.numFrames(); i += 97) CHECK(none.channels[0][i] == doctest::Approx(note.channels[0][i]).epsilon(1e-5));
+        // With `low` at 0 the note itself is mostly gone and its overtones are still there.
+        const auto small = with({{"low", 0.f}}, note);
+        CHECK(partialAt(small, 60.0) < 0.15);
+        CHECK(partialAt(small, 120.0) > 0.02);
+        // Listen plays only what is added.
+        const auto only = with({{"listen", 1.f}}, note);
+        CHECK(partialAt(only, 60.0) < 0.1);
+        CHECK(partialAt(only, 120.0) == doctest::Approx(partialAt(r, 120.0)).epsilon(0.3));
+        // A tone well above the frequency is left alone.
+        const auto mid = sine(1000.0, 1.0, 0.5);
+        const auto m = with({}, mid);
+        CHECK(partialAt(m, 1000.0) == doctest::Approx(0.5).epsilon(0.02));
+        CHECK(partialAt(m, 2000.0) < 0.002);
+        CHECK(partialAt(m, 3000.0) < 0.002);
+
+        const auto in = phrase(3.0);
+        auto ref = render(*load("effects/bassenhancer.dsp").processor, 3.0, &in);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("bassenhancer", ref.audio);
+        checkSpeed("bass enhancer", ref);
+    }
+
     TEST_CASE("synced cycles sit on the clock's beats wherever playback starts") {
         // Half a second of a 3 kHz tone at 120 BPM, with the clock starting half a beat in.
         auto from = [](const char* file, std::map<std::string, float> p, double startQuarter) {
@@ -2296,6 +2342,118 @@ TEST_SUITE("modules") {
         CHECK(peak(ref.audio) < 0.98);
         checkReference("sitar", ref.audio);
         checkSpeed("sitar (6 notes)", ref);
+    }
+
+    TEST_CASE("harpsichord: quill-plucked strings with an octave set, a lute stop, no touch unless asked, and a damper's knock") {
+        auto m = load("instruments/harpsichord.dsp");
+        CHECK(m.voices == 12);
+        CHECK(m.processor->isInstrument());
+        auto play = [](std::map<std::string, float> params, int key = 69, double held = 1.4, int velocity = 100) {
+            return render(*load("instruments/harpsichord.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto plain = play({});
+        CHECK(allFinite(plain));
+        CHECK(rms(plain, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain) < 1.0);
+        CHECK(rms(plain, 0.15, 0.4) > 0.01);
+        // The eight foot set is at the pitch of the key and the four foot set an octave above.
+        const auto eight = play({{"four", 0.f}, {"knock", 0.f}}), four = play({{"eight", 0.f}, {"four", 1.f}, {"knock", 0.f}});
+        CHECK(pitchOf(eight, 0.2, 0.6) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(four, 0.2, 0.6) == doctest::Approx(880.0).epsilon(0.02));
+        CHECK(pitchOf(play({{"four", 0.f}}, 40), 0.2, 0.7) == doctest::Approx(82.41).epsilon(0.02));
+        // Pulling the four foot set in beside the eight adds to the sound.
+        CHECK(rms(play({{"four", 1.f}, {"knock", 0.f}}), 0.15, 0.5) > rms(eight, 0.15, 0.5) * 1.1);
+        // A harpsichord plays as loud however the key is pressed; with touch it answers.
+        CHECK(rms(play({}, 69, 1.4, 30), 0.15, 0.5) == doctest::Approx(rms(plain, 0.15, 0.5)).epsilon(0.02));
+        CHECK(rms(play({{"touch", 1.f}}, 69, 1.4, 30), 0.15, 0.5) < rms(play({{"touch", 1.f}}, 69, 1.4, 120), 0.15, 0.5) * 0.5);
+        // The lute stop is shorter and duller.
+        const auto felt = play({{"four", 0.f}, {"lute", 1.f}});
+        CHECK(rms(felt, 0.8, 1.1) < rms(eight, 0.8, 1.1) * 0.2);
+        const auto feltEarly = part(felt, 0.11, 0.25), openEarly = part(eight, 0.11, 0.25);
+        CHECK(partialAt(feltEarly, 3080.0) / partialAt(feltEarly, 440.0) < partialAt(openEarly, 3080.0) / partialAt(openEarly, 440.0) * 0.5);
+        // Sharper quills are brighter, and a longer decay rings longer.
+        const auto dull = part(play({{"four", 0.f}, {"bright", 0.f}}), 0.11, 0.3), sharp = part(play({{"four", 0.f}, {"bright", 1.f}}), 0.11, 0.3);
+        CHECK(partialAt(sharp, 3960.0) / partialAt(sharp, 440.0) > partialAt(dull, 3960.0) / partialAt(dull, 440.0) * 2);
+        CHECK(rms(play({{"decay", 8.f}}), 1.1, 1.4) > rms(play({{"decay", 0.5f}}), 1.1, 1.4) * 10);
+        // Letting go stops the strings, and the damper knocks as it falls: only then, and only if asked.
+        const auto let = play({{"knock", 0.f}}, 69, 0.4), knocked = play({{"knock", 1.f}}, 69, 0.4);
+        CHECK(rms(let, 0.8, 1.1) < rms(plain, 0.8, 1.1) * 0.02);
+        CHECK(rms(knocked, 0.8, 1.1) < rms(plain, 0.8, 1.1) * 0.02);
+        const auto quietKnock = play({{"knock", 0.f}, {"eight", 0.f}, {"four", 0.f}}, 69, 0.4), loudKnock = play({{"knock", 1.f}, {"eight", 0.f}, {"four", 0.f}}, 69, 0.4);
+        CHECK(peak(quietKnock) < 1e-6);
+        CHECK(rms(loudKnock, 0.0, 0.49) < 1e-6);
+        CHECK(rms(loudKnock, 0.5, 0.52) > 0.003);
+        CHECK(rms(loudKnock, 0.6, 1.0) < 1e-5);
+
+        auto ref = render(*load("instruments/harpsichord.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.5, 50, 100}, {0.3, 0.6, 62, 90}, {0.5, 0.8, 66, 90}, {0.7, 1.0, 69, 80}, {1.0, 2.6, 50, 100}, {1.0, 2.6, 57, 100}, {1.0, 2.6, 66, 100}, {1.4, 2.6, 74, 110}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("harpsichord", ref.audio);
+        checkSpeed("harpsichord (8 notes)", ref);
+    }
+
+    TEST_CASE("timpani: a kettledrum that sings its note, with felt or wood, the edge or the middle of the head, and a roll") {
+        auto m = load("instruments/timpani.dsp");
+        CHECK(m.voices == 6);
+        CHECK(m.processor->isInstrument());
+        auto hit = [](std::map<std::string, float> params, int key = 45, double held = 1.8, int velocity = 100) {
+            return render(*load("instruments/timpani.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto plain = hit({});
+        CHECK(allFinite(plain));
+        CHECK(rms(plain, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain) < 1.0);
+        CHECK(rms(plain, 0.15, 0.5) > 0.02);
+        // The note is there, with the fifth above it and the one close to the octave, and nothing between them.
+        const auto early = part(plain, 0.3, 0.9);
+        CHECK(partialAt(early, 110.0) > 0.02);
+        CHECK(partialAt(early, 165.0) > partialAt(early, 110.0) * 0.15);
+        CHECK(partialAt(early, 218.9) > partialAt(early, 110.0) * 0.05);
+        CHECK(partialAt(early, 137.0) < partialAt(early, 110.0) * 0.1);
+        CHECK(partialAt(early, 190.0) < partialAt(early, 165.0) * 0.2);
+        // Another key, another pitch.
+        const auto high = part(hit({}, 52), 0.3, 0.9);
+        CHECK(partialAt(high, 164.81) > partialAt(high, 110.0) * 5);
+        // Wood is brighter than felt and starts at once.
+        const auto felt = hit({{"mallet", 0.f}}), wood = hit({{"mallet", 1.f}});
+        const auto feltEarly = part(felt, 0.12, 0.4), woodEarly = part(wood, 0.12, 0.4);
+        CHECK((partialAt(woodEarly, 268.4) + partialAt(woodEarly, 317.9)) / partialAt(woodEarly, 110.0)
+              > (partialAt(feltEarly, 268.4) + partialAt(feltEarly, 317.9)) / partialAt(feltEarly, 110.0) * 2);
+        CHECK(rms(wood, 0.1, 0.103) > rms(felt, 0.1, 0.103) * 2);
+        // In the middle of the head it thuds and is gone; near the edge it rings on.
+        const auto middle = hit({{"strike", 1.f}}), rim = hit({{"strike", 0.f}});
+        CHECK(rms(middle, 1.0, 1.3) < rms(rim, 1.0, 1.3) * 0.2);
+        CHECK(partialAt(part(middle, 0.3, 0.9), 165.0) < partialAt(part(rim, 0.3, 0.9), 165.0) * 0.1);
+        // A longer ring rings longer, a hand stops the head when the key comes up, and a soft stroke is quieter.
+        CHECK(rms(hit({{"ring", 8.f}}), 1.4, 1.7) > rms(hit({{"ring", 0.5f}}), 1.4, 1.7) * 10);
+        CHECK(rms(hit({{"release", 0.05f}}, 45, 0.3), 0.9, 1.2) < rms(plain, 0.9, 1.2) * 0.02);
+        CHECK(rms(hit({}, 45, 1.8, 30), 0.15, 0.5) < rms(plain, 0.15, 0.5) * 0.6);
+        // A roll keeps a short drum sounding for as long as the key is held, and stops with it.
+        const auto once = hit({{"ring", 0.4f}}), rolled = hit({{"ring", 0.4f}, {"roll", 10.f}});
+        CHECK(rms(rolled, 1.4, 1.7) > rms(once, 1.4, 1.7) * 20);
+        CHECK(rms(hit({{"ring", 0.4f}, {"roll", 10.f}, {"release", 0.05f}}, 45, 0.6), 1.4, 1.7) < 1e-4);
+
+        auto ref = render(*load("instruments/timpani.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.5, 45, 100}, {0.6, 1.0, 40, 110}, {1.1, 1.3, 45, 70}, {1.3, 1.5, 45, 90}, {1.5, 2.8, 40, 120}, {1.5, 2.8, 47, 110}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("timpani", ref.audio);
+        checkSpeed("timpani (6 notes)", ref);
     }
 
     TEST_CASE("piano: three strings a hair apart, in tune, bright when hit hard, and stopped by the damper") {
@@ -3953,6 +4111,76 @@ TEST_SUITE("modules") {
         checkReference("bassguitar", ref.audio);
         checkSpeed("bass guitar", ref);
     }
+    TEST_CASE("electric guitar: a steel string heard through a pickup, with a tone knob, a palm and some crunch") {
+        auto m = load("instruments/electricguitar.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        auto pluck = [](std::map<std::string, float> params, int key = 57, double held = 1.8, int velocity = 100) {
+            if (!params.count("crunch")) params["crunch"] = 0.f;
+            if (!params.count("tone")) params["tone"] = 1.f;
+            return render(*load("instruments/electricguitar.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // How much of one overtone of the A at 220 Hz there is beside the note itself, between two times.
+        auto share = [&](const AudioData& a, int overtone, double from = 0.15, double to = 0.55) {
+            const auto x = part(a, from, to);
+            return partialAt(x, 220.0 * overtone) / partialAt(x, 220.0);
+        };
+        const auto plain = pluck({});
+        CHECK(allFinite(plain));
+        CHECK(rms(plain, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain) < 1.0);
+        CHECK(rms(plain, 0.15, 0.5) > 0.02);
+        // In tune from the low E of a guitar to the top of the neck.
+        CHECK(pitchOf(plain, 0.2, 0.6, 100.0, 500.0) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(pitchOf(pluck({}, 40), 0.2, 0.9, 50.0, 200.0) == doctest::Approx(82.41).epsilon(0.02));
+        CHECK(pitchOf(pluck({}, 76), 0.2, 0.5, 300.0, 1500.0) == doctest::Approx(659.26).epsilon(0.02));
+        // It rings for seconds, loses its top as it goes, and stops when the key comes up.
+        CHECK(rms(plain, 1.5, 1.8) > 0.1 * rms(plain, 0.2, 0.5));
+        CHECK(share(plain, 5, 1.3, 1.7) < 0.6 * share(plain, 5, 0.15, 0.55));
+        CHECK(rms(pluck({}, 57, 0.3), 0.9, 1.2) < 0.02 * rms(plain, 0.9, 1.2));
+        CHECK(rms(pluck({{"sustain", 0.4f}}), 1.2, 1.5) < 0.1 * rms(plain, 1.2, 1.5));
+        // A pick is brighter than a thumb, and so is a harder touch.
+        const auto finger = pluck({{"pick", 0.f}, {"pickup", 1.f}}), picked = pluck({{"pick", 1.f}, {"pickup", 1.f}});
+        // (One pluck's noise has more of some overtones than others, so the top is taken over several.)
+        auto top = [&](const AudioData& a) {
+            double sum = 0.0;
+            for (int n = 7; n <= 14; ++n) sum += share(a, n, 0.11, 0.3);
+            return sum;
+        };
+        CHECK(top(picked) > 2.0 * top(finger));
+        CHECK(top(pluck({{"pickup", 1.f}}, 57, 1.8, 120)) > 1.3 * top(pluck({{"pickup", 1.f}}, 57, 1.8, 40)));
+        CHECK(rms(pluck({}, 57, 1.8, 30), 0.15, 0.5) < 0.7 * rms(plain, 0.15, 0.5));
+        // The pickup: by the neck every fourth overtone is missing and the note is deep; by the bridge
+        // the fourth is there and the note itself is weaker.
+        const auto neck = pluck({{"pickup", 0.f}, {"pick", 0.6f}}), bridge = pluck({{"pickup", 1.f}, {"pick", 0.6f}});
+        CHECK(share(neck, 4) < 0.2 * share(bridge, 4));
+        CHECK(partialAt(part(bridge, 0.15, 0.55), 220.0) < 0.6 * partialAt(part(neck, 0.15, 0.55), 220.0));
+        // The tone knob takes the top off.
+        CHECK(share(pluck({{"tone", 0.f}, {"pick", 0.6f}}), 6) < 0.2 * share(pluck({{"tone", 1.f}, {"pick", 0.6f}}), 6));
+        // A palm on the strings: a short chug.
+        const auto palmed = pluck({{"mute", 0.8f}});
+        CHECK(rms(palmed, 0.11, 0.2) > 0.15 * rms(plain, 0.11, 0.2));
+        CHECK(rms(palmed, 0.7, 1.0) < 0.05 * rms(plain, 0.7, 1.0));
+        // The amp, pushed, holds the note up and adds overtones of its own.
+        const auto clean = pluck({{"pickup", 0.f}, {"pick", 0.f}}), driven = pluck({{"pickup", 0.f}, {"pick", 0.f}, {"crunch", 1.f}});
+        CHECK(rms(driven, 1.3, 1.7) / rms(driven, 0.15, 0.4) > 1.5 * rms(clean, 1.3, 1.7) / rms(clean, 0.15, 0.4));
+        CHECK(share(driven, 15, 0.6, 1.0) > 2.0 * share(clean, 15, 0.6, 1.0));
+        CHECK(peak(driven) < 1.0);
+
+        auto ref = render(*load("instruments/electricguitar.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.9, 40, 100}, {0.13, 0.9, 47, 95}, {0.16, 0.9, 52, 95}, {0.19, 0.9, 56, 90}, {1.0, 1.3, 64, 110}, {1.3, 1.6, 67, 100}, {1.6, 2.8, 69, 110}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("electricguitar", ref.audio);
+        checkSpeed("electric guitar (7 notes)", ref);
+    }
 
     TEST_CASE("bass: one note at a time, the pitch slides between held notes, and the filter snaps shut") {
         auto m = load("instruments/bass.dsp", {{"sub", 0.f}, {"drive", 0.f}});
@@ -4378,6 +4606,89 @@ TEST_SUITE("modules") {
             }
         }
         CHECK(files >= 20);
+    }
+
+    TEST_CASE("clipper: peaks are cut at the ceiling, what is under it passes untouched, and soft rounds the corner") {
+        auto with = [](std::map<std::string, float> p, const AudioData& in) {
+            return render(*load("effects/clipper.dsp", std::move(p)).processor, 1.0, &in).audio;
+        };
+        const double ceiling = std::pow(10.0, -6.0 / 20.0);
+        // A loud tone is cut flat at the ceiling, and that makes overtones.
+        const auto loud = sine(200.0, 1.0, 0.9);
+        const auto hard = with({{"ceiling", -6.f}, {"soft", 0.f}}, loud);
+        CHECK(allFinite(hard));
+        CHECK(peak(hard) <= ceiling * 1.001);
+        CHECK(peak(hard) > ceiling * 0.99);
+        CHECK(partialAt(hard, 600.0) > 0.03);
+        // A tone under the ceiling comes out exactly as it went in, soft or not, with no delay.
+        const auto quiet = sine(200.0, 1.0, 0.1);
+        for (float soft : {0.f, 1.f}) {
+            const auto same = with({{"ceiling", -6.f}, {"soft", soft}}, quiet);
+            for (size_t i = 0; i < quiet.numFrames(); i += 97) CHECK(same.channels[0][i] == doctest::Approx(quiet.channels[0][i]).epsilon(1e-5));
+        }
+        // Soft never passes the ceiling either, starts bending sooner, and has less of the high overtones.
+        const auto round = with({{"ceiling", -6.f}, {"soft", 1.f}}, loud);
+        CHECK(peak(round) <= ceiling * 1.001);
+        CHECK(partialAt(round, 200.0) < partialAt(hard, 200.0));
+        CHECK(partialAt(round, 3000.0) + partialAt(round, 3400.0) < (partialAt(hard, 3000.0) + partialAt(hard, 3400.0)) * 0.5);
+        // Gain pushes a quiet tone into the ceiling, and level turns the result up afterwards.
+        const auto pushed = with({{"ceiling", -6.f}, {"soft", 0.f}, {"gain", 20.f}}, quiet);
+        CHECK(peak(pushed) == doctest::Approx(ceiling).epsilon(0.01));
+        const auto up = with({{"ceiling", -6.f}, {"soft", 0.f}, {"gain", 20.f}, {"level", 3.f}}, quiet);
+        CHECK(peak(up) == doctest::Approx(ceiling * std::pow(10.0, 3.0 / 20.0)).epsilon(0.01));
+        // Listen plays only what was cut off: nothing for the quiet tone, the tips for the loud one.
+        CHECK(peak(with({{"ceiling", -6.f}, {"soft", 0.f}, {"listen", 1.f}}, quiet)) < 1e-6);
+        const auto tips = with({{"ceiling", -6.f}, {"soft", 0.f}, {"listen", 1.f}}, loud);
+        CHECK(peak(tips) == doctest::Approx(0.9 - ceiling).epsilon(0.02));
+
+        const auto in = phrase(3.0);
+        auto ref = render(*load("effects/clipper.dsp", {{"gain", 9.f}}).processor, 3.0, &in);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("clipper", ref.audio);
+        checkSpeed("clipper", ref);
+    }
+
+    TEST_CASE("dehiss: hiss by itself is taken down, a bright sound opens the filter, and a low note does not hide the hiss") {
+        auto with = [](std::map<std::string, float> p, const AudioData& in) {
+            return render(*load("effects/dehiss.dsp", std::move(p)).processor, 1.0, &in).audio;
+        };
+        auto plus = [](AudioData a, const AudioData& b) {
+            for (size_t ch = 0; ch < a.channels.size(); ++ch)
+                for (size_t i = 0; i < a.numFrames(); ++i) a.channels[ch][i] += b.channels[ch][i];
+            return a;
+        };
+        // Quiet hiss alone: its top comes down a long way and its bottom stays.
+        const auto noise = hiss(1.0, 0.003);
+        const auto cleaned = with({}, noise);
+        CHECK(allFinite(cleaned));
+        CHECK(bandAt(cleaned, 6000.0, 10000.0) < bandAt(noise, 6000.0, 10000.0) * 0.25);
+        CHECK(bandAt(cleaned, 100.0, 600.0) > bandAt(noise, 100.0, 600.0) * 0.85);
+        // More amount takes more, and at 0 the sound is exactly as it came.
+        CHECK(bandAt(with({{"amount", 0.4f}}, noise), 6000.0, 10000.0) > bandAt(cleaned, 6000.0, 10000.0) * 1.5);
+        const auto same = with({{"amount", 0.f}}, noise);
+        for (size_t i = 0; i < noise.numFrames(); i += 97) CHECK(same.channels[0][i] == doctest::Approx(noise.channels[0][i]).epsilon(1e-5));
+        // A filter that comes less far down leaves the middle of the hiss alone.
+        CHECK(bandAt(with({{"down to", 8000.f}}, noise), 3000.0, 5000.0) > bandAt(with({{"down to", 500.f}}, noise), 3000.0, 5000.0) * 2);
+        // A bright sound over the threshold opens the filter: it passes nearly whole.
+        const auto bright = sine(7000.0, 1.0, 0.3);
+        CHECK(partialAt(with({}, bright), 7000.0) > 0.3 * 0.85);
+        // A low note does not open it: the note passes and the hiss above it still comes down.
+        const auto low = plus(sine(200.0, 1.0, 0.4), noise);
+        const auto lowCleaned = with({}, low);
+        CHECK(partialAt(lowCleaned, 200.0) == doctest::Approx(0.4).epsilon(0.03));
+        CHECK(bandAt(lowCleaned, 6000.0, 10000.0) < bandAt(low, 6000.0, 10000.0) * 0.3);
+        // With a threshold under the hiss, nothing counts as hiss and the top stays.
+        CHECK(bandAt(with({{"threshold", -80.f}}, noise), 6000.0, 10000.0) > bandAt(noise, 6000.0, 10000.0) * 0.8);
+        // Listen plays what is taken out: for hiss alone, most of its top.
+        CHECK(bandAt(with({{"listen", 1.f}}, noise), 6000.0, 10000.0) > bandAt(noise, 6000.0, 10000.0) * 0.6);
+
+        auto in = plus(phrase(3.0), hiss(3.0, 0.004));
+        auto ref = render(*load("effects/dehiss.dsp").processor, 3.0, &in);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("dehiss", ref.audio);
+        checkSpeed("dehiss", ref);
     }
 
     TEST_CASE("limiter: nothing passes the ceiling, quiet sound is left alone, and it says how late it is") {

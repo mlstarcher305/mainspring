@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Clean, both pickups", "values": {} },
+    { "name": "Neck, warm", "values": { "pickup": 0, "tone": 0.5, "pick": 0.4, "crunch": 0 } },
+    { "name": "Bridge, bright", "values": { "pickup": 1, "tone": 0.9, "pick": 0.8 } },
+    { "name": "Palm muted chug", "values": { "pickup": 0.9, "mute": 0.7, "pick": 0.9, "crunch": 0.5 } },
+    { "name": "Crunch chords", "values": { "pickup": 0.8, "crunch": 0.7, "tone": 0.6 } },
+    { "name": "Jazz box", "values": { "pickup": 0, "tone": 0.25, "pick": 0.2, "crunch": 0, "sustain": 5 } },
+    { "name": "Funk scratch", "values": { "pickup": 0.75, "pick": 0.9, "tone": 0.85, "sustain": 3, "release": 0.05, "crunch": 0 } },
+    { "name": "Long singing lead", "values": { "pickup": 0.2, "crunch": 1, "sustain": 20, "tone": 0.55 } }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Dropped ball", "values": {} },
+    { "name": "Ping pong ball", "values": { "first": 180, "bounces": 10, "springy": 0.82, "fade": 0.85 } },
+    { "name": "Heavy ball", "values": { "first": 500, "bounces": 4, "springy": 0.6, "fade": 0.6 } },
+    { "name": "Coin spinning down", "values": { "first": 120, "bounces": 12, "springy": 0.9, "fade": 0.9 } },
+    { "name": "One late knock", "values": { "first": 350, "bounces": 1, "fade": 0.6 } },
+    { "name": "Flam", "values": { "first": 40, "bounces": 2, "springy": 0.6, "fade": 0.7 } }
+  ]
+}

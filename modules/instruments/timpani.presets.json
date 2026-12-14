@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Felt mallets", "values": {} },
+    { "name": "Wooden sticks", "values": { "mallet": 1, "ring": 2.5 } },
+    { "name": "Soft and far away", "values": { "mallet": 0, "ring": 4, "volume": -12 } },
+    { "name": "Roll for held keys", "values": { "roll": 11, "mallet": 0.3, "release": 1 } },
+    { "name": "Slow funeral roll", "values": { "roll": 6, "mallet": 0.2, "ring": 4 } },
+    { "name": "Middle of the head", "values": { "strike": 1, "mallet": 0.6 } },
+    { "name": "Damped by hand", "values": { "ring": 1, "release": 0.08, "mallet": 0.6 } },
+    { "name": "Long hall notes", "values": { "ring": 8, "release": 3, "mallet": 0.35 } }
+  ]
+}

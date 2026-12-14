@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Eight and four", "values": {} },
+    { "name": "Single eight", "values": { "four": 0 } },
+    { "name": "Four foot alone", "values": { "eight": 0, "four": 1 } },
+    { "name": "Lute stop", "values": { "four": 0, "lute": 1, "knock": 0.2 } },
+    { "name": "Full and bright", "values": { "four": 1, "bright": 1, "decay": 4 } },
+    { "name": "Soft quills", "values": { "four": 0.3, "bright": 0.3, "decay": 2.5 } },
+    { "name": "With touch", "values": { "touch": 0.8, "four": 0.4 } },
+    { "name": "Old and clattery", "values": { "four": 0.6, "knock": 1, "bright": 0.85, "decay": 2 } }
+  ]
+}

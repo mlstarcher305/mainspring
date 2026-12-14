@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Heard on a phone", "values": {} },
+    { "name": "Small speakers only", "values": { "frequency": 110, "drive": 0.7, "amount": 0.6, "low": 0 } },
+    { "name": "Follow the bass line", "values": { "frequency": 120, "drive": 0.4, "amount": 0.3 } },
+    { "name": "808 that carries", "values": { "frequency": 70, "drive": 0.8, "amount": 0.6 } },
+    { "name": "Kick with a knock", "values": { "frequency": 80, "drive": 0.6, "amount": 0.45, "low": 0.8 } },
+    { "name": "Headroom back", "values": { "frequency": 60, "drive": 0.6, "amount": 0.5, "low": 0.3 } },
+    { "name": "Just a touch", "values": { "drive": 0.3, "amount": 0.2 } }
+  ]
+}

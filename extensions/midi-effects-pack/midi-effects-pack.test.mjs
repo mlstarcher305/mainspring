@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its seventeen MIDI effects show up and load into a MIDI track', async () => {
+test('its nineteen MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Note echo', 'One note', 'Pedal', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Bounce', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Mirror', 'Note echo', 'One note', 'Pedal', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -549,6 +549,67 @@ test('Pedal: one low note sounds from the first key to the last, at the root of 
   // Other messages pass, and all notes off lets go of the pedal.
   assert.deepEqual(fx.block([[0xe0, 0, 64, 2], [0xb0, 123, 0, 9]]), [[0xe0, 0, 64, 2], [0x80, 33, 0, 9], [0xb0, 123, 0, 9]]);
   assert.deepEqual(fx.block([[0x80, 60, 0, 0]]), [[0x80, 60, 0, 0]]);
+});
+
+test('Mirror: the keyboard turned upside down around one note, kept to the key or sounding with the notes played', async () => {
+  const fx = await load('mirror');
+  assert.deepEqual(fx.params.map((p) => p.id), ['middle', 'inKey', 'plays']);
+  // Around D4 (62) a key two above plays the note two below, and the middle note stays.
+  assert.deepEqual(fx.block([[0x90, 64, 100, 5], [0x90, 62, 90, 6]]), [[0x90, 60, 100, 5], [0x90, 62, 90, 6]]);
+  assert.deepEqual(fx.block([[0x80, 64, 0, 1], [0x80, 62, 0, 2]]), [[0x80, 60, 0, 1], [0x80, 62, 0, 2]]);
+  // A C major chord around middle C comes out as F minor's notes: C, A flat, F.
+  fx.set('middle', 60);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x90, 64, 100, 0], [0x90, 67, 100, 0]]), [[0x90, 60, 100, 0], [0x90, 56, 100, 0], [0x90, 53, 100, 0]]);
+  // A note-off ends the note its key started, even when the middle has moved since.
+  fx.set('middle', 62);
+  assert.deepEqual(fx.block([[0x80, 64, 0, 3], [0x80, 67, 0, 4], [0x80, 60, 0, 5]]), [[0x80, 56, 0, 3], [0x80, 53, 0, 4], [0x80, 60, 0, 5]]);
+  // Kept to C major around middle C: A flat (56) moves down to G (55), and notes already in the key stay.
+  fx.set('middle', 60);
+  fx.set('inKey', 1);
+  fx.harmony(0, 0xab5);
+  assert.deepEqual(fx.block([[0x90, 64, 100, 0], [0x90, 67, 100, 1]]), [[0x90, 55, 100, 0], [0x90, 53, 100, 1]]);
+  assert.deepEqual(fx.block([[0x80, 64, 0, 0], [0x80, 67, 0, 1]]), [[0x80, 55, 0, 0], [0x80, 53, 0, 1]]);
+  // With no key on the clock nothing is moved.
+  fx.harmony(0, 0);
+  assert.deepEqual(fx.block([[0x90, 64, 100, 0], [0x80, 64, 0, 9]]), [[0x90, 56, 100, 0], [0x80, 56, 0, 9]]);
+  // Both: the note played and its mirror, and the middle note only once.
+  fx.set('inKey', 0);
+  fx.set('plays', 1);
+  assert.deepEqual(fx.block([[0x90, 65, 80, 0], [0x90, 60, 70, 2]]), [[0x90, 65, 80, 0], [0x90, 55, 80, 0], [0x90, 60, 70, 2]]);
+  // Pressure on a key goes to both of its notes, and a key struck twice ends its first notes.
+  assert.deepEqual(fx.block([[0xa0, 65, 40, 0], [0x90, 65, 90, 4]]), [[0xa0, 65, 40, 0], [0xa0, 55, 40, 0], [0x80, 65, 0, 4], [0x80, 55, 0, 4], [0x90, 65, 90, 4], [0x90, 55, 90, 4]]);
+  // Other messages pass, and all notes off ends what is sounding.
+  assert.deepEqual(fx.block([[0xe0, 0, 64, 2], [0xb0, 123, 0, 9]]), [[0xe0, 0, 64, 2], [0x80, 60, 0, 9], [0x80, 65, 0, 9], [0x80, 55, 0, 9], [0xb0, 123, 0, 9]]);
+  assert.deepEqual(fx.block([[0x80, 65, 0, 0]]), []);
+  // A mirror that would fall off the keyboard plays nothing.
+  fx.set('plays', 0);
+  fx.set('middle', 24);
+  assert.deepEqual(fx.block([[0x90, 100, 100, 0], [0x80, 100, 0, 5]]), []);
+});
+
+test('Bounce: a note comes again like a dropped ball, sooner and softer each time, in the order it sounds', async () => {
+  const fx = await load('bounce');
+  assert.deepEqual(fx.params.map((p) => p.id), ['first', 'bounces', 'springy', 'fade']);
+  fx.set('first', 250);
+  fx.set('bounces', 3);
+  fx.set('springy', 0.5);
+  fx.set('fade', 0.5);
+  // 250 ms is 12000 samples: bounces at 12000, 18000 and 21000, each half as loud and held for half the next gap.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x80, 60, 0, 100]], 24000), [
+    [0x90, 60, 100, 0], [0x80, 60, 0, 100],
+    [0x90, 60, 50, 12000], [0x80, 60, 0, 15000],
+    [0x90, 60, 25, 18000], [0x80, 60, 0, 19500],
+    [0x90, 60, 12, 21000], [0x80, 60, 0, 21750],
+  ]);
+  // Across blocks the bounces arrive where they fall, and a note played meanwhile takes its place among them.
+  assert.deepEqual(fx.block([[0x90, 64, 80, 500]], 12000), [[0x90, 64, 80, 500]]);
+  assert.deepEqual(fx.block([[0x90, 67, 100, 400], [0x80, 64, 0, 600]], 12000), [[0x90, 67, 100, 400], [0x90, 64, 40, 500], [0x80, 64, 0, 600], [0x80, 64, 0, 3500], [0x90, 64, 20, 6500], [0x80, 64, 0, 8000], [0x90, 64, 10, 9500], [0x80, 64, 0, 10250]]);
+  // A bounce softer than the softest note is left out: 3 fades to 1.5, then to nothing.
+  fx.block([[0x80, 67, 0, 0]], 48000);
+  assert.deepEqual(fx.block([], 48000), []);
+  assert.deepEqual(fx.block([[0x90, 72, 3, 0]], 24000), [[0x90, 72, 3, 0], [0x90, 72, 1, 12000], [0x80, 72, 0, 15000]]);
+  // Other messages pass in their place, and all notes off stops the bounces still to come.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0xe0, 0, 64, 5], [0xb0, 123, 0, 9]], 24000).filter((m) => (m[0] & 0xf0) !== 0x80), [[0xe0, 0, 64, 5], [0xb0, 123, 0, 9]]);
 });
 
 test('the presets beside the effects name parameters the effect has, at values it takes', async () => {

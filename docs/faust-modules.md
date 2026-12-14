@@ -12,6 +12,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Piano | `modules/instruments/piano.dsp` | A piano made of strings: a felt hammer on three strings a hair apart, from a soft felted upright to a bright grand or a bar-room piano, 16 voices |
 | Electric Piano | `modules/instruments/keys.dsp` | FM electric piano: round when played softly, barking when played hard, with a bell at the start of each note and a sway between the sides, 12 voices |
 | Clav | `modules/instruments/clav.dsp` | Electric clavichord for funk: short struck strings through two pickups that pull together or against each other, stopped dead on key up, 10 voices |
+| Harpsichord | `modules/instruments/harpsichord.dsp` | Quill-plucked strings from a keyboard, with an octave set, a lute stop and the knock of the dampers, 12 voices |
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | 808 Bass | `modules/instruments/bass808.dsp` | The long booming bass of hip-hop: a sine that drops onto its note like a kick and rings for seconds, with drive for small speakers and slides between notes |
@@ -26,11 +27,13 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
+| Electric Guitar | `modules/instruments/electricguitar.dsp` | A solid electric guitar plugged straight in: neck or bridge pickup, a tone knob, palm mutes and a little crunch, ready for the Amp, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
+| Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
@@ -66,6 +69,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
 | Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
+| Clipper | `modules/effects/clipper.dsp` | Cuts the tops off peaks so drums and whole mixes can go louder with no pumping and no delay |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Harmonic Tremolo | `modules/effects/harmtrem.dsp` | The lows and the highs rise and fall in turn, so the colour throbs while the loudness stays (depth, rate or division, split, spread) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
@@ -77,6 +81,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
 | Widen | `modules/effects/widen.dsp` | Makes a narrow sound wide in a way that vanishes in mono, with the bass left in the middle (amount, size, bass) |
 | Dehum | `modules/effects/dehum.dsp` | Takes 50 or 60 Hz mains hum and the buzz above it out with narrow notches (mains, tune, notches, narrow) |
+| Dehiss | `modules/effects/dehiss.dsp` | Takes tape and amp hiss down by closing a filter over the top whenever there is nothing but hiss up there |
 | Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
@@ -85,6 +90,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
 | Rotary | `modules/effects/rotary.dsp` | A cabinet with a turning horn and drum: stop, slow or fast, with the wind-up between them, drive and two microphones |
 | Exciter | `modules/effects/exciter.dsp` | Adds overtones above the top of the sound, for air and presence an EQ cannot give: frequency, drive, amount, listen |
+| Bass Enhancer | `modules/effects/bassenhancer.dsp` | Adds overtones above the bass so it is heard on small speakers that cannot play the bottom itself |
 | Ring Mod | `modules/effects/ringmod.dsp` | Ring modulator and frequency shifter: bells, robots, shimmer and metal (mode, frequency, spread, mix) |
 | Resonator | `modules/effects/resonator.dsp` | Four tuned strings that ring a chord when sound passes through (note, chord, decay, tone, spread, mix) |
 | Pitch Shifter | `modules/effects/pitch.dsp` | Moves the sound up or down in pitch without changing its length (pitch, fine, grain, feedback, mix) |
@@ -265,6 +271,26 @@ on after it stops, so set `tuning` to the home note of the piece.
 
 Sliding up on a note (MPE timbre) makes that note buzz more. Kind: Plucked.
 
+### Electric Guitar
+
+A solid electric guitar plugged straight in: steel strings heard through a pickup, with no wooden box to
+speak for them. It is made to go into the Amp, Overdrive and Fuzz effects, which is where an electric guitar
+gets most of its sound; `crunch` is a small amp of its own for when there is nothing after it.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pick | 0 to 1 | 0.6 | From a soft thumb (0) to a hard pick (1) |
+| pickup | 0 to 1 | 0.5 | Where the string is heard: 0 by the neck (round, warm), 1 by the bridge (thin, biting) |
+| tone | 0 to 1 | 0.7 | The tone knob: how much of the top is let through |
+| sustain | 0.3 to 30 s | 8 | How long an open A string rings; higher notes ring for less |
+| mute | 0 to 1 | 0 | The side of the hand resting on the strings: the short chug of rhythm parts |
+| crunch | 0 to 1 | 0.15 | How hard the amp is pushed: it holds notes up and makes chords grind |
+| release | 0.01 to 3 s | 0.15 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Sliding up on a note (MPE timbre) picks that note harder, and pressing on it damps it. For a strummed chord,
+put the Strum MIDI effect in front. Kind: Plucked.
+
 ### Lead
 
 A synth for melodies that plays one note at a time. Two oscillators go through a filter that follows the keys.
@@ -327,6 +353,25 @@ notes at once.
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressing harder on a key (pressure) or sliding up (timbre) brightens that note.
+
+### Timpani
+
+Kettledrums, the tuned drums at the back of an orchestra. A drum head alone has no clear pitch, but the air
+in the kettle under it pulls the ways the head moves into line: the note, one a fifth above (1.5 times), one
+close to the octave (1.99) and two more above (2.44 and 2.89), which is why a timpani sings a note. Each is
+its own sine with its own fade; a short thud below the note and a puff of noise make the stroke.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| mallet | 0 to 1 | 0.4 | From soft felt (round, no attack) to wood (hard and bright) |
+| ring | 0.2 to 10 s | 3 | How long a low A rings; higher drums ring for less |
+| strike | 0 to 1 | 0.15 | Where the head is hit: 0 near the edge (sings), 1 in the middle (thuds and is gone) |
+| roll | 0 to 16 Hz | 0 | Holding a key repeats the stroke this fast; 0 is one stroke |
+| release | 0.02 to 5 s | 0.6 | How fast a hand stops the head when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Real timpani play from about D2 to A3 (keys 38 to 57); outside that it is a drum no orchestra has. Sliding
+up on a note (MPE timbre) makes that stroke harder. Kind: Percussion.
 
 ### Bow
 
@@ -521,6 +566,26 @@ stopped dead by a strip of yarn when the key comes up.
 Play it short and rhythmic. Auto Wah after it is the classic pairing, and Phaser the other one. Sliding up on
 a note hits it harder and pressing on it damps it.
 
+### Harpsichord
+
+Strings plucked by quills from a keyboard. Every key plucks up to two strings: one at the pitch of the key
+(the eight foot set) and one an octave above it (the four foot set), which a player pulls in and out with
+stops. A key plucks as hard however it is pressed, as on the real thing, unless `touch` is turned up. When a
+key comes up its damper stops the strings and falls back with a small knock.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| eight | 0 to 1 | 1 | How loud the strings at the pitch of the key are |
+| four | 0 to 1 | 0.5 | How loud the strings an octave above are |
+| lute | 0 to 1 | 0 | Felt on the strings: shorter and duller, the lute stop |
+| bright | 0 to 1 | 0.7 | How sharp the quills are |
+| decay | 0.2 to 10 s | 3 | How long a middle C rings; higher notes ring for less |
+| touch | 0 to 1 | 0 | How much a harder press plays louder: 0 not at all, as on a harpsichord |
+| knock | 0 to 1 | 0.3 | How loud the damper is when a key comes up |
+| volume | -60 to 6 dB | -8 | Output level |
+
+Kind: Keys.
+
 ### Organ
 
 | Parameter | Range | Start | What it does |
@@ -696,6 +761,25 @@ works on whole lines, such as a singer who moves around the microphone or takes 
 
 It also holds still in the moment a sound stops or starts, so a gap does not send the fader up. Both sides get
 the same turn. It starts with the fader in the middle, so the first seconds of a project are as they came.
+
+### Dehiss
+
+Takes tape hiss, amp hiss and preamp noise down. Hiss is steady and quiet, and it is only heard when nothing
+louder is playing up where it lives. So a filter closes over the top of the sound whenever the top has nothing
+but hiss in it, and opens the moment a cymbal, a consonant or a pick comes along. Both sides are heard together
+and move together. A low note does not open the filter, so the hiss over a bass or a kick comes down too.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| threshold | -80 to -20 dB | -50 | A top quieter than this is taken to be hiss |
+| amount | 0 to 1 | 0.8 | How much of the hiss is taken out; 0 leaves the sound exactly as it came |
+| down to | 500 to 8000 Hz | 2500 | How far down the filter comes when it closes |
+| release | 20 to 1000 ms | 120 | How fast the filter closes again after a sound |
+| listen | Off, On | Off | On plays only what is being taken out |
+
+Find a moment with nothing but hiss, turn `listen` on and raise `threshold` until the hiss is heard, then play
+the music: if cymbal tails or breaths show up in what is taken out, lower the threshold or raise `down to`.
+For mains hum use Dehum.
 
 ### Dehum
 
@@ -1157,6 +1241,43 @@ only those back. It opens up a dull voice or an old sample where an EQ has nothi
 
 Turn `listen` on, set `frequency` and `drive` until what you hear is bright but not gritty, turn it off and
 bring `amount` up from zero until you miss it when the effect is bypassed.
+
+### Bass Enhancer
+
+Makes bass heard on speakers that cannot play it. The bottom of the sound is taken aside, pushed until it
+grows overtones above itself, and those are added back. A phone cannot play a 50 Hz note, but it plays the
+note's overtones at 100 and 150 Hz and the ear fills in the note under them. On big speakers the same
+overtones make a bass line easier to follow.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| frequency | 40 to 250 Hz | 90 | Only what is below this is used to make overtones |
+| drive | 0 to 1 | 0.5 | How hard that part is pushed: more drive, more overtones |
+| amount | 0 to 1 | 0.4 | How much of the new overtones is added |
+| low | 0 to 1 | 1 | How much of the real bottom stays: 1 all of it, 0 none, which gives headroom back |
+| listen | Off, On | Off | On plays only what is being added |
+
+With `amount` at 0 and `low` at 1 the sound passes exactly as it came. Turn `listen` on to hear what is being
+added, set `frequency` just above the lowest notes of the part, and check the result on the smallest speaker
+you have. The Sub effect does the opposite job: it adds a tone below the note.
+
+### Clipper
+
+Cuts the tops off peaks. A limiter turns the whole sound down for a moment when a peak comes; a clipper
+leaves everything alone except the peak itself, which it flattens. On drums that is often the better trade:
+the hit loses a tip nobody hears, nothing pumps, and the track can go louder. It adds no delay, and anything
+under the ceiling passes exactly as it came. Pushed hard it is a distortion.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| gain | 0 to 24 dB | 0 | Turns the sound up into the clipper |
+| ceiling | -24 to 0 dB | -3 | The level nothing gets past |
+| soft | 0 to 1 | 0.3 | 0 cuts flat at the ceiling; higher starts rounding the peak off below it, which sounds smoother |
+| level | -24 to 12 dB | 0 | Turns the result up or down afterwards |
+| listen | Off, On | Off | On plays only what is being cut off |
+
+Turn `listen` on and bring `gain` up until you hear short ticks on the hits and nothing between them, then turn
+it off. If what you hear with `listen` on has pitch or words in it, it is cutting too much.
 
 ### Plate
 
