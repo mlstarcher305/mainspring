@@ -12,7 +12,11 @@ namespace signalbox::api {
 
 namespace {
 json markerJson(const MarkerInfo& m) {
-    return {{"id", m.id}, {"name", m.name}, {"seconds", m.seconds}, {"colour", m.colour < 0 ? json(nullptr) : json(m.colour)}};
+    return {{"id", m.id},
+            {"name", m.name},
+            {"seconds", m.seconds},
+            {"colour", m.colour < 0 ? json(nullptr) : json(m.colour)},
+            {"end", m.end > m.seconds ? json(m.end) : json(nullptr)}};
 }
 }  // namespace
 
@@ -32,6 +36,15 @@ void SessionApi::bindMarkers() {
     api_.on("markers.add", [this, find](const json& p, CallContext&) {
         const int colour = p.contains("colour") && p["colour"].is_number_integer() ? p["colour"].get<int>() : -1;
         const auto id = session_.addMarker(p["seconds"].get<double>(), p.value("name", std::string()), colour);
+        if (p.contains("end") && p["end"].is_number()) {
+            MarkerInfo m = find(id);
+            m.end = p["end"].get<double>();
+            std::string error;
+            if (!session_.updateMarker(m, error, true)) {
+                session_.removeMarker(id);
+                throw ApiError(errc::InvalidValue, error);
+            }
+        }
         return markerJson(find(id));
     });
     api_.on("markers.writeForm", [this, find](const json& p, CallContext&) {
@@ -58,8 +71,10 @@ void SessionApi::bindMarkers() {
         if (p.contains("name")) m.name = p["name"].get<std::string>();
         if (p.contains("seconds")) m.seconds = p["seconds"].get<double>();
         if (p.contains("colour")) m.colour = p["colour"].is_number_integer() ? p["colour"].get<int>() : -1;
+        const bool endGiven = p.contains("end");
+        if (endGiven) m.end = p["end"].is_number() ? p["end"].get<double>() : -1.0;
         std::string error;
-        if (!session_.updateMarker(m, error)) throw ApiError(errc::InvalidValue, error);
+        if (!session_.updateMarker(m, error, endGiven)) throw ApiError(errc::InvalidValue, error);
         return markerJson(find(m.id));
     });
     api_.on("markers.duplicateSection", [this, find](const json& p, CallContext&) {

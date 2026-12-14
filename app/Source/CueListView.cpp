@@ -11,7 +11,7 @@ namespace signalbox::app {
 
 namespace {
 
-constexpr int kRowHeight = 36;
+constexpr int kRowHeight = 56;  // name on the first line, "Then:" and its drop-down on the second
 
 juce::String clockText(double seconds) {
     if (seconds < 0) return "--:--";
@@ -19,14 +19,18 @@ juce::String clockText(double seconds) {
     return juce::String(total / 60) + ":" + juce::String(total % 60).paddedLeft('0', 2);
 }
 
-const char* followGlyph(CueFollow f) {
-    switch (f) {
-        case CueFollow::Stop: return "Stop";
-        case CueFollow::Wait: return "Wait";
-        case CueFollow::Loop: return "Loop";
+// The follow action as its drop-down shows it.
+juce::String followLabel(const CueInfo& q) {
+    switch (q.follow) {
+        case CueFollow::Stop: return "STOP";
+        case CueFollow::Wait:
+            return "WAIT " + juce::String(q.wait, q.wait < 10 && std::abs(q.wait - std::round(q.wait)) > 1e-6 ? 1 : 0) + " s";
+        case CueFollow::Loop:
+            return q.loopFrom > 0 ? "LOOP BARS " + juce::String(q.loopFrom) + (q.loopTo != q.loopFrom ? "-" + juce::String(q.loopTo) : juce::String())
+                                  : juce::String("LOOP THE CUE");
         case CueFollow::Next: break;
     }
-    return "Next";
+    return "PLAY NEXT";
 }
 
 }  // namespace
@@ -74,39 +78,46 @@ public:
         g.drawHorizontalLine(getHeight() - 1, 0.0f, static_cast<float>(getWidth()));
 
         r.reduce(6, 0);
+        auto top = r.removeFromTop(30);
+        auto second = r.reduced(0, 3);
         g.setColour(t.textDim);
         g.setFont(t.mono(t.smallFontSize));
-        g.drawText(juce::String(index_ + 1), r.removeFromLeft(22), juce::Justification::centredLeft);
+        g.drawText(juce::String(index_ + 1) + ".", top.removeFromLeft(26), juce::Justification::centredLeft);
 
-        // Follow chip on the right.
-        chip_ = r.removeFromRight(64).reduced(0, 7);
+        top.removeFromRight(2);
+        auto times = top.removeFromRight(92);
+        g.drawText(q.skip ? juce::String("skipped")
+                   : span.start < 0 ? juce::String("no marker")
+                                    : clockText(span.start) + (span.end >= 0 ? " - " + clockText(span.end) : juce::String(" ->")),
+                   times, juce::Justification::centredRight);
+        top.removeFromRight(6);
+        g.setColour(q.skip ? t.textDim : span.start < 0 ? t.error : t.text);
+        g.setFont(t.font(t.fontSize, true));
+        juce::String title = owner_.titleOf(index_);
+        if (queued) title << "  (next " << (owner_.state_.queuedWhen == "bar" ? "bar" : "at end") << ")";
+        g.drawText(title, top, juce::Justification::centredLeft, true);
+
+        // Second line: "Then:" and a drop-down with the follow action.
+        second.removeFromLeft(26);
+        g.setColour(t.textDim);
+        g.setFont(t.font(t.smallFontSize));
+        g.drawText("Then:", second.removeFromLeft(40), juce::Justification::centredLeft);
         const juce::Colour chipColour = q.follow == CueFollow::Loop   ? t.automation
                                         : q.follow == CueFollow::Stop ? t.record
                                         : q.follow == CueFollow::Wait ? t.warning
                                                                       : t.textDim;
-        g.setColour(chipColour.withAlpha(0.18f));
+        chip_ = second.removeFromLeft(juce::jmin(150, second.getWidth()));
+        g.setColour(chipColour.withAlpha(0.14f));
         g.fillRoundedRectangle(chip_.toFloat(), t.radius);
         g.setColour(chipColour);
         g.drawRoundedRectangle(chip_.toFloat().reduced(0.5f), t.radius, 1.0f);
+        auto inside = chip_.reduced(8, 0);
+        auto arrow = inside.removeFromRight(10).toFloat().withSizeKeepingCentre(8.0f, 5.0f);
+        juce::Path p;
+        p.addTriangle(arrow.getX(), arrow.getY(), arrow.getRight(), arrow.getY(), arrow.getCentreX(), arrow.getBottom());
+        g.fillPath(p);
         g.setFont(t.font(t.smallFontSize, true));
-        juce::String chipText = followGlyph(q.follow);
-        if (q.follow == CueFollow::Wait) chipText << " " << juce::String(q.wait, q.wait < 10 && std::abs(q.wait - std::round(q.wait)) > 1e-6 ? 1 : 0) << "s";
-        g.drawText(chipText, chip_, juce::Justification::centred);
-
-        r.removeFromRight(8);
-        auto times = r.removeFromRight(92);
-        g.setColour(t.textDim);
-        g.setFont(t.mono(t.smallFontSize));
-        g.drawText(span.start < 0 ? juce::String("no marker")
-                                  : clockText(span.start) + (span.end >= 0 ? " - " + clockText(span.end) : juce::String(" ->")),
-                   times, juce::Justification::centredRight);
-
-        r.removeFromRight(6);
-        g.setColour(span.start < 0 ? t.error : t.text);
-        g.setFont(t.font(t.fontSize, current));
-        juce::String title = owner_.titleOf(index_);
-        if (queued) title << "  (next " << (owner_.state_.queuedWhen == "bar" ? "bar" : "at end") << ")";
-        g.drawText(title, r, juce::Justification::centredLeft, true);
+        g.drawText(followLabel(q), inside, juce::Justification::centredLeft, true);
     }
 
     void mouseDown(const juce::MouseEvent& e) override {
@@ -135,6 +146,8 @@ public:
         owner_.dragFrom_ = -1;
         owner_.dragTarget_ = -1;
         if (from >= 0 && to >= 0 && to != from && e.getDistanceFromDragStart() >= 4) owner_.moveRow(from, to);
+        else if (e.getDistanceFromDragStart() < 4 && !e.mods.isPopupMenu() && !chip_.contains(e.getPosition()))
+            owner_.select(index_);
         owner_.rowsHolder_.repaint();
     }
     void mouseDoubleClick(const juce::MouseEvent& e) override {
@@ -172,12 +185,9 @@ CueListView::CueListView(Session& session, Mode mode) : session_(session), mode_
     addChildComponent(cancelButton_);
 
     if (mode_ == Mode::List) {
-        addButton_.setTooltip("Add a cue that starts at a marker");
+        addButton_.setTooltip("Add a cue (a marker) at the playhead, or play a section again");
         addButton_.onClick = [this] { showAddMenu(); };
         addAndMakeVisible(addButton_);
-        fromMarkersButton_.setTooltip("Replace the list with one cue per marker, in time order, each going on to the next");
-        fromMarkersButton_.onClick = [this] { session_.cuesFromMarkers(); };
-        addAndMakeVisible(fromMarkersButton_);
         viewport_.setViewedComponent(&rowsHolder_, false);
         viewport_.setScrollBarsShown(true, false);
         addAndMakeVisible(viewport_);
@@ -218,6 +228,13 @@ bool CueListView::keyPressed(const juce::KeyPress& key) {
     return false;
 }
 
+int CueListView::indexOf(const std::string& id) const {
+    const auto& cues = session_.cues();
+    for (size_t i = 0; i < cues.size(); ++i)
+        if (cues[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+
 juce::String CueListView::titleOf(int index) const {
     const auto& cues = session_.cues();
     if (index < 0 || index >= static_cast<int>(cues.size())) return {};
@@ -235,7 +252,9 @@ juce::String CueListView::followText(int index) const {
     switch (q.follow) {
         case CueFollow::Stop: return "then stop";
         case CueFollow::Wait: return "then wait " + juce::String(q.wait, 1) + " s";
-        case CueFollow::Loop: return "loops until Go";
+        case CueFollow::Loop:
+            return q.loopFrom > 0 ? "loops bars " + juce::String(q.loopFrom) + "-" + juce::String(q.loopTo) + " until Go"
+                                  : juce::String("loops until Go");
         case CueFollow::Next: break;
     }
     return "then on";
@@ -276,7 +295,6 @@ void CueListView::rebuildRows() {
         rowsHolder_.addAndMakeVisible(*rows_.back());
     }
     addButton_.setEnabled(!locked());
-    fromMarkersButton_.setEnabled(!locked() && !session_.markers().empty());
     resized();
     repaint();
 }
@@ -302,8 +320,6 @@ void CueListView::resized() {
     stopButton_.setBounds(bar.removeFromLeft(56));
     bar.removeFromLeft(6);
     if (cancelButton_.isVisible()) cancelButton_.setBounds(bar.removeFromLeft(64));
-    fromMarkersButton_.setBounds(bar.removeFromRight(100));
-    bar.removeFromRight(6);
     addButton_.setBounds(bar.removeFromRight(60));
     nowArea_ = r.removeFromTop(juce::roundToInt(t.titleFontSize * 2.0f + t.fontSize * 2.6f + 22));
     viewport_.setBounds(r);
@@ -496,8 +512,20 @@ void CueListView::setFollow(int index, CueFollow follow, double wait) {
     CueInfo q = cues[static_cast<size_t>(index)];
     q.follow = follow;
     if (follow == CueFollow::Wait) q.wait = wait;
+    q.loopFrom = q.loopTo = 0;  // "Loop the cue" loops it whole
     std::string error;
     session_.updateCue(q, error);
+}
+
+void CueListView::setLoopBars(int index, int from, int to) {
+    const auto& cues = session_.cues();
+    if (index < 0 || index >= static_cast<int>(cues.size()) || locked()) return;
+    CueInfo q = cues[static_cast<size_t>(index)];
+    q.follow = CueFollow::Loop;
+    q.loopFrom = from;
+    q.loopTo = to;
+    std::string error;
+    if (!session_.updateCue(q, error)) lastError_ = error;
 }
 
 void CueListView::moveRow(int from, int to) {
@@ -506,18 +534,45 @@ void CueListView::moveRow(int from, int to) {
     session_.moveCue(cues[static_cast<size_t>(from)].id, to);
 }
 
+void CueListView::select(int index) {
+    // A click makes the cue the next to play. Stopped, the playhead goes to
+    // its marker and Go plays it; playing, it is queued for the end of the
+    // cue playing (a double-click jumps now).
+    const auto& cues = session_.cues();
+    if (index < 0 || index >= static_cast<int>(cues.size())) return;
+    const std::string id = cues[static_cast<size_t>(index)].id;
+    if (session_.cueState().playing)
+        jump(id, "end", true);
+    else
+        jump(id, "now", false);
+}
+
 void CueListView::showAddMenu() {
     if (locked()) return;
     juce::PopupMenu menu;
+    const double at = session_.cueState().positionSeconds;
+    menu.addItem(1, "New cue at the playhead (" + clockText(at).toStdString() + ")");
     const auto markers = session_.markers();
-    if (markers.empty()) menu.addItem(-1, "No markers yet: add some on the timeline", false);
+    juce::PopupMenu again;
     for (size_t i = 0; i < markers.size(); ++i)
-        menu.addItem(static_cast<int>(i) + 1, markers[i].name + "  (" + clockText(markers[i].seconds).toStdString() + ")");
+        again.addItem(100 + static_cast<int>(i), markers[i].name + "  (" + clockText(markers[i].seconds).toStdString() + ")");
+    menu.addSubMenu("Play a section again", again, !markers.empty());
+    menu.addSeparator();
+    menu.addItem(2, "Put the list in timeline order", markers.size() > 1);
     juce::Component::SafePointer<CueListView> safe(this);
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&addButton_), [safe, markers](int r) {
-        if (!safe || r <= 0 || r > static_cast<int>(markers.size())) return;
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&addButton_), [safe, markers, at](int r) {
+        if (!safe || r <= 0) return;
+        if (r == 1) {
+            safe->session_.addMarker(at, {}, -1);  // its cue joins the list in time order
+            return;
+        }
+        if (r == 2) {
+            safe->session_.cuesFromMarkers();
+            return;
+        }
+        if (r < 100 || r >= 100 + static_cast<int>(markers.size())) return;
         CueInfo q;
-        q.marker = markers[static_cast<size_t>(r - 1)].id;
+        q.marker = markers[static_cast<size_t>(r - 100)].id;
         std::string error;
         safe->session_.addCue(q, -1, error);
     });
@@ -528,17 +583,18 @@ void CueListView::showFollowMenu(int index, juce::Component* target) {
     if (index < 0 || index >= static_cast<int>(cues.size())) return;
     const CueInfo q = cues[static_cast<size_t>(index)];
     juce::PopupMenu menu;
-    menu.addSectionHeader("At the end of " + titleOf(index));
-    menu.addItem(1, "Next: play the next cue", true, q.follow == CueFollow::Next);
-    menu.addItem(2, "Stop: wait for Go", true, q.follow == CueFollow::Stop);
+    menu.addSectionHeader("Then, at the end of " + titleOf(index));
+    menu.addItem(1, "Play next", true, q.follow == CueFollow::Next);
+    menu.addItem(2, "Stop", true, q.follow == CueFollow::Stop);
     juce::PopupMenu waits;
     const double choices[] = {1, 2, 4, 8, 15, 30};
     for (int i = 0; i < 6; ++i)
         waits.addItem(10 + i, juce::String(choices[i], 0) + " seconds", true,
                       q.follow == CueFollow::Wait && std::abs(q.wait - choices[i]) < 1e-6);
     waits.addItem(20, "Other...");
-    menu.addSubMenu("Wait, then play the next cue", waits, true, nullptr, q.follow == CueFollow::Wait);
-    menu.addItem(3, "Loop: repeat until Go", true, q.follow == CueFollow::Loop);
+    menu.addSubMenu("Wait, then play next", waits, true, nullptr, q.follow == CueFollow::Wait);
+    menu.addItem(3, "Loop the cue (until Go)", true, q.follow == CueFollow::Loop && q.loopFrom == 0);
+    menu.addItem(4, "Loop bars... (until Go)", true, q.follow == CueFollow::Loop && q.loopFrom > 0);
     juce::Component::SafePointer<CueListView> safe(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target), [safe, index, q, choices](int r) {
         if (!safe || r == 0) return;
@@ -558,6 +614,24 @@ void CueListView::showFollowMenu(int index, juce::Component* target) {
                                }),
                                true);
         }
+        if (r == 4) {
+            // Bars counted from 1, the bar the cue's marker is in.
+            auto* w = new juce::AlertWindow("Loop bars", "Bars of this cue to repeat until Go (bar 1 is where it starts)",
+                                            juce::MessageBoxIconType::NoIcon);
+            // By default the last bar of the cue: a vamp on its ending.
+            const int bars = juce::jmax(1, safe->session_.cueBars(q.id));
+            w->addTextEditor("from", juce::String(q.loopFrom > 0 ? q.loopFrom : bars), "From bar");
+            w->addTextEditor("to", juce::String(q.loopTo > 0 ? q.loopTo : bars), "To bar");
+            w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+            w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+            w->enterModalState(true, juce::ModalCallbackFunction::create([safe, index, w](int ok) {
+                                   if (!safe || !ok) return;
+                                   const int from = juce::jlimit(1, 9999, w->getTextEditorContents("from").getIntValue());
+                                   const int to = juce::jlimit(from, 9999, w->getTextEditorContents("to").getIntValue());
+                                   safe->setLoopBars(index, from, to);
+                               }),
+                               true);
+        }
     });
 }
 
@@ -573,6 +647,7 @@ void CueListView::showRowMenu(int index) {
     menu.addItem(3, "Jump here at the end of this cue");
     menu.addItem(4, "Stand ready here (Go plays it)");
     menu.addSeparator();
+    menu.addItem(7, "Skip", !lock, q.skip);
     menu.addItem(5, "Rename...", !lock);
     juce::PopupMenu ends;
     ends.addItem(100, "The next marker", !lock, q.endMarker.empty());
@@ -581,7 +656,10 @@ void CueListView::showRowMenu(int index) {
         ends.addItem(101 + static_cast<int>(i), markers[i].name, !lock && markers[i].id != q.marker,
                      markers[i].id == q.endMarker);
     menu.addSubMenu("Ends at", ends, !lock);
-    menu.addItem(6, "Remove cue", !lock);
+    // A marker's only cue is the marker itself, so removing it removes both.
+    int sameMarker = 0;
+    for (const auto& c : cues) sameMarker += c.marker == q.marker ? 1 : 0;
+    menu.addItem(6, sameMarker > 1 ? "Remove this repeat" : "Remove (the marker too)", !lock);
     juce::Component::SafePointer<CueListView> safe(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withMousePosition(), [safe, q, markers](int r) {
         if (!safe || r == 0) return;
@@ -593,17 +671,33 @@ void CueListView::showRowMenu(int index) {
             case 3: safe->jump(q.id, "end", true); return;
             case 4: safe->jump(q.id, "now", false); return;
             case 6: s.removeCue(q.id); return;
+            case 7: {
+                CueInfo c = q;
+                c.skip = !c.skip;
+                s.updateCue(c, error);
+                return;
+            }
             case 5: {
-                auto* w = new juce::AlertWindow("Rename cue", "Leave empty to use the marker's name", juce::MessageBoxIconType::NoIcon);
-                w->addTextEditor("n", juce::String(q.name));
+                // Renames the marker, so the timeline and every cue of it agree.
+                auto* w = new juce::AlertWindow("Rename", {}, juce::MessageBoxIconType::NoIcon);
+                w->addTextEditor("n", safe->titleOf(safe->indexOf(q.id)));
                 w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
                 w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
                 w->enterModalState(true, juce::ModalCallbackFunction::create([safe, q, w](int ok) {
                                        if (!safe || !ok) return;
-                                       CueInfo c = q;
-                                       c.name = w->getTextEditorContents("n").trim().toStdString();
+                                       const auto name = w->getTextEditorContents("n").trim().toStdString();
+                                       if (name.empty()) return;
                                        std::string e;
-                                       safe->session_.updateCue(c, e);
+                                       for (auto m : safe->session_.markers())
+                                           if (m.id == q.marker) {
+                                               m.name = name;
+                                               safe->session_.updateMarker(m, e);
+                                           }
+                                       if (!q.name.empty()) {
+                                           CueInfo c = q;
+                                           c.name.clear();
+                                           safe->session_.updateCue(c, e);
+                                       }
                                    }),
                                    true);
                 return;

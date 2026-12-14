@@ -42,6 +42,9 @@ void applyEdits(CueInfo& q, const json& p) {
     if (p.contains("wait")) q.wait = p["wait"].get<double>();
     if (p.contains("end")) q.endMarker = p["end"].is_string() ? p["end"].get<std::string>() : std::string();
     if (p.contains("name")) q.name = p["name"].is_string() ? p["name"].get<std::string>() : std::string();
+    if (p.contains("skip")) q.skip = p["skip"].get<bool>();
+    if (p.contains("loopFrom")) q.loopFrom = p["loopFrom"].is_number() ? p["loopFrom"].get<int>() : 0;
+    if (p.contains("loopTo")) q.loopTo = p["loopTo"].is_number() ? p["loopTo"].get<int>() : 0;
 }
 
 }  // namespace
@@ -75,6 +78,9 @@ json SessionApi::cuesJson() const {
                        {"title", title},
                        {"follow", followName(q.follow)},
                        {"wait", q.wait},
+                       {"skip", q.skip},
+                       {"loopFrom", q.loopFrom > 0 ? json(q.loopFrom) : json(nullptr)},
+                       {"loopTo", q.loopTo > 0 ? json(q.loopTo) : json(nullptr)},
                        {"startSeconds", orNull(spans[i].start)},
                        {"endSeconds", orNull(spans[i].end)}});
     }

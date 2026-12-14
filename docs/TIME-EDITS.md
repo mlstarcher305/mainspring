@@ -51,6 +51,16 @@ await sb.clips.clear({ from: 16, to: 20 });                     // on every trac
 
 ## Sections: from a marker to the next
 
+A section runs from its marker to the next marker, unless the marker has an **end marker**. Right-click a
+marker and choose **Add an end marker** (it starts where the section would end anyway, or four bars on for
+the last marker), then drag its handle (the small flag pointing back at the marker) to where the section
+stops. The section, and the marker's cue in the cue list, end there instead. Sections with ends can leave
+gaps (a cue that goes on jumps across them) or overlap. Moving a marker moves its end with it; the end can't
+come before its marker; **Remove the end marker** (on the marker's menu, or a right-click on the handle)
+makes it a classic marker again. Over the API a marker has `end` (seconds, or null): `markers.add {seconds,
+end}`, `markers.update {id, end}`, and `end: null` removes it. Duplicating a section copies its end;
+inserting or deleting time moves ends like markers (an end inside a deleted stretch comes to its start).
+
 Markers name the sections of a song, so the edits you reach for most are on a marker's own menu.
 Right-click a marker:
 

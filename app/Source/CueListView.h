@@ -47,10 +47,13 @@ private:
     void rebuildRows();
     bool locked() const { return session_.showSafe(); }
     void showAddMenu();
+    void select(int index);
+    int indexOf(const std::string& id) const;
     void showRowMenu(int index);
     void showFollowMenu(int index, juce::Component* target);
     void jump(const std::string& id, const char* when, bool play);
     void setFollow(int index, CueFollow follow, double wait);
+    void setLoopBars(int index, int from, int to);
     void moveRow(int from, int to);
     juce::String titleOf(int index) const;
     juce::String followText(int index) const;
@@ -59,7 +62,7 @@ private:
 
     Session& session_;
     Mode mode_;
-    juce::TextButton goButton_{"GO"}, stopButton_, addButton_{"+ Cue"}, fromMarkersButton_{"From markers"},
+    juce::TextButton goButton_{"GO"}, stopButton_, addButton_{"+ Cue"},
         cancelButton_{"Cancel"};
     juce::Viewport viewport_;
     juce::Component rowsHolder_;

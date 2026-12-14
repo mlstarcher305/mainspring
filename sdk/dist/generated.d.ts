@@ -911,13 +911,15 @@ export interface LibraryItem {
 }
 /** A marker's id, such as m1. */
 export type MarkerId = string;
-/** A named place on the timeline, in seconds from the start (the same on every clock). */
+/** A named place on the timeline, in seconds from the start (the same on every clock). It can have an end marker that closes its section; without one, its section runs to the next marker. */
 export interface Marker {
     id: MarkerId;
     name: string;
     seconds: number;
     /** Index into the theme's clock colours; null for the default. */
     colour: number | null;
+    /** Its end marker, in seconds: its section and cue end here instead of at the next marker. Null for none (a classic marker that runs to the next one). */
+    end: number | null;
 }
 export interface MarkerList {
     markers: Marker[];
@@ -1188,9 +1190,9 @@ export interface TrackKindSlotFx {
 export type AutomationMode = "off" | "read" | "touch" | "latch" | "write";
 /** A cue's id, such as "q1". */
 export type CueId = string;
-/** What happens when a cue's end is reached: next plays the next cue in the list (straight on when it starts there, otherwise a jump on the exact sample); stop stops, ready at the next cue; wait stops, then plays the next cue after the cue's wait; loop plays the cue again until Go or a jump (a vamp). */
+/** What happens when a cue's end is reached: next plays the next cue in the list (straight on when it starts there, otherwise a jump on the exact sample); stop stops, ready at the next cue; wait stops, then plays the next cue after the cue's wait; loop plays the cue again until Go or a jump (a vamp), or with loopFrom and loopTo only those bars of it. */
 export type CueFollow = "next" | "stop" | "wait" | "loop";
-/** A cue in the cue list: it plays from its marker to its end, then does its follow action. The list's order is the play order. */
+/** A cue in the cue list: it plays from its marker to its end, then does its follow action. The list's order is the play order. Markers and cues are one thing: every marker has at least one cue (markers.add adds it, in time order), and more cues for one marker play its section again. */
 export interface Cue {
     id: CueId;
     marker: MarkerId;
@@ -1203,6 +1205,12 @@ export interface Cue {
     follow: CueFollow;
     /** Seconds to wait before playing the next cue, for follow wait. */
     wait: number;
+    /** Skipped: it stays in the list, but Go and follow actions pass over it. */
+    skip: boolean;
+    /** For follow loop: the first bar to vamp, counted from 1 (the bar its marker is in) on the first clock; null loops the whole cue. */
+    loopFrom: number | null;
+    /** For follow loop: the last bar to vamp (included). The cue plays from its start to the end of this bar, then repeats loopFrom..loopTo until Go. */
+    loopTo: number | null;
     /** Where it starts; null when its marker is gone. */
     startSeconds: number | null;
     /** Where it ends; null when nothing comes after it (it plays on). */
@@ -3764,6 +3772,8 @@ export interface MarkersAddParams {
     name?: string;
     /** Index into the theme's clock colours; null or left out for the default. */
     colour?: number | null;
+    /** Its end marker, in seconds, after the marker (its section and cue end there); left out for none. */
+    end?: number | null;
 }
 /** Result of markers.add. */
 export type MarkersAddResult = Marker;
@@ -3807,6 +3817,8 @@ export interface MarkersUpdateParams {
     seconds?: number;
     /** Index into the theme's clock colours; null for the default. */
     colour?: number | null;
+    /** Its end marker, in seconds, after the marker; null removes it. Left out on update, the end moves with the marker. */
+    end?: number | null;
 }
 /** Result of markers.update. */
 export type MarkersUpdateResult = Marker;
@@ -4896,6 +4908,12 @@ export interface CuesAddParams {
     end?: string | null;
     /** Its own name; null or left out to use the marker's. */
     name?: string | null;
+    /** Skip it: it stays in the list, but Go and follow actions pass over it. */
+    skip?: boolean;
+    /** For follow loop: the first bar to vamp, counted from 1 (the bar its marker is in) on the first clock. Give loopTo with it; null or 0 with loopTo null or 0 loops the whole cue. */
+    loopFrom?: number | null;
+    /** For follow loop: the last bar to vamp, included; at or after loopFrom. */
+    loopTo?: number | null;
 }
 /** Result of cues.add. */
 export type CuesAddResult = Cue;
@@ -4913,6 +4931,12 @@ export interface CuesUpdateParams {
     end?: string | null;
     /** Its own name; null or left out to use the marker's. */
     name?: string | null;
+    /** Skip it: it stays in the list, but Go and follow actions pass over it. */
+    skip?: boolean;
+    /** For follow loop: the first bar to vamp, counted from 1 (the bar its marker is in) on the first clock. Give loopTo with it; null or 0 with loopTo null or 0 loops the whole cue. */
+    loopFrom?: number | null;
+    /** For follow loop: the last bar to vamp, included; at or after loopFrom. */
+    loopTo?: number | null;
 }
 /** Result of cues.update. */
 export type CuesUpdateResult = Cue;
@@ -7602,7 +7626,7 @@ export declare class GeneratedApi {
         list: () => Promise<MarkersListResult>;
         /**
          * Add a marker at a time on the timeline.
-         * Undoable. Without a name it gets the next free letter (A, B, ...).
+         * Undoable. Without a name it gets the next free letter (A, B, ...). A marker is also a cue: it joins the cue list, after the cue of the marker before it in time.
          * Errors: ShowLocked.
          */
         add: (params: MarkersAddParams) => Promise<MarkersAddResult>;
@@ -7620,7 +7644,7 @@ export declare class GeneratedApi {
         form: (params?: MarkersFormParams) => Promise<MarkersFormResult>;
         /**
          * Rename, move or recolour a marker.
-         * Undoable. Only the fields given change.
+         * Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         update: (params: MarkersUpdateParams) => Promise<MarkersUpdateResult>;
@@ -7971,20 +7995,20 @@ export declare class GeneratedApi {
          */
         list: () => Promise<CuesListResult>;
         /**
-         * Add a cue that starts at a marker.
-         * Undoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.
+         * Add another cue for a marker (to play its section again).
+         * Undoable. Every marker already has a cue of its own (adding a marker adds it), so this adds a repeat. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         add: (params: CuesAddParams) => Promise<CuesAddResult>;
         /**
-         * Change a cue's marker, end, name, follow action or wait.
-         * Undoable. Only the fields given change.
+         * Change a cue's marker, end, name, follow action, wait or skip.
+         * Undoable. Only the fields given change. A marker left with no cue gets a fresh one, after the cue of the marker before it in time.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         update: (params: CuesUpdateParams) => Promise<CuesUpdateResult>;
         /**
          * Remove a cue (its marker stays).
-         * Undoable.
+         * Undoable. Removing a marker's last cue removes the marker too, since a marker and its cue are one thing; use skip to leave a section out without removing it.
          * Errors: NotFound, ShowLocked.
          */
         remove: (params: CuesRemoveParams) => Promise<CuesRemoveResult>;
@@ -7995,8 +8019,8 @@ export declare class GeneratedApi {
          */
         move: (params: CuesMoveParams) => Promise<CuesMoveResult>;
         /**
-         * Replace the cue list with one cue per marker, in time order, each going on to the next.
-         * Undoable. A quick start: then reorder and change follow actions.
+         * Put the cue list in timeline order.
+         * Undoable. One cue per marker in time order, each keeping the follow action, wait and skip of that marker's first cue; repeats are dropped.
          * Errors: ShowLocked.
          */
         fromMarkers: () => Promise<CuesFromMarkersResult>;
