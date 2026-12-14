@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "As it came", "values": {} },
+    { "name": "Bass in the middle", "values": { "side low cut": 150 } },
+    { "name": "Air on the sides", "values": { "side air": 4, "side low cut": 100 } },
+    { "name": "Wider", "values": { "side": 4, "side low cut": 120 } },
+    { "name": "Narrower", "values": { "side": -6 } },
+    { "name": "Bring out the room", "values": { "mid": -6, "side": 3 } },
+    { "name": "Hear the middle", "values": { "listen": 1 } },
+    { "name": "Hear the sides", "values": { "listen": 2 } }
+  ]
+}

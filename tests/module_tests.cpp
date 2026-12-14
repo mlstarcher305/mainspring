@@ -5129,6 +5129,67 @@ TEST_SUITE("modules") {
         checkSpeed("glass", ref);
     }
 
+    TEST_CASE("mid side: the middle and the sides of a stereo sound are set apart, each by itself") {
+        // 500 Hz in the middle; 150 Hz and 8 kHz on the sides (opposite on the left and the right).
+        auto in = sine(500.0, 2.0, 0.3);
+        const auto low = sine(150.0, 2.0, 0.2), high = sine(8000.0, 2.0, 0.1);
+        for (size_t i = 0; i < in.channels[0].size(); ++i) {
+            in.channels[0][i] += low.channels[0][i] + high.channels[0][i];
+            in.channels[1][i] -= low.channels[0][i] + high.channels[0][i];
+        }
+        struct Parts { double mid, sideLow, sideHigh, midLeak; AudioData audio; };
+        auto through = [&](std::map<std::string, float> p) {
+            auto a = render(*load("effects/midside.dsp", std::move(p)).processor, 2.0, &in).audio;
+            CHECK(allFinite(a));
+            AudioData m = a, s = a;
+            for (size_t i = 0; i < a.channels[0].size(); ++i) {
+                m.channels[0][i] = 0.5f * (a.channels[0][i] + a.channels[1][i]);
+                s.channels[0][i] = 0.5f * (a.channels[0][i] - a.channels[1][i]);
+            }
+            return Parts{partialAt(m, 500.0), partialAt(s, 150.0), partialAt(s, 8000.0), partialAt(m, 150.0), a};
+        };
+        // With nothing turned, the sound comes out exactly as it went in.
+        const auto plain = through({});
+        double off = 0;
+        for (size_t i = 0; i < in.channels[0].size(); ++i) off = std::max(off, std::abs(double(plain.audio.channels[0][i]) - in.channels[0][i]));
+        CHECK(off < 1e-5);
+        CHECK(plain.mid == doctest::Approx(0.3).epsilon(0.01));
+        CHECK(plain.sideLow == doctest::Approx(0.2).epsilon(0.01));
+        CHECK(plain.sideHigh == doctest::Approx(0.1).epsilon(0.01));
+        // The middle and the sides have their own levels.
+        const auto midDown = through({{"mid", -6.f}});
+        CHECK(midDown.mid == doctest::Approx(plain.mid * 0.501).epsilon(0.01));
+        CHECK(midDown.sideLow == doctest::Approx(plain.sideLow).epsilon(0.01));
+        const auto sideUp = through({{"side", 6.f}});
+        CHECK(sideUp.sideLow == doctest::Approx(plain.sideLow * 1.995).epsilon(0.01));
+        CHECK(sideUp.mid == doctest::Approx(plain.mid).epsilon(0.01));
+        // The low cut clears the lows out of the sides and leaves their top and the middle alone.
+        const auto cut = through({{"side low cut", 600.f}});
+        CHECK(cut.sideLow < plain.sideLow * 0.1);
+        CHECK(cut.sideHigh == doctest::Approx(plain.sideHigh).epsilon(0.02));
+        CHECK(cut.mid == doctest::Approx(plain.mid).epsilon(0.01));
+        // Air lifts the top of the sides only.
+        const auto airy = through({{"side air", 12.f}});
+        CHECK(airy.sideHigh > plain.sideHigh * 3.0);
+        CHECK(airy.sideLow == doctest::Approx(plain.sideLow).epsilon(0.03));
+        CHECK(airy.mid == doctest::Approx(plain.mid).epsilon(0.01));
+        CHECK(through({{"side air", -12.f}}).sideHigh < plain.sideHigh * 0.5);
+        // Listening to the middle alone, or to the sides alone in both ears.
+        const auto onlyMid = through({{"listen", 1.f}});
+        CHECK(onlyMid.mid == doctest::Approx(plain.mid).epsilon(0.01));
+        CHECK(onlyMid.sideLow < 1e-4);
+        CHECK(onlyMid.midLeak < 1e-4);
+        const auto onlySides = through({{"listen", 2.f}});
+        CHECK(onlySides.mid < 1e-4);
+        CHECK(onlySides.midLeak == doctest::Approx(0.2).epsilon(0.01));
+        CHECK(onlySides.sideLow < 1e-4);
+
+        auto ref = render(*load("effects/midside.dsp", {{"mid", -3.f}, {"side", 4.f}, {"side low cut", 200.f}, {"side air", 5.f}}).processor, 2.0, &in);
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("midside", ref.audio);
+        checkSpeed("mid side", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

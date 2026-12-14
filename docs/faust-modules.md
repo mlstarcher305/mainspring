@@ -86,6 +86,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
+| Mid Side | `modules/effects/midside.dsp` | Sets the middle and the sides of a stereo sound apart: their levels, the lows and the air of the sides, and a listen to either alone |
 | Test Tone | `modules/effects/testtone.dsp` | A steady tone, pink or white noise or a sweep for checking outputs, speakers, levels and anything that reacts to sound |
 | Widen | `modules/effects/widen.dsp` | Makes a narrow sound wide in a way that vanishes in mono, with the bass left in the middle (amount, size, bass) |
 | Dehum | `modules/effects/dehum.dsp` | Takes 50 or 60 Hz mains hum and the buzz above it out with narrow notches (mains, tune, notches, narrow) |
@@ -1728,6 +1729,21 @@ playing.
 | side | Both, Left, Right, Take turns | Both | Which side it comes out of; "Take turns" gives a second on the left, then a second on the right |
 | sweep | 1 to 60 s | 10 | How long one sweep takes |
 | through | Off, On | On | On lets the track's own sound pass as well; Off leaves only the test sound |
+
+### Mid Side
+
+Splits a stereo sound into its middle (what the two sides share: usually the voice, the bass, the kick) and its
+sides (what differs between them: the room, the width), and sets each by itself. With nothing turned the sound
+passes exactly as it came. For plain width and mono lows in one knob use Utility; for making a narrow sound
+wider use Widen.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| mid | -24 to 12 dB | 0 | Level of the middle |
+| side | -24 to 12 dB | 0 | Level of the sides: up is wider, down is narrower |
+| side low cut | 20 to 1000 Hz | 20 | Takes the lows out of the sides below this pitch, so the bass sits still in the middle; 20 = off |
+| side air | -12 to 12 dB | 0 | Lifts or lowers the top of the sides (above about 6 kHz) |
+| listen | Everything, Middle, Sides | Everything | Hear the middle alone, or the sides alone (in both ears) |
 
 ### Utility
 
