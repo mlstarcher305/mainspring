@@ -108,6 +108,15 @@ chords that were there. **The chords from here on** then makes each chord from t
 half as long, for a progression that should move every two bars, or twice a bar. The list is `progressions()` in the same header; from the API, build the text from
 `clocks.keyChords` and hand it to `clocks.writeChords`.
 
+**Chord colour from here on** makes the chords from the one clicked on plainer or richer in one step:
+**Plain triads**, **Sevenths** or **Ninths**. With a time selection it is **Chord colour of the selected
+chords**. When the clock has a key the sevenths and ninths are the key's own, so in C major `C G Am F`
+becomes `Cmaj7 G7 Am7 Fmaj7`, and a chord whose ninth lies outside the key (E minor in C major) stays a
+seventh. Without a key a major chord gets a major seventh and a minor chord a minor seventh. Suspended and
+augmented chords are left as they are and a bass note stays. It is `colourChords()` in
+`engine/include/signalbox/Scales.h`; from the API, read the chords, change their `type` and write them back
+with `clocks.setChords`.
+
 **Repeat the chords** fills the song with a progression written once. With a time selection it is **Repeat
 the selected chords**, and the chords of that stretch are written again and again after it; without one the
 stretch is every chord, up to the end of the bar the last one starts in. **To the end of the song** runs to

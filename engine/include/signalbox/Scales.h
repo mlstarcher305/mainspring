@@ -211,6 +211,46 @@ inline int scaleChordTimes(std::vector<ChordPoint>& chords, double from, double 
     return moved;
 }
 
+// The chords that start in [from, to) made plainer or richer: `level` 0
+// turns each into its triad, 1 gives it a seventh, 2 a ninth. With a key
+// (`mask` not 0) the seventh and the ninth are the key's own, so in C major
+// C becomes Cmaj7, G becomes G7 and E minor stays a seventh when a ninth is
+// asked for, its ninth being outside the key. Without one a major chord
+// gets a major seventh, a minor chord a minor seventh, and a chord that
+// already has a seventh keeps its kind. Suspended and augmented chords and
+// "no chord" are left alone; a bass note stays. Returns how many changed.
+inline int colourChords(std::vector<ChordPoint>& chords, double from, double to, int level, int root = 0, uint16_t mask = 0) {
+    int changed = 0;
+    for (auto& c : chords) {
+        if (c.quarter < from - 1e-9 || c.quarter >= to - 1e-9) continue;
+        const ChordDef* def = findChord(c.type);
+        if (!def || def->mask == 0) continue;
+        const auto has = [&](int semitones) { return (def->mask >> semitones) & 1; };
+        const bool major = has(4), minor = has(3) && !has(4);
+        if ((!major && !minor) || (has(8) && !has(7))) continue;
+        const bool diminished = minor && has(6) && !has(7);
+        const auto inKey = [&](int semitones) { return mask != 0 && ((mask >> ((((c.root + semitones - root) % 12) + 12) % 12)) & 1); };
+        // The seventh: the chord's own, else the key's, else the usual one for the triad.
+        bool majorSeventh = major;
+        if (has(10)) majorSeventh = false;
+        else if (has(11)) majorSeventh = true;
+        else if (mask != 0 && (inKey(10) || inKey(11))) majorSeventh = inKey(11) && !inKey(10);
+        if (minor) majorSeventh = false;
+        const bool ninth = level >= 2 && !diminished && (mask == 0 || inKey(2));
+        std::string type;
+        if (level <= 0) type = diminished ? "dim" : minor ? "min" : "maj";
+        else if (diminished) type = "m7b5";
+        else if (minor) type = ninth ? "m9" : "m7";
+        else if (majorSeventh) type = ninth ? "maj9" : "maj7";
+        else type = ninth ? "9" : "7";
+        if (type != c.type) {
+            c.type = type;
+            ++changed;
+        }
+    }
+    return changed;
+}
+
 // Chords that can stand in for one: its relative, the same root in the other
 // mode, a suspension, a seventh, the plain triad, the chord a tritone away for
 // a dominant. `what` says which, for a menu. The bass note is dropped.

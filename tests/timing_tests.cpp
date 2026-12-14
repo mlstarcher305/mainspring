@@ -707,3 +707,44 @@ TEST_CASE("rotate: notes move round the clip and come in at the other end") {
     CHECK(two[0].start == doctest::Approx(0.0));
     CHECK(two[1].start == doctest::Approx(2.0));
 }
+
+TEST_CASE("chords are made richer or plainer, by the key when there is one") {
+    using namespace signalbox;
+    auto chord = [](double quarter, int root, const char* type, int bass = -1) {
+        ChordPoint c;
+        c.quarter = quarter;
+        c.root = root;
+        c.type = type;
+        c.bass = bass;
+        return c;
+    };
+    const uint16_t major = findScale("major")->mask;
+    // C, G/B, Em, Bdim, Fsus4 and a rest, in C major.
+    std::vector<ChordPoint> chords = {chord(0, 0, "maj"), chord(4, 7, "maj", 11), chord(8, 4, "min"),
+                                      chord(12, 11, "dim"), chord(16, 5, "sus4"), chord(20, 0, "none")};
+    CHECK(colourChords(chords, 0.0, 1e18, 1, 0, major) == 4);
+    CHECK(chords[0].type == "maj7");
+    CHECK(chords[1].type == "7");
+    CHECK(chords[1].bass == 11);
+    CHECK(chords[2].type == "m7");
+    CHECK(chords[3].type == "m7b5");
+    CHECK(chords[4].type == "sus4");
+    CHECK(chords[5].type == "none");
+    // Ninths: E minor's ninth is outside C major, so it stays a seventh.
+    CHECK(colourChords(chords, 0.0, 1e18, 2, 0, major) == 2);
+    CHECK(chords[0].type == "maj9");
+    CHECK(chords[1].type == "9");
+    CHECK(chords[2].type == "m7");
+    // Back to triads, only from the second chord to the fourth.
+    CHECK(colourChords(chords, 4.0, 12.0, 0, 0, major) == 2);
+    CHECK(chords[0].type == "maj9");
+    CHECK(chords[1].type == "maj");
+    CHECK(chords[2].type == "min");
+    CHECK(chords[3].type == "m7b5");
+    // Without a key a major chord takes a major seventh and a seventh chord keeps its kind.
+    std::vector<ChordPoint> free = {chord(0, 7, "maj"), chord(4, 7, "7"), chord(8, 9, "min")};
+    CHECK(colourChords(free, 0.0, 1e18, 2) == 3);
+    CHECK(free[0].type == "maj9");
+    CHECK(free[1].type == "9");
+    CHECK(free[2].type == "m9");
+}

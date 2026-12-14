@@ -645,6 +645,28 @@ private:
             again.addItem(871, "To the next marker", toMarker);
             m.addSubMenu(owner_.hasTimeSelection() ? "Repeat the selected chords" : "Repeat the chords", again, (toEnd || toMarker) && !owner_.locked_);
         }
+        // Ids 880..882: the selected chords, or the chords from this one on, as triads, sevenths or ninths of the key.
+        double colourFrom = now.quarter, colourTo = 1e18;
+        int colourRoot = 0;
+        uint16_t colourMask = 0;
+        if (!adding) {
+            if (owner_.hasTimeSelection()) {
+                colourFrom = owner_.host_.session().quarterAt(clock->id, owner_.selStart_);
+                colourTo = owner_.host_.session().quarterAt(clock->id, owner_.selEnd_);
+            }
+            const auto key = clock->keyAt(now.quarter);
+            if (const ScaleDef* scale = findScale(key.second)) colourRoot = key.first, colourMask = scale->mask;
+            juce::PopupMenu colour;
+            const char* labels[] = {"Plain triads", "Sevenths", "Ninths"};
+            bool any = false;
+            for (int level = 0; level < 3; ++level) {
+                auto tried = chords;
+                const bool can = colourChords(tried, colourFrom, colourTo, level, colourRoot, colourMask) > 0;
+                any = any || can;
+                colour.addItem(880 + level, labels[level], can);
+            }
+            m.addSubMenu(owner_.hasTimeSelection() ? "Chord colour of the selected chords" : "Chord colour from here on", colour, any && !owner_.locked_);
+        }
         m.addItem(2, "No chord", true, !adding && now.type == "none");
         if (!adding) m.addItem(1, "Delete");
         if (!adding && newAt >= 0.0 && std::fabs(newAt - now.quarter) > 1e-6) {
@@ -671,7 +693,8 @@ private:
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
         }
         m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey,
-                             progressionTexts, swaps, repeatFrom, repeatTo, repeatEnd, repeatMarker](int r) mutable {
+                             progressionTexts, swaps, repeatFrom, repeatTo, repeatEnd, repeatMarker, colourFrom, colourTo, colourRoot,
+                             colourMask](int r) mutable {
             if (!safe || r <= 0) return;
             if (r >= 800 && r - 800 < static_cast<int>(progressionTexts.size())) {
                 std::string error;
@@ -716,6 +739,7 @@ private:
                 chords[i].type = swaps[static_cast<size_t>(r - 900)].type;
                 chords[i].bass = -1;
             }
+            else if (r >= 880 && r <= 882) colourChords(chords, colourFrom, colourTo, r - 880, colourRoot, colourMask);
             else if (r == 850 || r == 851) scaleChordTimes(chords, chords[i].quarter, r == 850 ? 2.0 : 0.5);
             else if (r == 1) chords.erase(chords.begin() + index);
             else if (r == 2) chords[i].type = "none";
