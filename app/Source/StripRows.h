@@ -16,7 +16,8 @@ namespace signalbox::app {
 struct StripRows {
     int instrument = 0;  // 1 when the strip shows an instrument slot (MIDI tracks)
     int effects = 0;     // loaded insert slots, one row each ("+ effect" adds one more)
-    int knobRows = 0;    // pan and pinned knobs, two to a row
+    int pan = 0;         // 1 when the strip has a pan slider (a full-width row of its own)
+    int knobRows = 0;    // pinned knobs, two to a row
     int toggleRows = 0;  // mute, solo and pinned switches, three to a row
     int volume = 0;      // 1 when the strip has a main volume number
     int loudness = 0;    // 1 for a sum group's loudness badge
@@ -30,6 +31,7 @@ inline StripRows alignRows(const std::vector<StripRows>& strips) {
     for (const auto& s : strips) {
         out.instrument = std::max(out.instrument, s.instrument);
         out.effects = std::max(out.effects, s.effects);
+        out.pan = std::max(out.pan, s.pan);
         out.knobRows = std::max(out.knobRows, s.knobRows);
         out.toggleRows = std::max(out.toggleRows, s.toggleRows);
         out.volume = std::max(out.volume, s.volume);

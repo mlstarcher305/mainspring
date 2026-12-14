@@ -45,7 +45,9 @@ Hard rules:
 - "Extensions" is the user-facing word for everything people add. "Plugins" means third-party AU, VST3 and CLAP
   only.
 - No permanently visible instruction text in the app. Use tooltips and short empty states.
-- Channel volume is a dB number field, not a fader.
+- Channel volume on a mixer strip is a fader beside the meter plus a dB number field that reads it out and
+  can be dragged or typed (Matthew, 2026-12-14; replaces the number-only rule of PR 68). Pan is a centred
+  horizontal slider.
 - The API schema `api/signalbox.openrpc.json` is the source of truth. After changing it run
   `npm run generate`; CI fails on stale generated files (`npm run check`). Never hand-edit generated files
   (`sdk/src/generated.ts`, `docs/api/*`, `docs/cli/reference.md`, `mcp/src/tools.generated.js`,

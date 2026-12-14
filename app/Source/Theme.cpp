@@ -234,6 +234,12 @@ void ThemeLookAndFeel::drawComboBox(juce::Graphics& g, int width, int height, bo
     g.fillPath(p);
 }
 
+int ThemeLookAndFeel::getSliderThumbRadius(juce::Slider& s) {
+    const auto style = s.getSliderStyle();
+    if (style == juce::Slider::LinearVertical || style == juce::Slider::LinearHorizontal) return 6;
+    return LookAndFeel_V4::getSliderThumbRadius(s);
+}
+
 void ThemeLookAndFeel::drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height, float pos, float minPos,
                                         float maxPos, juce::Slider::SliderStyle style, juce::Slider& s) {
     if (style != juce::Slider::LinearVertical && style != juce::Slider::LinearHorizontal) {
@@ -245,20 +251,32 @@ void ThemeLookAndFeel::drawLinearSlider(juce::Graphics& g, int x, int y, int wid
     const auto area = juce::Rectangle<int>(x, y, width, height).toFloat();
     const bool automated = s.getProperties()["automated"];
     const auto fill = automated ? t.automation : s.findColour(juce::Slider::trackColourId);
-    // Track: a thin groove, filled from the bottom (or left) to the value.
+    // Track: a thin groove, filled from the bottom (or left) to the value;
+    // a "bipolar" slider (pan) fills from its centre and marks the centre.
     const float groove = 4.0f;
+    const bool bipolar = s.getProperties()["bipolar"];
     juce::Rectangle<float> track, filled;
     if (vertical) {
         track = {area.getCentreX() - groove / 2, area.getY(), groove, area.getHeight()};
         filled = track.withTop(pos);
     } else {
         track = {area.getX(), area.getCentreY() - groove / 2, area.getWidth(), groove};
-        filled = track.withRight(pos);
+        if (bipolar) {
+            const float mid = static_cast<float>(s.getPositionOfValue((s.getMinimum() + s.getMaximum()) / 2.0));
+            filled = track.withLeft(std::min(mid, pos)).withRight(std::max(mid, pos));
+        } else {
+            filled = track.withRight(pos);
+        }
     }
     g.setColour(s.findColour(juce::Slider::backgroundColourId));
     g.fillRoundedRectangle(track, groove / 2);
     g.setColour(fill.withMultipliedAlpha(s.isEnabled() ? 1.0f : 0.4f));
     g.fillRoundedRectangle(filled, groove / 2);
+    if (bipolar && !vertical) {
+        const float mid = static_cast<float>(s.getPositionOfValue((s.getMinimum() + s.getMaximum()) / 2.0));
+        g.setColour(t.textDim);
+        g.drawVerticalLine(static_cast<int>(mid), track.getY() - 3.0f, track.getBottom() + 3.0f);
+    }
     // Cap: a fader cap with a line across it.
     const float capW = vertical ? std::min(area.getWidth(), 34.0f) : 12.0f;
     const float capH = vertical ? 12.0f : std::min(area.getHeight(), 22.0f);
