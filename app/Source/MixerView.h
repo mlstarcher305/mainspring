@@ -83,6 +83,7 @@ private:
     juce::TextButton addBusButton_{"+ Group"}, groupButton_{"Groups"}, exportButton_{"Export..."};
     juce::ComboBox formatBox_;
     juce::ToggleButton stemsButton_{"Stems"};
+    juce::ToggleButton loopOnlyButton_{"Loop only"};  // export only between the loop's ends
     juce::Label statusLabel_;
     juce::TextButton loudnessButton_;
     juce::Viewport viewport_;

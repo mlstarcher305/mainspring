@@ -1181,13 +1181,14 @@ MixerView::MixerView(Session& session, Host host) : session_(session), host_(std
     formatBox_.addItemList({"WAV 24-bit", "WAV 16-bit", "WAV 32-bit float", "FLAC 24-bit", "FLAC 16-bit"}, 1);
     formatBox_.setSelectedId(1, juce::dontSendNotification);
     stemsButton_.setTooltip("Also write one file per track and group, lined up with the mix");
+    loopOnlyButton_.setTooltip("Export only the stretch between the loop's ends, whether or not looping is on");
     loudnessButton_.setTooltip("Loudness of the mix outputs (EBU R128): momentary, short-term and integrated LUFS, and "
                                "the highest true peak. Click for the full meter.");
     loudnessButton_.onClick = [this] {
         if (host_.showLoudness) host_.showLoudness("mix");
     };
     for (auto* c : std::initializer_list<juce::Component*>{&addBusButton_, &groupButton_, &exportButton_, &formatBox_,
-                                                           &stemsButton_, &statusLabel_, &loudnessButton_})
+                                                           &stemsButton_, &loopOnlyButton_, &statusLabel_, &loudnessButton_})
         addAndMakeVisible(c);
     viewport_.setViewedComponent(&strips_, false);
     viewport_.setScrollBarsShown(true, true);
@@ -1214,6 +1215,7 @@ void MixerView::resized() {
         rows_ = rows;
         formatBox_.setVisible(!rows_);
         stemsButton_.setVisible(!rows_);
+        loopOnlyButton_.setVisible(!rows_);
         exportButton_.setTooltip(rows_ ? "Export the mix: choose the format, stems, then a folder" : juce::String());
         keys_.clear();  // rebuild in the other order
         refresh();
@@ -1243,6 +1245,8 @@ void MixerView::resized() {
     formatBox_.setBounds(header.removeFromLeft(128));
     header.removeFromLeft(4);
     stemsButton_.setBounds(header.removeFromLeft(66));
+    header.removeFromLeft(4);
+    loopOnlyButton_.setBounds(header.removeFromLeft(96));
     loudnessButton_.setBounds(header.removeFromRight(std::min(330, std::max(200, header.getWidth() / 2))));
     header.removeFromRight(6);
     statusLabel_.setBounds(header);
@@ -1478,12 +1482,24 @@ void MixerView::showExportMenu() {
         m.addItem(i, formatBox_.getItemText(i - 1), true, formatBox_.getSelectedId() == i);
     m.addSeparator();
     m.addItem(50, "Stems too (one file per track and group)", true, stemsButton_.getToggleState());
+    {
+        // Only the stretch between the loop's ends (whether or not looping is on).
+        const auto t = session_.state().transport;
+        const bool range = t.loopEndSeconds > t.loopStartSeconds + 0.01;
+        auto clock = [](double s) {
+            const int whole = static_cast<int>(s);
+            return juce::String(whole / 60) + ":" + juce::String(whole % 60).paddedLeft('0', 2);
+        };
+        m.addItem(51, range ? "Only the loop (" + clock(t.loopStartSeconds) + " to " + clock(t.loopEndSeconds) + ")" : juce::String("Only the loop"),
+                  range, range && loopOnlyButton_.getToggleState());
+    }
     m.addSeparator();
     m.addItem(60, "Choose a folder and export...", !locked_);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(exportButton_),
                     [safe = juce::Component::SafePointer<MixerView>(this)](int r) {
                         if (!safe || r <= 0) return;
                         if (r == 50) safe->stemsButton_.setToggleState(!safe->stemsButton_.getToggleState(), juce::dontSendNotification);
+                        else if (r == 51) safe->loopOnlyButton_.setToggleState(!safe->loopOnlyButton_.getToggleState(), juce::dontSendNotification);
                         else if (r == 60) safe->startExport();
                         else safe->formatBox_.setSelectedId(r, juce::dontSendNotification);
                         if (r != 60) safe->showExportMenu();  // keep it open while choosing
@@ -1509,6 +1525,11 @@ void MixerView::startExport() {
                               o.name = project == juce::File() ? "mix" : project.getFileNameWithoutExtension().toStdString();
                               o.format = formats[juce::jlimit(0, 4, safe->formatBox_.getSelectedId() - 1)];
                               o.stems = safe->stemsButton_.getToggleState();
+                              const auto transport = safe->session_.state().transport;
+                              if (safe->loopOnlyButton_.getToggleState() && transport.loopEndSeconds > transport.loopStartSeconds + 0.01) {
+                                  o.startSeconds = transport.loopStartSeconds;
+                                  o.endSeconds = transport.loopEndSeconds;
+                              }
                               GroupInfo g;
                               for (const auto& id : safe->bounce_)
                                   if (safe->session_.group(id, g)) o.groups.push_back(g.id);
