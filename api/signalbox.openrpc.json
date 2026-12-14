@@ -25169,37 +25169,43 @@
                   "id": "m1",
                   "seconds": 0,
                   "name": "Intro",
-                  "colour": 0
+                  "colour": 0,
+                  "end": null
                 },
                 {
                   "id": "m6",
                   "seconds": 2,
                   "name": "Verse",
-                  "colour": 1
+                  "colour": 1,
+                  "end": null
                 },
                 {
                   "id": "m5",
                   "seconds": 4,
                   "name": "Chorus",
-                  "colour": 2
+                  "colour": 2,
+                  "end": null
                 },
                 {
                   "id": "m4",
                   "seconds": 6,
                   "name": "Breakdown",
-                  "colour": 3
+                  "colour": 3,
+                  "end": null
                 },
                 {
                   "id": "m3",
                   "seconds": 8,
                   "name": "Chorus",
-                  "colour": 2
+                  "colour": 2,
+                  "end": null
                 },
                 {
                   "id": "m2",
                   "seconds": 10,
                   "name": "Outro",
-                  "colour": 0
+                  "colour": 0,
+                  "end": null
                 }
               ]
             }
