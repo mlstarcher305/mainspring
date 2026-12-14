@@ -942,6 +942,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             : part == "offbeat"     ? ChordPart::Offbeat
             : part == "bassEighths" ? ChordPart::BassEighths
             : part == "bassFifths"  ? ChordPart::BassFifths
+            : part == "bassWalk"    ? ChordPart::BassWalk
                                     : ChordPart::Chords,
             p.value("from", -1.0), p.value("to", -1.0), error);
         if (id.empty()) throw ApiError(errc::InvalidValue, error);

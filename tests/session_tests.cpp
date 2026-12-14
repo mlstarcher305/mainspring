@@ -2467,6 +2467,23 @@ TEST_CASE("chords to a clip: the chord lane as block chords or a bass line or an
     CHECK(fifths[1].pitch == 43);  // G above the C
     CHECK(fifths[2].pitch == 36);
     CHECK(fifths[3].pitch == 43);
+    // A walk: up the chord in quarters, and on the last quarter a semitone from the next bass note.
+    const std::vector<ChordPoint> two = {{0.0, 0, "maj", -1}, {4.0, 5, "7", -1}, {8.0, 5, "7", 9}, {12.0, 0, "none", -1}};
+    auto walk = notesFromChords(two, 0.0, 12.0, ChordPart::BassWalk);
+    REQUIRE(walk.size() == 12);
+    CHECK(walk[0].pitch == 36);  // C
+    CHECK(walk[1].pitch == 40);  // E
+    CHECK(walk[2].pitch == 43);  // G
+    CHECK(walk[3].pitch == 30);  // F#, a semitone above the low F that follows
+    CHECK(walk[4].pitch == 29);  // F1
+    CHECK(walk[5].pitch == 33);  // A
+    CHECK(walk[6].pitch == 36);  // C
+    CHECK(walk[7].pitch == 34);  // A# above the A that follows (F7/A)
+    CHECK(walk[8].pitch == 33);  // the A under F7/A
+    CHECK(walk[9].pitch == 36);   // then the chord's other tones above it: C, D#, F
+    CHECK(walk[10].pitch == 39);
+    CHECK(walk[11].pitch == 41);  // nothing follows: the walk goes on up the chord
+    CHECK(walk[11].start == doctest::Approx(11.0));
 
     // An arpeggio from the middle of the first chord: starts are counted from `from`.
     auto arp = notesFromChords(chords, 2.0, 4.0, ChordPart::Arpeggio);

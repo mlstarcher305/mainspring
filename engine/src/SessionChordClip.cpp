@@ -45,7 +45,8 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
         error = "the clip could not be made";
         return {};
     }
-    const bool bass = part == ChordPart::Bass || part == ChordPart::BassEighths || part == ChordPart::BassFifths;
+    const bool bass = part == ChordPart::Bass || part == ChordPart::BassEighths || part == ChordPart::BassFifths ||
+                      part == ChordPart::BassWalk;
     renameClip(trackId, id, bass ? "Bass line" : part == ChordPart::Arpeggio ? "Arpeggio" : "Chords");
     return id;
 }

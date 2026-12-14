@@ -134,7 +134,10 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // starts: Stabs plays the chord short on every quarter, Offbeat on the
 // eighth between quarters, BassEighths the bass note in eighths, and
 // BassFifths the bass note and the fifth above it turn about, in quarters.
-enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths };
+// BassWalk walks in quarters up the chord (root, third, fifth, then its
+// seventh or sixth) and, on the last quarter before a chord on another bass
+// note, steps to the note a semitone from that note.
+enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0);
 

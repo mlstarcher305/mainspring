@@ -637,6 +637,7 @@ private:
             write.addItem(604, "Chords on the offbeats", target != nullptr && !owner_.locked_);
             write.addItem(605, "Bass line in eighths", target != nullptr && !owner_.locked_);
             write.addItem(606, "Bass line, root and fifth", target != nullptr && !owner_.locked_);
+            write.addItem(607, "Walking bass line", target != nullptr && !owner_.locked_);
             m.addSeparator();
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
         }
@@ -651,7 +652,7 @@ private:
                     safe->owner_.host_.log("Chords: " + juce::String(error));
                 return;
             }
-            if (r >= 600 && r <= 606) {
+            if (r >= 600 && r <= 607) {
                 auto& owner = safe->owner_;
                 // A time selection picks the stretch; without one, every chord.
                 double from = -1.0, to = -1.0;
@@ -661,7 +662,7 @@ private:
                 }
                 std::string error;
                 const ChordPart parts[] = {ChordPart::Chords, ChordPart::Bass,        ChordPart::Arpeggio,  ChordPart::Stabs,
-                                           ChordPart::Offbeat, ChordPart::BassEighths, ChordPart::BassFifths};
+                                           ChordPart::Offbeat, ChordPart::BassEighths, ChordPart::BassFifths, ChordPart::BassWalk};
                 const ChordPart part = parts[r - 600];
                 const std::string id = owner.host_.session().clipFromChords(owner.selectedTrack_, part, from, to, error);
                 if (id.empty()) owner.host_.log("Chords to a clip: " + juce::String(error));
