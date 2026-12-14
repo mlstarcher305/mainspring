@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "A little dirt", "values": {} },
+    { "name": "Dusty hats", "values": { "amount": 0.45, "pitch": 9000, "shake": 1 } },
+    { "name": "Worn tape edge", "values": { "amount": 0.5, "pitch": 2500, "focus": 0.1, "mix": 0.6 } },
+    { "name": "Bad connection", "values": { "amount": 0.7, "shake": 2, "pitch": 3100 } },
+    { "name": "Metal buzz", "values": { "amount": 0.9, "shake": 2, "pitch": 440 } },
+    { "name": "Fizz on top", "values": { "amount": 0.6, "pitch": 12000, "focus": 0.6, "shake": 1 } },
+    { "name": "Whistling band", "values": { "amount": 0.8, "pitch": 1800, "focus": 1 } },
+    { "name": "Torn", "values": { "amount": 1, "pitch": 4000, "focus": 0, "shake": 1 } }
+  ]
+}

@@ -5796,6 +5796,66 @@ TEST_SUITE("modules") {
         checkSpeed("drumbus", ref);
     }
 
+    TEST_CASE("erode: a short delay shaken by noise or a tone puts a halo of grit around the sound, made out of the sound") {
+        const auto in = sine(1000.0, 2.0, 0.25);
+        auto through = [](std::map<std::string, float> p, const AudioData& x) {
+            auto out = render(*load("effects/erode.dsp", std::move(p)).processor, double(x.numFrames()) / kRate, &x).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        // What is left when the tone itself is taken out: everything but 1000 Hz.
+        auto hash = [](const AudioData& a) {
+            const double all = rms(a, 1.0, 2.0), tone = partialAt(a, 1000.0) / std::sqrt(2.0);
+            return std::sqrt(std::max(0.0, all * all - tone * tone));
+        };
+        // At amount 0 the sound is what came in.
+        const auto ph = phrase(2.0);
+        const auto same = through({{"amount", 0.f}}, ph);
+        double off = 0.0;
+        for (size_t i = 0; i < same.numFrames(); ++i) off = std::max(off, std::abs(double(same.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+        // Noise puts hash around the tone, more with more amount, and the level stays about the same.
+        const auto some = through({}, in), lots = through({{"amount", 1.f}}, in);
+        CHECK(hash(in) < 0.002);
+        CHECK(hash(some) > 0.004);
+        CHECK(hash(lots) > hash(some) * 3);
+        CHECK(rms(lots, 1.0, 2.0) == doctest::Approx(rms(in, 1.0, 2.0)).epsilon(0.1));
+        // The hash sits where the noise is: `pitch` away from the tone on both sides.
+        const auto near = through({{"amount", 0.6f}, {"pitch", 2000.f}, {"focus", 1.f}}, in);
+        const auto far = through({{"amount", 0.6f}, {"pitch", 8000.f}, {"focus", 1.f}}, in);
+        CHECK(bandAt(near, 2700.0, 3300.0) > bandAt(far, 2700.0, 3300.0) * 4);
+        CHECK(bandAt(far, 8500.0, 9500.0) > bandAt(near, 8500.0, 9500.0) * 4);
+        // A tone shakes it into exact neighbours: 1000 Hz with a 3000 Hz tone gives 2000 and 4000.
+        const auto buzz = through({{"amount", 0.7f}, {"shake", 2.f}, {"pitch", 3000.f}}, in);
+        CHECK(partialAt(buzz, 4000.0) > 0.005);
+        CHECK(partialAt(buzz, 2000.0) > 0.005);
+        CHECK(partialAt(buzz, 3000.0) < partialAt(buzz, 4000.0) * 0.1);
+        CHECK(partialAt(buzz, 2500.0) < partialAt(buzz, 4000.0) * 0.1);
+        // Noise is the same on both sides, wide noise is not.
+        auto sidesApart = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = a.numFrames() / 2; i < a.numFrames(); ++i) d = std::max(d, std::abs(double(a.channels[0][i]) - a.channels[1][i]));
+            return d;
+        };
+        CHECK(sidesApart(lots) < 1e-6);
+        CHECK(sidesApart(through({{"amount", 1.f}, {"shake", 1.f}}, in)) > 0.01);
+        // It is made out of the sound: silence stays silent.
+        AudioData nothing = in;
+        for (auto& ch : nothing.channels) std::fill(ch.begin(), ch.end(), 0.0f);
+        CHECK(peak(through({{"amount", 1.f}}, nothing)) < 1e-9);
+        // Mix 0 is the sound that came in.
+        const auto dry = through({{"amount", 1.f}, {"mix", 0.f}}, ph);
+        off = 0.0;
+        for (size_t i = 0; i < dry.numFrames(); ++i) off = std::max(off, std::abs(double(dry.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+
+        auto ref = render(*load("effects/erode.dsp", {{"amount", 0.6f}, {"shake", 1.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("erode", ref.audio);
+        checkSpeed("erode", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

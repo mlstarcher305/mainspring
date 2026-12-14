@@ -65,6 +65,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Stutter | `modules/effects/stutter.dsp` | Beat repeat: while switched on, the last slice of sound repeats on the track's clock |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Vinyl | `modules/effects/vinyl.dsp` | An old record: crackle and pops, hiss, a worn, narrow sound and the slow pitch sway of a warped disc, for lo-fi |
+| Erode | `modules/effects/erode.dsp` | Wears a sound away: a very short delay shaken by noise or a tone, so every hit grows a halo of grit made out of itself (amount, shake, pitch, focus, mix) |
 | Radio | `modules/effects/radio.dsp` | A small speaker: telephone, transistor radio, megaphone or intercom, with a narrow band, a honk, drive and static |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Ensemble | `modules/effects/ensemble.dsp` | The three-voice chorus of a 1970s string machine: a slow drift and a fast shimmer, thick and wide (drift, shimmer, speed, width, mix) |
@@ -1398,6 +1399,24 @@ The sound of a small speaker: a telephone, a transistor radio, a megaphone, a vo
 
 The static is made by the effect, so it is there when the track is silent too. Automate `mix` from 1 to 0 for
 the moment a song opens up from a radio into the full band.
+
+### Erode
+
+Wears a sound away. The sound goes through a very short delay whose length is shaken by noise or by a tone,
+thousands of times a second, so every pitch in it is smeared into a halo of hash around itself. It is made out
+of the sound, so silence stays silent and the grit follows every hit, which is how it differs from the noise
+that Vinyl lays over the top.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| amount | 0 to 1 | 0.3 | How far the delay is shaken. 0 leaves the sound as it came |
+| shake | Noise, Wide noise, Tone | Noise | What shakes it. Noise is the same on both sides; wide noise gives each side its own, which spreads the grit; a tone gives exact, metallic neighbours |
+| pitch | 200 to 16000 Hz | 5000 | Where the noise is centred, or the pitch of the tone. The grit lands this far above and below each pitch in the sound |
+| focus | 0 to 1 | 0.3 | How narrow the band of noise is: low is a broad hiss, high whistles |
+| mix | 0 to 1 | 1 | How much of the worn sound against the sound that came in |
+
+A little on hats and snares adds dirt that sits inside the sound. With a tone and a lot of amount it is the buzz
+of a bad digital connection.
 
 ### Vinyl
 
