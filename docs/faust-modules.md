@@ -41,6 +41,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
 | Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
+| Riser | `modules/instruments/riser.dsp` | The sweep into a drop: noise and a tone that climb for a set number of beats, louder, brighter and faster, or fall away after it, 4 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
@@ -346,6 +347,26 @@ Arpeggiator in front of it and a delay behind it. Up to 10 notes at once.
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressing harder on a key (pressure) or sliding up (timbre) opens that note's filter.
+
+### Riser
+
+The sweep that leads into a drop. Hold a key and noise and a tone climb for a set number of beats, getting
+louder, brighter and more restless, and stay at the top until the key comes up. The climb is counted in beats
+of the track's own tempo, so a note that starts four bars before a section arrives exactly on it. The key
+played sets the pitch the tone starts from. Up to 4 at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| direction | Up, Down | Up | Up to the top, or down from it (the fall after a drop) |
+| length | 1 to 64 beats | 16 | How long the climb takes at the track's tempo |
+| noise | 0 to 1 | 0.8 | How much rushing noise there is |
+| tone | 0 to 1 | 0.4 | How much of a pitched tone there is |
+| range | 1 to 8 octaves | 6 | How far the noise sweeps, starting from 150 Hz |
+| bend | 0 to 3 octaves | 1 | How far the tone climbs above the note played |
+| resonance | 0 to 1 | 0.4 | How much the noise whistles at the place it has got to |
+| pump | 0 to 1 | 0.3 | A throb in the level that speeds up from twice a second to sixteen times |
+| release | 0.01 to 5 s | 0.3 | How fast it stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
 
 ### Steel Pan
 

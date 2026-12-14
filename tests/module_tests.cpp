@@ -5235,6 +5235,85 @@ TEST_SUITE("modules") {
         checkSpeed("dj filter", ref);
     }
 
+    TEST_CASE("riser: noise and a tone that climb for so many beats of the tempo, louder and faster, or fall the other way") {
+        auto m = load("instruments/riser.dsp");
+        CHECK(m.voices == 4);
+        CHECK(m.processor->isInstrument());
+        auto rise = [&](std::map<std::string, float> p, double bpm = 120.0) {
+            if (!p.count("length")) p["length"] = 4.f;
+            if (!p.count("pump")) p["pump"] = 0.f;
+            auto r = render(*load("instruments/riser.dsp", std::move(p)).processor, 3.5, nullptr, {{0.1, 3.0, 69, 100}}, bpm);
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // The noise alone: four beats at 120 are two seconds. It starts low, ends high, and gets louder.
+        const std::map<std::string, float> hiss{{"tone", 0.f}, {"resonance", 0.f}};
+        const auto n = rise(hiss);
+        CHECK(rms(n, 0.0, 0.09) < 1e-6);
+        auto high = [&](const AudioData& x, double from, double to) { return bandAt(part(x, from, to), 5000.0, 12000.0); };
+        auto low = [&](const AudioData& x, double from, double to) { return bandAt(part(x, from, to), 100.0, 400.0); };
+        CHECK(high(n, 1.6, 2.1) > high(n, 0.1, 0.6) * 8.0);
+        CHECK(low(n, 0.1, 0.6) > low(n, 1.6, 2.1) * 2.0);
+        CHECK(rms(n, 1.8, 2.1) > rms(n, 0.15, 0.45) * 1.8);
+        // It waits at the top while the key is held, and stops when it comes up.
+        CHECK(rms(n, 2.6, 2.95) == doctest::Approx(rms(n, 2.2, 2.55)).epsilon(0.15));
+        CHECK(rms(n, 3.4, 3.5) < rms(n, 2.6, 2.95) * 0.1);
+        // At half the tempo the same beats take twice as long, so less of the top has arrived.
+        CHECK(high(rise(hiss, 60.0), 1.6, 2.1) < high(n, 1.6, 2.1) * 0.3);
+        // More beats take longer too.
+        auto longer = hiss;
+        longer["length"] = 16.f;
+        CHECK(high(rise(longer), 1.6, 2.1) < high(n, 1.6, 2.1) * 0.2);
+        // Resonance makes the noise whistle at the place it has got to: 150 Hz times 2 to the 6 at the top.
+        auto whistling = hiss;
+        whistling["resonance"] = 1.f;
+        const auto w = part(rise(whistling), 2.2, 3.0);
+        CHECK(bandAt(w, 8500.0, 10800.0) > bandAt(w, 2000.0, 4300.0) * 4.0);
+        // The tone alone climbs an octave from the note played.
+        const std::map<std::string, float> pitched{{"noise", 0.f}, {"tone", 1.f}};
+        const auto t = rise(pitched);
+        CHECK(pitchOf(t, 0.1, 0.16) == doctest::Approx(440.0 * std::pow(2.0, 0.015)).epsilon(0.02));
+        CHECK(pitchOf(t, 1.05, 1.15) == doctest::Approx(440.0 * std::pow(2.0, 0.5)).epsilon(0.03));
+        CHECK(pitchOf(t, 2.3, 2.9) == doctest::Approx(880.0).epsilon(0.01));
+        auto twoOctaves = pitched;
+        twoOctaves["bend"] = 2.f;
+        CHECK(pitchOf(rise(twoOctaves), 2.3, 2.9, 50, 4000) == doctest::Approx(1760.0).epsilon(0.01));
+        // Down: it starts at the top and falls to the note.
+        auto falling = pitched;
+        falling["direction"] = 1.f;
+        const auto d = rise(falling);
+        CHECK(pitchOf(d, 0.1, 0.16) == doctest::Approx(880.0 * std::pow(2.0, -0.015)).epsilon(0.02));
+        CHECK(pitchOf(d, 2.3, 2.9) == doctest::Approx(440.0).epsilon(0.01));
+        CHECK(rms(d, 0.15, 0.45) > rms(d, 2.3, 2.9) * 1.8);
+        // Pump: a throb in the level, sixteen times a second at the top.
+        auto throbs = [&](const AudioData& x) {
+            double lo = 1e9, hi = 0;
+            for (double at = 2.2; at < 2.9; at += 0.01) {
+                lo = std::min(lo, rms(x, at, at + 0.01));
+                hi = std::max(hi, rms(x, at, at + 0.01));
+            }
+            return hi / (lo + 1e-9);
+        };
+        auto pumping = pitched;
+        pumping["pump"] = 1.f;
+        CHECK(throbs(t) < 1.3);
+        CHECK(throbs(rise(pumping)) > 3.0);
+
+        auto ref = render(*load("instruments/riser.dsp", {{"length", 4.f}}).processor, 3.0, nullptr, {{0.1, 2.5, 57, 100}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("riser", ref.audio);
+        checkSpeed("riser", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
