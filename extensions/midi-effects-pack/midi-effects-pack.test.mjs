@@ -569,6 +569,9 @@ test('Mirror: the keyboard turned upside down around one note, kept to the key o
   fx.harmony(0, 0xab5);
   assert.deepEqual(fx.block([[0x90, 64, 100, 0], [0x90, 67, 100, 1]]), [[0x90, 55, 100, 0], [0x90, 53, 100, 1]]);
   assert.deepEqual(fx.block([[0x80, 64, 0, 0], [0x80, 67, 0, 1]]), [[0x80, 55, 0, 0], [0x80, 53, 0, 1]]);
+  // The key is counted from its root: in D major the mirror of G is F, which moves down to E (52).
+  fx.harmony(2, 0xab5);
+  assert.deepEqual(fx.block([[0x90, 67, 100, 0], [0x80, 67, 0, 1]]), [[0x90, 52, 100, 0], [0x80, 52, 0, 1]]);
   // With no key on the clock nothing is moved.
   fx.harmony(0, 0);
   assert.deepEqual(fx.block([[0x90, 64, 100, 0], [0x80, 64, 0, 9]]), [[0x90, 56, 100, 0], [0x80, 56, 0, 9]]);

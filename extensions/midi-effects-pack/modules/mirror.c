@@ -10,7 +10,7 @@
 static int middle = 62;  // the note that stays where it is (D4: the white keys mirror onto white keys)
 static int inKey = 0;    // 1: mirrored notes move to the nearest note of the clock's key
 static int both = 0;     // 1: the note played sounds as well
-static int keyMask;
+static int keyRoot, keyMask;  // the mask has one bit per semitone above the root
 
 // What each held key was turned into, so its note-off ends the same note
 // whatever has changed since: 0 nothing, otherwise the note + 1. And
@@ -38,11 +38,12 @@ SB_EXPORT("sb_set_param") void sb_set_param(int index, float value) {
 }
 
 SB_EXPORT("sb_harmony") void sb_harmony(int kRoot, int kMask, int cRoot, int cMask) {
-    (void)kRoot; (void)cRoot; (void)cMask;
+    (void)cRoot; (void)cMask;
+    keyRoot = kRoot;
     keyMask = kMask & 0xfff;
 }
 
-static int inMask(int note) { return (keyMask >> (note % 12)) & 1; }
+static int inMask(int note) { return (keyMask >> ((((note - keyRoot) % 12) + 12) % 12)) & 1; }
 
 // The mirrored note for a key, or -1 where it would fall off the keyboard.
 static int mirrored(int key) {
