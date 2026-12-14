@@ -30,6 +30,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Phase | `modules/instruments/phase.dsp` | Phase distortion: a pure tone bent toward a sawtooth, a square or a pulse with no filter, the glassy digital sound of the eighties, 8 voices |
 | West Coast | `modules/instruments/westcoast.dsp` | A sine pushed by a second sine, folded back on itself and let through a gate that closes darker as it gets quieter: woody, hollow plucks and growling drones, 6 voices |
 | Pulse | `modules/instruments/pulse.dsp` | A warm polysynth of the early eighties: a pulse wave whose width keeps moving, a square below, one filter and a chorus, for soft pads, string machines and round basses, 8 voices |
+| Harmonics | `modules/instruments/harmonics.dsp` | Built up from eight harmonics instead of carved from a bright wave: how fast they fall away, odd against even, and a peak that moves through them like a mouth, 6 voices |
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
@@ -51,6 +52,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
 | Gong | `modules/instruments/gong.dsp` | A big sheet of metal hit with a mallet: gongs, tam-tams and singing bowls, with a boom first, a bloom after it and a bend as it settles, 4 voices |
 | Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
+| Shakers | `modules/instruments/shakers.dsp` | A maraca, a cabasa, a tambourine and sleigh bells, made from beads thrown against a shell: every key is one shake, with the hand coming back if wanted, 8 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
 | Chip | `modules/instruments/chip.dsp` | An 8-bit sound chip: raw squares, a stepped triangle and pitched noise, volume in sixteen steps, fast-run chords, swoops and late vibrato, 6 voices |
 | Riser | `modules/instruments/riser.dsp` | The sweep into a drop: noise and a tone that climb for a set number of beats, louder, brighter and faster, or fall away after it, 4 voices |
@@ -335,6 +337,29 @@ basses and hollow leads. Up to 8 notes at once.
 
 The wobble is the same for every note, as one slow dial would be, so a chord moves together. Pressing harder
 on a key, or sliding up it, opens that note's filter on a controller that sends those.
+
+### Harmonics
+
+A sound built up from its harmonics instead of carved out of a bright wave: eight sine waves at one, two,
+three and so on up to eight times the note, each with its own loudness. Three things set those loudnesses:
+how fast they fall away going up, a lean toward the odd ones (hollow, like a clarinet) or the even ones (an
+octave brighter, like an organ stop), and a peak that can sit on any of them and move while a note sounds,
+which is what a mouth does to a voice. Clean, glassy, organ-like sounds with no buzz in them. Up to 6 notes at
+once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| bright | 0 to 1 | 0.5 | How slowly the harmonics fall away going up: 0 is nearly a sine, 1 is all eight alike |
+| odd | -1 to 1 | 0 | Over 0 takes the even harmonics away, under 0 the odd ones above the first |
+| peak | 1 to 8 | 3 | Which harmonic the peak sits on |
+| lift | 0 to 1 | 0.3 | How strong the peak is: at 1 its harmonic is seven times as loud |
+| sweep | -7 to 7 | 2 | How many harmonics above (or below) that the peak starts on each note |
+| settle | 0.01 to 8 s | 0.5 | How long it takes to arrive |
+| attack, decay, sustain, release | | 0.01 s, 1 s, 0.8, 0.3 s | The loudness envelope |
+| volume | -60 to 6 dB | -9 | Output level |
+
+The level stays about the same however the harmonics are set. Pressing harder on a key, or sliding up it,
+moves that note's peak up on a controller that sends those. Automate `peak` with `lift` high to make it talk.
 
 ### Choir
 
@@ -698,6 +723,26 @@ to 8 notes at once.
 | volume | -60 to 6 dB | -6 | Output level |
 
 Sliding up on a key (timbre) moves that hit toward the edge.
+
+### Shakers
+
+Things that are shaken: a maraca, a cabasa, a tambourine and sleigh bells. Nothing is recorded. Each key is
+one shake: beads or jingles are thrown against their shell, many at first and fewer as they settle, and every
+hit rings the shell for a moment. Seeds in a gourd make a hiss with a pitch; metal jingles ring at their own
+notes. How long a key is held does not matter. Up to 8 shakes at once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| shaker | Maraca, Cabasa, Tambourine, Sleigh bells | Maraca | What is shaken |
+| beads | 0 to 1 | 0.6 | How many beads or jingles there are; few are heard one by one |
+| length | 0.02 to 2 s | 0.15 | How long a shake takes to settle (metal takes longer than seeds at the same setting) |
+| size | -1 to 1 oct | 0 | Smaller and higher, or bigger and lower |
+| back | 0 to 400 ms | 0 | The hand coming back: a second, softer shake this long after the first; 0 is none |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Higher keys shake a smaller one: an octave of keys is half an octave of pitch, so a row of keys is a set of sizes. For steady
+sixteenths, play one key on every other sixteenth with `back` set to the length of a sixteenth, or play every
+one with `back` at 0. Playing harder shakes harder.
 
 ### Bow
 

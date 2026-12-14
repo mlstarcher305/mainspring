@@ -68,6 +68,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Phase | Digital brass, Glass keys, Hollow lead, Snap bass, Opening pad, Thin reed, Bell tone, Pure tone |
 | West Coast | Wooden pluck, Bongo, Metal bar, Growling drone, Hollow organ, Folded bass, Glass drops, Pure sine |
 | Pulse | Warm pad, String machine, Round bass, Hollow lead, Thin reed, Brass stab, Slow sweep, Plucked keys |
+| Harmonics | Glass voice, Hollow pipe, Octave stop, Talking, Opening up, Soft keys, Bright and even, Nearly a sine |
 | Choir | Ah, Ooh pad, Boys' choir, Monks, Wandering vowels, Breathy and close, Solo voice, Ee lead |
 | Guitar | Steel string, Nylon, By the bridge, Palm mute, Harp, Koto, Banjo, Twelve feet of wire |
 | Sitar | Sitar, Tanpura drone, Dry lute, All sympathy, Hard and bright, Soft buzz, Tuned to D, Short and dry |
@@ -86,6 +87,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Timpani | Felt mallets, Wooden sticks, Soft and far away, Roll for held keys, Slow funeral roll, Middle of the head, Damped by hand, Long hall notes |
 | Gong | Gong, Tam-tam, Soft boom, Opera gong, falling, Opera gong, rising, Singing bowl, Hard and clangy, Slow swell, Stopped by hand |
 | Hand Drum | Congas, Bongos, Djembe, Tabla, singing, Tabla bass, bending, Muted congas, All slaps, Deep and round |
+| Shakers | Maraca, Maracas there and back, Egg shaker, Cabasa, Tambourine, Tambourine roll, Sleigh bells, One small bell, Rain on a roof |
 | Bow | Cello, Violin, Viola, warm, Double bass, bowed, Soft and far, Digging in, Fiddle, No vibrato, early music |
 | Air | Air, Glass rim, Blown bottle, Wind in the wires, Surf, Whisper choir, Thin whistle, Breath hits |
 | Glass | Wine glasses, Glass harmonica, Singing bowl, struck, Bowl, rubbed, Pure and still, Slow drift, Tapped glasses, Fast flutter |

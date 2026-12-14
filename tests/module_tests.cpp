@@ -6977,6 +6977,146 @@ TEST_SUITE("modules") {
         checkSpeed("pulse", ref);
     }
 
+    TEST_CASE("shakers: beads thrown against a shell, many at first and fewer as they settle, in four kinds of shaker") {
+        auto m = load("instruments/shakers.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        auto shake = [](std::map<std::string, float> params, int velocity = 100, int key = 60, double held = 0.3) {
+            auto r = render(*load("instruments/shakers.dsp", std::move(params)).processor, 1.0, nullptr, {{0.1, 0.1 + held, key, velocity}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        for (float kind : {0.f, 1.f, 2.f, 3.f}) {
+            CAPTURE(kind);
+            const auto a = shake({{"shaker", kind}});
+            INFO("peak " << 20 * std::log10(peak(a)));
+            // Silent until the key, there at once, and settled soon after.
+            CHECK(rms(a, 0.0, 0.09) < 1e-6);
+            CHECK(rms(a, 0.1, 0.15) > 0.01);
+            CHECK(peak(a) > 0.15);
+            CHECK(peak(a) < 0.4);
+            CHECK(rms(a, 0.7, 0.9) < rms(a, 0.1, 0.15) * 0.02);
+            CHECK(rms(a, 0.1, 0.3, 1) == doctest::Approx(rms(a, 0.1, 0.3, 0)).epsilon(0.001));
+            // A longer shake is still going.
+            CHECK(rms(shake({{"shaker", kind}, {"length", 1.5f}}), 0.7, 0.9) > rms(a, 0.7, 0.9) * 20.0 + 1e-4);
+            // How long the key is held does not matter.
+            const auto tapped = shake({{"shaker", kind}}, 100, 60, 0.01);
+            CHECK(rms(tapped, 0.1, 0.4) == doctest::Approx(rms(a, 0.1, 0.4)).epsilon(0.01));
+        }
+        // Seeds in a gourd hiss across a wide band; a sleigh bell rings at its own note.
+        auto atBell = [&](const AudioData& a) { return bandAt(part(a, 0.1, 0.5), 2400.0, 2600.0) / bandAt(part(a, 0.1, 0.5), 1000.0, 12000.0); };
+        const auto maraca = shake({{"length", 0.5f}}), bells = shake({{"shaker", 3.f}, {"length", 0.5f}});
+        CHECK(atBell(bells) > atBell(maraca) * 2.0);
+        // A cabasa sits higher than a maraca.
+        auto top = [&](const AudioData& a) { return bandAt(part(a, 0.1, 0.5), 7000.0, 14000.0) / bandAt(part(a, 0.1, 0.5), 1000.0, 4000.0); };
+        CHECK(top(shake({{"shaker", 1.f}, {"length", 0.5f}})) > top(maraca) * 2.0);
+        // A few jingles are heard one by one: more of the time is quiet than with many.
+        auto quietShare = [&](const AudioData& a) {
+            const double level = rms(a, 0.1, 0.4) * 0.25;
+            size_t quiet = 0, all = 0;
+            for (size_t i = static_cast<size_t>(0.1 * kRate); i < static_cast<size_t>(0.4 * kRate); ++i, ++all) quiet += std::abs(a.channels[0][i]) < level;
+            return double(quiet) / double(all);
+        };
+        CHECK(quietShare(shake({{"shaker", 2.f}, {"beads", 0.f}, {"length", 1.f}})) > quietShare(shake({{"shaker", 2.f}, {"beads", 1.f}, {"length", 1.f}})) + 0.1);
+        // A bigger one is lower, by the size and by the key.
+        auto low = [&](const AudioData& a) { return bandAt(part(a, 0.1, 0.5), 800.0, 2400.0) / bandAt(part(a, 0.1, 0.5), 5000.0, 14000.0); };
+        CHECK(low(shake({{"size", -1.f}, {"length", 0.5f}})) > low(shake({{"size", 1.f}, {"length", 0.5f}})) * 3.0);
+        CHECK(low(shake({{"length", 0.5f}}, 100, 36)) > low(shake({{"length", 0.5f}}, 100, 84)) * 3.0);
+        // The hand comes back: a second, softer shake.
+        const auto once = shake({{"length", 0.05f}}), twice = shake({{"length", 0.05f}, {"back", 200.f}});
+        CHECK(rms(twice, 0.3, 0.34) > rms(once, 0.3, 0.34) * 10.0 + 1e-3);
+        CHECK(rms(twice, 0.3, 0.34) < rms(twice, 0.1, 0.14));
+        CHECK(rms(twice, 0.22, 0.29) < rms(twice, 0.3, 0.34) * 0.3);
+        // A soft shake is quieter.
+        CHECK(rms(shake({}, 30), 0.1, 0.3) < rms(shake({}), 0.1, 0.3) * 0.7);
+        auto idle = render(*load("instruments/shakers.dsp").processor, 0.5, nullptr, {}).audio;
+        CHECK(peak(idle) < 1e-6);
+
+        auto ref = render(*load("instruments/shakers.dsp", {{"shaker", 2.f}, {"back", 120.f}}).processor, 2.0, nullptr, {{0.1, 0.2, 60, 100}, {0.6, 0.7, 60, 70}, {1.1, 1.2, 67, 110}});
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("shakers", ref.audio);
+        checkSpeed("shakers", ref);
+    }
+
+    TEST_CASE("harmonics: eight harmonics that fall away as fast as asked, lean odd or even, and carry a peak that moves") {
+        auto m = load("instruments/harmonics.dsp");
+        CHECK(m.voices == 6);
+        CHECK(m.processor->isInstrument());
+        // One held A at 220 Hz with a steady level and no peak, unless asked for.
+        auto hold = [](std::map<std::string, float> p, int velocity = 100) {
+            for (const auto& [k, v] : std::map<std::string, float>{{"lift", 0.f}, {"sweep", 0.f}, {"sustain", 1.f}})
+                if (!p.count(k)) p[k] = v;
+            auto r = render(*load("instruments/harmonics.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.9, 57, velocity}}).audio;
+            CHECK(allFinite(r));
+            CHECK(peak(r) < 1.0);
+            return r;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const double f = 220.0;
+        auto steady = [&](std::map<std::string, float> p) { return part(hold(std::move(p)), 0.5, 1.5); };
+        auto share = [&](const AudioData& a, int k) { return partialAt(a, k * f) / partialAt(a, f); };
+        // How fast the harmonics fall away: by the cube of their number at 0, not at all at 1, in between in between.
+        const auto whole = hold({{"bright", 0.f}});
+        const auto dull = part(whole, 0.5, 1.5);
+        CHECK(rms(whole, 0.0, 0.09) < 1e-6);
+        CHECK(pitchOf(whole, 0.5, 1.0) == doctest::Approx(f).epsilon(0.01));
+        CHECK(rms(whole, 0.5, 1.0, 1) == doctest::Approx(rms(whole, 0.5, 1.0, 0)).epsilon(0.001));
+        CHECK(share(dull, 2) == doctest::Approx(1.0 / 8).epsilon(0.05));
+        CHECK(share(dull, 3) == doctest::Approx(1.0 / 27).epsilon(0.05));
+        const auto even = steady({{"bright", 1.f}});
+        for (int k = 2; k <= 8; ++k) CHECK(share(even, k) == doctest::Approx(1.0).epsilon(0.03));
+        CHECK(share(even, 9) < 0.01);
+        CHECK(share(even, 10) < 0.01);
+        const auto middle = steady({});
+        CHECK(share(middle, 2) == doctest::Approx(std::pow(2.0, -1.5)).epsilon(0.03));
+        CHECK(share(middle, 4) == doctest::Approx(std::pow(4.0, -1.5)).epsilon(0.03));
+        // It is about as loud dull as bright.
+        CHECK(rms(hold({{"bright", 1.f}}), 0.5, 1.5) < rms(whole, 0.5, 1.5) * 2.0);
+        CHECK(rms(hold({{"bright", 1.f}}), 0.5, 1.5) > rms(whole, 0.5, 1.5) * 0.5);
+        // Odd against even: one way the even ones go, the other way the odd ones above the first.
+        const auto hollow = steady({{"odd", 1.f}}), octave = steady({{"odd", -1.f}});
+        CHECK(share(hollow, 2) < 0.01);
+        CHECK(share(hollow, 4) < 0.01);
+        CHECK(share(hollow, 3) == doctest::Approx(std::pow(3.0, -1.5)).epsilon(0.03));
+        CHECK(share(octave, 3) < 0.01);
+        CHECK(share(octave, 5) < 0.01);
+        CHECK(share(octave, 2) == doctest::Approx(std::pow(2.0, -1.5)).epsilon(0.03));
+        // A peak on the fifth harmonic lifts it seven times, its neighbours less and the far ones hardly.
+        const auto peaked = steady({{"peak", 5.f}, {"lift", 1.f}});
+        CHECK(share(peaked, 5) / share(middle, 5) == doctest::Approx(7.0 / (1 + 6.0 / 25)).epsilon(0.05));
+        CHECK(share(peaked, 4) / share(middle, 4) < share(peaked, 5) / share(middle, 5) * 0.6);
+        CHECK(share(peaked, 8) / share(middle, 8) < share(peaked, 5) / share(middle, 5) * 0.25);
+        // The peak starts above where it settles and comes down.
+        const auto moving = hold({{"peak", 2.f}, {"lift", 1.f}, {"sweep", 5.f}, {"settle", 0.4f}});
+        CHECK(share(part(moving, 0.1, 0.16), 7) > share(part(moving, 1.0, 1.5), 7) * 3.0);
+        CHECK(share(part(moving, 1.0, 1.5), 2) > share(part(moving, 0.1, 0.16), 2) * 1.3);
+        // A soft note is quieter, a note stops when its key comes up, and nothing sounds before a key is played.
+        CHECK(rms(hold({}, 30), 0.5, 1.0) < rms(hold({}), 0.5, 1.0) * 0.7);
+        auto cut = render(*load("instruments/harmonics.dsp", {{"release", 0.02f}}).processor, 1.0, nullptr, {{0.1, 0.3, 57, 100}}).audio;
+        CHECK(rms(cut, 0.5, 1.0) < 1e-4);
+        auto idle = render(*load("instruments/harmonics.dsp").processor, 0.5, nullptr, {}).audio;
+        CHECK(peak(idle) < 1e-6);
+
+        auto ref = render(*load("instruments/harmonics.dsp").processor, 2.0, nullptr, {{0.1, 0.9, 57, 100}, {0.5, 1.4, 64, 90}, {1.0, 1.8, 69, 110}});
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("harmonics", ref.audio);
+        checkSpeed("harmonics", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

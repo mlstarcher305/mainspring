@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Glass voice", "values": {} },
+    { "name": "Hollow pipe", "values": { "bright": 0.45, "odd": 1, "lift": 0, "sweep": 0, "attack": 0.04, "sustain": 1 } },
+    { "name": "Octave stop", "values": { "bright": 0.6, "odd": -1, "lift": 0, "sweep": 0, "sustain": 1, "release": 0.15 } },
+    { "name": "Talking", "values": { "bright": 0.5, "peak": 2, "lift": 1, "sweep": 5, "settle": 0.8, "sustain": 1 } },
+    { "name": "Opening up", "values": { "bright": 0.4, "peak": 6, "lift": 0.9, "sweep": -5, "settle": 2.5, "attack": 0.5, "sustain": 1, "release": 1.2 } },
+    { "name": "Soft keys", "values": { "bright": 0.3, "peak": 2, "lift": 0.4, "sweep": 3, "settle": 0.15, "attack": 0.003, "decay": 1.5, "sustain": 0, "release": 0.5 } },
+    { "name": "Bright and even", "values": { "bright": 0.9, "lift": 0, "sweep": 0, "sustain": 1 } },
+    { "name": "Nearly a sine", "values": { "bright": 0, "lift": 0, "sweep": 0, "attack": 0.03, "sustain": 1 } }
+  ]
+}
