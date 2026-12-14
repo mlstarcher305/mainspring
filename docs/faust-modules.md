@@ -44,6 +44,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Gong | `modules/instruments/gong.dsp` | A big sheet of metal hit with a mallet: gongs, tam-tams and singing bowls, with a boom first, a bloom after it and a bend as it settles, 4 voices |
 | Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
+| Chip | `modules/instruments/chip.dsp` | An 8-bit sound chip: raw squares, a stepped triangle and pitched noise, volume in sixteen steps, fast-run chords, swoops and late vibrato, 6 voices |
 | Riser | `modules/instruments/riser.dsp` | The sweep into a drop: noise and a tone that climb for a set number of beats, louder, brighter and faster, or fall away after it, 4 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
@@ -353,6 +354,28 @@ moment.
 
 Pressure on a note (MPE or aftertouch) deepens the vibrato and opens the filter, and timbre opens the filter.
 For a bass line use Bass, which is built the same way around a filter that snaps shut.
+
+### Chip
+
+The sound chip of an 8-bit games console or home computer. It has the few raw waves those chips had and the
+tricks composers used to get more out of three voices.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| wave | Square, Pulse 25%, Pulse 12.5%, Triangle, Noise | Square | The narrower pulses are thinner and more nasal. The triangle goes up and down in sixteen steps, which gives it a faint buzz. Noise takes a new random level sixteen times in each cycle of the note, so low keys rumble and high keys hiss |
+| chord | Off, Octaves, Major, Minor, Fifth | Off | Plays each key as a very fast run of three notes, which the ear hears as a chord from one voice |
+| speed | 8 to 120 Hz | 50 | How many notes of that run a second. 50 and 60 are the classic ones; slow it down and it is an arpeggio |
+| swoop | -24 to 24 st | 0 | How far off the pitch starts. It is on the note in about 70 ms: jumps, lasers and drum hits |
+| wobble | 0 to 1 | 0 | How much the width of the square moves, for a phasing sound |
+| vibrato | 0 to 1 | 0.3 | How deep the vibrato is. It waits a quarter of a second, so short notes have none |
+| decay | 0.01 to 4 s | 0.3 | How fast the volume steps down to `hold` |
+| hold | 0 to 1 | 0.6 | The volume a held note settles at. 0 makes every note a blip |
+| release | 0.005 to 3 s | 0.08 | How fast a note steps away when the key comes up |
+| volume | -60 to 6 dB | -12 | Output level |
+
+The volume always moves in sixteen steps, as it did on the chips, and the waves are left raw: the roughness high
+up is part of the sound. For drums use the noise presets on their own track. The chord run starts again on every
+key, so it does not follow the clock; for a run in time use the Arpeggiator in front of it.
 
 ### Synth Pluck
 

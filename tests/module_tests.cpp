@@ -5856,6 +5856,103 @@ TEST_SUITE("modules") {
         checkSpeed("erode", ref);
     }
 
+    TEST_CASE("chip: raw squares, a stepped triangle and pitched noise, volume in steps, fast-run chords and swoops") {
+        auto m = load("instruments/chip.dsp");
+        CHECK(m.voices == 6);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> plain{{"vibrato", 0.f}, {"hold", 1.f}};
+        auto note = [&](std::map<std::string, float> more, int key = 57, int velocity = 100) {
+            auto p = plain;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/chip.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.7, key, velocity}});
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        auto part = [](const AudioData& x, double from, double to) {
+            AudioData y;
+            y.sampleRate = x.sampleRate;
+            y.channels.emplace_back(x.channels[0].begin() + static_cast<long>(from * kRate), x.channels[0].begin() + static_cast<long>(to * kRate));
+            return y;
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.5, 1.5) > 0.02);
+        CHECK(pitchOf(a, 0.5, 0.9) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(pitchOf(note({}, 69), 0.5, 0.9) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(rms(a, 1.95, 2.0) < 1e-6);
+        // A square: the odd partials at a third and a fifth, and no even ones.
+        CHECK(partialAt(a, 660.0) == doctest::Approx(partialAt(a, 220.0) / 3).epsilon(0.05));
+        CHECK(partialAt(a, 1100.0) == doctest::Approx(partialAt(a, 220.0) / 5).epsilon(0.05));
+        CHECK(partialAt(a, 440.0) < partialAt(a, 220.0) * 0.02);
+        // A quarter pulse has the second partial and not the fourth; an eighth has the fourth and not the eighth.
+        const auto quarter = note({{"wave", 1.f}}), eighth = note({{"wave", 2.f}});
+        CHECK(partialAt(quarter, 440.0) > partialAt(quarter, 220.0) * 0.5);
+        CHECK(partialAt(quarter, 880.0) < partialAt(quarter, 220.0) * 0.03);
+        CHECK(partialAt(eighth, 880.0) > partialAt(eighth, 220.0) * 0.5);
+        CHECK(partialAt(eighth, 1760.0) < partialAt(eighth, 220.0) * 0.05);
+        // The triangle: odd partials that fall away fast, and sixteen levels and no more.
+        const auto tri = note({{"wave", 3.f}});
+        CHECK(partialAt(tri, 660.0) == doctest::Approx(partialAt(tri, 220.0) / 9).epsilon(0.25));
+        CHECK(partialAt(tri, 440.0) < partialAt(tri, 220.0) * 0.03);
+        std::set<int> levels;
+        for (size_t i = static_cast<size_t>(0.5 * kRate); i < static_cast<size_t>(1.0 * kRate); ++i)
+            levels.insert(static_cast<int>(std::lround(tri.channels[0][i] * 1e5)));
+        CHECK(levels.size() == 16);
+        // Noise has no note in it, and a high key hisses where a low one rumbles.
+        const auto lowNoise = note({{"wave", 4.f}}, 45), highNoise = note({{"wave", 4.f}}, 81);
+        CHECK(rms(lowNoise, 0.5, 1.5) > 0.02);
+        CHECK(partialAt(lowNoise, 110.0) < rms(lowNoise, 0.5, 1.5) * 0.3);
+        CHECK(bandAt(highNoise, 3000.0, 3500.0) > bandAt(lowNoise, 3000.0, 3500.0) * 2.5);
+        CHECK(bandAt(highNoise, 10000.0, 10500.0) > bandAt(lowNoise, 10000.0, 10500.0) * 2.5);
+        CHECK(bandAt(lowNoise, 100.0, 600.0) > bandAt(highNoise, 100.0, 600.0) * 2);
+        // A chord as a fast run: the key, then the third, then the fifth, and round again.
+        const auto major = note({{"chord", 2.f}, {"speed", 10.f}}), minor = note({{"chord", 3.f}, {"speed", 10.f}});
+        const double third = 220.0 * std::pow(2.0, 4.0 / 12.0), flat = 220.0 * std::pow(2.0, 3.0 / 12.0), fifth = 220.0 * std::pow(2.0, 7.0 / 12.0);
+        CHECK(pitchOf(major, 0.11, 0.19) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(pitchOf(major, 0.21, 0.29) == doctest::Approx(third).epsilon(0.02));
+        CHECK(pitchOf(major, 0.31, 0.39) == doctest::Approx(fifth).epsilon(0.02));
+        CHECK(pitchOf(minor, 0.21, 0.29) == doctest::Approx(flat).epsilon(0.02));
+        // At the classic speed the three blur into one chord: none of them is left standing as a note.
+        CHECK(partialAt(note({{"chord", 2.f}}), 220.0) < partialAt(a, 220.0) * 0.3);
+        // The run starts on the key and goes at `speed` notes a second.
+        const auto slow = note({{"chord", 1.f}, {"speed", 10.f}});
+        CHECK(pitchOf(slow, 0.11, 0.19) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(pitchOf(slow, 0.21, 0.29) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(slow, 0.31, 0.39) == doctest::Approx(880.0).epsilon(0.02));
+        CHECK(pitchOf(slow, 0.41, 0.49) == doctest::Approx(220.0).epsilon(0.02));
+        // The swoop: off the note at first and on it within a moment.
+        const auto up = note({{"swoop", -12.f}});
+        auto cycles = [](const AudioData& x, double from, double to) {
+            int n = 0;
+            const auto& c = x.channels[0];
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i) n += c[i - 1] <= 0.0f && c[i] > 0.0f;
+            return n;
+        };
+        CHECK(cycles(up, 0.1, 0.14) <= cycles(a, 0.1, 0.14) - 2);
+        CHECK(cycles(note({{"swoop", 12.f}}), 0.1, 0.14) >= cycles(a, 0.1, 0.14) + 2);
+        CHECK(pitchOf(up, 0.4, 0.8) == doctest::Approx(220.0).epsilon(0.01));
+        // The volume steps down to `hold`, and with hold at 0 the note is a blip.
+        const auto held = note({{"hold", 0.4f}, {"decay", 0.2f}});
+        CHECK(rms(held, 1.0, 1.5) == doctest::Approx(rms(a, 1.0, 1.5) * 0.4).epsilon(0.05));
+        CHECK(rms(note({{"hold", 0.f}, {"decay", 0.1f}}), 0.6, 1.5) < 1e-6);
+        // The vibrato waits a quarter of a second, then spreads the note.
+        const auto v = note({{"vibrato", 1.f}});
+        CHECK(partialAt(part(v, 0.12, 0.32), 220.0) == doctest::Approx(partialAt(part(a, 0.12, 0.32), 220.0)).epsilon(0.05));
+        CHECK(partialAt(part(v, 0.8, 1.6), 220.0) < partialAt(part(a, 0.8, 1.6), 220.0) * 0.9);
+        // The wobble moves the width of the square: the even partials come and go.
+        CHECK(partialAt(note({{"wobble", 1.f}}), 440.0) > partialAt(a, 220.0) * 0.05);
+        // A soft note is quieter than a hard one.
+        CHECK(rms(note({}, 57, 30), 0.6, 1.5) < rms(a, 0.6, 1.5) * 0.8);
+
+        auto ref = render(*load("instruments/chip.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.4, 60, 100}, {0.4, 0.7, 64, 90}, {0.7, 1.0, 67, 110}, {1.0, 1.4, 72, 100}, {1.5, 2.7, 60, 100}, {1.5, 2.7, 48, 80}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("chip", ref.audio);
+        checkSpeed("chip (2 notes)", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
