@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "signalbox/Quantize.h"
 #include "signalbox/Scene.h"
 #include "signalbox/TapTempo.h"
 
@@ -160,4 +161,37 @@ TEST_CASE("tap tempo takes the tempo from the last taps and starts over after a 
     t.tap(0.0);
     CHECK(t.tap(0.01) == doctest::Approx(400.0));
     CHECK(t.tap(0.005) == 0.0);
+}
+
+TEST_CASE("keeping one line takes the top or the bottom note of what sounds together") {
+    using namespace signalbox;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    // Two chords, a lone note, and a note that only touches the chord before it.
+    const std::vector<ClipNote> part{note(0, 2, 60), note(0, 2, 64), note(0, 2, 67), note(2, 2, 62), note(2, 2, 69),
+                                     note(4, 1, 50), note(5, 1, 40)};
+    auto pitches = [](const std::vector<ClipNote>& notes) {
+        std::vector<int> out;
+        for (const auto& n : notes) out.push_back(n.pitch);
+        return out;
+    };
+    auto top = part;
+    CHECK(keepNoteLine(top, {}, NoteLine::Top) == 3);
+    CHECK(pitches(top) == std::vector<int>{67, 69, 50, 40});
+    auto bottom = part;
+    CHECK(keepNoteLine(bottom, {}, NoteLine::Bottom) == 3);
+    CHECK(pitches(bottom) == std::vector<int>{60, 62, 50, 40});
+    // Only the chosen notes are compared: the first chord's lower two.
+    auto some = part;
+    CHECK(keepNoteLine(some, {0, 1}, NoteLine::Top) == 1);
+    CHECK(pitches(some) == std::vector<int>{64, 67, 62, 69, 50, 40});
+    // A single line has nothing to lose.
+    auto line = std::vector<ClipNote>{note(0, 1, 60), note(1, 1, 62)};
+    CHECK(keepNoteLine(line, {}, NoteLine::Top) == 0);
+    CHECK(line.size() == 2);
 }

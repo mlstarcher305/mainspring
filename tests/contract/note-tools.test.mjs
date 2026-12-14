@@ -117,3 +117,22 @@ test('note lengths are scaled or set, and touching notes of one pitch join into 
     assert.ok((await s.rpc('clips.setNoteLengths', at)).error, 'neither scale nor length');
     assert.ok((await s.rpc('clips.setNoteLengths', { ...at, scale: 2, length: 1 })).error, 'both scale and length');
   }));
+
+test('keeping the top or the bottom line leaves one note where several sounded together', () =>
+  withServer([], async (s) => {
+    const track = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys' });
+    const n = (start, pitch) => ({ start, length: 2, pitch, velocity: 0.8 });
+    const notes = [n(0, 60), n(0, 64), n(0, 67), n(2, 62), n(2, 69)];
+    const clip = await ok(s, 'clips.addMidi', { track: track.id, start: 0, length: 4, notes });
+
+    const top = await ok(s, 'clips.keepLine', { track: track.id, clip: clip.id });
+    assert.equal(top.removed, 3);
+    assert.deepEqual(top.clip.notes.map((x) => x.pitch), [67, 69]);
+    await ok(s, 'project.undo', {});
+
+    const bottom = await ok(s, 'clips.keepLine', { track: track.id, clip: clip.id, line: 'bottom' });
+    assert.deepEqual(bottom.clip.notes.map((x) => x.pitch), [60, 62]);
+    // Nothing left to remove: nothing changes.
+    assert.equal((await ok(s, 'clips.keepLine', { track: track.id, clip: clip.id, line: 'bottom' })).removed, 0);
+    assert.ok((await s.rpc('clips.keepLine', { track: track.id, clip: 'nope' })).error);
+  }));

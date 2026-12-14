@@ -1635,6 +1635,13 @@ void PianoRoll::showTools() {
     }
     m.addItem(64, "Join touching notes of the same pitch");
     {
+        // Ids 75, 76: one line out of chords.
+        juce::PopupMenu keep;
+        keep.addItem(75, "The top line (the melody)");
+        keep.addItem(76, "The bottom line (the bass)");
+        m.addSubMenu("Keep only", keep);
+    }
+    {
         // Ids 70..74: note lengths.
         juce::PopupMenu length;
         length.addItem(70, "Staccato: half as long");
@@ -1710,6 +1717,13 @@ void PianoRoll::showTools() {
             const std::vector<int> which(self.selected_.begin(), self.selected_.end());
             // The notes' places in the list change, so the selection cannot be kept.
             if (self.session_.joinClipNotes(self.trackId_, self.clipId_, which) > 0) self.selected_.clear();
+            return;
+        }
+        if (r == 75 || r == 76) {
+            const std::vector<int> which(self.selected_.begin(), self.selected_.end());
+            // The notes' places in the list change, so the selection cannot be kept.
+            if (self.session_.keepClipNoteLine(self.trackId_, self.clipId_, r == 75 ? NoteLine::Top : NoteLine::Bottom, which) > 0)
+                self.selected_.clear();
             return;
         }
         if (r >= 70 && r <= 74) {

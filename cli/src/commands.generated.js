@@ -2141,6 +2141,60 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "keep-line",
+    "method": "clips.keepLine",
+    "summary": "Keep only the top or the bottom line of a MIDI clip's notes.",
+    "description": "Takes one line out of a part played in chords: the top line is the melody, the bottom line the bass. A note goes when another of the notes worked on sounds together with it and is higher (`top`) or lower (`bottom`); notes sounding alone stay. Duplicate the clip to another track first to give the line an instrument of its own and keep the chords. Indices of notes change afterwards: read them from the returned clip. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "line",
+        "flag": "line",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "top",
+          "bottom"
+        ],
+        "description": "Which line stays. Default `top`."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "The melody over two chords",
+      "argv": [
+        "clips",
+        "keep-line",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-note-lengths",
     "method": "clips.setNoteLengths",
     "summary": "Make a MIDI clip's notes shorter or longer, or all one length.",

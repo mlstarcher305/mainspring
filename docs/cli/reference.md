@@ -887,6 +887,25 @@ Example, two touching notes become one:
 signalbox clips join-notes drums c1
 ```
 
+### signalbox clips keep-line
+
+Keep only the top or the bottom line of a MIDI clip's notes.
+
+```
+signalbox clips keep-line <track> <clip> [--line <string>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--line` ("top" | "bottom"): Which line stays. Default `top`.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, the melody over two chords:
+
+```sh
+signalbox clips keep-line drums c1
+```
+
 ### signalbox clips set-note-lengths
 
 Make a MIDI clip's notes shorter or longer, or all one length.

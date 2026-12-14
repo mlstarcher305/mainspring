@@ -96,6 +96,14 @@ int changeNoteLengths(std::vector<ClipNote>& notes, const std::vector<int>& whic
 // over a part. Returns how many notes went away.
 int joinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {});
 
+// Keep one line of a part: the top line (the melody over chords) or the
+// bottom line (the bass under them). A note goes when another of the notes
+// worked on sounds with it for more than 1/64 of a quarter and is higher
+// (Top) or lower (Bottom). Notes sounding alone stay. Returns how many notes
+// went away.
+enum class NoteLine { Top, Bottom };
+int keepNoteLine(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteLine line = NoteLine::Top);
+
 // Mirror. Time: the notes play backwards within the stretch they cover (from
 // the first start to the last end), each keeping its length, and a note's own
 // expression runs backwards with it. Pitch: the line turns upside down around

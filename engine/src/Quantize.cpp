@@ -290,6 +290,32 @@ int joinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which) {
     return removed;
 }
 
+int keepNoteLine(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteLine line) {
+    const auto chosen = chosenNotes(notes, which);
+    std::vector<bool> gone(notes.size(), false);
+    int removed = 0;
+    for (size_t i : chosen)
+        for (size_t j : chosen) {
+            if (i == j) continue;
+            const bool beats = line == NoteLine::Top ? notes[j].pitch > notes[i].pitch : notes[j].pitch < notes[i].pitch;
+            if (!beats) continue;
+            const double together = std::min(notes[i].start + notes[i].length, notes[j].start + notes[j].length) -
+                                    std::max(notes[i].start, notes[j].start);
+            if (together > 1.0 / 64.0) {
+                gone[i] = true;
+                ++removed;
+                break;
+            }
+        }
+    if (removed == 0) return 0;
+    std::vector<ClipNote> out;
+    out.reserve(notes.size() - static_cast<size_t>(removed));
+    for (size_t i = 0; i < notes.size(); ++i)
+        if (!gone[i]) out.push_back(std::move(notes[i]));
+    notes = std::move(out);
+    return removed;
+}
+
 int mirrorNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteMirror axis) {
     const auto chosen = chosenNotes(notes, which);
     if (chosen.empty()) return 0;

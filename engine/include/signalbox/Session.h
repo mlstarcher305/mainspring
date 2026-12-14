@@ -652,6 +652,9 @@ public:
     // away, or -1 when there is no such MIDI clip or the values make no sense.
     int setClipNoteLengths(const std::string& trackId, const std::string& clipId, double scale, double fixed, const std::vector<int>& which = {});
     int joinClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<int>& which = {});
+    // Keeps the top or the bottom line of a MIDI clip's notes (keepNoteLine).
+    // Returns how many notes went away, -1 when it is not a MIDI clip.
+    int keepClipNoteLine(const std::string& trackId, const std::string& clipId, NoteLine line, const std::vector<int>& which = {});
     // Makes a MIDI clip twice as long by writing what it plays a second time
     // after itself, ready to vary: the notes and controller points of its
     // content (its loop when it loops, else the part the clip shows) are

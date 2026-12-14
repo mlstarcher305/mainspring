@@ -2170,6 +2170,23 @@ export type ClipsJoinNotesResult = {
     joined: number;
     clip: Clip;
 };
+/** Parameters of clips.keepLine. */
+export interface ClipsKeepLineParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Which line stays. Default `top`. */
+    line?: "top" | "bottom";
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.keepLine. */
+export type ClipsKeepLineResult = {
+    /** How many notes went away. */
+    removed: number;
+    clip: Clip;
+};
 /** Parameters of clips.setNoteLengths. */
 export interface ClipsSetNoteLengthsParams {
     /** The track's id. */
@@ -4837,6 +4854,10 @@ export interface Methods {
         params: ClipsJoinNotesParams;
         result: ClipsJoinNotesResult;
     };
+    "clips.keepLine": {
+        params: ClipsKeepLineParams;
+        result: ClipsKeepLineResult;
+    };
     "clips.setNoteLengths": {
         params: ClipsSetNoteLengthsParams;
         result: ClipsSetNoteLengthsResult;
@@ -6127,6 +6148,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         joinNotes: (params: ClipsJoinNotesParams) => Promise<ClipsJoinNotesResult>;
+        /**
+         * Keep only the top or the bottom line of a MIDI clip's notes.
+         * Takes one line out of a part played in chords: the top line is the melody, the bottom line the bass. A note goes when another of the notes worked on sounds together with it and is higher (`top`) or lower (`bottom`); notes sounding alone stay. Duplicate the clip to another track first to give the line an instrument of its own and keep the chords. Indices of notes change afterwards: read them from the returned clip. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        keepLine: (params: ClipsKeepLineParams) => Promise<ClipsKeepLineResult>;
         /**
          * Make a MIDI clip's notes shorter or longer, or all one length.
          * Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").
