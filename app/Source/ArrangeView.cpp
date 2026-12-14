@@ -802,6 +802,9 @@ private:
         double sectionFrom = 0.0, sectionTo = 0.0;
         const bool section = owner_.host_.session().sectionRange(marker.id, sectionFrom, sectionTo);
         menu.addSeparator();
+        menu.addItem("Select this section", section, false, [safe, sectionFrom, sectionTo] {
+            if (safe) safe->owner_.setTimeSelection(sectionFrom, sectionTo);
+        });
         menu.addItem("Duplicate this section", open && section, false, [safe, marker] {
             std::string error;
             if (safe && safe->owner_.host_.session().duplicateSection(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));

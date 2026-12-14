@@ -39,9 +39,12 @@ beats can last a different time once it has moved past it.
 
 ## Sections: from a marker to the next
 
-Markers name the sections of a song, so the two edits you reach for most are on a marker's own menu.
+Markers name the sections of a song, so the edits you reach for most are on a marker's own menu.
 Right-click a marker:
 
+- **Select this section** makes the stretch from this marker to the next one the time selection, on every
+  track, ready for anything that works on a time selection: looping it, cropping clips to it, exporting it
+  with Loop only once it is the loop.
 - **Duplicate this section** plays the stretch from this marker to the next one twice. The copy gets a
   marker with the same name and colour, so a Verse, Chorus arrangement becomes Verse, Verse, Chorus in one
   step.
