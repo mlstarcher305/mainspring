@@ -475,3 +475,19 @@ TEST_CASE("stock progressions are written in the key, a bar a chord") {
     // A scale without seven notes offers no chords, so no progression.
     CHECK(progressionText(list[0], 0, findScale("majorPentatonic")->mask).empty());
 }
+
+TEST_CASE("chords from a place on are spread out or pulled together") {
+    using namespace signalbox;
+    std::vector<ChordPoint> chords = {{0.0, 0, "maj", -1}, {4.0, 7, "maj", -1}, {8.0, 9, "min", -1}, {12.0, 5, "maj", -1}};
+    auto slow = chords;
+    CHECK(scaleChordTimes(slow, 4.0, 2.0) == 2);
+    CHECK(slow[1].quarter == doctest::Approx(4.0));  // the chord at the place stays
+    CHECK(slow[2].quarter == doctest::Approx(12.0));
+    CHECK(slow[3].quarter == doctest::Approx(20.0));
+    auto fast = chords;
+    CHECK(scaleChordTimes(fast, 0.0, 0.5) == 3);
+    CHECK(fast[1].quarter == doctest::Approx(2.0));
+    CHECK(fast[3].quarter == doctest::Approx(6.0));
+    CHECK(scaleChordTimes(fast, 0.0, 0.0) == 0);
+    CHECK(scaleChordTimes(fast, 100.0, 2.0) == 0);
+}

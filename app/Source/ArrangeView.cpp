@@ -594,6 +594,14 @@ private:
         }
         m.addSeparator();
         m.addItem(4, "Type chords...");
+        if (!adding) {
+            // Ids 850, 851: the chords from this one on at another pace.
+            const bool later = std::any_of(chords.begin(), chords.end(), [&](const ChordPoint& c) { return c.quarter > now.quarter + 1e-9; });
+            juce::PopupMenu pace;
+            pace.addItem(850, "Twice as long each", later);
+            pace.addItem(851, "Half as long each", later);
+            m.addSubMenu("The chords from here on", pace, later && !owner_.locked_);
+        }
         m.addItem(2, "No chord", true, !adding && now.type == "none");
         if (!adding) m.addItem(1, "Delete");
         if (!adding && newAt >= 0.0 && std::fabs(newAt - now.quarter) > 1e-6) {
@@ -650,7 +658,8 @@ private:
                 return;
             }
             const auto i = static_cast<size_t>(index);
-            if (r == 1) chords.erase(chords.begin() + index);
+            if (r == 850 || r == 851) scaleChordTimes(chords, chords[i].quarter, r == 850 ? 2.0 : 0.5);
+            else if (r == 1) chords.erase(chords.begin() + index);
             else if (r == 2) chords[i].type = "none";
             else if (r >= 700 && r - 700 < static_cast<int>(inKey.size())) {
                 chords[i].root = inKey[static_cast<size_t>(r - 700)].root;
@@ -4310,7 +4319,10 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             // (A trigger track, or a MIDI track with the Drum Machine: the tracks that do not transpose with the song.)
             if (!host_.session().transposesWithSong(track->id)) {
                 juce::PopupMenu beats;
-                for (const auto& beat : kStarterBeats)
+                bool fills = false;
+                for (const auto& beat : kStarterBeats) {
+                    if (beat.fill && !fills) beats.addSeparator();
+                    fills = fills || beat.fill;
                     beats.addItem(beat.name, [safe, seconds, id = track->id, clock = track->clock, text = std::string(beat.pattern)] {
                         if (!safe) return;
                         auto& s = safe->host_.session();
@@ -4328,6 +4340,7 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                         safe->selectedClip_ = clip;
                         safe->repaint();
                     });
+                }
                 m.addSubMenu("Add a beat here", beats, open);
             }
         }

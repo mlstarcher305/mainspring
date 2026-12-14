@@ -195,6 +195,21 @@ inline std::vector<ChordPoint> chordsOfKey(int root, uint16_t scaleMask, bool se
     return out;
 }
 
+// The chords from `from` (a quarter) on, spread out or pulled together around
+// it: with factor 2 each lasts twice as long, with 0.5 half as long. Chords
+// before `from` stay. Returns how many moved.
+inline int scaleChordTimes(std::vector<ChordPoint>& chords, double from, double factor) {
+    if (!(factor > 0.0)) return 0;
+    int moved = 0;
+    for (auto& c : chords)
+        if (c.quarter > from + 1e-9) {
+            const double to = from + (c.quarter - from) * factor;
+            if (to != c.quarter) ++moved;
+            c.quarter = to;
+        }
+    return moved;
+}
+
 // Stock chord progressions, written as steps of the key (1 to 7), a bar each.
 // Content: add a line to add one. A name is shown as it is; without one the
 // menu shows the chords themselves.

@@ -13,6 +13,7 @@ namespace signalbox {
 struct StarterBeat {
     const char* name;
     const char* pattern;  // one cycle is one bar
+    bool fill = false;    // a bar that leads into the next section, not one to loop
 };
 
 inline constexpr StarterBeat kStarterBeats[] = {
@@ -25,6 +26,10 @@ inline constexpr StarterBeat kStarterBeats[] = {
     {"Trap", "bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~, ~ ~ cp ~, hh*16"},
     {"Bossa nova", "bd ~ ~ bd bd ~ ~ bd, rim ~ ~ rim ~ ~ rim ~ ~ ~ rim ~ ~ rim ~ ~, hh*8"},
     {"One drop", "~ ~ [bd,rim] ~, [~ hh]*4"},
+    {"Fill: snare roll", "bd ~ ~ ~, hh*4 ~ ~, ~ ~ sn*4 sn*8", true},
+    {"Fill: tom run", "bd ~ ~ ~, hh*4 ~ ~, ~ ~ [ht ht mt mt] [lt lt lt lt]", true},
+    {"Fill: build-up", "bd*4, sn*2 sn*4 sn*8 sn*8", true},
+    {"Fill: last beat", "bd ~ [bd bd] ~, ~ sn ~ [sn sn sn sn], hh*6 ~ ~", true},
 };
 
 }  // namespace signalbox
