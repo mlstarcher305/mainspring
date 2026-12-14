@@ -241,7 +241,7 @@ std::vector<Session::ChordPartClip> Session::addEnding(const std::string& clockI
         if (part.drums) {
             id = addMidiClip(part.id, from, bar);
             std::string patternError;
-            if (!id.empty() && !setClipPattern(part.id, id, "bd ~ ~ ~", bar, patternError)) {
+            if (!id.empty() && !setClipPattern(part.id, id, "[bd,cr] ~ ~ ~", bar, patternError)) {
                 removeClip(part.id, id);
                 id.clear();
             }

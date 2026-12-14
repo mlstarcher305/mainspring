@@ -882,7 +882,7 @@ public:
     // pitched ones hold the home chord (the tonic chord of the key there, or
     // without a key the first chord of the chord lane; a part whose notes lie
     // low holds its root), the drum tracks (as partsFromChords tells them)
-    // play one kick. `part` in what is
+    // play one kick with a crash. `part` in what is
     // returned is "chord", "bass" or "hit". One undo step; nothing and an
     // error when the clock has neither key nor chords, or no MIDI clips.
     std::vector<ChordPartClip> addEnding(const std::string& clockId, int bars, std::string& error);

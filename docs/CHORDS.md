@@ -116,7 +116,7 @@ play in three steps. To choose the parts yourself, call `clips.fromChords` once 
 A sketch that just stops sounds unfinished. **End the song on a held chord**, on the timeline's right-click
 menu, writes one more clip at the bar line after the last MIDI clip, on every track that plays: pitched
 tracks strike the home chord once and hold it for two bars, a part whose notes lie low holds its root, and
-drum tracks play one kick. The home chord is the tonic chord of the key there, or without a key the first
+drum tracks play one kick with a crash. The home chord is the tonic chord of the key there, or without a key the first
 chord on the chord lane. The clips are named Ending; it is one undo step.
 
 ```js

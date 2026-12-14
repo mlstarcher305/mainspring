@@ -508,6 +508,24 @@ TEST_CASE("a pattern in steps is read in the key where its clip starts") {
 
 }  // TEST_SUITE
 
+TEST_CASE("the stock beats keep their places: Backbeat second, fills last, names all different") {
+    using namespace signalbox;
+    CHECK(std::string(kStarterBeats[1].name) == "Backbeat");  // the beat partsFromChords writes
+    bool fills = false;
+    int beats = 0;
+    std::vector<std::string> names;
+    for (const auto& beat : kStarterBeats) {
+        if (beat.fill) fills = true;
+        else {
+            CHECK(!fills);  // no beat after the first fill
+            ++beats;
+        }
+        CHECK(std::find(names.begin(), names.end(), beat.name) == names.end());
+        names.emplace_back(beat.name);
+    }
+    CHECK(beats == 15);
+}
+
 TEST_CASE("every stock beat reads as one bar of drum notes with a kick or a rim in it") {
     using namespace signalbox;
     for (const auto& beat : kStarterBeats) {
