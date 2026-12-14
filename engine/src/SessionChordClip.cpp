@@ -34,7 +34,16 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
     }
     std::vector<ChordPoint> chords = clock->chords;
     // The chord that holds at `from` plays from there.
-    std::vector<ClipNote> notes = notesFromChords(chords, from, to, part, bar);
+    // The key at `from`, for the parts that step through it.
+    int keyRoot = clock->keyRoot;
+    const std::string* scale = &clock->keyScale;
+    for (const auto& k : clock->keyChanges)
+        if (k.quarter <= from + 1e-9) {
+            keyRoot = k.root;
+            scale = &k.scale;
+        }
+    const ScaleDef* key = scale->empty() ? nullptr : findScale(*scale);
+    std::vector<ClipNote> notes = notesFromChords(chords, from, to, part, bar, keyRoot, key ? key->mask : 0);
     if (notes.empty()) {
         error = "no chord sounds in that stretch";
         return {};
@@ -47,7 +56,7 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
     }
     const bool bass = part == ChordPart::Bass || part == ChordPart::BassEighths || part == ChordPart::BassFifths ||
                       part == ChordPart::BassWalk;
-    renameClip(trackId, id, bass ? "Bass line" : part == ChordPart::Arpeggio ? "Arpeggio" : "Chords");
+    renameClip(trackId, id, bass ? "Bass line" : part == ChordPart::Arpeggio ? "Arpeggio" : part == ChordPart::Melody ? "Melody" : "Chords");
     return id;
 }
 

@@ -71,7 +71,7 @@ signalbox clocks set-chords A '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,
 ## Chords as notes
 
 `clips.fromChords {track, part?, from?, to?}` makes a MIDI clip on the track from the chords of its clock.
-`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths` or `bassWalk`; `from` and `to` are quarters of the clock and default
+`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths`, `bassWalk` or `melody`; `from` and `to` are quarters of the clock and default
 to the first chord and the end of the bar the last chord starts in. It returns the clip. The notes are
 ordinary notes afterwards, so the other note tools ([QUANTIZE.md](QUANTIZE.md)) work on them.
 
@@ -80,6 +80,11 @@ signalbox clocks write-chords a "Dm9 G13 | Cmaj9 A7"
 signalbox clips from-chords keys --part chords
 signalbox clips from-chords bass --part bass
 ```
+
+`melody` writes a first tune above the chords: four-bar phrases whose long notes land on tones of the chord
+sounding there and whose short notes step between them through the clock's key (through the chord when the
+clock has no key), each phrase ending on its chord's root. The same chords always give the same tune, so it
+is a draft to change by hand or with the note tools, in the chord menu as **Melody sketch**.
 
 For agents: to sketch a song from a chord chart, write the chart with `clocks.writeChords`, then call
 `clips.fromChords` once per track with a different `part`. The function behind it is `notesFromChords` in

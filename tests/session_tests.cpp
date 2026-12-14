@@ -2504,6 +2504,43 @@ TEST_CASE("chords to a clip: the chord lane as block chords or a bass line or an
     CHECK(walk[11].pitch == 41);  // nothing follows: the walk goes on up the chord
     CHECK(walk[11].start == doctest::Approx(11.0));
 
+    // A melody sketch: long notes on chord tones, short ones through the key, a rest on the root.
+    {
+        const std::vector<ChordPoint> song = {{0.0, 0, "maj", -1}, {4.0, 5, "maj", -1}, {8.0, 7, "maj", -1}, {12.0, 0, "maj", -1}};
+        const uint16_t major = findScale("major")->mask;
+        const auto tune = notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major);
+        REQUIRE(tune.size() == 15);
+        CHECK(tune[0].pitch == 72);
+        CHECK(tune[0].start == 0.0);
+        const int roots[] = {0, 5, 7, 0};
+        const uint16_t triad = findChord("maj")->mask;
+        for (const auto& n : tune) {
+            CHECK(n.pitch >= 64);
+            CHECK(n.pitch <= 84);
+            CHECK((major & (1u << (n.pitch % 12))) != 0);
+            CHECK(n.start + n.length <= 16.0 + 1e-9);
+            const int root = roots[static_cast<int>(n.start / 4.0)];
+            if (n.velocity > 0.75f) CHECK((triad & (1u << ((n.pitch - root + 120) % 12))) != 0);
+        }
+        CHECK(tune.back().pitch % 12 == 0);
+        CHECK(tune.back().start == doctest::Approx(14.0));
+        bool moves = false;
+        for (size_t k = 1; k < tune.size(); ++k) moves = moves || tune[k].pitch != tune[k - 1].pitch;
+        CHECK(moves);
+        const auto again = notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major);
+        REQUIRE(again.size() == tune.size());
+        for (size_t k = 0; k < tune.size(); ++k) CHECK(again[k].pitch == tune[k].pitch);
+        // Without a key every note is a tone of its chord.
+        for (const auto& n : notesFromChords(song, 0.0, 16.0, ChordPart::Melody)) {
+            const int root = roots[static_cast<int>(n.start / 4.0)];
+            CHECK((triad & (1u << ((n.pitch - root + 120) % 12))) != 0);
+        }
+        // From the middle of a bar: nothing before `from`, starts counted from it.
+        const auto late = notesFromChords(song, 2.0, 8.0, ChordPart::Melody, 4.0, 0, major);
+        REQUIRE(!late.empty());
+        CHECK(late[0].start == 0.0);
+    }
+
     // An arpeggio from the middle of the first chord: starts are counted from `from`.
     auto arp = notesFromChords(chords, 2.0, 4.0, ChordPart::Arpeggio);
     REQUIRE(arp.size() == 4);
