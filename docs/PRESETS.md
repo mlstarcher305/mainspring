@@ -64,6 +64,8 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Choir | Ah, Ooh pad, Boys' choir, Monks, Wandering vowels, Breathy and close, Solo voice, Ee lead |
 | Guitar | Steel string, Nylon, By the bridge, Palm mute, Harp, Koto, Banjo, Twelve feet of wire |
 | Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
+| Bow | Cello, Violin, Viola, warm, Double bass, bowed, Soft and far, Digging in, Fiddle, No vibrato, early music |
+| Air | Air, Glass rim, Blown bottle, Wind in the wires, Surf, Whisper choir, Thin whistle, Breath hits |
 | Flute | Flute, Recorder, Pan pipes, Ocarina, Tin whistle, Bamboo, slow breath, Breath pad, Plain and steady |
 | Brass | Horn section, Trumpet, French horn, Trombones, Stabs, Slow swell, Muted trumpet, Growling, Synth brass |
 | Reeds | Accordion, Musette, Bandoneon, Harmonica, Blues harp, Melodica, Harmonium, Reed organ, full, Bellows shake |
@@ -76,6 +78,7 @@ The bundled effects have them too:
 | Doubler | Double tracked, Tight double, Loose second take, Thicker, not wider, Wide guitars, Soft behind, Slap either side |
 | Vibrato | Gentle, Singer, on long notes, Violin, Wide and slow, Nervous, Warped tape, Wide stereo, Seasick |
 | Chorus | Classic, Subtle width, Thick, Fast shimmer, Mono wobble |
+| Leveler | Hand on the fader, Voice, steady, Slow and gentle, Bass, even, Quiet takes up, Only a nudge, Quick catch |
 | Compressor | Gentle glue, Vocal, Bass hold, Drum punch, Smash, mixed in, Catch the peaks |
 | Crush | Old sampler, Eight bit, Game console, Ringing, Buzz, A little dirt |
 | De-esser | Voice, Deep voice, Bright voice, Heavy, Tame the cymbals, Soften a harsh guitar |
@@ -84,6 +87,9 @@ The bundled effects have them too:
 | Exciter | Air, Presence, Open a dull voice, Wake an old sample, Crisp drums, Just a touch |
 | Plate | Vocal plate, Snare plate, Short splash, Long and dark, Bright shimmer, Drum room stand-in, Wash |
 | Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
+| Widen | Wider, Just a little, Mono synth, wide, Tight, for guitar, Roomy, Top only, All of it, bass too |
+| Tilt | Flat, A little brighter, A little darker, Open up, Warm and round, Thin, for behind a voice, Dark and far away, Telephone bright |
+| Duck Delay | Out of the way, Vocal throw, Lead trail, Quick answer, Long tail after, Slap, tucked under, Half ducked, Plain echo |
 | Dub Echo | Dotted eighth dub, Snare throw, Runaway, Worn tape slap, Thin and far, Clean and steady, Triplet skank, All wet, for a send |
 | Taps | Tresillo, Gallop behind the beat, Off beat skank, Swung pairs, Building up, Two slow answers, Scattered wide, Rain, Middle only |
 | EQ | Flat, Rumble cut, Vocal presence, Warm, Bright, Telephone, Scoop the mids, Kick, thump and click |
@@ -195,6 +201,7 @@ of your own away. Choosing a preset is one undo step.
 | Lay back (pack) | A little behind, Dragging backbeat, Loose hands, Sloppy on purpose, On time |
 | Euclid (pack) | Tresillo, Cinquillo, Bossa nova, Bell, seven over twelve, Four on the floor, Off beats, Five over thirteen, Fast and tight |
 | Accent (pack) | On the beat, Backbeat, Offbeat eighths, Six eight lilt, Threes over fours, Downbeat only, Ghost the rest |
+| Swing (pack) | Light swing, Straight, Triplet swing, Hard shuffle, Sixteenths, a touch, Sixteenths, drum machine, Sixteenths, triplet |
 
 Where they are kept:
 

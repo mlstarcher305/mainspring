@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its thirteen MIDI effects show up and load into a MIDI track', async () => {
+test('its fourteen MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'Key range', 'Lay back', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'Key range', 'Lay back', 'Note echo', 'One note', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -415,6 +415,42 @@ test('Accent: notes on the strong steps of the clock play harder, the rest softe
   // With the clock stopped there is no beat to go by.
   fx.set('harder', 1);
   assert.deepEqual(hard(bar([[0x90, 60, 80, 0]], 0, 0)), [80]);
+});
+
+test('Swing: notes on every second step of the clock come late and end as late, and the rest stay', async () => {
+  const fx = await load('swing');
+  assert.deepEqual(fx.params.map((p) => p.id), ['rate', 'amount']);
+  // At 120 BPM and 48 kHz an eighth is 12000 samples. At 60 the off eighths come a fifth of an eighth late.
+  const bar = (messages, quarter = 0, playing = 1) => fx.block(messages, 48000, [120, quarter, playing]);
+  const eighths = [0, 1, 2, 3].flatMap((i) => [[0x90, 60 + i, 100, i * 12000], [0x80, 60 + i, 0, i * 12000 + 6000]]);
+  const places = (out) => out.map((m) => [m[0], m[1], m[3]]);
+  assert.deepEqual(places(bar(eighths)), [
+    [0x90, 60, 0], [0x80, 60, 6000], [0x90, 61, 14400], [0x80, 61, 20400],
+    [0x90, 62, 24000], [0x80, 62, 30000], [0x90, 63, 38400], [0x80, 63, 44400]]);
+  // The steps sit on the clock: a block that starts on an off eighth swings its first note.
+  assert.deepEqual(places(fx.block([[0x90, 60, 100, 0], [0x80, 60, 0, 100]], 12000, [120, 4.5, 1])), [[0x90, 60, 2400], [0x80, 60, 2500]]);
+  // A note that would land past the end of the block comes in the next one, and its end follows it.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 11000]], 12000, [120, 0, 1]), []);
+  assert.deepEqual(places(fx.block([[0x80, 60, 0, 500]], 12000, [120, 0.5, 1])), [[0x90, 60, 1400], [0x80, 60, 2900]]);
+  // Triplet swing: the off eighth falls two thirds of the way through the pair.
+  fx.set('amount', 66.6667);
+  assert.deepEqual(bar([[0x90, 60, 100, 12000]]).map((m) => m[3]), [16000]);
+  bar([[0x80, 60, 0, 0]], 2);
+  // 50 is straight.
+  fx.set('amount', 50);
+  assert.deepEqual(places(bar(eighths)), eighths.map((m) => [m[0], m[1], m[3]]));
+  // Sixteenths: every second sixteenth moves, and eighths are all on the beat now. A note between
+  // two steps is on neither and stays.
+  fx.set('rate', 1);
+  fx.set('amount', 60);
+  const starts = (out) => out.filter((m) => m[0] === 0x90).map((m) => m[3]);
+  assert.deepEqual(starts(bar([0, 1, 2, 3].map((i) => [0x90, 60 + i, 100, i * 6000]))), [0, 7200, 12000, 19200]);
+  bar([0, 1, 2, 3].map((i) => [0x80, 60 + i, 0, 0]), 2);
+  assert.deepEqual(starts(bar([[0x90, 60, 100, 12000], [0x90, 61, 100, 9000]])), [9000, 12000]);
+  bar([[0x80, 60, 0, 0], [0x80, 61, 0, 0]], 2);
+  // Other messages pass as they come, and with the clock stopped so do notes.
+  assert.deepEqual(bar([[0xb0, 1, 64, 6000]]), [[0xb0, 1, 64, 6000]]);
+  assert.deepEqual(starts(bar([[0x90, 60, 100, 6000]], 0, 0)), [6000]);
 });
 
 test('the presets beside the effects name parameters the effect has, at values it takes', async () => {

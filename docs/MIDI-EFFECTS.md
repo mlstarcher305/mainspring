@@ -72,9 +72,10 @@ Anything that loads into a slot can be a MIDI effect once it says so:
   lowest, highest or latest sounds, so a bass gets the root of a left-hand chord) Lay back (every note
   comes a little late, by a fixed amount or a different one for each note, to sit a part behind the beat
   or loosen one that was drawn on the grid), Euclid (held keys play in a Euclidean rhythm on the clock:
-  so many hits spread as evenly as they will go over so many steps, 3 over 8 for a tresillo) and Accent (notes
+  so many hits spread as evenly as they will go over so many steps, 3 over 8 for a tresillo), Accent (notes
   on the strong steps of the clock play harder and the ones between softer, for a pulse on the beat, the
-  backbeat or every third step). Its effects appear in
+  backbeat or every third step) and Swing (the notes on every second eighth or sixteenth of the clock come
+  late, from a light lilt to a hard shuffle). Its effects appear in
   `midifx.catalog` and in Settings > Extensions while it is on.
 - **Plugins**: Audio Unit MIDI FX (`aumi`) and VST3 plugins with MIDI in and
   out but no audio out are hosted in the chain (desktop app; they run in

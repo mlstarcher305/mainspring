@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Light swing", "values": {} },
+    { "name": "Straight", "values": { "amount": 50 } },
+    { "name": "Triplet swing", "values": { "amount": 66.7 } },
+    { "name": "Hard shuffle", "values": { "amount": 75 } },
+    { "name": "Sixteenths, a touch", "values": { "rate": 1, "amount": 56 } },
+    { "name": "Sixteenths, drum machine", "values": { "rate": 1, "amount": 62 } },
+    { "name": "Sixteenths, triplet", "values": { "rate": 1, "amount": 66.7 } }
+  ]
+}

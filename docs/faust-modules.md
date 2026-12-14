@@ -27,12 +27,17 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
+| Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
+| Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
+| Tilt | `modules/effects/tilt.dsp` | One knob for brighter or darker: tips the sound around a pivot (tilt, pivot) |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
+| Leveler | `modules/effects/leveler.dsp` | Rides the volume slowly toward one level, like a hand on a fader, and waits through silence (target, speed, range, wait) |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
 | Dub Echo | `modules/effects/dub.dsp` | Tape-style echo whose repeats get thinner, dirtier and less steady, and build into a howl with feedback past 1 |
+| Duck Delay | `modules/effects/duckdelay.dsp` | Echo that stays out of the way while you play and comes up in the gaps (duck, recover, spread, level) |
 | Taps | `modules/effects/taps.dsp` | Rhythm delay: echoes fall on a pattern of eight steps of the clock, a tresillo or a gallop, bouncing from side to side |
 | Reverb | `modules/effects/reverb.dsp` | Stereo hall/room reverb (zita-rev1 design) |
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
@@ -66,6 +71,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
+| Widen | `modules/effects/widen.dsp` | Makes a narrow sound wide in a way that vanishes in mono, with the bass left in the middle (amount, size, bass) |
 | Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
@@ -256,6 +262,46 @@ moment.
 
 Pressure on a note (MPE or aftertouch) deepens the vibrato and opens the filter, and timbre opens the filter.
 For a bass line use Bass, which is built the same way around a filter that snaps shut.
+
+### Bow
+
+A single bowed string: violin, viola, cello or double bass. The bow drags the string into a buzzing wave, and
+the body rings at its own pitches whatever note is played. For a whole section use Strings; this is one player.
+Up to 4 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| body | Violin, Viola, Cello, Double bass | Cello | Which instrument's body the string sits on |
+| bow | 0 to 1 | 0.5 | How hard the bow is pressed: 0 soft and flute-like, 1 hard and edgy. Harder notes lean harder |
+| scratch | 0 to 1 | 0.3 | How much of the bow's own noise is heard, most as a note starts |
+| vibrato | 0 to 1 | 0.5 | How deep the vibrato on a held note is, up to a third of a semitone each way |
+| wait | 0 to 2 s | 0.3 | How long a note is held before the vibrato comes in |
+| attack | 0.005 to 2 s | 0.08 | How fast the bow gets the string going |
+| release | 0.01 to 4 s | 0.25 | How long the string rings when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) leans on the bow and deepens the vibrato; sliding up (timbre) moves the bow
+toward the bridge, where the sound is edgier. The body does not follow the keys, so play each one in its own
+range: a double bass body under high notes is a different, hollow sound.
+
+### Air
+
+A pad made of nothing but air: noise that is made to ring at the note you play. Wide open it is wind and surf
+with a hint of pitch; focused it narrows to a glassy whistle, like a wet finger on the rim of a glass. Up to 8
+notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| focus | 0 to 1 | 0.5 | 0 = a wide rush of air around the note, 1 = a thin whistle exactly on it |
+| octave | 0 to 1 | 0.3 | How much of the same an octave up |
+| fifth | 0 to 1 | 0 | How much an octave and a fifth up |
+| drift | 0 to 1 | 0.3 | How much each note wanders around its pitch, up to a third of a semitone |
+| width | 0 to 1 | 1 | 0 = the same air on both sides, 1 = different air left and right |
+| attack | 0.005 to 4 s | 0.4 | How fast a note comes in |
+| release | 0.02 to 8 s | 1.2 | How long it takes to go when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) blows harder, and sliding up (timbre) focuses the note.
 
 ### Flute
 
@@ -569,6 +615,69 @@ says on which of them an echo falls. One hit on a snare comes back as a tresillo
 | mix | 0 to 1 | 0.3 | How loud the echoes are beside the sound itself |
 
 Both sides go into the echoes as one. A change of tempo moves the echoes at once, without bending their pitch.
+
+### Leveler
+
+Rides the volume slowly toward one level, like a hand on a fader: quiet passages come up and loud ones come
+down, over seconds, so the playing inside a phrase keeps its shape. The Compressor works on single notes; this
+works on whole lines, such as a singer who moves around the microphone or takes recorded on different days.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| target | -36 to -6 dB | -18 | The level it rides toward (measured over about a tenth of a second, on the louder side) |
+| speed | 0.2 to 8 s | 1.5 | How long it takes to get most of the way there |
+| range | 0 to 18 dB | 9 | The most it will turn up or down; 0 leaves the sound alone |
+| wait | -80 to -30 dB | -50 | Below this level it holds still, so silence and room noise are not turned up |
+
+It also holds still in the moment a sound stops or starts, so a gap does not send the fader up. Both sides get
+the same turn. It starts with the fader in the middle, so the first seconds of a project are as they came.
+
+### Widen
+
+Makes a narrow sound wide. A copy of the middle, a few milliseconds late, is added to the left and taken from
+the right. What one side gains the other loses, so the two sides added together are exactly the sound that came
+in, and a system that plays in mono loses nothing. Utility's `width` can only spread a sound that already
+differs between its sides; Widen also works on one that is the same on both.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| amount | 0 to 1 | 0.5 | How wide; 0 leaves the sound as it is |
+| size | 3 to 30 ms | 12 | How late the copy is: longer is roomier, shorter is tighter |
+| bass | 20 to 600 Hz | 150 | Below this pitch the sound stays in the middle |
+
+### Tilt
+
+One knob for brighter or darker. The sound is tipped like a seesaw around the pivot: turning up lifts what is
+above it and lowers what is below by the same number of dB, and turning down does the opposite. Quicker than the
+EQ when a sound is right but sits too dull or too thin.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| tilt | -12 to 12 dB | 0 | How far the top goes up and the bottom down; negative is darker. 0 leaves the sound as it is |
+| pivot | 200 to 3000 Hz | 700 | The pitch that stays as loud as it was |
+
+The slope is gentle (6 dB an octave at its steepest, around the pivot), and the full amount is reached about
+three octaves either side.
+
+### Duck Delay
+
+An echo that stays out of the way while you play and comes up in the gaps. The echoes keep repeating underneath
+and only how loud you hear them follows the playing, so a busy phrase stays clear and its last note trails off
+into repeats. Good on a voice or a lead, where a plain echo would blur the words.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| sync | Off, On | On | On: the echo time is a note length on the track's own clock. Off: it is `time` |
+| division | Quarter, Dotted eighth, Eighth, Eighth triplet, Sixteenth, Half | Dotted eighth | The note length when `sync` is on |
+| time | 20 to 2000 ms | 350 | The echo time when `sync` is off |
+| feedback | 0 to 0.95 | 0.5 | How much of each repeat goes round again |
+| tone | 500 to 16000 Hz | 5000 | How much top each repeat keeps |
+| duck | 0 to 1 | 0.8 | How far the echoes are turned down while there is playing; 0 is a plain echo, 1 silences them |
+| recover | 30 to 1500 ms | 250 | How long the echoes take to come back up after the playing stops |
+| spread | 0 to 1 | 0.5 | 0 = echoes in the middle, 1 = they bounce between the sides |
+| level | 0 to 1 | 0.5 | How loud the echoes are beside the sound, which always passes as it is |
+
+Playing counts in full from a tenth of full level (-20 dB) up, and quieter sound ducks the echoes in proportion.
 
 ### Dub Echo
 
@@ -1239,7 +1348,7 @@ or a clock-aware effect:
   An instrument can say its kind the same way: it shows in the Library and is found by search ("pad" finds
   Strings, Drone and Choir). With more than eight instruments turned on, the instrument menus group them by
   kind as well; up to eight stay one list. The bundled instruments use Synth, Keys, Bass, Pad, Plucked, Wind,
-  Percussion and Sampler. In either menu a kind with a single sound in it is listed as that sound, with no
+  Bowed, Percussion and Sampler. In either menu a kind with a single sound in it is listed as that sound, with no
   submenu to open.
   `library.list` returns it as `category`.
   The last five sounds picked from a menu or dropped from the Library are also listed under "Recently used"

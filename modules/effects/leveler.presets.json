@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Hand on the fader", "values": {} },
+    { "name": "Voice, steady", "values": { "target": -16, "speed": 0.8, "range": 12, "wait": -45 } },
+    { "name": "Slow and gentle", "values": { "speed": 5, "range": 6 } },
+    { "name": "Bass, even", "values": { "target": -14, "speed": 0.5, "range": 8, "wait": -40 } },
+    { "name": "Quiet takes up", "values": { "target": -20, "speed": 2.5, "range": 18 } },
+    { "name": "Only a nudge", "values": { "speed": 2, "range": 3 } },
+    { "name": "Quick catch", "values": { "target": -15, "speed": 0.25, "range": 10, "wait": -40 } }
+  ]
+}

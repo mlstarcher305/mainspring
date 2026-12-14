@@ -1,6 +1,6 @@
 # MIDI effects pack
 
-An extension that brings sound modules instead of a program: thirteen WebAssembly
+An extension that brings sound modules instead of a program: fourteen WebAssembly
 MIDI effects that show up in every MIDI track's MIDI effects menu while the
 extension is on.
 
@@ -19,6 +19,7 @@ extension is on.
 | Lay back | Every note comes a little late. "Late" is a fixed amount in milliseconds, which sits a part behind the beat the way a drummer drags a backbeat. "Loose" is a different amount for every note, so a part drawn on the grid stops sounding like a machine. A note ends as late as it started, so its length stays the same, and the notes of a chord stay together unless "Chords" says every note is for itself. |
 | Euclid | While keys are held, plays them in a Euclidean rhythm on the track's clock: "Hits" spread as evenly as they will go over "Steps". 3 over 8 is the tresillo, 5 over 8 the cinquillo, 5 over 16 a bossa nova, 7 over 12 a bell pattern. "Rotate" starts the rhythm on a later step, "Step" is the note each step lasts and "Gate" how much of a step a note sounds. Hold a chord and every hit plays the chord. With the transport stopped the rhythm starts on the first key. |
 | Accent | Notes that fall on the strong steps of the clock play harder and the ones between play softer, so a part at one even loudness gets a pulse. "Step" and "Strong every" say which steps are strong (every fourth sixteenth is the beat, every third eighth a 6/8 lilt), "Starting at" moves them later (every second quarter starting at 1 is the backbeat), and "Harder" and "Softer" say by how much. A note within a quarter of a step counts as on it. With the transport stopped notes pass as played. |
+| Swing | The notes on every second eighth or sixteenth of the clock come late, so an even part gets a lilt. "Amount" is where the second note of each pair falls: 50 is straight, 67 is triplet swing, 75 a hard shuffle. Only notes that sit on the off step are moved, and a note ends as late as it started, so lengths stay. With the transport stopped notes pass as played. |
 
 Several of them come with presets, in a `NAME.presets.json` beside the
 `.wasm` file: see the Presets submenu of an effect's card, or

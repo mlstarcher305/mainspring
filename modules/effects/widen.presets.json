@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Wider", "values": {} },
+    { "name": "Just a little", "values": { "amount": 0.2 } },
+    { "name": "Mono synth, wide", "values": { "amount": 0.8, "size": 16, "bass": 120 } },
+    { "name": "Tight, for guitar", "values": { "amount": 0.6, "size": 6, "bass": 200 } },
+    { "name": "Roomy", "values": { "amount": 0.7, "size": 26, "bass": 250 } },
+    { "name": "Top only", "values": { "amount": 0.9, "size": 10, "bass": 600 } },
+    { "name": "All of it, bass too", "values": { "amount": 1, "size": 14, "bass": 20 } }
+  ]
+}
