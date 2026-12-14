@@ -69,6 +69,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
 | Synth Pluck | Pluck, Trance arp, Soft bell pluck, Tight sequence, Acid tick, Hollow marimba, Wide and long, Deep stab |
 | Steel Pan | Tenor pan, Lead, bright, Double seconds, Bass pans, Rolled, for long notes, Slow roll, Soft sticks, Hammered |
+| Timpani | Felt mallets, Wooden sticks, Soft and far away, Roll for held keys, Slow funeral roll, Middle of the head, Damped by hand, Long hall notes |
 | Bow | Cello, Violin, Viola, warm, Double bass, bowed, Soft and far, Digging in, Fiddle, No vibrato, early music |
 | Air | Air, Glass rim, Blown bottle, Wind in the wires, Surf, Whisper choir, Thin whistle, Breath hits |
 | Flute | Flute, Recorder, Pan pipes, Ocarina, Tin whistle, Bamboo, slow breath, Breath pad, Plain and steady |

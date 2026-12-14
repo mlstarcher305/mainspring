@@ -33,6 +33,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
+| Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
@@ -352,6 +353,25 @@ notes at once.
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressing harder on a key (pressure) or sliding up (timbre) brightens that note.
+
+### Timpani
+
+Kettledrums, the tuned drums at the back of an orchestra. A drum head alone has no clear pitch, but the air
+in the kettle under it pulls the ways the head moves into line: the note, one a fifth above (1.5 times), one
+close to the octave (1.99) and two more above (2.44 and 2.89), which is why a timpani sings a note. Each is
+its own sine with its own fade; a short thud below the note and a puff of noise make the stroke.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| mallet | 0 to 1 | 0.4 | From soft felt (round, no attack) to wood (hard and bright) |
+| ring | 0.2 to 10 s | 3 | How long a low A rings; higher drums ring for less |
+| strike | 0 to 1 | 0.15 | Where the head is hit: 0 near the edge (sings), 1 in the middle (thuds and is gone) |
+| roll | 0 to 16 Hz | 0 | Holding a key repeats the stroke this fast; 0 is one stroke |
+| release | 0.02 to 5 s | 0.6 | How fast a hand stops the head when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Real timpani play from about D2 to A3 (keys 38 to 57); outside that it is a drum no orchestra has. Sliding
+up on a note (MPE timbre) makes that stroke harder. Kind: Percussion.
 
 ### Bow
 

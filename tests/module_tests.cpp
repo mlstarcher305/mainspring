@@ -2400,6 +2400,62 @@ TEST_SUITE("modules") {
         checkSpeed("harpsichord (8 notes)", ref);
     }
 
+    TEST_CASE("timpani: a kettledrum that sings its note, with felt or wood, the edge or the middle of the head, and a roll") {
+        auto m = load("instruments/timpani.dsp");
+        CHECK(m.voices == 6);
+        CHECK(m.processor->isInstrument());
+        auto hit = [](std::map<std::string, float> params, int key = 45, double held = 1.8, int velocity = 100) {
+            return render(*load("instruments/timpani.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto plain = hit({});
+        CHECK(allFinite(plain));
+        CHECK(rms(plain, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain) < 1.0);
+        CHECK(rms(plain, 0.15, 0.5) > 0.02);
+        // The note is there, with the fifth above it and the one close to the octave, and nothing between them.
+        const auto early = part(plain, 0.3, 0.9);
+        CHECK(partialAt(early, 110.0) > 0.02);
+        CHECK(partialAt(early, 165.0) > partialAt(early, 110.0) * 0.15);
+        CHECK(partialAt(early, 218.9) > partialAt(early, 110.0) * 0.05);
+        CHECK(partialAt(early, 137.0) < partialAt(early, 110.0) * 0.1);
+        CHECK(partialAt(early, 190.0) < partialAt(early, 165.0) * 0.2);
+        // Another key, another pitch.
+        const auto high = part(hit({}, 52), 0.3, 0.9);
+        CHECK(partialAt(high, 164.81) > partialAt(high, 110.0) * 5);
+        // Wood is brighter than felt and starts at once.
+        const auto felt = hit({{"mallet", 0.f}}), wood = hit({{"mallet", 1.f}});
+        const auto feltEarly = part(felt, 0.12, 0.4), woodEarly = part(wood, 0.12, 0.4);
+        CHECK((partialAt(woodEarly, 268.4) + partialAt(woodEarly, 317.9)) / partialAt(woodEarly, 110.0)
+              > (partialAt(feltEarly, 268.4) + partialAt(feltEarly, 317.9)) / partialAt(feltEarly, 110.0) * 2);
+        CHECK(rms(wood, 0.1, 0.103) > rms(felt, 0.1, 0.103) * 2);
+        // In the middle of the head it thuds and is gone; near the edge it rings on.
+        const auto middle = hit({{"strike", 1.f}}), rim = hit({{"strike", 0.f}});
+        CHECK(rms(middle, 1.0, 1.3) < rms(rim, 1.0, 1.3) * 0.2);
+        CHECK(partialAt(part(middle, 0.3, 0.9), 165.0) < partialAt(part(rim, 0.3, 0.9), 165.0) * 0.1);
+        // A longer ring rings longer, a hand stops the head when the key comes up, and a soft stroke is quieter.
+        CHECK(rms(hit({{"ring", 8.f}}), 1.4, 1.7) > rms(hit({{"ring", 0.5f}}), 1.4, 1.7) * 10);
+        CHECK(rms(hit({{"release", 0.05f}}, 45, 0.3), 0.9, 1.2) < rms(plain, 0.9, 1.2) * 0.02);
+        CHECK(rms(hit({}, 45, 1.8, 30), 0.15, 0.5) < rms(plain, 0.15, 0.5) * 0.6);
+        // A roll keeps a short drum sounding for as long as the key is held, and stops with it.
+        const auto once = hit({{"ring", 0.4f}}), rolled = hit({{"ring", 0.4f}, {"roll", 10.f}});
+        CHECK(rms(rolled, 1.4, 1.7) > rms(once, 1.4, 1.7) * 20);
+        CHECK(rms(hit({{"ring", 0.4f}, {"roll", 10.f}, {"release", 0.05f}}, 45, 0.6), 1.4, 1.7) < 1e-4);
+
+        auto ref = render(*load("instruments/timpani.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.5, 45, 100}, {0.6, 1.0, 40, 110}, {1.1, 1.3, 45, 70}, {1.3, 1.5, 45, 90}, {1.5, 2.8, 40, 120}, {1.5, 2.8, 47, 110}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("timpani", ref.audio);
+        checkSpeed("timpani (6 notes)", ref);
+    }
+
     TEST_CASE("piano: three strings a hair apart, in tune, bright when hit hard, and stopped by the damper") {
         auto m = load("instruments/piano.dsp");
         CHECK(m.voices == 16);
