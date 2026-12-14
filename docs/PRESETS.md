@@ -69,6 +69,8 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Sitar | Sitar, Tanpura drone, Dry lute, All sympathy, Hard and bright, Soft buzz, Tuned to D, Short and dry |
 | Tanpura | Pa tuning, Ma tuning, Ni tuning, Slow and deep, Quick and bright, Soft, little buzz, Full bloom |
 | Pizzicato | Violins, Violas, Cellos, Basses, One violin, Jazz bass, plucked, Big loose section, Tight and dry, Snap pizzicato, Soft and dark |
+| Mandolin | Mandolin, No tremolo, Fast tremolo, at once, Slow Italian tremolo, Bouzouki, Twelve-string, Honky pair, Soft thumb, Dry and short |
+| Slide Guitar | Lap steel, Hawaiian, Bottleneck blues, Country cry, Long slow slides, Clean, no scoop, Dirty and dark, Dobro |
 | Electric Guitar | Clean, both pickups, Neck, warm, Bridge, bright, Palm muted chug, Crunch chords, Jazz box, Funk scratch, Long singing lead |
 | Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
 | Synth Pluck | Pluck, Trance arp, Soft bell pluck, Tight sequence, Acid tick, Hollow marimba, Wide and long, Deep stab |
@@ -113,6 +115,7 @@ The bundled effects have them too:
 | Dehum | 50 Hz hum, 60 Hz hum, 50 Hz, hum only, 60 Hz, hum only, 50 Hz, buzz too, 60 Hz, buzz too, Wide and safe |
 | Test Tone | 1 kHz at -18, Pink noise, Which side is which, Left only, Right only, Slow sweep, Tuning A, Low rumble check, White noise, quiet |
 | Mid Side | As it came, Bass in the middle, Air on the sides, Wider, Narrower, Bring out the room, Hear the middle, Hear the sides |
+| Align | Nothing, Flipped over, Microphone 34 cm nearer, Microphone a metre nearer, Top of the snare against the bottom, Pickup against the microphone, Nudged to the left, Nudged to the right, Wide by delay |
 | Dehiss | Tape hiss, Guitar amp between notes, Gentle, Noisy preamp on a voice, Old cassette, Only the very top |
 | Widen | Wider, Just a little, Mono synth, wide, Tight, for guitar, Roomy, Top only, All of it, bass too |
 | Harmonic Tremolo | Brown amp, Slow throb, Fast shimmer, On the quarter, Eighths, wide, Barely there, Low split, for bass, Side to side |
@@ -145,6 +148,8 @@ The bundled effects have them too:
 | Tape | Light, Warm, Worn cassette, Hot, Wobble only |
 | Transient | Punch, Tight, Punch and tight, Soften, Bring up the room |
 | Drum Bus | A little glue, Punchy kit, Fat and low, 808 under the kick, Crunchy top, Smashed room, Soft and round, Tight and dry, Clean |
+| Voice Strip | Start here, Spoken word, Lead vocal, Soft and close, Thin voice, more body, Boomy room, cleaned up, Backing vocals, Podcast, phone guest, Nothing |
+| Mix Bus | A little glue, Louder, Loud, As loud as it goes, Brighter and wider, Warm and close, Check in mono, Only the ceiling, Quiet master, lots of room |
 | Tremolo | Eighths, Slow swell, Chopper, Triplet throb, Auto-pan, Fast pan, Amp tremolo |
 | Vowel | Ah, Talk box, Wow on the bar, Yoy yoy, every quarter, Small radio voice, Giant, Gentle colour, Slow drift, free |
 | Tune | In key, gently, Robot, Just a helping hand, Follow the chords, Every semitone, Harmony a third up, Octave below, in tune |
@@ -155,6 +160,7 @@ The bundled effects have them too:
 | DJ Filter | Off, ready to sweep, Under water, Next room, Thin, before the drop, Telephone hiss, Whistling sweep, Smooth, no ring |
 | Step Filter | Zigzag, Bubbling chord, Opening over the bar, High and low, Tresillo on a loop, Acid steps, Fast ripple, Falling, half mixed |
 | Gated Room | Big snare, Stadium toms, Short crack, Dark thud, Only the hard hits, Slow close, Room only |
+| Room | Living room, Vocal booth, Tiled bathroom, Studio live room, Small hall, Drums in a garage, Just a hint, Hard slap, All room, for a send |
 | Reverse | A beat backwards, Only backwards, Swells, Backwards eighths, Round and round, Wide, Whole bar, Ghost behind |
 | Brake | Tape stop, Record brought to a halt, Quick drop, Long wind down, Hiccup, Slow start |
 | Vinyl | Played a few times, Lo-fi beat, Found in the attic, Clean pressing, Warped, Crackle only, Seven inch single |

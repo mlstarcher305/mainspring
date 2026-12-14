@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Nothing", "values": {} },
+    { "name": "Flipped over", "values": { "flip": 1 } },
+    { "name": "Microphone 34 cm nearer", "values": { "delay": 1 } },
+    { "name": "Microphone a metre nearer", "values": { "delay": 2.9 } },
+    { "name": "Top of the snare against the bottom", "values": { "delay": 0.4, "flip": 1 } },
+    { "name": "Pickup against the microphone", "values": { "delay": 3.5 } },
+    { "name": "Nudged to the left", "values": { "right": 0.6 } },
+    { "name": "Nudged to the right", "values": { "left": 0.6 } },
+    { "name": "Wide by delay", "values": { "right": 14 } }
+  ]
+}

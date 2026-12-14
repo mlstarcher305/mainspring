@@ -31,6 +31,8 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
 | Tanpura | `modules/instruments/tanpura.dsp` | The drone of Indian classical music: four buzzing strings plucked in turn for as long as a key is held, tuned around the note played, 2 voices |
 | Pizzicato | `modules/instruments/pizzicato.dsp` | Orchestral strings plucked with the finger, on the body of violins, violas, cellos or basses, with a second player a touch late and out of tune, 8 voices |
+| Mandolin | `modules/instruments/mandolin.dsp` | Strings in pairs, picked hard: mandolin, bouzouki and twelve-string, with a tremolo that starts by itself on held notes, 8 voices |
+| Slide Guitar | `modules/instruments/slideguitar.dsp` | One steel string under a slide: lap steel and bottleneck guitar, with scoops into notes, slides between held ones and a bar that shakes, one note at a time |
 | Electric Guitar | `modules/instruments/electricguitar.dsp` | A solid electric guitar plugged straight in: neck or bridge pickup, a tone knob, palm mutes and a little crunch, ready for the Amp, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
@@ -82,6 +84,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Frequency Shifter | `modules/effects/freqshift.dsp` | Moves every pitch up or down by the same number of Hz, for beating, hollow or bell-like sounds (shift, fine, feedback, spread, mix) |
 | Sub | `modules/effects/sub.dsp` | Octaver: adds a round tone one and two octaves below the note being played, for weight under a bass, a guitar or a kick |
 | Gated Room | `modules/effects/gatedroom.dsp` | Gated reverb: every hit opens a big room that is cut off a moment later, the 1980s drum sound |
+| Room | `modules/effects/room.dsp` | The first bounces off the walls of a room and no tail: puts a dry sound in a place, from a booth to a small hall, and keeps the mix clear (size, soften, damp, width, mix) |
 | Reverse | `modules/effects/reverse.dsp` | Backwards echo: plays each beat of what just went by the wrong way round, so plucks swell up to their attack |
 | Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
 | DJ Filter | `modules/effects/djfilter.dsp` | One knob as on a DJ mixer: left takes the highs away, right takes the lows away, and the middle leaves the sound alone |
@@ -99,6 +102,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
 | Mid Side | `modules/effects/midside.dsp` | Sets the middle and the sides of a stereo sound apart: their levels, the lows and the air of the sides, and a listen to either alone |
+| Align | `modules/effects/align.dsp` | Lines one recording up with another: delays a track by milliseconds and samples, each side by itself if wanted, and flips it over (delay, fine, left, right, flip) |
 | Test Tone | `modules/effects/testtone.dsp` | A steady tone, pink or white noise or a sweep for checking outputs, speakers, levels and anything that reacts to sound |
 | Widen | `modules/effects/widen.dsp` | Makes a narrow sound wide in a way that vanishes in mono, with the bass left in the middle (amount, size, bass) |
 | Dehum | `modules/effects/dehum.dsp` | Takes 50 or 60 Hz mains hum and the buzz above it out with narrow notches (mains, tune, notches, narrow) |
@@ -109,6 +113,8 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Wah | `modules/effects/wah.dsp` | A wah pedal you move yourself, with a knob, an expression pedal or automation (pedal, heel, toe, sharp, mix) |
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 | Drum Bus | `modules/effects/drumbus.dsp` | One effect for a drum group: drive, crunch on the top, snap for the start of each hit and a tuned boom under the kick (drive, crunch, snap, boom, tune, decay, damp, level) |
+| Voice Strip | `modules/effects/voicestrip.dsp` | What a recorded voice needs, one knob each: low cut, body, presence, de-ess, a squeeze that evens out the level, and air (low cut, body, presence, de-ess, squeeze, air, level) |
+| Mix Bus | `modules/effects/mixbus.dsp` | The last thing on a whole song: glue, a tip of the tone, width, and loudness pushed up against a ceiling nothing goes over (glue, tone, width, loud, ceiling, release) |
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
 | Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
 | Rotary | `modules/effects/rotary.dsp` | A cabinet with a turning horn and drum: stop, slow or fast, with the wind-up between them, drive and two microphones |
@@ -294,6 +300,49 @@ on after it stops, so set `tuning` to the home note of the piece.
 | volume | -60 to 6 dB | -6 | Output level |
 
 Sliding up on a note (MPE timbre) makes that note buzz more. Kind: Plucked.
+
+### Slide Guitar
+
+One steel string under a slide: the cry of a lap steel, a bottleneck blues guitar, a Hawaiian guitar. It plays
+one note at a time. Each picked note is scooped up into from a little below, the way a slide arrives. Play a new
+key while the last is still down and the bar slides there without picking again; hold a note and the bar starts
+to shake. The string rings for as long as the key is held.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| glide | 0 to 1.5 s | 0.15 | How long the bar takes to slide to the next note |
+| scoop | 0 to 7 st | 1 | How far below a picked note starts. It is on the note in about a fifth of a second |
+| vibrato | 0 to 1 | 0.4 | How far the bar shakes on a held note, up to a third of a semitone. Pressure adds to it |
+| wait | 0 to 2 s | 0.3 | How long a note is held before the shaking starts |
+| bright | 0 to 1 | 0.6 | How bright the pick and the pickup are |
+| ring | 0.5 to 20 s | 8 | How long the string rings while the key is held |
+| bar | 0 to 1 | 0.3 | How much of the hiss of steel on string is heard while the bar moves |
+| drive | 0 to 1 | 0.2 | Pushes the sound into a soft ceiling, as a small amp would. 0 is clean |
+| release | 0.01 to 3 s | 0.3 | How fast the note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+What is ringing bends with the bar, so a slide between two overlapping keys carries the note along and gets
+quieter as a real one does. Let go between notes to pick again. Amp and Spring after it are the classic chain.
+
+### Mandolin
+
+Strings in pairs, picked hard. Every key plays two strings tuned almost alike, and the small difference between
+them is the shimmer of a mandolin, a bouzouki or a twelve-string. A short note is one stroke of the pick; hold a
+key and the pick starts going back and forth on it, the tremolo that lets these instruments sing a long note.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| bright | 0 to 1 | 0.7 | How bright the pick is. Harder notes and sliding up are brighter |
+| ring | 0.1 to 10 s | 2.5 | How long a stroke rings. High notes ring for less time than low ones |
+| pair | 0 to 25 cents | 5 | How far apart the two strings of a pair are tuned |
+| tremolo | 0 to 20 Hz | 12 | How many strokes a second on a held key. 0 is one stroke and no more |
+| wait | 0 to 2 s | 0.3 | How long a key is held before the tremolo starts, so quick notes stay single strokes |
+| body | 0 to 1 | 0.5 | How much of the small wooden box there is |
+| release | 0.01 to 3 s | 0.2 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Play melodies with short keys for single strokes and lean on the long notes for tremolo. The tremolo is not on
+the clock; for strokes in time, set tremolo to 0 and play the notes, or put Ratchet in front.
 
 ### Pizzicato
 
@@ -1197,6 +1246,25 @@ them stay clean.
 Put it on a snare or toms, or on a drum group with the threshold set so only the hard hits open it. The gate
 listens to the playing, never to the room, so a long room cannot hold itself open.
 
+### Room
+
+The walls of a room without the reverb. A sound in a room reaches you directly and then, within a few
+hundredths of a second, off the floor, the walls and the ceiling. Those first bounces tell the ear that a
+sound is in a place and how big the place is. Room gives six of them for each side and no tail after them,
+so a dry voice, a drum machine or a synth plugged straight in sits in a space and the mix stays clear.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| size | 0 to 1 | 0.4 | How big the room is: the first bounce comes about 2 ms after the sound in a booth and about 18 ms after it in a small hall |
+| soften | 0 to 1 | 0.5 | How blurred the bounces are; at 0 the walls are hard and each bounce is heard by itself |
+| damp | 1000 to 18000 Hz | 6000 | How much of the top the walls take |
+| width | 0 to 1 | 1 | 0 = the same bounces on both sides, 1 = each side has its own |
+| mix | 0 to 1 | 0.3 | How much of the room is added; at 1 the sound itself is a quarter quieter |
+
+With mix at 0 the sound passes exactly as it came. The last bounce comes about 13 ms after the sound in the
+smallest room and about 110 ms after it in the biggest, and nothing sounds after that. For a long tail use
+Reverb or Shimmer after it; for a send, pick the preset "All room, for a send".
+
 ### Vowel
 
 A filter shaped like a mouth: three resonances placed where a mouth puts them for a vowel, so a synth or a
@@ -1959,6 +2027,44 @@ end stays underneath so a bass keeps its weight. Turn the track down a little if
 | direction | 0 or 1 | 0 | 0 = opens when louder, 1 = closes when louder |
 | mix | 0 to 1 | 1 | 0 = the original only, 1 = the filtered sound only |
 
+### Mix Bus
+
+The last thing on a whole song. Put it on the Main group, after everything else, and it does the four things a
+finished mix usually wants.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| glue | 0 to 1 | 0.3 | How much the whole mix is held together: a slow, gentle hold on both sides at once that lets the start of each hit through. Quiet passages come up with it |
+| tone | -1 to 1 | 0 | Tips the whole mix darker or brighter around 700 Hz, up to 6 dB at the ends |
+| width | 0 to 1.5 | 1 | 0 is mono (a quick check of how the song sounds on one speaker), 1 is as it is, more is wider |
+| loud | 0 to 12 dB | 0 | How far the mix is pushed up against the ceiling. The first few dB are free; past that the loudest moments are held down and the song gets denser |
+| ceiling | -6 to 0 dB | -1 | The level nothing goes over. -1 leaves room for the file formats that streaming uses |
+| release | 20 to 500 ms | 120 | How fast the ceiling lets go after a peak: shorter is louder and rougher |
+
+The ceiling follows the louder of the two sides, at once on the way up, and turns both down together, so no
+sample is ever over it and the picture does not lean when one side peaks. The test pushes music and a full-level
+tone 12 dB into it at three ceilings and checks every sample. It adds no delay. For a ceiling that looks ahead
+and so treats sharp peaks more gently, use the Limiter; watch the Loudness view while you turn `loud`.
+
+### Voice Strip
+
+What a recorded voice usually needs, in the order it needs it, with one knob for each. It works on spoken word
+and on singing, and on any one-voice instrument.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| low cut | 20 to 300 Hz | 80 | Takes away rumble, pops and handling noise below this. 20 leaves it out |
+| body | -9 to 9 dB | 0 | The warmth of the voice, around 220 Hz. Down for a boomy room, up for a thin voice |
+| presence | -9 to 9 dB | 0 | How forward the words are, around 3.5 kHz |
+| de-ess | 0 to 1 | 0.3 | How firmly harsh "s" and "t" sounds are held down. The louder the top of the voice, the further it is pulled down, up to 20 dB; quiet ones are left |
+| squeeze | 0 to 1 | 0.4 | How much the level is evened out. Quiet words come up and loud ones are held, so turning it up also sounds louder |
+| air | 0 to 9 dB | 0 | A lift at the very top, above about 9 kHz |
+| level | -24 to 12 dB | 0 | Output level |
+
+The order inside is low cut, body, presence, de-ess, squeeze, air. A stage whose knob is at rest is left out, so
+the "Nothing" preset passes the sound as it came. For more control over one stage use the EQ, De-esser or
+Compressor by themselves.
+
 ### Drum Bus
 
 Everything a drum group usually wants, in one place. Put the drums in a group and this on the group.
@@ -2001,6 +2107,26 @@ playing.
 | side | Both, Left, Right, Take turns | Both | Which side it comes out of; "Take turns" gives a second on the left, then a second on the right |
 | sweep | 1 to 60 s | 10 | How long one sweep takes |
 | through | Off, On | On | On lets the track's own sound pass as well; Off leaves only the test sound |
+
+### Align
+
+Lines one recording up with another. Two microphones on one instrument hear it at slightly different times: the
+one further away is late, and mixed together the two thin each other out. Put Align on the nearer one and delay
+it until they agree, about a millisecond for every 34 cm between them, and flip it over if one of them was
+pointing the other way, as under a snare. The same goes for a bass recorded through a pickup and a microphone.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| delay | 0 to 100 ms | 0 | How late the whole sound is made |
+| fine | 0 to 64 samples | 0 | A few more samples on top, for the last little bit |
+| left | 0 to 20 ms | 0 | Extra delay for the left side only |
+| right | 0 to 20 ms | 0 | Extra delay for the right side only |
+| flip | Off, On | Off | Turns the sound upside down |
+
+Listen to the two tracks together and move `delay` until the low end is fullest; if it only ever gets thinner,
+try `flip`. A side delayed by under a millisecond leans the sound to the other side without changing its level.
+At rest the sound passes exactly as it came. Align makes its track late on purpose, so it reports no latency
+for Signalbox to make up.
 
 ### Mid Side
 

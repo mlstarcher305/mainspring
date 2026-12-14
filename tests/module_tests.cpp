@@ -6084,6 +6084,389 @@ TEST_SUITE("modules") {
         checkSpeed("crystals", ref);
     }
 
+    TEST_CASE("voicestrip: low cut, body, presence, de-ess, squeeze and air for a voice, each left out at rest") {
+        const std::map<std::string, float> rest{{"low cut", 20.f}, {"de-ess", 0.f}, {"squeeze", 0.f}};
+        // How many dB louder one pitch comes out than it went in.
+        auto change = [&](double hz, std::map<std::string, float> more, double amp = 0.1) {
+            auto p = rest;
+            for (const auto& [k, v] : more) p[k] = v;
+            const auto in = sine(hz, 1.0, amp);
+            auto out = render(*load("effects/voicestrip.dsp", std::move(p)).processor, 1.0, &in).audio;
+            CHECK(allFinite(out));
+            return 20.0 * std::log10(rms(out, 0.5, 1.0) / rms(in, 0.5, 1.0));
+        };
+        // With everything at rest the sound is what came in.
+        const auto ph = phrase(2.0);
+        const auto same = render(*load("effects/voicestrip.dsp", rest).processor, 2.0, &ph).audio;
+        double off = 0.0;
+        for (size_t i = 0; i < same.numFrames(); ++i) off = std::max(off, std::abs(double(same.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-4);
+        // The low cut takes rumble and leaves the voice.
+        CHECK(change(40.0, {{"low cut", 120.f}}) < -15.0);
+        CHECK(std::abs(change(1000.0, {{"low cut", 120.f}})) < 0.2);
+        // Body, presence and air are where they say.
+        CHECK(change(220.0, {{"body", 6.f}}) == doctest::Approx(6.0).epsilon(0.05));
+        CHECK(change(220.0, {{"body", -6.f}}) == doctest::Approx(-6.0).epsilon(0.05));
+        CHECK(std::abs(change(3500.0, {{"body", 6.f}})) < 0.3);
+        CHECK(change(3500.0, {{"presence", 6.f}}) == doctest::Approx(6.0).epsilon(0.05));
+        CHECK(std::abs(change(220.0, {{"presence", 6.f}})) < 0.3);
+        CHECK(change(15000.0, {{"air", 6.f}}) > 4.5);
+        CHECK(std::abs(change(1000.0, {{"air", 6.f}})) < 0.5);
+        // De-ess: a loud "s" is held down far more than a quiet one, and the voice below it is left.
+        CHECK(change(8000.0, {{"de-ess", 1.f}}, 0.4) < -8.0);
+        CHECK(change(8000.0, {{"de-ess", 1.f}}, 0.01) > -3.0);
+        CHECK(change(8000.0, {{"de-ess", 1.f}}, 0.4) < change(8000.0, {{"de-ess", 0.3f}}, 0.4) - 3.0);
+        CHECK(std::abs(change(500.0, {{"de-ess", 1.f}}, 0.4)) < 0.6);
+        // Squeeze: quiet words come up and loud ones do not, so they end up closer together.
+        const double quiet = change(500.0, {{"squeeze", 0.8f}}, 0.01), loud = change(500.0, {{"squeeze", 0.8f}}, 0.6);
+        CHECK(quiet > 5.0);
+        CHECK(loud < quiet - 8.0);
+        CHECK(loud < 1.0);
+        CHECK(change(500.0, {{"squeeze", 0.3f}}, 0.01) < quiet - 2.0);
+        // The level is the level.
+        CHECK(change(500.0, {{"level", -6.f}}) == doctest::Approx(-6.0).epsilon(0.02));
+
+        auto ref = render(*load("effects/voicestrip.dsp", {{"presence", 3.f}, {"air", 3.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("voicestrip", ref.audio);
+        checkSpeed("voicestrip", ref);
+    }
+
+    TEST_CASE("mandolin: strings in pairs, and a pick that starts going back and forth on a held key") {
+        auto m = load("instruments/mandolin.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> once{{"tremolo", 0.f}, {"pair", 0.f}};
+        auto note = [&](std::map<std::string, float> more, int key = 69, int velocity = 100, double held = 1.6) {
+            auto p = once;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/mandolin.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}});
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.1, 0.4) > 0.02);
+        CHECK(pitchOf(a, 0.15, 0.4) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(note({}, 57), 0.15, 0.45) == doctest::Approx(220.0).epsilon(0.02));
+        // One stroke dies away, sooner with a shorter ring, and at once when the key comes up.
+        CHECK(rms(a, 1.3, 1.6) < rms(a, 0.15, 0.4) * 0.5);
+        CHECK(rms(note({{"ring", 0.4f}}), 1.0, 1.3) < rms(a, 1.0, 1.3) * 0.05);
+        CHECK(rms(note({{"release", 0.03f}}, 69, 100, 0.2), 0.6, 0.8) < rms(a, 0.6, 0.8) * 0.02);
+        // The pair: with the two strings apart there are two notes that far apart; together, one.
+        const double under = 440.0 * std::pow(2.0, -10.0 / 1200.0), over = 440.0 * std::pow(2.0, 10.0 / 1200.0);
+        const auto wide = note({{"pair", 20.f}, {"ring", 8.f}}), one = note({{"ring", 8.f}});
+        CHECK(partialAt(wide, under) > partialAt(one, under) * 3);
+        CHECK(partialAt(wide, over) > partialAt(one, over) * 3);
+        CHECK(partialAt(one, 440.0) > partialAt(wide, 440.0) * 3);
+        // Tremolo: nothing new until the key has been held for `wait`, then a stroke every so often
+        // that keeps a short note sounding for as long as the key is down.
+        const auto quick = note({{"ring", 0.25f}});
+        const auto trem = note({{"ring", 0.25f}, {"tremolo", 8.f}, {"wait", 0.4f}});
+        double off = 0.0;
+        for (size_t i = 0; i < static_cast<size_t>(0.49 * kRate); ++i) off = std::max(off, std::abs(double(trem.channels[0][i]) - quick.channels[0][i]));
+        CHECK(off < 1e-6);
+        CHECK(rms(trem, 1.2, 1.6) > rms(quick, 1.2, 1.6) * 30);
+        CHECK(rms(trem, 1.2, 1.6) > rms(trem, 0.1, 0.3) * 0.3);
+        // The strokes come at the speed it says: count the moments the level jumps.
+        auto strokes = [](const AudioData& x, double from, double to) {
+            int n = 0;
+            double before = 1e9;
+            for (double t = from; t < to; t += 0.01) {
+                const double now = peak(AudioData{x.sampleRate, {std::vector<float>(x.channels[0].begin() + static_cast<long>(t * kRate), x.channels[0].begin() + static_cast<long>((t + 0.01) * kRate))}});
+                if (now > before * 1.5) ++n;
+                before = now;
+            }
+            return n;
+        };
+        CHECK(strokes(trem, 0.6, 1.6) == 8);
+        CHECK(strokes(note({{"ring", 0.25f}, {"tremolo", 5.f}, {"wait", 0.4f}}), 0.6, 1.6) == 5);
+        // It stops with the key.
+        CHECK(rms(note({{"ring", 0.25f}, {"tremolo", 8.f}, {"wait", 0.1f}, {"release", 0.03f}}, 69, 100, 0.8), 1.3, 1.6) < 1e-5);
+        // Brighter has more high up, and a soft note is quieter.
+        auto edge = [](const AudioData& x) { return (partialAt(x, 2200.0) + partialAt(x, 2640.0) + partialAt(x, 3080.0)) / partialAt(x, 440.0); };
+        CHECK(edge(note({{"bright", 1.f}, {"ring", 8.f}})) > edge(note({{"bright", 0.f}, {"ring", 8.f}})) * 1.5);
+        CHECK(rms(note({}, 69, 30), 0.1, 0.4) < rms(a, 0.1, 0.4) * 0.6);
+
+        auto ref = render(*load("instruments/mandolin.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.3, 67, 100}, {0.35, 0.55, 71, 90}, {0.6, 0.8, 74, 110}, {0.9, 2.6, 79, 100}, {1.4, 2.6, 62, 90}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("mandolin", ref.audio);
+        checkSpeed("mandolin (2 notes)", ref);
+    }
+
+    TEST_CASE("align: a track made late by milliseconds and samples, each side by itself, and flipped over") {
+        const auto ph = phrase(1.0);
+        auto through = [&](std::map<std::string, float> p) {
+            auto out = render(*load("effects/align.dsp", std::move(p)).processor, 1.0, &ph).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        // The furthest the output is from the input moved `by` samples and turned by `sign`.
+        auto offBy = [&](const AudioData& out, int ch, size_t by, double sign) {
+            double off = 0.0;
+            for (size_t i = by; i < out.numFrames(); ++i) off = std::max(off, std::abs(double(out.channels[ch][i]) - sign * ph.channels[ch][i - by]));
+            return off;
+        };
+        // At rest the sound is what came in.
+        const auto same = through({});
+        CHECK(offBy(same, 0, 0, 1.0) < 1e-6);
+        CHECK(offBy(same, 1, 0, 1.0) < 1e-6);
+        // 2 ms at 48 kHz is 96 samples, and fine adds whole samples to that.
+        const auto late = through({{"delay", 2.f}});
+        CHECK(offBy(late, 0, 96, 1.0) < 1e-5);
+        CHECK(offBy(late, 1, 96, 1.0) < 1e-5);
+        CHECK(offBy(late, 0, 95, 1.0) > 1e-3);
+        for (size_t i = 0; i < 96; ++i) CHECK(std::abs(late.channels[0][i]) < 1e-6);
+        CHECK(offBy(through({{"delay", 2.f}, {"fine", 7.f}}), 0, 103, 1.0) < 1e-5);
+        CHECK(offBy(through({{"fine", 1.f}}), 0, 1, 1.0) < 1e-6);
+        // Each side by itself.
+        const auto lean = through({{"left", 1.f}, {"right", 0.5f}});
+        CHECK(offBy(lean, 0, 48, 1.0) < 1e-5);
+        CHECK(offBy(lean, 1, 24, 1.0) < 1e-5);
+        const auto both = through({{"delay", 1.f}, {"right", 1.f}});
+        CHECK(offBy(both, 0, 48, 1.0) < 1e-5);
+        CHECK(offBy(both, 1, 96, 1.0) < 1e-5);
+        // Flipped over, and late and flipped.
+        CHECK(offBy(through({{"flip", 1.f}}), 0, 0, -1.0) < 1e-6);
+        CHECK(offBy(through({{"flip", 1.f}, {"delay", 2.f}}), 1, 96, -1.0) < 1e-5);
+        // A part of a sample is a part of a sample: a tone a quarter of a millisecond late is that far round.
+        const auto tone = sine(1000.0, 1.0, 0.25);
+        auto moved = render(*load("effects/align.dsp", {{"delay", 0.26f}}).processor, 1.0, &tone).audio;
+        double worst = 0.0;
+        for (size_t i = 24000; i < moved.numFrames(); ++i)
+            worst = std::max(worst, std::abs(double(moved.channels[0][i]) - 0.25 * std::sin(2 * std::numbers::pi * 1000.0 * (double(i) / kRate - 0.00026))));
+        CHECK(worst < 2e-3);
+
+        auto ref = render(*load("effects/align.dsp", {{"delay", 3.f}, {"right", 0.4f}, {"flip", 1.f}}).processor, 1.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("align", ref.audio);
+        checkSpeed("align", ref);
+    }
+
+    TEST_CASE("mixbus: glue, a tip of the tone, width, and loudness against a ceiling nothing goes over") {
+        const std::map<std::string, float> rest{{"glue", 0.f}, {"ceiling", 0.f}};
+        auto through = [&](std::map<std::string, float> more, const AudioData& in) {
+            auto p = rest;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto out = render(*load("effects/mixbus.dsp", std::move(p)).processor, double(in.numFrames()) / kRate, &in).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        auto change = [&](double hz, std::map<std::string, float> more, double amp = 0.05) {
+            const auto in = sine(hz, 1.0, amp);
+            return 20.0 * std::log10(rms(through(std::move(more), in), 0.5, 1.0) / rms(in, 0.5, 1.0));
+        };
+        // At rest the sound is what came in.
+        const auto ph = phrase(2.0);
+        const auto same = through({}, ph);
+        double off = 0.0;
+        for (size_t i = 0; i < same.numFrames(); ++i) off = std::max(off, std::abs(double(same.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+        // Tone tips the mix: all the way up is 6 dB more at the top and 6 less at the bottom.
+        CHECK(change(12000.0, {{"tone", 1.f}}) == doctest::Approx(6.0).epsilon(0.08));
+        CHECK(change(40.0, {{"tone", 1.f}}) == doctest::Approx(-6.0).epsilon(0.08));
+        CHECK(change(12000.0, {{"tone", -0.5f}}) == doctest::Approx(-3.0).epsilon(0.1));
+        // Glue: quiet passages come up, loud ones do not, so they end up closer together.
+        const double quiet = change(300.0, {{"glue", 1.f}}, 0.01), full = change(300.0, {{"glue", 1.f}}, 0.5);
+        CHECK(quiet > 4.0);
+        CHECK(full < quiet - 6.0);
+        // Width: a sound on one side only is in the middle at 0, where it was at 1, and further out beyond.
+        AudioData leftOnly = sine(300.0, 1.0, 0.2);
+        std::fill(leftOnly.channels[1].begin(), leftOnly.channels[1].end(), 0.0f);
+        const auto mono = through({{"width", 0.f}}, leftOnly);
+        CHECK(rms(mono, 0.5, 1.0, 0) == doctest::Approx(rms(mono, 0.5, 1.0, 1)).epsilon(0.001));
+        CHECK(rms(mono, 0.5, 1.0, 0) == doctest::Approx(rms(leftOnly, 0.5, 1.0, 0) * 0.5).epsilon(0.01));
+        const auto as = through({{"width", 1.f}}, leftOnly);
+        CHECK(rms(as, 0.5, 1.0, 1) < 1e-6);
+        const auto wider = through({{"width", 1.5f}}, leftOnly);
+        CHECK(rms(wider, 0.5, 1.0, 0) == doctest::Approx(rms(leftOnly, 0.5, 1.0, 0) * 1.25).epsilon(0.01));
+        // Loud turns a quiet sound up by what it says.
+        CHECK(change(300.0, {{"loud", 6.f}}) == doctest::Approx(6.0).epsilon(0.02));
+        // Nothing goes over the ceiling, however hard it is pushed, and a loud sound sits right at it.
+        const auto hot = sine(300.0, 1.0, 0.9);
+        for (float ceilingDb : {0.f, -1.f, -6.f}) {
+            const double top = std::pow(10.0, ceilingDb / 20.0);
+            const auto pushed = through({{"loud", 12.f}, {"ceiling", ceilingDb}}, hot);
+            CHECK(peak(pushed) <= top * 1.0001);
+            CHECK(peak(pushed) > top * 0.97);
+            const auto music = through({{"loud", 12.f}, {"ceiling", ceilingDb}, {"glue", 0.6f}, {"tone", 0.5f}, {"width", 1.5f}}, ph);
+            CHECK(peak(music) <= top * 1.0001);
+        }
+        // Both sides come down together, so the picture does not lean when one side peaks.
+        AudioData uneven = sine(300.0, 1.0, 0.9);
+        for (auto& v : uneven.channels[1]) v *= 0.25f;
+        const auto held = through({{"loud", 9.f}}, uneven);
+        CHECK(rms(held, 0.5, 1.0, 1) / rms(held, 0.5, 1.0, 0) == doctest::Approx(0.25).epsilon(0.02));
+        // A shorter release lets go sooner after a peak.
+        AudioData burst = sine(300.0, 1.0, 0.05);
+        for (auto& ch : burst.channels)
+            for (size_t i = static_cast<size_t>(0.3 * kRate); i < static_cast<size_t>(0.32 * kRate); ++i) ch[i] *= 18.0f;
+        CHECK(rms(through({{"loud", 12.f}, {"release", 20.f}}, burst), 0.36, 0.4) > rms(through({{"loud", 12.f}, {"release", 500.f}}, burst), 0.36, 0.4) * 1.5);
+
+        auto ref = render(*load("effects/mixbus.dsp", {{"glue", 0.5f}, {"tone", 0.3f}, {"width", 1.2f}, {"loud", 6.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("mixbus", ref.audio);
+        checkSpeed("mixbus", ref);
+    }
+
+    TEST_CASE("slideguitar: one string under a slide, scooped into, slid between held notes, with a bar that shakes") {
+        auto m = load("instruments/slideguitar.dsp");
+        CHECK(m.voices == 1);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> plain{{"scoop", 0.f}, {"vibrato", 0.f}, {"bar", 0.f}, {"drive", 0.f}};
+        auto play = [&](std::map<std::string, float> more, std::vector<Note> notes = {{0.1, 1.7, 57, 100}}) {
+            auto p = plain;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/slideguitar.dsp", std::move(p)).processor, 2.0, nullptr, std::move(notes));
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        auto part = [](const AudioData& x, double from, double to) {
+            AudioData y;
+            y.sampleRate = x.sampleRate;
+            y.channels.emplace_back(x.channels[0].begin() + static_cast<long>(from * kRate), x.channels[0].begin() + static_cast<long>(to * kRate));
+            return y;
+        };
+        const auto a = play({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.2, 0.6) > 0.02);
+        CHECK(pitchOf(a, 0.3, 0.6) == doctest::Approx(220.0).epsilon(0.01));
+        CHECK(pitchOf(play({}, {{0.1, 1.7, 64, 100}}), 0.3, 0.6) == doctest::Approx(329.63).epsilon(0.01));
+        // The string rings for as long as the key is held and stops soon after.
+        CHECK(rms(a, 1.4, 1.7) > rms(a, 0.2, 0.5) * 0.15);
+        CHECK(rms(a, 1.95, 2.0) < rms(a, 1.4, 1.7) * 0.2);
+        CHECK(rms(play({{"ring", 0.5f}}), 1.4, 1.7) < rms(a, 1.4, 1.7) * 0.05);
+        // The scoop: a picked note starts below and is on the note a moment later.
+        const auto scooped = play({{"scoop", 5.f}});
+        auto cycles = [](const AudioData& x, double from, double to) {
+            int n = 0;
+            const auto& c = x.channels[0];
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i) n += c[i - 1] <= 0.0f && c[i] > 0.0f;
+            return n;
+        };
+        CHECK(cycles(scooped, 0.1, 0.2) <= cycles(a, 0.1, 0.2) - 2);
+        CHECK(pitchOf(scooped, 0.6, 0.9) == doctest::Approx(220.0).epsilon(0.01));
+        // A second key over the first: the bar slides there, and with a long glide it is still on its way.
+        const std::vector<Note> two{{0.1, 1.0, 57, 100}, {0.8, 1.9, 64, 100}};
+        const auto slow = play({{"glide", 1.f}}, two), quick = play({{"glide", 0.03f}}, two);
+        CHECK(pitchOf(slow, 0.5, 0.75) == doctest::Approx(220.0).epsilon(0.01));
+        const double onTheWay = pitchOf(slow, 0.95, 1.05, 150, 500);
+        CHECK(onTheWay > 230.0);
+        CHECK(onTheWay < 320.0);
+        CHECK(pitchOf(slow, 1.7, 1.95) > 312.0);
+        CHECK(pitchOf(slow, 1.7, 1.95) < 331.0);
+        CHECK(pitchOf(quick, 0.95, 1.05, 150, 500) == doctest::Approx(329.63).epsilon(0.015));
+        // What was ringing bends with the bar: the second note is there without having to be loud again.
+        CHECK(rms(slow, 1.5, 1.8) > rms(slow, 0.5, 0.75) * 0.2);
+        // The bar hisses while it moves and is silent when it is still.
+        auto hissed = play({{"glide", 1.f}, {"bar", 1.f}}, two);
+        for (size_t i = 0; i < hissed.channels[0].size(); ++i) hissed.channels[0][i] -= slow.channels[0][i];
+        CHECK(rms(hissed, 0.9, 1.1) > 0.0005);
+        CHECK(rms(hissed, 0.4, 0.75) < rms(hissed, 0.9, 1.1) * 0.02);
+        // The bar shakes on a held note after a wait.
+        const auto v = play({{"vibrato", 1.f}, {"wait", 0.8f}});
+        CHECK(partialAt(part(v, 0.2, 0.45), 220.0) == doctest::Approx(partialAt(part(a, 0.2, 0.45), 220.0)).epsilon(0.05));
+        CHECK(partialAt(part(v, 1.0, 1.7), 220.0) < partialAt(part(a, 1.0, 1.7), 220.0) * 0.9);
+        // Brighter has more high up; drive bends the sound and holds a loud note back.
+        auto edge = [](const AudioData& x) { return (partialAt(x, 1760.0) + partialAt(x, 2200.0) + partialAt(x, 2640.0)) / partialAt(x, 220.0); };
+        CHECK(edge(play({{"bright", 1.f}})) > edge(play({{"bright", 0.f}})) * 2);
+        const auto driven = play({{"drive", 1.f}});
+        CHECK(rms(driven, 1.0, 1.5) > rms(a, 1.0, 1.5) * 1.5);
+        CHECK(rms(driven, 0.12, 0.2) / rms(driven, 1.0, 1.5) < rms(a, 0.12, 0.2) / rms(a, 1.0, 1.5) * 0.8);
+        // A soft note is quieter than a hard one.
+        CHECK(rms(play({}, {{0.1, 1.7, 57, 30}}), 0.2, 0.6) < rms(a, 0.2, 0.6) * 0.6);
+
+        auto ref = render(*load("instruments/slideguitar.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.8, 52, 100}, {0.6, 1.4, 57, 90}, {1.2, 2.0, 59, 110}, {2.1, 2.8, 64, 100}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("slideguitar", ref.audio);
+        checkSpeed("slideguitar", ref);
+    }
+
+    TEST_CASE("room: the first bounces off the walls and no tail, sooner or later with the size of the room") {
+        const auto click = impulse(1.0);
+        auto through = [&](std::map<std::string, float> p, const AudioData& in) {
+            auto out = render(*load("effects/room.dsp", std::move(p)).processor, double(in.numFrames()) / kRate, &in).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        // The first sample after the click itself that is not silent, in milliseconds.
+        auto firstBounce = [](const AudioData& a, int ch) {
+            for (size_t i = 1; i < a.numFrames(); ++i)
+                if (std::abs(a.channels[ch][i]) > 1e-6) return 1000.0 * double(i) / kRate;
+            return -1.0;
+        };
+        auto lastSound = [](const AudioData& a, int ch) {
+            for (size_t i = a.numFrames(); i-- > 1;)
+                if (std::abs(a.channels[ch][i]) > 1e-4) return 1000.0 * double(i) / kRate;
+            return -1.0;
+        };
+        // Hard walls, the middle size (scale 1 is at size 0.568): the bounces are where they should be.
+        const float one = 0.568f;
+        const auto hard = through({{"size", one}, {"soften", 0.f}, {"damp", 18000.f}, {"mix", 1.f}}, click);
+        CHECK(hard.channels[0][0] == doctest::Approx(0.75));
+        CHECK(firstBounce(hard, 0) == doctest::Approx(7.1).epsilon(0.03));
+        CHECK(firstBounce(hard, 1) == doctest::Approx(8.3).epsilon(0.03));
+        CHECK(lastSound(hard, 0) < 46.0);
+        CHECK(lastSound(hard, 0) > 38.0);
+        // A bigger room answers later and a smaller one sooner.
+        const auto big = through({{"size", 1.f}, {"soften", 0.f}, {"mix", 1.f}}, click);
+        const auto small = through({{"size", 0.f}, {"soften", 0.f}, {"mix", 1.f}}, click);
+        CHECK(firstBounce(big, 0) == doctest::Approx(7.1 * 2.5).epsilon(0.03));
+        CHECK(firstBounce(small, 0) == doctest::Approx(7.1 * 0.3).epsilon(0.05));
+        CHECK(lastSound(small, 0) < 16.0);
+        // There is no tail, even softened and in the biggest room.
+        const auto soft = through({{"size", 1.f}, {"soften", 1.f}, {"mix", 1.f}}, click);
+        CHECK(rms(soft, 0.02, 0.12) > 1e-4);
+        CHECK(rms(soft, 0.4, 1.0) < 1e-6);
+        // Softening spreads a bounce out: its highest point is lower and the same energy is there.
+        const auto softOne = through({{"size", one}, {"soften", 1.f}, {"damp", 18000.f}, {"mix", 1.f}}, click);
+        auto top = [](const AudioData& a) {
+            double m = 0.0;
+            for (size_t i = 1; i < a.numFrames(); ++i) m = std::max(m, std::abs(double(a.channels[0][i])));
+            return m;
+        };
+        CHECK(top(softOne) < top(hard) * 0.8);
+        CHECK(rms(softOne, 0.001, 0.2) == doctest::Approx(rms(hard, 0.001, 0.2)).epsilon(0.1));
+        // The walls take the top.
+        const auto hiss = sine(9000.0, 1.0, 0.2), hum = sine(300.0, 1.0, 0.2);
+        auto wet = [&](const AudioData& in, float damp) {
+            auto out = through({{"mix", 1.f}, {"damp", damp}}, in);
+            for (size_t i = 0; i < out.numFrames(); ++i) out.channels[0][i] -= 0.75f * in.channels[0][i];
+            return rms(out, 0.5, 1.0);
+        };
+        CHECK(wet(hiss, 1500.f) < wet(hiss, 18000.f) * 0.4);
+        CHECK(wet(hum, 1500.f) > wet(hum, 18000.f) * 0.85);
+        // Each side has its own bounces, or with width 0 the same ones.
+        auto sidesApart = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = 0; i < a.numFrames(); ++i) d = std::max(d, std::abs(double(a.channels[0][i]) - a.channels[1][i]));
+            return d;
+        };
+        CHECK(sidesApart(hard) > 0.3);
+        CHECK(sidesApart(through({{"soften", 0.f}, {"width", 0.f}, {"mix", 1.f}}, click)) < 1e-6);
+        // Mix 0 is the sound that came in.
+        const auto ph = phrase(2.0);
+        const auto dry = through({{"mix", 0.f}}, ph);
+        double off = 0.0;
+        for (size_t i = 0; i < dry.numFrames(); ++i) off = std::max(off, std::abs(double(dry.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+
+        auto ref = render(*load("effects/room.dsp", {{"mix", 0.5f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("room", ref.audio);
+        checkSpeed("room", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

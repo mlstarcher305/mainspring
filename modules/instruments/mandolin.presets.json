@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Mandolin", "values": {} },
+    { "name": "No tremolo", "values": { "tremolo": 0 } },
+    { "name": "Fast tremolo, at once", "values": { "tremolo": 16, "wait": 0 } },
+    { "name": "Slow Italian tremolo", "values": { "tremolo": 9, "wait": 0.2, "bright": 0.55, "ring": 3 } },
+    { "name": "Bouzouki", "values": { "pair": 9, "ring": 4, "bright": 0.85, "body": 0.3, "tremolo": 13 } },
+    { "name": "Twelve-string", "values": { "pair": 11, "ring": 6, "bright": 0.6, "body": 0.7, "tremolo": 0 } },
+    { "name": "Honky pair", "values": { "pair": 22, "ring": 2, "tremolo": 0 } },
+    { "name": "Soft thumb", "values": { "bright": 0.2, "ring": 2, "tremolo": 0, "body": 0.8 } },
+    { "name": "Dry and short", "values": { "ring": 0.5, "tremolo": 14, "wait": 0.15, "release": 0.05 } }
+  ]
+}

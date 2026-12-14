@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Start here", "values": {} },
+    { "name": "Spoken word", "values": { "low cut": 100, "body": -2, "presence": 3, "de-ess": 0.5, "squeeze": 0.6 } },
+    { "name": "Lead vocal", "values": { "low cut": 90, "presence": 2, "squeeze": 0.5, "air": 3 } },
+    { "name": "Soft and close", "values": { "body": 2, "presence": -1, "de-ess": 0.6, "squeeze": 0.3, "air": 4 } },
+    { "name": "Thin voice, more body", "values": { "low cut": 60, "body": 4, "presence": 1, "squeeze": 0.4 } },
+    { "name": "Boomy room, cleaned up", "values": { "low cut": 140, "body": -5, "presence": 3, "squeeze": 0.5 } },
+    { "name": "Backing vocals", "values": { "low cut": 160, "body": -3, "de-ess": 0.6, "squeeze": 0.7, "air": 2, "level": -3 } },
+    { "name": "Podcast, phone guest", "values": { "low cut": 120, "body": 2, "presence": 4, "de-ess": 0.2, "squeeze": 0.8 } },
+    { "name": "Nothing", "values": { "low cut": 20, "de-ess": 0, "squeeze": 0 } }
+  ]
+}
