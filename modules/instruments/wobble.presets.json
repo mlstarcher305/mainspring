@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Wub", "values": {} },
+    { "name": "Slow yawn", "values": { "division": 1, "depth": 5, "curve": 0, "resonance": 0.55 } },
+    { "name": "Rolling sixteenths", "values": { "division": 5, "depth": 3, "floor": 200, "curve": 0.2, "drive": 0.5 } },
+    { "name": "Triplet growl", "values": { "division": 4, "depth": 4.5, "resonance": 0.7, "shape": 0.6, "drive": 0.8 } },
+    { "name": "Snapping gate", "values": { "division": 3, "depth": 6, "floor": 60, "curve": 1, "resonance": 0.2 } },
+    { "name": "Buzz saw", "values": { "division": 6, "depth": 2.5, "floor": 400, "detune": 25, "drive": 0.7, "sub": 0.3 } },
+    { "name": "Sub with a shimmer", "values": { "division": 2, "depth": 2, "floor": 90, "sub": 1, "drive": 0, "resonance": 0.3 } },
+    { "name": "Free and slow", "values": { "sync": 0, "rate": 0.4, "depth": 5, "curve": 0, "resonance": 0.6, "glide": 0.2 } },
+    { "name": "Still", "values": { "depth": 0, "floor": 500 } }
+  ]
+}

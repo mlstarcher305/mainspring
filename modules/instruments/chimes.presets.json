@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Bar chimes down", "values": {} },
+    { "name": "Bar chimes up", "values": { "order": 1 } },
+    { "name": "Slow shimmer", "values": { "sweep": 2.5, "ring": 3.5, "span": 2 } },
+    { "name": "Quick flick", "values": { "sweep": 0.25, "ring": 1, "bars": 7, "span": 1 } },
+    { "name": "Wind chimes", "values": { "order": 2, "bars": 6, "sweep": 4, "span": 1.4, "tuning": 1, "ring": 3 } },
+    { "name": "Breeze", "values": { "order": 2, "bars": 4, "sweep": 6, "span": 1, "tuning": 1, "ring": 4, "wide": 0.5 } },
+    { "name": "Three bells down", "values": { "bars": 3, "sweep": 0.8, "span": 0.75, "tuning": 1, "ring": 2.5 } },
+    { "name": "Pentatonic run", "values": { "tuning": 1, "span": 2, "sweep": 1 } },
+    { "name": "In the middle", "values": { "wide": 0 } }
+  ]
+}

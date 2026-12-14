@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Maraca", "values": {} },
+    { "name": "Maracas there and back", "values": { "back": 125, "length": 0.09 } },
+    { "name": "Egg shaker", "values": { "size": 0.6, "beads": 0.4, "length": 0.07, "back": 90 } },
+    { "name": "Cabasa", "values": { "shaker": 1, "length": 0.12 } },
+    { "name": "Tambourine", "values": { "shaker": 2, "length": 0.25, "beads": 0.7 } },
+    { "name": "Tambourine roll", "values": { "shaker": 2, "length": 1.2, "beads": 1 } },
+    { "name": "Sleigh bells", "values": { "shaker": 3, "length": 0.5, "beads": 0.6, "back": 180 } },
+    { "name": "One small bell", "values": { "shaker": 3, "beads": 0, "length": 0.8, "size": 0.5 } },
+    { "name": "Rain on a roof", "values": { "shaker": 0, "beads": 0.1, "length": 2, "size": -0.6 } }
+  ]
+}

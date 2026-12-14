@@ -17,6 +17,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Pipe Organ | `modules/instruments/pipeorgan.dsp` | A church organ: seven stops from a soft flute to the full organ with mixture and trumpet, a tremulant, and the church it stands in, 12 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | 808 Bass | `modules/instruments/bass808.dsp` | The long booming bass of hip-hop: a sine that drops onto its note like a kick and rings for seconds, with drive for small speakers and slides between notes |
+| Wobble | `modules/instruments/wobble.dsp` | A bass whose filter opens and shuts in time with the track, so many times to the beat: the wub of dubstep and the rolling basses of drum and bass, one note at a time |
 | Bass Guitar | `modules/instruments/bassguitar.dsp` | Electric bass: fingered or picked, neck or bridge pickup, a tone knob, palm mutes and an amp that growls, 4 voices |
 | Upright Bass | `modules/instruments/uprightbass.dsp` | A double bass played with the fingers: thump, a deep woody note, growl when pulled hard, steel or gut strings, 4 voices |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
@@ -29,6 +30,8 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Sync | `modules/instruments/sync.dsp` | Oscillator sync: a tearing, vocal lead whose colour sweeps while the pitch stays put, 6 voices |
 | Phase | `modules/instruments/phase.dsp` | Phase distortion: a pure tone bent toward a sawtooth, a square or a pulse with no filter, the glassy digital sound of the eighties, 8 voices |
 | West Coast | `modules/instruments/westcoast.dsp` | A sine pushed by a second sine, folded back on itself and let through a gate that closes darker as it gets quieter: woody, hollow plucks and growling drones, 6 voices |
+| Pulse | `modules/instruments/pulse.dsp` | A warm polysynth of the early eighties: a pulse wave whose width keeps moving, a square below, one filter and a chorus, for soft pads, string machines and round basses, 8 voices |
+| Harmonics | `modules/instruments/harmonics.dsp` | Built up from eight harmonics instead of carved from a bright wave: how fast they fall away, odd against even, and a peak that moves through them like a mouth, 6 voices |
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
@@ -42,6 +45,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Sax | `modules/instruments/sax.dsp` | A saxophone, soprano to baritone: an edgy reed tone that scoops into notes, growls when blown hard and takes a vibrato on long ones, 4 voices |
 | Woodwinds | `modules/instruments/woodwind.dsp` | Reed instruments: clarinet, oboe, English horn and bassoon, hollow or nasal, small or big, 4 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
+| Weather | `modules/instruments/weather.dsp` | Wind, rain, surf and fire made from noise: hold a key and the weather stays, in gusts and waves, a little different on each side, 4 voices |
 | Glass | `modules/instruments/glass.dsp` | Singing glass and bowls: pure notes that swell in, waver between the sides and ring on, with a finger on the rim or a tap to start, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
@@ -50,6 +54,8 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
 | Gong | `modules/instruments/gong.dsp` | A big sheet of metal hit with a mallet: gongs, tam-tams and singing bowls, with a boom first, a bloom after it and a bend as it settles, 4 voices |
 | Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
+| Shakers | `modules/instruments/shakers.dsp` | A maraca, a cabasa, a tambourine and sleigh bells, made from beads thrown against a shell: every key is one shake, with the hand coming back if wanted, 8 voices |
+| Chimes | `modules/instruments/chimes.dsp` | A row of small metal bars struck in a run: bar chimes swept down or up, or scattered like wind chimes, across both sides, 4 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
 | Chip | `modules/instruments/chip.dsp` | An 8-bit sound chip: raw squares, a stepped triangle and pitched noise, volume in sixteen steps, fast-run chords, swoops and late vibrato, 6 voices |
 | Riser | `modules/instruments/riser.dsp` | The sweep into a drop: noise and a tone that climb for a set number of beats, louder, brighter and faster, or fall away after it, 4 voices |
@@ -311,6 +317,52 @@ at once.
 
 With fold and push at 0 it is a sine. Pressing harder on a key, or sliding up it, folds that note further on a
 controller that sends those. For folding any sound, there is the [Fold](#fold) effect.
+
+### Pulse
+
+The warm polysynth of the early eighties. A pulse wave whose width a slow wobble keeps moving sounds like
+several oscillators drifting past each other. Under it is a square an octave below, after it one low-pass
+filter, and around everything a chorus that spreads it across both sides. Soft pads, string machines, round
+basses and hollow leads. Up to 8 notes at once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| width | 0.05 to 0.95 | 0.5 | How wide the pulse is: 0.5 is a square (hollow), narrow is thin and reedy |
+| sweep | 0 to 1 | 0.5 | How far the wobble moves the width |
+| rate | 0.02 to 12 Hz | 0.7 | How fast the wobble is |
+| sub | 0 to 1 | 0.3 | The square an octave below |
+| cutoff | 40 to 18000 Hz | 2500 | Where the filter starts to take the top off |
+| resonance | 0 to 1 | 0.15 | How much the filter rings at that point |
+| envelope | 0 to 6 oct | 1.5 | How far each note opens the filter |
+| attack, decay, sustain, release | | 0.02 s, 0.8 s, 0.7, 0.5 s | The envelope, for loudness and the filter both |
+| chorus | Off, I, II | I | I is slow and wide, II faster and deeper |
+| volume | -60 to 6 dB | -9 | Output level |
+
+The wobble is the same for every note, as one slow dial would be, so a chord moves together. Pressing harder
+on a key, or sliding up it, opens that note's filter on a controller that sends those.
+
+### Harmonics
+
+A sound built up from its harmonics instead of carved out of a bright wave: eight sine waves at one, two,
+three and so on up to eight times the note, each with its own loudness. Three things set those loudnesses:
+how fast they fall away going up, a lean toward the odd ones (hollow, like a clarinet) or the even ones (an
+octave brighter, like an organ stop), and a peak that can sit on any of them and move while a note sounds,
+which is what a mouth does to a voice. Clean, glassy, organ-like sounds with no buzz in them. Up to 6 notes at
+once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| bright | 0 to 1 | 0.5 | How slowly the harmonics fall away going up: 0 is nearly a sine, 1 is all eight alike |
+| odd | -1 to 1 | 0 | Over 0 takes the even harmonics away, under 0 the odd ones above the first |
+| peak | 1 to 8 | 3 | Which harmonic the peak sits on |
+| lift | 0 to 1 | 0.3 | How strong the peak is: at 1 its harmonic is seven times as loud |
+| sweep | -7 to 7 | 2 | How many harmonics above (or below) that the peak starts on each note |
+| settle | 0.01 to 8 s | 0.5 | How long it takes to arrive |
+| attack, decay, sustain, release | | 0.01 s, 1 s, 0.8, 0.3 s | The loudness envelope |
+| volume | -60 to 6 dB | -9 | Output level |
+
+The level stays about the same however the harmonics are set. Pressing harder on a key, or sliding up it,
+moves that note's peak up on a controller that sends those. Automate `peak` with `lift` high to make it talk.
 
 ### Choir
 
@@ -675,6 +727,46 @@ to 8 notes at once.
 
 Sliding up on a key (timbre) moves that hit toward the edge.
 
+### Shakers
+
+Things that are shaken: a maraca, a cabasa, a tambourine and sleigh bells. Nothing is recorded. Each key is
+one shake: beads or jingles are thrown against their shell, many at first and fewer as they settle, and every
+hit rings the shell for a moment. Seeds in a gourd make a hiss with a pitch; metal jingles ring at their own
+notes. How long a key is held does not matter. Up to 8 shakes at once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| shaker | Maraca, Cabasa, Tambourine, Sleigh bells | Maraca | What is shaken |
+| beads | 0 to 1 | 0.6 | How many beads or jingles there are; few are heard one by one |
+| length | 0.02 to 2 s | 0.15 | How long a shake takes to settle (metal takes longer than seeds at the same setting) |
+| size | -1 to 1 oct | 0 | Smaller and higher, or bigger and lower |
+| back | 0 to 400 ms | 0 | The hand coming back: a second, softer shake this long after the first; 0 is none |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Higher keys shake a smaller one: an octave of keys is half an octave of pitch, so a row of keys is a set of sizes. For steady
+sixteenths, play one key on every other sixteenth with `back` set to the length of a sixteenth, or play every
+one with `back` at 0. Playing harder shakes harder.
+
+### Chimes
+
+A row of small metal bars hung side by side, the sparkle a percussionist runs a finger along at the top of a
+chorus. Each key is one run: up to ten bars struck one after another from the highest down, from the lowest
+up, or scattered as wind would do it. The key sets the pitch of the highest bar, two octaves above the key, so
+the middle of the keyboard sparkles. How long a key is held does not matter. Up to 4 runs at once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| order | Down, Up, Wind | Down | Wind scatters the bars through the sweep and strikes each with a different strength |
+| bars | 2 to 10 | 10 | How many bars are struck |
+| sweep | 0.05 to 6 s | 0.7 | How long the run takes from the first bar to the last |
+| span | 0.25 to 3 oct | 1.5 | How far below the highest bar the lowest is |
+| tuning | Even, Pentatonic | Even | Even steps, or each bar moved to a note of a five-note scale so any run is sweet |
+| ring | 0.1 to 8 s | 1.8 | How long each bar rings (the high ones ring longest) |
+| wide | 0 to 1 | 0.8 | How far across the two sides the bars hang: the highest on the left, the lowest on the right |
+| volume | -60 to 6 dB | -9 | Output level |
+
+For wind chimes pick Wind, a few bars, a long sweep and Pentatonic, and play a key now and then.
+
 ### Bow
 
 A single bowed string: violin, viola, cello or double bass. The bow drags the string into a buzzing wave, and
@@ -714,6 +806,28 @@ notes at once.
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressing harder on a key (pressure) blows harder, and sliding up (timbre) focuses the note.
+
+### Weather
+
+Wind, rain, surf and fire, made from noise and nothing recorded. Hold a key and the weather is there for as
+long as it is held, a little different on each side. Wind rises and falls in gusts and whistles higher as it
+rises, rain is thousands of small drops, surf comes in, breaks and draws back, and fire rumbles and crackles.
+Up to 4 at once, so a chord can be a storm.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| scene | Wind, Rain, Surf, Fire | Wind | What the weather is |
+| strength | 0 to 1 | 0.5 | A breeze or a gale, a drizzle or a downpour, embers or a blaze |
+| gusts | 0 to 1 | 0.6 | How much it comes and goes; for surf, how far the waves rise and fall |
+| pace | 0.02 to 2 Hz | 0.12 | How fast the gusts or the waves come; surf breaks once every turn |
+| tone | -1 to 1 | 0 | Darker or brighter |
+| wide | 0 to 1 | 1 | 0 = the same on both sides, 1 = each side its own |
+| attack | 0.005 to 10 s | 0.5 | How long it takes to arrive |
+| release | 0.01 to 10 s | 1.5 | How long it takes to go |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Higher keys are brighter and smaller, lower keys bigger and further off: an octave of keys is half an octave of
+tone. Each key starts its own gusts, so two keys a moment apart never rise together.
 
 ### Glass
 
@@ -1067,6 +1181,34 @@ kick drum, then rings for seconds. One note at a time; a new note over a held on
 
 A pure sine this low is felt on big speakers and missing on small ones; drive adds the overtones a phone or
 laptop can play. Short decay with a long drop makes a kick or a tom of it.
+
+### Wobble
+
+A bass whose filter opens and shuts in time with the track: the "wub" of dubstep and the rolling basses of
+drum and bass. Two sawtooth waves a little apart and a square below them go through a low-pass filter that a
+steady wobble sweeps, a set number of times to the beat. The wobble goes by the track's own clock, so it is
+shut on the beat and open half way to the next wherever playback starts. One note at a time; a new note played
+while the last is held slides there.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| division | Bar, Half, Quarter, Eighth, Eighth triplet, Sixteenth, Thirty-second | Eighth | One wobble every so long |
+| depth | 0 to 7 oct | 4 | How far the wobble opens the filter |
+| floor | 40 to 4000 Hz | 120 | Where the filter sits when it is shut |
+| curve | 0 to 1 | 0.3 | 0 = a smooth swell, 1 = snaps open and shut |
+| resonance | 0 to 1 | 0.4 | How much the filter rings |
+| shape | 0 to 1 | 0 | 0 = sawtooth, 1 = square |
+| detune | 0 to 50 cents | 12 | How far apart the two waves are |
+| sub | 0 to 1 | 0.5 | The square an octave below, which the filter leaves alone |
+| drive | 0 to 1 | 0.3 | How hard the sound is pushed after the filter |
+| glide | 0 to 1 s | 0.05 | How long a slide to a new note takes |
+| sync | Off, On | On | On goes with the clock, Off uses `rate` |
+| rate | 0.05 to 30 Hz | 4 | Wobbles a second when not synced |
+| release | 0.005 to 2 s | 0.08 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+A bass line of this kind is written by changing the division from note to note: automate `division`, or keep
+a few copies of the track's clip with different settings. With depth at 0 it is a plain filtered bass.
 
 ### Strings
 
