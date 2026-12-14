@@ -75,6 +75,9 @@ Right-click a marker:
   beat) in the bar before the marker, on the selected drum track or, when another kind of track is
   selected, the first drum track. What that track had in that bar gives way; it is one undo step. The fills
   are the ones under **Add a beat here** ([DRUMS.md](DRUMS.md)).
+  The last item of that submenu, **A fill before every section**, does the whole song at once: every marker
+  after the start gets a fill in the bar before it, and the four fills take turns so two sections in a row
+  do not start alike. It is one undo step.
 - **Export this section...** asks for a file and renders just that stretch of the mix to it, with the
   section's name in the suggested file name. It is the mix as File > Export Mix writes it, cut at the
   section's ends with no tail, so a section that loops cleanly in the song loops cleanly as a file. Over the
