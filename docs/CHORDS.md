@@ -108,6 +108,13 @@ chords that were there. **The chords from here on** then makes each chord from t
 half as long, for a progression that should move every two bars, or twice a bar. The list is `progressions()` in the same header; from the API, build the text from
 `clocks.keyChords` and hand it to `clocks.writeChords`.
 
+**Repeat the chords** fills the song with a progression written once. With a time selection it is **Repeat
+the selected chords**, and the chords of that stretch are written again and again after it; without one the
+stretch is every chord, up to the end of the bar the last one starts in. **To the end of the song** runs to
+the end of the last clip, and **To the next marker** stops at the next section, so a verse can loop its own
+four bars. The passes go over the chords that were there, a pass that does not fit is cut short, and what
+comes after stays (`repeatChords` in `Scales.h`).
+
 **Swap for** on a chord's menu lists chords that can stand in for it, each with a word on what it is: the
 relative minor or major (`C` to `Am`, `Am7` to `Cmaj7`), the other mode on the same root, the suspended
 chord, the chord with a seventh or a ninth added, the plain triad, and for a dominant seventh the chord a

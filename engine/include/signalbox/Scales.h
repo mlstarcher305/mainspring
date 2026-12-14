@@ -2,6 +2,7 @@
 // clock's key and by editors that show which notes are in key.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -275,6 +276,52 @@ inline int leadIntoNext(std::vector<ChordPoint>& chords, size_t chord) {
     if (here && chords[chord].root == lead.root && (here->mask & (1u << 4)) && (here->mask & (1u << 10))) return -1;
     chords.insert(chords.begin() + static_cast<long>(chord) + 1, lead);
     return static_cast<int>(chord) + 1;
+}
+
+// The chords of [from, to) again and again from `to` up to `until` (all in
+// quarters), over what was there. The chord sounding at `from` opens each
+// pass, and the chord that sounded at `until` is put back there when the
+// passes covered it. Returns how many chords were added, 0 when the stretch
+// holds no chord or `until` is not after `to`.
+inline int repeatChords(std::vector<ChordPoint>& chords, double from, double to, double until) {
+    if (!(to > from + 1e-9) || !(until > to + 1e-9)) return 0;
+    std::sort(chords.begin(), chords.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
+    std::vector<ChordPoint> pass;
+    const ChordPoint* opening = nullptr;
+    const ChordPoint* closing = nullptr;
+    for (const auto& c : chords) {
+        if (c.quarter < from + 1e-9) opening = &c;
+        if (c.quarter < until + 1e-9) closing = &c;
+        if (c.quarter > from + 1e-9 && c.quarter < to - 1e-9) pass.push_back(c);
+    }
+    if (opening) {
+        ChordPoint first = *opening;
+        first.quarter = from;
+        pass.insert(pass.begin(), first);
+    }
+    if (pass.empty()) return 0;
+    for (auto& c : pass) c.quarter -= from;
+    // What sounded at `until` when the passes are about to cover where it started.
+    std::vector<ChordPoint> back;
+    if (closing && closing->quarter > to - 1e-9 && closing->quarter < until - 1e-9) {
+        back.push_back(*closing);
+        back[0].quarter = until;
+    }
+    chords.erase(std::remove_if(chords.begin(), chords.end(),
+                                [&](const ChordPoint& c) { return c.quarter > to - 1e-9 && c.quarter < until - 1e-9; }),
+                 chords.end());
+    int added = 0;
+    for (double base = to; base < until - 1e-9; base += to - from)
+        for (ChordPoint c : pass) {
+            c.quarter += base;
+            if (c.quarter < until - 1e-9) {
+                chords.push_back(c);
+                ++added;
+            }
+        }
+    for (const auto& c : back) chords.push_back(c);
+    std::sort(chords.begin(), chords.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
+    return added;
 }
 
 // Stock chord progressions, written as steps of the key (1 to 7), a bar each.

@@ -616,6 +616,35 @@ private:
             pace.addItem(851, "Half as long each", later);
             m.addSubMenu("The chords from here on", pace, later && !owner_.locked_);
         }
+        // Ids 870, 871: the chords of the time selection (without one, every chord up to the end of the bar the
+        // last one starts in) again and again, to the end of the song or to the next marker.
+        double repeatFrom = 0.0, repeatTo = 0.0, repeatEnd = 0.0, repeatMarker = 0.0;
+        if (!adding && !chords.empty()) {
+            auto& s = owner_.host_.session();
+            if (owner_.hasTimeSelection()) {
+                repeatFrom = s.quarterAt(clock->id, owner_.selStart_);
+                repeatTo = s.quarterAt(clock->id, owner_.selEnd_);
+            } else if (clock->map) {
+                repeatFrom = chords.front().quarter;
+                repeatTo = clock->map->nextBarAtOrAfter(chords.back().quarter + 1e-6);
+            }
+            repeatEnd = s.quarterAt(clock->id, owner_.contentEndSeconds());
+            const double toSeconds = s.secondsAt(clock->id, repeatTo);
+            for (const auto& marker : s.markers())
+                if (marker.seconds > toSeconds + 1e-6) {
+                    repeatMarker = s.quarterAt(clock->id, marker.seconds);
+                    break;
+                }
+            const auto can = [&](double until) {
+                auto tried = chords;
+                return repeatChords(tried, repeatFrom, repeatTo, until) > 0;
+            };
+            juce::PopupMenu again;
+            const bool toEnd = can(repeatEnd), toMarker = can(repeatMarker);
+            again.addItem(870, "To the end of the song", toEnd);
+            again.addItem(871, "To the next marker", toMarker);
+            m.addSubMenu(owner_.hasTimeSelection() ? "Repeat the selected chords" : "Repeat the chords", again, (toEnd || toMarker) && !owner_.locked_);
+        }
         m.addItem(2, "No chord", true, !adding && now.type == "none");
         if (!adding) m.addItem(1, "Delete");
         if (!adding && newAt >= 0.0 && std::fabs(newAt - now.quarter) > 1e-6) {
@@ -642,7 +671,7 @@ private:
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
         }
         m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey,
-                             progressionTexts, swaps](int r) mutable {
+                             progressionTexts, swaps, repeatFrom, repeatTo, repeatEnd, repeatMarker](int r) mutable {
             if (!safe || r <= 0) return;
             if (r >= 800 && r - 800 < static_cast<int>(progressionTexts.size())) {
                 std::string error;
@@ -680,7 +709,8 @@ private:
                 return;
             }
             const auto i = static_cast<size_t>(index);
-            if (r == 860) leadIntoNext(chords, i);
+            if (r == 870 || r == 871) repeatChords(chords, repeatFrom, repeatTo, r == 870 ? repeatEnd : repeatMarker);
+            else if (r == 860) leadIntoNext(chords, i);
             else if (r >= 900 && r - 900 < static_cast<int>(swaps.size())) {
                 chords[i].root = swaps[static_cast<size_t>(r - 900)].root;
                 chords[i].type = swaps[static_cast<size_t>(r - 900)].type;
