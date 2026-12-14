@@ -2107,6 +2107,147 @@ export const tools = [
     }
   },
   {
+    "name": "clips_divideNotes",
+    "method": "clips.divideNotes",
+    "description": "Divide a MIDI clip's notes into equal parts.\n\nEach note becomes `parts` notes of equal length filling the same time, so a held hi-hat becomes a roll and a long chord becomes a pulse. The pieces keep the note's pitch, velocity and chance; a note's own expression is dropped. A note whose pieces would be shorter than 1/64 of a quarter is left whole. Indices of notes change afterwards: read them from the returned clip. One undo step (\"Divide notes\").\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The second note into four): {\"track\":\"drums\",\"clip\":\"c1\",\"parts\":4,\"notes\":[1]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "parts": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 64,
+          "description": "How many notes each becomes. 2 when left out."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxItems": 100000,
+          "description": "Indices into the clip's notes to work on. Leave out for every note."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_joinNotes",
+    "method": "clips.joinNotes",
+    "description": "Join a MIDI clip's touching notes of the same pitch into one.\n\nNotes of one pitch that touch or overlap become a single note from the first start to the last end, with the first one's velocity, chance and expression. It undoes `clips.divideNotes` and clears doubled notes left by recording over a part. Indices of notes change afterwards: read them from the returned clip. One undo step (\"Join notes\").\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Two touching notes become one): {\"track\":\"drums\",\"clip\":\"c1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxItems": 100000,
+          "description": "Indices into the clip's notes to work on. Leave out for every note."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_setNoteLengths",
+    "method": "clips.setNoteLengths",
+    "description": "Make a MIDI clip's notes shorter or longer, or all one length.\n\nGive `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step (\"Note lengths\").\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Staccato): {\"track\":\"drums\",\"clip\":\"c1\",\"scale\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 64,
+          "description": "How many times as long each note becomes."
+        },
+        "length": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 4096,
+          "description": "The length for every note, in quarters."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxItems": 100000,
+          "description": "Indices into the clip's notes to work on. Leave out for every note."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_setVelocities",
     "method": "clips.setVelocities",
     "description": "Make a MIDI clip's notes louder or softer, or shape them into a crescendo.\n\nWithout `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (\"Velocity\"). Returns how many notes changed and the clip.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Half as hard): {\"track\":\"drums\",\"clip\":\"c1\",\"scale\":0.5}",
@@ -2212,6 +2353,38 @@ export const tools = [
         "track",
         "clip",
         "factor"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_double",
+    "method": "clips.double",
+    "description": "Make a MIDI clip twice as long by writing what it plays a second time.\n\nCopies the clip's notes and controller points one content length later and doubles the clip, so it sounds the same as before, twice, and the second half is there to vary: a one-bar beat becomes a two-bar beat with a different ending. The content is the clip's loop when it loops (the loop doubles; the clip grows only when it showed exactly one pass), else the part the clip shows (the clip doubles). A clip after it on the lane is pushed along. A pattern clip is refused: double its text instead. One undo step (\"Double clip\").\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (One bar becomes two): {\"track\":\"drums\",\"clip\":\"c1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
       ],
       "additionalProperties": false
     },
@@ -3488,6 +3661,42 @@ export const tools = [
       "required": [
         "from",
         "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "project_transpose",
+    "method": "project.transpose",
+    "description": "Move the whole song to another key.\n\nEvery clock's key, key changes and chords move by `semitones`, and so do the notes of every MIDI clip on the tracks that play pitches: MIDI tracks with no drum rack in their slots. Name `tracks` to choose the tracks yourself. A pattern clip written in steps of the key (`s1 s3 s5`) follows the key; any other pattern clip becomes plain notes. A note that would leave the 128 MIDI notes stays where it is. Audio clips do not change. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Up a whole tone): {\"semitones\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "semitones": {
+          "type": "integer",
+          "minimum": -24,
+          "maximum": 24,
+          "description": "How far to move, up (positive) or down. Not 0."
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 1024,
+          "description": "Move the notes on these tracks only. Default: every MIDI track without a drum rack."
+        }
+      },
+      "required": [
+        "semitones"
       ],
       "additionalProperties": false
     },
@@ -6397,6 +6606,89 @@ export const tools = [
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_duplicateSection",
+    "method": "markers.duplicateSection",
+    "description": "Play a section twice: the stretch from a marker to the next one.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section is repeated right after itself on every track, as `project.duplicateTime` does over that stretch (see it for what moves), and the copy gets a marker of its own with the section's name and colour. One undo step. Refused when nothing comes after the marker.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The verse twice): {\"id\":\"m1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker the section starts at."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_removeSection",
+    "method": "markers.removeSection",
+    "description": "Take a section out: the stretch from a marker to the next one, with the marker.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Take the verse out): {\"id\":\"m1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker the section starts at."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_moveSection",
+    "method": "markers.moveSection",
+    "description": "Swap a section with the one after or before it.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section changes places with the one after it (`later`) or before it (`earlier`), on every track, with its clips, automation, chords and key changes; what lies outside the two sections stays where it is. Both markers keep their ids; the clips of the section that ends up later are copies with new ids. One undo step. Refused when there is no section on that side.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put the verse after the chorus): {\"id\":\"m1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker the section starts at."
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "later",
+            "earlier"
+          ],
+          "description": "Which neighbour to swap with. Default `later`."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },

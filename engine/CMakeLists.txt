@@ -58,6 +58,7 @@ add_library(signalbox_engine STATIC
   src/SessionChordClip.cpp
   src/SessionClipOps.cpp
   src/SessionTimeEdit.cpp
+  src/SessionTranspose.cpp
   src/SessionAudioEdit.cpp
   src/SessionTakes.cpp
   src/SessionMidiFx.cpp

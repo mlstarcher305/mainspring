@@ -198,6 +198,86 @@ bool Session::duplicateTime(double fromSeconds, double toSeconds, std::string& e
     return true;
 }
 
+bool Session::sectionRange(const std::string& markerId, double& fromSeconds, double& toSeconds) const {
+    const MarkerInfo* marker = nullptr;
+    for (const auto& m : markers_)
+        if (m.id == markerId) marker = &m;
+    if (!marker) return false;
+    fromSeconds = marker->seconds;
+    // The next marker in time, or where the last clip ends.
+    double next = -1.0;
+    for (const auto& m : markers_)
+        if (m.seconds > fromSeconds + kSecondsEps && (next < 0.0 || m.seconds < next)) next = m.seconds;
+    if (next < 0.0) {
+        next = 0.0;
+        for (const auto& t : tracks_)
+            for (const auto& c : t.clips) next = std::max(next, secondsAt(t.clock, clipEndQuarter(t, c)));
+    }
+    toSeconds = next;
+    return toSeconds > fromSeconds + kSecondsEps;
+}
+
+std::string Session::duplicateSection(const std::string& markerId, std::string& error) {
+    double from = 0.0, to = 0.0;
+    if (!sectionRange(markerId, from, to)) {
+        error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
+        return {};
+    }
+    MarkerInfo marker;
+    for (const auto& m : markers_)
+        if (m.id == markerId) marker = m;
+    EditScope editScope(*this, "Duplicate section");
+    if (!duplicateTime(from, to, error)) return {};
+    return addMarker(to, marker.name, marker.colour);
+}
+
+bool Session::deleteSection(const std::string& markerId, std::string& error) {
+    double from = 0.0, to = 0.0;
+    if (!sectionRange(markerId, from, to)) {
+        error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
+        return false;
+    }
+    EditScope editScope(*this, "Delete section");
+    return deleteTime(from, to, error);
+}
+
+bool Session::moveSection(const std::string& markerId, bool later, std::string& error) {
+    const MarkerInfo* asked = nullptr;
+    for (const auto& m : markers_)
+        if (m.id == markerId) asked = &m;
+    if (!asked) {
+        error = "No marker '" + markerId + "'";
+        return false;
+    }
+    // The pair to swap: `first` starts the earlier section, `second` the later.
+    const MarkerInfo* other = nullptr;
+    for (const auto& m : markers_) {
+        if (later ? m.seconds <= asked->seconds + kSecondsEps : m.seconds >= asked->seconds - kSecondsEps) continue;
+        if (!other || (later ? m.seconds < other->seconds : m.seconds > other->seconds)) other = &m;
+    }
+    if (!other) {
+        error = later ? "The section at marker '" + markerId + "' is already the last one"
+                      : "The section at marker '" + markerId + "' is already the first one";
+        return false;
+    }
+    MarkerInfo first = later ? *asked : *other;
+    const MarkerInfo second = later ? *other : *asked;
+    double a = 0.0, b = 0.0, c = 0.0, ignoredFrom = 0.0;
+    if (!sectionRange(first.id, a, b) || !sectionRange(second.id, ignoredFrom, c)) {
+        error = "Nothing comes after marker '" + second.id + "', so there is no section to swap with";
+        return false;
+    }
+    // A B becomes A B A' B', then the first A and the last B' are taken out.
+    // The first marker is moved onto A' before its old place goes, so both
+    // markers keep their ids.
+    EditScope editScope(*this, "Move section");
+    if (!duplicateTime(a, c, error)) return false;
+    first.seconds = c;
+    if (!updateMarker(first, error)) return false;
+    if (!deleteTime(a, b, error)) return false;
+    return deleteTime(c, c + (c - b), error);
+}
+
 void Session::editTime(int kindIndex, double a, double b, const char* label) {
     const TimeEdit kind = kindIndex == 0 ? TimeEdit::Insert : kindIndex == 1 ? TimeEdit::Delete : TimeEdit::Duplicate;
     EditScope editScope(*this, label);

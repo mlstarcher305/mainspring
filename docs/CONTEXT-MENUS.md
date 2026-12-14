@@ -30,7 +30,8 @@ to use the exact spot.
 
 - **A clip:** Copy, Split here (at the clicked moment, every selected clip with it), Split at playhead,
   join, duplicate, repeat, rename, crop to the time selection, links, fades, crossfades, warp, takes and lanes, colour, bounce, convert to MIDI, delete.
-- **A marker:** jump, rename, colour, loop to the next marker, delete.
+- **A marker:** jump, rename, colour, loop to the next marker, select, duplicate, move or delete its section
+  (see [TIME-EDITS.md](TIME-EDITS.md)), delete.
 - **A track header or group row:** the track's or group's own menu (duplicate, colour, height, takes, swing,
   automation, freeze and so on).
 - **A chord or key change in the chord lane, a device card, a mixer strip, the cue list, the piano roll

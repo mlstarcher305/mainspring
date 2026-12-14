@@ -4,6 +4,14 @@ Record arms a take on every record-enabled track. Three settings shape how a tak
 three are saved with the project and are available in the Transport menu, over the API and from the
 command line.
 
+## Tap tempo
+
+To set the tempo by feel, press **Shift-T** in time with the music (Transport > Tap Tempo, or "Tap Tempo" in
+the command palette). From the second tap the first clock takes the tempo of your taps, averaged over the
+last eight and rounded to a tenth of a beat a minute; pause for two seconds and the next tap starts over.
+Quick taps are one step to undo. Over the API, set the number itself with `clocks.setTempo`; the averaging
+is `signalbox::TapTempo` in `engine/include/signalbox/TapTempo.h` for other front ends.
+
 ## Metronome
 
 The metronome clicks on every beat of the first clock while the transport runs, with a higher click on

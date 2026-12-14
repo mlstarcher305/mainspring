@@ -94,8 +94,12 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.fromChords">clips.fromChords</a>
 <a href="#clips.transpose">clips.transpose</a>
 <a href="#clips.mirror">clips.mirror</a>
+<a href="#clips.divideNotes">clips.divideNotes</a>
+<a href="#clips.joinNotes">clips.joinNotes</a>
+<a href="#clips.setNoteLengths">clips.setNoteLengths</a>
 <a href="#clips.setVelocities">clips.setVelocities</a>
 <a href="#clips.scaleNotes">clips.scaleNotes</a>
+<a href="#clips.double">clips.double</a>
 <a href="#clips.humanize">clips.humanize</a>
 <a href="#clips.strum">clips.strum</a>
 <a href="#clips.move">clips.move</a>
@@ -199,6 +203,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.insertTime">project.insertTime</a>
 <a href="#project.deleteTime">project.deleteTime</a>
 <a href="#project.duplicateTime">project.duplicateTime</a>
+<a href="#project.transpose">project.transpose</a>
 <a href="#project.get">project.get</a>
 <a href="#project.new">project.new</a>
 <a href="#project.templates">project.templates</a>
@@ -255,6 +260,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.add">markers.add</a>
 <a href="#markers.update">markers.update</a>
 <a href="#markers.remove">markers.remove</a>
+<a href="#markers.duplicateSection">markers.duplicateSection</a>
+<a href="#markers.removeSection">markers.removeSection</a>
+<a href="#markers.moveSection">markers.moveSection</a>
 <h2>kinds</h2>
 <a href="#kinds.list">kinds.list</a>
 <a href="#kinds.get">kinds.get</a>
@@ -3488,6 +3496,212 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div></div>
 </section>
+<section class="m" id="clips.divideNotes"><h3>clips.divideNotes</h3><p class="sum">Divide a MIDI clip's notes into equal parts.</p>
+<p class="desc">Each note becomes `parts` notes of equal length filling the same time, so a held hi-hat becomes a roll and a long chord becomes a pulse. The pieces keep the note's pitch, velocity and chance; a note's own expression is dropped. A note whose pieces would be shorter than 1/64 of a quarter is left whole. Indices of notes change afterwards: read them from the returned clip. One undo step (&quot;Divide notes&quot;).</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>parts</code></td><td><code>number</code></td><td>How many notes each becomes. 2 when left out. <span style="color:var(--muted)">(≥ 2, ≤ 64)</span></td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes were divided. */ divided: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The second note into four <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.divideNotes({ track: &quot;drums&quot;, clip: &quot;c1&quot;, parts: 4, notes: [1] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.divideNotes&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;parts&quot;: 4,
+    &quot;notes&quot;: [
+      1
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;divided&quot;: 1,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2.5,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 3,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 3.5,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.divideNotes({ track: &quot;drums&quot;, clip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.divideNotes&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.joinNotes"><h3>clips.joinNotes</h3><p class="sum">Join a MIDI clip's touching notes of the same pitch into one.</p>
+<p class="desc">Notes of one pitch that touch or overlap become a single note from the first start to the last end, with the first one's velocity, chance and expression. It undoes `clips.divideNotes` and clears doubled notes left by recording over a part. Indices of notes change afterwards: read them from the returned clip. One undo step (&quot;Join notes&quot;).</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes went away. */ joined: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two touching notes become one <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.joinNotes({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.joinNotes&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;joined&quot;: 1,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.joinNotes({ track: &quot;drums&quot;, clip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.joinNotes&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.setNoteLengths"><h3>clips.setNoteLengths</h3><p class="sum">Make a MIDI clip's notes shorter or longer, or all one length.</p>
+<p class="desc">Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step (&quot;Note lengths&quot;).</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>scale</code></td><td><code>number</code></td><td>How many times as long each note becomes. <span style="color:var(--muted)">(&gt; 0, ≤ 64)</span></td></tr>
+<tr><td><code>length</code></td><td><code>number</code></td><td>The length for every note, in quarters. <span style="color:var(--muted)">(&gt; 0, ≤ 4096)</span></td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes changed. */ changed: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Staccato <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setNoteLengths({ track: &quot;drums&quot;, clip: &quot;c1&quot;, scale: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setNoteLengths&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;scale&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 3,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Neither scale nor length is refused <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setNoteLengths({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setNoteLengths&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
 <section class="m" id="clips.setVelocities"><h3>clips.setVelocities</h3><p class="sum">Make a MIDI clip's notes louder or softer, or shape them into a crescendo.</p>
 <p class="desc">Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (&quot;Velocity&quot;). Returns how many notes changed and the clip.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
@@ -3742,6 +3956,75 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     ]
   }
 }</pre></div></div>
+</section>
+<section class="m" id="clips.double"><h3>clips.double</h3><p class="sum">Make a MIDI clip twice as long by writing what it plays a second time.</p>
+<p class="desc">Copies the clip's notes and controller points one content length later and doubles the clip, so it sounds the same as before, twice, and the second half is there to vary: a one-bar beat becomes a two-bar beat with a different ending. The content is the clip's loop when it loops (the loop doubles; the clip grows only when it showed exactly one pass), else the part the clip shows (the clip doubles). A clip after it on the lane is pushed along. A pattern clip is refused: double its text instead. One undo step (&quot;Double clip&quot;).</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes were added. */ added: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">One bar becomes two <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.double({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.double&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;added&quot;: 2,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 8,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 3,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 4,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 7,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.double({ track: &quot;drums&quot;, clip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.double&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="clips.humanize"><h3>clips.humanize</h3><p class="sum">Loosen the timing and velocity of a MIDI clip's notes.</p>
 <p class="desc">Moves each note's start a little earlier or later and its velocity a little up or down, by chance, so a line drawn on the grid sounds played. Starts never go below 0 and velocities stay from 0.05 to 1. Give `seed` to get the same result every time; without it every call differs. One undo step (&quot;Humanize&quot;).</p>
@@ -9133,6 +9416,41 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
+<section class="m" id="project.transpose"><h3>project.transpose</h3><p class="sum">Move the whole song to another key.</p>
+<p class="desc">Every clock's key, key changes and chords move by `semitones`, and so do the notes of every MIDI clip on the tracks that play pitches: MIDI tracks with no drum rack in their slots. Name `tracks` to choose the tracks yourself. A pattern clip written in steps of the key (`s1 s3 s5`) follows the key; any other pattern clip becomes plain notes. A note that would leave the 128 MIDI notes stays where it is. Audio clips do not change. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>semitones</code> <span class="req">required</span></td><td><code>number</code></td><td>How far to move, up (positive) or down. Not 0. <span style="color:var(--muted)">(≥ -24, ≤ 24)</span></td></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>Move the notes on these tracks only. Default: every MIDI track without a drum rack. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ semitones: number; /** How many clips changed. */ clips: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Up a whole tone <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.transpose({ semitones: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.transpose&quot;,
+  &quot;params&quot;: {
+    &quot;semitones&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;semitones&quot;: 2,
+  &quot;clips&quot;: 1
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nowhere is refused</div>
+<pre>await ms.project.transpose({ semitones: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.transpose&quot;,
+  &quot;params&quot;: {
+    &quot;semitones&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
 <section class="m" id="project.get"><h3>project.get</h3><p class="sum">Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
@@ -10812,6 +11130,120 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;removed&quot;: &quot;m1&quot;
 }</pre></div></div>
+</section>
+<section class="m" id="markers.duplicateSection"><h3>markers.duplicateSection</h3><p class="sum">Play a section twice: the stretch from a marker to the next one.</p>
+<p class="desc">A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section is repeated right after itself on every track, as `project.duplicateTime` does over that stretch (see it for what moves), and the copy gets a marker of its own with the section's name and colour. One undo step. Refused when nothing comes after the marker.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends markers.changed</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ marker: Marker; /** Where the section starts, in seconds. */ from: number; /** How long the section is, in seconds. */ length: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The verse twice <span style="font-weight:400">(after clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.duplicateSection({ id: &quot;m1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.duplicateSection&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;marker&quot;: {
+    &quot;id&quot;: &quot;m3&quot;,
+    &quot;name&quot;: &quot;Verse&quot;,
+    &quot;seconds&quot;: 4,
+    &quot;colour&quot;: null
+  },
+  &quot;from&quot;: 2,
+  &quot;length&quot;: 2
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.duplicateSection({ id: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.duplicateSection&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.removeSection"><h3>markers.removeSection</h3><p class="sum">Take a section out: the stretch from a marker to the next one, with the marker.</p>
+<p class="desc">A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends markers.changed</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: MarkerId; /** Where the section started, in seconds. */ from: number; /** How long the section was, in seconds. */ length: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Take the verse out <span style="font-weight:400">(after clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.removeSection({ id: &quot;m1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.removeSection&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: &quot;m1&quot;,
+  &quot;from&quot;: 2,
+  &quot;length&quot;: 2
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.removeSection({ id: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.removeSection&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.moveSection"><h3>markers.moveSection</h3><p class="sum">Swap a section with the one after or before it.</p>
+<p class="desc">A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section changes places with the one after it (`later`) or before it (`earlier`), on every track, with its clips, automation, chords and key changes; what lies outside the two sections stays where it is. Both markers keep their ids; the clips of the section that ends up later are copies with new ids. One undo step. Refused when there is no section on that side.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends markers.changed</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>direction</code></td><td><code>&quot;later&quot; | &quot;earlier&quot;</code></td><td>Which neighbour to swap with. Default `later`. <span style="color:var(--muted)">(one of &quot;later&quot;, &quot;earlier&quot;)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The marker, where its section starts now. */ marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Put the verse after the chorus <span style="font-weight:400">(after clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.moveSection({ id: &quot;m1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.moveSection&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;marker&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;seconds&quot;: 6,
+    &quot;name&quot;: &quot;Verse&quot;,
+    &quot;colour&quot;: null
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.moveSection({ id: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.moveSection&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <h2 class="sec">kinds</h2>
 <section class="m" id="kinds.list"><h3>kinds.list</h3><p class="sum">List the track kinds: bundled ones (audio, midi, signal, trigger), packages from the kinds folder and ones registered by extensions.</p>

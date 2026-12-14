@@ -1941,6 +1941,23 @@ int Session::mirrorClip(const std::string& trackId, const std::string& clipId, N
                          [&](std::vector<ClipNote>& notes) { return mirrorNotes(notes, which, axis); });
 }
 
+int Session::divideClipNotes(const std::string& trackId, const std::string& clipId, int parts, const std::vector<int>& which) {
+    if (parts < 2 || parts > 64) return -1;
+    return editClipNotes(trackId, clipId, "Divide notes",
+                         [&](std::vector<ClipNote>& notes) { return divideNotes(notes, which, parts); });
+}
+
+int Session::setClipNoteLengths(const std::string& trackId, const std::string& clipId, double scale, double fixed,
+                                const std::vector<int>& which) {
+    if (!std::isfinite(scale) || !std::isfinite(fixed) || fixed < 0.0 || (!(fixed > 0.0) && !(scale > 0.0))) return -1;
+    return editClipNotes(trackId, clipId, "Note lengths",
+                         [&](std::vector<ClipNote>& notes) { return changeNoteLengths(notes, which, scale, fixed); });
+}
+
+int Session::joinClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<int>& which) {
+    return editClipNotes(trackId, clipId, "Join notes", [&](std::vector<ClipNote>& notes) { return joinNotes(notes, which); });
+}
+
 int Session::changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
                                   const std::vector<int>& which) {
     return editClipNotes(trackId, clipId, "Velocity",
@@ -1970,6 +1987,45 @@ int Session::scaleClipNotes(const std::string& trackId, const std::string& clipI
     keepLaneClear(*m, clipId);
     clipsChanged(*m);
     return changed;
+}
+
+int Session::doubleClip(const std::string& trackId, const std::string& clipId) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi || !c->pattern.empty()) return -1;
+    const bool loops = c->loopLength > 0.0;
+    const double from = loops ? 0.0 : c->offset;
+    const double span = loops ? c->loopLength : c->length;
+    if (!(span > 0.0) || span * 2.0 > 4096.0) return -1;
+    EditScope editScope(*this, "Double clip");
+    int added = 0;
+    const size_t notes = c->notes.size(), controls = c->controls.size();
+    for (size_t i = 0; i < notes; ++i) {
+        ClipNote n = c->notes[i];
+        if (n.start < from - 1e-9 || n.start >= from + span - 1e-9) continue;
+        n.length = std::min(n.length, from + span - n.start);  // what the clip let sound
+        n.start += span;
+        c->notes.push_back(n);
+        ++added;
+    }
+    for (size_t i = 0; i < controls; ++i) {
+        ClipControl k = c->controls[i];
+        if (k.quarter < from - 1e-9 || k.quarter >= from + span - 1e-9) continue;
+        k.quarter += span;
+        c->controls.push_back(k);
+    }
+    std::stable_sort(c->notes.begin(), c->notes.end(), [](const ClipNote& a, const ClipNote& b) { return a.start < b.start; });
+    std::stable_sort(c->controls.begin(), c->controls.end(), [](const ClipControl& a, const ClipControl& b) { return a.quarter < b.quarter; });
+    if (loops) {
+        // The loop is twice as long; a clip that showed exactly one pass of it shows the longer one.
+        if (std::fabs(c->length - span) < 1e-9) c->length = span * 2.0;
+        c->loopLength = span * 2.0;
+    } else {
+        c->length = span * 2.0;
+    }
+    keepLaneClear(*m, clipId);
+    clipsChanged(*m);
+    return added;
 }
 
 int Session::strumClip(const std::string& trackId, const std::string& clipId, double step, bool down, const std::vector<int>& which) {

@@ -983,6 +983,30 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const int changed = session_.mirrorClip(t, c, p["axis"].get<std::string>() == "pitch" ? NoteMirror::Pitch : NoteMirror::Time, which);
         return json{{"changed", std::max(0, changed)}, {"clip", clipById(t, c)}};
     });
+    api_.on("clips.divideNotes", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"divided", 0}, {"clip", clipById(t, c)}};
+        const int divided = session_.divideClipNotes(t, c, p.value("parts", 2), which);
+        return json{{"divided", std::max(0, divided)}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.setNoteLengths", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        if (p.contains("scale") == p.contains("length")) throw ApiError(errc::InvalidValue, "Give scale or length, one of them");
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const int changed = session_.setClipNoteLengths(t, c, p.value("scale", 1.0), p.value("length", 0.0), which);
+        return json{{"changed", std::max(0, changed)}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.joinNotes", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"joined", 0}, {"clip", clipById(t, c)}};
+        return json{{"joined", std::max(0, session_.joinClipNotes(t, c, which))}, {"clip", clipById(t, c)}};
+    });
     api_.on("clips.setVelocities", [this, whichNotes](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
@@ -1006,6 +1030,13 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const int changed = session_.scaleClipNotes(t, c, p["factor"].get<double>(), which);
         if (changed < 0) throw ApiError(errc::InvalidValue, "factor must be from 1/16 to 16");
         return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.double", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        const int added = session_.doubleClip(t, c);
+        if (added < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is a pattern clip (double its text instead) or would be too long");
+        return json{{"added", added}, {"clip", clipById(t, c)}};
     });
     api_.on("clips.humanize", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
@@ -1086,6 +1117,15 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     };
     api_.on("project.deleteTime", [stretch](const json& p, CallContext&) { return stretch(p, false); });
     api_.on("project.duplicateTime", [stretch](const json& p, CallContext&) { return stretch(p, true); });
+    api_.on("project.transpose", [this](const json& p, CallContext&) {
+        std::vector<std::string> tracks;
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) tracks.push_back(t.get<std::string>());
+        std::string error;
+        const int clips = session_.transposeSong(p["semitones"].get<int>(), tracks, error);
+        if (clips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"semitones", p["semitones"].get<int>()}, {"clips", clips}};
+    });
     api_.on("project.get", [this](const json& p, CallContext&) {
         return projectJson(session_.state(), p.value("document", false));
     });

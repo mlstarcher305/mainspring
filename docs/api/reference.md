@@ -3798,6 +3798,293 @@ await ms.clips.mirror({ track: "drums", clip: "c1", axis: "pitch" });
 }
 ```
 
+### clips.divideNotes
+
+Divide a MIDI clip's notes into equal parts. Each note becomes `parts` notes of equal length filling the same time, so a held hi-hat becomes a roll and a long chord becomes a pulse. The pieces keep the note's pitch, velocity and chance; a note's own expression is dropped. A note whose pieces would be shorter than 1/64 of a quarter is left whole. Indices of notes change afterwards: read them from the returned clip. One undo step ("Divide notes").
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `parts` | `number` | no | How many notes each becomes. 2 when left out. (≥ 2, ≤ 64) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes were divided. */ divided: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The second note into four (after clips.addMidi):
+
+```ts
+await ms.clips.divideNotes({ track: "drums", clip: "c1", parts: 4, notes: [1] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.divideNotes",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "parts": 4,
+    "notes": [
+      1
+    ]
+  }
+}
+```
+
+```json
+{
+  "divided": 1,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 0.5,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 2.5,
+        "length": 0.5,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 3,
+        "length": 0.5,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 3.5,
+        "length": 0.5,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.divideNotes({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.divideNotes",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.joinNotes
+
+Join a MIDI clip's touching notes of the same pitch into one. Notes of one pitch that touch or overlap become a single note from the first start to the last end, with the first one's velocity, chance and expression. It undoes `clips.divideNotes` and clears doubled notes left by recording over a part. Indices of notes change afterwards: read them from the returned clip. One undo step ("Join notes").
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes went away. */ joined: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Two touching notes become one (after clips.addMidi):
+
+```ts
+await ms.clips.joinNotes({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.joinNotes",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "joined": 1,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 2,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.joinNotes({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.joinNotes",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.setNoteLengths
+
+Make a MIDI clip's notes shorter or longer, or all one length. Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `scale` | `number` | no | How many times as long each note becomes. (> 0, ≤ 64) |
+| `length` | `number` | no | The length for every note, in quarters. (> 0, ≤ 4096) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes changed. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Staccato (after clips.addMidi):
+
+```ts
+await ms.clips.setNoteLengths({ track: "drums", clip: "c1", scale: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setNoteLengths",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "scale": 0.5
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 1,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, Neither scale nor length is refused (after clips.addMidi):
+
+```ts
+await ms.clips.setNoteLengths({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setNoteLengths",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.setVelocities
 
 Make a MIDI clip's notes louder or softer, or shape them into a crescendo. Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip.
@@ -4125,6 +4412,102 @@ await ms.clips.scaleNotes({ track: "drums", clip: "c1", factor: 2, notes: [1, 2]
     ]
   }
 }
+```
+
+### clips.double
+
+Make a MIDI clip twice as long by writing what it plays a second time. Copies the clip's notes and controller points one content length later and doubles the clip, so it sounds the same as before, twice, and the second half is there to vary: a one-bar beat becomes a two-bar beat with a different ending. The content is the clip's loop when it loops (the loop doubles; the clip grows only when it showed exactly one pass), else the part the clip shows (the clip doubles). A clip after it on the lane is pushed along. A pattern clip is refused: double its text instead. One undo step ("Double clip").
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+
+Result: `{ /** How many notes were added. */ added: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, One bar becomes two (after clips.addMidi):
+
+```ts
+await ms.clips.double({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.double",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "added": 2,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 8,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 3,
+        "length": 1,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 4,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 7,
+        "length": 1,
+        "pitch": 64,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.double({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.double",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
 ```
 
 ### clips.humanize
@@ -6458,6 +6841,68 @@ await ms.project.duplicateTime({ from: 2, to: 1 });
   "params": {
     "from": 2,
     "to": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### project.transpose
+
+Move the whole song to another key. Every clock's key, key changes and chords move by `semitones`, and so do the notes of every MIDI clip on the tracks that play pitches: MIDI tracks with no drum rack in their slots. Name `tracks` to choose the tracks yourself. A pattern clip written in steps of the key (`s1 s3 s5`) follows the key; any other pattern clip becomes plain notes. A note that would leave the 128 MIDI notes stays where it is. Audio clips do not change. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `semitones` | `number` | yes | How far to move, up (positive) or down. Not 0. (≥ -24, ≤ 24) |
+| `tracks` | `TrackId[]` | no | Move the notes on these tracks only. Default: every MIDI track without a drum rack. (each 1 to 64 characters) |
+
+Result: `{ semitones: number; /** How many clips changed. */ clips: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Up a whole tone (after clips.addMidi):
+
+```ts
+await ms.project.transpose({ semitones: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.transpose",
+  "params": {
+    "semitones": 2
+  }
+}
+```
+
+```json
+{
+  "semitones": 2,
+  "clips": 1
+}
+```
+
+Example, Nowhere is refused:
+
+```ts
+await ms.project.transpose({ semitones: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.transpose",
+  "params": {
+    "semitones": 0
   }
 }
 ```
@@ -11565,6 +12010,201 @@ await ms.markers.remove({ id: "m1" });
 {
   "removed": "m1"
 }
+```
+
+### markers.duplicateSection
+
+Play a section twice: the stretch from a marker to the next one. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section is repeated right after itself on every track, as `project.duplicateTime` does over that stretch (see it for what moves), and the copy gets a marker of its own with the section's name and colour. One undo step. Refused when nothing comes after the marker.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+
+Result: `{ marker: Marker; /** Where the section starts, in seconds. */ from: number; /** How long the section is, in seconds. */ length: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`, `clips.changed`
+
+Example, The verse twice (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.duplicateSection({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.duplicateSection",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "id": "m3",
+    "name": "Verse",
+    "seconds": 4,
+    "colour": null
+  },
+  "from": 2,
+  "length": 2
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.duplicateSection({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.duplicateSection",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.removeSection
+
+Take a section out: the stretch from a marker to the next one, with the marker. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+
+Result: `{ removed: MarkerId; /** Where the section started, in seconds. */ from: number; /** How long the section was, in seconds. */ length: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`, `clips.changed`
+
+Example, Take the verse out (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.removeSection({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.removeSection",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "removed": "m1",
+  "from": 2,
+  "length": 2
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.removeSection({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.removeSection",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.moveSection
+
+Swap a section with the one after or before it. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section changes places with the one after it (`later`) or before it (`earlier`), on every track, with its clips, automation, chords and key changes; what lies outside the two sections stays where it is. Both markers keep their ids; the clips of the section that ends up later are copies with new ids. One undo step. Refused when there is no section on that side.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `direction` | `"later" \| "earlier"` | no | Which neighbour to swap with. Default `later`. (one of "later", "earlier") |
+
+Result: `{ /** The marker, where its section starts now. */ marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`, `clips.changed`
+
+Example, Put the verse after the chorus (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.moveSection({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.moveSection",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "id": "m1",
+    "seconds": 6,
+    "name": "Verse",
+    "colour": null
+  }
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.moveSection({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.moveSection",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
 ```
 
 ### mixer.controls

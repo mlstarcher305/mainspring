@@ -850,6 +850,63 @@ Example, backwards:
 signalbox clips mirror drums c1 time
 ```
 
+### signalbox clips divide-notes
+
+Divide a MIDI clip's notes into equal parts.
+
+```
+signalbox clips divide-notes <track> <clip> [--parts <integer>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--parts` (integer): How many notes each becomes. 2 when left out.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, the second note into four:
+
+```sh
+signalbox clips divide-notes drums c1 --parts 4 --notes '[1]'
+```
+
+### signalbox clips join-notes
+
+Join a MIDI clip's touching notes of the same pitch into one.
+
+```
+signalbox clips join-notes <track> <clip> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, two touching notes become one:
+
+```sh
+signalbox clips join-notes drums c1
+```
+
+### signalbox clips set-note-lengths
+
+Make a MIDI clip's notes shorter or longer, or all one length.
+
+```
+signalbox clips set-note-lengths <track> <clip> [--scale <number>] [--length <number>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--scale` (number): How many times as long each note becomes.
+- `--length` (number): The length for every note, in quarters.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, staccato:
+
+```sh
+signalbox clips set-note-lengths drums c1 --scale 0.5
+```
+
 ### signalbox clips set-velocities
 
 Make a MIDI clip's notes louder or softer, or shape them into a crescendo.
@@ -889,6 +946,23 @@ Example, half speed:
 
 ```sh
 signalbox clips scale-notes drums c1 2
+```
+
+### signalbox clips double
+
+Make a MIDI clip twice as long by writing what it plays a second time.
+
+```
+signalbox clips double <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, one bar becomes two:
+
+```sh
+signalbox clips double drums c1
 ```
 
 ### signalbox clips humanize
@@ -1486,6 +1560,23 @@ Example, the first two seconds twice:
 
 ```sh
 signalbox project duplicate-time 0 2
+```
+
+### signalbox project transpose
+
+Move the whole song to another key.
+
+```
+signalbox project transpose <semitones> [--tracks <json>]
+```
+
+- `<semitones>` (integer): How far to move, up (positive) or down. Not 0.
+- `--tracks` (json): Move the notes on these tracks only. Default: every MIDI track without a drum rack.
+
+Example, up a whole tone:
+
+```sh
+signalbox project transpose 2
 ```
 
 ### signalbox project get
@@ -2796,6 +2887,55 @@ Example, remove a marker:
 
 ```sh
 signalbox markers remove m1
+```
+
+### signalbox markers duplicate-section
+
+Play a section twice: the stretch from a marker to the next one.
+
+```
+signalbox markers duplicate-section <id>
+```
+
+- `<id>` (string): The marker the section starts at.
+
+Example, the verse twice:
+
+```sh
+signalbox markers duplicate-section m1
+```
+
+### signalbox markers remove-section
+
+Take a section out: the stretch from a marker to the next one, with the marker.
+
+```
+signalbox markers remove-section <id>
+```
+
+- `<id>` (string): The marker the section starts at.
+
+Example, take the verse out:
+
+```sh
+signalbox markers remove-section m1
+```
+
+### signalbox markers move-section
+
+Swap a section with the one after or before it.
+
+```
+signalbox markers move-section <id> [--direction <string>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--direction` ("later" | "earlier"): Which neighbour to swap with. Default `later`.
+
+Example, put the verse after the chorus:
+
+```sh
+signalbox markers move-section m1
 ```
 
 ## mixer

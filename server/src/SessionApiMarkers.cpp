@@ -43,6 +43,33 @@ void SessionApi::bindMarkers() {
         if (!session_.updateMarker(m, error)) throw ApiError(errc::InvalidValue, error);
         return markerJson(find(m.id));
     });
+    api_.on("markers.duplicateSection", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        double from = 0.0, to = 0.0;
+        std::string error;
+        session_.sectionRange(id, from, to);
+        const std::string made = session_.duplicateSection(id, error);
+        if (made.empty()) throw ApiError(errc::InvalidValue, error);
+        return json{{"marker", markerJson(find(made))}, {"from", from}, {"length", to - from}};
+    });
+    api_.on("markers.removeSection", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        double from = 0.0, to = 0.0;
+        std::string error;
+        session_.sectionRange(id, from, to);
+        if (!session_.deleteSection(id, error)) throw ApiError(errc::InvalidValue, error);
+        return json{{"removed", id}, {"from", from}, {"length", to - from}};
+    });
+    api_.on("markers.moveSection", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error;
+        if (!session_.moveSection(id, p.value("direction", std::string("later")) != "earlier", error))
+            throw ApiError(errc::InvalidValue, error);
+        return json{{"marker", markerJson(find(id))}};
+    });
     api_.on("markers.remove", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

@@ -2045,6 +2045,162 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "divide-notes",
+    "method": "clips.divideNotes",
+    "summary": "Divide a MIDI clip's notes into equal parts.",
+    "description": "Each note becomes `parts` notes of equal length filling the same time, so a held hi-hat becomes a roll and a long chord becomes a pulse. The pieces keep the note's pitch, velocity and chance; a note's own expression is dropped. A note whose pieces would be shorter than 1/64 of a quarter is left whole. Indices of notes change afterwards: read them from the returned clip. One undo step (\"Divide notes\").",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "parts",
+        "flag": "parts",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many notes each becomes. 2 when left out."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "The second note into four",
+      "argv": [
+        "clips",
+        "divide-notes",
+        "drums",
+        "c1",
+        "--parts",
+        "4",
+        "--notes",
+        "[1]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "join-notes",
+    "method": "clips.joinNotes",
+    "summary": "Join a MIDI clip's touching notes of the same pitch into one.",
+    "description": "Notes of one pitch that touch or overlap become a single note from the first start to the last end, with the first one's velocity, chance and expression. It undoes `clips.divideNotes` and clears doubled notes left by recording over a part. Indices of notes change afterwards: read them from the returned clip. One undo step (\"Join notes\").",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Two touching notes become one",
+      "argv": [
+        "clips",
+        "join-notes",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-note-lengths",
+    "method": "clips.setNoteLengths",
+    "summary": "Make a MIDI clip's notes shorter or longer, or all one length.",
+    "description": "Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step (\"Note lengths\").",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "scale",
+        "flag": "scale",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "How many times as long each note becomes."
+      },
+      {
+        "name": "length",
+        "flag": "length",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The length for every note, in quarters."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Staccato",
+      "argv": [
+        "clips",
+        "set-note-lengths",
+        "drums",
+        "c1",
+        "--scale",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-velocities",
     "method": "clips.setVelocities",
     "summary": "Make a MIDI clip's notes louder or softer, or shape them into a crescendo.",
@@ -2167,6 +2323,40 @@ export const commands = [
         "drums",
         "c1",
         "2"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "double",
+    "method": "clips.double",
+    "summary": "Make a MIDI clip twice as long by writing what it plays a second time.",
+    "description": "Copies the clip's notes and controller points one content length later and doubles the clip, so it sounds the same as before, twice, and the second half is there to vary: a one-bar beat becomes a two-bar beat with a different ending. The content is the clip's loop when it loops (the loop doubles; the clip grows only when it showed exactly one pass), else the part the clip shows (the clip doubles). A clip after it on the lane is pushed along. A pattern clip is refused: double its text instead. One undo step (\"Double clip\").",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      }
+    ],
+    "example": {
+      "name": "One bar becomes two",
+      "argv": [
+        "clips",
+        "double",
+        "drums",
+        "c1"
       ]
     }
   },
@@ -3518,6 +3708,39 @@ export const commands = [
         "project",
         "duplicate-time",
         "0",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "transpose",
+    "method": "project.transpose",
+    "summary": "Move the whole song to another key.",
+    "description": "Every clock's key, key changes and chords move by `semitones`, and so do the notes of every MIDI clip on the tracks that play pitches: MIDI tracks with no drum rack in their slots. Name `tracks` to choose the tracks yourself. A pattern clip written in steps of the key (`s1 s3 s5`) follows the key; any other pattern clip becomes plain notes. A note that would leave the 128 MIDI notes stays where it is. Audio clips do not change. One undo step.",
+    "params": [
+      {
+        "name": "semitones",
+        "flag": "semitones",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "How far to move, up (positive) or down. Not 0."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Move the notes on these tracks only. Default: every MIDI track without a drum rack."
+      }
+    ],
+    "example": {
+      "name": "Up a whole tone",
+      "argv": [
+        "project",
+        "transpose",
         "2"
       ]
     }
@@ -6203,6 +6426,93 @@ export const commands = [
       "argv": [
         "markers",
         "remove",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "duplicate-section",
+    "method": "markers.duplicateSection",
+    "summary": "Play a section twice: the stretch from a marker to the next one.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section is repeated right after itself on every track, as `project.duplicateTime` does over that stretch (see it for what moves), and the copy gets a marker of its own with the section's name and colour. One undo step. Refused when nothing comes after the marker.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      }
+    ],
+    "example": {
+      "name": "The verse twice",
+      "argv": [
+        "markers",
+        "duplicate-section",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "remove-section",
+    "method": "markers.removeSection",
+    "summary": "Take a section out: the stretch from a marker to the next one, with the marker.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      }
+    ],
+    "example": {
+      "name": "Take the verse out",
+      "argv": [
+        "markers",
+        "remove-section",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "move-section",
+    "method": "markers.moveSection",
+    "summary": "Swap a section with the one after or before it.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section changes places with the one after it (`later`) or before it (`earlier`), on every track, with its clips, automation, chords and key changes; what lies outside the two sections stays where it is. Both markers keep their ids; the clips of the section that ends up later are copies with new ids. One undo step. Refused when there is no section on that side.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "direction",
+        "flag": "direction",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "later",
+          "earlier"
+        ],
+        "description": "Which neighbour to swap with. Default `later`."
+      }
+    ],
+    "example": {
+      "name": "Put the verse after the chorus",
+      "argv": [
+        "markers",
+        "move-section",
         "m1"
       ]
     }

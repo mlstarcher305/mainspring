@@ -642,6 +642,24 @@ public:
     // many notes changed, or -1 when there is no such MIDI clip or the
     // factor is not from 1/16 to 16.
     int scaleClipNotes(const std::string& trackId, const std::string& clipId, double factor, const std::vector<int>& which = {});
+    // Divides notes of a MIDI clip into equal parts (see divideNotes; undoable,
+    // "Divide notes"). Returns how many notes were divided, or -1 when there
+    // is no such MIDI clip or parts is not from 2 to 64.
+    int divideClipNotes(const std::string& trackId, const std::string& clipId, int parts, const std::vector<int>& which = {});
+    // Note lengths of a MIDI clip (see changeNoteLengths; undoable, "Note
+    // lengths") and joining touching notes of one pitch (see joinNotes;
+    // undoable, "Join notes"). Each returns how many notes changed or went
+    // away, or -1 when there is no such MIDI clip or the values make no sense.
+    int setClipNoteLengths(const std::string& trackId, const std::string& clipId, double scale, double fixed, const std::vector<int>& which = {});
+    int joinClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<int>& which = {});
+    // Makes a MIDI clip twice as long by writing what it plays a second time
+    // after itself, ready to vary: the notes and controller points of its
+    // content (its loop when it loops, else the part the clip shows) are
+    // copied one content length later, and the loop or the clip doubles.
+    // Returns how many notes were added, or -1 when there is no such MIDI
+    // clip, it is a pattern clip (its text writes the notes), or the result
+    // would pass 4096 quarters. Undoable, "Double clip".
+    int doubleClip(const std::string& trackId, const std::string& clipId);
     // Strums the chords of a MIDI clip (see strumNotes; undoable, "Strum").
     // Returns how many notes changed, or -1 when there is no such MIDI clip
     // or the step is not above 0.
@@ -787,6 +805,31 @@ public:
     bool deleteTime(double fromSeconds, double toSeconds, std::string& error);
     // Repeats [from, to) right after itself; what came after moves later.
     bool duplicateTime(double fromSeconds, double toSeconds, std::string& error);
+    // A section is the stretch from a marker to the next marker, or to the end
+    // of the last clip when the marker is the last one. False when the marker
+    // is unknown or nothing comes after it.
+    bool sectionRange(const std::string& markerId, double& fromSeconds, double& toSeconds) const;
+    // Plays a section twice (duplicateTime over it) and gives the copy a
+    // marker with the section's name and colour. Returns that marker's id, ""
+    // with `error` when refused. One undo step.
+    std::string duplicateSection(const std::string& markerId, std::string& error);
+    // Takes a section out with its marker (deleteTime over it). One undo step.
+    bool deleteSection(const std::string& markerId, std::string& error);
+    // Swaps a section with the one after it (`later`) or before it, with
+    // everything in them. Both markers keep their ids. False with `error`
+    // when there is no section on that side. One undo step.
+    bool moveSection(const std::string& markerId, bool later, std::string& error);
+    // Moves the whole song to another key: every clock's key, key changes and
+    // chords, and the notes of every MIDI clip on `trackIds`, by `semitones`
+    // (-24 to 24, not 0). With no tracks named, every track that
+    // transposesWithSong. A pattern clip written in steps of the key follows
+    // the key; any other pattern clip becomes plain notes. A note that would
+    // leave the 128 MIDI notes stays. Returns how many clips changed, -1 with
+    // `error` when refused. One undo step.
+    int transposeSong(int semitones, const std::vector<std::string>& trackIds, std::string& error);
+    // A MIDI track whose notes are pitches: not a trigger track, and no drum
+    // rack in its slots.
+    bool transposesWithSong(const std::string& trackId) const;
     // The clips on these tracks that overlap [from, to) seconds.
     std::vector<ClipRef> clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
                                       double toSeconds) const;

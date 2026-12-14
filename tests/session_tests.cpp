@@ -3077,3 +3077,413 @@ TEST_CASE("cropping clips keeps the part inside a stretch of time and leaves the
     CHECK(s.cropClips({{track, "nothing"}, {"nothing", across}}, from, to).empty());
     CHECK(s.history().undo.size() == steps);
 }
+
+TEST_CASE("a section runs from its marker to the next and can be played twice or taken out") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    ClipNote n;
+    n.pitch = 60;
+    const std::string verse = s.addMidiClip(track, 0.0, 8.0, {n});
+    n.pitch = 72;
+    const std::string chorus = s.addMidiClip(track, 8.0, 4.0, {n});
+    const std::string a = s.addMarker(sec(0.0), "Verse", 2);
+    const std::string b = s.addMarker(sec(8.0), "Chorus");
+    auto clips = [&] {
+        std::vector<Clip> out;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track) out = t.clips;
+        std::sort(out.begin(), out.end(), [](const Clip& x, const Clip& y) { return x.start < y.start; });
+        return out;
+    };
+    auto marker = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return m;
+        return MarkerInfo{};
+    };
+
+    double from = -1.0, to = -1.0;
+    REQUIRE(s.sectionRange(a, from, to));
+    CHECK(from == doctest::Approx(sec(0.0)));
+    CHECK(to == doctest::Approx(sec(8.0)));
+    // The last marker's section ends with the last clip.
+    REQUIRE(s.sectionRange(b, from, to));
+    CHECK(from == doctest::Approx(sec(8.0)));
+    CHECK(to == doctest::Approx(sec(12.0)));
+    CHECK_FALSE(s.sectionRange("nothing", from, to));
+
+    // The chorus twice: a copy of its clip after it and a marker with its name.
+    const size_t steps = s.history().undo.size();
+    std::string error;
+    const std::string again = s.duplicateSection(b, error);
+    REQUIRE_MESSAGE(!again.empty(), error);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(marker(again).name == "Chorus");
+    CHECK(marker(again).seconds == doctest::Approx(sec(12.0)));
+    auto now = clips();
+    REQUIRE(now.size() == 3);
+    CHECK(now[2].start == doctest::Approx(12.0));
+    CHECK(now[2].length == doctest::Approx(4.0));
+    REQUIRE(now[2].notes.size() == 1);
+    CHECK(now[2].notes[0].pitch == 72);
+
+    // The verse twice: both choruses and their markers move along; the copy has the verse's colour.
+    const std::string verseAgain = s.duplicateSection(a, error);
+    REQUIRE_MESSAGE(!verseAgain.empty(), error);
+    CHECK(marker(verseAgain).seconds == doctest::Approx(sec(8.0)));
+    CHECK(marker(verseAgain).colour == 2);
+    CHECK(marker(b).seconds == doctest::Approx(sec(16.0)));
+    CHECK(marker(again).seconds == doctest::Approx(sec(20.0)));
+    now = clips();
+    REQUIRE(now.size() == 4);
+    CHECK(now[1].start == doctest::Approx(8.0));
+    CHECK(now[1].notes[0].pitch == 60);
+    CHECK(now[2].start == doctest::Approx(16.0));
+
+    // Take the second verse out again: its marker goes and the rest comes back.
+    REQUIRE_MESSAGE(s.deleteSection(verseAgain, error), error);
+    CHECK(marker(verseAgain).id.empty());
+    CHECK(marker(b).seconds == doctest::Approx(sec(8.0)));
+    now = clips();
+    REQUIRE(now.size() == 3);
+    CHECK(now[1].start == doctest::Approx(8.0));
+    CHECK(now[1].notes[0].pitch == 72);
+
+    REQUIRE(s.undo());
+    CHECK(clips().size() == 4);
+    CHECK(marker(verseAgain).name == "Verse");
+
+    // A marker with nothing after it has no section.
+    const std::string end = s.addMarker(sec(400.0), "End");
+    const size_t before = s.history().undo.size();
+    CHECK(s.duplicateSection(end, error).empty());
+    CHECK_FALSE(s.deleteSection(end, error));
+    CHECK_FALSE(s.deleteSection("nothing", error));
+    CHECK(s.history().undo.size() == before);
+}
+
+TEST_CASE("doubling a MIDI clip writes what it plays a second time") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    auto find = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                if (t.id == track && c.id == id) return c;
+        return Clip{};
+    };
+    ClipNote a, b;
+    a.start = 0.0;
+    a.length = 1.0;
+    a.pitch = 60;
+    b.start = 3.5;
+    b.length = 2.0;  // rings past the clip's end
+    b.pitch = 67;
+    const std::string clip = s.addMidiClip(track, 4.0, 4.0, {a, b});
+    ClipControl k;
+    k.quarter = 2.0;
+    k.cc = 1;
+    k.value = 0.5f;
+    REQUIRE(s.setClipControls(track, clip, {k}));
+    const std::string after = s.addMidiClip(track, 8.0, 4.0, {});
+
+    const size_t steps = s.history().undo.size();
+    CHECK(s.doubleClip(track, clip) == 2);
+    CHECK(s.history().undo.size() == steps + 1);
+    Clip c = find(clip);
+    CHECK(c.start == doctest::Approx(4.0));
+    CHECK(c.length == doctest::Approx(8.0));
+    REQUIRE(c.notes.size() == 4);
+    CHECK(c.notes[2].start == doctest::Approx(4.0));
+    CHECK(c.notes[2].pitch == 60);
+    CHECK(c.notes[3].start == doctest::Approx(7.5));
+    CHECK(c.notes[3].pitch == 67);
+    // The copy of the note the clip's end cut lasts only as long as it sounded.
+    CHECK(c.notes[3].length == doctest::Approx(0.5));
+    REQUIRE(c.controls.size() == 2);
+    CHECK(c.controls[1].quarter == doctest::Approx(6.0));
+    // The clip that was next is pushed along.
+    CHECK(find(after).start >= 12.0 - 1e-9);
+
+    REQUIRE(s.undo());
+    CHECK(find(clip).length == doctest::Approx(4.0));
+    CHECK(find(clip).notes.size() == 2);
+    CHECK(find(after).start == doctest::Approx(8.0));
+
+    // A looping clip: the loop doubles; the clip keeps its length unless it showed one pass.
+    const std::string looped = s.addMidiClip(track, 40.0, 8.0, {a});
+    REQUIRE(s.setClipLoop(track, looped, 2.0));
+    CHECK(s.doubleClip(track, looped) == 1);
+    c = find(looped);
+    CHECK(c.loopLength == doctest::Approx(4.0));
+    CHECK(c.length == doctest::Approx(8.0));
+    REQUIRE(c.notes.size() == 2);
+    CHECK(c.notes[1].start == doctest::Approx(2.0));
+
+    // Not for a pattern clip, an unknown clip or a clip that would be too long.
+    const std::string pattern = s.addMidiClip(track, 60.0, 4.0, {});
+    std::string error;
+    REQUIRE(s.setClipPattern(track, pattern, "c e g", 4.0, error));
+    CHECK(s.doubleClip(track, pattern) == -1);
+    CHECK(s.doubleClip(track, "nothing") == -1);
+    const std::string huge = s.addMidiClip(track, 100.0, 3000.0, {});
+    CHECK(s.doubleClip(track, huge) == -1);
+}
+
+TEST_CASE("dividing notes turns each into equal parts in the same time") {
+    using namespace signalbox;
+    ClipNote a, b, tiny;
+    a.start = 0.0;
+    a.length = 1.0;
+    a.pitch = 42;
+    a.velocity = 0.6f;
+    a.expression.push_back({});
+    b.start = 2.0;
+    b.length = 1.5;
+    b.pitch = 60;
+    tiny.start = 3.75;
+    tiny.length = 1.0 / 64.0;
+    tiny.pitch = 61;
+    std::vector<ClipNote> notes{a, b, tiny};
+    // Only the first: four sixteenths where the quarter was.
+    CHECK(divideNotes(notes, {0}, 4) == 1);
+    REQUIRE(notes.size() == 6);
+    for (int k = 0; k < 4; ++k) {
+        CHECK(notes[static_cast<size_t>(k)].start == doctest::Approx(0.25 * k));
+        CHECK(notes[static_cast<size_t>(k)].length == doctest::Approx(0.25));
+        CHECK(notes[static_cast<size_t>(k)].pitch == 42);
+        CHECK(notes[static_cast<size_t>(k)].velocity == doctest::Approx(0.6f));
+        CHECK(notes[static_cast<size_t>(k)].expression.empty());
+    }
+    CHECK(notes[4].start == doctest::Approx(2.0));
+    CHECK(notes[4].length == doctest::Approx(1.5));
+    // Every note: one too short to divide is left whole.
+    notes = {b, tiny};
+    CHECK(divideNotes(notes, {}, 3) == 1);
+    REQUIRE(notes.size() == 4);
+    CHECK(notes[1].start == doctest::Approx(2.5));
+    CHECK(notes[2].length == doctest::Approx(0.5));
+    CHECK(notes[3].pitch == 61);
+    // Parts out of range change nothing.
+    CHECK(divideNotes(notes, {}, 1) == 0);
+    CHECK(divideNotes(notes, {}, 65) == 0);
+    CHECK(notes.size() == 4);
+
+    // On a clip: one undo step.
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Drums");
+    const std::string clip = s.addMidiClip(track, 0.0, 4.0, {b});
+    const size_t steps = s.history().undo.size();
+    CHECK(s.divideClipNotes(track, clip, 2) == 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.divideClipNotes(track, clip, 0) == -1);
+    CHECK(s.divideClipNotes(track, "nothing", 2) == -1);
+    REQUIRE(s.undo());
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) CHECK(t.clips[0].notes.size() == 1);
+}
+
+TEST_CASE("note lengths are scaled or set, and touching notes of one pitch are joined") {
+    using namespace signalbox;
+    auto note = [](double start, double length, int pitch, float velocity = 0.8f) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        n.velocity = velocity;
+        return n;
+    };
+    std::vector<ClipNote> notes{note(0, 1, 60), note(1, 2, 64), note(3, 0.02, 67)};
+    CHECK(changeNoteLengths(notes, {}, 0.5) == 3);
+    CHECK(notes[0].length == doctest::Approx(0.5));
+    CHECK(notes[1].length == doctest::Approx(1.0));
+    CHECK(notes[2].length == doctest::Approx(1.0 / 64.0));  // never shorter than that
+    CHECK(notes[1].start == doctest::Approx(1.0));
+    // One length for the chosen notes; one already that long is not counted.
+    CHECK(changeNoteLengths(notes, {0, 1}, 1.0, 1.0) == 1);
+    CHECK(notes[0].length == doctest::Approx(1.0));
+    CHECK(changeNoteLengths(notes, {}, 0.0) == 0);
+    CHECK(changeNoteLengths(notes, {}, 1.0) == 0);
+
+    // Join: a divided note comes back, overlapping doubles become one, other pitches and gaps stay.
+    notes = {note(0, 0.5, 60, 0.3f), note(2, 1, 60), note(0.5, 0.5, 60, 0.9f), note(0, 1, 64), note(0.25, 1.5, 64), note(1.0, 0.5, 60)};
+    CHECK(joinNotes(notes) == 3);
+    REQUIRE(notes.size() == 3);
+    CHECK(notes[0].pitch == 60);
+    CHECK(notes[0].start == doctest::Approx(0.0));
+    CHECK(notes[0].length == doctest::Approx(1.5));
+    CHECK(notes[0].velocity == doctest::Approx(0.3f));  // the first one's
+    CHECK(notes[1].start == doctest::Approx(2.0));       // after a gap: left alone
+    CHECK(notes[2].pitch == 64);
+    CHECK(notes[2].length == doctest::Approx(1.75));
+    CHECK(joinNotes(notes) == 0);
+    // Only among the chosen notes.
+    notes = {note(0, 1, 60), note(1, 1, 60), note(2, 1, 60)};
+    CHECK(joinNotes(notes, {1, 2}) == 1);
+    REQUIRE(notes.size() == 2);
+    CHECK(notes[1].length == doctest::Approx(2.0));
+
+    // On a clip: divide then join gives the note back; each is one undo step.
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string clip = s.addMidiClip(track, 0.0, 4.0, {note(0, 2, 60)});
+    auto count = [&] {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track) return t.clips[0].notes.size();
+        return size_t{0};
+    };
+    REQUIRE(s.divideClipNotes(track, clip, 4) == 1);
+    const size_t steps = s.history().undo.size();
+    CHECK(s.joinClipNotes(track, clip) == 3);
+    CHECK(count() == 1);
+    CHECK(s.joinClipNotes(track, clip) == 0);
+    CHECK(s.setClipNoteLengths(track, clip, 0.5, 0.0) == 1);
+    CHECK(s.history().undo.size() == steps + 2);
+    CHECK(s.setClipNoteLengths(track, clip, 0.0, 0.0) == -1);
+    CHECK(s.setClipNoteLengths(track, clip, 1.0, -1.0) == -1);
+    CHECK(s.joinClipNotes(track, "nothing") == -1);
+}
+
+TEST_CASE("moving a section swaps it with its neighbour and keeps the markers' ids") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    ClipNote n;
+    n.pitch = 60;
+    s.addMidiClip(track, 0.0, 8.0, {n});
+    n.pitch = 72;
+    s.addMidiClip(track, 8.0, 4.0, {n});
+    n.pitch = 84;
+    s.addMidiClip(track, 12.0, 4.0, {n});
+    const std::string verse = s.addMarker(sec(0.0), "Verse", 2);
+    const std::string chorus = s.addMarker(sec(8.0), "Chorus");
+    const std::string outro = s.addMarker(sec(12.0), "Outro");
+    // Where the clip with this pitch starts, in quarters; -1 when there is not exactly one.
+    auto startOf = [&](int pitch) {
+        double at = -1.0;
+        int found = 0;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (!c.notes.empty() && c.notes.front().pitch == pitch) {
+                        at = c.start;
+                        ++found;
+                    }
+        return found == 1 ? at : -1.0;
+    };
+    auto markerAt = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return m.seconds;
+        return -1.0;
+    };
+
+    std::string error;
+    REQUIRE(s.moveSection(verse, true, error));
+    // One step to undo.
+    s.undo();
+    CHECK(startOf(60) == doctest::Approx(0.0));
+    CHECK(startOf(72) == doctest::Approx(8.0));
+    CHECK(markerAt(verse) == doctest::Approx(sec(0.0)));
+    REQUIRE(s.moveSection(verse, true, error));
+    CHECK(startOf(72) == doctest::Approx(0.0));
+    CHECK(startOf(60) == doctest::Approx(4.0));
+    CHECK(startOf(84) == doctest::Approx(12.0));
+    CHECK(markerAt(chorus) == doctest::Approx(sec(0.0)));
+    CHECK(markerAt(verse) == doctest::Approx(sec(4.0)));
+    CHECK(markerAt(outro) == doctest::Approx(sec(12.0)));
+    CHECK(s.markers().size() == 3);
+
+    // Earlier from the other side puts it back.
+    REQUIRE(s.moveSection(verse, false, error));
+    CHECK(startOf(60) == doctest::Approx(0.0));
+    CHECK(startOf(72) == doctest::Approx(8.0));
+    CHECK(markerAt(verse) == doctest::Approx(sec(0.0)));
+    CHECK(markerAt(chorus) == doctest::Approx(sec(8.0)));
+
+    // No neighbour on that side: refused, and no undo step is left behind.
+    CHECK_FALSE(s.moveSection(verse, false, error));
+    CHECK_FALSE(s.moveSection(outro, true, error));
+    CHECK_FALSE(s.moveSection("nothing", true, error));
+    s.undo();
+    CHECK(startOf(72) == doctest::Approx(0.0));
+    CHECK(startOf(60) == doctest::Approx(4.0));
+}
+
+TEST_CASE("transposing the song moves keys, chords and notes once each") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    std::string error;
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    REQUIRE(s.setChords(clock, {ChordPoint{0.0, 0, "maj", -1}, ChordPoint{4.0, 7, "7", 11}}, error));
+
+    ClipNote n;
+    n.pitch = 60;
+    const std::string plain = s.addMidiClip(track, 0.0, 4.0, {n});
+    // Two linked clips share their notes.
+    const std::string linkedA = s.addMidiClip(track, 4.0, 4.0, {n});
+    const std::string linkedB = s.addMidiClip(track, 8.0, 4.0, {n});
+    REQUIRE(s.linkClips({{track, linkedA}, {track, linkedB}}, error));
+    // One pattern in steps of the key, one in note names.
+    const std::string steps = s.addMidiClip(track, 12.0, 4.0, {});
+    REQUIRE(s.setClipPattern(track, steps, "s1 s3", 4.0, error));
+    const std::string names = s.addMidiClip(track, 16.0, 4.0, {});
+    REQUIRE(s.setClipPattern(track, names, "c e", 4.0, error));
+
+    auto clip = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (c.id == id) return c;
+        return Clip{};
+    };
+    auto first = [&](const std::string& id) { return clip(id).notes.empty() ? -1 : clip(id).notes.front().pitch; };
+    const int stepsWas = first(steps), namesWas = first(names);
+    CHECK(s.transposesWithSong(track));
+
+    CHECK(s.transposeSong(2, {}, error) == 5);
+    CHECK(first(plain) == 62);
+    CHECK(first(linkedA) == 62);
+    CHECK(first(linkedB) == 62);
+    CHECK(first(steps) == stepsWas + 2);
+    CHECK(first(names) == namesWas + 2);
+    CHECK_FALSE(clip(steps).pattern.empty());  // still written in steps
+    CHECK(clip(names).pattern.empty());        // plain notes now
+    const auto info = s.state().clocks.front();
+    CHECK(info.keyRoot == 2);
+    CHECK(info.keyScale == "major");
+    REQUIRE(info.chords.size() == 2);
+    CHECK(info.chords[0].root == 2);
+    CHECK(info.chords[1].root == 9);
+    CHECK(info.chords[1].bass == 1);
+
+    // One step to undo.
+    s.undo();
+    CHECK(first(plain) == 60);
+    CHECK(first(linkedB) == 60);
+    CHECK(first(names) == namesWas);
+    CHECK_FALSE(clip(names).pattern.empty());
+    CHECK(s.state().clocks.front().keyRoot == 0);
+    CHECK(s.state().clocks.front().chords[1].root == 7);
+
+    CHECK(s.transposeSong(0, {}, error) == -1);
+    CHECK(s.transposeSong(30, {}, error) == -1);
+    CHECK(s.transposeSong(1, {"nothing"}, error) == -1);
+}

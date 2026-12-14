@@ -798,6 +798,33 @@ private:
         menu.addItem("Loop to the next marker", end > 0, false, [safe, marker, end] {
             if (safe) safe->owner_.host_.session().setLoop(true, marker.seconds, end);
         });
+        // The section from this marker to the next (or to the end of the last clip): twice, or gone.
+        double sectionFrom = 0.0, sectionTo = 0.0;
+        const bool section = owner_.host_.session().sectionRange(marker.id, sectionFrom, sectionTo);
+        menu.addSeparator();
+        menu.addItem("Select this section", section, false, [safe, sectionFrom, sectionTo] {
+            if (safe) safe->owner_.setTimeSelection(sectionFrom, sectionTo);
+        });
+        menu.addItem("Duplicate this section", open && section, false, [safe, marker] {
+            std::string error;
+            if (safe && safe->owner_.host_.session().duplicateSection(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
+        });
+        for (const bool later : {false, true}) {
+            // Only when there is a section on that side to swap with.
+            bool neighbour = false;
+            for (const auto& x : all) {
+                double f = 0.0, t2 = 0.0;
+                if (later ? x.seconds > marker.seconds + 1e-6 && owner_.host_.session().sectionRange(x.id, f, t2) : x.seconds < marker.seconds - 1e-6) neighbour = true;
+            }
+            menu.addItem(later ? "Move this section later" : "Move this section earlier", open && section && neighbour, false, [safe, marker, later] {
+                std::string error;
+                if (safe && !safe->owner_.host_.session().moveSection(marker.id, later, error)) safe->owner_.host_.log(juce::String(error));
+            });
+        }
+        menu.addItem("Delete this section", open && section, false, [safe, marker] {
+            std::string error;
+            if (safe && !safe->owner_.host_.session().deleteSection(marker.id, error)) safe->owner_.host_.log(juce::String(error));
+        });
         menu.addSeparator();
         menu.addItem("Delete", open, false, [safe, marker] {
             if (safe) safe->owner_.host_.session().removeMarker(marker.id);

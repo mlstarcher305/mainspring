@@ -78,6 +78,24 @@ int transposeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which =
 // with it. `factor` must be from 1/16 to 16. Returns how many notes changed.
 int scaleNoteTimes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double factor = 2.0);
 
+// Divide: each note becomes `parts` notes of equal length filling the same
+// time (a held hi-hat becomes a roll). The pieces keep the note's pitch,
+// velocity and chance; its own expression is dropped. A note whose pieces
+// would be shorter than 1/64 of a quarter is left whole. Returns how many
+// notes were divided; 0 when parts is not from 2 to 64.
+int divideNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, int parts = 2);
+
+// Lengths. Each note lasts `fixed` quarters when that is above 0, else its
+// own length times `scale` (0.5 is staccato). Starts stay. Kept from 1/64 of
+// a quarter to 4096. Returns how many notes changed.
+int changeNoteLengths(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double scale = 1.0, double fixed = 0.0);
+
+// Join: notes of the same pitch that touch or overlap become one note, from
+// the first start to the last end, with the first one's velocity, chance and
+// expression. Undoes a Divide, and clears doubled notes left by recording
+// over a part. Returns how many notes went away.
+int joinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {});
+
 // Mirror. Time: the notes play backwards within the stretch they cover (from
 // the first start to the last end), each keeping its length, and a note's own
 // expression runs backwards with it. Pitch: the line turns upside down around

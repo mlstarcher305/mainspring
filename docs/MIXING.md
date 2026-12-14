@@ -344,7 +344,9 @@ time, in the background, while you keep working) to:
 
 Formats: WAV 16-bit (dithered), 24-bit, or 32-bit float; FLAC 16 (dithered) or 24-bit. By default it runs from
 the start to the end of the last clip plus two seconds of tail; `startSeconds`, `endSeconds` and
-`tailSeconds` change that. Progress arrives as `export.progress` events. Files are named after the project
+`tailSeconds` change that. In the app, tick **Loop only** beside Export (**Only the loop** in the Export menu when the mix view is narrow) to render just the stretch
+between the loop's ends (it does not matter whether looping is on): one section of the song, or a loop to use
+elsewhere. Progress arrives as `export.progress` events. Files are named after the project
 (or `name`), and stems add the track or group name: `My song.wav`, `My song - Bass.wav`.
 
 ## From the API
