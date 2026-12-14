@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Trill", "values": {} },
+    { "name": "Fast trill", "values": { "rate": 4 } },
+    { "name": "From the note above", "values": { "starts": 1 } },
+    { "name": "Mordent below", "values": { "steps": -1, "rate": 4 } },
+    { "name": "Tremolo in thirds", "values": { "steps": 2, "rate": 3 } },
+    { "name": "Octave shake", "values": { "steps": 7, "rate": 2, "level": 0.8 } },
+    { "name": "Slow rocking fifth", "values": { "steps": 4, "rate": 0, "level": 0.7 } }
+  ]
+}

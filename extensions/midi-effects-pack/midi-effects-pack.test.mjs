@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its nineteen MIDI effects show up and load into a MIDI track', async () => {
+test('its twenty MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Bounce', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Mirror', 'Note echo', 'One note', 'Pedal', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Bounce', 'Chance', 'Chord tones', 'Euclid', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Mirror', 'Note echo', 'One note', 'Pedal', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Trill', 'Velocity']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -613,6 +613,46 @@ test('Bounce: a note comes again like a dropped ball, sooner and softer each tim
   assert.deepEqual(fx.block([[0x90, 72, 3, 0]], 24000), [[0x90, 72, 3, 0], [0x90, 72, 1, 12000], [0x80, 72, 0, 15000]]);
   // Other messages pass in their place, and all notes off stops the bounces still to come.
   assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0xe0, 0, 64, 5], [0xb0, 123, 0, 9]], 24000).filter((m) => (m[0] & 0xf0) !== 0x80), [[0xe0, 0, 64, 5], [0xb0, 123, 0, 9]]);
+});
+
+test('Trill: a held key and the next note of the key take turns on the tempo, and stop with the key', async () => {
+  const fx = await load('trill');
+  assert.deepEqual(fx.params.map((p) => p.id), ['steps', 'rate', 'level', 'starts']);
+  // At 120 a sixteenth is 6000 samples. C and the D above it take turns, the D a little softer.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0]], 24000), [
+    [0x90, 60, 100, 0],
+    [0x80, 60, 0, 6000], [0x90, 62, 90, 6000],
+    [0x80, 62, 0, 12000], [0x90, 60, 100, 12000],
+    [0x80, 60, 0, 18000], [0x90, 62, 90, 18000],
+  ]);
+  // The turn at the start of the next block comes before the key coming up, which ends the note that sounds.
+  assert.deepEqual(fx.block([[0x80, 60, 0, 100]], 24000), [[0x80, 62, 0, 0], [0x90, 60, 100, 0], [0x80, 60, 0, 100]]);
+  assert.deepEqual(fx.block([], 24000), []);
+  // The other note is a note of the key, counted from the key's root: in D major the note above E is F sharp.
+  fx.harmony(2, 0xab5);
+  assert.deepEqual(fx.block([[0x90, 64, 80, 10], [0x80, 64, 0, 7000]], 12000), [[0x90, 64, 80, 10], [0x80, 64, 0, 6010], [0x90, 66, 72, 6010], [0x80, 66, 0, 7000]]);
+  fx.harmony(0, 0);
+  // Below, faster, and starting on the other note: B under C, in thirty-seconds.
+  fx.set('steps', -1);
+  fx.set('rate', 4);
+  fx.set('starts', 1);
+  fx.set('level', 1);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x80, 60, 0, 7000]], 12000), [[0x90, 59, 100, 0], [0x80, 59, 0, 3000], [0x90, 60, 100, 3000], [0x80, 60, 0, 6000], [0x90, 59, 100, 6000], [0x80, 59, 0, 7000]]);
+  // Two keys trill together, each with its own neighbour, and a key that comes up on a turn does not take it.
+  fx.set('steps', 1);
+  fx.set('rate', 2);
+  fx.set('starts', 0);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x90, 64, 100, 0], [0x80, 60, 0, 6000]], 8000), [
+    [0x90, 60, 100, 0], [0x90, 64, 100, 0],
+    [0x80, 60, 0, 6000],
+    [0x80, 64, 0, 6000], [0x90, 65, 100, 6000],
+  ]);
+  // Other messages pass in their place, and all notes off ends what is sounding.
+  assert.deepEqual(fx.block([[0xe0, 0, 64, 5], [0xb0, 123, 0, 9]], 512), [[0xe0, 0, 64, 5], [0x80, 65, 0, 9], [0xb0, 123, 0, 9]]);
+  assert.deepEqual(fx.block([[0x80, 64, 0, 0]], 24000), [[0x80, 64, 0, 0]]);
+  // With nothing to trill to, the note plays as it is.
+  fx.set('steps', 0);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x80, 60, 0, 9000]], 12000), [[0x90, 60, 100, 0], [0x80, 60, 0, 9000]]);
 });
 
 test('the presets beside the effects name parameters the effect has, at values it takes', async () => {

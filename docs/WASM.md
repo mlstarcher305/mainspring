@@ -121,9 +121,9 @@ leave alone (controllers, pitch bend). If it traps, notes pass through.
 
 [modules/wasm/signalbox-midi.h](../modules/wasm/signalbox-midi.h) has
 `sb_send()` and `sb_sent()` for the output buffer. The
-[MIDI effects pack](../extensions/midi-effects-pack/) has nineteen short
+[MIDI effects pack](../extensions/midi-effects-pack/) has twenty short
 examples: Transpose, Velocity, Chance (which leaves notes out by chance and keeps track of which, so no
-note-off goes astray), Ratchet, Strum, Key range, One note, Lay back (which holds every note back by its own amount and ends it as late as it began), Euclid (which reads the clock's place from `sb_time` to play held keys on a rhythm), Accent (which uses the same place to tell strong steps from weak ones), Swing (which uses it to hold back the notes on off steps), In key (which reads the key from `sb_harmony` to add notes so many steps of it away), Legato (which keeps each note until the next begins), Pedal (which adds one note of its own while keys are held), Mirror (which remembers what each key was turned into so its note-off ends the same note), Bounce (which sends everything through one queue so its output is in the order it sounds), Hold (which keeps notes sounding after their keys are let go), Note echo (which holds notes back and plays
+note-off goes astray), Ratchet, Strum, Key range, One note, Lay back (which holds every note back by its own amount and ends it as late as it began), Euclid (which reads the clock's place from `sb_time` to play held keys on a rhythm), Accent (which uses the same place to tell strong steps from weak ones), Swing (which uses it to hold back the notes on off steps), In key (which reads the key from `sb_harmony` to add notes so many steps of it away), Legato (which keeps each note until the next begins), Pedal (which adds one note of its own while keys are held), Mirror (which remembers what each key was turned into so its note-off ends the same note), Bounce (which sends everything through one queue so its output is in the order it sounds), Trill (which walks through each block in time order, what came in and its own turns together), Hold (which keeps notes sounding after their keys are let go), Note echo (which holds notes back and plays
 them later, on the track's tempo) and Chord tones (which reads the key and
 chords with `sb_harmony`).
 

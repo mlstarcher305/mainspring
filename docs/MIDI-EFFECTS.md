@@ -79,8 +79,9 @@ Anything that loads into a slot can be a MIDI effect once it says so:
   many steps of the clock's key above or below, for thirds and sixths that stay in the key), Legato
   (every note is held until the next one starts, so a line with gaps is joined up and a mono synth glides)
   Pedal (while any key is held, the root of the clock's key or a note you choose sounds underneath)
-  Mirror (the keyboard turned upside down around one note, so a rising tune falls) and Bounce (every
-  note comes again like a dropped ball, sooner and softer each time). Its effects appear in
+  Mirror (the keyboard turned upside down around one note, so a rising tune falls), Bounce (every
+  note comes again like a dropped ball, sooner and softer each time) and Trill (a held key and the next
+  note of the clock's key take turns on the tempo). Its effects appear in
   `midifx.catalog` and in Settings > Extensions while it is on.
 - **Plugins**: Audio Unit MIDI FX (`aumi`) and VST3 plugins with MIDI in and
   out but no audio out are hosted in the chain (desktop app; they run in
