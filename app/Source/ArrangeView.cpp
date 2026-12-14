@@ -2476,6 +2476,18 @@ private:
             m.addItem(23, "Write its chords to the chord lane");
             m.addItem(24, "Set the key from its notes");
             m.addItem(36, "Put each pitch on a track of its own");
+            // On a drum track: another stock beat in this clip's place (ids 1400 and up, in kStarterBeats order).
+            if (!owner_.host_.session().transposesWithSong(info_.id)) {
+                juce::PopupMenu beats;
+                bool fills = false;
+                int id = 1400;
+                for (const auto& beat : kStarterBeats) {
+                    if (beat.fill && !fills) beats.addSeparator();
+                    fills = fills || beat.fill;
+                    beats.addItem(id++, beat.name, true, c.pattern == beat.pattern);
+                }
+                m.addSubMenu("Change the beat to", beats, !owner_.locked_);
+            }
         }
         {
             // Linked clips share their content: notes for MIDI clips, gain and gain envelope for audio clips of one file.
@@ -2629,6 +2641,19 @@ private:
                 std::string error;
                 const double bpm = s.tempoFromClip(t, clip.id, counts[r - 25], error);
                 safe->owner_.host_.log(bpm > 0.0 ? "Tempo " + juce::String(bpm, 2) + " BPM" : "Couldn't set the tempo: " + juce::String(error));
+            }
+            if (r >= 1400 && r < 1400 + static_cast<int>(std::size(kStarterBeats))) {
+                // One cycle is the clip's own, or a bar of the clock where the clip starts.
+                double cycle = clip.patternCycle;
+                if (!(cycle > 0.0)) {
+                    const ClockInfo* clock = findClock(safe->owner_.state_, safe->info_.clock);
+                    cycle = clock && clock->map ? clock->map->nextBarAtOrAfter(clip.start + 1e-6) - clock->map->barStartAtOrBefore(clip.start + 1e-6) : 4.0;
+                }
+                std::string error;
+                s.beginEdit("Change the beat");
+                if (!s.setClipPattern(t, clip.id, kStarterBeats[r - 1400].pattern, cycle, error)) safe->owner_.host_.log("Beat: " + juce::String(error));
+                else s.renameClip(t, clip.id, kStarterBeats[r - 1400].name);
+                s.endEdit();
             }
             if (r == 36) {
                 std::string error;
