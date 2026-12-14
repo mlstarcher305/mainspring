@@ -278,6 +278,14 @@ describe("tracks.duplicate", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.duplicate", { notAParam: 1 }, -32602)));
 });
 
+describe("tracks.transpose", () => {
+  test("example: The bells an octave down", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":2,"length":2,"pitch":67,"velocity":0.8}]}}], (s) => expectResult(s, "tracks.transpose", {"track":"bells","semitones":-12}, {"clips":1,"track":{"armed":false,"clips":[{"id":"c1","lane":0,"length":4,"muted":false,"name":"bells","notes":[{"length":1,"pitch":48,"start":0,"velocity":0.8},{"length":1,"pitch":52,"start":1,"velocity":0.8},{"length":2,"pitch":55,"start":2,"velocity":0.8}],"start":0,"type":"midi"}],"clock":"b","gain":0.8,"id":"bells","input":{"left":-1,"midi":false,"right":-1},"kind":"midi","look":{"colour":"","editor":"piano-roll","holds":["midi"],"kindName":"MIDI","lane":"notes"},"midiEffects":[],"monitor":"auto","muted":false,"name":"bells","pan":0,"player":"stretch","slots":[{"bypassedForCpu":false,"error":"","index":0,"kind":"builtin","loaded":"Basic synth","loading":false,"name":"synth","sandbox":false},{"bypassedForCpu":false,"error":"","index":1,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":2,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":3,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":4,"kind":"","loaded":"","loading":false,"name":"","sandbox":false}],"solo":false}}, ["/clips"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":2,"length":2,"pitch":67,"velocity":0.8}]}}], (s) => expectEvent(s, "tracks.transpose", {"track":"bells","semitones":-12}, "clips.changed")));
+  test("example: A track without notes", () => withServer([], (s) => expectError(s, "tracks.transpose", {"track":"bells","semitones":12}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.transpose", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.transpose", { notAParam: 1 }, -32602)));
+});
+
 describe("tracks.remove", () => {
   test("example: Remove the bells", () => withServer([], (s) => expectResult(s, "tracks.remove", {"track":"bells"}, {"removed":"bells"}, ["/removed"])));
   test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "tracks.remove", {"track":"bells"}, "tracks.changed")));

@@ -506,6 +506,13 @@ public:
     // and the track is named for the move ("Lead +12"). One undo step.
     // Returns the new track's id, or nothing and an error.
     std::string doubleTrack(const std::string& id, int semitones, std::string& error);
+    // Moves every note in a track's MIDI clips by `semitones` (1 to 48 either
+    // way): a part an octave lower, say. Linked clips move once per link; a
+    // clip linked to one on another track is unlinked first, so the other
+    // track stays as it is. The key and chords stay. Returns how many clips
+    // moved, or -1 and an error (no such track, a drum or audio track, no
+    // notes). One undo step, "Transpose track".
+    int transposeTrack(const std::string& id, int semitones, std::string& error);
     bool renameTrack(const std::string& id, const std::string& name);
     bool setTrackClock(const std::string& id, const std::string& clock);
     bool setGain(const std::string& id, float gain);

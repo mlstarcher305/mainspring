@@ -648,6 +648,23 @@ Example, a second bells track:
 signalbox tracks duplicate bells
 ```
 
+### signalbox tracks transpose
+
+Move every note on a track up or down.
+
+```
+signalbox tracks transpose <track> <semitones>
+```
+
+- `<track>` (string): The track whose notes to move.
+- `<semitones>` (integer): How far, up (positive) or down. 12 is an octave.
+
+Example, the bells an octave down:
+
+```sh
+signalbox tracks transpose bells -12
+```
+
 ### signalbox tracks remove
 
 Remove a track and its clips.

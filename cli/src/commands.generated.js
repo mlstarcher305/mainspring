@@ -1398,6 +1398,40 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "transpose",
+    "method": "tracks.transpose",
+    "summary": "Move every note on a track up or down.",
+    "description": "A whole part in another register: every note in the track's MIDI clips moves by `semitones` (-12 for an octave down), in one undo step. The key, the chords and the other tracks stay as they are; to move the whole song use `project.transpose`, and for one clip `clips.transpose`. Linked clips on the track move once and stay linked to each other; a clip linked to one on another track is unlinked first, so the other track does not move. Notes that would leave the MIDI range stay where they are. Only a track that plays notes can be transposed, not a drum track or an audio track, and a track without notes is refused.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track whose notes to move."
+      },
+      {
+        "name": "semitones",
+        "flag": "semitones",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "How far, up (positive) or down. 12 is an octave."
+      }
+    ],
+    "example": {
+      "name": "The bells an octave down",
+      "argv": [
+        "tracks",
+        "transpose",
+        "bells",
+        "-12"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "remove",
     "method": "tracks.remove",
     "summary": "Remove a track and its clips.",

@@ -2894,6 +2894,180 @@ await ms.tracks.duplicate({ track: "bells", transpose: 12 });
 }
 ```
 
+### tracks.transpose
+
+Move every note on a track up or down. A whole part in another register: every note in the track's MIDI clips moves by `semitones` (-12 for an octave down), in one undo step. The key, the chords and the other tracks stay as they are; to move the whole song use `project.transpose`, and for one clip `clips.transpose`. Linked clips on the track move once and stay linked to each other; a clip linked to one on another track is unlinked first, so the other track does not move. Notes that would leave the MIDI range stay where they are. Only a track that plays notes can be transposed, not a drum track or an audio track, and a track without notes is refused.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track whose notes to move. (1 to 64 characters) |
+| `semitones` | `number` | yes | How far, up (positive) or down. 12 is an octave. (≥ -48, ≤ 48) |
+
+Result: `{ /** How many clips moved (linked ones count once). */ clips: number; track: Track; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The bells an octave down (after clips.addMidi):
+
+```ts
+await ms.tracks.transpose({ track: "bells", semitones: -12 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.transpose",
+  "params": {
+    "track": "bells",
+    "semitones": -12
+  }
+}
+```
+
+```json
+{
+  "clips": 1,
+  "track": {
+    "armed": false,
+    "clips": [
+      {
+        "id": "c1",
+        "lane": 0,
+        "length": 4,
+        "muted": false,
+        "name": "bells",
+        "notes": [
+          {
+            "length": 1,
+            "pitch": 48,
+            "start": 0,
+            "velocity": 0.8
+          },
+          {
+            "length": 1,
+            "pitch": 52,
+            "start": 1,
+            "velocity": 0.8
+          },
+          {
+            "length": 2,
+            "pitch": 55,
+            "start": 2,
+            "velocity": 0.8
+          }
+        ],
+        "start": 0,
+        "type": "midi"
+      }
+    ],
+    "clock": "b",
+    "gain": 0.8,
+    "id": "bells",
+    "input": {
+      "left": -1,
+      "midi": false,
+      "right": -1
+    },
+    "kind": "midi",
+    "look": {
+      "colour": "",
+      "editor": "piano-roll",
+      "holds": [
+        "midi"
+      ],
+      "kindName": "MIDI",
+      "lane": "notes"
+    },
+    "midiEffects": [],
+    "monitor": "auto",
+    "muted": false,
+    "name": "bells",
+    "pan": 0,
+    "player": "stretch",
+    "slots": [
+      {
+        "bypassedForCpu": false,
+        "error": "",
+        "index": 0,
+        "kind": "builtin",
+        "loaded": "Basic synth",
+        "loading": false,
+        "name": "synth",
+        "sandbox": false
+      },
+      {
+        "bypassedForCpu": false,
+        "error": "",
+        "index": 1,
+        "kind": "",
+        "loaded": "",
+        "loading": false,
+        "name": "",
+        "sandbox": false
+      },
+      {
+        "bypassedForCpu": false,
+        "error": "",
+        "index": 2,
+        "kind": "",
+        "loaded": "",
+        "loading": false,
+        "name": "",
+        "sandbox": false
+      },
+      {
+        "bypassedForCpu": false,
+        "error": "",
+        "index": 3,
+        "kind": "",
+        "loaded": "",
+        "loading": false,
+        "name": "",
+        "sandbox": false
+      },
+      {
+        "bypassedForCpu": false,
+        "error": "",
+        "index": 4,
+        "kind": "",
+        "loaded": "",
+        "loading": false,
+        "name": "",
+        "sandbox": false
+      }
+    ],
+    "solo": false
+  }
+}
+```
+
+Example, A track without notes:
+
+```ts
+await ms.tracks.transpose({ track: "bells", semitones: 12 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.transpose",
+  "params": {
+    "track": "bells",
+    "semitones": 12
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### tracks.remove
 
 Remove a track and its clips.

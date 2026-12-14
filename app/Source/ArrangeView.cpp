@@ -4070,6 +4070,16 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
                     });
                 });
             m.addSubMenu("Double this track", doubles, open);
+            // The part itself in another register: every note on the track, the chords and the other tracks left alone.
+            juce::PopupMenu moves;
+            const std::pair<const char*, int> steps[] = {{"Up an octave", 12}, {"Down an octave", -12}, {"Up a semitone", 1}, {"Down a semitone", -1}};
+            for (const auto& [label, semitones] : steps)
+                moves.addItem(label, [safe, trackId, semitones = semitones] {
+                    if (!safe) return;
+                    std::string error;
+                    if (safe->host_.session().transposeTrack(trackId, semitones, error) < 0) safe->host_.log("Transpose: " + juce::String(error));
+                });
+            m.addSubMenu("Move this track's notes", moves, open);
         }
         // A first stereo picture for the whole song: drums, bass and lead in the middle, the rest either side.
         m.addItem("Pan the tracks apart", open, false, [safe] {

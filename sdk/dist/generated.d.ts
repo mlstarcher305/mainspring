@@ -1970,6 +1970,19 @@ export interface TracksDuplicateParams {
 }
 /** Result of tracks.duplicate. */
 export type TracksDuplicateResult = Track;
+/** Parameters of tracks.transpose. */
+export interface TracksTransposeParams {
+    /** The track whose notes to move. */
+    track: TrackId;
+    /** How far, up (positive) or down. 12 is an octave. */
+    semitones: number;
+}
+/** Result of tracks.transpose. */
+export type TracksTransposeResult = {
+    /** How many clips moved (linked ones count once). */
+    clips: number;
+    track: Track;
+};
 /** Parameters of tracks.remove. */
 export interface TracksRemoveParams {
     /** The track's id. */
@@ -5282,6 +5295,10 @@ export interface Methods {
         params: TracksDuplicateParams;
         result: TracksDuplicateResult;
     };
+    "tracks.transpose": {
+        params: TracksTransposeParams;
+        result: TracksTransposeResult;
+    };
     "tracks.remove": {
         params: TracksRemoveParams;
         result: TracksRemoveResult;
@@ -6657,6 +6674,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked, InvalidValue.
          */
         duplicate: (params: TracksDuplicateParams) => Promise<TracksDuplicateResult>;
+        /**
+         * Move every note on a track up or down.
+         * A whole part in another register: every note in the track's MIDI clips moves by `semitones` (-12 for an octave down), in one undo step. The key, the chords and the other tracks stay as they are; to move the whole song use `project.transpose`, and for one clip `clips.transpose`. Linked clips on the track move once and stay linked to each other; a clip linked to one on another track is unlinked first, so the other track does not move. Notes that would leave the MIDI range stay where they are. Only a track that plays notes can be transposed, not a drum track or an audio track, and a track without notes is refused.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        transpose: (params: TracksTransposeParams) => Promise<TracksTransposeResult>;
         /**
          * Remove a track and its clips.
          * Errors: NotFound, ShowLocked.

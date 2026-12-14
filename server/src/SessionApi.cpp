@@ -809,6 +809,15 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const SessionState s = session_.state();
         return fullTrack(s, track(s, json(id)));
     });
+    api_.on("tracks.transpose", [fullTrack, this](const json& p, CallContext&) {
+        track(session_.state(), p["track"]);
+        const std::string id = p["track"].get<std::string>();
+        std::string error;
+        const int moved = session_.transposeTrack(id, p["semitones"].get<int>(), error);
+        if (moved < 0) throw ApiError(errc::InvalidValue, error);
+        const SessionState s = session_.state();
+        return json{{"clips", moved}, {"track", fullTrack(s, track(s, json(id)))}};
+    });
     api_.on("clips.toTracksByPitch", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);

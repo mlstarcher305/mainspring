@@ -1404,6 +1404,38 @@ export const tools = [
     }
   },
   {
+    "name": "tracks_transpose",
+    "method": "tracks.transpose",
+    "description": "Move every note on a track up or down.\n\nA whole part in another register: every note in the track's MIDI clips moves by `semitones` (-12 for an octave down), in one undo step. The key, the chords and the other tracks stay as they are; to move the whole song use `project.transpose`, and for one clip `clips.transpose`. Linked clips on the track move once and stay linked to each other; a clip linked to one on another track is unlinked first, so the other track does not move. Notes that would leave the MIDI range stay where they are. Only a track that plays notes can be transposed, not a drum track or an audio track, and a track without notes is refused.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The bells an octave down): {\"track\":\"bells\",\"semitones\":-12}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track whose notes to move."
+        },
+        "semitones": {
+          "type": "integer",
+          "minimum": -48,
+          "maximum": 48,
+          "description": "How far, up (positive) or down. 12 is an octave."
+        }
+      },
+      "required": [
+        "track",
+        "semitones"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "tracks_remove",
     "method": "tracks.remove",
     "description": "Remove a track and its clips.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove the bells): {\"track\":\"bells\"}",

@@ -80,6 +80,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.get">tracks.get</a>
 <a href="#tracks.add">tracks.add</a>
 <a href="#tracks.duplicate">tracks.duplicate</a>
+<a href="#tracks.transpose">tracks.transpose</a>
 <a href="#tracks.remove">tracks.remove</a>
 <a href="#tracks.move">tracks.move</a>
 <a href="#tracks.freeze">tracks.freeze</a>
@@ -2708,6 +2709,153 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;solo&quot;: false
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/duplicate &quot;bells&quot;</pre>
+</section>
+<section class="m" id="tracks.transpose"><h3>tracks.transpose</h3><p class="sum">Move every note on a track up or down.</p>
+<p class="desc">A whole part in another register: every note in the track's MIDI clips moves by `semitones` (-12 for an octave down), in one undo step. The key, the chords and the other tracks stay as they are; to move the whole song use `project.transpose`, and for one clip `clips.transpose`. Linked clips on the track move once and stay linked to each other; a clip linked to one on another track is unlinked first, so the other track does not move. Notes that would leave the MIDI range stay where they are. Only a track that plays notes can be transposed, not a drum track or an audio track, and a track without notes is refused.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track whose notes to move. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>semitones</code> <span class="req">required</span></td><td><code>number</code></td><td>How far, up (positive) or down. 12 is an octave. <span style="color:var(--muted)">(≥ -48, ≤ 48)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many clips moved (linked ones count once). */ clips: number; track: Track; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The bells an octave down <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.tracks.transpose({ track: &quot;bells&quot;, semitones: -12 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.transpose&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;semitones&quot;: -12
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: 1,
+  &quot;track&quot;: {
+    &quot;armed&quot;: false,
+    &quot;clips&quot;: [
+      {
+        &quot;id&quot;: &quot;c1&quot;,
+        &quot;lane&quot;: 0,
+        &quot;length&quot;: 4,
+        &quot;muted&quot;: false,
+        &quot;name&quot;: &quot;bells&quot;,
+        &quot;notes&quot;: [
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 48,
+            &quot;start&quot;: 0,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 52,
+            &quot;start&quot;: 1,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 2,
+            &quot;pitch&quot;: 55,
+            &quot;start&quot;: 2,
+            &quot;velocity&quot;: 0.8
+          }
+        ],
+        &quot;start&quot;: 0,
+        &quot;type&quot;: &quot;midi&quot;
+      }
+    ],
+    &quot;clock&quot;: &quot;b&quot;,
+    &quot;gain&quot;: 0.8,
+    &quot;id&quot;: &quot;bells&quot;,
+    &quot;input&quot;: {
+      &quot;left&quot;: -1,
+      &quot;midi&quot;: false,
+      &quot;right&quot;: -1
+    },
+    &quot;kind&quot;: &quot;midi&quot;,
+    &quot;look&quot;: {
+      &quot;colour&quot;: &quot;&quot;,
+      &quot;editor&quot;: &quot;piano-roll&quot;,
+      &quot;holds&quot;: [
+        &quot;midi&quot;
+      ],
+      &quot;kindName&quot;: &quot;MIDI&quot;,
+      &quot;lane&quot;: &quot;notes&quot;
+    },
+    &quot;midiEffects&quot;: [],
+    &quot;monitor&quot;: &quot;auto&quot;,
+    &quot;muted&quot;: false,
+    &quot;name&quot;: &quot;bells&quot;,
+    &quot;pan&quot;: 0,
+    &quot;player&quot;: &quot;stretch&quot;,
+    &quot;slots&quot;: [
+      {
+        &quot;bypassedForCpu&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;index&quot;: 0,
+        &quot;kind&quot;: &quot;builtin&quot;,
+        &quot;loaded&quot;: &quot;Basic synth&quot;,
+        &quot;loading&quot;: false,
+        &quot;name&quot;: &quot;synth&quot;,
+        &quot;sandbox&quot;: false
+      },
+      {
+        &quot;bypassedForCpu&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;index&quot;: 1,
+        &quot;kind&quot;: &quot;&quot;,
+        &quot;loaded&quot;: &quot;&quot;,
+        &quot;loading&quot;: false,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;sandbox&quot;: false
+      },
+      {
+        &quot;bypassedForCpu&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;index&quot;: 2,
+        &quot;kind&quot;: &quot;&quot;,
+        &quot;loaded&quot;: &quot;&quot;,
+        &quot;loading&quot;: false,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;sandbox&quot;: false
+      },
+      {
+        &quot;bypassedForCpu&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;index&quot;: 3,
+        &quot;kind&quot;: &quot;&quot;,
+        &quot;loaded&quot;: &quot;&quot;,
+        &quot;loading&quot;: false,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;sandbox&quot;: false
+      },
+      {
+        &quot;bypassedForCpu&quot;: false,
+        &quot;error&quot;: &quot;&quot;,
+        &quot;index&quot;: 4,
+        &quot;kind&quot;: &quot;&quot;,
+        &quot;loaded&quot;: &quot;&quot;,
+        &quot;loading&quot;: false,
+        &quot;name&quot;: &quot;&quot;,
+        &quot;sandbox&quot;: false
+      }
+    ],
+    &quot;solo&quot;: false
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A track without notes</div>
+<pre>await ms.tracks.transpose({ track: &quot;bells&quot;, semitones: 12 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.transpose&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;semitones&quot;: 12
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="tracks.remove"><h3>tracks.remove</h3><p class="sum">Remove a track and its clips.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/remove track</span><span class="tag">sends tracks.changed</span></div>

@@ -4399,6 +4399,247 @@
       "x-show-lock": true
     },
     {
+      "name": "tracks.transpose",
+      "summary": "Move every note on a track up or down.",
+      "description": "A whole part in another register: every note in the track's MIDI clips moves by `semitones` (-12 for an octave down), in one undo step. The key, the chords and the other tracks stay as they are; to move the whole song use `project.transpose`, and for one clip `clips.transpose`. Linked clips on the track move once and stay linked to each other; a clip linked to one on another track is unlinked first, so the other track does not move. Notes that would leave the MIDI range stay where they are. Only a track that plays notes can be transposed, not a drum track or an audio track, and a track without notes is refused.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track whose notes to move.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "semitones",
+          "description": "How far, up (positive) or down. 12 is an octave.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": -48,
+            "maximum": 48
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clips",
+            "track"
+          ],
+          "properties": {
+            "clips": {
+              "type": "integer",
+              "description": "How many clips moved (linked ones count once)."
+            },
+            "track": {
+              "$ref": "#/components/schemas/Track"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "The bells an octave down",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "semitones",
+              "value": -12
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": 1,
+              "track": {
+                "armed": false,
+                "clips": [
+                  {
+                    "id": "c1",
+                    "lane": 0,
+                    "length": 4,
+                    "muted": false,
+                    "name": "bells",
+                    "notes": [
+                      {
+                        "length": 1,
+                        "pitch": 48,
+                        "start": 0,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 1,
+                        "pitch": 52,
+                        "start": 1,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 2,
+                        "pitch": 55,
+                        "start": 2,
+                        "velocity": 0.8
+                      }
+                    ],
+                    "start": 0,
+                    "type": "midi"
+                  }
+                ],
+                "clock": "b",
+                "gain": 0.8,
+                "id": "bells",
+                "input": {
+                  "left": -1,
+                  "midi": false,
+                  "right": -1
+                },
+                "kind": "midi",
+                "look": {
+                  "colour": "",
+                  "editor": "piano-roll",
+                  "holds": [
+                    "midi"
+                  ],
+                  "kindName": "MIDI",
+                  "lane": "notes"
+                },
+                "midiEffects": [],
+                "monitor": "auto",
+                "muted": false,
+                "name": "bells",
+                "pan": 0,
+                "player": "stretch",
+                "slots": [
+                  {
+                    "bypassedForCpu": false,
+                    "error": "",
+                    "index": 0,
+                    "kind": "builtin",
+                    "loaded": "Basic synth",
+                    "loading": false,
+                    "name": "synth",
+                    "sandbox": false
+                  },
+                  {
+                    "bypassedForCpu": false,
+                    "error": "",
+                    "index": 1,
+                    "kind": "",
+                    "loaded": "",
+                    "loading": false,
+                    "name": "",
+                    "sandbox": false
+                  },
+                  {
+                    "bypassedForCpu": false,
+                    "error": "",
+                    "index": 2,
+                    "kind": "",
+                    "loaded": "",
+                    "loading": false,
+                    "name": "",
+                    "sandbox": false
+                  },
+                  {
+                    "bypassedForCpu": false,
+                    "error": "",
+                    "index": 3,
+                    "kind": "",
+                    "loaded": "",
+                    "loading": false,
+                    "name": "",
+                    "sandbox": false
+                  },
+                  {
+                    "bypassedForCpu": false,
+                    "error": "",
+                    "index": 4,
+                    "kind": "",
+                    "loaded": "",
+                    "loading": false,
+                    "name": "",
+                    "sandbox": false
+                  }
+                ],
+                "solo": false
+              }
+            }
+          },
+          "x-check": [
+            "/clips"
+          ]
+        },
+        {
+          "name": "A track without notes",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "semitones",
+              "value": 12
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
       "name": "tracks.remove",
       "summary": "Remove a track and its clips.",
       "params": [
@@ -14718,7 +14959,7 @@
             },
             {
               "name": "length",
-              "value": 1e-07
+              "value": 1e-7
             }
           ],
           "x-setup": [
@@ -27489,7 +27730,7 @@
               "sampleRate": 48000,
               "frequencies": [
                 30.8,
-                73.0,
+                73,
                 173.2,
                 410.7,
                 973.9,
@@ -30140,16 +30381,16 @@
             "value": {
               "sampleRate": 48000,
               "blockSize": 256,
-              "load": 0.0,
-              "peakLoad": 0.0,
+              "load": 0,
+              "peakLoad": 0,
               "blocks": 0,
               "lateBlocks": 0,
               "dropouts": -1,
               "tracks": [
                 {
                   "track": "bells",
-                  "load": 0.0,
-                  "peakLoad": 0.0
+                  "load": 0,
+                  "peakLoad": 0
                 }
               ]
             }
@@ -30185,16 +30426,16 @@
             "value": {
               "sampleRate": 48000,
               "blockSize": 256,
-              "load": 0.0,
-              "peakLoad": 0.0,
+              "load": 0,
+              "peakLoad": 0,
               "blocks": 0,
               "lateBlocks": 0,
               "dropouts": -1,
               "tracks": [
                 {
                   "track": "bells",
-                  "load": 0.0,
-                  "peakLoad": 0.0
+                  "load": 0,
+                  "peakLoad": 0
                 }
               ]
             }

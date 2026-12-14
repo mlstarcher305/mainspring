@@ -4745,3 +4745,40 @@ TEST_CASE("an ending: a held home chord after the last clip") {
     for (const auto& t : s.state().tracks)
         if (t.id == keys) CHECK(t.clips.size() == 1);
 }
+
+TEST_CASE("transposing a track moves its notes once per link and leaves drums and other tracks alone") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string a = s.addMidiClip(keys, 0.0, 4.0);
+    const std::string b = s.addMidiClip(keys, 4.0, 4.0);
+    ClipNote n;
+    n.start = 0.0;
+    n.length = 1.0;
+    n.pitch = 60;
+    n.velocity = 0.8f;
+    REQUIRE(s.setClipNotes(keys, a, {n}));
+    REQUIRE(s.setClipNotes(keys, b, {n}));
+    std::string error;
+    REQUIRE(s.linkClips({Session::ClipRef{keys, a}, Session::ClipRef{keys, b}}, error));
+    const size_t steps = s.history().undo.size();
+    CHECK(s.transposeTrack(keys, 0, error) == -1);
+    CHECK(s.transposeTrack(kit, 12, error) == -1);
+    CHECK(s.transposeTrack("nothing", 12, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+    CHECK(s.transposeTrack(keys, 7, error) == 1);  // the linked pair moves once
+    CHECK(s.history().undo.size() == steps + 1);
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys)
+            for (const auto& c : t.clips) {
+                REQUIRE(c.notes.size() == 1);
+                CHECK(c.notes[0].pitch == 67);
+                CHECK(!c.link.empty());
+            }
+    s.undo();
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) CHECK(t.clips[0].notes[0].pitch == 60);
+}

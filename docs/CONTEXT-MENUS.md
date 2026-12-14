@@ -77,6 +77,18 @@ Drum tracks and audio tracks have no such item.
 await sb.tracks.duplicate({ track: "lead", transpose: 12 });    // the same part an octave up
 ```
 
+### A part in another register
+
+**Move this track's notes**, on the same menu, moves the part itself: up or down an octave, or a semitone.
+Every note in the track's MIDI clips moves in one undo step; the key, the chords and the other tracks stay.
+It is for the melody that came out too high or the bass that sits an octave too low. Linked clips on the
+track move together and stay linked; a clip linked to one on another track is unlinked first, so the other
+track does not move with it. To move the whole song use Edit > Transpose the Song.
+
+```js
+await sb.tracks.transpose({ track: "bass", semitones: -12 });   // { clips, track }
+```
+
 ## A track's colour
 
 A track is drawn in its kind's colour until you give it one of its own: right-click its header, **Colour**,
