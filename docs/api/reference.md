@@ -12746,6 +12746,100 @@ await ms.markers.add({ seconds: 8 });
 }
 ```
 
+### markers.writeForm
+
+Lay a song's form out as markers, written as text. Takes the sections of a song with their lengths in bars, such as `Intro 4 | Verse 8 | Chorus 8 | Verse 8 | Chorus 8 | Outro 4`, and puts a marker at the start of each, counted in bars of the clock from the bar line at or after `at`, plus one named End where the last section ends. Sections are separated by `|`, commas or line breaks; a section with no number gets eight bars; `Verse x8` and `Verse: 8 bars` read the same as `Verse 8`. Sections of the same name share a colour. Markers that were inside the stretch go. The sections can then be selected, duplicated, moved and deleted by their markers (`markers.duplicateSection` and the others). One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `text` | `string` | yes | The sections, for example `Intro 4 | Verse 8 | Chorus 8`. (1 to 4000 characters) |
+| `clock` | `ClockId` | no | The clock whose bars are counted. The first clock when left out. (1 to 64 characters) |
+| `at` | `number` | no | Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0. (≥ 0) |
+
+Result: `{ clock: ClockId; /** The new markers in order, the End marker last. */ markers: Marker[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`
+
+Example, A short song at 120 BPM in 4/4:
+
+```ts
+await ms.markers.writeForm({ text: "Intro 2 | Verse 4 | Chorus 4 | Verse 4" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.writeForm",
+  "params": {
+    "text": "Intro 2 | Verse 4 | Chorus 4 | Verse 4"
+  }
+}
+```
+
+```json
+{
+  "clock": "a",
+  "markers": [
+    {
+      "id": "m1",
+      "name": "Intro",
+      "seconds": 0,
+      "colour": 0
+    },
+    {
+      "id": "m2",
+      "name": "Verse",
+      "seconds": 4,
+      "colour": 1
+    },
+    {
+      "id": "m3",
+      "name": "Chorus",
+      "seconds": 12,
+      "colour": 2
+    },
+    {
+      "id": "m4",
+      "name": "Verse",
+      "seconds": 20,
+      "colour": 1
+    },
+    {
+      "id": "m5",
+      "name": "End",
+      "seconds": 28,
+      "colour": null
+    }
+  ]
+}
+```
+
+Example, Text with no section in it is refused:
+
+```ts
+await ms.markers.writeForm({ text: " | " });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.writeForm",
+  "params": {
+    "text": " | "
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### markers.update
 
 Rename, move or recolour a marker. Undoable. Only the fields given change.

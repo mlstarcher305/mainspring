@@ -267,6 +267,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <h2>markers</h2>
 <a href="#markers.list">markers.list</a>
 <a href="#markers.add">markers.add</a>
+<a href="#markers.writeForm">markers.writeForm</a>
 <a href="#markers.update">markers.update</a>
 <a href="#markers.remove">markers.remove</a>
 <a href="#markers.duplicateSection">markers.duplicateSection</a>
@@ -11725,6 +11726,73 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;seconds&quot;: 8,
   &quot;colour&quot;: null
 }</pre></div></div>
+</section>
+<section class="m" id="markers.writeForm"><h3>markers.writeForm</h3><p class="sum">Lay a song's form out as markers, written as text.</p>
+<p class="desc">Takes the sections of a song with their lengths in bars, such as `Intro 4 | Verse 8 | Chorus 8 | Verse 8 | Chorus 8 | Outro 4`, and puts a marker at the start of each, counted in bars of the clock from the bar line at or after `at`, plus one named End where the last section ends. Sections are separated by `|`, commas or line breaks; a section with no number gets eight bars; `Verse x8` and `Verse: 8 bars` read the same as `Verse 8`. Sections of the same name share a colour. Markers that were inside the stretch go. The sections can then be selected, duplicated, moved and deleted by their markers (`markers.duplicateSection` and the others). One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends markers.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>text</code> <span class="req">required</span></td><td><code>string</code></td><td>The sections, for example `Intro 4 | Verse 8 | Chorus 8`. <span style="color:var(--muted)">(1 to 4000 characters)</span></td></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock whose bars are counted. The first clock when left out. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>at</code></td><td><code>number</code></td><td>Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; /** The new markers in order, the End marker last. */ markers: Marker[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A short song at 120 BPM in 4/4</div>
+<pre>await ms.markers.writeForm({ text: &quot;Intro 2 | Verse 4 | Chorus 4 | Verse 4&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.writeForm&quot;,
+  &quot;params&quot;: {
+    &quot;text&quot;: &quot;Intro 2 | Verse 4 | Chorus 4 | Verse 4&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;markers&quot;: [
+    {
+      &quot;id&quot;: &quot;m1&quot;,
+      &quot;name&quot;: &quot;Intro&quot;,
+      &quot;seconds&quot;: 0,
+      &quot;colour&quot;: 0
+    },
+    {
+      &quot;id&quot;: &quot;m2&quot;,
+      &quot;name&quot;: &quot;Verse&quot;,
+      &quot;seconds&quot;: 4,
+      &quot;colour&quot;: 1
+    },
+    {
+      &quot;id&quot;: &quot;m3&quot;,
+      &quot;name&quot;: &quot;Chorus&quot;,
+      &quot;seconds&quot;: 12,
+      &quot;colour&quot;: 2
+    },
+    {
+      &quot;id&quot;: &quot;m4&quot;,
+      &quot;name&quot;: &quot;Verse&quot;,
+      &quot;seconds&quot;: 20,
+      &quot;colour&quot;: 1
+    },
+    {
+      &quot;id&quot;: &quot;m5&quot;,
+      &quot;name&quot;: &quot;End&quot;,
+      &quot;seconds&quot;: 28,
+      &quot;colour&quot;: null
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Text with no section in it is refused</div>
+<pre>await ms.markers.writeForm({ text: &quot; | &quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.writeForm&quot;,
+  &quot;params&quot;: {
+    &quot;text&quot;: &quot; | &quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="markers.update"><h3>markers.update</h3><p class="sum">Rename, move or recolour a marker.</p>
 <p class="desc">Undoable. Only the fields given change.</p>

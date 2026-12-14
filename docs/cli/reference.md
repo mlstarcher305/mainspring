@@ -3001,6 +3001,24 @@ Example, mark the chorus:
 signalbox markers add 32 --name Chorus
 ```
 
+### signalbox markers write-form
+
+Lay a song's form out as markers, written as text.
+
+```
+signalbox markers write-form <text> [--clock <string>] [--at <number>]
+```
+
+- `<text>` (string): The sections, for example `Intro 4 | Verse 8 | Chorus 8`.
+- `--clock` (string): The clock whose bars are counted. The first clock when left out.
+- `--at` (number): Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0.
+
+Example, a short song at 120 BPM in 4/4:
+
+```sh
+signalbox markers write-form 'Intro 2 | Verse 4 | Chorus 4 | Verse 4'
+```
+
 ### signalbox markers update
 
 Rename, move or recolour a marker.

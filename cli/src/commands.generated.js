@@ -6726,6 +6726,47 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "write-form",
+    "method": "markers.writeForm",
+    "summary": "Lay a song's form out as markers, written as text.",
+    "description": "Takes the sections of a song with their lengths in bars, such as `Intro 4 | Verse 8 | Chorus 8 | Verse 8 | Chorus 8 | Outro 4`, and puts a marker at the start of each, counted in bars of the clock from the bar line at or after `at`, plus one named End where the last section ends. Sections are separated by `|`, commas or line breaks; a section with no number gets eight bars; `Verse x8` and `Verse: 8 bars` read the same as `Verse 8`. Sections of the same name share a colour. Markers that were inside the stretch go. The sections can then be selected, duplicated, moved and deleted by their markers (`markers.duplicateSection` and the others). One undo step.",
+    "params": [
+      {
+        "name": "text",
+        "flag": "text",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The sections, for example `Intro 4 | Verse 8 | Chorus 8`."
+      },
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The clock whose bars are counted. The first clock when left out."
+      },
+      {
+        "name": "at",
+        "flag": "at",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0."
+      }
+    ],
+    "example": {
+      "name": "A short song at 120 BPM in 4/4",
+      "argv": [
+        "markers",
+        "write-form",
+        "Intro 2 | Verse 4 | Chorus 4 | Verse 4"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "update",
     "method": "markers.update",
     "summary": "Rename, move or recolour a marker.",

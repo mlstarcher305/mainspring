@@ -34,6 +34,17 @@ void SessionApi::bindMarkers() {
         const auto id = session_.addMarker(p["seconds"].get<double>(), p.value("name", std::string()), colour);
         return markerJson(find(id));
     });
+    api_.on("markers.writeForm", [this, find](const json& p, CallContext&) {
+        const SessionState state = session_.state();
+        if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
+        const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
+        std::string error;
+        const auto ids = session_.writeSongForm(clockId, p["text"].get<std::string>(), p.value("at", 0.0), error);
+        if (ids.empty()) throw ApiError(errc::InvalidValue, error);
+        json made = json::array();
+        for (const auto& id : ids) made.push_back(markerJson(find(id)));
+        return json{{"clock", clockId}, {"markers", made}};
+    });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {
         MarkerInfo m = find(p["id"].get<std::string>());
         if (p.contains("name")) m.name = p["name"].get<std::string>();

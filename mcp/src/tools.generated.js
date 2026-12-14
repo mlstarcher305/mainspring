@@ -6875,6 +6875,42 @@ export const tools = [
     }
   },
   {
+    "name": "markers_writeForm",
+    "method": "markers.writeForm",
+    "description": "Lay a song's form out as markers, written as text.\n\nTakes the sections of a song with their lengths in bars, such as `Intro 4 | Verse 8 | Chorus 8 | Verse 8 | Chorus 8 | Outro 4`, and puts a marker at the start of each, counted in bars of the clock from the bar line at or after `at`, plus one named End where the last section ends. Sections are separated by `|`, commas or line breaks; a section with no number gets eight bars; `Verse x8` and `Verse: 8 bars` read the same as `Verse 8`. Sections of the same name share a colour. Markers that were inside the stretch go. The sections can then be selected, duplicated, moved and deleted by their markers (`markers.duplicateSection` and the others). One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A short song at 120 BPM in 4/4): {\"text\":\"Intro 2 | Verse 4 | Chorus 4 | Verse 4\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "The sections, for example `Intro 4 | Verse 8 | Chorus 8`."
+        },
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock whose bars are counted. The first clock when left out."
+        },
+        "at": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0."
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "markers_update",
     "method": "markers.update",
     "description": "Rename, move or recolour a marker.\n\nUndoable. Only the fields given change.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move a marker): {\"id\":\"m1\",\"seconds\":40}",

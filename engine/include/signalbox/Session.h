@@ -1018,6 +1018,13 @@ public:
     // Adds one; an empty name picks the next free letter ("A", "B", ...). Returns its id.
     std::string addMarker(double seconds, const std::string& name = {}, int colour = -1);
     bool updateMarker(const MarkerInfo& marker, std::string& error);
+    // Lays a song's form out as markers: one at the start of each section of
+    // `text` (see parseSongForm in SongForm.h), counted in bars of `clock`
+    // from the bar line at or after `atSeconds`, and one named "End" where the
+    // last section ends. Markers that were inside that stretch go. Sections of
+    // the same name share a colour. One undo step. Returns the new markers'
+    // ids in order (the End marker last); empty with `error` when refused.
+    std::vector<std::string> writeSongForm(const std::string& clock, const std::string& text, double atSeconds, std::string& error);
     bool removeMarker(const std::string& id);
     // Bumped by every marker change (to notice them without a listener).
     uint64_t markersGeneration() const { return markersGen_; }

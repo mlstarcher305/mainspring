@@ -21103,6 +21103,145 @@
       ]
     },
     {
+      "name": "markers.writeForm",
+      "summary": "Lay a song's form out as markers, written as text.",
+      "description": "Takes the sections of a song with their lengths in bars, such as `Intro 4 | Verse 8 | Chorus 8 | Verse 8 | Chorus 8 | Outro 4`, and puts a marker at the start of each, counted in bars of the clock from the bar line at or after `at`, plus one named End where the last section ends. Sections are separated by `|`, commas or line breaks; a section with no number gets eight bars; `Verse x8` and `Verse: 8 bars` read the same as `Verse 8`. Sections of the same name share a colour. Markers that were inside the stretch go. The sections can then be selected, duplicated, moved and deleted by their markers (`markers.duplicateSection` and the others). One undo step.",
+      "params": [
+        {
+          "name": "text",
+          "description": "The sections, for example `Intro 4 | Verse 8 | Chorus 8`.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        {
+          "name": "clock",
+          "description": "The clock whose bars are counted. The first clock when left out.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "at",
+          "description": "Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "clock",
+            "markers"
+          ],
+          "properties": {
+            "clock": {
+              "$ref": "#/components/schemas/ClockId"
+            },
+            "markers": {
+              "type": "array",
+              "description": "The new markers in order, the End marker last.",
+              "items": {
+                "$ref": "#/components/schemas/Marker"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "markers.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A short song at 120 BPM in 4/4",
+          "params": [
+            {
+              "name": "text",
+              "value": "Intro 2 | Verse 4 | Chorus 4 | Verse 4"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clock": "a",
+              "markers": [
+                {
+                  "id": "m1",
+                  "name": "Intro",
+                  "seconds": 0,
+                  "colour": 0
+                },
+                {
+                  "id": "m2",
+                  "name": "Verse",
+                  "seconds": 4,
+                  "colour": 1
+                },
+                {
+                  "id": "m3",
+                  "name": "Chorus",
+                  "seconds": 12,
+                  "colour": 2
+                },
+                {
+                  "id": "m4",
+                  "name": "Verse",
+                  "seconds": 20,
+                  "colour": 1
+                },
+                {
+                  "id": "m5",
+                  "name": "End",
+                  "seconds": 28,
+                  "colour": null
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/markers/1/seconds",
+            "/markers/2/name",
+            "/markers/3/colour",
+            "/markers/4/seconds",
+            "/markers/4/name"
+          ]
+        },
+        {
+          "name": "Text with no section in it is refused",
+          "params": [
+            {
+              "name": "text",
+              "value": " | "
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "markers.update",
       "summary": "Rename, move or recolour a marker.",
       "description": "Undoable. Only the fields given change.",

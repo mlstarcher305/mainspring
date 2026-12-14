@@ -69,6 +69,14 @@ Right-click a marker:
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.
 
+To lay a whole song out before anything is recorded, right-click the timeline and choose **Type the song's
+sections...**, then write the form with a number of bars for each part: `Intro 4 | Verse 8 | Chorus 8 |
+Verse 8 | Chorus 8 | Outro 4`. A marker lands on the bar line where each part starts, from the bar at or
+after the place clicked, and one named End closes the last part. Parts with the same name get the same
+colour, a part with no number gets eight bars, and markers that were in the way go. Over the API this is
+`markers.writeForm {text, clock?, at?}`; the reader behind it is `parseSongForm` in
+`engine/include/signalbox/SongForm.h`.
+
 ```js
 const { marker } = await sb.markers.duplicateSection({ id: "m2" });  // the copy's marker
 await sb.markers.removeSection({ id: marker.id });                    // and out again

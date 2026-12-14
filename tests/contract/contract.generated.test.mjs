@@ -1310,6 +1310,14 @@ describe("markers.add", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.add", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.writeForm", () => {
+  test("example: A short song at 120 BPM in 4/4", () => withServer([], (s) => expectResult(s, "markers.writeForm", {"text":"Intro 2 | Verse 4 | Chorus 4 | Verse 4"}, {"clock":"a","markers":[{"id":"m1","name":"Intro","seconds":0,"colour":0},{"id":"m2","name":"Verse","seconds":4,"colour":1},{"id":"m3","name":"Chorus","seconds":12,"colour":2},{"id":"m4","name":"Verse","seconds":20,"colour":1},{"id":"m5","name":"End","seconds":28,"colour":null}]}, ["/markers/1/seconds","/markers/2/name","/markers/3/colour","/markers/4/seconds","/markers/4/name"])));
+  test("emits markers.changed", () => withServer([], (s) => expectEvent(s, "markers.writeForm", {"text":"Intro 2 | Verse 4 | Chorus 4 | Verse 4"}, "markers.changed")));
+  test("example: Text with no section in it is refused", () => withServer([], (s) => expectError(s, "markers.writeForm", {"text":" | "}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.writeForm", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.writeForm", { notAParam: 1 }, -32602)));
+});
+
 describe("markers.update", () => {
   test("example: Move a marker", () => withServer([{"method":"markers.add","params":{"seconds":32,"name":"Chorus"}}], (s) => expectResult(s, "markers.update", {"id":"m1","seconds":40}, {"id":"m1","name":"Chorus","seconds":40,"colour":null}, ["/seconds","/name"])));
   test("emits markers.changed", () => withServer([{"method":"markers.add","params":{"seconds":32,"name":"Chorus"}}], (s) => expectEvent(s, "markers.update", {"id":"m1","seconds":40}, "markers.changed")));

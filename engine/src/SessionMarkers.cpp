@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "signalbox/SongForm.h"
 #include "signalbox/Session.h"
 
 namespace signalbox {
@@ -83,6 +84,52 @@ std::string Session::addMarker(double seconds, const std::string& name, int colo
     ++markersGen_;
     markDirty();
     return m.id;
+}
+
+std::vector<std::string> Session::writeSongForm(const std::string& clock, const std::string& text, double atSeconds,
+                                                std::string& error) {
+    const ClockModel* c = findClockModel(clock);
+    if (!c) {
+        error = "no clock '" + clock + "'";
+        return {};
+    }
+    if (!std::isfinite(atSeconds) || atSeconds < 0.0) {
+        error = "the form starts at 0 seconds or later";
+        return {};
+    }
+    std::vector<FormSection> sections;
+    if (!parseSongForm(text, sections, error)) return {};
+    // Bar lines of the clock, through its meter changes.
+    std::shared_ptr<const TimeMap> map;
+    double bar = 4.0;
+    for (const auto& info : state().clocks)
+        if (info.id == c->id) {
+            map = info.map;
+            bar = Meter{info.numerator, info.denominator}.quartersPerBar();
+        }
+    const double startQ = quarterAt(c->id, atSeconds);
+    const int firstBar = map ? map->barAt(map->nextBarAtOrAfter(startQ - 1e-6)) : static_cast<int>(std::ceil(startQ / bar - 1e-9));
+    auto barSeconds = [&](int b) { return secondsAt(c->id, map ? map->barQuarter(b) : b * bar); };
+    int total = 0;
+    for (const auto& section : sections) total += section.bars;
+    const double from = barSeconds(firstBar), to = barSeconds(firstBar + total);
+
+    EditScope editScope(*this, "Song form");
+    std::vector<std::string> gone;
+    for (const auto& m : markers_)
+        if (m.seconds >= from - 1e-6 && m.seconds <= to + 1e-6) gone.push_back(m.id);
+    for (const auto& id : gone) removeMarker(id);
+    std::vector<std::string> ids, names;
+    int at = firstBar;
+    for (const auto& section : sections) {
+        // The same name, the same colour: every chorus looks alike.
+        auto known = std::find(names.begin(), names.end(), section.name);
+        if (known == names.end()) known = names.insert(names.end(), section.name);
+        ids.push_back(addMarker(barSeconds(at), section.name, static_cast<int>(known - names.begin()) % 6));
+        at += section.bars;
+    }
+    ids.push_back(addMarker(to, "End", -1));
+    return ids;
 }
 
 bool Session::updateMarker(const MarkerInfo& marker, std::string& error) {

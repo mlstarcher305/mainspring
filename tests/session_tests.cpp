@@ -3832,3 +3832,48 @@ TEST_CASE("a clip's key becomes the key of its track's clock") {
     CHECK_FALSE(s.keyFromClip(track, "nothing", error));
     CHECK(s.history().undo.size() == before);
 }
+
+TEST_CASE("a song's form becomes markers on the bar lines of a clock") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string clock = s.state().clocks.front().id;
+    // 120 BPM in 4/4: a bar is two seconds. A marker inside the stretch, one far after it.
+    const std::string inside = s.addMarker(5.0, "Old");
+    const std::string after = s.addMarker(500.0, "Far");
+    const size_t steps = s.history().undo.size();
+    std::string error;
+    // From 3 seconds in: the next bar line is at 4 seconds.
+    const auto ids = s.writeSongForm(clock, "Intro 2 | Verse 4 | Chorus 4 | Verse 4", 3.0, error);
+    REQUIRE_MESSAGE(ids.size() == 5, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    auto find = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return m;
+        return MarkerInfo{};
+    };
+    CHECK(find(ids[0]).name == "Intro");
+    CHECK(find(ids[0]).seconds == doctest::Approx(4.0));
+    CHECK(find(ids[1]).seconds == doctest::Approx(8.0));
+    CHECK(find(ids[2]).seconds == doctest::Approx(16.0));
+    CHECK(find(ids[3]).seconds == doctest::Approx(24.0));
+    CHECK(find(ids[3]).name == "Verse");
+    CHECK(find(ids[3]).colour == find(ids[1]).colour);
+    CHECK(find(ids[2]).colour != find(ids[1]).colour);
+    CHECK(find(ids[4]).name == "End");
+    CHECK(find(ids[4]).seconds == doctest::Approx(32.0));
+    CHECK(find(inside).id.empty());
+    CHECK(find(after).seconds == doctest::Approx(500.0));
+    CHECK(s.markers().size() == 6);
+    // The sections are sections: the first Verse runs from its marker to the Chorus.
+    double from = 0.0, to = 0.0;
+    REQUIRE(s.sectionRange(ids[1], from, to));
+    CHECK(to - from == doctest::Approx(8.0));
+
+    REQUIRE(s.undo());
+    CHECK(s.markers().size() == 2);
+    const size_t before = s.history().undo.size();
+    CHECK(s.writeSongForm(clock, " | ", 0.0, error).empty());
+    CHECK(s.writeSongForm("nothing", "Verse 8", 0.0, error).empty());
+    CHECK(s.history().undo.size() == before);
+}

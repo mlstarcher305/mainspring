@@ -12,6 +12,7 @@
 
 #include "signalbox/Quantize.h"
 #include "signalbox/Scales.h"
+#include "signalbox/SongForm.h"
 #include "signalbox/Scene.h"
 #include "signalbox/TapTempo.h"
 
@@ -380,4 +381,20 @@ TEST_CASE("a key offers a chord on each step of its scale") {
     REQUIRE(steps.size() == 7);
     CHECK(steps[4].quarter == doctest::Approx(5.0));
     CHECK(steps[4].root == 2);
+}
+
+TEST_CASE("a song's form is read from text") {
+    using namespace signalbox;
+    std::vector<FormSection> sections;
+    std::string error;
+    REQUIRE_MESSAGE(parseSongForm("Intro 4 | Verse 8, Chorus x8\nVerse 2: 8 bars; Bridge | Chorus2 | Outro: 1 bar |", sections, error), error);
+    const std::vector<FormSection> want = {{"Intro", 4}, {"Verse", 8}, {"Chorus", 8}, {"Verse 2", 8},
+                                           {"Bridge", 8}, {"Chorus2", 8}, {"Outro", 1}};
+    CHECK(sections == want);
+    CHECK_FALSE(parseSongForm("  |  ", sections, error));
+    CHECK_FALSE(parseSongForm("Verse 0", sections, error));
+    CHECK_FALSE(parseSongForm("Verse 1000", sections, error));
+    CHECK_FALSE(parseSongForm("8", sections, error));
+    CHECK_FALSE(parseSongForm(std::string(61, 'a') + " 4", sections, error));
+    CHECK_FALSE(error.empty());
 }

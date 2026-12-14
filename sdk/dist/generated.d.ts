@@ -3589,6 +3589,21 @@ export interface MarkersAddParams {
 }
 /** Result of markers.add. */
 export type MarkersAddResult = Marker;
+/** Parameters of markers.writeForm. */
+export interface MarkersWriteFormParams {
+    /** The sections, for example `Intro 4 | Verse 8 | Chorus 8`. */
+    text: string;
+    /** The clock whose bars are counted. The first clock when left out. */
+    clock?: ClockId;
+    /** Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0. */
+    at?: number;
+}
+/** Result of markers.writeForm. */
+export type MarkersWriteFormResult = {
+    clock: ClockId;
+    /** The new markers in order, the End marker last. */
+    markers: Marker[];
+};
 /** Parameters of markers.update. */
 export interface MarkersUpdateParams {
     /** The marker. */
@@ -5431,6 +5446,10 @@ export interface Methods {
         params: MarkersAddParams;
         result: MarkersAddResult;
     };
+    "markers.writeForm": {
+        params: MarkersWriteFormParams;
+        result: MarkersWriteFormResult;
+    };
     "markers.update": {
         params: MarkersUpdateParams;
         result: MarkersUpdateResult;
@@ -7154,6 +7173,12 @@ export declare class GeneratedApi {
          * Errors: ShowLocked.
          */
         add: (params: MarkersAddParams) => Promise<MarkersAddResult>;
+        /**
+         * Lay a song's form out as markers, written as text.
+         * Takes the sections of a song with their lengths in bars, such as `Intro 4 | Verse 8 | Chorus 8 | Verse 8 | Chorus 8 | Outro 4`, and puts a marker at the start of each, counted in bars of the clock from the bar line at or after `at`, plus one named End where the last section ends. Sections are separated by `|`, commas or line breaks; a section with no number gets eight bars; `Verse x8` and `Verse: 8 bars` read the same as `Verse 8`. Sections of the same name share a colour. Markers that were inside the stretch go. The sections can then be selected, duplicated, moved and deleted by their markers (`markers.duplicateSection` and the others). One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        writeForm: (params: MarkersWriteFormParams) => Promise<MarkersWriteFormResult>;
         /**
          * Rename, move or recolour a marker.
          * Undoable. Only the fields given change.

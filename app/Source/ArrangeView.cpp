@@ -4139,6 +4139,26 @@ void ArrangeView::addMarkerAtPlayhead() {
     markerLane_->repaint();
 }
 
+// Asks for the song's form ("Intro 4 | Verse 8 | Chorus 8") and lays it out as markers from the bar at `seconds`.
+void ArrangeView::typeSongForm(double seconds) {
+    auto* w = new juce::AlertWindow("Type the song's sections", "A name and a number of bars each:  Intro 4 | Verse 8 | Chorus 8",
+                                    juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor("form", {}, "Sections");
+    w->addButton("Write", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    w->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<ArrangeView>(this), w, seconds](int ok) {
+                           if (!safe || !ok) return;
+                           const auto text = w->getTextEditorContents("form").trim().toStdString();
+                           if (text.empty()) return;
+                           std::string error;
+                           if (safe->host_.session().writeSongForm(safe->referenceClock(), text, seconds, error).empty())
+                               safe->host_.log("Sections: " + juce::String(error));
+                           safe->markerLane_->repaint();
+                       }),
+                       true);
+    if (auto* field = w->getTextEditor("form")) field->grabKeyboardFocus();
+}
+
 void ArrangeView::timelineMenu(double seconds, bool free, const std::string& trackId) {
     const double at = snapSeconds(std::max(0.0, seconds), free);
     const bool open = !locked_;
@@ -4163,6 +4183,9 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
         if (!safe) return;
         safe->host_.session().addMarker(at);
         safe->markerLane_->repaint();
+    });
+    m.addItem("Type the song's sections...", open, false, [safe, at] {
+        if (safe) safe->typeSongForm(at);
     });
     m.addItem("Move the playhead here", [safe, at] {
         if (safe) safe->host_.session().locateSeconds(at);
