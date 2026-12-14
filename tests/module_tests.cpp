@@ -4959,6 +4959,103 @@ TEST_SUITE("modules") {
         checkSpeed("test tone", ref);
     }
 
+    TEST_CASE("pipe organ: each stop is a rank with its own voice at its own pitch, notes hold, and the church rings on") {
+        // The level of one pure tone in a stretch of the left side.
+        auto partial = [](const AudioData& a, double hz, double from = 0.6, double to = 1.6) {
+            double re = 0.0, im = 0.0;
+            const auto first = static_cast<size_t>(from * kRate), last = static_cast<size_t>(to * kRate);
+            for (size_t i = first; i < last; ++i) {
+                const double w = 2 * std::numbers::pi * hz * double(i) / kRate;
+                re += a.channels[0][i] * std::cos(w);
+                im += a.channels[0][i] * std::sin(w);
+            }
+            return 2.0 * std::sqrt(re * re + im * im) / double(last - first);
+        };
+        const std::map<std::string, float> bare = {{"principal 8", 0.f}, {"flute 8", 0.f}, {"octave 4", 0.f}, {"fifteenth 2", 0.f}, {"chiff", 0.f}, {"space", 0.f}};
+        auto play = [&](std::map<std::string, float> more, int velocity = 100) {
+            auto all = bare;
+            for (const auto& [k, v] : more) all[k] = v;
+            auto r = render(*load("instruments/pipeorgan.dsp", std::move(all)).processor, 3.0, nullptr, {{0.25, 2.0, 69, velocity}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        auto m = load("instruments/pipeorgan.dsp");
+        CHECK(m.voices == 12);
+        CHECK(m.processor->isInstrument());
+        // The principal sounds the note with the partials of an open pipe above it. It holds
+        // steady, stops when the key comes up, and does not care how hard the key is pressed.
+        const auto p = play({{"principal 8", 1.f}});
+        CHECK(rms(p, 0.0, 0.24) < 1e-6);
+        CHECK(pitchOf(p, 0.6, 1.2) == doctest::Approx(440.0).epsilon(0.005));
+        CHECK(rms(p, 1.6, 1.9) == doctest::Approx(rms(p, 0.5, 0.8)).epsilon(0.01));
+        CHECK(rms(p, 2.4, 3.0) < 1e-4);
+        CHECK(partial(p, 880.0) > partial(p, 440.0) * 0.3);
+        CHECK(partial(p, 220.0) < partial(p, 440.0) * 0.01);
+        CHECK(rms(play({{"principal 8", 1.f}}, 30), 0.6, 1.6) == doctest::Approx(rms(play({{"principal 8", 1.f}}, 127), 0.6, 1.6)).epsilon(0.01));
+        // The flute is nearly pure.
+        const auto fl = play({{"flute 8", 1.f}});
+        CHECK(partial(fl, 880.0) < partial(fl, 440.0) * 0.08);
+        // The sub is an octave below, a stopped pipe: its third partial and nearly no second.
+        const auto sub = play({{"sub 16", 1.f}});
+        CHECK(partial(sub, 220.0) > 0.01);
+        CHECK(partial(sub, 660.0) > partial(sub, 220.0) * 0.2);
+        CHECK(partial(sub, 440.0) < partial(sub, 220.0) * 0.02);
+        // The octave is an octave above and the fifteenth two.
+        const auto oct = play({{"octave 4", 1.f}}), fif = play({{"fifteenth 2", 1.f}});
+        CHECK(partial(oct, 880.0) > 0.01);
+        CHECK(partial(oct, 440.0) < partial(oct, 880.0) * 0.01);
+        CHECK(partial(fif, 1760.0) > 0.005);
+        CHECK(partial(fif, 880.0) < partial(fif, 1760.0) * 0.01);
+        // The mixture's three ranks: a twelfth above the octave, two octaves above the note, and a fifth above that.
+        const auto mix = play({{"mixture", 1.f}});
+        CHECK(partial(mix, 2640.0) > 0.003);
+        CHECK(partial(mix, 3520.0) > 0.003);
+        CHECK(partial(mix, 5280.0) > 0.002);
+        CHECK(partial(mix, 440.0) < partial(mix, 2640.0) * 0.01);
+        // The trumpet is a reed: far more high up than the principal has.
+        const auto reed = play({{"trumpet 8", 1.f}});
+        CHECK(partial(reed, 3080.0) > partial(reed, 440.0) * 0.2);
+        CHECK(partial(p, 3080.0) < partial(p, 440.0) * 0.01);
+        // More stops are louder, but two stops are not twice one.
+        const double one = rms(p, 0.6, 1.6), two = rms(play({{"principal 8", 1.f}, {"trumpet 8", 1.f}}), 0.6, 1.6);
+        CHECK(two > one * 1.1);
+        CHECK(two < one * 2.0);
+        // Chiff: a puff of wind between the partials as the pipe speaks, gone once it sounds.
+        auto between = [&](const AudioData& x, double from, double to) {
+            AudioData cut;
+            cut.sampleRate = x.sampleRate;
+            for (const auto& ch : x.channels) cut.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return bandAt(cut, 1420.0, 1660.0);
+        };
+        const auto puffed = play({{"principal 8", 1.f}, {"chiff", 1.f}});
+        CHECK(between(puffed, 0.2, 0.3) > between(p, 0.2, 0.3) * 3.0);
+        CHECK(between(puffed, 1.0, 1.6) < between(puffed, 0.2, 0.3) * 0.1);
+        // The tremulant shakes the level about five and a half times a second.
+        auto wavers = [&](const AudioData& x) {
+            double lo = 1e9, hi = 0;
+            for (double t = 0.6; t < 1.6; t += 0.02) {
+                lo = std::min(lo, rms(x, t, t + 0.02));
+                hi = std::max(hi, rms(x, t, t + 0.02));
+            }
+            return hi / lo;
+        };
+        CHECK(wavers(p) < 1.03);
+        CHECK(wavers(play({{"principal 8", 1.f}, {"tremulant", 1.f}})) > 1.15);
+        // The church rings on after the key comes up, and its two sides differ.
+        const auto church = play({{"principal 8", 1.f}, {"space", 1.f}});
+        CHECK(rms(church, 2.4, 3.0) > 1e-3);
+        double apart = 0;
+        for (size_t i = static_cast<size_t>(2.4 * kRate); i < static_cast<size_t>(3.0 * kRate); ++i) apart += std::abs(double(church.channels[0][i]) - church.channels[1][i]);
+        CHECK(apart > 1.0);
+
+        auto ref = render(*load("instruments/pipeorgan.dsp", {{"trumpet 8", 0.4f}, {"sub 16", 0.4f}}).processor, 3.0, nullptr, {{0.1, 1.4, 48, 100}, {0.1, 1.0, 60, 100}, {0.5, 1.4, 64, 100}, {0.9, 2.0, 67, 100}, {1.4, 2.2, 72, 100}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("pipeorgan", ref.audio);
+        checkSpeed("pipe organ", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

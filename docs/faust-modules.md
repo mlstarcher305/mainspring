@@ -14,6 +14,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Clav | `modules/instruments/clav.dsp` | Electric clavichord for funk: short struck strings through two pickups that pull together or against each other, stopped dead on key up, 10 voices |
 | Harpsichord | `modules/instruments/harpsichord.dsp` | Quill-plucked strings from a keyboard, with an octave set, a lute stop and the knock of the dampers, 12 voices |
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
+| Pipe Organ | `modules/instruments/pipeorgan.dsp` | A church organ: seven stops from a soft flute to the full organ with mixture and trumpet, a tremulant, and the church it stands in, 12 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | 808 Bass | `modules/instruments/bass808.dsp` | The long booming bass of hip-hop: a sine that drops onto its note like a kick and rings for seconds, with drive for small speakers and slides between notes |
 | Bass Guitar | `modules/instruments/bassguitar.dsp` | Electric bass: fingered or picked, neck or bridge pickup, a tone knob, palm mutes and an amp that growls, 4 voices |
@@ -671,6 +672,29 @@ Kind: Keys.
 
 An organ note holds its level for as long as the key is down, and velocity only sets how loud the click and
 the percussion are. Automate `rotary` between 1 and 2 for the classic speed change.
+
+### Pipe Organ
+
+A church organ. Each stop is a rank of pipes with its own voice, named by the length of its longest pipe: an 8
+sounds the note played, a 16 an octave below, a 4 an octave above and a 2 two octaves above. A pipe does not
+care how hard the key is pressed and sounds until the key is let go. For the drawbar organ of jazz and rock use
+Organ. Up to 12 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| sub 16 | 0 to 1 | 0 | A stopped wooden pipe an octave below: soft and hollow |
+| principal 8 | 0 to 1 | 1 | The organ's own voice: full and singing |
+| flute 8 | 0 to 1 | 0.5 | A wide pipe: round and nearly pure |
+| octave 4 | 0 to 1 | 0.6 | A principal an octave above |
+| fifteenth 2 | 0 to 1 | 0.3 | A principal two octaves above |
+| mixture | 0 to 1 | 0 | Three ranks high above (a twelfth over the octave, two octaves, and a fifth over that) that make the full organ blaze |
+| trumpet 8 | 0 to 1 | 0 | A reed pipe: bright and brassy |
+| chiff | 0 to 1 | 0.4 | How strong the puff of wind is as each pipe speaks |
+| tremulant | 0 to 1 | 0 | Shakes the wind, so the sound wavers |
+| space | 0 to 1 | 0.5 | How large the church is; 0 = no room at all |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Each stop's slider is how far it is drawn. More stops are louder, but not in proportion, as on a real organ.
 
 ### Bass
 
