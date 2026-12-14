@@ -575,6 +575,10 @@ TEST_CASE("a beat with a fill every fourth bar plays the beat three times and th
             CHECK(last[i].start == doctest::Approx(filled.notes[i].start + 4.0 * (every - 1)));
         }
         CHECK(beatWithoutFill(text) == beat);
+        const BeatAndFill parts = beatAndFill(text);
+        CHECK(parts.beat == beat);
+        CHECK(parts.fill == fill);
+        CHECK(parts.every == every);
     }
     // Every stock beat with every fill stays within what a pattern may hold, eight bars long.
     for (const auto& b : kStarterBeats)
@@ -582,6 +586,7 @@ TEST_CASE("a beat with a fill every fourth bar plays the beat three times and th
             if (!b.fill && f.fill) CHECK(patternNotes(beatWithFill(b.pattern, f.pattern, 8), 4.0).ok);
     // Text of another shape is left alone.
     CHECK(beatWithoutFill(beat) == beat);
+    CHECK(beatAndFill(beat).every == 0);
     CHECK(beatWithoutFill("<bd sn>") == "<bd sn>");
     CHECK(beatWithoutFill("<[bd sn] hh>") == "<[bd sn] hh>");
     CHECK(beatWithoutFill("<[bd*4] hh [sn]>") == "<[bd*4] hh [sn]>");

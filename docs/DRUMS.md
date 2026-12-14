@@ -53,7 +53,7 @@ play one of the four fills in place of its beat in every second, fourth or eight
 sounding like one bar on repeat. **No fills** takes it out again. The clip's text shows how: the beat and the
 fill become turns, `<[beat] [beat] [beat] [fill]>`, one of them each bar. Fills are counted from the clip's
 start, so start the clip on the first bar of a section and the fill lands on the section's last bar. Choosing
-another beat under **Change the beat to** writes that beat alone; add the fill again afterwards. From the
+another beat under **Change the beat to** keeps the fill and how often it plays. From the
 API, send the same text with `clips.setPattern`.
 
 ## The Drum Machine window

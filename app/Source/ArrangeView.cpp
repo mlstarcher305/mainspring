@@ -2695,7 +2695,11 @@ private:
                 }
                 std::string error;
                 s.beginEdit("Change the beat");
-                if (!s.setClipPattern(t, clip.id, kStarterBeats[r - 1400].pattern, cycle, error)) safe->owner_.host_.log("Beat: " + juce::String(error));
+                // A clip that plays a fill every few bars keeps it under the new beat (a fill itself is written alone).
+                const BeatAndFill now = beatAndFill(clip.pattern);
+                const StarterBeat& chosen = kStarterBeats[r - 1400];
+                const std::string text = now.every > 0 && !chosen.fill ? beatWithFill(chosen.pattern, now.fill, now.every) : std::string(chosen.pattern);
+                if (!s.setClipPattern(t, clip.id, text, cycle, error)) safe->owner_.host_.log("Beat: " + juce::String(error));
                 else s.renameClip(t, clip.id, kStarterBeats[r - 1400].name);
                 s.endEdit();
             }
