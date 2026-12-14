@@ -53,6 +53,15 @@ TEST_SUITE("striprows") {
         CHECK(shared.knobRows == 0);  // pan is its own row, not a knob
     }
 
+    TEST_CASE("a track's input and a group's loudness share the top row") {
+        StripRows track, group, vca;
+        track.input = 1;
+        group.loudness = 1;
+        CHECK(signalbox::app::hasTopRow(alignRows({track, vca})));
+        CHECK(signalbox::app::hasTopRow(alignRows({group, vca})));
+        CHECK_FALSE(signalbox::app::hasTopRow(alignRows({vca})));
+    }
+
     TEST_CASE("effect rows stop where the meter needs the room") {
         StripRows s;
         s.effects = 12;

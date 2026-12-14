@@ -20,7 +20,6 @@ namespace {
 
 const Theme& T() { return Theme::current(); }
 
-constexpr int kHeaderHeight = 32;
 constexpr int kMinStripHeight = 300;
 constexpr int kKnobCell = 46;
 constexpr int kRow = 18;
@@ -168,9 +167,16 @@ public:
             meter_.setTooltip("Peak and RMS. The light on top shows clipping; click it to clear.");
             addAndMakeVisible(meter_);
         }
+        if (kind_ == Kind::Track) {
+            input_.setTooltip("What this track records and hears");
+            input_.onChange = [this] {
+                if (!updating_) applyInput();
+            };
+            addChildComponent(input_);
+        }
         if (kind_ == Kind::Group) {
             loudness_.onClick = [this] {
-                if (view_.host_.showLoudness) view_.host_.showLoudness(id_);
+                if (view_.host_.showLoudness) view_.host_.showLoudness(toMix_ ? std::string("mix") : id_);
             };
             addAndMakeVisible(loudness_);
         }
@@ -248,6 +254,7 @@ public:
         sends_.setVisible(!row_);
         collapse_.setVisible(!row_);
         output_.setVisible(!row_);
+        input_.setVisible(!row_ && hasInput_);
         auto_.setVisible(!row_);
         applyOrientation();
         resized();
@@ -381,6 +388,36 @@ public:
             for (size_t i = 0; i < outputIds_.size(); ++i)
                 if (outputIds_[i] == info.output) output_.setSelectedId(static_cast<int>(i) + 1, juce::dontSendNotification);
         }
+        if (kind_ == Kind::Group && group) toMix_ = group->output == session().mixTarget();
+        if (track) {
+            input_.setEnabled(open);
+            const bool hasInput = track->holdsType("audio") || track->holdsType("midi");
+            if (hasInput != hasInput_) {
+                hasInput_ = hasInput;
+                resized();
+            }
+            // The choices depend on the device; rebuild only when they change.
+            const int n = view_.host_.numAudioInputs ? view_.host_.numAudioInputs() : 0;
+            const bool midi = track->holdsType("midi");
+            if (n != inputsShown_ || midi != midiShown_) {
+                inputsShown_ = n;
+                midiShown_ = midi;
+                input_.clear(juce::dontSendNotification);
+                input_.addItem("No input", 1);
+                if (midi) input_.addItem("MIDI: all devices", 2);
+                for (int i = 0; i < n; ++i) input_.addItem("In " + juce::String(i + 1), 100 + i);
+                for (int i = 0; i + 1 < n; i += 2) input_.addItem("In " + juce::String(i + 1) + "+" + juce::String(i + 2), 200 + i);
+            }
+            int sel = 1;
+            if (track->inputLeft >= 0) sel = track->inputRight >= 0 ? 200 + track->inputLeft : 100 + track->inputLeft;
+            else if (track->midiInput) sel = 2;
+            if (input_.indexOfItemId(sel) < 0) {
+                // The device has fewer inputs than this track was set up with.
+                input_.addItem("In " + juce::String(track->inputLeft + 1) + " (not on this device)", sel);
+                inputsShown_ = -1;  // rebuild next time
+            }
+            input_.setSelectedId(sel, juce::dontSendNotification);
+        }
         if (kind_ == Kind::Track && haveInfo) {
             std::vector<std::string> ids, names;
             for (const auto& b : snap.buses) {
@@ -484,11 +521,12 @@ public:
             paintRow(g, barColour);
             return;
         }
+        // At the bottom of the strip: the name, the colour bar under it.
         g.setColour(barColour);
-        g.fillRect(h.removeFromTop(4.0f).reduced(2.0f, 0.0f));
+        g.fillRect(h.removeFromBottom(4.0f).reduced(2.0f, 0.0f));
         g.setColour(t.text);
         g.setFont(t.font(t.fontSize - 1.0f, true));
-        g.drawFittedText(name_, h.removeFromTop(17.0f).toNearestInt().reduced(4, 0), juce::Justification::centred, 1);
+        g.drawFittedText(name_, h.toNearestInt().reduced(4, 0), juce::Justification::centred, 1);
 
         // Knob and fader labels and values.
         g.setFont(t.font(std::max(8.0f, t.smallFontSize - 2.0f)));
@@ -619,8 +657,22 @@ public:
             if (auto* comp = c.component()) comp->setVisible(true);
         }
         auto r = getLocalBounds().reduced(5);
-        header_ = r.removeFromTop(23);
-        r.removeFromTop(3);
+        header_ = r.removeFromBottom(22);
+        r.removeFromBottom(2);
+        // The top row: a track's input, or a sum group's loudness.
+        loudness_.setVisible(false);
+        input_.setVisible(false);
+        if (hasTopRow(view_.sharedRows_)) {
+            auto row = r.removeFromTop(kRow + 2).reduced(0, 1);
+            if (kind_ == Kind::Track && hasInput_) {
+                input_.setVisible(true);
+                input_.setBounds(row);
+            } else if (kind_ == Kind::Group) {
+                loudness_.setVisible(true);
+                loudness_.setBounds(row);
+            }
+            r.removeFromTop(2);
+        }
         // Every strip in the view reserves the same rows (StripRows), so the
         // meter is the same size everywhere and pan, volume, mute/solo and
         // output line up. Rows a strip doesn't use stay empty.
@@ -640,7 +692,7 @@ public:
         // leave the meter room; the rest live in the devices view), "+ effect"
         // after this strip's last one, and empty rows below it.
         const int below = 3 + (kRow + 4) + shared.pan * (kRow + 4) + shared.knobRows * kKnobCell  // sends, pan, knobs
-                          + (kRow + 2) + (shared.loudness > 0 ? (r.getWidth() >= 100 ? 17 : 29) : 0) + shared.latency * 12
+                          + (kRow + 2) + shared.latency * 12
                           + shared.toggleRows * (kRow + 4) + 3 + (shared.volume > 0 ? kRow + 9 : 0) + kMinMeter;
         const int room = (r.getHeight() - below) / kRow - 1;  // the "+ effect" row
         const int effectRows = sharedEffectRows(shared, room);
@@ -712,14 +764,7 @@ public:
                     knobs[k]->slider->setBounds(cell.withSizeKeepingCentre(std::min(cell.getWidth(), 34), cell.getHeight()));
             }
         }
-        // A sum group's loudness badge and the latency sit above the meter,
-        // so mute/solo stay right on top of the output.
-        if (shared.loudness > 0) {
-            auto badge = r.removeFromTop(r.getWidth() >= 100 ? 16 : 28).reduced(0, 1);
-            r.removeFromTop(1);
-            loudness_.setVisible(kind_ == Kind::Group);
-            if (kind_ == Kind::Group) loudness_.setBounds(badge);
-        }
+        // The latency sits above the meter, so mute/solo stay right on top of the output.
         latencyArea_ = {};
         if (shared.latency > 0) {
             auto area = r.removeFromTop(12);
@@ -788,6 +833,7 @@ public:
         w.toggleRows = (toggles + 2) / 3;
         w.volume = main ? 1 : 0;
         w.loudness = kind_ == Kind::Group ? 1 : 0;
+        w.input = kind_ == Kind::Track && hasInput_ ? 1 : 0;
         w.latency = latency_ > 0 ? 1 : 0;
         return w;
     }
@@ -964,6 +1010,14 @@ private:
         c.fader->onDragStart = [this, target] { session().touchControl(id_, target, true); };
         c.fader->onDragEnd = [this, target] { session().touchControl(id_, target, false); };
         addAndMakeVisible(*c.fader);
+    }
+
+    void applyInput() {
+        const int id = input_.getSelectedId();
+        if (id == 1) session().setInput(id_, -1, -1, false);
+        else if (id == 2) session().setInput(id_, -1, -1, true);
+        else if (id >= 200) session().setInput(id_, id - 200, id - 199, false);
+        else if (id >= 100) session().setInput(id_, id - 100, -1, false);
     }
 
     void set(const std::string& control, float value) {
@@ -1242,6 +1296,11 @@ private:
     }
     juce::TextButton sends_{"Sends"}, auto_{"auto"}, collapse_{"hide"};
     juce::ComboBox output_;
+    juce::ComboBox input_;       // tracks: what the track records and hears
+    int inputsShown_ = -1;       // the device's input count the list was built for
+    bool midiShown_ = false;
+    bool hasInput_ = false;      // an audio or MIDI track (signal tracks have no input here)
+    bool toMix_ = false;         // a group going to the mix outputs: its loudness opens the mix's
     LevelMeter meter_;
     LoudnessBadge loudness_;  // sum groups
     std::vector<Control> controls_;
@@ -1254,12 +1313,6 @@ private:
 // ------------------------------------------------------------------ MixerView
 
 MixerView::MixerView(Session& session, Host host) : session_(session), host_(std::move(host)) {
-    loudnessButton_.setTooltip("Loudness of the mix outputs (EBU R128): momentary, short-term and integrated LUFS, and "
-                               "the highest true peak. Click for the full meter.");
-    loudnessButton_.onClick = [this] {
-        if (host_.showLoudness) host_.showLoudness("mix");
-    };
-    for (auto* c : std::initializer_list<juce::Component*>{&statusLabel_, &loudnessButton_}) addAndMakeVisible(c);
     viewport_.setViewedComponent(&strips_, false);
     viewport_.setScrollBarsShown(true, true);
     addAndMakeVisible(viewport_);
@@ -1272,13 +1325,7 @@ MixerView::MixerView(Session& session, Host host) : session_(session), host_(std
 
 MixerView::~MixerView() { stopTimer(); }
 
-void MixerView::paint(juce::Graphics& g) {
-    g.fillAll(T().window);
-    g.setColour(T().border);
-    g.drawHorizontalLine(headerHeight() - 1, 0.0f, static_cast<float>(getWidth()));
-}
-
-int MixerView::headerHeight() const { return kHeaderHeight; }
+void MixerView::paint(juce::Graphics& g) { g.fillAll(T().window); }
 
 void MixerView::mouseDown(const juce::MouseEvent& e) {
     if (e.mods.isPopupMenu() && (e.eventComponent == this || e.eventComponent == &strips_)) showGroupMenu();
@@ -1292,24 +1339,12 @@ void MixerView::resized() {
         keys_.clear();  // rebuild in the other order
         refresh();
     }
-    auto r = getLocalBounds();
-    auto header = r.removeFromTop(kHeaderHeight).reduced(6, 4);
-    if (rows_) {
-        loudnessButton_.setBounds(header);
-        statusLabel_.setBounds(r.removeFromBottom(statusLabel_.getText().isEmpty() ? 0 : 20));
-        layoutStrips();
-        return;
-    }
-    loudnessButton_.setBounds(header.removeFromRight(std::min(330, std::max(200, header.getWidth() / 2))));
-    header.removeFromRight(6);
-    statusLabel_.setBounds(header);
     layoutStrips();
 }
 
 void MixerView::layoutStrips() {
-    auto r = getLocalBounds().withTrimmedTop(headerHeight());
+    auto r = getLocalBounds();
     if (rows_) {
-        r.removeFromBottom(statusLabel_.getBounds().getHeight());
         // Groups going straight to outputs sit at the bottom, like a master.
         auto pinnedArea = r.removeFromBottom(static_cast<int>(pinned_.size()) * kRowHeight);
         for (auto& p : pinned_) p->setBounds(pinnedArea.removeFromTop(kRowHeight));
@@ -1489,33 +1524,6 @@ void MixerView::refresh() {
     for (auto& s : pinned_) s->update(snap);
     alignStrips(false);
 
-    const LoudnessInfo l = session_.loudness();
-    auto lufs = [](float v) { return v <= -70.0f ? juce::String("--") : juce::String(v, 1); };
-    loudnessButton_.setButtonText("LUFS  M " + lufs(l.momentary) + "   S " + lufs(l.shortTerm) + "   I " +
-                                  lufs(l.integrated) + "   TP " + (l.maxTruePeak <= -100.0f ? juce::String("--") : juce::String(l.maxTruePeak, 1)));
-
-    const ExportStatus ex = session_.exportStatus();
-    if (ex.running) {
-        statusLabel_.setText("Exporting... " + juce::String(juce::roundToInt(ex.progress * 100.0)) + "%",
-                             juce::dontSendNotification);
-    } else if (exportWasRunning_) {
-        if (!ex.error.empty())
-            statusLabel_.setText("Export failed: " + juce::String(ex.error), juce::dontSendNotification);
-        else
-            statusLabel_.setText("Exported " + juce::String(static_cast<int>(ex.files.size())) + " file" +
-                                     (ex.files.size() == 1 ? "" : "s") + " to " +
-                                     juce::File(ex.files.empty() ? "" : ex.files.front()).getParentDirectory().getFullPathName() +
-                                     (std::abs(ex.gainDb) < 0.05 ? juce::String()
-                                                                 : ", turned " + juce::String(ex.gainDb > 0 ? "up " : "down ") +
-                                                                       juce::String(std::abs(ex.gainDb), 1) + " dB"),
-                                 juce::dontSendNotification);
-    } else {
-        const int latency = session_.mixLatency();
-        statusLabel_.setText(latency > 0 ? "Delay compensation: " + juce::String(latency) + " samples" : juce::String(),
-                             juce::dontSendNotification);
-    }
-    if (rows_ && (statusLabel_.getText().isEmpty() != (statusLabel_.getHeight() == 0))) resized();
-    exportWasRunning_ = ex.running || (exportWasRunning_ && !ex.running && ex.finished);
 }
 
 }  // namespace signalbox::app

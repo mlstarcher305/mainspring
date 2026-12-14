@@ -30,8 +30,8 @@ namespace signalbox::app {
 // right-click menu. Strips also show their slots, sends, a fader beside a
 // peak/RMS meter, their output (one destination: a group or outputs), and
 // sum groups a compact loudness readout (short-term and integrated LUFS)
-// that opens the full loudness meter. The header shows only the loudness of
-// the mix outputs and export progress; a right-click on the header or the
+// that opens the full loudness meter (a group going to the mix outputs, such
+// as Main, opens the mix's). There is no header row: a right-click on the
 // empty space holds the group actions (new empty group, mix outputs,
 // ungroup). Exporting is File > Export Mix.
 //
@@ -52,6 +52,8 @@ public:
         // The full loudness meter for the mix ("mix") or a sum group.
         std::function<void(const std::string& strip)> showLoudness;
         std::function<void(const juce::String&)> log;
+        // How many audio inputs the device has (for a track's input picker).
+        std::function<int()> numAudioInputs;
         // A library item (plugin, sound, file) dropped on a strip; slot -1
         // means "wherever it fits".
         std::function<void(const std::string& strip, int slot, const LibraryItem& item)> dropItem;
@@ -73,7 +75,6 @@ private:
     friend class Strip;
     void timerCallback() override;
     void refresh();
-    int headerHeight() const;
     void showGroupMenu();
     void mouseDown(const juce::MouseEvent& e) override;
     void layoutStrips();
@@ -82,13 +83,10 @@ private:
 
     Session& session_;
     Host host_;
-    juce::Label statusLabel_;
-    juce::TextButton loudnessButton_;
     juce::Viewport viewport_;
     juce::Component strips_;
     std::vector<std::unique_ptr<Strip>> scrolling_, pinned_;  // the tree; groups going straight to outputs
     std::vector<std::string> keys_;                           // what the strips show, in order
-    bool exportWasRunning_ = false;
     bool locked_ = false;
     bool rows_ = false;                 // narrow and tall: one row per strip
     std::set<std::string> collapsed_;   // groups folded away
