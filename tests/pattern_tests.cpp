@@ -545,3 +545,46 @@ TEST_CASE("every stock beat reads as one bar of drum notes with a kick or a rim 
         CHECK(low);
     }
 }
+
+TEST_CASE("a beat with a fill every fourth bar plays the beat three times and then the fill") {
+    using namespace signalbox;
+    const std::string beat = kStarterBeats[1].pattern;
+    std::string fill;
+    for (const auto& b : kStarterBeats)
+        if (b.fill && fill.empty()) fill = b.pattern;
+    REQUIRE(!fill.empty());
+    const auto plain = patternNotes(beat, 4.0);
+    const auto filled = patternNotes(fill, 4.0);
+    REQUIRE(plain.ok);
+    REQUIRE(filled.ok);
+    for (int every : {2, 4, 8}) {
+        CAPTURE(every);
+        const std::string text = beatWithFill(beat, fill, every);
+        CHECK(text.size() <= kMaxPatternText);
+        const auto read = patternNotes(text, 4.0);
+        REQUIRE_MESSAGE(read.ok, read.error);
+        CHECK(read.cycles == every);
+        CHECK(read.notes.size() == plain.notes.size() * static_cast<size_t>(every - 1) + filled.notes.size());
+        // The last bar is the fill, note for note.
+        std::vector<ClipNote> last;
+        for (const auto& n : read.notes)
+            if (n.start >= 4.0 * (every - 1) - 1e-9) last.push_back(n);
+        REQUIRE(last.size() == filled.notes.size());
+        for (size_t i = 0; i < last.size(); ++i) {
+            CHECK(last[i].pitch == filled.notes[i].pitch);
+            CHECK(last[i].start == doctest::Approx(filled.notes[i].start + 4.0 * (every - 1)));
+        }
+        CHECK(beatWithoutFill(text) == beat);
+    }
+    // Every stock beat with every fill stays within what a pattern may hold, eight bars long.
+    for (const auto& b : kStarterBeats)
+        for (const auto& f : kStarterBeats)
+            if (!b.fill && f.fill) CHECK(patternNotes(beatWithFill(b.pattern, f.pattern, 8), 4.0).ok);
+    // Text of another shape is left alone.
+    CHECK(beatWithoutFill(beat) == beat);
+    CHECK(beatWithoutFill("<bd sn>") == "<bd sn>");
+    CHECK(beatWithoutFill("<[bd sn] hh>") == "<[bd sn] hh>");
+    CHECK(beatWithoutFill("<[bd*4] hh [sn]>") == "<[bd*4] hh [sn]>");
+    CHECK(beatWithoutFill("<[bd*4] [sn] [hh]>") == "<[bd*4] [sn] [hh]>");
+    CHECK(beatWithoutFill("<[bd*4] [bd*4] [sn [sn sn]]>") == "bd*4");
+}
