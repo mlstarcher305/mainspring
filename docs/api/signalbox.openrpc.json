@@ -24011,6 +24011,158 @@
       ]
     },
     {
+      "name": "markers.sketchSong",
+      "summary": "Turn one section into the sketch of a whole song.",
+      "description": "Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the section starts at.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "markers"
+          ],
+          "properties": {
+            "markers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Marker"
+              },
+              "description": "The six sections' markers, in order."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "markers.changed",
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A loop becomes six sections",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            },
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "midi",
+                "name": "Keys",
+                "clock": "a"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "t3",
+                "start": 0,
+                "length": 4
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 0,
+                "name": "Loop"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "markers": [
+                {
+                  "id": "m1",
+                  "seconds": 0,
+                  "name": "Intro",
+                  "colour": 0
+                },
+                {
+                  "id": "m6",
+                  "seconds": 2,
+                  "name": "Verse",
+                  "colour": 1
+                },
+                {
+                  "id": "m5",
+                  "seconds": 4,
+                  "name": "Chorus",
+                  "colour": 2
+                },
+                {
+                  "id": "m4",
+                  "seconds": 6,
+                  "name": "Breakdown",
+                  "colour": 3
+                },
+                {
+                  "id": "m3",
+                  "seconds": 8,
+                  "name": "Chorus",
+                  "colour": 2
+                },
+                {
+                  "id": "m2",
+                  "seconds": 10,
+                  "name": "Outro",
+                  "colour": 0
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/markers"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "mixer.controls",
       "summary": "List a strip's controls: its faders, knobs and toggles, with their units and values.",
       "params": [

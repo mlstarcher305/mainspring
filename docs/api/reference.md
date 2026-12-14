@@ -14213,6 +14213,103 @@ await ms.markers.insertSection({ before: "m9" });
 // error 1001
 ```
 
+### markers.sketchSong
+
+Turn one section into the sketch of a whole song. Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+
+Result: `{ /** The six sections' markers, in order. */ markers: Marker[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`, `clips.changed`
+
+Example, A loop becomes six sections (after clips.addMidi, tracks.add, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.sketchSong({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.sketchSong",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "markers": [
+    {
+      "id": "m1",
+      "seconds": 0,
+      "name": "Intro",
+      "colour": 0
+    },
+    {
+      "id": "m6",
+      "seconds": 2,
+      "name": "Verse",
+      "colour": 1
+    },
+    {
+      "id": "m5",
+      "seconds": 4,
+      "name": "Chorus",
+      "colour": 2
+    },
+    {
+      "id": "m4",
+      "seconds": 6,
+      "name": "Breakdown",
+      "colour": 3
+    },
+    {
+      "id": "m3",
+      "seconds": 8,
+      "name": "Chorus",
+      "colour": 2
+    },
+    {
+      "id": "m2",
+      "seconds": 10,
+      "name": "Outro",
+      "colour": 0
+    }
+  ]
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.sketchSong({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.sketchSong",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### mixer.controls
 
 List a strip's controls: its faders, knobs and toggles, with their units and values. Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.

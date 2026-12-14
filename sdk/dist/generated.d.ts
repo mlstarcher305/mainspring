@@ -3889,6 +3889,16 @@ export type MarkersInsertSectionResult = {
     /** How long the new section is, in seconds. */
     length: number;
 };
+/** Parameters of markers.sketchSong. */
+export interface MarkersSketchSongParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+}
+/** Result of markers.sketchSong. */
+export type MarkersSketchSongResult = {
+    /** The six sections' markers, in order. */
+    markers: Marker[];
+};
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
     /** The strip. */
@@ -5751,6 +5761,10 @@ export interface Methods {
         params: MarkersInsertSectionParams;
         result: MarkersInsertSectionResult;
     };
+    "markers.sketchSong": {
+        params: MarkersSketchSongParams;
+        result: MarkersSketchSongResult;
+    };
     "mixer.controls": {
         params: MixerControlsParams;
         result: MixerControlsResult;
@@ -7574,6 +7588,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         insertSection: (params: MarkersInsertSectionParams) => Promise<MarkersInsertSectionResult>;
+        /**
+         * Turn one section into the sketch of a whole song.
+         * Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        sketchSong: (params: MarkersSketchSongParams) => Promise<MarkersSketchSongResult>;
     };
     readonly kinds: {
         /**

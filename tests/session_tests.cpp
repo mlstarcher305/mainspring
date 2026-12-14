@@ -4368,3 +4368,89 @@ TEST_CASE("an empty section opens before a marker and what follows moves later")
     CHECK(s.insertSection(verse, 0, "", error).empty());
     CHECK(s.insertSection(verse, 65, "", error).empty());
 }
+
+TEST_CASE("one section becomes the sketch of a song with parts sitting out") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    while (!s.state().tracks.empty()) s.removeTrack(s.state().tracks.front().id);
+    const std::string kit = s.addTrack(TrackKind::Midi, "Kit");
+    SlotSpec drumsSlot;
+    drumsSlot.kind = "drums";
+    drumsSlot.code = "boom";
+    REQUIRE(s.setSlot(kit, 0, drumsSlot));
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) clock = t.clock;
+    auto sec = [&](double q) { return s.secondsAt(clock, q); };
+    auto part = [&](const std::string& track, int pitch) {
+        ClipNote n;
+        n.pitch = pitch;
+        s.addMidiClip(track, 0.0, 8.0, {n});
+    };
+    part(kit, 36);
+    part(bass, 40);
+    part(keys, 60);
+    part(lead, 79);
+    const std::string loop = s.addMarker(sec(0.0), "Loop");
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    const std::vector<std::string> made = s.sketchSong(loop, error);
+    REQUIRE(made.size() == 6);
+    CHECK(made[0] == loop);
+    CHECK(s.history().undo.size() == steps + 1);
+    const char* names[] = {"Intro", "Verse", "Chorus", "Breakdown", "Chorus", "Outro"};
+    // Which of kit, bass, keys, lead sound in each section.
+    const bool sounding[6][4] = {{false, false, true, true}, {true, true, true, false}, {true, true, true, true},
+                                 {false, true, true, false}, {true, true, true, true},  {false, true, true, true}};
+    const std::string order[] = {kit, bass, keys, lead};
+    for (size_t i = 0; i < 6; ++i) {
+        MarkerInfo m;
+        for (const auto& x : s.markers())
+            if (x.id == made[i]) m = x;
+        CHECK(m.name == names[i]);
+        CHECK(m.seconds == doctest::Approx(sec(8.0 * static_cast<double>(i))));
+        for (size_t k = 0; k < 4; ++k)
+            for (const auto& t : s.state().tracks)
+                if (t.id == order[k]) {
+                    int found = 0;
+                    for (const auto& c : t.clips)
+                        if (std::abs(c.start - 8.0 * static_cast<double>(i)) < 1e-6) {
+                            ++found;
+                            CHECK(c.muted == !sounding[i][k]);
+                        }
+                    CHECK(found == 1);
+                }
+    }
+    // The two choruses share a colour, as do the intro and the outro.
+    auto colourOf = [&](size_t i) {
+        for (const auto& x : s.markers())
+            if (x.id == made[i]) return x.colour;
+        return -2;
+    };
+    CHECK(colourOf(2) == colourOf(4));
+    CHECK(colourOf(0) == colourOf(5));
+
+    s.undo();
+    CHECK(s.markers().size() == 1);
+    for (const auto& t : s.state().tracks) CHECK(t.clips.size() == 1);
+
+    // One track is not enough, and neither is no section.
+    Session solo;
+    solo.prepare(kRate, kBlock, 0, 2);
+    const std::string only = solo.addTrack(TrackKind::Midi, "Only");
+    while (solo.state().tracks.size() > 1)
+        for (const auto& t : solo.state().tracks)
+            if (t.id != only) {
+                solo.removeTrack(t.id);
+                break;
+            }
+    ClipNote n;
+    solo.addMidiClip(only, 0.0, 4.0, {n});
+    const std::string m = solo.addMarker(0.0, "Loop");
+    CHECK(solo.sketchSong(m, error).empty());
+    CHECK(solo.sketchSong("nothing", error).empty());
+}

@@ -928,6 +928,18 @@ public:
     // starts the gap. Returns the new marker's id, empty with `error` when
     // the marker is unknown or the bars are out of range. One undo step.
     std::string insertSection(const std::string& beforeMarkerId, int bars, const std::string& name, std::string& error);
+    // Turns one section, a loop with every part playing, into the sketch of
+    // a song: five copies follow it and the six sections are named Intro,
+    // Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out
+    // (their clips muted, as muteSectionTrack does): no drums and no bass in
+    // the intro, no lead in the verse, no drums and no lead in the
+    // breakdown, no drums in the outro. Drums are trigger tracks and tracks
+    // with a Drum Machine; the bass is the MIDI track with the lowest notes
+    // (mean under C3), the lead the one with the highest when two other
+    // pitched parts remain. A section is never left silent. Returns the six
+    // markers in order; empty with `error` when there is no such section or
+    // fewer than two tracks play in it. One undo step.
+    std::vector<std::string> sketchSong(const std::string& markerId, std::string& error);
     // Moves the whole song to another key: every clock's key, key changes and
     // chords, and the notes of every MIDI clip on `trackIds`, by `semitones`
     // (-24 to 24, not 0). With no tracks named, every track that

@@ -928,6 +928,10 @@ private:
             std::string error;
             if (safe && safe->owner_.host_.session().duplicateSection(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
         });
+        menu.addItem("Sketch a song from this section", open && section, false, [safe, marker] {
+            std::string error;
+            if (safe && safe->owner_.host_.session().sketchSong(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
+        });
         {
             // Only when another section carries this one's name.
             bool twin = false;

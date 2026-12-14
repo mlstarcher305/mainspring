@@ -122,6 +122,16 @@ void SessionApi::bindMarkers() {
             throw ApiError(errc::InvalidValue, error);
         return json{{"marker", markerJson(find(id))}};
     });
+    api_.on("markers.sketchSong", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error;
+        const std::vector<std::string> made = session_.sketchSong(id, error);
+        if (made.empty()) throw ApiError(errc::InvalidValue, error);
+        json markers = json::array();
+        for (const auto& m : made) markers.push_back(markerJson(find(m)));
+        return json{{"markers", markers}};
+    });
     api_.on("markers.insertSection", [this, find](const json& p, CallContext&) {
         const std::string before = p["before"].get<std::string>();
         find(before);

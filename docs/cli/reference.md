@@ -3360,6 +3360,22 @@ Example, two bars for a bridge before the chorus:
 signalbox markers insert-section m2 --bars 2 --name Bridge
 ```
 
+### signalbox markers sketch-song
+
+Turn one section into the sketch of a whole song.
+
+```
+signalbox markers sketch-song <id>
+```
+
+- `<id>` (string): The marker the section starts at.
+
+Example, a loop becomes six sections:
+
+```sh
+signalbox markers sketch-song m1
+```
+
 ## mixer
 
 ### signalbox mixer controls
