@@ -1625,6 +1625,15 @@ void PianoRoll::showTools() {
     m.addSubMenu("Transpose", transpose);
     m.addItem(30, "Half speed: twice as long");
     m.addItem(31, "Double speed: half as long");
+    m.addItem(40, "Reverse: play the notes backwards");
+    m.addItem(41, "Invert: turn the notes upside down");
+    juce::PopupMenu velocity;
+    velocity.addItem(50, "Louder");
+    velocity.addItem(51, "Softer");
+    velocity.addItem(52, "Crescendo: soft to loud");
+    velocity.addItem(53, "Diminuendo: loud to soft");
+    velocity.addItem(54, "All the same");
+    m.addSubMenu("Velocity", velocity);
     m.addSeparator();
     m.addItem(8, "Write as pattern text", true, patternRow());
     m.addSeparator();
@@ -1668,6 +1677,22 @@ void PianoRoll::showTools() {
             static const int kSteps[] = {12, -12, 1, -1, 1, -1, 2, -2};
             self.session_.transposeClip(self.trackId_, self.clipId_, kSteps[r - 20], r >= 24,
                                         std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r == 40 || r == 41) {
+            self.session_.mirrorClip(self.trackId_, self.clipId_, r == 41 ? NoteMirror::Pitch : NoteMirror::Time,
+                                     std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r >= 50 && r <= 54) {
+            VelocityChange change;
+            if (r == 50) change.scale = 1.25;
+            else if (r == 51) change.scale = 0.8;
+            else if (r == 52) change.rampFrom = 0.35, change.rampTo = 1.0;
+            else if (r == 53) change.rampFrom = 1.0, change.rampTo = 0.35;
+            else change.rampFrom = change.rampTo = 0.8;
+            self.session_.changeClipVelocities(self.trackId_, self.clipId_, change,
+                                               std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
         if (r == 30 || r == 31) {

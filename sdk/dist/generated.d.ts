@@ -2087,6 +2087,19 @@ export type ClipsLegatoResult = {
     changed: number;
     clip: Clip;
 };
+/** Parameters of clips.fromChords. */
+export interface ClipsFromChordsParams {
+    /** A track that holds MIDI clips. The chords are those of its clock. */
+    track: TrackId;
+    /** What to write. Default chords. */
+    part?: "chords" | "bass" | "arpeggio";
+    /** Where the clip starts, in quarters of the track's clock. Default: the first chord. */
+    from?: number;
+    /** Where it ends. Default: the end of the bar the last chord starts in. */
+    to?: number;
+}
+/** Result of clips.fromChords. */
+export type ClipsFromChordsResult = Clip;
 /** Parameters of clips.transpose. */
 export interface ClipsTransposeParams {
     /** The track's id. */
@@ -2103,6 +2116,46 @@ export interface ClipsTransposeParams {
 /** Result of clips.transpose. */
 export type ClipsTransposeResult = {
     /** How many notes moved. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.mirror. */
+export interface ClipsMirrorParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** `time` to reverse, `pitch` to invert. */
+    axis: "time" | "pitch";
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.mirror. */
+export type ClipsMirrorResult = {
+    /** How many notes changed. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.setVelocities. */
+export interface ClipsSetVelocitiesParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Multiply each velocity by this. Default 1. */
+    scale?: number;
+    /** Then add this. Default 0. */
+    offset?: number;
+    /** The velocity of the first note, for a ramp. Needs to. */
+    from?: number;
+    /** The velocity of the last note, for a ramp. Needs from. */
+    to?: number;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.setVelocities. */
+export type ClipsSetVelocitiesResult = {
+    /** How many notes changed. */
     changed: number;
     clip: Clip;
 };
@@ -4564,9 +4617,21 @@ export interface Methods {
         params: ClipsLegatoParams;
         result: ClipsLegatoResult;
     };
+    "clips.fromChords": {
+        params: ClipsFromChordsParams;
+        result: ClipsFromChordsResult;
+    };
     "clips.transpose": {
         params: ClipsTransposeParams;
         result: ClipsTransposeResult;
+    };
+    "clips.mirror": {
+        params: ClipsMirrorParams;
+        result: ClipsMirrorResult;
+    };
+    "clips.setVelocities": {
+        params: ClipsSetVelocitiesParams;
+        result: ClipsSetVelocitiesResult;
     };
     "clips.scaleNotes": {
         params: ClipsScaleNotesParams;
@@ -5777,11 +5842,29 @@ export declare class GeneratedApi {
          */
         legato: (params: ClipsLegatoParams) => Promise<ClipsLegatoResult>;
         /**
+         * Write the chords along a track's clock into a new MIDI clip on the track.
+         * Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        fromChords: (params: ClipsFromChordsParams) => Promise<ClipsFromChordsResult>;
+        /**
          * Move the notes of a MIDI clip up or down.
          * Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         transpose: (params: ClipsTransposeParams) => Promise<ClipsTransposeResult>;
+        /**
+         * Play a MIDI clip's notes backwards, or turn them upside down.
+         * With axis `time` the notes play backwards within the stretch they cover, from the first start to the last end; each keeps its length, and a note's own expression runs backwards with it. With axis `pitch` the line turns upside down around the middle of its lowest and highest notes, so it stays in the same range. One undo step ("Reverse" or "Invert"). Returns how many notes changed and the clip.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        mirror: (params: ClipsMirrorParams) => Promise<ClipsMirrorResult>;
+        /**
+         * Make a MIDI clip's notes louder or softer, or shape them into a crescendo.
+         * Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setVelocities: (params: ClipsSetVelocitiesParams) => Promise<ClipsSetVelocitiesResult>;
         /**
          * Play a MIDI clip's notes at half speed, double speed or anything between.
          * Makes notes last factor times as long and sit factor times as far apart: 2 is half speed, 0.5 double speed. Without notes the whole clip is stretched (its notes, controller points, length, loop and offset), so it plays the same music in factor times the time; clips after it on the lane are not moved. With notes only those move, measured from the earliest of them, and the clip grows to the next quarter that holds them if they pass its end. One undo step ("Change speed").

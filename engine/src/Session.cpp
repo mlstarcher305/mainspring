@@ -1936,6 +1936,17 @@ int Session::transposeClip(const std::string& trackId, const std::string& clipId
                          [&](std::vector<ClipNote>& notes) { return transposeNotes(notes, which, steps, root, mask); });
 }
 
+int Session::mirrorClip(const std::string& trackId, const std::string& clipId, NoteMirror axis, const std::vector<int>& which) {
+    return editClipNotes(trackId, clipId, axis == NoteMirror::Pitch ? "Invert" : "Reverse",
+                         [&](std::vector<ClipNote>& notes) { return mirrorNotes(notes, which, axis); });
+}
+
+int Session::changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
+                                  const std::vector<int>& which) {
+    return editClipNotes(trackId, clipId, "Velocity",
+                         [&](std::vector<ClipNote>& notes) { return changeNoteVelocities(notes, which, change); });
+}
+
 int Session::scaleClipNotes(const std::string& trackId, const std::string& clipId, double factor, const std::vector<int>& which) {
     TrackModel* m = findModel(trackId);
     Clip* c = m ? findClip(m->clips, clipId) : nullptr;

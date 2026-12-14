@@ -91,7 +91,10 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.quantize">clips.quantize</a>
 <a href="#clips.glide">clips.glide</a>
 <a href="#clips.legato">clips.legato</a>
+<a href="#clips.fromChords">clips.fromChords</a>
 <a href="#clips.transpose">clips.transpose</a>
+<a href="#clips.mirror">clips.mirror</a>
+<a href="#clips.setVelocities">clips.setVelocities</a>
 <a href="#clips.scaleNotes">clips.scaleNotes</a>
 <a href="#clips.humanize">clips.humanize</a>
 <a href="#clips.strum">clips.strum</a>
@@ -3174,6 +3177,61 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div></div>
 </section>
+<section class="m" id="clips.fromChords"><h3>clips.fromChords</h3><p class="sum">Write the chords along a track's clock into a new MIDI clip on the track.</p>
+<p class="desc">Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>A track that holds MIDI clips. The chords are those of its clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>part</code></td><td><code>&quot;chords&quot; | &quot;bass&quot; | &quot;arpeggio&quot;</code></td><td>What to write. Default chords. <span style="color:var(--muted)">(one of &quot;chords&quot;, &quot;bass&quot;, &quot;arpeggio&quot;)</span></td></tr>
+<tr><td><code>from</code></td><td><code>number</code></td><td>Where the clip starts, in quarters of the track's clock. Default: the first chord. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>Where it ends. Default: the end of the bar the last chord starts in. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A bass line under two bars of chords <span style="font-weight:400">(after clocks.writeChords)</span></div>
+<pre>await ms.clips.fromChords({ track: &quot;drums&quot;, part: &quot;bass&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.fromChords&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;part&quot;: &quot;bass&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;Bass line&quot;,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 8,
+  &quot;notes&quot;: [
+    {
+      &quot;start&quot;: 0,
+      &quot;length&quot;: 3.9375,
+      &quot;pitch&quot;: 36,
+      &quot;velocity&quot;: 0.8
+    },
+    {
+      &quot;start&quot;: 4,
+      &quot;length&quot;: 3.9375,
+      &quot;pitch&quot;: 33,
+      &quot;velocity&quot;: 0.8
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A clock with no chords</div>
+<pre>await ms.clips.fromChords({ track: &quot;drums&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.fromChords&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
 <section class="m" id="clips.transpose"><h3>clips.transpose</h3><p class="sum">Move the notes of a MIDI clip up or down.</p>
 <p class="desc">Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step (&quot;Transpose&quot;); nothing is recorded when no note changes.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
@@ -3328,6 +3386,215 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;clip&quot;: &quot;c1&quot;,
     &quot;steps&quot;: 1,
     &quot;inKey&quot;: true
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.mirror"><h3>clips.mirror</h3><p class="sum">Play a MIDI clip's notes backwards, or turn them upside down.</p>
+<p class="desc">With axis `time` the notes play backwards within the stretch they cover, from the first start to the last end; each keeps its length, and a note's own expression runs backwards with it. With axis `pitch` the line turns upside down around the middle of its lowest and highest notes, so it stays in the same range. One undo step (&quot;Reverse&quot; or &quot;Invert&quot;). Returns how many notes changed and the clip.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>axis</code> <span class="req">required</span></td><td><code>&quot;time&quot; | &quot;pitch&quot;</code></td><td>`time` to reverse, `pitch` to invert. <span style="color:var(--muted)">(one of &quot;time&quot;, &quot;pitch&quot;)</span></td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes changed. */ changed: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Backwards <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.mirror({ track: &quot;drums&quot;, clip: &quot;c1&quot;, axis: &quot;time&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.mirror&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;axis&quot;: &quot;time&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 3,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 3,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Upside down <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.mirror({ track: &quot;drums&quot;, clip: &quot;c1&quot;, axis: &quot;pitch&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.mirror&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;axis&quot;: &quot;pitch&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 3,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 63,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="clips.setVelocities"><h3>clips.setVelocities</h3><p class="sum">Make a MIDI clip's notes louder or softer, or shape them into a crescendo.</p>
+<p class="desc">Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (&quot;Velocity&quot;). Returns how many notes changed and the clip.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>scale</code></td><td><code>number</code></td><td>Multiply each velocity by this. Default 1. <span style="color:var(--muted)">(≥ 0, ≤ 16)</span></td></tr>
+<tr><td><code>offset</code></td><td><code>number</code></td><td>Then add this. Default 0. <span style="color:var(--muted)">(≥ -1, ≤ 1)</span></td></tr>
+<tr><td><code>from</code></td><td><code>number</code></td><td>The velocity of the first note, for a ramp. Needs to. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>The velocity of the last note, for a ramp. Needs from. <span style="color:var(--muted)">(≥ 0, ≤ 1)</span></td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes changed. */ changed: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Half as hard <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setVelocities({ track: &quot;drums&quot;, clip: &quot;c1&quot;, scale: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setVelocities&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;scale&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 3,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.4
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.4
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.4
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A crescendo <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setVelocities({ track: &quot;drums&quot;, clip: &quot;c1&quot;, from: 0.2, to: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setVelocities&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;from&quot;: 0.2,
+    &quot;to&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 3,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.2
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.6
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 1
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Half a ramp <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setVelocities({ track: &quot;drums&quot;, clip: &quot;c1&quot;, from: 0.2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setVelocities&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;from&quot;: 0.2
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

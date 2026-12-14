@@ -563,8 +563,35 @@ private:
             m.addItem(3, "New chord here");
         }
         const std::string clockId = clock->id;
+        if (!adding) {
+            // The chords as notes, on the selected track when it holds MIDI and follows this clock.
+            const TrackInfo* target = nullptr;
+            for (const auto& t : owner_.state_.tracks)
+                if (t.id == owner_.selectedTrack_ && t.holdsType("midi") && t.clock == clockId) target = &t;
+            juce::PopupMenu write;
+            write.addItem(600, "Chords", target != nullptr && !owner_.locked_);
+            write.addItem(601, "Bass line", target != nullptr && !owner_.locked_);
+            write.addItem(602, "Arpeggio", target != nullptr && !owner_.locked_);
+            m.addSeparator();
+            m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
+        }
         m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt](int r) mutable {
             if (!safe || r <= 0) return;
+            if (r >= 600 && r <= 602) {
+                auto& owner = safe->owner_;
+                // A time selection picks the stretch; without one, every chord.
+                double from = -1.0, to = -1.0;
+                if (owner.hasTimeSelection()) {
+                    from = owner.host_.session().quarterAt(clockId, owner.selStart_);
+                    to = owner.host_.session().quarterAt(clockId, owner.selEnd_);
+                }
+                std::string error;
+                const ChordPart part = r == 601 ? ChordPart::Bass : r == 602 ? ChordPart::Arpeggio : ChordPart::Chords;
+                const std::string id = owner.host_.session().clipFromChords(owner.selectedTrack_, part, from, to, error);
+                if (id.empty()) owner.host_.log("Chords to a clip: " + juce::String(error));
+                else owner.selectedClip_ = id;
+                return;
+            }
             if (r == 3) {
                 juce::MessageManager::callAsync([safe, newAt] {
                     if (safe) safe->addAt(newAt);

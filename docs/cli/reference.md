@@ -792,6 +792,25 @@ Example, close the gaps in a line:
 signalbox clips legato drums c1
 ```
 
+### signalbox clips from-chords
+
+Write the chords along a track's clock into a new MIDI clip on the track.
+
+```
+signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <number>]
+```
+
+- `<track>` (string): A track that holds MIDI clips. The chords are those of its clock.
+- `--part` ("chords" | "bass" | "arpeggio"): What to write. Default chords.
+- `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
+- `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
+
+Example, a bass line under two bars of chords:
+
+```sh
+signalbox clips from-chords drums --part bass
+```
+
 ### signalbox clips transpose
 
 Move the notes of a MIDI clip up or down.
@@ -810,6 +829,47 @@ Example, up an octave:
 
 ```sh
 signalbox clips transpose drums c1 12
+```
+
+### signalbox clips mirror
+
+Play a MIDI clip's notes backwards, or turn them upside down.
+
+```
+signalbox clips mirror <track> <clip> <axis> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<axis>` ("time" | "pitch"): `time` to reverse, `pitch` to invert.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, backwards:
+
+```sh
+signalbox clips mirror drums c1 time
+```
+
+### signalbox clips set-velocities
+
+Make a MIDI clip's notes louder or softer, or shape them into a crescendo.
+
+```
+signalbox clips set-velocities <track> <clip> [--scale <number>] [--offset <number>] [--from <number>] [--to <number>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--scale` (number): Multiply each velocity by this. Default 1.
+- `--offset` (number): Then add this. Default 0.
+- `--from` (number): The velocity of the first note, for a ramp. Needs to.
+- `--to` (number): The velocity of the last note, for a ramp. Needs from.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, half as hard:
+
+```sh
+signalbox clips set-velocities drums c1 --scale 0.5
 ```
 
 ### signalbox clips scale-notes

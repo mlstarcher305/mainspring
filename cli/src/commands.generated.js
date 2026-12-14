@@ -1875,6 +1875,62 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "from-chords",
+    "method": "clips.fromChords",
+    "summary": "Write the chords along a track's clock into a new MIDI clip on the track.",
+    "description": "Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "A track that holds MIDI clips. The chords are those of its clock."
+      },
+      {
+        "name": "part",
+        "flag": "part",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "chords",
+          "bass",
+          "arpeggio"
+        ],
+        "description": "What to write. Default chords."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Where the clip starts, in quarters of the track's clock. Default: the first chord."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Where it ends. Default: the end of the bar the last chord starts in."
+      }
+    ],
+    "example": {
+      "name": "A bass line under two bars of chords",
+      "argv": [
+        "clips",
+        "from-chords",
+        "drums",
+        "--part",
+        "bass"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "transpose",
     "method": "clips.transpose",
     "summary": "Move the notes of a MIDI clip up or down.",
@@ -1929,6 +1985,137 @@ export const commands = [
         "drums",
         "c1",
         "12"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "mirror",
+    "method": "clips.mirror",
+    "summary": "Play a MIDI clip's notes backwards, or turn them upside down.",
+    "description": "With axis `time` the notes play backwards within the stretch they cover, from the first start to the last end; each keeps its length, and a note's own expression runs backwards with it. With axis `pitch` the line turns upside down around the middle of its lowest and highest notes, so it stays in the same range. One undo step (\"Reverse\" or \"Invert\"). Returns how many notes changed and the clip.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "axis",
+        "flag": "axis",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "enum": [
+          "time",
+          "pitch"
+        ],
+        "description": "`time` to reverse, `pitch` to invert."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Backwards",
+      "argv": [
+        "clips",
+        "mirror",
+        "drums",
+        "c1",
+        "time"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-velocities",
+    "method": "clips.setVelocities",
+    "summary": "Make a MIDI clip's notes louder or softer, or shape them into a crescendo.",
+    "description": "Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (\"Velocity\"). Returns how many notes changed and the clip.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "scale",
+        "flag": "scale",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Multiply each velocity by this. Default 1."
+      },
+      {
+        "name": "offset",
+        "flag": "offset",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Then add this. Default 0."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The velocity of the first note, for a ramp. Needs to."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The velocity of the last note, for a ramp. Needs from."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Half as hard",
+      "argv": [
+        "clips",
+        "set-velocities",
+        "drums",
+        "c1",
+        "--scale",
+        "0.5"
       ]
     }
   },

@@ -35,11 +35,21 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   where they are. With notes selected only they move, measured from the earliest of them, and the clip
   grows if they pass its end. From the API: `clips.scaleNotes {track, clip, factor, notes?}`, where
   `factor` is how many times as long (2 is half speed, 0.5 double speed, anything from 1/16 to 16).
+- **Reverse** and **Invert.** Reverse plays the notes backwards within the stretch they cover, from the
+  first start to the last end; each keeps its length. Invert turns the line upside down around the middle of
+  its lowest and highest notes, so it stays in the same range (C E G becomes G D# C). From the API:
+  `clips.mirror {track, clip, axis, notes?}` with `axis` `time` or `pitch`.
+- **Velocity.** Louder and Softer scale every velocity; Crescendo and Diminuendo draw a straight line from
+  the first note to the last; All the same gives every note one level. From the API:
+  `clips.setVelocities {track, clip, scale?, offset?, from?, to?, notes?}`: without `from` and `to` each
+  velocity becomes velocity x `scale` + `offset`, and with both the notes ramp from one to the other.
 
 ```sh
 signalbox clips transpose keys c1 12
 signalbox clips transpose keys c1 2 --in-key
 signalbox clips scale-notes keys c1 2
+signalbox clips mirror keys c1 time
+signalbox clips set-velocities keys c1 --from 0.3 --to 1
 ```
 
 Grid lines are the timeline's. A clip that starts between lines still has its notes land on the bar

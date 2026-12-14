@@ -2337,6 +2337,170 @@ TEST_CASE("insert, delete and duplicate time move everything after a moment, on 
     CHECK(s.history().undo.size() == steps);
 }
 
+TEST_CASE("reverse and invert and velocity tools: the whole clip or chosen notes in one undo step") {
+    using namespace signalbox;
+    std::vector<ClipNote> notes = {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 64, 0.8f}, {2.0, 2.0, 67, 0.8f}};
+    notes[2].expression = {{0.5, NoteExpression::Bend, 2.0f}};
+    // Backwards within the four quarters they cover: the long last note comes first.
+    CHECK(mirrorNotes(notes, {}, NoteMirror::Time) == 3);
+    CHECK(notes[0].start == doctest::Approx(3.0));
+    CHECK(notes[1].start == doctest::Approx(2.0));
+    CHECK(notes[2].start == doctest::Approx(0.0));
+    CHECK(notes[2].length == doctest::Approx(2.0));
+    CHECK(notes[2].expression[0].at == doctest::Approx(1.5));
+    CHECK(mirrorNotes(notes, {}, NoteMirror::Time) == 3);  // and back again
+    CHECK(notes[0].start == doctest::Approx(0.0));
+    CHECK(notes[2].start == doctest::Approx(2.0));
+    CHECK(notes[2].expression[0].at == doctest::Approx(0.5));
+    // Two chosen notes swap places and leave the third alone.
+    CHECK(mirrorNotes(notes, {0, 1}, NoteMirror::Time) == 2);
+    CHECK(notes[0].start == doctest::Approx(1.0));
+    CHECK(notes[1].start == doctest::Approx(0.0));
+    CHECK(notes[2].start == doctest::Approx(2.0));
+    // Upside down around the middle of 60 and 67: the ends swap, 64 becomes 63.
+    CHECK(mirrorNotes(notes, {}, NoteMirror::Pitch) == 3);
+    CHECK(notes[0].pitch == 67);
+    CHECK(notes[1].pitch == 63);
+    CHECK(notes[2].pitch == 60);
+    std::vector<ClipNote> one = {{0.0, 1.0, 60, 0.8f}};
+    CHECK(mirrorNotes(one, {}, NoteMirror::Pitch) == 0);
+    CHECK(mirrorNotes(one, {}, NoteMirror::Time) == 0);
+
+    // Velocities: scale and offset, kept in range.
+    std::vector<ClipNote> v = {{0.0, 1.0, 60, 0.5f}, {1.0, 1.0, 62, 0.9f}, {3.0, 1.0, 64, 0.2f}};
+    CHECK(changeNoteVelocities(v, {}, {1.5, 0.0}) == 3);
+    CHECK(v[0].velocity == doctest::Approx(0.75f));
+    CHECK(v[1].velocity == doctest::Approx(1.0f));
+    CHECK(v[2].velocity == doctest::Approx(0.3f));
+    CHECK(changeNoteVelocities(v, {2}, {1.0, -0.5}) == 1);
+    CHECK(v[2].velocity == doctest::Approx(0.01f));
+    CHECK(changeNoteVelocities(v, {}, {1.0, 0.0}) == 0);
+    // A ramp follows where the notes start, not how many there are.
+    CHECK(changeNoteVelocities(v, {}, {1.0, 0.0, 0.2, 0.8}) == 3);
+    CHECK(v[0].velocity == doctest::Approx(0.2f));
+    CHECK(v[1].velocity == doctest::Approx(0.4f));
+    CHECK(v[2].velocity == doctest::Approx(0.8f));
+    CHECK(changeNoteVelocities(v, {}, {1.0, 0.0, 0.6, 0.6}) == 3);
+    CHECK(v[1].velocity == doctest::Approx(0.6f));
+
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string c = s.addMidiClip(t, 0.0, 4.0, {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 64, 0.8f}, {2.0, 2.0, 67, 0.8f}});
+    auto clip = [&] { return s.state().tracks.back().clips[0]; };
+    const size_t steps = s.history().undo.size();
+    CHECK(s.mirrorClip(t, c, NoteMirror::Time) == 3);
+    CHECK(s.history().undo.back() == "Reverse");
+    CHECK(clip().notes[2].start == doctest::Approx(0.0));
+    CHECK(s.mirrorClip(t, c, NoteMirror::Pitch) == 3);
+    CHECK(s.history().undo.back() == "Invert");
+    CHECK(clip().notes[0].pitch == 67);
+    VelocityChange softer;
+    softer.scale = 0.5;
+    CHECK(s.changeClipVelocities(t, c, softer, {0}) == 1);
+    CHECK(s.history().undo.back() == "Velocity");
+    CHECK(clip().notes[0].velocity == doctest::Approx(0.4f));
+    CHECK(clip().notes[1].velocity == doctest::Approx(0.8f));
+    CHECK(s.history().undo.size() == steps + 3);
+    // Nothing to change: no undo step. No such clip: -1.
+    CHECK(s.changeClipVelocities(t, c, VelocityChange{}) == 0);
+    CHECK(s.history().undo.size() == steps + 3);
+    CHECK(s.mirrorClip(t, "nothing", NoteMirror::Time) == -1);
+    REQUIRE(s.undo());
+    REQUIRE(s.undo());
+    REQUIRE(s.undo());
+    CHECK(clip().notes[0].start == doctest::Approx(0.0));
+    CHECK(clip().notes[0].pitch == 60);
+    CHECK(clip().notes[0].velocity == doctest::Approx(0.8f));
+}
+
+TEST_CASE("chords to a clip: the chord lane as block chords or a bass line or an arpeggio") {
+    using namespace signalbox;
+    // C for two bars, then F/A, a bar with no chord, then G7.
+    std::vector<ChordPoint> chords = {{0.0, 0, "maj"}, {8.0, 5, "maj", 9}, {12.0, 0, "none"}, {16.0, 7, "7"}};
+    auto block = notesFromChords(chords, 0.0, 20.0, ChordPart::Chords);
+    // C is played at each of its two bars; every tone sits from F3 (53) up to E4 (64).
+    REQUIRE(block.size() == 3 + 3 + 3 + 4);
+    for (const auto& n : block) {
+        CHECK(n.pitch >= 53);
+        CHECK(n.pitch <= 64);
+    }
+    auto pitchesAt = [](const std::vector<ClipNote>& notes, double at) {
+        std::vector<int> out;
+        for (const auto& n : notes)
+            if (std::abs(n.start - at) < 1e-9) out.push_back(n.pitch);
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    CHECK(pitchesAt(block, 0.0) == std::vector<int>{55, 60, 64});  // G3 C4 E4
+    CHECK(pitchesAt(block, 4.0) == std::vector<int>{55, 60, 64});
+    CHECK(pitchesAt(block, 8.0) == std::vector<int>{53, 57, 60});  // F3 A3 C4: two tones stay near
+    CHECK(pitchesAt(block, 12.0).empty());                         // no chord
+    CHECK(pitchesAt(block, 16.0) == std::vector<int>{53, 55, 59, 62});
+    CHECK(block[0].length < 4.0);  // a breath before the next
+    CHECK(block[0].length > 3.5);
+
+    auto bass = notesFromChords(chords, 0.0, 20.0, ChordPart::Bass);
+    REQUIRE(bass.size() == 4);
+    CHECK(bass[0].pitch == 36);  // C2
+    CHECK(bass[2].pitch == 33);  // the A under F/A
+    CHECK(bass[3].pitch == 31);  // G1
+    CHECK(bass[3].start == 16.0);
+
+    // An arpeggio from the middle of the first chord: starts are counted from `from`.
+    auto arp = notesFromChords(chords, 2.0, 4.0, ChordPart::Arpeggio);
+    REQUIRE(arp.size() == 4);
+    CHECK(arp[0].start == 0.0);
+    CHECK(arp[0].pitch == 60);
+    CHECK(arp[1].pitch == 64);
+    CHECK(arp[2].pitch == 67);
+    CHECK(arp[3].pitch == 60);
+    CHECK(arp[3].start == doctest::Approx(1.5));
+    CHECK(notesFromChords(chords, 4.0, 4.0, ChordPart::Chords).empty());
+    CHECK(notesFromChords({}, 0.0, 8.0, ChordPart::Chords).empty());
+
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string audio = s.addTrack(TrackKind::Audio, "Voice");
+    const std::string clock = s.state().tracks.back().clock;
+    std::string error;
+    // No chords yet.
+    CHECK(s.clipFromChords(t, ChordPart::Chords, -1.0, -1.0, error).empty());
+    CHECK_FALSE(error.empty());
+    REQUIRE_MESSAGE(s.setChords(clock, chords, error), error);
+    const size_t steps = s.history().undo.size();
+    auto track = [&] {
+        for (const auto& tr : s.state().tracks)
+            if (tr.id == t) return tr;
+        return TrackInfo{};
+    };
+    // Every chord, to the end of the bar the last one starts in.
+    const std::string id = s.clipFromChords(t, ChordPart::Chords, -1.0, -1.0, error);
+    REQUIRE_MESSAGE(!id.empty(), error);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Chords to clip");
+    REQUIRE(track().clips.size() == 1);
+    CHECK(track().clips[0].name == "Chords");
+    CHECK(track().clips[0].start == 0.0);
+    CHECK(track().clips[0].length == doctest::Approx(20.0));
+    CHECK(track().clips[0].notes.size() == 13);
+    REQUIRE(s.undo());
+    CHECK(track().clips.empty());
+    // A stretch of it, as a bass line.
+    const std::string low = s.clipFromChords(t, ChordPart::Bass, 8.0, 12.0, error);
+    REQUIRE_MESSAGE(!low.empty(), error);
+    CHECK(track().clips[0].name == "Bass line");
+    CHECK(track().clips[0].start == 8.0);
+    CHECK(track().clips[0].length == doctest::Approx(4.0));
+    REQUIRE(track().clips[0].notes.size() == 1);
+    CHECK(track().clips[0].notes[0].pitch == 33);
+    // Refused: an audio track, a stretch where no chord sounds.
+    CHECK(s.clipFromChords(audio, ChordPart::Chords, -1.0, -1.0, error).empty());
+    CHECK(s.clipFromChords(t, ChordPart::Chords, 12.0, 16.0, error).empty());
+    CHECK(s.clipFromChords("nothing", ChordPart::Chords, -1.0, -1.0, error).empty());
+}
+
 TEST_CASE("legato and humanize: note tools that edit a clip in one undo step") {
     std::vector<ClipNote> line = {{0.0, 0.25, 60, 0.8f}, {1.0, 3.0, 64, 0.8f}, {1.0, 0.1, 67, 0.8f}, {2.5, 0.25, 62, 0.8f}};
     CHECK(legatoNotes(line) == 3);

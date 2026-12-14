@@ -627,6 +627,13 @@ public:
     // and the clock has no key there.
     int transposeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey = false,
                       const std::vector<int>& which = {});
+    // Plays a MIDI clip's notes backwards or turns them upside down (see
+    // mirrorNotes; undoable, "Reverse" or "Invert"), and changes their
+    // velocities (see changeNoteVelocities; undoable, "Velocity"). Each
+    // returns how many notes changed, or -1 when there is no such MIDI clip.
+    int mirrorClip(const std::string& trackId, const std::string& clipId, NoteMirror axis, const std::vector<int>& which = {});
+    int changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
+                             const std::vector<int>& which = {});
     // Half speed, double speed and anything between (see scaleNoteTimes;
     // undoable, "Change speed"). With `which` empty the whole clip is
     // stretched: its notes, controller points, length, loop and offset, so
@@ -752,6 +759,13 @@ public:
     // that falls inside it: clips on tracks with different clocks cut at the
     // same moment. One undo step. Returns the new right-hand pieces.
     std::vector<ClipRef> splitClipsAt(const std::vector<ClipRef>& clips, std::vector<double> seconds);
+    // Writes the chords along the track's clock into a new MIDI clip on the
+    // track: block chords, a bass line or an arpeggio (see notesFromChords).
+    // `from` and `to` are quarters of that clock; a negative `from` starts at
+    // the first chord, and a `to` at or before `from` ends with the bar the
+    // last chord starts in. One undo step. Returns the clip's id, or empty
+    // with `error` (no chords, not a MIDI track, nothing sounds there).
+    std::string clipFromChords(const std::string& trackId, ChordPart part, double from, double to, std::string& error);
     // ---- time edits across the whole arrangement (SessionTimeEdit.cpp).
     // Times are seconds from the timeline start, so tracks on different
     // clocks move together. Each cuts clips that an edge falls inside, then
