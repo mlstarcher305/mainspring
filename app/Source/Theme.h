@@ -62,6 +62,8 @@ public:
     juce::Font getLabelFont(juce::Label&) override;
     juce::Font getComboBoxFont(juce::ComboBox&) override;
     juce::Font getPopupMenuFont() override;
+    // Linear faders have a 12 px cap, so their travel stops half a cap from each end.
+    int getSliderThumbRadius(juce::Slider& s) override;
     void drawLinearSlider(juce::Graphics&, int x, int y, int width, int height, float pos, float minPos, float maxPos,
                           juce::Slider::SliderStyle, juce::Slider&) override;
     void drawRotarySlider(juce::Graphics&, int x, int y, int width, int height, float pos, float startAngle,

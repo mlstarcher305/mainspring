@@ -22,6 +22,7 @@
 #include "DeviceView.h"
 #include "DrumMachineView.h"
 #include "ExtensionPage.h"
+#include "ExportPanel.h"
 #include "MixerView.h"
 #include "AudioEditor.h"
 #include "FloatingPanel.h"
@@ -243,6 +244,8 @@ private:
     void exportMix(double fromSeconds = 0.0, double toSeconds = -1.0, const juce::String& part = {});
     void exportStretch(double fromSeconds, double toSeconds, const juce::String& name) override { exportMix(fromSeconds, toSeconds, name); }
     bool exportWatch_ = false;
+    std::unique_ptr<ExportPanel> exportPanel_;
+    std::vector<std::string> exportBounce_;  // groups to bounce, kept between exports
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
     // Racks (RackPanel): devices to add to a chain, a device's own window,
     // and the rack items of a slot menu (new rack, group into rack, presets).

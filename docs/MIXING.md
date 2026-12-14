@@ -23,15 +23,21 @@ drag the tab bar to make it taller and double-click the bar to fold it back to t
 group tree: what is inside a group sits just left of the group's strip, and the group's **hide** button
 folds it away. Groups going straight to outputs (Main) stay pinned on the right.
 
-Each strip shows, from the top: its clock (the colour bar and badge) and groups, its slots (click one to
-load or clear it), **Sends** (pick buses, pre or post fader) and **auto** (play its automation), then its
-knobs, its main fader with a peak/RMS meter, its buttons, and its output (pick a group or a pair of
-outputs). Click a strip's name for its menu: move it into a group, make a new group or VCA around it,
+Each strip shows, from the top: its clock (the colour bar and badge), its slots (click one to load or clear
+it), **Sends** (pick buses, pre or post fader) and **auto** (play its automation), then **pan** as a slider
+across the strip (it fills from the centre; double-click centres it), any pinned knobs, then the **fader**
+and the peak/RMS meter side by side, filling the height that is left, the volume as a **dB number** under
+them, its buttons, and its **output**. The fader moves on the meter's own scale (-60 dB at the bottom is
+-inf, +6 at the top), so 0 dB on the fader sits level with 0 on the meter; drag it, or drag or type the
+number, which also reads out where the fader is (and is how to go above +6 dB, up to the gain's limit). The output is the strip's one destination: a group (listed
+under **Groups**), a pair of outputs (**Outputs**) or None. Being in a group and going to it are the same
+thing, so the output is the only place a strip shows the group it is in. Click a strip's name for its menu: move it into a group, make a new group or VCA around it,
 switch a group between sum, VCA and link, ungroup, a knob for any plugin or Faust parameter, plugin
-editors. The header has **+ Group** (an empty group, for example a reverb return), **Groups** (the mix
-outputs, groups to bounce when exporting, ungrouping), export, and the loudness of the mix outputs
-(momentary, short-term and integrated LUFS, and the highest true peak); click it for the full loudness
-meter. Every sum group's strip, and its row in the track list, also shows its short-term and integrated
+editors. The header shows only the loudness of the mix outputs (momentary, short-term and integrated LUFS, and the
+highest true peak; click it for the full loudness meter) and export progress. Right-click the header or the
+empty space beside the strips for **New empty group** (for example a reverb return), **Mix outputs** and
+**Ungroup**. Export is **File > Export Mix** (see below); normalizing one clip is in an audio clip's
+right-click menu and in the audio editor's. Every sum group's strip, and its row in the track list, also shows its short-term and integrated
 loudness; click that for the group's full meter.
 
 **Strips line up.** Every strip in the view is the same height and reserves the same rows: an instrument
@@ -39,8 +45,9 @@ row (blank on audio tracks and groups when any MIDI track shows one), as many in
 chain, the same number of knob and button rows, and the same space for a group's loudness badge and a
 latency readout. A strip with a shorter chain shows its **+ effect** after its last effect and empty slot
 rows below it; click an empty row, or drop an effect or plugin on it, to add after the last effect. So the
-meter is always the same size, and pan, the dB number, M/S and the output sit at the same height on every
-strip. The rows are worked out in `app/Source/StripRows.h` (`alignRows`), tested in `tests/strip_rows_tests.cpp`.
+fader and meter are always the same size, and pan, the dB number, M/S and the output sit at the same height
+on every strip. A sum group's loudness badge and the latency readout sit above the fader, so M/S stay right
+above the output. The rows are worked out in `app/Source/StripRows.h` (`alignRows`), tested in `tests/strip_rows_tests.cpp`.
 
 ## The device chain
 
@@ -340,22 +347,28 @@ own delay in the mix view. Faust and built-in modules add none.
 
 ## Export
 
-The **Export...** button in the mix view, or `export.start`, renders the project offline (faster than real
+**File > Export Mix...** (or a marker's **Export this section...**, or `export.start`) renders the project offline (faster than real
 time, in the background, while you keep working) to:
 
 - the **mix**: what reaches the mix outputs, and/or
 - **stems**: one file per track and per group, lined up sample for sample with the mix (a group that is the
   only thing reaching the mix outputs is the mix itself, so it gets no stem), and/or
-- **groups**: chosen groups, one file each (Groups > Bounce when exporting, or `groups` in `export.start`).
+- **groups**: chosen groups, one file each (the **Bounce** ticks in the export panel, or `groups` in `export.start`).
+
+In the app, File > Export Mix opens the export panel: the format, **Stems**, **Only the loop** (or only the
+section, from a marker), **Normalize** and a **Bounce** tick per sum group, then **Export...** asks for the
+mix's file name; stems and bounced groups go in the same folder. The format starts at the default chosen in
+**Settings > Audio & MIDI > Export format**; Stems and Normalize start as they were last time (kept in
+`export.json` in Signalbox's app data folder). While an export runs, File > Export Mix cancels it.
 
 Formats: WAV 16-bit (dithered), 24-bit, or 32-bit float; FLAC 16 (dithered) or 24-bit. By default it runs from
 the start to the end of the last clip plus two seconds of tail; `startSeconds`, `endSeconds` and
-`tailSeconds` change that. In the app, tick **Loop only** beside Export (**Only the loop** in the Export menu when the mix view is narrow) to render just the stretch
+`tailSeconds` change that. In the app, tick **Only the loop** to render just the stretch
 between the loop's ends (it does not matter whether looping is on): one section of the song, or a loop to use
 elsewhere. Progress arrives as `export.progress` events. Files are named after the project
 (or `name`), and stems add the track or group name: `My song.wav`, `My song - Bass.wav`.
 
-**Normalize** (the tick box beside Loop only, the same item in the Export menu, or `normalize` in
+**Normalize** (the tick in the export panel, or `normalize` in
 `export.start`, a peak in dBFS such as `-1`) turns the files up or down after rendering so that the mix peaks
 at that level. The app uses -1 dBFS. One gain is measured on the mix and used for every file, so stems and
 bounced groups still add up to the mix. The status line and `gainDb` in the export status say how much it

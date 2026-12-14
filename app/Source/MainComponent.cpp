@@ -1641,46 +1641,24 @@ void MainComponent::addDrumTrack() {
     log("Added a drum track.");
 }
 
-// File > Export Mix: pick a file name, render the whole song to it. A
-// marker's "Export this section..." gives the stretch and the section's name.
+// File > Export Mix: the export panel (format, stems, the loop or a
+// section, normalize, groups to bounce), then a file name. A marker's
+// "Export this section..." gives the stretch and the section's name. While an
+// export runs, the same command cancels it.
 void MainComponent::exportMix(double fromSeconds, double toSeconds, const juce::String& part) {
     if (session_->exportStatus().running) {
         session_->cancelExport();
         log("Export cancelled.");
         return;
     }
-    const juce::File project(session_->state().projectPath);
-    auto name = project == juce::File() ? juce::String("song") : project.getFileNameWithoutExtension();
-    if (part.isNotEmpty()) name += " - " + juce::File::createLegalFileName(part);
-    const auto start = project == juce::File() ? juce::File::getSpecialLocation(juce::File::userMusicDirectory)
-                                               : project.getParentDirectory();
-    chooser_ = std::make_unique<juce::FileChooser>("Export the mix as a WAV file", start.getChildFile(name + ".wav"),
-                                                   "*.wav;*.flac");
-    chooser_->launchAsync(
-        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles |
-            juce::FileBrowserComponent::warnAboutOverwriting,
-        [safe = juce::Component::SafePointer<MainComponent>(this), fromSeconds, toSeconds](const juce::FileChooser& fc) {
-            if (!safe) return;
-            auto file = fc.getResult();
-            if (file == juce::File()) return;
-            const bool flac = file.hasFileExtension("flac");
-            if (!flac && !file.hasFileExtension("wav")) file = file.withFileExtension("wav");
-            ExportOptions o;
-            o.folder = file.getParentDirectory().getFullPathName().toStdString();
-            o.name = file.getFileNameWithoutExtension().toStdString();
-            o.format = flac ? "flac24" : "wav24";
-            if (toSeconds > fromSeconds) {
-                o.startSeconds = fromSeconds;
-                o.endSeconds = toSeconds;
-            }
-            std::string error;
-            if (!safe->session_->startExport(o, error)) {
-                safe->log("Export failed: " + juce::String(error));
-                return;
-            }
-            safe->exportWatch_ = true;
-            safe->log("Exporting to " + file.getFullPathName() + " ...");
+    if (workbench_.modalShowing()) workbench_.closeModal(true);
+    exportPanel_ = std::make_unique<ExportPanel>(
+        *session_, exportBounce_, fromSeconds, toSeconds, part, [this](const juce::String& line) { log(line); },
+        [this] {
+            exportWatch_ = true;
+            workbench_.closeModal();
         });
+    workbench_.showModal("Export", *exportPanel_, ExportPanel::kWidth, exportPanel_->preferredHeight());
 }
 
 void MainComponent::openDemo() {
@@ -3297,7 +3275,7 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.addDefaultKeypress('s', cmd | shift);
             break;
         case cmdExportMix:
-            info.setInfo("Export Mix...", "Render the whole song to a WAV file", "File", 0);
+            info.setInfo("Export Mix...", "Render the song (or the loop) to WAV or FLAC, with stems and bounced groups if you like", "File", 0);
             info.addDefaultKeypress('e', cmd | shift);
             break;
         case cmdDemoTwoClocks:

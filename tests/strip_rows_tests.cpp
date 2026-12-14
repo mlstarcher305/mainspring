@@ -43,6 +43,16 @@ TEST_SUITE("striprows") {
         CHECK(alignRows({}) == StripRows{});
     }
 
+    TEST_CASE("a pan slider on one strip gives every strip the pan row") {
+        StripRows track, vca;
+        track.pan = 1;
+        track.volume = 1;
+        vca.volume = 1;  // a VCA group has no pan
+        const auto shared = alignRows({track, vca});
+        CHECK(shared.pan == 1);
+        CHECK(shared.knobRows == 0);  // pan is its own row, not a knob
+    }
+
     TEST_CASE("effect rows stop where the meter needs the room") {
         StripRows s;
         s.effects = 12;

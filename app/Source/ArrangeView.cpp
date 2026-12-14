@@ -2212,6 +2212,13 @@ private:
         if (c.type != Clip::Type::Midi) {
             m.addItem(11, "Edit audio...");
             {
+                // Ids 200..203: one gain so the clip peaks at that level.
+                juce::PopupMenu norm;
+                const char* levels[] = {"0 dBFS", "-1 dBFS", "-3 dBFS", "-6 dBFS"};
+                for (int i = 0; i < 4; ++i) norm.addItem(200 + i, levels[i]);
+                m.addSubMenu("Normalize to", norm);
+            }
+            {
                 // Ids 25..29: the song's tempo from this clip's length.
                 juce::PopupMenu tempo;
                 const int counts[] = {1, 2, 4, 8, 16};
@@ -2452,6 +2459,11 @@ private:
             if (r == 9) s.setClipStretch(t, clip.id, !clip.stretch);
             if (r == 10) safe->askSourceTempo(clip);
             if (r == 8) s.setClipFades(t, clip.id, 0.01, 0.01);
+            if (r >= 200 && r <= 203) {
+                std::string error;
+                const double peak[] = {0.0, -1.0, -3.0, -6.0};
+                if (!s.normalizeClip(t, clip.id, peak[r - 200], error)) safe->owner_.host_.log("Couldn't normalize: " + juce::String(error));
+            }
             if (r >= 39 && r < 46) {
                 const double lengths[] = {0.0, 0.005, 0.02, 0.05, 0.1, 0.25, 0.5};
                 std::string error;

@@ -28,6 +28,7 @@ target_sources(SignalboxApp PRIVATE
   Source/ModulationPanel.cpp
   Source/RackPanel.cpp
   Source/AudioEditor.cpp
+  Source/ExportPanel.cpp
   Source/MixerView.cpp
   Source/LoudnessView.cpp
   Source/ExtensionManager.cpp
