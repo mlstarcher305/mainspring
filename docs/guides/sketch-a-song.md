@@ -30,9 +30,11 @@ ordinary clip to open and change afterwards.
    sevenths or ninths.
 5. **Turn the section into a song.** Right-click the ruler at bar 1,
    **Add marker here**, then right-click the marker and choose
-   **Sketch a song from this section**. Six sections follow one another:
-   Intro, Verse, Chorus, Breakdown, Chorus, Outro, with parts sitting out
-   (no drums or bass in the intro, no lead in the verse, and so on).
+   **Sketch a song from this section** > **A short song**. Six sections
+   follow one another: Intro, Verse, Chorus, Breakdown, Chorus, Outro, with
+   parts sitting out (no drums or bass in the intro, no lead in the verse,
+   and so on). The same submenu has a longer song with a bridge and a dance
+   track with builds and drops (`form: 'long'` or `'dance'` in a script).
 6. **Shape it.** Everything on a marker's menu works on its section:
    **Tracks in this section** brings a part back or sends one out,
    **Make this section** twice or half as long, **Transpose this section**,

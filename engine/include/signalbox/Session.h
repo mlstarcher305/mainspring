@@ -1004,7 +1004,10 @@ public:
     // pitched parts remain. A section is never left silent. Returns the six
     // markers in order; empty with `error` when there is no such section or
     // fewer than two tracks play in it. One undo step.
-    std::vector<std::string> sketchSong(const std::string& markerId, std::string& error);
+    // `form` picks the layout: "song" (the six above), "long" (Intro, Verse,
+    // Chorus, Verse, Chorus, Bridge, Chorus, Outro) or "dance" (Intro, Build,
+    // Drop, Break, Build, Drop, Outro, where the bass waits for the drop).
+    std::vector<std::string> sketchSong(const std::string& markerId, std::string& error, const std::string& form = "song");
     // Moves the whole song to another key: every clock's key, key changes and
     // chords, and the notes of every MIDI clip on `trackIds`, by `semitones`
     // (-24 to 24, not 0). With no tracks named, every track that

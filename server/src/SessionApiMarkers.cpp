@@ -141,7 +141,7 @@ void SessionApi::bindMarkers() {
         const std::string id = p["id"].get<std::string>();
         find(id);
         std::string error;
-        const std::vector<std::string> made = session_.sketchSong(id, error);
+        const std::vector<std::string> made = session_.sketchSong(id, error, p.value("form", std::string("song")));
         if (made.empty()) throw ApiError(errc::InvalidValue, error);
         json markers = json::array();
         for (const auto& m : made) markers.push_back(markerJson(find(m)));

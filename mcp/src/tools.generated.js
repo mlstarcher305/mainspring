@@ -8036,7 +8036,7 @@ export const tools = [
   {
     "name": "markers_sketchSong",
     "method": "markers.sketchSong",
-    "description": "Turn one section into the sketch of a whole song.\n\nStart from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A loop becomes six sections): {\"id\":\"m1\"}",
+    "description": "Turn one section into the sketch of a whole song.\n\nStart from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A loop becomes six sections): {\"id\":\"m1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -8045,6 +8045,16 @@ export const tools = [
           "minLength": 1,
           "maxLength": 64,
           "description": "The marker the section starts at."
+        },
+        "form": {
+          "type": "string",
+          "enum": [
+            "song",
+            "long",
+            "dance"
+          ],
+          "default": "song",
+          "description": "The layout of the song. Default song."
         }
       },
       "required": [

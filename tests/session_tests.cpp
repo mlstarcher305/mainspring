@@ -4492,6 +4492,69 @@ TEST_CASE("one section becomes the sketch of a song with parts sitting out") {
     CHECK(solo.sketchSong("nothing", error).empty());
 }
 
+TEST_CASE("a song sketch in the long and the dance form names its sections and keeps the bass for the drop") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    ClipNote n;
+    n.start = 0.0;
+    n.length = 1.0;
+    n.velocity = 0.8f;
+    s.addMidiClip(kit, 0.0, 4.0);
+    int pitch = 36;
+    for (const auto& t : {bass, keys, lead}) {
+        n.pitch = pitch;
+        pitch += 24;
+        REQUIRE(s.setClipNotes(t, s.addMidiClip(t, 0.0, 4.0), {n}));
+    }
+    std::string error;
+    const std::string loop = s.addMarker(0.0, "Loop");
+    REQUIRE(!loop.empty());
+    CHECK(s.sketchSong(loop, error, "waltz").empty());
+    const size_t steps = s.history().undo.size();
+
+    const auto names = [&](const std::vector<std::string>& ids) {
+        std::vector<std::string> out;
+        for (const auto& id : ids)
+            for (const auto& m : s.markers())
+                if (m.id == id) out.push_back(m.name);
+        return out;
+    };
+    // Whether a track's clip in the nth section (each as long as the loop) is muted.
+    const auto muted = [&](const std::string& track, int section) {
+        double len = 0.0;
+        for (const auto& t : s.state().tracks)
+            if (t.id == kit) len = t.clips.front().length;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (std::abs(c.start - section * len) < 1e-6) return c.muted;
+        return false;
+    };
+    const auto dance = s.sketchSong(loop, error, "dance");
+    CHECK(names(dance) == std::vector<std::string>{"Intro", "Build", "Drop", "Break", "Build", "Drop", "Outro"});
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(muted(bass, 0));
+    CHECK(muted(lead, 0));
+    CHECK(!muted(kit, 0));
+    CHECK(muted(bass, 1));
+    CHECK(!muted(lead, 1));
+    for (const auto& t : {kit, bass, keys, lead}) CHECK(!muted(t, 2));
+    CHECK(muted(kit, 3));
+    CHECK(!muted(keys, 3));
+    s.undo();
+    const auto longer = s.sketchSong(loop, error, "long");
+    CHECK(names(longer) == std::vector<std::string>{"Intro", "Verse", "Chorus", "Verse", "Chorus", "Bridge", "Chorus", "Outro"});
+    CHECK(muted(kit, 5));
+    CHECK(muted(lead, 5));
+    CHECK(!muted(bass, 5));
+}
+
 TEST_CASE("parts from the chords fill every empty track of the clock") {
     using namespace signalbox;
     Session s;

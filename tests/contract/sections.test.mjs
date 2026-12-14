@@ -212,6 +212,18 @@ test('a loop becomes six named sections with parts sitting out, and one undo tak
     assert.equal((await ok(s, 'markers.list', {})).markers.length, 1);
     assert.equal((await ok(s, 'tracks.get', { track: keys })).clips.length, 1);
 
+    // The dance form: the bass waits for each drop and the break has no drums.
+    const dance = (await ok(s, 'markers.sketchSong', { id: loop.id, form: 'dance' })).markers;
+    assert.deepEqual(dance.map((m) => m.name), ['Intro', 'Build', 'Drop', 'Break', 'Build', 'Drop', 'Outro']);
+    assert.deepEqual(await sounding(bass), [2, 5]);
+    assert.deepEqual(await sounding(kit), [0, 1, 2, 4, 5, 6]);
+    assert.deepEqual(await sounding(lead), [1, 2, 3, 4, 5]);
+    await ok(s, 'project.undo', {});
+    const long = (await ok(s, 'markers.sketchSong', { id: loop.id, form: 'long' })).markers;
+    assert.deepEqual(long.map((m) => m.name), ['Intro', 'Verse', 'Chorus', 'Verse', 'Chorus', 'Bridge', 'Chorus', 'Outro']);
+    await ok(s, 'project.undo', {});
+    assert.equal((await s.rpc('markers.sketchSong', { id: loop.id, form: 'waltz' })).error?.code, -32602);
+
     const alone = await ok(s, 'markers.add', { seconds: 60, name: 'Nothing here' });
     assert.ok((await s.rpc('markers.sketchSong', { id: alone.id })).error, 'no section after the last clip');
   }));

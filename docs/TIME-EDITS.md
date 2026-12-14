@@ -105,7 +105,11 @@ Right-click a marker:
   everything else on this menu (move, duplicate, transpose, twice as long) then shapes the song. Drums are
   trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the
   lead the one with the highest. It needs clips on two tracks or more. Over the API this is
-  `markers.sketchSong` with the marker's `id`; it returns the six markers.
+  `markers.sketchSong` with the marker's `id`; it returns the markers. The menu offers two more
+  layouts, and the API takes them as `form`: **A longer song** (`long`: Intro, Verse, Chorus, Verse, Chorus,
+  Bridge, Chorus, Outro, the bridge without drums or lead) and **A dance track** (`dance`: Intro, Build, Drop,
+  Break, Build, Drop, Outro, where the bass waits for each drop, the lead joins in the builds and the break
+  has no drums). The short song above is `song`.
 - **Insert a section before this one** opens 1, 2, 4, 8 or 16 empty bars where the marker is: the marker
   and everything after it move later on every track, and a new marker called Section starts the gap, ready
   to be renamed and filled. This is how a bridge or a longer intro gets its room. Over the API this is

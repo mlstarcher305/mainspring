@@ -3531,10 +3531,11 @@ signalbox markers break-before m2
 Turn one section into the sketch of a whole song.
 
 ```
-signalbox markers sketch-song <id>
+signalbox markers sketch-song <id> [--form <string>]
 ```
 
 - `<id>` (string): The marker the section starts at.
+- `--form` ("song" | "long" | "dance"): The layout of the song. Default song.
 
 Example, a loop becomes six sections:
 

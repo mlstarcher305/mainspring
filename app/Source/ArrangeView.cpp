@@ -1138,10 +1138,19 @@ private:
             std::string error;
             if (safe && safe->owner_.host_.session().duplicateSection(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
         });
-        menu.addItem("Sketch a song from this section", open && section, false, [safe, marker] {
-            std::string error;
-            if (safe && safe->owner_.host_.session().sketchSong(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
-        });
+        {
+            // One section with every part playing becomes the outline of a song: copies, named, with parts sitting out.
+            juce::PopupMenu forms;
+            const std::pair<const char*, const char*> layouts[] = {{"A short song (six sections)", "song"},
+                                                                   {"A longer song (eight sections)", "long"},
+                                                                   {"A dance track (build, drop, break)", "dance"}};
+            for (const auto& [label, form] : layouts)
+                forms.addItem(label, [safe, marker, form = std::string(form)] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().sketchSong(marker.id, error, form).empty()) safe->owner_.host_.log(juce::String(error));
+                });
+            menu.addSubMenu("Sketch a song from this section", forms, open && section);
+        }
         {
             // Only when another section carries this one's name.
             bool twin = false;
