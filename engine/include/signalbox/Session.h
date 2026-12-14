@@ -686,6 +686,13 @@ public:
     // `times` copies (1..64) one after another from the clip's end, as one undo
     // step. Returns the copies' ids in order, empty when refused.
     std::vector<std::string> repeatClip(const std::string& trackId, const std::string& clipId, int times);
+    // Copies of the clip one after another from its end up to a time (seconds
+    // from the timeline start; negative: where the last clip of the project
+    // ends), or up to the next clip on its lane when that comes first. The last
+    // copy is cut short to end there. At most 256 copies, one undo step.
+    // Returns the copies' ids in order; empty with `error` set when refused.
+    std::vector<std::string> repeatClipUntil(const std::string& trackId, const std::string& clipId, double untilSeconds,
+                                             std::string& error);
     bool setClipLoop(const std::string& trackId, const std::string& clipId, double loopLength);  // MIDI; 0 = off
     // Writes a MIDI clip as a text pattern (PatternText.h): the text becomes
     // its notes and the clip loops over the pattern's cycles. `cycleQuarters`

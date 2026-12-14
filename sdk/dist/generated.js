@@ -436,8 +436,8 @@ export class GeneratedApi {
          */
         duplicate: (params) => this.caller.call("clips.duplicate", params ?? {}),
         /**
-         * Repeat a clip: copies one after another from its end.
-         * Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.
+         * Repeat a clip: copies one after another from its end, a number of them or up to a time.
+         * Puts copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. With `times`, that many copies; a clip already there is pushed along, as with any clip put on top of another. With `until` or `toEnd`, as many copies as it takes to reach that time (256 at most), the last one cut short to end there; the next clip on the clip's lane is a wall, and the copies stop at it. Give at most one of `times`, `until` and `toEnd`. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         repeat: (params) => this.caller.call("clips.repeat", params ?? {}),

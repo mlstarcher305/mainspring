@@ -15763,8 +15763,8 @@
     },
     {
       "name": "clips.repeat",
-      "summary": "Repeat a clip: copies one after another from its end.",
-      "description": "Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.",
+      "summary": "Repeat a clip: copies one after another from its end, a number of them or up to a time.",
+      "description": "Puts copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. With `times`, that many copies; a clip already there is pushed along, as with any clip put on top of another. With `until` or `toEnd`, as many copies as it takes to reach that time (256 at most), the last one cut short to end there; the next clip on the clip's lane is a wall, and the copies stop at it. Give at most one of `times`, `until` and `toEnd`. One undo step.",
       "params": [
         {
           "name": "track",
@@ -15784,12 +15784,29 @@
         },
         {
           "name": "times",
-          "description": "How many copies. 1 when left out.",
+          "description": "How many copies. 1 when `until` and `toEnd` are left out too.",
           "required": false,
           "schema": {
             "type": "integer",
             "minimum": 1,
             "maximum": 64
+          }
+        },
+        {
+          "name": "until",
+          "description": "Fill up to this time, in seconds from the timeline start.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "toEnd",
+          "description": "Fill up to where the last clip of the project ends.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
           }
         }
       ],
@@ -15895,6 +15912,87 @@
             "/clips/0/start",
             "/clips/2/start",
             "/clips/2/length"
+          ]
+        },
+        {
+          "name": "Fill three and a half bars after a one-bar clip",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "until",
+              "value": 9
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "id": "c2",
+                  "type": "midi",
+                  "name": "",
+                  "muted": false,
+                  "lane": 0,
+                  "start": 4,
+                  "length": 4,
+                  "notes": []
+                },
+                {
+                  "id": "c3",
+                  "type": "midi",
+                  "name": "",
+                  "muted": false,
+                  "lane": 0,
+                  "start": 8,
+                  "length": 4,
+                  "notes": []
+                },
+                {
+                  "id": "c4",
+                  "type": "midi",
+                  "name": "",
+                  "muted": false,
+                  "lane": 0,
+                  "start": 12,
+                  "length": 4,
+                  "notes": []
+                },
+                {
+                  "id": "c5",
+                  "type": "midi",
+                  "name": "",
+                  "muted": false,
+                  "lane": 0,
+                  "start": 16,
+                  "length": 2,
+                  "notes": []
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/clips/0/start",
+            "/clips/2/start",
+            "/clips/2/length",
+            "/clips/3/start",
+            "/clips/3/length"
           ]
         },
         {

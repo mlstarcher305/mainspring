@@ -83,10 +83,14 @@ await sb.tracks.update({ track: "bass", colour: -1 });  // its kind's colour aga
 
 Right-click a clip and choose **Repeat** to put 2, 3, 4, 8 or 16 more of it on the track, one after another
 from its end: a one-bar beat becomes a verse in one step, and one undo takes the copies away. A clip that
-was in the way is pushed along after them. **Rename...** asks for the clip's name, the text drawn on it.
+was in the way is pushed along after them. The same menu has **To fill the time selection** and **To the
+end of the song**: as many copies as it takes to get there, the last one cut short to end on the spot. These
+two stop at the next clip on the lane and leave it where it is. **Rename...** asks for the clip's name, the text drawn on it.
 
 ```js
 const { clips } = await sb.clips.repeat({ track: "drums", clip: "c1", times: 7 });  // eight bars from one
+await sb.clips.repeat({ track: "bass", clip: "c4", until: 96 });   // up to 96 seconds in
+await sb.clips.repeat({ track: "bass", clip: "c4", toEnd: true }); // up to where the last clip ends
 await sb.clips.rename({ track: "drums", clip: "c1", name: "Verse beat" });
 ```
 

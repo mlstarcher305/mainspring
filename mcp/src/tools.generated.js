@@ -4982,7 +4982,7 @@ export const tools = [
   {
     "name": "clips_repeat",
     "method": "clips.repeat",
-    "description": "Repeat a clip: copies one after another from its end.\n\nPuts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Three more of a one-bar clip): {\"track\":\"drums\",\"clip\":\"c1\",\"times\":3}",
+    "description": "Repeat a clip: copies one after another from its end, a number of them or up to a time.\n\nPuts copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. With `times`, that many copies; a clip already there is pushed along, as with any clip put on top of another. With `until` or `toEnd`, as many copies as it takes to reach that time (256 at most), the last one cut short to end there; the next clip on the clip's lane is a wall, and the copies stop at it. Give at most one of `times`, `until` and `toEnd`. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Three more of a one-bar clip): {\"track\":\"drums\",\"clip\":\"c1\",\"times\":3}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5002,7 +5002,16 @@ export const tools = [
           "type": "integer",
           "minimum": 1,
           "maximum": 64,
-          "description": "How many copies. 1 when left out."
+          "description": "How many copies. 1 when `until` and `toEnd` are left out too."
+        },
+        "until": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Fill up to this time, in seconds from the timeline start."
+        },
+        "toEnd": {
+          "type": "boolean",
+          "description": "Fill up to where the last clip of the project ends."
         }
       },
       "required": [

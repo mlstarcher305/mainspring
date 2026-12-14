@@ -3661,3 +3661,73 @@ TEST_CASE("arranging clips puts them in a named order over the stretch they occu
     s.undo();
     CHECK(startOf(c) == doctest::Approx(-1.0));
 }
+
+TEST_CASE("repeating a clip up to a time fills the gap and cuts the last copy") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string other = s.addTrack(TrackKind::Midi, "Bass");
+    ClipNote n;
+    n.start = 0.5;
+    n.length = 1.0;
+    n.pitch = 64;
+    const std::string clip = s.addMidiClip(track, 0.0, 4.0, {n});
+    std::string clock;
+    auto clips = [&] {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track) {
+                clock = t.clock;
+                return t.clips;
+            }
+        return std::vector<Clip>{};
+    };
+    clips();
+    const size_t steps = s.history().undo.size();
+    std::string error;
+
+    // Up to quarter 14: three whole copies would pass it, so the third is cut to two quarters.
+    auto ids = s.repeatClipUntil(track, clip, s.secondsAt(clock, 14.0), error);
+    REQUIRE_MESSAGE(ids.size() == 3, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    auto all = clips();
+    REQUIRE(all.size() == 4);
+    auto find = [&](const std::string& id) {
+        for (const auto& c : clips())
+            if (c.id == id) return c;
+        return Clip{};
+    };
+    CHECK(find(ids[0]).start == doctest::Approx(4.0));
+    CHECK(find(ids[1]).start == doctest::Approx(8.0));
+    CHECK(find(ids[2]).start == doctest::Approx(12.0));
+    CHECK(find(ids[2]).length == doctest::Approx(2.0));
+    CHECK(find(ids[1]).length == doctest::Approx(4.0));
+    REQUIRE(find(ids[2]).notes.size() == 1);
+    REQUIRE(s.undo());
+    CHECK(clips().size() == 1);
+
+    // The next clip on the lane is a wall, and it stays where it is.
+    const std::string wall = s.addMidiClip(track, 10.0, 2.0, {});
+    ids = s.repeatClipUntil(track, clip, s.secondsAt(clock, 40.0), error);
+    REQUIRE(ids.size() == 2);
+    CHECK(find(ids[1]).start == doctest::Approx(8.0));
+    CHECK(find(ids[1]).length == doctest::Approx(2.0));
+    CHECK(find(wall).start == doctest::Approx(10.0));
+    REQUIRE(s.undo());
+
+    // To the end of the song: where the last clip of any track ends.
+    REQUIRE(s.removeClip(track, wall));
+    s.addMidiClip(other, 0.0, 9.0, {});
+    ids = s.repeatClipUntil(track, clip, -1.0, error);
+    REQUIRE(ids.size() == 2);
+    CHECK(find(ids[1]).length == doctest::Approx(1.0));
+    REQUIRE(s.undo());
+
+    // Refused with nothing recorded: no room, or no such clip.
+    const size_t before = s.history().undo.size();
+    CHECK(s.repeatClipUntil(track, clip, s.secondsAt(clock, 4.0), error).empty());
+    CHECK_FALSE(error.empty());
+    CHECK(s.repeatClipUntil(track, "nothing", 100.0, error).empty());
+    CHECK(s.repeatClipUntil("nothing", clip, 100.0, error).empty());
+    CHECK(s.history().undo.size() == before);
+}

@@ -3464,8 +3464,12 @@ export interface ClipsRepeatParams {
   track: TrackId;
   /** The clip's id. */
   clip: ClipId;
-  /** How many copies. 1 when left out. */
+  /** How many copies. 1 when `until` and `toEnd` are left out too. */
   times?: number;
+  /** Fill up to this time, in seconds from the timeline start. */
+  until?: number;
+  /** Fill up to where the last clip of the project ends. */
+  toEnd?: boolean;
 }
 
 /** Result of clips.repeat. */
@@ -6102,8 +6106,8 @@ export class GeneratedApi {
      */
     duplicate: (params: ClipsDuplicateParams): Promise<ClipsDuplicateResult> => this.caller.call("clips.duplicate", params ?? {}),
     /**
-     * Repeat a clip: copies one after another from its end.
-     * Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.
+     * Repeat a clip: copies one after another from its end, a number of them or up to a time.
+     * Puts copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. With `times`, that many copies; a clip already there is pushed along, as with any clip put on top of another. With `until` or `toEnd`, as many copies as it takes to reach that time (256 at most), the last one cut short to end there; the next clip on the clip's lane is a wall, and the copies stop at it. Give at most one of `times`, `until` and `toEnd`. One undo step.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     repeat: (params: ClipsRepeatParams): Promise<ClipsRepeatResult> => this.caller.call("clips.repeat", params ?? {}),

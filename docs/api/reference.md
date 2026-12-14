@@ -9630,13 +9630,15 @@ await ms.clips.duplicate({ track: "bells", clip: "nope", start: 0 });
 
 ### clips.repeat
 
-Repeat a clip: copies one after another from its end. Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.
+Repeat a clip: copies one after another from its end, a number of them or up to a time. Puts copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. With `times`, that many copies; a clip already there is pushed along, as with any clip put on top of another. With `until` or `toEnd`, as many copies as it takes to reach that time (256 at most), the last one cut short to end there; the next clip on the clip's lane is a wall, and the copies stop at it. Give at most one of `times`, `until` and `toEnd`. One undo step.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
 | `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
-| `times` | `number` | no | How many copies. 1 when left out. (≥ 1, ≤ 64) |
+| `times` | `number` | no | How many copies. 1 when `until` and `toEnd` are left out too. (≥ 1, ≤ 64) |
+| `until` | `number` | no | Fill up to this time, in seconds from the timeline start. (≥ 0) |
+| `toEnd` | `boolean` | no | Fill up to where the last clip of the project ends. |
 
 Result: `{ /** The copies, in order. */ clips: Clip[]; }`
 
@@ -9696,6 +9698,72 @@ await ms.clips.repeat({ track: "drums", clip: "c1", times: 3 });
       "lane": 0,
       "start": 12,
       "length": 4,
+      "notes": []
+    }
+  ]
+}
+```
+
+Example, Fill three and a half bars after a one-bar clip (after clips.addMidi):
+
+```ts
+await ms.clips.repeat({ track: "drums", clip: "c1", until: 9 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.repeat",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "until": 9
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c2",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 4,
+      "length": 4,
+      "notes": []
+    },
+    {
+      "id": "c3",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 8,
+      "length": 4,
+      "notes": []
+    },
+    {
+      "id": "c4",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 12,
+      "length": 4,
+      "notes": []
+    },
+    {
+      "id": "c5",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 16,
+      "length": 2,
       "notes": []
     }
   ]
