@@ -6208,6 +6208,56 @@ export const commands = [
     }
   },
   {
+    "namespace": "markers",
+    "verb": "duplicate-section",
+    "method": "markers.duplicateSection",
+    "summary": "Play a section twice: the stretch from a marker to the next one.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section is repeated right after itself on every track, as `project.duplicateTime` does over that stretch (see it for what moves), and the copy gets a marker of its own with the section's name and colour. One undo step. Refused when nothing comes after the marker.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      }
+    ],
+    "example": {
+      "name": "The verse twice",
+      "argv": [
+        "markers",
+        "duplicate-section",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "remove-section",
+    "method": "markers.removeSection",
+    "summary": "Take a section out: the stretch from a marker to the next one, with the marker.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      }
+    ],
+    "example": {
+      "name": "Take the verse out",
+      "argv": [
+        "markers",
+        "remove-section",
+        "m1"
+      ]
+    }
+  },
+  {
     "namespace": "mixer",
     "verb": "controls",
     "method": "mixer.controls",

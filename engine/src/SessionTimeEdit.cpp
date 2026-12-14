@@ -198,6 +198,49 @@ bool Session::duplicateTime(double fromSeconds, double toSeconds, std::string& e
     return true;
 }
 
+bool Session::sectionRange(const std::string& markerId, double& fromSeconds, double& toSeconds) const {
+    const MarkerInfo* marker = nullptr;
+    for (const auto& m : markers_)
+        if (m.id == markerId) marker = &m;
+    if (!marker) return false;
+    fromSeconds = marker->seconds;
+    // The next marker in time, or where the last clip ends.
+    double next = -1.0;
+    for (const auto& m : markers_)
+        if (m.seconds > fromSeconds + kSecondsEps && (next < 0.0 || m.seconds < next)) next = m.seconds;
+    if (next < 0.0) {
+        next = 0.0;
+        for (const auto& t : tracks_)
+            for (const auto& c : t.clips) next = std::max(next, secondsAt(t.clock, clipEndQuarter(t, c)));
+    }
+    toSeconds = next;
+    return toSeconds > fromSeconds + kSecondsEps;
+}
+
+std::string Session::duplicateSection(const std::string& markerId, std::string& error) {
+    double from = 0.0, to = 0.0;
+    if (!sectionRange(markerId, from, to)) {
+        error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
+        return {};
+    }
+    MarkerInfo marker;
+    for (const auto& m : markers_)
+        if (m.id == markerId) marker = m;
+    EditScope editScope(*this, "Duplicate section");
+    if (!duplicateTime(from, to, error)) return {};
+    return addMarker(to, marker.name, marker.colour);
+}
+
+bool Session::deleteSection(const std::string& markerId, std::string& error) {
+    double from = 0.0, to = 0.0;
+    if (!sectionRange(markerId, from, to)) {
+        error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
+        return false;
+    }
+    EditScope editScope(*this, "Delete section");
+    return deleteTime(from, to, error);
+}
+
 void Session::editTime(int kindIndex, double a, double b, const char* label) {
     const TimeEdit kind = kindIndex == 0 ? TimeEdit::Insert : kindIndex == 1 ? TimeEdit::Delete : TimeEdit::Duplicate;
     EditScope editScope(*this, label);

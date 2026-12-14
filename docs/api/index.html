@@ -255,6 +255,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.add">markers.add</a>
 <a href="#markers.update">markers.update</a>
 <a href="#markers.remove">markers.remove</a>
+<a href="#markers.duplicateSection">markers.duplicateSection</a>
+<a href="#markers.removeSection">markers.removeSection</a>
 <h2>kinds</h2>
 <a href="#kinds.list">kinds.list</a>
 <a href="#kinds.get">kinds.get</a>
@@ -10812,6 +10814,81 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;removed&quot;: &quot;m1&quot;
 }</pre></div></div>
+</section>
+<section class="m" id="markers.duplicateSection"><h3>markers.duplicateSection</h3><p class="sum">Play a section twice: the stretch from a marker to the next one.</p>
+<p class="desc">A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section is repeated right after itself on every track, as `project.duplicateTime` does over that stretch (see it for what moves), and the copy gets a marker of its own with the section's name and colour. One undo step. Refused when nothing comes after the marker.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends markers.changed</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ marker: Marker; /** Where the section starts, in seconds. */ from: number; /** How long the section is, in seconds. */ length: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The verse twice <span style="font-weight:400">(after clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.duplicateSection({ id: &quot;m1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.duplicateSection&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;marker&quot;: {
+    &quot;id&quot;: &quot;m3&quot;,
+    &quot;name&quot;: &quot;Verse&quot;,
+    &quot;seconds&quot;: 4,
+    &quot;colour&quot;: null
+  },
+  &quot;from&quot;: 2,
+  &quot;length&quot;: 2
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.duplicateSection({ id: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.duplicateSection&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.removeSection"><h3>markers.removeSection</h3><p class="sum">Take a section out: the stretch from a marker to the next one, with the marker.</p>
+<p class="desc">A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends markers.changed</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: MarkerId; /** Where the section started, in seconds. */ from: number; /** How long the section was, in seconds. */ length: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Take the verse out <span style="font-weight:400">(after clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.removeSection({ id: &quot;m1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.removeSection&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: &quot;m1&quot;,
+  &quot;from&quot;: 2,
+  &quot;length&quot;: 2
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.removeSection({ id: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.removeSection&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <h2 class="sec">kinds</h2>
 <section class="m" id="kinds.list"><h3>kinds.list</h3><p class="sum">List the track kinds: bundled ones (audio, midi, signal, trigger), packages from the kinds folder and ones registered by extensions.</p>

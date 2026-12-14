@@ -3406,6 +3406,32 @@ export interface MarkersRemoveParams {
 export type MarkersRemoveResult = {
     removed: MarkerId;
 };
+/** Parameters of markers.duplicateSection. */
+export interface MarkersDuplicateSectionParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+}
+/** Result of markers.duplicateSection. */
+export type MarkersDuplicateSectionResult = {
+    marker: Marker;
+    /** Where the section starts, in seconds. */
+    from: number;
+    /** How long the section is, in seconds. */
+    length: number;
+};
+/** Parameters of markers.removeSection. */
+export interface MarkersRemoveSectionParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+}
+/** Result of markers.removeSection. */
+export type MarkersRemoveSectionResult = {
+    removed: MarkerId;
+    /** Where the section started, in seconds. */
+    from: number;
+    /** How long the section was, in seconds. */
+    length: number;
+};
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
     /** The strip. */
@@ -5135,6 +5161,14 @@ export interface Methods {
         params: MarkersRemoveParams;
         result: MarkersRemoveResult;
     };
+    "markers.duplicateSection": {
+        params: MarkersDuplicateSectionParams;
+        result: MarkersDuplicateSectionResult;
+    };
+    "markers.removeSection": {
+        params: MarkersRemoveSectionParams;
+        result: MarkersRemoveSectionResult;
+    };
     "mixer.controls": {
         params: MixerControlsParams;
         result: MixerControlsResult;
@@ -6762,6 +6796,18 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         remove: (params: MarkersRemoveParams) => Promise<MarkersRemoveResult>;
+        /**
+         * Play a section twice: the stretch from a marker to the next one.
+         * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section is repeated right after itself on every track, as `project.duplicateTime` does over that stretch (see it for what moves), and the copy gets a marker of its own with the section's name and colour. One undo step. Refused when nothing comes after the marker.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        duplicateSection: (params: MarkersDuplicateSectionParams) => Promise<MarkersDuplicateSectionResult>;
+        /**
+         * Take a section out: the stretch from a marker to the next one, with the marker.
+         * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        removeSection: (params: MarkersRemoveSectionParams) => Promise<MarkersRemoveSectionResult>;
     };
     readonly kinds: {
         /**

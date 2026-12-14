@@ -37,6 +37,24 @@ together.
 Tempo and meter changes stay where they are. With a tempo change after the edit, a clip that is counted in
 beats can last a different time once it has moved past it.
 
+## Sections: from a marker to the next
+
+Markers name the sections of a song, so the two edits you reach for most are on a marker's own menu.
+Right-click a marker:
+
+- **Duplicate this section** plays the stretch from this marker to the next one twice. The copy gets a
+  marker with the same name and colour, so a Verse, Chorus arrangement becomes Verse, Verse, Chorus in one
+  step.
+- **Delete this section** takes that stretch out, with its marker, and closes the gap.
+
+The last marker's section ends where the last clip ends. Both are one step to undo, and they move exactly
+what the time edits above move.
+
+```js
+const { marker } = await sb.markers.duplicateSection({ id: "m2" });  // the copy's marker
+await sb.markers.removeSection({ id: marker.id });                    // and out again
+```
+
 ## From the API and the command line
 
 `project.insertTime {at, length}`, `project.deleteTime {from, to}` and `project.duplicateTime {from, to}`,

@@ -787,6 +787,16 @@ public:
     bool deleteTime(double fromSeconds, double toSeconds, std::string& error);
     // Repeats [from, to) right after itself; what came after moves later.
     bool duplicateTime(double fromSeconds, double toSeconds, std::string& error);
+    // A section is the stretch from a marker to the next marker, or to the end
+    // of the last clip when the marker is the last one. False when the marker
+    // is unknown or nothing comes after it.
+    bool sectionRange(const std::string& markerId, double& fromSeconds, double& toSeconds) const;
+    // Plays a section twice (duplicateTime over it) and gives the copy a
+    // marker with the section's name and colour. Returns that marker's id, ""
+    // with `error` when refused. One undo step.
+    std::string duplicateSection(const std::string& markerId, std::string& error);
+    // Takes a section out with its marker (deleteTime over it). One undo step.
+    bool deleteSection(const std::string& markerId, std::string& error);
     // The clips on these tracks that overlap [from, to) seconds.
     std::vector<ClipRef> clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
                                       double toSeconds) const;

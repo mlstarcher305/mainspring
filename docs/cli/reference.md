@@ -2798,6 +2798,38 @@ Example, remove a marker:
 signalbox markers remove m1
 ```
 
+### signalbox markers duplicate-section
+
+Play a section twice: the stretch from a marker to the next one.
+
+```
+signalbox markers duplicate-section <id>
+```
+
+- `<id>` (string): The marker the section starts at.
+
+Example, the verse twice:
+
+```sh
+signalbox markers duplicate-section m1
+```
+
+### signalbox markers remove-section
+
+Take a section out: the stretch from a marker to the next one, with the marker.
+
+```
+signalbox markers remove-section <id>
+```
+
+- `<id>` (string): The marker the section starts at.
+
+Example, take the verse out:
+
+```sh
+signalbox markers remove-section m1
+```
+
 ## mixer
 
 ### signalbox mixer controls

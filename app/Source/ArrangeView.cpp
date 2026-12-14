@@ -798,6 +798,18 @@ private:
         menu.addItem("Loop to the next marker", end > 0, false, [safe, marker, end] {
             if (safe) safe->owner_.host_.session().setLoop(true, marker.seconds, end);
         });
+        // The section from this marker to the next (or to the end of the last clip): twice, or gone.
+        double sectionFrom = 0.0, sectionTo = 0.0;
+        const bool section = owner_.host_.session().sectionRange(marker.id, sectionFrom, sectionTo);
+        menu.addSeparator();
+        menu.addItem("Duplicate this section", open && section, false, [safe, marker] {
+            std::string error;
+            if (safe && safe->owner_.host_.session().duplicateSection(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
+        });
+        menu.addItem("Delete this section", open && section, false, [safe, marker] {
+            std::string error;
+            if (safe && !safe->owner_.host_.session().deleteSection(marker.id, error)) safe->owner_.host_.log(juce::String(error));
+        });
         menu.addSeparator();
         menu.addItem("Delete", open, false, [safe, marker] {
             if (safe) safe->owner_.host_.session().removeMarker(marker.id);

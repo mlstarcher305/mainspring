@@ -3077,3 +3077,92 @@ TEST_CASE("cropping clips keeps the part inside a stretch of time and leaves the
     CHECK(s.cropClips({{track, "nothing"}, {"nothing", across}}, from, to).empty());
     CHECK(s.history().undo.size() == steps);
 }
+
+TEST_CASE("a section runs from its marker to the next and can be played twice or taken out") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    ClipNote n;
+    n.pitch = 60;
+    const std::string verse = s.addMidiClip(track, 0.0, 8.0, {n});
+    n.pitch = 72;
+    const std::string chorus = s.addMidiClip(track, 8.0, 4.0, {n});
+    const std::string a = s.addMarker(sec(0.0), "Verse", 2);
+    const std::string b = s.addMarker(sec(8.0), "Chorus");
+    auto clips = [&] {
+        std::vector<Clip> out;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track) out = t.clips;
+        std::sort(out.begin(), out.end(), [](const Clip& x, const Clip& y) { return x.start < y.start; });
+        return out;
+    };
+    auto marker = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return m;
+        return MarkerInfo{};
+    };
+
+    double from = -1.0, to = -1.0;
+    REQUIRE(s.sectionRange(a, from, to));
+    CHECK(from == doctest::Approx(sec(0.0)));
+    CHECK(to == doctest::Approx(sec(8.0)));
+    // The last marker's section ends with the last clip.
+    REQUIRE(s.sectionRange(b, from, to));
+    CHECK(from == doctest::Approx(sec(8.0)));
+    CHECK(to == doctest::Approx(sec(12.0)));
+    CHECK_FALSE(s.sectionRange("nothing", from, to));
+
+    // The chorus twice: a copy of its clip after it and a marker with its name.
+    const size_t steps = s.history().undo.size();
+    std::string error;
+    const std::string again = s.duplicateSection(b, error);
+    REQUIRE_MESSAGE(!again.empty(), error);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(marker(again).name == "Chorus");
+    CHECK(marker(again).seconds == doctest::Approx(sec(12.0)));
+    auto now = clips();
+    REQUIRE(now.size() == 3);
+    CHECK(now[2].start == doctest::Approx(12.0));
+    CHECK(now[2].length == doctest::Approx(4.0));
+    REQUIRE(now[2].notes.size() == 1);
+    CHECK(now[2].notes[0].pitch == 72);
+
+    // The verse twice: both choruses and their markers move along; the copy has the verse's colour.
+    const std::string verseAgain = s.duplicateSection(a, error);
+    REQUIRE_MESSAGE(!verseAgain.empty(), error);
+    CHECK(marker(verseAgain).seconds == doctest::Approx(sec(8.0)));
+    CHECK(marker(verseAgain).colour == 2);
+    CHECK(marker(b).seconds == doctest::Approx(sec(16.0)));
+    CHECK(marker(again).seconds == doctest::Approx(sec(20.0)));
+    now = clips();
+    REQUIRE(now.size() == 4);
+    CHECK(now[1].start == doctest::Approx(8.0));
+    CHECK(now[1].notes[0].pitch == 60);
+    CHECK(now[2].start == doctest::Approx(16.0));
+
+    // Take the second verse out again: its marker goes and the rest comes back.
+    REQUIRE_MESSAGE(s.deleteSection(verseAgain, error), error);
+    CHECK(marker(verseAgain).id.empty());
+    CHECK(marker(b).seconds == doctest::Approx(sec(8.0)));
+    now = clips();
+    REQUIRE(now.size() == 3);
+    CHECK(now[1].start == doctest::Approx(8.0));
+    CHECK(now[1].notes[0].pitch == 72);
+
+    REQUIRE(s.undo());
+    CHECK(clips().size() == 4);
+    CHECK(marker(verseAgain).name == "Verse");
+
+    // A marker with nothing after it has no section.
+    const std::string end = s.addMarker(sec(400.0), "End");
+    const size_t before = s.history().undo.size();
+    CHECK(s.duplicateSection(end, error).empty());
+    CHECK_FALSE(s.deleteSection(end, error));
+    CHECK_FALSE(s.deleteSection("nothing", error));
+    CHECK(s.history().undo.size() == before);
+}

@@ -11567,6 +11567,135 @@ await ms.markers.remove({ id: "m1" });
 }
 ```
 
+### markers.duplicateSection
+
+Play a section twice: the stretch from a marker to the next one. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section is repeated right after itself on every track, as `project.duplicateTime` does over that stretch (see it for what moves), and the copy gets a marker of its own with the section's name and colour. One undo step. Refused when nothing comes after the marker.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+
+Result: `{ marker: Marker; /** Where the section starts, in seconds. */ from: number; /** How long the section is, in seconds. */ length: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`, `clips.changed`
+
+Example, The verse twice (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.duplicateSection({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.duplicateSection",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "id": "m3",
+    "name": "Verse",
+    "seconds": 4,
+    "colour": null
+  },
+  "from": 2,
+  "length": 2
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.duplicateSection({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.duplicateSection",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.removeSection
+
+Take a section out: the stretch from a marker to the next one, with the marker. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+
+Result: `{ removed: MarkerId; /** Where the section started, in seconds. */ from: number; /** How long the section was, in seconds. */ length: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`, `clips.changed`
+
+Example, Take the verse out (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.removeSection({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.removeSection",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "removed": "m1",
+  "from": 2,
+  "length": 2
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.removeSection({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.removeSection",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### mixer.controls
 
 List a strip's controls: its faders, knobs and toggles, with their units and values. Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.
