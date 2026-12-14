@@ -2929,6 +2929,18 @@ export type ClipsSplitResult = {
     /** The pieces, left to right. */
     clips: Clip[];
 };
+/** Parameters of clips.arrange. */
+export interface ClipsArrangeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clips, in the order they should play. */
+    clips: ClipId[];
+}
+/** Result of clips.arrange. */
+export type ClipsArrangeResult = {
+    /** The clips as they are now, in the new order. */
+    clips: Clip[];
+};
 /** Parameters of clips.splitAt. */
 export interface ClipsSplitAtParams {
     /** Where to cut, in seconds from the start of the timeline. Times outside a clip leave it alone. */
@@ -5113,6 +5125,10 @@ export interface Methods {
         params: ClipsSplitParams;
         result: ClipsSplitResult;
     };
+    "clips.arrange": {
+        params: ClipsArrangeParams;
+        result: ClipsArrangeResult;
+    };
     "clips.splitAt": {
         params: ClipsSplitAtParams;
         result: ClipsSplitAtResult;
@@ -6176,6 +6192,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         split: (params: ClipsSplitParams) => Promise<ClipsSplitResult>;
+        /**
+         * Put clips of one track in a new order.
+         * The clips play in the order they are named, across the stretch they occupy now: the first starts where the earliest of them starts, each follows the one before, and the gaps between them stay where they were. Use it after `clips.slice` to rearrange a part bar by bar. The clips must be on one lane with no other clip of that lane among them. Automation does not move. One undo step; nothing is recorded when they are already in that order.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        arrange: (params: ClipsArrangeParams) => Promise<ClipsArrangeResult>;
         /**
          * Split clips at moments in time, across tracks.
          * Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.

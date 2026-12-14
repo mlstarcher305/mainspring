@@ -830,6 +830,13 @@ public:
     // A MIDI track whose notes are pitches: not a trigger track, and no drum
     // rack in its slots.
     bool transposesWithSong(const std::string& trackId) const;
+    // Puts clips of one track in a new order across the stretch they
+    // occupy: the first named starts where the earliest of them starts now,
+    // each follows the one before, and the gaps between them stay where they
+    // were. The clips must be on one lane with no other clip of that lane
+    // among them. Automation does not move. One undo step; false with
+    // `error` when refused.
+    bool arrangeClips(const std::string& trackId, const std::vector<std::string>& order, std::string& error);
     // Where the grid crosses a clip, for sliceClip: every bar line inside it
     // (`everyQuarters` 0, following meter changes), or every so many quarters
     // counted from the bar line before the clip. In quarters on the track's

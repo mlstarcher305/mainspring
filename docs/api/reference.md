@@ -8897,6 +8897,92 @@ await ms.clips.split({ track: "bells", clip: "nope", at: 1 });
 // error 1001
 ```
 
+### clips.arrange
+
+Put clips of one track in a new order. The clips play in the order they are named, across the stretch they occupy now: the first starts where the earliest of them starts, each follows the one before, and the gaps between them stay where they were. Use it after `clips.slice` to rearrange a part bar by bar. The clips must be on one lane with no other clip of that lane among them. Automation does not move. One undo step; nothing is recorded when they are already in that order.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clips` | `ClipId[]` | yes | The clips, in the order they should play. (at least 2 items, each 1 to 64 characters) |
+
+Result: `{ /** The clips as they are now, in the new order. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Swap two clips (after clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clips.arrange({ track: "bells", clips: ["c2", "c1"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.arrange",
+  "params": {
+    "track": "bells",
+    "clips": [
+      "c2",
+      "c1"
+    ]
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c2",
+      "type": "midi",
+      "name": "",
+      "start": 0,
+      "length": 2,
+      "notes": []
+    },
+    {
+      "id": "c1",
+      "type": "midi",
+      "name": "",
+      "start": 2,
+      "length": 4,
+      "notes": []
+    }
+  ]
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.arrange({ track: "bells", clips: ["nope", "c1"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.arrange",
+  "params": {
+    "track": "bells",
+    "clips": [
+      "nope",
+      "c1"
+    ]
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.splitAt
 
 Split clips at moments in time, across tracks. Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.

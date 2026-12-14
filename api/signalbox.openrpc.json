@@ -14327,6 +14327,151 @@
       "x-show-lock": true
     },
     {
+      "name": "clips.arrange",
+      "summary": "Put clips of one track in a new order.",
+      "description": "The clips play in the order they are named, across the stretch they occupy now: the first starts where the earliest of them starts, each follows the one before, and the gaps between them stay where they were. Use it after `clips.slice` to rearrange a part bar by bar. The clips must be on one lane with no other clip of that lane among them. Automation does not move. One undo step; nothing is recorded when they are already in that order.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clips",
+          "description": "The clips, in the order they should play.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClipId"
+            },
+            "minItems": 2,
+            "maxItems": 1024
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "clips"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "clips": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Clip"
+              },
+              "description": "The clips as they are now, in the new order."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Swap two clips",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clips",
+              "value": [
+                "c2",
+                "c1"
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 4,
+                "length": 2
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "id": "c2",
+                  "type": "midi",
+                  "name": "",
+                  "start": 0,
+                  "length": 2,
+                  "notes": []
+                },
+                {
+                  "id": "c1",
+                  "type": "midi",
+                  "name": "",
+                  "start": 2,
+                  "length": 4,
+                  "notes": []
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/clips/0/id",
+            "/clips/0/start",
+            "/clips/1/start"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clips",
+              "value": [
+                "nope",
+                "c1"
+              ]
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
       "name": "clips.splitAt",
       "summary": "Split clips at moments in time, across tracks.",
       "description": "Cuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.",

@@ -107,6 +107,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.remove">clips.remove</a>
 <a href="#clips.trim">clips.trim</a>
 <a href="#clips.split">clips.split</a>
+<a href="#clips.arrange">clips.arrange</a>
 <a href="#clips.splitAt">clips.splitAt</a>
 <a href="#clips.crop">clips.crop</a>
 <a href="#clips.clear">clips.clear</a>
@@ -4335,6 +4336,65 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;track&quot;: &quot;bells&quot;,
     &quot;clip&quot;: &quot;nope&quot;,
     &quot;at&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.arrange"><h3>clips.arrange</h3><p class="sum">Put clips of one track in a new order.</p>
+<p class="desc">The clips play in the order they are named, across the stretch they occupy now: the first starts where the earliest of them starts, each follows the one before, and the gaps between them stay where they were. Use it after `clips.slice` to rearrange a part bar by bar. The clips must be on one lane with no other clip of that lane among them. Automation does not move. One undo step; nothing is recorded when they are already in that order.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clips</code> <span class="req">required</span></td><td><code>ClipId[]</code></td><td>The clips, in the order they should play. <span style="color:var(--muted)">(at least 2 items, each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The clips as they are now, in the new order. */ clips: Clip[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Swap two clips <span style="font-weight:400">(after clips.addMidi, clips.addMidi)</span></div>
+<pre>await ms.clips.arrange({ track: &quot;bells&quot;, clips: [&quot;c2&quot;, &quot;c1&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.arrange&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clips&quot;: [
+      &quot;c2&quot;,
+      &quot;c1&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;id&quot;: &quot;c2&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 0,
+      &quot;length&quot;: 2,
+      &quot;notes&quot;: []
+    },
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;start&quot;: 2,
+      &quot;length&quot;: 4,
+      &quot;notes&quot;: []
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.arrange({ track: &quot;bells&quot;, clips: [&quot;nope&quot;, &quot;c1&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.arrange&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clips&quot;: [
+      &quot;nope&quot;,
+      &quot;c1&quot;
+    ]
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

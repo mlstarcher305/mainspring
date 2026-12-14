@@ -4524,6 +4524,44 @@ export const tools = [
     }
   },
   {
+    "name": "clips_arrange",
+    "method": "clips.arrange",
+    "description": "Put clips of one track in a new order.\n\nThe clips play in the order they are named, across the stretch they occupy now: the first starts where the earliest of them starts, each follows the one before, and the gaps between them stay where they were. Use it after `clips.slice` to rearrange a part bar by bar. The clips must be on one lane with no other clip of that lane among them. Automation does not move. One undo step; nothing is recorded when they are already in that order.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Swap two clips): {\"track\":\"bells\",\"clips\":[\"c2\",\"c1\"]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A clip's id, unique within the project."
+          },
+          "minItems": 2,
+          "maxItems": 1024,
+          "description": "The clips, in the order they should play."
+        }
+      },
+      "required": [
+        "track",
+        "clips"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_splitAt",
     "method": "clips.splitAt",
     "description": "Split clips at moments in time, across tracks.\n\nCuts each clip at each time (seconds from the start of the timeline) that falls inside it, so clips on tracks with different clocks are cut at the same moment. Name the clips, or tracks to cut every clip on them. The left piece of each cut keeps the clip's id. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cut a track's clips at one second): {\"at\":[1],\"tracks\":[\"bells\"]}",

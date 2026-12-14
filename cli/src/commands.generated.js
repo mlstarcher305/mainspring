@@ -4581,6 +4581,40 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "arrange",
+    "method": "clips.arrange",
+    "summary": "Put clips of one track in a new order.",
+    "description": "The clips play in the order they are named, across the stretch they occupy now: the first starts where the earliest of them starts, each follows the one before, and the gaps between them stay where they were. Use it after `clips.slice` to rearrange a part bar by bar. The clips must be on one lane with no other clip of that lane among them. Automation does not move. One undo step; nothing is recorded when they are already in that order.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": true,
+        "positional": true,
+        "type": "json",
+        "description": "The clips, in the order they should play."
+      }
+    ],
+    "example": {
+      "name": "Swap two clips",
+      "argv": [
+        "clips",
+        "arrange",
+        "bells",
+        "[\"c2\",\"c1\"]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "split-at",
     "method": "clips.splitAt",
     "summary": "Split clips at moments in time, across tracks.",

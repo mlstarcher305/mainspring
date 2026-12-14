@@ -918,6 +918,14 @@ describe("clips.split", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.split", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.arrange", () => {
+  test("example: Swap two clips", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":4,"length":2}}], (s) => expectResult(s, "clips.arrange", {"track":"bells","clips":["c2","c1"]}, {"clips":[{"id":"c2","type":"midi","name":"","start":0,"length":2,"notes":[]},{"id":"c1","type":"midi","name":"","start":2,"length":4,"notes":[]}]}, ["/clips/0/id","/clips/0/start","/clips/1/start"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":4,"length":2}}], (s) => expectEvent(s, "clips.arrange", {"track":"bells","clips":["c2","c1"]}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.arrange", {"track":"bells","clips":["nope","c1"]}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.arrange", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.arrange", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.splitAt", () => {
   test("example: Cut a track's clips at one second", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.splitAt", {"at":[1],"tracks":["bells"]}, {"pieces":[{"track":"bells","clip":"c2"}]}, ["/pieces/0/track"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.splitAt", {"at":[1],"tracks":["bells"]}, "clips.changed")));

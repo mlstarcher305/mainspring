@@ -43,6 +43,15 @@ void SessionApi::bindClips() {
         if (right.empty()) throw ApiError(errc::InvalidValue, "The split point must be inside the clip");
         return pieces(t, {c, right});
     });
+    api_.on("clips.arrange", [this, pieces](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>();
+        track(session_.state(), p["track"]);
+        const auto order = p["clips"].get<std::vector<std::string>>();
+        for (const auto& c : order) clipById(t, c);
+        std::string error;
+        if (!session_.arrangeClips(t, order, error)) throw ApiError(errc::InvalidValue, error);
+        return pieces(t, order);
+    });
     api_.on("clips.splitAt", [this](const json& p, CallContext&) {
         std::vector<Session::ClipRef> refs;
         if (p.contains("clips"))

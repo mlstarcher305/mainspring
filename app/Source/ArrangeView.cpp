@@ -1930,6 +1930,16 @@ private:
             m.addSubMenu("Slice", slice);
         }
         m.addItem(30, "Join selected clips", owner_.canJoin());
+        {
+            // The selected clips of this track in another order, over the stretch they occupy (ids 33, 34).
+            int onThisTrack = 0;
+            for (const auto& r : owner_.selectedClipRefs()) onThisTrack += r.track == id_ ? 1 : 0;
+            juce::PopupMenu order;
+            order.addItem(33, "Reverse their order");
+            order.addItem(34, "Shuffle");
+            m.addSubMenu("Rearrange selected clips", order, onThisTrack >= 2 && owner_.isSelected(c.id));
+        }
+
         m.addItem(4, "Duplicate after");
         {
             // Ids 90..94: that many copies, one after another.
@@ -2090,6 +2100,29 @@ private:
                 std::string error;
                 const auto cuts = s.gridCuts(t, clip.id, r == 17 ? 0.0 : r == 18 ? 1.0 : 0.5);
                 if (!cuts.empty()) s.sliceClip(t, clip.id, cuts, error);
+            }
+            if (r == 33 || r == 34) {
+                std::vector<std::pair<double, std::string>> mine;
+                for (const auto& ref : safe->owner_.selectedClipRefs())
+                    if (ref.track == t)
+                        for (const auto& track : safe->owner_.state_.tracks)
+                            if (track.id == t)
+                                for (const auto& o : track.clips)
+                                    if (o.id == ref.clip) mine.emplace_back(o.start, o.id);
+                std::sort(mine.begin(), mine.end());
+                std::vector<std::string> order;
+                for (const auto& [start, cid] : mine) order.push_back(cid);
+                if (r == 33) {
+                    std::reverse(order.begin(), order.end());
+                } else {
+                    // A shuffle that always changes something.
+                    const auto was = order;
+                    juce::Random random;
+                    for (int tries = 0; tries < 8 && order == was; ++tries)
+                        for (size_t i = order.size(); i > 1; --i) std::swap(order[i - 1], order[static_cast<size_t>(random.nextInt(static_cast<int>(i)))]);
+                }
+                std::string error;
+                if (!s.arrangeClips(t, order, error)) safe->owner_.host_.log("Couldn't rearrange: " + juce::String(error));
             }
             if (r == 14) safe->askClipName(clip);
             if (r == 15) {

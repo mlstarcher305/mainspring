@@ -30,6 +30,8 @@ to use the exact spot.
 
 - **A clip:** Copy, Split here (at the clicked moment, every selected clip with it), Split at playhead,
   **Slice** (into pieces at every bar, quarter note or eighth note; `clips.slice` with `bars` or `every`),
+  **Rearrange selected clips** (reverse their order or shuffle them over the stretch they occupy;
+  `clips.arrange` takes any order),
   join, duplicate, repeat, rename, crop to the time selection, links, fades, crossfades, warp, takes and
   lanes, colour (with **Select every clip of this colour**, on every track), **Loop playback over this clip**
   (the loop ends go to the clip's ends and the loop turns on), bounce, convert to MIDI, delete.

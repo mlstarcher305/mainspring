@@ -3626,3 +3626,38 @@ TEST_CASE("the grid's cuts through a clip follow bar lines or a step from the ba
     for (const auto& t : s.state().tracks)
         if (t.id == track) CHECK(t.clips.size() == 1);
 }
+
+TEST_CASE("arranging clips puts them in a named order over the stretch they occupy") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string a = s.addMidiClip(track, 0.0, 4.0, {});
+    const std::string b = s.addMidiClip(track, 4.0, 2.0, {});
+    const std::string c = s.addMidiClip(track, 8.0, 1.0, {});
+    auto startOf = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& x : t.clips)
+                    if (x.id == id) return x.start;
+        return -1.0;
+    };
+    std::string error;
+    REQUIRE(s.arrangeClips(track, {c, b, a}, error));
+    CHECK(startOf(c) == doctest::Approx(0.0));
+    CHECK(startOf(b) == doctest::Approx(1.0));
+    CHECK(startOf(a) == doctest::Approx(5.0));  // after b and the gap of two
+    s.undo();
+    CHECK(startOf(a) == doctest::Approx(0.0));
+    CHECK(startOf(c) == doctest::Approx(8.0));
+
+    CHECK_FALSE(s.arrangeClips(track, {c, a}, error));   // b lies among them
+    CHECK_FALSE(s.arrangeClips(track, {a}, error));
+    CHECK_FALSE(s.arrangeClips(track, {a, a}, error));
+    CHECK_FALSE(s.arrangeClips(track, {a, "nothing"}, error));
+    CHECK_FALSE(s.arrangeClips("nothing", {a, b}, error));
+    // Refusals and the order they are in already leave nothing to undo: this undo takes away clip c.
+    CHECK(s.arrangeClips(track, {a, b, c}, error));
+    s.undo();
+    CHECK(startOf(c) == doctest::Approx(-1.0));
+}

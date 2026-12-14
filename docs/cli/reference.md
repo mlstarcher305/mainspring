@@ -2074,6 +2074,23 @@ Example, cut a four-quarter clip in the middle:
 signalbox clips split bells c1 2
 ```
 
+### signalbox clips arrange
+
+Put clips of one track in a new order.
+
+```
+signalbox clips arrange <track> <clips>
+```
+
+- `<track>` (string): The track's id.
+- `<clips>` (json): The clips, in the order they should play.
+
+Example, swap two clips:
+
+```sh
+signalbox clips arrange bells '["c2","c1"]'
+```
+
 ### signalbox clips split-at
 
 Split clips at moments in time, across tracks.
