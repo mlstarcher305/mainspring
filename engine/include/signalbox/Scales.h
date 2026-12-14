@@ -195,4 +195,44 @@ inline std::vector<ChordPoint> chordsOfKey(int root, uint16_t scaleMask, bool se
     return out;
 }
 
+// Stock chord progressions, written as steps of the key (1 to 7), a bar each.
+// Content: add a line to add one. A name is shown as it is; without one the
+// menu shows the chords themselves.
+struct Progression {
+    const char* name;  // "" to show the chords
+    std::vector<int> steps;
+    bool sevenths = false;
+};
+
+inline const std::vector<Progression>& progressions() {
+    static const std::vector<Progression> list = {
+        {"", {1, 5, 6, 4}},
+        {"", {1, 6, 4, 5}},
+        {"", {6, 4, 1, 5}},
+        {"", {1, 4, 5, 4}},
+        {"", {1, 7, 6, 5}},
+        {"", {2, 5, 1, 6}, true},
+        {"", {1, 6, 2, 5}, true},
+        {"Canon", {1, 5, 6, 3, 4, 1, 4, 5}},
+        {"Twelve-bar blues", {1, 1, 1, 1, 4, 4, 1, 1, 5, 4, 1, 5}},
+    };
+    return list;
+}
+
+// A progression in a key, as the chord text writeChords reads: "C | G | Am | F".
+// Empty when the key does not offer a chord on one of its steps.
+inline std::string progressionText(const Progression& progression, int root, uint16_t scaleMask) {
+    const auto offered = chordsOfKey(root, scaleMask, progression.sevenths);
+    std::string text;
+    for (const int step : progression.steps) {
+        const ChordPoint* chord = nullptr;
+        for (const auto& c : offered)
+            if (static_cast<int>(c.quarter + 0.5) == step) chord = &c;
+        if (!chord) return {};
+        if (!text.empty()) text += " | ";
+        text += chordName(chord->root, chord->type);
+    }
+    return text;
+}
+
 }  // namespace signalbox

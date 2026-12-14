@@ -451,3 +451,27 @@ TEST_CASE("arpeggiate plays each chord one note at a time and leaves single note
     CHECK(arpeggiateNotes(same, {}, 0.0, ArpOrder::Up) == 0);
     CHECK(same.size() == 4);
 }
+
+TEST_CASE("stock progressions are written in the key, a bar a chord") {
+    using namespace signalbox;
+    const auto& list = progressions();
+    REQUIRE(list.size() >= 8);
+    CHECK(progressionText(list[0], 0, findScale("major")->mask) == "C | G | Am | F");
+    CHECK(progressionText(list[0], 7, findScale("major")->mask) == "G | D | Em | C");
+    CHECK(progressionText(list[4], 9, findScale("minor")->mask) == "Am | G | F | Em");
+    CHECK(progressionText(list[5], 0, findScale("major")->mask) == "Dm7 | G7 | Cmaj7 | Am7");
+    // Every one can be written in the major and the minor key and read back as chords.
+    for (const auto& progression : list)
+        for (const char* scale : {"major", "minor"}) {
+            const std::string text = progressionText(progression, 2, findScale(scale)->mask);
+            CAPTURE(text);
+            REQUIRE(!text.empty());
+            std::vector<ChordPoint> chords;
+            double end = 0.0;
+            std::string error;
+            REQUIRE_MESSAGE(parseChordText(text, 0.0, 4.0, chords, end, error), error);
+            CHECK(end == doctest::Approx(4.0 * static_cast<double>(progression.steps.size())));
+        }
+    // A scale without seven notes offers no chords, so no progression.
+    CHECK(progressionText(list[0], 0, findScale("majorPentatonic")->mask).empty());
+}

@@ -542,6 +542,7 @@ private:
         juce::PopupMenu m, more;
         // The chords of the key in force there first (ids 700..713), when the clock has a key.
         std::vector<ChordPoint> inKey;
+        std::vector<std::string> progressionTexts;
         {
             const auto key = clock->keyAt(now.quarter);
             if (const ScaleDef* scale = findScale(key.second)) {
@@ -560,6 +561,17 @@ private:
                         inKey.push_back(c);
                     }
                     m.addSubMenu("In " + juce::String(kNoteNames[static_cast<size_t>(key.first)]) + " " + scale->name, keyMenu);
+                    // Stock progressions in that key, a bar a chord from this chord on (ids 800 and up).
+                    juce::PopupMenu stock;
+                    for (const auto& progression : progressions()) {
+                        const std::string text = progressionText(progression, key.first, scale->mask);
+                        if (text.empty()) continue;
+                        const juce::String shown = juce::String(text).replace(" | ", "   ");
+                        stock.addItem(800 + static_cast<int>(progressionTexts.size()),
+                                      progression.name[0] ? juce::String(progression.name) + ":   " + shown : shown, !owner_.locked_);
+                        progressionTexts.push_back(text);
+                    }
+                    if (!progressionTexts.empty()) m.addSubMenu("Write a progression from here", stock);
                     m.addSeparator();
                 }
             }
@@ -601,8 +613,17 @@ private:
             m.addSeparator();
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
         }
-        m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey](int r) mutable {
+        m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey,
+                             progressionTexts](int r) mutable {
             if (!safe || r <= 0) return;
+            if (r >= 800 && r - 800 < static_cast<int>(progressionTexts.size())) {
+                std::string error;
+                double end = 0.0;
+                if (!safe->owner_.host_.session().writeChords(clockId, progressionTexts[static_cast<size_t>(r - 800)],
+                                                               chords[static_cast<size_t>(index)].quarter, end, error))
+                    safe->owner_.host_.log("Chords: " + juce::String(error));
+                return;
+            }
             if (r >= 600 && r <= 602) {
                 auto& owner = safe->owner_;
                 // A time selection picks the stretch; without one, every chord.
