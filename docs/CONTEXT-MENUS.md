@@ -65,6 +65,18 @@ const empty = await sb.tracks.duplicate({ track: "bass", clips: false });
 signalbox tracks duplicate bass
 ```
 
+### Doubling a part
+
+On a track that plays notes, the header menu also has **Double this track**: an octave up, an octave down,
+a fifth up or two octaves up. It is Duplicate track with every note of the copy moved, for the old trick of
+thickening a line with itself at another pitch. The copy is named for the move ("Lead +12") and its clips are
+unlinked from the first track's, so the double can be thinned or changed alone; lower its level to taste.
+Drum tracks and audio tracks have no such item.
+
+```js
+await sb.tracks.duplicate({ track: "lead", transpose: 12 });    // the same part an octave up
+```
+
 ## A track's colour
 
 A track is drawn in its kind's colour until you give it one of its own: right-click its header, **Colour**,

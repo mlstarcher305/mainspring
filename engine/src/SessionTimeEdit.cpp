@@ -242,6 +242,82 @@ std::string Session::duplicateSection(const std::string& markerId, std::string& 
     return made;
 }
 
+std::vector<std::string> Session::sketchSong(const std::string& markerId, std::string& error) {
+    double a = 0.0, b = 0.0;
+    if (!sectionRange(markerId, a, b) || b - a < 1e-6) {
+        error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
+        return {};
+    }
+    // The parts, told by what the tracks hold in the section: drums, the
+    // lowest pitched part as the bass and the highest as the lead.
+    std::vector<std::string> playing, drums;
+    std::string bass, lead;
+    double bassPitch = 48.0, leadPitch = -1.0;
+    int pitched = 0;
+    for (const auto& t : tracks_) {
+        const auto refs = clipsBetween({t.id}, a, b);
+        if (refs.empty()) continue;
+        playing.push_back(t.id);
+        if (t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id))) {
+            drums.push_back(t.id);
+            continue;
+        }
+        if (t.kind != "midi") continue;
+        double sum = 0.0;
+        int count = 0;
+        for (const auto& r : refs)
+            for (const auto& c : t.clips)
+                if (c.id == r.clip)
+                    for (const auto& n : c.notes) sum += n.pitch, ++count;
+        if (count == 0) continue;
+        ++pitched;
+        const double mean = sum / count;
+        if (mean < bassPitch) bassPitch = mean, bass = t.id;
+        if (mean > leadPitch) leadPitch = mean, lead = t.id;
+    }
+    if (playing.size() < 2) {
+        error = "The section needs clips on two tracks or more to make a song of";
+        return {};
+    }
+    // A lead only when something else pitched is left to carry the verse.
+    if (lead == bass || pitched < (bass.empty() ? 2 : 3)) lead.clear();
+
+    struct Part {
+        const char* name;
+        int colour;
+        bool noDrums, noBass, noLead;
+    };
+    const Part parts[] = {{"Intro", 0, true, true, false},     {"Verse", 1, false, false, true}, {"Chorus", 2, false, false, false},
+                          {"Breakdown", 3, true, false, true}, {"Chorus", 2, false, false, false}, {"Outro", 0, true, false, false}};
+    const size_t count = sizeof(parts) / sizeof(parts[0]);
+
+    EditScope editScope(*this, "Sketch a song");
+    // Whole copies first, each straight after the section; then the names and what sits out.
+    std::vector<std::string> ids = {markerId};
+    for (size_t i = 1; i < count; ++i) {
+        const std::string made = duplicateSection(markerId, error);
+        if (made.empty()) return {};
+        ids.insert(ids.begin() + 1, made);
+    }
+    for (size_t i = 0; i < count; ++i) {
+        MarkerInfo m;
+        for (const auto& x : markers_)
+            if (x.id == ids[i]) m = x;
+        m.name = parts[i].name;
+        m.colour = parts[i].colour;
+        updateMarker(m, error);
+        std::vector<std::string> out;
+        if (parts[i].noDrums) out.insert(out.end(), drums.begin(), drums.end());
+        if (parts[i].noBass && !bass.empty()) out.push_back(bass);
+        if (parts[i].noLead && !lead.empty()) out.push_back(lead);
+        // Never a silent section: something has to be left playing.
+        if (out.size() >= playing.size()) continue;
+        for (const auto& track : out) muteSectionTrack(ids[i], track, true, error);
+    }
+    error.clear();
+    return ids;
+}
+
 std::string Session::insertSection(const std::string& beforeMarkerId, int bars, const std::string& name, std::string& error) {
     const MarkerInfo* before = nullptr;
     for (const auto& m : markers_)

@@ -178,3 +178,40 @@ test('an empty section opens before a marker, and one undo closes it', () =>
     assert.ok((await s.rpc('markers.insertSection', { before: 'm99' })).error, 'an unknown marker is refused');
     assert.equal((await s.rpc('markers.insertSection', { before: verse.id, bars: 0 })).error?.code, -32602);
   }));
+
+test('a loop becomes six named sections with parts sitting out, and one undo takes it back', () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const add = async (name) => (await ok(s, 'tracks.add', { kind: 'midi', name, clock: clock.id })).id;
+    const kit = await add('Kit');
+    await ok(s, 'slots.set', { track: kit, slot: 0, kind: 'drums', code: 'boom' });
+    const bass = await add('Bass');
+    const keys = await add('Keys');
+    const lead = await add('Lead');
+    for (const [track, pitch] of [[kit, 36], [bass, 40], [keys, 60], [lead, 79]])
+      await ok(s, 'clips.addMidi', { track, start: 0, length: 8, notes: [{ start: 0, length: 1, pitch }] });   // 0 to 4 s
+    const loop = await ok(s, 'markers.add', { seconds: 0, name: 'Loop' });
+
+    const { markers } = await ok(s, 'markers.sketchSong', { id: loop.id });
+    assert.deepEqual(markers.map((m) => m.name), ['Intro', 'Verse', 'Chorus', 'Breakdown', 'Chorus', 'Outro']);
+    assert.deepEqual(markers.map((m) => m.seconds), [0, 4, 8, 12, 16, 20]);
+    assert.equal(markers[0].id, loop.id);
+    // Which sections each part sounds in, by its clips' starts in quarters.
+    const sounding = async (track) =>
+      (await ok(s, 'tracks.get', { track })).clips.filter((c) => !c.muted).map((c) => c.start / 8).sort((a, b) => a - b);
+    assert.deepEqual(await sounding(kit), [1, 2, 4]);
+    assert.deepEqual(await sounding(bass), [1, 2, 3, 4, 5]);
+    assert.deepEqual(await sounding(keys), [0, 1, 2, 3, 4, 5]);
+    assert.deepEqual(await sounding(lead), [0, 2, 4, 5]);
+
+    // A part comes back the way any section's track does.
+    await ok(s, 'markers.muteTrack', { id: markers[1].id, track: lead, muted: false });
+    assert.deepEqual(await sounding(lead), [0, 1, 2, 4, 5]);
+    await ok(s, 'project.undo', {});
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'markers.list', {})).markers.length, 1);
+    assert.equal((await ok(s, 'tracks.get', { track: keys })).clips.length, 1);
+
+    const alone = await ok(s, 'markers.add', { seconds: 60, name: 'Nothing here' });
+    assert.ok((await s.rpc('markers.sketchSong', { id: alone.id })).error, 'no section after the last clip');
+  }));

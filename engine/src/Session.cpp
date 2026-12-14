@@ -1473,6 +1473,39 @@ std::string Session::duplicateTrack(const std::string& id, bool withClips) {
     return findModel(fresh) ? fresh : std::string();
 }
 
+std::string Session::doubleTrack(const std::string& id, int semitones, std::string& error) {
+    const TrackModel* from = findModel(id);
+    if (!from) {
+        error = "no track '" + id + "'";
+        return {};
+    }
+    if (semitones == 0 || semitones < -48 || semitones > 48) {
+        error = "a double sits 1 to 48 semitones above or below";
+        return {};
+    }
+    if (!transposesWithSong(id)) {
+        error = "only a track that plays notes can be doubled at another pitch";
+        return {};
+    }
+    const std::string name = from->name + (semitones > 0 ? " +" : " ") + std::to_string(semitones);
+    EditScope editScope(*this, "Double track");
+    const std::string fresh = duplicateTrack(id, true);
+    if (fresh.empty()) {
+        error = "the track could not be duplicated";
+        return {};
+    }
+    renameTrack(fresh, name);
+    std::vector<std::pair<std::string, bool>> clips;  // id, linked
+    if (const TrackModel* m = findModel(fresh))
+        for (const auto& c : m->clips)
+            if (c.type == Clip::Type::Midi) clips.emplace_back(c.id, !c.link.empty());
+    for (const auto& [clip, linked] : clips) {
+        if (linked) unlinkClips({ClipRef{fresh, clip}});
+        transposeClip(fresh, clip, semitones);
+    }
+    return fresh;
+}
+
 bool Session::renameTrack(const std::string& id, const std::string& name) {
     EditScope editScope(*this, "Rename track");
     TrackModel* m = findModel(id);
@@ -1997,6 +2030,14 @@ int Session::keepClipNoteLine(const std::string& trackId, const std::string& cli
                          [&](std::vector<ClipNote>& notes) { return keepNoteLine(notes, which, line); });
 }
 
+int Session::rotateClipNotes(const std::string& trackId, const std::string& clipId, double by, const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    const Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi) return -1;
+    const double span = c->loopLength > 0 ? c->loopLength : c->offset + c->length;
+    return editClipNotes(trackId, clipId, "Rotate", [&](std::vector<ClipNote>& notes) { return rotateNotes(notes, which, by, span); });
+}
+
 int Session::thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which) {
     const TrackModel* m = findModel(trackId);
     double offset = 0.0;
@@ -2028,8 +2069,20 @@ int Session::arpeggiateClip(const std::string& trackId, const std::string& clipI
 
 int Session::changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
                                   const std::vector<int>& which) {
+    VelocityChange fitted = change;
+    if (change.accent > 0.0) {
+        // Beats and bars are the clock's, so the notes' zero is placed on it; a negative step means a bar.
+        if (const TrackModel* m = findModel(trackId)) {
+            for (const auto& c : m->clips)
+                if (c.id == clipId) fitted.accentOffset = c.start - c.offset;
+            if (change.accentEvery < 0.0)
+                for (const auto& info : state().clocks)
+                    if (info.id == m->clock) fitted.accentEvery = Meter{info.numerator, info.denominator}.quartersPerBar();
+        }
+        if (fitted.accentEvery < 0.0) fitted.accentEvery = 4.0;
+    }
     return editClipNotes(trackId, clipId, "Velocity",
-                         [&](std::vector<ClipNote>& notes) { return changeNoteVelocities(notes, which, change); });
+                         [&](std::vector<ClipNote>& notes) { return changeNoteVelocities(notes, which, fitted); });
 }
 
 int Session::scaleClipNotes(const std::string& trackId, const std::string& clipId, double factor, const std::vector<int>& which) {

@@ -398,6 +398,24 @@ int keepNoteLine(std::vector<ClipNote>& notes, const std::vector<int>& which, No
     return removed;
 }
 
+int rotateNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double by, double span) {
+    if (!std::isfinite(by) || !std::isfinite(span) || !(span > 1.0 / 64.0)) return 0;
+    by = std::fmod(by, span);
+    if (std::abs(by) < 1e-9) return 0;
+    int moved = 0;
+    for (size_t i : chosenNotes(notes, which)) {
+        ClipNote& n = notes[i];
+        if (n.start < 0.0 || n.start >= span) continue;
+        double at = std::fmod(n.start + by, span);
+        if (at < 0.0) at += span;
+        if (span - at < 1e-9) at = 0.0;
+        n.start = at;
+        n.length = std::max(std::min(n.length, span - at), 1.0 / 1024.0);
+        ++moved;
+    }
+    return moved;
+}
+
 int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteThin keep, double offset) {
     auto chosen = chosenNotes(notes, which);
     std::vector<bool> gone(notes.size(), false);
@@ -476,6 +494,11 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
             const double along = last > first ? (n.start - first) / (last - first) : 0.0;
             v = change.rampFrom + (change.rampTo - change.rampFrom) * along;
         }
+        if (change.accent > 0.0 && std::isfinite(change.accent) && change.accentEvery >= 1.0 / 64.0) {
+            const double at = (n.start + change.accentOffset) / change.accentEvery;
+            const bool on = std::abs(at - std::round(at)) * change.accentEvery <= 1.0 / 32.0;
+            v += on ? change.accent : -change.accent / 2.0;
+        }
         const float next = static_cast<float>(std::clamp(v, 0.01, 1.0));
         if (std::abs(next - n.velocity) < 1e-6f) continue;
         n.velocity = next;
@@ -484,10 +507,99 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
     return changed;
 }
 
+namespace {
+// A tune over the chords: a four-bar phrase of long and short notes. The long ones land on a tone
+// of the chord sounding there, the short ones step between them through the key (or, without a
+// key, through the chord), and each phrase comes to rest on its chord's root.
+std::vector<ClipNote> melodyFromChords(const std::vector<ChordPoint>& chords, double from, double to, double bar,
+                                       int keyRoot, uint16_t keyMask) {
+    std::vector<ClipNote> out;
+    struct Beat {
+        double at, length;
+        bool strong;
+    };
+    static const std::vector<Beat> kBars[4] = {
+        {{0.0, 1.0, true}, {1.0, 0.5, false}, {1.5, 0.5, false}, {2.0, 1.5, true}},
+        {{0.0, 0.5, true}, {0.5, 0.5, false}, {1.0, 1.0, false}, {2.0, 2.0, true}},
+        {{0.0, 1.0, true}, {1.0, 0.5, false}, {1.5, 0.5, false}, {2.0, 1.5, true}},
+        {{0.0, 1.0, true}, {1.0, 1.0, false}, {2.0, 2.0, true}},
+    };
+    const int kLow = 64, kHigh = 84;
+    const auto sounding = [&](double at) -> const ChordPoint* {
+        const ChordPoint* found = nullptr;
+        for (const auto& c : chords)
+            if (c.quarter <= at + 1e-9) found = &c;
+        return found;
+    };
+    const auto pitchClassOf = [](int pitch, int root) { return ((pitch - root) % 12 + 12) % 12; };
+    int previous = -1;
+    const double firstBar = std::floor(from / bar + 1e-9);
+    for (double b = firstBar; b * bar < to - 1e-9; b += 1.0) {
+        const int inPhrase = static_cast<int>(b - firstBar) % 4;
+        const auto& beats = kBars[inPhrase];
+        for (size_t k = 0; k < beats.size(); ++k) {
+            const double at = b * bar + beats[k].at;
+            if (beats[k].at >= bar - 1e-9 || at < from - 1e-9 || at >= to - 1e-9) continue;
+            const ChordPoint* c = sounding(at);
+            const ChordDef* def = c ? findChord(c->type) : nullptr;
+            if (!def || def->mask == 0) continue;
+            const auto inChord = [&](int pitch) { return (def->mask & (1u << pitchClassOf(pitch, c->root))) != 0; };
+            const auto inKey = [&](int pitch) { return keyMask != 0 && (keyMask & (1u << pitchClassOf(pitch, keyRoot))) != 0; };
+            // A note of the key a semitone from a chord tone from outside the key is the note that
+            // tone replaced (C under the C sharp of an A7 in C major), so it is passed over.
+            const auto inScale = [&](int pitch) {
+                if (inChord(pitch)) return true;
+                if (!inKey(pitch)) return false;
+                for (int beside : {pitch - 1, pitch + 1})
+                    if (inChord(beside) && !inKey(beside)) return false;
+                return true;
+            };
+            int direction = inPhrase % 2 == 0 ? 1 : -1;
+            if (previous >= 0 && previous >= kHigh - 3) direction = -1;
+            if (previous >= 0 && previous <= kLow + 3) direction = 1;
+            const bool rest = inPhrase == 3 && k + 1 == beats.size();
+            int pitch = -1;
+            if (previous < 0) {
+                // The chord's tone nearest the C above middle C.
+                for (int d = 0; d < 12 && pitch < 0; ++d)
+                    for (int candidate : {72 + d, 72 - d})
+                        if (pitch < 0 && inChord(candidate)) pitch = candidate;
+            } else if (rest) {
+                for (int d = 0; d < 12 && pitch < 0; ++d)
+                    for (int candidate : {previous - d, previous + d})
+                        if (pitch < 0 && candidate >= kLow && candidate <= kHigh && pitchClassOf(candidate, c->root) == 0)
+                            pitch = candidate;
+            } else if (beats[k].strong) {
+                // The chord tone nearest a step on from the last note, in the way the phrase is going.
+                const int target = previous + 2 * direction;
+                for (int d = 0; d < 12 && pitch < 0; ++d)
+                    for (int candidate : {target + d * direction, target - d * direction})
+                        if (pitch < 0 && candidate >= kLow && candidate <= kHigh && inChord(candidate)) pitch = candidate;
+            } else {
+                for (int d = 1; d < 12 && pitch < 0; ++d) {
+                    const int candidate = previous + d * direction;
+                    if (candidate >= kLow && candidate <= kHigh && inScale(candidate)) pitch = candidate;
+                }
+            }
+            if (pitch < 0) pitch = previous >= 0 ? previous : 72;
+            previous = pitch;
+            ClipNote n;
+            n.start = at - from;
+            n.length = std::min({beats[k].length, (b + 1.0) * bar - at, to - at}) - (beats[k].strong ? 0.0625 : 0.0);
+            n.pitch = pitch;
+            n.velocity = beats[k].strong ? 0.8f : 0.65f;
+            out.push_back(n);
+        }
+    }
+    return out;
+}
+}  // namespace
+
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
-                                      double bar) {
+                                      double bar, int keyRoot, uint16_t keyMask) {
     std::vector<ClipNote> out;
     if (!(to > from) || !(bar > 0.0)) return out;
+    if (part == ChordPart::Melody) return melodyFromChords(chords, from, to, bar, keyRoot, keyMask);
     // The lowest pitch at or above `low` with this pitch class.
     auto above = [](int low, int pitchClass) { return low + (((pitchClass - low) % 12) + 12) % 12; };
     for (size_t i = 0; i < chords.size(); ++i) {

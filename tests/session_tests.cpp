@@ -2504,6 +2504,43 @@ TEST_CASE("chords to a clip: the chord lane as block chords or a bass line or an
     CHECK(walk[11].pitch == 41);  // nothing follows: the walk goes on up the chord
     CHECK(walk[11].start == doctest::Approx(11.0));
 
+    // A melody sketch: long notes on chord tones, short ones through the key, a rest on the root.
+    {
+        const std::vector<ChordPoint> song = {{0.0, 0, "maj", -1}, {4.0, 5, "maj", -1}, {8.0, 7, "maj", -1}, {12.0, 0, "maj", -1}};
+        const uint16_t major = findScale("major")->mask;
+        const auto tune = notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major);
+        REQUIRE(tune.size() == 15);
+        CHECK(tune[0].pitch == 72);
+        CHECK(tune[0].start == 0.0);
+        const int roots[] = {0, 5, 7, 0};
+        const uint16_t triad = findChord("maj")->mask;
+        for (const auto& n : tune) {
+            CHECK(n.pitch >= 64);
+            CHECK(n.pitch <= 84);
+            CHECK((major & (1u << (n.pitch % 12))) != 0);
+            CHECK(n.start + n.length <= 16.0 + 1e-9);
+            const int root = roots[static_cast<int>(n.start / 4.0)];
+            if (n.velocity > 0.75f) CHECK((triad & (1u << ((n.pitch - root + 120) % 12))) != 0);
+        }
+        CHECK(tune.back().pitch % 12 == 0);
+        CHECK(tune.back().start == doctest::Approx(14.0));
+        bool moves = false;
+        for (size_t k = 1; k < tune.size(); ++k) moves = moves || tune[k].pitch != tune[k - 1].pitch;
+        CHECK(moves);
+        const auto again = notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major);
+        REQUIRE(again.size() == tune.size());
+        for (size_t k = 0; k < tune.size(); ++k) CHECK(again[k].pitch == tune[k].pitch);
+        // Without a key every note is a tone of its chord.
+        for (const auto& n : notesFromChords(song, 0.0, 16.0, ChordPart::Melody)) {
+            const int root = roots[static_cast<int>(n.start / 4.0)];
+            CHECK((triad & (1u << ((n.pitch - root + 120) % 12))) != 0);
+        }
+        // From the middle of a bar: nothing before `from`, starts counted from it.
+        const auto late = notesFromChords(song, 2.0, 8.0, ChordPart::Melody, 4.0, 0, major);
+        REQUIRE(!late.empty());
+        CHECK(late[0].start == 0.0);
+    }
+
     // An arpeggio from the middle of the first chord: starts are counted from `from`.
     auto arp = notesFromChords(chords, 2.0, 4.0, ChordPart::Arpeggio);
     REQUIRE(arp.size() == 4);
@@ -4367,4 +4404,214 @@ TEST_CASE("an empty section opens before a marker and what follows moves later")
     CHECK(s.insertSection("nothing", 4, "", error).empty());
     CHECK(s.insertSection(verse, 0, "", error).empty());
     CHECK(s.insertSection(verse, 65, "", error).empty());
+}
+
+TEST_CASE("one section becomes the sketch of a song with parts sitting out") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    while (!s.state().tracks.empty()) s.removeTrack(s.state().tracks.front().id);
+    const std::string kit = s.addTrack(TrackKind::Midi, "Kit");
+    SlotSpec drumsSlot;
+    drumsSlot.kind = "drums";
+    drumsSlot.code = "boom";
+    REQUIRE(s.setSlot(kit, 0, drumsSlot));
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) clock = t.clock;
+    auto sec = [&](double q) { return s.secondsAt(clock, q); };
+    auto part = [&](const std::string& track, int pitch) {
+        ClipNote n;
+        n.pitch = pitch;
+        s.addMidiClip(track, 0.0, 8.0, {n});
+    };
+    part(kit, 36);
+    part(bass, 40);
+    part(keys, 60);
+    part(lead, 79);
+    const std::string loop = s.addMarker(sec(0.0), "Loop");
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    const std::vector<std::string> made = s.sketchSong(loop, error);
+    REQUIRE(made.size() == 6);
+    CHECK(made[0] == loop);
+    CHECK(s.history().undo.size() == steps + 1);
+    const char* names[] = {"Intro", "Verse", "Chorus", "Breakdown", "Chorus", "Outro"};
+    // Which of kit, bass, keys, lead sound in each section.
+    const bool sounding[6][4] = {{false, false, true, true}, {true, true, true, false}, {true, true, true, true},
+                                 {false, true, true, false}, {true, true, true, true},  {false, true, true, true}};
+    const std::string order[] = {kit, bass, keys, lead};
+    for (size_t i = 0; i < 6; ++i) {
+        MarkerInfo m;
+        for (const auto& x : s.markers())
+            if (x.id == made[i]) m = x;
+        CHECK(m.name == names[i]);
+        CHECK(m.seconds == doctest::Approx(sec(8.0 * static_cast<double>(i))));
+        for (size_t k = 0; k < 4; ++k)
+            for (const auto& t : s.state().tracks)
+                if (t.id == order[k]) {
+                    int found = 0;
+                    for (const auto& c : t.clips)
+                        if (std::abs(c.start - 8.0 * static_cast<double>(i)) < 1e-6) {
+                            ++found;
+                            CHECK(c.muted == !sounding[i][k]);
+                        }
+                    CHECK(found == 1);
+                }
+    }
+    // The two choruses share a colour, as do the intro and the outro.
+    auto colourOf = [&](size_t i) {
+        for (const auto& x : s.markers())
+            if (x.id == made[i]) return x.colour;
+        return -2;
+    };
+    CHECK(colourOf(2) == colourOf(4));
+    CHECK(colourOf(0) == colourOf(5));
+
+    s.undo();
+    CHECK(s.markers().size() == 1);
+    for (const auto& t : s.state().tracks) CHECK(t.clips.size() == 1);
+
+    // One track is not enough, and neither is no section.
+    Session solo;
+    solo.prepare(kRate, kBlock, 0, 2);
+    const std::string only = solo.addTrack(TrackKind::Midi, "Only");
+    while (solo.state().tracks.size() > 1)
+        for (const auto& t : solo.state().tracks)
+            if (t.id != only) {
+                solo.removeTrack(t.id);
+                break;
+            }
+    ClipNote n;
+    solo.addMidiClip(only, 0.0, 4.0, {n});
+    const std::string m = solo.addMarker(0.0, "Loop");
+    CHECK(solo.sketchSong(m, error).empty());
+    CHECK(solo.sketchSong("nothing", error).empty());
+}
+
+TEST_CASE("parts from the chords fill every empty track of the clock") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack(TrackKind::Midi, "Drum kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error;
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error).empty());
+    CHECK(!error.empty());
+    double end = 0.0;
+    REQUIRE(s.writeChords(clock, "C F | G C", 0.0, end, error));
+    const size_t steps = s.history().undo.size();
+    const auto written = s.partsFromChords(clock, -1.0, -1.0, error);
+    REQUIRE(written.size() == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    for (const auto& w : written) {
+        if (w.track == keys) CHECK(w.part == "chords");
+        if (w.track == bass) CHECK(w.part == "bassFifths");
+        if (w.track == kit) CHECK(w.part == "beat");
+    }
+    // Everything is taken now: nothing is written and no undo step is left behind.
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error).empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error).size() == 3);
+    CHECK(s.partsFromChords("nothing", -1.0, -1.0, error).empty());
+}
+
+TEST_CASE("a track is doubled an octave away with clips of its own") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    ClipNote a, b;
+    a.start = 0.0, a.length = 1.0, a.pitch = 60, a.velocity = 0.8f;
+    b.start = 1.0, b.length = 1.0, b.pitch = 64, b.velocity = 0.8f;
+    const std::string clip = s.addMidiClip(lead, 0.0, 4.0, {a, b});
+    REQUIRE(!clip.empty());
+    const size_t steps = s.history().undo.size();
+    const size_t tracks = s.state().tracks.size();
+    std::string error;
+    CHECK(s.doubleTrack(lead, 0, error).empty());
+    CHECK(s.doubleTrack("nothing", 12, error).empty());
+    CHECK(s.history().undo.size() == steps);
+    const std::string twin = s.doubleTrack(lead, 12, error);
+    REQUIRE(!twin.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    bool found = false;
+    for (const auto& t : s.state().tracks) {
+        if (t.id == lead) {
+            REQUIRE(t.clips.size() == 1);
+            CHECK(t.clips[0].notes[0].pitch == 60);
+        }
+        if (t.id != twin) continue;
+        found = true;
+        CHECK(t.name == "Lead +12");
+        REQUIRE(t.clips.size() == 1);
+        REQUIRE(t.clips[0].notes.size() == 2);
+        CHECK(t.clips[0].notes[0].pitch == 72);
+        CHECK(t.clips[0].notes[1].pitch == 76);
+        CHECK(t.clips[0].link.empty());
+    }
+    CHECK(found);
+    s.undo();
+    CHECK(s.state().tracks.size() == tracks);
+    // An audio track holds no notes to move.
+    const std::string voice = s.addTrack(TrackKind::Audio, "Voice");
+    CHECK(s.doubleTrack(voice, 12, error).empty());
+}
+
+TEST_CASE("pan the tracks apart: drums and bass in the middle, the rest either side") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    std::string error;
+    CHECK(s.spreadPans({}, 0.6, error).empty());
+    CHECK(!error.empty());  // one track beside the bass is not enough
+    const std::string guitar = s.addTrack(TrackKind::Audio, "Guitar");
+    const std::string pad = s.addTrack(TrackKind::Midi, "Pad");
+    const std::string low = s.addTrack(TrackKind::Midi, "Moog");
+    ClipNote n;
+    n.start = 0.0, n.length = 1.0, n.pitch = 36, n.velocity = 0.8f;
+    s.addMidiClip(low, 0.0, 4.0, {n});
+    s.setPan(bass, 0.3f);
+    const size_t steps = s.history().undo.size();
+    error.clear();
+    const auto moved = s.spreadPans({}, 0.6, error);
+    CHECK(error.empty());
+    CHECK(moved.size() == 3);  // guitar, pad, and the bass back to the middle; keys, the odd one out, stays
+    CHECK(s.history().undo.size() == steps + 1);
+    const auto panOf = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == id) return t.pan;
+        return 99.0f;
+    };
+    CHECK(panOf(keys) == doctest::Approx(0.0f));
+    CHECK(panOf(guitar) == doctest::Approx(-0.6f));
+    CHECK(panOf(pad) == doctest::Approx(0.6f));
+    CHECK(panOf(bass) == doctest::Approx(0.0f));
+    CHECK(panOf(low) == doctest::Approx(0.0f));  // its notes lie low: a bass by what it plays
+    // Again: nothing to change, no undo step.
+    CHECK(s.spreadPans({}, 0.6, error).empty());
+    CHECK(error.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(panOf(guitar) == doctest::Approx(0.0f));
+    CHECK(panOf(bass) == doctest::Approx(0.3f));
+    // Only the tracks named.
+    CHECK(s.spreadPans({keys, pad}, 1.0, error).size() == 2);
+    CHECK(panOf(keys) == doctest::Approx(-1.0f));
+    CHECK(panOf(pad) == doctest::Approx(1.0f));
+    CHECK(panOf(guitar) == doctest::Approx(0.0f));
+    CHECK(s.spreadPans({"nothing"}, 0.6, error).empty());
+    CHECK(s.spreadPans({}, 2.0, error).empty());
 }

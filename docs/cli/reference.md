@@ -366,6 +366,81 @@ Example, four bars: C, A minor, F major seventh, G seventh:
 signalbox clocks set-chords a '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,"type":"min"},{"at":8,"root":5,"type":"maj7"},{"at":12,"root":7,"type":"7"}]'
 ```
 
+### signalbox clocks colour-chords
+
+Make a clock's chords plainer or richer: triads, sevenths or ninths.
+
+```
+signalbox clocks colour-chords <clock> [--colour <string>] [--from <number>] [--to <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--colour` ("triads" | "sevenths" | "ninths"): `triads`, `sevenths` (the default) or `ninths`.
+- `--from` (number): The quarter the change starts at. Default 0.
+- `--to` (number): The quarter it stops before. Default: the end.
+
+Example, c G Am F with the sevenths of C major:
+
+```sh
+signalbox clocks colour-chords a
+```
+
+### signalbox clocks step-bass
+
+Put thirds and fifths in the bass where that makes the bass line move by step.
+
+```
+signalbox clocks step-bass <clock> [--roots] [--from <number>] [--to <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--roots` (boolean): True to take the bass notes away instead. Default false.
+- `--from` (number): The quarter the change starts at. Default 0.
+- `--to` (number): The quarter it stops before. Default: the end.
+
+Example, c G Am F with the bass walking down:
+
+```sh
+signalbox clocks step-bass a
+```
+
+### signalbox clocks pace-chords
+
+Spread a clock's chords out or pull them together.
+
+```
+signalbox clocks pace-chords <clock> <factor> [--from <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--from` (number): The quarter the chords are spread from. Default 0.
+- `<factor>` (number): How many times as long each chord lasts.
+
+Example, a chord every two bars:
+
+```sh
+signalbox clocks pace-chords a 2
+```
+
+### signalbox clocks repeat-chords
+
+Write a stretch of a clock's chords again and again after it.
+
+```
+signalbox clocks repeat-chords <clock> <from> <to> <until>
+```
+
+- `<clock>` (string): The clock's id.
+- `<from>` (number): Where the stretch to repeat starts, in quarters.
+- `<to>` (number): Where it ends and the copies start.
+- `<until>` (number): Where the copies stop.
+
+Example, two bars of C and G fill eight:
+
+```sh
+signalbox clocks repeat-chords a 0 8 16
+```
+
 ### signalbox clocks write-chords
 
 Write chords along a clock by name.
@@ -560,11 +635,12 @@ signalbox tracks add midi --name Lead --clock b
 Copy a track, with its sounds, settings and clips, right below it.
 
 ```
-signalbox tracks duplicate <track> [--clips]
+signalbox tracks duplicate <track> [--clips] [--transpose <integer>]
 ```
 
 - `<track>` (string): The track to copy.
 - `--clips` (boolean): False to copy the track without its clips. Default true.
+- `--transpose` (integer): Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips.
 
 Example, a second bells track:
 
@@ -706,6 +782,23 @@ Example, mute the bells:
 
 ```sh
 signalbox tracks update bells --muted
+```
+
+### signalbox tracks spread-pans
+
+Pan the tracks apart for a first stereo picture.
+
+```
+signalbox tracks spread-pans [--tracks <json>] [--width <number>]
+```
+
+- `--tracks` (json): The tracks to place. Default: every track.
+- `--width` (number): How far out the outermost tracks go: 1 is hard left and right. Default 0.6.
+
+Example, two keyboards either side of the drums:
+
+```sh
+signalbox tracks spread-pans --width 0.5
 ```
 
 ### signalbox tracks set-input
@@ -871,7 +964,7 @@ signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <n
 ```
 
 - `<track>` (string): A track that holds MIDI clips. The chords are those of its clock.
-- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk"): What to write. Default chords.
+- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody"): What to write. Default chords.
 - `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
 - `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
 
@@ -879,6 +972,24 @@ Example, a bass line under two bars of chords:
 
 ```sh
 signalbox clips from-chords drums --part bass
+```
+
+### signalbox clips parts-from-chords
+
+Write a part from a clock's chords on every empty track that follows it.
+
+```
+signalbox clips parts-from-chords [--clock <string>] [--from <number>] [--to <number>]
+```
+
+- `--clock` (string): The clock whose chords to write. Default: the first clock.
+- `--from` (number): Where the clips start, in quarters of the clock. Default: the first chord.
+- `--to` (number): Where they end. Default: the end of the bar the last chord starts in.
+
+Example, a beat under two bars of chords:
+
+```sh
+signalbox clips parts-from-chords --clock a
 ```
 
 ### signalbox clips transpose
@@ -993,6 +1104,25 @@ Example, eighths become quarters:
 
 ```sh
 signalbox clips thin drums c1
+```
+
+### signalbox clips rotate
+
+Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.
+
+```
+signalbox clips rotate <track> <clip> <by> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<by>` (number): Quarters to turn the notes by: positive is later, negative earlier.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, a pattern turned one quarter later:
+
+```sh
+signalbox clips rotate drums c1 1
 ```
 
 ### signalbox clips fit-to-chords
@@ -1117,7 +1247,7 @@ signalbox clips set-note-lengths drums c1 --scale 0.5
 Make a MIDI clip's notes louder or softer, or shape them into a crescendo.
 
 ```
-signalbox clips set-velocities <track> <clip> [--scale <number>] [--offset <number>] [--from <number>] [--to <number>] [--notes <json>]
+signalbox clips set-velocities <track> <clip> [--scale <number>] [--offset <number>] [--from <number>] [--to <number>] [--accent <number>] [--accent-on <string>] [--notes <json>]
 ```
 
 - `<track>` (string): The track's id.
@@ -1126,6 +1256,8 @@ signalbox clips set-velocities <track> <clip> [--scale <number>] [--offset <numb
 - `--offset` (number): Then add this. Default 0.
 - `--from` (number): The velocity of the first note, for a ramp. Needs to.
 - `--to` (number): The velocity of the last note, for a ramp. Needs from.
+- `--accent` (number): How much louder the notes on the beat become (0 to 1 of full velocity); every other note gets half of this softer. Applied after the scale, offset or ramp.
+- `--accent-on` ("beat" | "bar"): Which notes `accent` lifts: those on each `beat` (a quarter of the track's clock, the default) or only those on the first beat of each `bar`.
 - `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
 
 Example, half as hard:
@@ -3339,6 +3471,22 @@ Example, two bars for a bridge before the chorus:
 
 ```sh
 signalbox markers insert-section m2 --bars 2 --name Bridge
+```
+
+### signalbox markers sketch-song
+
+Turn one section into the sketch of a whole song.
+
+```
+signalbox markers sketch-song <id>
+```
+
+- `<id>` (string): The marker the section starts at.
+
+Example, a loop becomes six sections:
+
+```sh
+signalbox markers sketch-song m1
 ```
 
 ## mixer

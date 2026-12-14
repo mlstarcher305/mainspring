@@ -1687,6 +1687,16 @@ void PianoRoll::showTools() {
         m.addSubMenu("Add a harmony", harmony);
     }
     {
+        // Ids 246..249: the pattern turned round its clip; what leaves one end comes in at the other.
+        juce::PopupMenu rotate;
+        rotate.addItem(246, "A grid step later");
+        rotate.addItem(247, "A grid step earlier");
+        rotate.addSeparator();
+        rotate.addItem(248, "A beat later");
+        rotate.addItem(249, "A beat earlier");
+        m.addSubMenu("Rotate", rotate);
+    }
+    {
         // Ids 240..243: each note again, softer each time, like a delay written into the notes.
         juce::PopupMenu echo;
         echo.addItem(240, "In sixteenths");
@@ -1714,6 +1724,9 @@ void PianoRoll::showTools() {
     velocity.addItem(52, "Crescendo: soft to loud");
     velocity.addItem(53, "Diminuendo: loud to soft");
     velocity.addItem(54, "All the same");
+    velocity.addSeparator();
+    velocity.addItem(55, "Accent the beats");
+    velocity.addItem(56, "Accent the first beat of each bar");
     m.addSubMenu("Velocity", velocity);
     {
         // Ids 210..212 (100 and up are the chord menu's): change which notes are chosen; nothing in the clip is edited.
@@ -1798,6 +1811,11 @@ void PianoRoll::showTools() {
             self.session_.fitClipToChords(self.trackId_, self.clipId_, std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
+        if (r >= 246 && r <= 249) {
+            const double by = (r >= 248 ? 1.0 : step) * (r % 2 == 0 ? 1.0 : -1.0);
+            self.session_.rotateClipNotes(self.trackId_, self.clipId_, by, std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
         if (r >= 240 && r <= 243) {
             static const double kEcho[] = {0.25, 0.5, 0.75, 1.0};
             const std::vector<int> which(self.selected_.begin(), self.selected_.end());
@@ -1851,9 +1869,10 @@ void PianoRoll::showTools() {
                                      std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
-        if (r >= 50 && r <= 54) {
+        if (r >= 50 && r <= 56) {
             VelocityChange change;
-            if (r == 50) change.scale = 1.25;
+            if (r >= 55) change.accent = 0.15, change.accentEvery = r == 55 ? 1.0 : -1.0;
+            else if (r == 50) change.scale = 1.25;
             else if (r == 51) change.scale = 0.8;
             else if (r == 52) change.rampFrom = 0.35, change.rampTo = 1.0;
             else if (r == 53) change.rampFrom = 1.0, change.rampTo = 0.35;

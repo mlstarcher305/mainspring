@@ -121,6 +121,13 @@ int joinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {});
 enum class NoteLine { Top, Bottom };
 int keepNoteLine(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteLine line = NoteLine::Top);
 
+// Rotate: every note starts `by` quarters later (earlier when negative) and
+// a note pushed past `span` comes round to the front, so a pattern keeps its
+// length and its notes while its downbeat moves. `span` is the length of
+// the clip's content (its loop, when it loops) and must be above 0. A note's
+// length is cut where it would pass the end. Returns how many notes moved.
+int rotateNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double by, double span);
+
 // Thin a part out. EveryOther: the notes worked on are taken place by place
 // (notes starting within 1/64 of a quarter of each other are one place, so
 // a chord stays whole) and every second place goes, the first stays.
@@ -148,6 +155,13 @@ struct VelocityChange {
     double scale = 1.0;
     double offset = 0.0;
     double rampFrom = -1.0, rampTo = -1.0;  // both 0..1 for a ramp
+    // Accents, applied last: with `accent` above 0, a note that starts within
+    // 1/32 of a quarter of a multiple of `accentEvery` quarters (counted from
+    // `accentOffset` before the notes' zero) gets `accent` more and every
+    // other note half of `accent` less.
+    double accent = 0.0;
+    double accentEvery = 1.0;
+    double accentOffset = 0.0;
 };
 int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& which, const VelocityChange& change);
 
@@ -164,9 +178,14 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // BassWalk walks in quarters up the chord (root, third, fifth, then its
 // seventh or sixth) and, on the last quarter before a chord on another bass
 // note, steps to the note a semitone from that note.
-enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk };
+// Melody sketches a tune above the chords in four-bar phrases counted from the
+// bar `from` is in: long notes on a tone of the chord sounding there, short
+// ones stepping between them through the key (`keyRoot` and `keyMask`, a
+// scale's mask; without one, through the chord), each phrase ending on its
+// chord's root. The same chords give the same tune.
+enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
-                                      double bar = 4.0);
+                                      double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0);
 
 // Chord inversion: in each chord (notes that start within an eighth of a
 // quarter of one another, two or more of them), Up lifts the lowest note by

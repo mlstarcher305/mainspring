@@ -1360,6 +1360,323 @@ await ms.clocks.setChords({ clock: "a", chords: [{at: 0, root: 0, type: "maj"}, 
 }
 ```
 
+### clocks.colourChords
+
+Make a clock's chords plainer or richer: triads, sevenths or ninths. The chords that start from `from` up to `to` (all of them when both are left out) become their plain triads, or gain a seventh or a ninth. When the clock has a key at `from` the sevenths and ninths are the key's own: in C major C becomes Cmaj7, G becomes G7, and E minor stays a seventh when ninths are asked for, its ninth lying outside the key. Without a key a major chord gets a major seventh and a minor chord a minor seventh, and a chord that already has a seventh keeps its kind. Suspended and augmented chords and `none` are left alone; a bass note stays. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `colour` | `"triads" \| "sevenths" \| "ninths"` | no | `triads`, `sevenths` (the default) or `ninths`. (one of "triads", "sevenths", "ninths") |
+| `from` | `number` | no | The quarter the change starts at. Default 0. (≥ 0, ≤ 1000000) |
+| `to` | `number` | no | The quarter it stops before. Default: the end. (≥ 0, ≤ 1000000) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, C G Am F with the sevenths of C major (after clocks.setKey, clocks.setChords):
+
+```ts
+await ms.clocks.colourChords({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.colourChords",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj7",
+      "name": "Cmaj7"
+    },
+    {
+      "at": 4,
+      "root": 7,
+      "type": "7",
+      "name": "G7"
+    },
+    {
+      "at": 8,
+      "root": 9,
+      "type": "m7",
+      "name": "Am7"
+    },
+    {
+      "at": 12,
+      "root": 5,
+      "type": "maj7",
+      "name": "Fmaj7"
+    }
+  ],
+  "key": {
+    "root": 0,
+    "scale": "major",
+    "name": "C Major"
+  }
+}
+```
+
+### clocks.stepBass
+
+Put thirds and fifths in the bass where that makes the bass line move by step. Among the chords that start in the stretch, one whose root leaps from the bass note before it gets its third or its fifth in the bass when that note lies a step (one or two semitones) from the bass note before and from the bass note after: C G Am becomes C G/B Am. Chords that already connect by step, chords that have a bass note of their own, and those no inversion helps are left alone, as are the first and last chord of the lane. With `roots` every bass note in the stretch is taken away instead, so the roots are back in the bass. The parts written from the chords (`clips.fromChords` with a bass part) and the Scale effect follow the bass notes. One undo step; nothing changes and no step is taken when no chord qualifies.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `roots` | `boolean` | no | True to take the bass notes away instead. Default false. |
+| `from` | `number` | no | The quarter the change starts at. Default 0. (≥ 0, ≤ 1000000) |
+| `to` | `number` | no | The quarter it stops before. Default: the end. (≥ 0, ≤ 1000000) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, C G Am F with the bass walking down (after clocks.setChords):
+
+```ts
+await ms.clocks.stepBass({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.stepBass",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 4,
+      "root": 7,
+      "type": "maj",
+      "bass": 11,
+      "name": "G/B"
+    },
+    {
+      "at": 8,
+      "root": 9,
+      "type": "min",
+      "name": "Am"
+    },
+    {
+      "at": 12,
+      "root": 5,
+      "type": "maj",
+      "name": "F"
+    }
+  ]
+}
+```
+
+### clocks.paceChords
+
+Spread a clock's chords out or pull them together. Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `from` | `number` | no | The quarter the chords are spread from. Default 0. (≥ 0, ≤ 1000000) |
+| `factor` | `number` | yes | How many times as long each chord lasts. (≥ 0.0625, ≤ 16) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, A chord every two bars (after clocks.setChords):
+
+```ts
+await ms.clocks.paceChords({ clock: "a", factor: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.paceChords",
+  "params": {
+    "clock": "a",
+    "factor": 2
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 8,
+      "root": 7,
+      "type": "maj",
+      "name": "G"
+    },
+    {
+      "at": 16,
+      "root": 9,
+      "type": "min",
+      "name": "Am"
+    },
+    {
+      "at": 24,
+      "root": 5,
+      "type": "maj",
+      "name": "F"
+    }
+  ]
+}
+```
+
+### clocks.repeatChords
+
+Write a stretch of a clock's chords again and again after it. The chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `from` | `number` | yes | Where the stretch to repeat starts, in quarters. (≥ 0, ≤ 1000000) |
+| `to` | `number` | yes | Where it ends and the copies start. (≥ 0, ≤ 1000000) |
+| `until` | `number` | yes | Where the copies stop. (≥ 0, ≤ 1000000) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Two bars of C and G fill eight (after clocks.setChords):
+
+```ts
+await ms.clocks.repeatChords({ clock: "a", from: 0, to: 8, until: 16 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.repeatChords",
+  "params": {
+    "clock": "a",
+    "from": 0,
+    "to": 8,
+    "until": 16
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 4,
+      "root": 7,
+      "type": "maj",
+      "name": "G"
+    },
+    {
+      "at": 8,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 12,
+      "root": 7,
+      "type": "maj",
+      "name": "G"
+    }
+  ]
+}
+```
+
 ### clocks.writeChords
 
 Write chords along a clock by name. Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.
@@ -2214,16 +2531,17 @@ await ms.tracks.add({ kind: "midi" });
 
 ### tracks.duplicate
 
-Copy a track, with its sounds, settings and clips, right below it. The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.
+Copy a track, with its sounds, settings and clips, right below it. The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied. With `transpose`, the copy is a double of a part: every note in its clips is moved by that many semitones (12 for an octave up), the copied clips are unlinked from the ones they came from so the two tracks can differ, and the track is named for the move ("Lead +12"). Only a track that plays notes can be doubled this way, not a drum track or an audio track.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track to copy. (1 to 64 characters) |
 | `clips` | `boolean` | no | False to copy the track without its clips. Default true. |
+| `transpose` | `number` | no | Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips. (≥ -48, ≤ 48) |
 
 Result: `Track`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
 
 OSC: `/signalbox/tracks/duplicate` with arguments `track`
 
@@ -2472,6 +2790,108 @@ await ms.tracks.duplicate({ track: "bells" });
 
 ```json
 // error 1010
+```
+
+Example, The bells again, an octave up:
+
+```ts
+await ms.tracks.duplicate({ track: "bells", transpose: 12 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.duplicate",
+  "params": {
+    "track": "bells",
+    "transpose": 12
+  }
+}
+```
+
+```json
+{
+  "armed": false,
+  "clips": [],
+  "clock": "b",
+  "gain": 0.8,
+  "id": "t3",
+  "input": {
+    "left": -1,
+    "midi": false,
+    "right": -1
+  },
+  "kind": "midi",
+  "look": {
+    "colour": "",
+    "editor": "piano-roll",
+    "holds": [
+      "midi"
+    ],
+    "kindName": "MIDI",
+    "lane": "notes"
+  },
+  "midiEffects": [],
+  "monitor": "auto",
+  "muted": false,
+  "name": "bells +12",
+  "pan": 0,
+  "player": "stretch",
+  "slots": [
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 0,
+      "kind": "builtin",
+      "loaded": "Basic synth",
+      "loading": false,
+      "name": "synth",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 1,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 2,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 3,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 4,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    }
+  ],
+  "solo": false
+}
 ```
 
 ### tracks.remove
@@ -3065,6 +3485,74 @@ await ms.tracks.update({ track: "bells", colour: 3 });
     }
   ]
 }
+```
+
+### tracks.spreadPans
+
+Pan the tracks apart for a first stereo picture. A sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `tracks` | `TrackId[]` | no | The tracks to place. Default: every track. (each 1 to 64 characters) |
+| `width` | `number` | no | How far out the outermost tracks go: 1 is hard left and right. Default 0.6. (≥ 0.1, ≤ 1) |
+
+Result: `{ /** The tracks whose pan changed. */ tracks: { id: TrackId; pan: number; }[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `track.changed`
+
+Example, Two keyboards either side of the drums (after tracks.add):
+
+```ts
+await ms.tracks.spreadPans({ width: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.spreadPans",
+  "params": {
+    "width": 0.5
+  }
+}
+```
+
+```json
+{
+  "tracks": [
+    {
+      "id": "bells",
+      "pan": -0.5
+    },
+    {
+      "id": "t3",
+      "pan": 0.5
+    }
+  ]
+}
+```
+
+Example, Only the drums and one other track:
+
+```ts
+await ms.tracks.spreadPans();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.spreadPans",
+  "params": {}
+}
+```
+
+```json
+// error 1004
 ```
 
 ### tracks.setInput
@@ -3736,12 +4224,12 @@ await ms.clips.legato({ track: "drums", clip: "c1" });
 
 ### clips.fromChords
 
-Write the chords along a track's clock into a new MIDI clip on the track. Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
+Write the chords along a track's clock into a new MIDI clip on the track. Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | A track that holds MIDI clips. The chords are those of its clock. (1 to 64 characters) |
-| `part` | `"chords" \| "bass" \| "arpeggio" \| "stabs" \| "offbeat" \| "bassEighths" \| "bassFifths" \| "bassWalk"` | no | What to write. Default chords. (one of "chords", "bass", "arpeggio", "stabs", "offbeat", "bassEighths", "bassFifths", "bassWalk") |
+| `part` | `"chords" \| "bass" \| "arpeggio" \| "stabs" \| "offbeat" \| "bassEighths" \| "bassFifths" \| "bassWalk" \| "melody"` | no | What to write. Default chords. (one of "chords", "bass", "arpeggio", "stabs", "offbeat", "bassEighths", "bassFifths", "bassWalk", "melody") |
 | `from` | `number` | no | Where the clip starts, in quarters of the track's clock. Default: the first chord. (≥ 0, ≤ 1000000) |
 | `to` | `number` | no | Where it ends. Default: the end of the bar the last chord starts in. (≥ 0, ≤ 1000000) |
 
@@ -3808,6 +4296,89 @@ await ms.clips.fromChords({ track: "drums" });
   "method": "clips.fromChords",
   "params": {
     "track": "drums"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clips.partsFromChords
+
+Write a part from a clock's chords on every empty track that follows it. A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock backbeat as a pattern clip (`beat`). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | no | The clock whose chords to write. Default: the first clock. (1 to 64 characters) |
+| `from` | `number` | no | Where the clips start, in quarters of the clock. Default: the first chord. (≥ 0, ≤ 1000000) |
+| `to` | `number` | no | Where they end. Default: the end of the bar the last chord starts in. (≥ 0, ≤ 1000000) |
+
+Result: `{ clock: ClockId; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "bassFifths" | "beat"; clip: Clip; }>; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A beat under two bars of chords (after clocks.writeChords):
+
+```ts
+await ms.clips.partsFromChords({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.partsFromChords",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "clock": "a",
+  "clips": [
+    {
+      "track": "drums",
+      "part": "beat",
+      "clip": {
+        "id": "c1",
+        "type": "midi",
+        "name": "Backbeat",
+        "start": 0,
+        "length": 8,
+        "notes": [
+          {
+            "start": 0,
+            "length": 1,
+            "pitch": 36,
+            "velocity": 0.8
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+Example, A clock with no chords:
+
+```ts
+await ms.clips.partsFromChords({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.partsFromChords",
+  "params": {
+    "clock": "a"
   }
 }
 ```
@@ -4508,6 +5079,94 @@ await ms.clips.thin({ track: "drums", clip: "nope" });
 // error 1001
 ```
 
+### clips.rotate
+
+Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other. Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `by` | `number` | yes | Quarters to turn the notes by: positive is later, negative earlier. (≥ -256, ≤ 256) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes moved. */ moved: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A pattern turned one quarter later (after clips.addMidi):
+
+```ts
+await ms.clips.rotate({ track: "drums", clip: "c1", by: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.rotate",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "by": 1
+  }
+}
+```
+
+```json
+{
+  "moved": 2,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 1,
+        "length": 0.5,
+        "pitch": 36,
+        "velocity": 0.8
+      },
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 38,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.rotate({ track: "drums", clip: "nope", by: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.rotate",
+  "params": {
+    "track": "drums",
+    "clip": "nope",
+    "by": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.fitToChords
 
 Fit a MIDI clip's notes to the chords along its track's clock. Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.
@@ -5100,7 +5759,7 @@ await ms.clips.setNoteLengths({ track: "drums", clip: "c1" });
 
 ### clips.setVelocities
 
-Make a MIDI clip's notes louder or softer, or shape them into a crescendo. Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip.
+Make a MIDI clip's notes louder or softer, or shape them into a crescendo. Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip. With `accent` the notes on the beat (or on the first beat of each bar, with `accentOn` `bar`) get louder and the rest a little softer, which gives a flat part a pulse.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -5110,6 +5769,8 @@ Make a MIDI clip's notes louder or softer, or shape them into a crescendo. Witho
 | `offset` | `number` | no | Then add this. Default 0. (≥ -1, ≤ 1) |
 | `from` | `number` | no | The velocity of the first note, for a ramp. Needs to. (≥ 0, ≤ 1) |
 | `to` | `number` | no | The velocity of the last note, for a ramp. Needs from. (≥ 0, ≤ 1) |
+| `accent` | `number` | no | How much louder the notes on the beat become (0 to 1 of full velocity); every other note gets half of this softer. Applied after the scale, offset or ramp. (≥ 0, ≤ 1) |
+| `accentOn` | `"beat" \| "bar"` | no | Which notes `accent` lifts: those on each `beat` (a quarter of the track's clock, the default) or only those on the first beat of each `bar`. (one of "beat", "bar") |
 | `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
 
 Result: `{ /** How many notes changed. */ changed: number; clip: Clip; }`
@@ -14133,6 +14794,109 @@ await ms.markers.insertSection({ before: "m9" });
   "method": "markers.insertSection",
   "params": {
     "before": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.sketchSong
+
+Turn one section into the sketch of a whole song. Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+
+Result: `{ /** The six sections' markers, in order. */ markers: Marker[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`, `clips.changed`
+
+Example, A loop becomes six sections (after clips.addMidi, tracks.add, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.sketchSong({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.sketchSong",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "markers": [
+    {
+      "id": "m1",
+      "seconds": 0,
+      "name": "Intro",
+      "colour": 0,
+      "end": null
+    },
+    {
+      "id": "m6",
+      "seconds": 2,
+      "name": "Verse",
+      "colour": 1,
+      "end": null
+    },
+    {
+      "id": "m5",
+      "seconds": 4,
+      "name": "Chorus",
+      "colour": 2,
+      "end": null
+    },
+    {
+      "id": "m4",
+      "seconds": 6,
+      "name": "Breakdown",
+      "colour": 3,
+      "end": null
+    },
+    {
+      "id": "m3",
+      "seconds": 8,
+      "name": "Chorus",
+      "colour": 2,
+      "end": null
+    },
+    {
+      "id": "m2",
+      "seconds": 10,
+      "name": "Outro",
+      "colour": 0,
+      "end": null
+    }
+  ]
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.sketchSong({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.sketchSong",
+  "params": {
+    "id": "m9"
   }
 }
 ```

@@ -1809,6 +1809,56 @@ export interface ClocksSetChordsParams {
 }
 /** Result of clocks.setChords. */
 export type ClocksSetChordsResult = ClockState;
+/** Parameters of clocks.colourChords. */
+export interface ClocksColourChordsParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** `triads`, `sevenths` (the default) or `ninths`. */
+    colour?: "triads" | "sevenths" | "ninths";
+    /** The quarter the change starts at. Default 0. */
+    from?: number;
+    /** The quarter it stops before. Default: the end. */
+    to?: number;
+}
+/** Result of clocks.colourChords. */
+export type ClocksColourChordsResult = ClockState;
+/** Parameters of clocks.stepBass. */
+export interface ClocksStepBassParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** True to take the bass notes away instead. Default false. */
+    roots?: boolean;
+    /** The quarter the change starts at. Default 0. */
+    from?: number;
+    /** The quarter it stops before. Default: the end. */
+    to?: number;
+}
+/** Result of clocks.stepBass. */
+export type ClocksStepBassResult = ClockState;
+/** Parameters of clocks.paceChords. */
+export interface ClocksPaceChordsParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** The quarter the chords are spread from. Default 0. */
+    from?: number;
+    /** How many times as long each chord lasts. */
+    factor: number;
+}
+/** Result of clocks.paceChords. */
+export type ClocksPaceChordsResult = ClockState;
+/** Parameters of clocks.repeatChords. */
+export interface ClocksRepeatChordsParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** Where the stretch to repeat starts, in quarters. */
+    from: number;
+    /** Where it ends and the copies start. */
+    to: number;
+    /** Where the copies stop. */
+    until: number;
+}
+/** Result of clocks.repeatChords. */
+export type ClocksRepeatChordsResult = ClockState;
 /** Parameters of clocks.writeChords. */
 export interface ClocksWriteChordsParams {
     /** The clock's id. */
@@ -1915,6 +1965,8 @@ export interface TracksDuplicateParams {
     track: TrackId;
     /** False to copy the track without its clips. Default true. */
     clips?: boolean;
+    /** Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips. */
+    transpose?: number;
 }
 /** Result of tracks.duplicate. */
 export type TracksDuplicateResult = Track;
@@ -2031,6 +2083,21 @@ export interface TracksUpdateParams {
 }
 /** Result of tracks.update. */
 export type TracksUpdateResult = Track;
+/** Parameters of tracks.spreadPans. */
+export interface TracksSpreadPansParams {
+    /** The tracks to place. Default: every track. */
+    tracks?: TrackId[];
+    /** How far out the outermost tracks go: 1 is hard left and right. Default 0.6. */
+    width?: number;
+}
+/** Result of tracks.spreadPans. */
+export type TracksSpreadPansResult = {
+    /** The tracks whose pan changed. */
+    tracks: {
+        id: TrackId;
+        pan: number;
+    }[];
+};
 /** Parameters of tracks.setInput. */
 export interface TracksSetInputParams {
     /** The track's id. */
@@ -2160,7 +2227,7 @@ export interface ClipsFromChordsParams {
     /** A track that holds MIDI clips. The chords are those of its clock. */
     track: TrackId;
     /** What to write. Default chords. */
-    part?: "chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk";
+    part?: "chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody";
     /** Where the clip starts, in quarters of the track's clock. Default: the first chord. */
     from?: number;
     /** Where it ends. Default: the end of the bar the last chord starts in. */
@@ -2168,6 +2235,25 @@ export interface ClipsFromChordsParams {
 }
 /** Result of clips.fromChords. */
 export type ClipsFromChordsResult = Clip;
+/** Parameters of clips.partsFromChords. */
+export interface ClipsPartsFromChordsParams {
+    /** The clock whose chords to write. Default: the first clock. */
+    clock?: ClockId;
+    /** Where the clips start, in quarters of the clock. Default: the first chord. */
+    from?: number;
+    /** Where they end. Default: the end of the bar the last chord starts in. */
+    to?: number;
+}
+/** Result of clips.partsFromChords. */
+export type ClipsPartsFromChordsResult = {
+    clock: ClockId;
+    /** What was written, one entry per track. */
+    clips: Array<{
+        track: TrackId;
+        part: "chords" | "arpeggio" | "melody" | "bassFifths" | "beat";
+        clip: Clip;
+    }>;
+};
 /** Parameters of clips.transpose. */
 export interface ClipsTransposeParams {
     /** The track's id. */
@@ -2268,6 +2354,23 @@ export interface ClipsThinParams {
 export type ClipsThinResult = {
     /** How many notes went away. */
     removed: number;
+    clip: Clip;
+};
+/** Parameters of clips.rotate. */
+export interface ClipsRotateParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Quarters to turn the notes by: positive is later, negative earlier. */
+    by: number;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.rotate. */
+export type ClipsRotateResult = {
+    /** How many notes moved. */
+    moved: number;
     clip: Clip;
 };
 /** Parameters of clips.fitToChords. */
@@ -2392,6 +2495,10 @@ export interface ClipsSetVelocitiesParams {
     from?: number;
     /** The velocity of the last note, for a ramp. Needs from. */
     to?: number;
+    /** How much louder the notes on the beat become (0 to 1 of full velocity); every other note gets half of this softer. Applied after the scale, offset or ramp. */
+    accent?: number;
+    /** Which notes `accent` lifts: those on each `beat` (a quarter of the track's clock, the default) or only those on the first beat of each `bar`. */
+    accentOn?: "beat" | "bar";
     /** Indices into the clip's notes to work on. Leave out for every note. */
     notes?: number[];
 }
@@ -3880,6 +3987,16 @@ export type MarkersInsertSectionResult = {
     /** How long the new section is, in seconds. */
     length: number;
 };
+/** Parameters of markers.sketchSong. */
+export interface MarkersSketchSongParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+}
+/** Result of markers.sketchSong. */
+export type MarkersSketchSongResult = {
+    /** The six sections' markers, in order. */
+    markers: Marker[];
+};
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
     /** The strip. */
@@ -5066,6 +5183,22 @@ export interface Methods {
         params: ClocksSetChordsParams;
         result: ClocksSetChordsResult;
     };
+    "clocks.colourChords": {
+        params: ClocksColourChordsParams;
+        result: ClocksColourChordsResult;
+    };
+    "clocks.stepBass": {
+        params: ClocksStepBassParams;
+        result: ClocksStepBassResult;
+    };
+    "clocks.paceChords": {
+        params: ClocksPaceChordsParams;
+        result: ClocksPaceChordsResult;
+    };
+    "clocks.repeatChords": {
+        params: ClocksRepeatChordsParams;
+        result: ClocksRepeatChordsResult;
+    };
     "clocks.writeChords": {
         params: ClocksWriteChordsParams;
         result: ClocksWriteChordsResult;
@@ -5142,6 +5275,10 @@ export interface Methods {
         params: TracksUpdateParams;
         result: TracksUpdateResult;
     };
+    "tracks.spreadPans": {
+        params: TracksSpreadPansParams;
+        result: TracksSpreadPansResult;
+    };
     "tracks.setInput": {
         params: TracksSetInputParams;
         result: TracksSetInputResult;
@@ -5178,6 +5315,10 @@ export interface Methods {
         params: ClipsFromChordsParams;
         result: ClipsFromChordsResult;
     };
+    "clips.partsFromChords": {
+        params: ClipsPartsFromChordsParams;
+        result: ClipsPartsFromChordsResult;
+    };
     "clips.transpose": {
         params: ClipsTransposeParams;
         result: ClipsTransposeResult;
@@ -5201,6 +5342,10 @@ export interface Methods {
     "clips.thin": {
         params: ClipsThinParams;
         result: ClipsThinResult;
+    };
+    "clips.rotate": {
+        params: ClipsRotateParams;
+        result: ClipsRotateResult;
     };
     "clips.fitToChords": {
         params: ClipsFitToChordsParams;
@@ -5749,6 +5894,10 @@ export interface Methods {
     "markers.insertSection": {
         params: MarkersInsertSectionParams;
         result: MarkersInsertSectionResult;
+    };
+    "markers.sketchSong": {
+        params: MarkersSketchSongParams;
+        result: MarkersSketchSongResult;
     };
     "mixer.controls": {
         params: MixerControlsParams;
@@ -6371,6 +6520,30 @@ export declare class GeneratedApi {
          */
         setChords: (params: ClocksSetChordsParams) => Promise<ClocksSetChordsResult>;
         /**
+         * Make a clock's chords plainer or richer: triads, sevenths or ninths.
+         * The chords that start from `from` up to `to` (all of them when both are left out) become their plain triads, or gain a seventh or a ninth. When the clock has a key at `from` the sevenths and ninths are the key's own: in C major C becomes Cmaj7, G becomes G7, and E minor stays a seventh when ninths are asked for, its ninth lying outside the key. Without a key a major chord gets a major seventh and a minor chord a minor seventh, and a chord that already has a seventh keeps its kind. Suspended and augmented chords and `none` are left alone; a bass note stays. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        colourChords: (params: ClocksColourChordsParams) => Promise<ClocksColourChordsResult>;
+        /**
+         * Put thirds and fifths in the bass where that makes the bass line move by step.
+         * Among the chords that start in the stretch, one whose root leaps from the bass note before it gets its third or its fifth in the bass when that note lies a step (one or two semitones) from the bass note before and from the bass note after: C G Am becomes C G/B Am. Chords that already connect by step, chords that have a bass note of their own, and those no inversion helps are left alone, as are the first and last chord of the lane. With `roots` every bass note in the stretch is taken away instead, so the roots are back in the bass. The parts written from the chords (`clips.fromChords` with a bass part) and the Scale effect follow the bass notes. One undo step; nothing changes and no step is taken when no chord qualifies.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        stepBass: (params: ClocksStepBassParams) => Promise<ClocksStepBassResult>;
+        /**
+         * Spread a clock's chords out or pull them together.
+         * Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        paceChords: (params: ClocksPaceChordsParams) => Promise<ClocksPaceChordsResult>;
+        /**
+         * Write a stretch of a clock's chords again and again after it.
+         * The chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        repeatChords: (params: ClocksRepeatChordsParams) => Promise<ClocksRepeatChordsResult>;
+        /**
          * Write chords along a clock by name.
          * Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -6437,8 +6610,8 @@ export declare class GeneratedApi {
         add: (params: TracksAddParams) => Promise<TracksAddResult>;
         /**
          * Copy a track, with its sounds, settings and clips, right below it.
-         * The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.
-         * Errors: NotFound, ShowLocked.
+         * The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied. With `transpose`, the copy is a double of a part: every note in its clips is moved by that many semitones (12 for an octave up), the copied clips are unlinked from the ones they came from so the two tracks can differ, and the track is named for the move ("Lead +12"). Only a track that plays notes can be doubled this way, not a drum track or an audio track.
+         * Errors: NotFound, ShowLocked, InvalidValue.
          */
         duplicate: (params: TracksDuplicateParams) => Promise<TracksDuplicateResult>;
         /**
@@ -6481,6 +6654,12 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         update: (params: TracksUpdateParams) => Promise<TracksUpdateResult>;
+        /**
+         * Pan the tracks apart for a first stereo picture.
+         * A sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.
+         * Errors: NotFound, InvalidValue.
+         */
+        spreadPans: (params?: TracksSpreadPansParams) => Promise<TracksSpreadPansResult>;
         /**
          * Choose a track's inputs.
          * Errors: NotFound, ShowLocked.
@@ -6544,10 +6723,16 @@ export declare class GeneratedApi {
         legato: (params: ClipsLegatoParams) => Promise<ClipsLegatoResult>;
         /**
          * Write the chords along a track's clock into a new MIDI clip on the track.
-         * Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
+         * Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         fromChords: (params: ClipsFromChordsParams) => Promise<ClipsFromChordsResult>;
+        /**
+         * Write a part from a clock's chords on every empty track that follows it.
+         * A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock backbeat as a pattern clip (`beat`). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        partsFromChords: (params?: ClipsPartsFromChordsParams) => Promise<ClipsPartsFromChordsResult>;
         /**
          * Move the notes of a MIDI clip up or down.
          * Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.
@@ -6584,6 +6769,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         thin: (params: ClipsThinParams) => Promise<ClipsThinResult>;
+        /**
+         * Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.
+         * Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        rotate: (params: ClipsRotateParams) => Promise<ClipsRotateResult>;
         /**
          * Fit a MIDI clip's notes to the chords along its track's clock.
          * Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.
@@ -6622,7 +6813,7 @@ export declare class GeneratedApi {
         setNoteLengths: (params: ClipsSetNoteLengthsParams) => Promise<ClipsSetNoteLengthsResult>;
         /**
          * Make a MIDI clip's notes louder or softer, or shape them into a crescendo.
-         * Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip.
+         * Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip. With `accent` the notes on the beat (or on the first beat of each bar, with `accentOn` `bar`) get louder and the rest a little softer, which gives a flat part a pulse.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setVelocities: (params: ClipsSetVelocitiesParams) => Promise<ClipsSetVelocitiesResult>;
@@ -7567,6 +7758,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         insertSection: (params: MarkersInsertSectionParams) => Promise<MarkersInsertSectionResult>;
+        /**
+         * Turn one section into the sketch of a whole song.
+         * Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        sketchSong: (params: MarkersSketchSongParams) => Promise<MarkersSketchSongResult>;
     };
     readonly kinds: {
         /**

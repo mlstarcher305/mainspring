@@ -492,6 +492,33 @@ TEST_CASE("chords from a place on are spread out or pulled together") {
     CHECK(scaleChordTimes(fast, 100.0, 2.0) == 0);
 }
 
+TEST_CASE("step bass: inversions where the bass line then moves by step") {
+    using namespace signalbox;
+    std::vector<ChordPoint> chords = {{0.0, 0, "maj", -1}, {4.0, 7, "maj", -1}, {8.0, 9, "min", -1}, {12.0, 5, "maj", -1}, {16.0, 0, "maj", -1}};
+    auto walked = chords;
+    CHECK(stepBass(walked, 0.0, 1e18) == 1);
+    CHECK(walked[1].bass == 11);  // G/B between C and Am
+    CHECK(walked[2].bass == -1);
+    CHECK(walked[3].bass == -1);  // F to C: no inversion of F lies a step from both A and C
+    CHECK(stepBass(walked, 0.0, 1e18) == 0);  // nothing more to do
+    // Only inside the stretch.
+    auto later = chords;
+    CHECK(stepBass(later, 8.0, 1e18) == 0);
+    // C Em F: the fifth of Em, B, is a step from C but not from F, so it stays.
+    std::vector<ChordPoint> other = {{0.0, 0, "maj", -1}, {4.0, 4, "min", -1}, {8.0, 5, "maj", -1}};
+    CHECK(stepBass(other, 0.0, 1e18) == 0);
+    // F C Dm: C/E joins F and D.
+    std::vector<ChordPoint> third = {{0.0, 5, "maj", -1}, {4.0, 0, "maj", -1}, {8.0, 2, "min", -1}};
+    CHECK(stepBass(third, 0.0, 1e18) == 1);
+    CHECK(third[1].bass == 4);
+    // The roots back, and a chord with a bass note of its own is not touched by the walk.
+    CHECK(stepBass(walked, 0.0, 1e18, true) == 1);
+    CHECK(walked[1].bass == -1);
+    std::vector<ChordPoint> own = {{0.0, 0, "maj", -1}, {4.0, 7, "maj", 2}, {8.0, 9, "min", -1}};
+    CHECK(stepBass(own, 0.0, 1e18) == 0);
+    CHECK(own[1].bass == 2);
+}
+
 TEST_CASE("repeat chords: a stretch of the chord lane again and again") {
     using namespace signalbox;
     // C and G in the first two bars, an old F in bar four, an Am that starts the next section at bar five.
@@ -645,4 +672,106 @@ TEST_CASE("thin: every other place goes with its chord, or only the notes on the
     REQUIRE(some.size() == 3);
     CHECK(some[2].start == doctest::Approx(3.0));
     CHECK(thinNotes(some, {0}, NoteThin::EveryOther) == 0);
+}
+
+TEST_CASE("velocity accents lift the notes on the beat and soften the rest") {
+    using namespace signalbox;
+    auto note = [](double start) {
+        ClipNote n;
+        n.start = start;
+        n.length = 0.25;
+        n.pitch = 42;
+        n.velocity = 0.6f;
+        return n;
+    };
+    std::vector<ClipNote> notes = {note(0.0), note(0.5), note(1.01), note(1.5), note(4.0)};
+    VelocityChange beats;
+    beats.accent = 0.2;
+    CHECK(changeNoteVelocities(notes, {}, beats) == 5);
+    CHECK(notes[0].velocity == doctest::Approx(0.8));
+    CHECK(notes[1].velocity == doctest::Approx(0.5));
+    CHECK(notes[2].velocity == doctest::Approx(0.8));
+    CHECK(notes[3].velocity == doctest::Approx(0.5));
+    // Every four quarters, with the notes' zero one quarter into the bar: only 3.0 would be a downbeat.
+    std::vector<ClipNote> bars = {note(0.0), note(3.0), note(4.0)};
+    VelocityChange bar;
+    bar.accent = 0.2;
+    bar.accentEvery = 4.0;
+    bar.accentOffset = 1.0;
+    changeNoteVelocities(bars, {}, bar);
+    CHECK(bars[0].velocity == doctest::Approx(0.5));
+    CHECK(bars[1].velocity == doctest::Approx(0.8));
+    CHECK(bars[2].velocity == doctest::Approx(0.5));
+}
+
+TEST_CASE("rotate: notes move round the clip and come in at the other end") {
+    using namespace signalbox;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    std::vector<ClipNote> notes = {note(0.0, 0.5, 36), note(1.0, 0.5, 38), note(3.5, 0.5, 42)};
+    CHECK(rotateNotes(notes, {}, 0.5, 4.0) == 3);
+    CHECK(notes[0].start == doctest::Approx(0.5));
+    CHECK(notes[1].start == doctest::Approx(1.5));
+    CHECK(notes[2].start == doctest::Approx(0.0));
+    CHECK(rotateNotes(notes, {}, -0.5, 4.0) == 3);
+    CHECK(notes[0].start == doctest::Approx(0.0));
+    CHECK(notes[2].start == doctest::Approx(3.5));
+    // A long note that lands near the end is cut there; a full turn moves nothing.
+    std::vector<ClipNote> held = {note(0.0, 2.0, 60)};
+    CHECK(rotateNotes(held, {}, 3.0, 4.0) == 1);
+    CHECK(held[0].start == doctest::Approx(3.0));
+    CHECK(held[0].length == doctest::Approx(1.0));
+    CHECK(rotateNotes(held, {}, 4.0, 4.0) == 0);
+    CHECK(rotateNotes(held, {}, 1.0, 0.0) == 0);
+    // Only the chosen notes.
+    std::vector<ClipNote> two = {note(0.0, 0.5, 36), note(1.0, 0.5, 38)};
+    CHECK(rotateNotes(two, {1}, 1.0, 4.0) == 1);
+    CHECK(two[0].start == doctest::Approx(0.0));
+    CHECK(two[1].start == doctest::Approx(2.0));
+}
+
+TEST_CASE("chords are made richer or plainer, by the key when there is one") {
+    using namespace signalbox;
+    auto chord = [](double quarter, int root, const char* type, int bass = -1) {
+        ChordPoint c;
+        c.quarter = quarter;
+        c.root = root;
+        c.type = type;
+        c.bass = bass;
+        return c;
+    };
+    const uint16_t major = findScale("major")->mask;
+    // C, G/B, Em, Bdim, Fsus4 and a rest, in C major.
+    std::vector<ChordPoint> chords = {chord(0, 0, "maj"), chord(4, 7, "maj", 11), chord(8, 4, "min"),
+                                      chord(12, 11, "dim"), chord(16, 5, "sus4"), chord(20, 0, "none")};
+    CHECK(colourChords(chords, 0.0, 1e18, 1, 0, major) == 4);
+    CHECK(chords[0].type == "maj7");
+    CHECK(chords[1].type == "7");
+    CHECK(chords[1].bass == 11);
+    CHECK(chords[2].type == "m7");
+    CHECK(chords[3].type == "m7b5");
+    CHECK(chords[4].type == "sus4");
+    CHECK(chords[5].type == "none");
+    // Ninths: E minor's ninth is outside C major, so it stays a seventh.
+    CHECK(colourChords(chords, 0.0, 1e18, 2, 0, major) == 2);
+    CHECK(chords[0].type == "maj9");
+    CHECK(chords[1].type == "9");
+    CHECK(chords[2].type == "m7");
+    // Back to triads, only from the second chord to the fourth.
+    CHECK(colourChords(chords, 4.0, 12.0, 0, 0, major) == 2);
+    CHECK(chords[0].type == "maj9");
+    CHECK(chords[1].type == "maj");
+    CHECK(chords[2].type == "min");
+    CHECK(chords[3].type == "m7b5");
+    // Without a key a major chord takes a major seventh and a seventh chord keeps its kind.
+    std::vector<ChordPoint> free = {chord(0, 7, "maj"), chord(4, 7, "7"), chord(8, 9, "min")};
+    CHECK(colourChords(free, 0.0, 1e18, 2) == 3);
+    CHECK(free[0].type == "maj9");
+    CHECK(free[1].type == "9");
+    CHECK(free[2].type == "m9");
 }

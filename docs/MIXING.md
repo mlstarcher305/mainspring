@@ -223,6 +223,22 @@ the same tracks, empty. The engine function is `Session::duplicateGroup`.
 Projects from before nested groups open unchanged in sound: the master becomes Main, buses become groups in
 Main, and VCA and link groups become VCA groups holding their old members.
 
+## A first stereo picture
+
+A sketch with every part in the middle sounds crowded. **Pan the tracks apart**, on a track header's menu,
+places every track at once: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie
+low) and tracks named Kick, Snare, Lead, Vox, Vocal or Voice go to the middle, and the others go left and
+right turn about, the first ones nearest the middle (with an odd number, the first stays in it). It is one undo step and a place to start from; move any
+pan slider afterwards.
+
+```js
+await sb.tracks.spreadPans({});                                   // every track, outermost at 0.6
+await sb.tracks.spreadPans({ tracks: ['keys', 'guitar'], width: 1 });   // two tracks hard left and right
+```
+
+`tracks.spreadPans {tracks?, width?}` returns the tracks whose pan changed; an empty list means they were
+already there. It refuses (1004) when fewer than two tracks are left for the sides.
+
 ## Meters and loudness
 
 `mixer.meters` gives every strip's peak (held, falling 20 dB a second) and RMS (about 300 ms) per channel

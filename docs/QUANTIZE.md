@@ -55,6 +55,11 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   above or below. The thirds and sixths are greyed until the clock has a key. With notes selected only those
   get a harmony. From the API: `clips.harmonize {track, clip, interval?, notes?}`, which returns how many
   notes were added; the new notes follow the old ones in the clip's list.
+- **Rotate.** The whole pattern turns round its clip by a grid step or a beat, later or earlier: every note
+  moves, and one pushed off the end comes in at the front (or the other way). A hat pattern turned by a
+  sixteenth or a riff that starts on its second beat is one click. In a looping clip the notes turn round
+  the loop. From the API: `clips.rotate {track, clip, by, notes?}` with `by` in quarters, negative for
+  earlier.
 - **Echo.** Each note comes again three times, in sixteenths, eighths, dotted eighths or quarters, softer
   each time, like a delay written into the notes, so any one echo can be moved, changed or removed. Echoes
   stop at the end of the clip (or of its loop), and none lands where a note of that pitch already starts.
@@ -90,6 +95,10 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   the first note to the last; All the same gives every note one level. From the API:
   `clips.setVelocities {track, clip, scale?, offset?, from?, to?, notes?}`: without `from` and `to` each
   velocity becomes velocity x `scale` + `offset`, and with both the notes ramp from one to the other.
+  **Accent the beats** makes the notes that start on a beat of the clock louder and the rest a little
+  softer, which gives a flat hi-hat or strummed part a pulse; **Accent the first beat of each bar** lifts
+  only the downbeats. From the API these are `accent` (how much louder, 0 to 1) and `accentOn` (`beat` or
+  `bar`) on the same method.
 
 ```sh
 signalbox clips transpose keys c1 12

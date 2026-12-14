@@ -2048,6 +2048,625 @@
       "x-permission": "clocks"
     },
     {
+      "name": "clocks.colourChords",
+      "summary": "Make a clock's chords plainer or richer: triads, sevenths or ninths.",
+      "description": "The chords that start from `from` up to `to` (all of them when both are left out) become their plain triads, or gain a seventh or a ninth. When the clock has a key at `from` the sevenths and ninths are the key's own: in C major C becomes Cmaj7, G becomes G7, and E minor stays a seventh when ninths are asked for, its ninth lying outside the key. Without a key a major chord gets a major seventh and a minor chord a minor seventh, and a chord that already has a seventh keeps its kind. Suspended and augmented chords and `none` are left alone; a bass note stays. One undo step.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "colour",
+          "description": "`triads`, `sevenths` (the default) or `ninths`.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "triads",
+              "sevenths",
+              "ninths"
+            ]
+          }
+        },
+        {
+          "name": "from",
+          "description": "The quarter the change starts at. Default 0.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "to",
+          "description": "The quarter it stops before. Default: the end.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "examples": [
+        {
+          "name": "C G Am F with the sevenths of C major",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.setKey",
+              "params": {
+                "clock": "a",
+                "root": 0,
+                "scale": "major"
+              }
+            },
+            {
+              "method": "clocks.setChords",
+              "params": {
+                "clock": "a",
+                "chords": [
+                  {
+                    "at": 0,
+                    "root": 0,
+                    "type": "maj"
+                  },
+                  {
+                    "at": 4,
+                    "root": 7,
+                    "type": "maj"
+                  },
+                  {
+                    "at": 8,
+                    "root": 9,
+                    "type": "min"
+                  },
+                  {
+                    "at": 12,
+                    "root": 5,
+                    "type": "maj"
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "a",
+              "bpm": 120,
+              "meter": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1,
+              "chords": [
+                {
+                  "at": 0,
+                  "root": 0,
+                  "type": "maj7",
+                  "name": "Cmaj7"
+                },
+                {
+                  "at": 4,
+                  "root": 7,
+                  "type": "7",
+                  "name": "G7"
+                },
+                {
+                  "at": 8,
+                  "root": 9,
+                  "type": "m7",
+                  "name": "Am7"
+                },
+                {
+                  "at": 12,
+                  "root": 5,
+                  "type": "maj7",
+                  "name": "Fmaj7"
+                }
+              ],
+              "key": {
+                "root": 0,
+                "scale": "major",
+                "name": "C Major"
+              }
+            }
+          },
+          "x-check": [
+            "/chords"
+          ]
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
+      "name": "clocks.stepBass",
+      "summary": "Put thirds and fifths in the bass where that makes the bass line move by step.",
+      "description": "Among the chords that start in the stretch, one whose root leaps from the bass note before it gets its third or its fifth in the bass when that note lies a step (one or two semitones) from the bass note before and from the bass note after: C G Am becomes C G/B Am. Chords that already connect by step, chords that have a bass note of their own, and those no inversion helps are left alone, as are the first and last chord of the lane. With `roots` every bass note in the stretch is taken away instead, so the roots are back in the bass. The parts written from the chords (`clips.fromChords` with a bass part) and the Scale effect follow the bass notes. One undo step; nothing changes and no step is taken when no chord qualifies.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "roots",
+          "description": "True to take the bass notes away instead. Default false.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "from",
+          "description": "The quarter the change starts at. Default 0.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "to",
+          "description": "The quarter it stops before. Default: the end.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "examples": [
+        {
+          "name": "C G Am F with the bass walking down",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.setChords",
+              "params": {
+                "clock": "a",
+                "chords": [
+                  {
+                    "at": 0,
+                    "root": 0,
+                    "type": "maj"
+                  },
+                  {
+                    "at": 4,
+                    "root": 7,
+                    "type": "maj"
+                  },
+                  {
+                    "at": 8,
+                    "root": 9,
+                    "type": "min"
+                  },
+                  {
+                    "at": 12,
+                    "root": 5,
+                    "type": "maj"
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "a",
+              "bpm": 120,
+              "meter": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1,
+              "chords": [
+                {
+                  "at": 0,
+                  "root": 0,
+                  "type": "maj",
+                  "name": "C"
+                },
+                {
+                  "at": 4,
+                  "root": 7,
+                  "type": "maj",
+                  "bass": 11,
+                  "name": "G/B"
+                },
+                {
+                  "at": 8,
+                  "root": 9,
+                  "type": "min",
+                  "name": "Am"
+                },
+                {
+                  "at": 12,
+                  "root": 5,
+                  "type": "maj",
+                  "name": "F"
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/chords"
+          ]
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
+      "name": "clocks.paceChords",
+      "summary": "Spread a clock's chords out or pull them together.",
+      "description": "Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "from",
+          "description": "The quarter the chords are spread from. Default 0.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "factor",
+          "description": "How many times as long each chord lasts.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0.0625,
+            "maximum": 16
+          }
+        }
+      ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "examples": [
+        {
+          "name": "A chord every two bars",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            },
+            {
+              "name": "factor",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.setChords",
+              "params": {
+                "clock": "a",
+                "chords": [
+                  {
+                    "at": 0,
+                    "root": 0,
+                    "type": "maj"
+                  },
+                  {
+                    "at": 4,
+                    "root": 7,
+                    "type": "maj"
+                  },
+                  {
+                    "at": 8,
+                    "root": 9,
+                    "type": "min"
+                  },
+                  {
+                    "at": 12,
+                    "root": 5,
+                    "type": "maj"
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "a",
+              "bpm": 120,
+              "meter": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1,
+              "chords": [
+                {
+                  "at": 0,
+                  "root": 0,
+                  "type": "maj",
+                  "name": "C"
+                },
+                {
+                  "at": 8,
+                  "root": 7,
+                  "type": "maj",
+                  "name": "G"
+                },
+                {
+                  "at": 16,
+                  "root": 9,
+                  "type": "min",
+                  "name": "Am"
+                },
+                {
+                  "at": 24,
+                  "root": 5,
+                  "type": "maj",
+                  "name": "F"
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/chords"
+          ]
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
+      "name": "clocks.repeatChords",
+      "summary": "Write a stretch of a clock's chords again and again after it.",
+      "description": "The chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "from",
+          "description": "Where the stretch to repeat starts, in quarters.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "to",
+          "description": "Where it ends and the copies start.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "until",
+          "description": "Where the copies stop.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Two bars of C and G fill eight",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            },
+            {
+              "name": "from",
+              "value": 0
+            },
+            {
+              "name": "to",
+              "value": 8
+            },
+            {
+              "name": "until",
+              "value": 16
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.setChords",
+              "params": {
+                "clock": "a",
+                "chords": [
+                  {
+                    "at": 0,
+                    "root": 0,
+                    "type": "maj"
+                  },
+                  {
+                    "at": 4,
+                    "root": 7,
+                    "type": "maj"
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "a",
+              "bpm": 120,
+              "meter": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1,
+              "chords": [
+                {
+                  "at": 0,
+                  "root": 0,
+                  "type": "maj",
+                  "name": "C"
+                },
+                {
+                  "at": 4,
+                  "root": 7,
+                  "type": "maj",
+                  "name": "G"
+                },
+                {
+                  "at": 8,
+                  "root": 0,
+                  "type": "maj",
+                  "name": "C"
+                },
+                {
+                  "at": 12,
+                  "root": 7,
+                  "type": "maj",
+                  "name": "G"
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/chords"
+          ]
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
       "name": "clocks.writeChords",
       "summary": "Write chords along a clock by name.",
       "description": "Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.",
@@ -3391,7 +4010,7 @@
     {
       "name": "tracks.duplicate",
       "summary": "Copy a track, with its sounds, settings and clips, right below it.",
-      "description": "The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.",
+      "description": "The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied. With `transpose`, the copy is a double of a part: every note in its clips is moved by that many semitones (12 for an octave up), the copied clips are unlinked from the ones they came from so the two tracks can differ, and the track is named for the move (\"Lead +12\"). Only a track that plays notes can be doubled this way, not a drum track or an audio track.",
       "params": [
         {
           "name": "track",
@@ -3408,6 +4027,16 @@
           "schema": {
             "type": "boolean"
           }
+        },
+        {
+          "name": "transpose",
+          "description": "Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": -48,
+            "maximum": 48
+          }
         }
       ],
       "result": {
@@ -3422,6 +4051,9 @@
         },
         {
           "$ref": "#/components/errors/ShowLocked"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
         }
       ],
       "x-osc": {
@@ -3658,6 +4290,108 @@
                 "safe": true
               }
             }
+          ]
+        },
+        {
+          "name": "The bells again, an octave up",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "transpose",
+              "value": 12
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "armed": false,
+              "clips": [],
+              "clock": "b",
+              "gain": 0.8,
+              "id": "t3",
+              "input": {
+                "left": -1,
+                "midi": false,
+                "right": -1
+              },
+              "kind": "midi",
+              "look": {
+                "colour": "",
+                "editor": "piano-roll",
+                "holds": [
+                  "midi"
+                ],
+                "kindName": "MIDI",
+                "lane": "notes"
+              },
+              "midiEffects": [],
+              "monitor": "auto",
+              "muted": false,
+              "name": "bells +12",
+              "pan": 0,
+              "player": "stretch",
+              "slots": [
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 0,
+                  "kind": "builtin",
+                  "loaded": "Basic synth",
+                  "loading": false,
+                  "name": "synth",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 1,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 2,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 3,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 4,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                }
+              ],
+              "solo": false
+            }
+          },
+          "x-check": [
+            "/name",
+            "/clock",
+            "/kind"
           ]
         }
       ],
@@ -4718,6 +5452,126 @@
         }
       ],
       "x-permission": "tracks"
+    },
+    {
+      "name": "tracks.spreadPans",
+      "summary": "Pan the tracks apart for a first stereo picture.",
+      "description": "A sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.",
+      "params": [
+        {
+          "name": "tracks",
+          "description": "The tracks to place. Default: every track.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "maxItems": 256
+          }
+        },
+        {
+          "name": "width",
+          "description": "How far out the outermost tracks go: 1 is hard left and right. Default 0.6.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1,
+            "default": 0.6
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tracks"
+          ],
+          "properties": {
+            "tracks": {
+              "type": "array",
+              "description": "The tracks whose pan changed.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "pan"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "pan": {
+                    "type": "number",
+                    "minimum": -1,
+                    "maximum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "tracks",
+      "examples": [
+        {
+          "name": "Two keyboards either side of the drums",
+          "params": [
+            {
+              "name": "width",
+              "value": 0.5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "midi",
+                "name": "Keys"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "tracks": [
+                {
+                  "id": "bells",
+                  "pan": -0.5
+                },
+                {
+                  "id": "t3",
+                  "pan": 0.5
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/tracks"
+          ]
+        },
+        {
+          "name": "Only the drums and one other track",
+          "params": [],
+          "x-error": 1004
+        }
+      ]
     },
     {
       "name": "tracks.setInput",
@@ -5992,7 +6846,7 @@
     {
       "name": "clips.fromChords",
       "summary": "Write the chords along a track's clock into a new MIDI clip on the track.",
-      "description": "Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.",
+      "description": "Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.",
       "params": [
         {
           "name": "track",
@@ -6016,7 +6870,8 @@
               "offbeat",
               "bassEighths",
               "bassFifths",
-              "bassWalk"
+              "bassWalk",
+              "melody"
             ],
             "default": "chords"
           }
@@ -6127,6 +6982,169 @@
             {
               "name": "track",
               "value": "drums"
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "clips.partsFromChords",
+      "summary": "Write a part from a clock's chords on every empty track that follows it.",
+      "description": "A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock backbeat as a pattern clip (`beat`). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock whose chords to write. Default: the first clock.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "from",
+          "description": "Where the clips start, in quarters of the clock. Default: the first chord.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "to",
+          "description": "Where they end. Default: the end of the bar the last chord starts in.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clock",
+            "clips"
+          ],
+          "properties": {
+            "clock": {
+              "$ref": "#/components/schemas/ClockId"
+            },
+            "clips": {
+              "type": "array",
+              "description": "What was written, one entry per track.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "track",
+                  "part",
+                  "clip"
+                ],
+                "properties": {
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "part": {
+                    "type": "string",
+                    "enum": [
+                      "chords",
+                      "arpeggio",
+                      "melody",
+                      "bassFifths",
+                      "beat"
+                    ]
+                  },
+                  "clip": {
+                    "$ref": "#/components/schemas/Clip"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A beat under two bars of chords",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.writeChords",
+              "params": {
+                "clock": "a",
+                "text": "C Am"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clock": "a",
+              "clips": [
+                {
+                  "track": "drums",
+                  "part": "beat",
+                  "clip": {
+                    "id": "c1",
+                    "type": "midi",
+                    "name": "Backbeat",
+                    "start": 0,
+                    "length": 8,
+                    "notes": [
+                      {
+                        "start": 0,
+                        "length": 1,
+                        "pitch": 36,
+                        "velocity": 0.8
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/clock",
+            "/clips/0/track",
+            "/clips/0/part",
+            "/clips/0/clip/start",
+            "/clips/0/clip/length"
+          ]
+        },
+        {
+          "name": "A clock with no chords",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
             }
           ],
           "x-error": 1004
@@ -7524,6 +8542,181 @@
       ]
     },
     {
+      "name": "clips.rotate",
+      "summary": "Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.",
+      "description": "Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "by",
+          "description": "Quarters to turn the notes by: positive is later, negative earlier.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": -256,
+            "maximum": 256
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "moved",
+            "clip"
+          ],
+          "properties": {
+            "moved": {
+              "type": "integer",
+              "description": "How many notes moved."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A pattern turned one quarter later",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "by",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 36,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 3,
+                    "length": 0.5,
+                    "pitch": 38,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "moved": 2,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 36,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 38,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/moved",
+            "/clip/notes/0/start",
+            "/clip/notes/1/start"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "by",
+              "value": 1
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "clips.fitToChords",
       "summary": "Fit a MIDI clip's notes to the chords along its track's clock.",
       "description": "Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.",
@@ -8737,7 +9930,7 @@
     {
       "name": "clips.setVelocities",
       "summary": "Make a MIDI clip's notes louder or softer, or shape them into a crescendo.",
-      "description": "Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (\"Velocity\"). Returns how many notes changed and the clip.",
+      "description": "Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (\"Velocity\"). Returns how many notes changed and the clip. With `accent` the notes on the beat (or on the first beat of each bar, with `accentOn` `bar`) get louder and the rest a little softer, which gives a flat part a pulse.",
       "params": [
         {
           "name": "track",
@@ -8795,6 +9988,28 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1
+          }
+        },
+        {
+          "name": "accent",
+          "description": "How much louder the notes on the beat become (0 to 1 of full velocity); every other note gets half of this softer. Applied after the scale, offset or ramp.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        {
+          "name": "accentOn",
+          "description": "Which notes `accent` lifts: those on each `beat` (a quarter of the track's clock, the default) or only those on the first beat of each `bar`.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "beat",
+              "bar"
+            ]
           }
         },
         {
@@ -23846,6 +25061,164 @@
           "params": [
             {
               "name": "before",
+              "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "markers.sketchSong",
+      "summary": "Turn one section into the sketch of a whole song.",
+      "description": "Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the section starts at.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "markers"
+          ],
+          "properties": {
+            "markers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Marker"
+              },
+              "description": "The six sections' markers, in order."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "markers.changed",
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A loop becomes six sections",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            },
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "midi",
+                "name": "Keys",
+                "clock": "a"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "t3",
+                "start": 0,
+                "length": 4
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 0,
+                "name": "Loop"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "markers": [
+                {
+                  "id": "m1",
+                  "seconds": 0,
+                  "name": "Intro",
+                  "colour": 0,
+                  "end": null
+                },
+                {
+                  "id": "m6",
+                  "seconds": 2,
+                  "name": "Verse",
+                  "colour": 1,
+                  "end": null
+                },
+                {
+                  "id": "m5",
+                  "seconds": 4,
+                  "name": "Chorus",
+                  "colour": 2,
+                  "end": null
+                },
+                {
+                  "id": "m4",
+                  "seconds": 6,
+                  "name": "Breakdown",
+                  "colour": 3,
+                  "end": null
+                },
+                {
+                  "id": "m3",
+                  "seconds": 8,
+                  "name": "Chorus",
+                  "colour": 2,
+                  "end": null
+                },
+                {
+                  "id": "m2",
+                  "seconds": 10,
+                  "name": "Outro",
+                  "colour": 0,
+                  "end": null
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/markers"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
               "value": "m9"
             }
           ],

@@ -614,7 +614,13 @@ private:
             juce::PopupMenu pace;
             pace.addItem(850, "Twice as long each", later);
             pace.addItem(851, "Half as long each", later);
-            m.addSubMenu("The chords from here on", pace, later && !owner_.locked_);
+            // Ids 852, 853: thirds and fifths in the bass where the bass line then moves by step, or the roots back.
+            auto stepped = chords;
+            auto rooted = chords;
+            pace.addSeparator();
+            pace.addItem(852, "With the bass moving by step", stepBass(stepped, now.quarter, 1e18) > 0);
+            pace.addItem(853, "With the roots in the bass", stepBass(rooted, now.quarter, 1e18, true) > 0);
+            m.addSubMenu("The chords from here on", pace, !owner_.locked_);
         }
         // Ids 870, 871: the chords of the time selection (without one, every chord up to the end of the bar the
         // last one starts in) again and again, to the end of the song or to the next marker.
@@ -645,6 +651,28 @@ private:
             again.addItem(871, "To the next marker", toMarker);
             m.addSubMenu(owner_.hasTimeSelection() ? "Repeat the selected chords" : "Repeat the chords", again, (toEnd || toMarker) && !owner_.locked_);
         }
+        // Ids 880..882: the selected chords, or the chords from this one on, as triads, sevenths or ninths of the key.
+        double colourFrom = now.quarter, colourTo = 1e18;
+        int colourRoot = 0;
+        uint16_t colourMask = 0;
+        if (!adding) {
+            if (owner_.hasTimeSelection()) {
+                colourFrom = owner_.host_.session().quarterAt(clock->id, owner_.selStart_);
+                colourTo = owner_.host_.session().quarterAt(clock->id, owner_.selEnd_);
+            }
+            const auto key = clock->keyAt(now.quarter);
+            if (const ScaleDef* scale = findScale(key.second)) colourRoot = key.first, colourMask = scale->mask;
+            juce::PopupMenu colour;
+            const char* labels[] = {"Plain triads", "Sevenths", "Ninths"};
+            bool any = false;
+            for (int level = 0; level < 3; ++level) {
+                auto tried = chords;
+                const bool can = colourChords(tried, colourFrom, colourTo, level, colourRoot, colourMask) > 0;
+                any = any || can;
+                colour.addItem(880 + level, labels[level], can);
+            }
+            m.addSubMenu(owner_.hasTimeSelection() ? "Chord colour of the selected chords" : "Chord colour from here on", colour, any && !owner_.locked_);
+        }
         m.addItem(2, "No chord", true, !adding && now.type == "none");
         if (!adding) m.addItem(1, "Delete");
         if (!adding && newAt >= 0.0 && std::fabs(newAt - now.quarter) > 1e-6) {
@@ -667,11 +695,14 @@ private:
             write.addItem(605, "Bass line in eighths", target != nullptr && !owner_.locked_);
             write.addItem(606, "Bass line, root and fifth", target != nullptr && !owner_.locked_);
             write.addItem(607, "Walking bass line", target != nullptr && !owner_.locked_);
+            write.addItem(608, "Melody sketch", target != nullptr && !owner_.locked_);
             m.addSeparator();
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
+            m.addItem(610, "Write a part on every empty track", !owner_.locked_);
         }
         m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey,
-                             progressionTexts, swaps, repeatFrom, repeatTo, repeatEnd, repeatMarker](int r) mutable {
+                             progressionTexts, swaps, repeatFrom, repeatTo, repeatEnd, repeatMarker, colourFrom, colourTo, colourRoot,
+                             colourMask](int r) mutable {
             if (!safe || r <= 0) return;
             if (r >= 800 && r - 800 < static_cast<int>(progressionTexts.size())) {
                 std::string error;
@@ -681,7 +712,20 @@ private:
                     safe->owner_.host_.log("Chords: " + juce::String(error));
                 return;
             }
-            if (r >= 600 && r <= 607) {
+            if (r == 610) {
+                auto& owner = safe->owner_;
+                double from = -1.0, to = -1.0;
+                if (owner.hasTimeSelection()) {
+                    from = owner.host_.session().quarterAt(clockId, owner.selStart_);
+                    to = owner.host_.session().quarterAt(clockId, owner.selEnd_);
+                }
+                std::string error;
+                const auto written = owner.host_.session().partsFromChords(clockId, from, to, error);
+                if (written.empty()) owner.host_.log("Parts from the chords: " + juce::String(error));
+                else owner.host_.log("Wrote a part on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
+                return;
+            }
+            if (r >= 600 && r <= 608) {
                 auto& owner = safe->owner_;
                 // A time selection picks the stretch; without one, every chord.
                 double from = -1.0, to = -1.0;
@@ -691,7 +735,8 @@ private:
                 }
                 std::string error;
                 const ChordPart parts[] = {ChordPart::Chords, ChordPart::Bass,        ChordPart::Arpeggio,  ChordPart::Stabs,
-                                           ChordPart::Offbeat, ChordPart::BassEighths, ChordPart::BassFifths, ChordPart::BassWalk};
+                                           ChordPart::Offbeat, ChordPart::BassEighths, ChordPart::BassFifths, ChordPart::BassWalk,
+                                           ChordPart::Melody};
                 const ChordPart part = parts[r - 600];
                 const std::string id = owner.host_.session().clipFromChords(owner.selectedTrack_, part, from, to, error);
                 if (id.empty()) owner.host_.log("Chords to a clip: " + juce::String(error));
@@ -716,7 +761,9 @@ private:
                 chords[i].type = swaps[static_cast<size_t>(r - 900)].type;
                 chords[i].bass = -1;
             }
+            else if (r >= 880 && r <= 882) colourChords(chords, colourFrom, colourTo, r - 880, colourRoot, colourMask);
             else if (r == 850 || r == 851) scaleChordTimes(chords, chords[i].quarter, r == 850 ? 2.0 : 0.5);
+            else if (r == 852 || r == 853) stepBass(chords, chords[i].quarter, 1e18, r == 853);
             else if (r == 1) chords.erase(chords.begin() + index);
             else if (r == 2) chords[i].type = "none";
             else if (r >= 700 && r - 700 < static_cast<int>(inKey.size())) {
@@ -1091,6 +1138,10 @@ private:
             std::string error;
             if (safe && safe->owner_.host_.session().duplicateSection(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
         });
+        menu.addItem("Sketch a song from this section", open && section, false, [safe, marker] {
+            std::string error;
+            if (safe && safe->owner_.host_.session().sketchSong(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
+        });
         {
             // Only when another section carries this one's name.
             bool twin = false;
@@ -1190,27 +1241,51 @@ private:
                     drumClock = t.clock;
                 }
             juce::PopupMenu fills;
+            // Writes one fill into the bar that ends at `seconds`; the id of its clip, empty when there is no room.
+            auto putFill = [safe, drums, drumClock](double seconds, const std::string& text) -> std::string {
+                auto& s = safe->owner_.host_.session();
+                const ClockInfo* c = findClock(safe->owner_.state_, drumClock);
+                if (!c || !c->map) return {};
+                const double end = s.quarterAt(drumClock, seconds);
+                const double start = std::max(0.0, c->map->barStartAtOrBefore(end - 1e-3));
+                if (!(end > start + 1e-6)) return {};
+                const double bar = c->map->nextBarAtOrAfter(start + 1e-6) - start;
+                s.clearTime({drums}, s.secondsAt(drumClock, start), seconds);
+                const std::string clip = s.addMidiClip(drums, start, end - start);
+                std::string error;
+                if (!clip.empty() && !s.setClipPattern(drums, clip, text, bar, error)) safe->owner_.host_.log("Fill: " + juce::String(error));
+                return clip;
+            };
+            std::vector<std::string> fillTexts;
             for (const auto& beat : kStarterBeats) {
                 if (!beat.fill) continue;
-                fills.addItem(beat.name, [safe, marker, drums, drumClock, text = std::string(beat.pattern)] {
+                fillTexts.emplace_back(beat.pattern);
+                fills.addItem(beat.name, [safe, marker, putFill, text = std::string(beat.pattern)] {
                     if (!safe) return;
                     auto& s = safe->owner_.host_.session();
-                    const ClockInfo* c = findClock(safe->owner_.state_, drumClock);
-                    if (!c || !c->map) return;
-                    const double end = s.quarterAt(drumClock, marker.seconds);
-                    const double start = std::max(0.0, c->map->barStartAtOrBefore(end - 1e-3));
-                    if (!(end > start + 1e-6)) return;
-                    const double bar = c->map->nextBarAtOrAfter(start + 1e-6) - start;
                     s.beginEdit("Add a fill");
-                    s.clearTime({drums}, s.secondsAt(drumClock, start), marker.seconds);
-                    const std::string clip = s.addMidiClip(drums, start, end - start);
-                    std::string error;
-                    if (!clip.empty() && !s.setClipPattern(drums, clip, text, bar, error)) safe->owner_.host_.log("Fill: " + juce::String(error));
+                    const std::string clip = putFill(marker.seconds, text);
                     s.endEdit();
-                    safe->owner_.selectedClip_ = clip;
+                    if (!clip.empty()) safe->owner_.selectedClip_ = clip;
                     safe->owner_.repaint();
                 });
             }
+            // One click for the whole song: the fills take turns, so no two sections in a row start alike.
+            fills.addSeparator();
+            fills.addItem("A fill before every section", !fillTexts.empty(), false, [safe, all, putFill, fillTexts] {
+                if (!safe) return;
+                auto& s = safe->owner_.host_.session();
+                std::vector<double> places;
+                for (const auto& x : all)
+                    if (x.seconds > 1e-3) places.push_back(x.seconds);
+                std::sort(places.begin(), places.end());
+                s.beginEdit("Add fills");
+                size_t turn = 0;
+                for (const double seconds : places)
+                    if (!putFill(seconds, fillTexts[turn % fillTexts.size()]).empty()) ++turn;
+                s.endEdit();
+                safe->owner_.repaint();
+            });
             menu.addSubMenu("Add a drum fill before this section", fills, open && !drums.empty() && marker.seconds > 1e-3);
         }
         menu.addItem("Export this section...", open && section, false, [safe, marker, sectionFrom, sectionTo] {
@@ -3899,6 +3974,29 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
         };
         m.addItem("Duplicate track", open, false, [duplicate] { duplicate(true); });
         m.addItem("Duplicate without clips", open, false, [duplicate] { duplicate(false); });
+        // A double of a part that plays notes: the same clips an octave (or a fifth) away.
+        if (host_.session().transposesWithSong(trackId)) {
+            juce::PopupMenu doubles;
+            const std::pair<const char*, int> places[] = {{"An octave up", 12}, {"An octave down", -12}, {"A fifth up", 7}, {"Two octaves up", 24}};
+            for (const auto& [label, semitones] : places)
+                doubles.addItem(label, [safe, trackId, semitones = semitones] {
+                    if (!safe) return;
+                    Session* s = &safe->host_.session();
+                    juce::MessageManager::callAsync([safe, s, trackId, semitones] {
+                        std::string error;
+                        if (safe && s->doubleTrack(trackId, semitones, error).empty()) safe->host_.log("Double: " + juce::String(error));
+                    });
+                });
+            m.addSubMenu("Double this track", doubles, open);
+        }
+        // A first stereo picture for the whole song: drums, bass and lead in the middle, the rest either side.
+        m.addItem("Pan the tracks apart", open, false, [safe] {
+            if (!safe) return;
+            std::string error;
+            const auto moved = safe->host_.session().spreadPans({}, 0.6, error);
+            if (!error.empty()) safe->host_.log("Pan: " + juce::String(error));
+            else safe->host_.log(moved.empty() ? juce::String("The tracks are already panned apart") : "Panned " + juce::String(static_cast<int>(moved.size())) + " tracks");
+        });
         // The track's own colour: one of the theme's six, or its kind's.
         int colour = -1;
         for (const auto& t : state_.tracks)

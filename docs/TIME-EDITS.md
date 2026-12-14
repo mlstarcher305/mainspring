@@ -85,6 +85,9 @@ Right-click a marker:
   beat) in the bar before the marker, on the selected drum track or, when another kind of track is
   selected, the first drum track. What that track had in that bar gives way; it is one undo step. The fills
   are the ones under **Add a beat here** ([DRUMS.md](DRUMS.md)).
+  The last item of that submenu, **A fill before every section**, does the whole song at once: every marker
+  after the start gets a fill in the bar before it, and the four fills take turns so two sections in a row
+  do not start alike. It is one undo step.
 - **Export this section...** asks for a file and renders just that stretch of the mix to it, with the
   section's name in the suggested file name. It is the mix as File > Export Mix writes it, cut at the
   section's ends with no tail, so a section that loops cleanly in the song loops cleanly as a file. Over the
@@ -94,6 +97,15 @@ Right-click a marker:
   it, with everything in both. The markers travel with their sections and keep their ids; the clips of the section that ends up later are
   copies, so they have new ids. Over the API this is
   `markers.moveSection` with `direction` `later` or `earlier`.
+- **Sketch a song from this section** turns a loop into the outline of a song. Start with one section in
+  which every part plays. Five copies follow it and the six sections are named Intro, Verse, Chorus,
+  Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the
+  verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its
+  clips in that section muted, so **Tracks in this section** brings it back or sends another one out, and
+  everything else on this menu (move, duplicate, transpose, twice as long) then shapes the song. Drums are
+  trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the
+  lead the one with the highest. It needs clips on two tracks or more. Over the API this is
+  `markers.sketchSong` with the marker's `id`; it returns the six markers.
 - **Insert a section before this one** opens 1, 2, 4, 8 or 16 empty bars where the marker is: the marker
   and everything after it move later on every track, and a new marker called Section starts the gap, ready
   to be renamed and filled. This is how a bridge or a longer intro gets its room. Over the API this is

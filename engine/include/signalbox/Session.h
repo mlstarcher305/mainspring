@@ -500,10 +500,24 @@ public:
     // not frozen. One undo step. Returns the new id, or empty when there is
     // no such track.
     std::string duplicateTrack(const std::string& id, bool withClips = true);
+    // A double: a copy of a track that plays notes (see transposesWithSong),
+    // with its clips, every note moved by `semitones` (1 to 48 either way; 12
+    // is an octave up). The copies are unlinked from the clips they came from
+    // and the track is named for the move ("Lead +12"). One undo step.
+    // Returns the new track's id, or nothing and an error.
+    std::string doubleTrack(const std::string& id, int semitones, std::string& error);
     bool renameTrack(const std::string& id, const std::string& name);
     bool setTrackClock(const std::string& id, const std::string& clock);
     bool setGain(const std::string& id, float gain);
     bool setPan(const std::string& id, float pan);
+    // A first stereo picture: the tracks named (every track when none are)
+    // are panned apart, turn about left and right, the first ones nearest the
+    // middle (an odd one out in it) and the last at `width` (0.1 to 1). Drums, the bass (by name, or
+    // a MIDI track whose notes lie low), kicks, snares, leads and voices go to
+    // the middle. Signal tracks are passed over. One undo step. Returns each
+    // track whose pan changed with its new pan; nothing and an error when
+    // fewer than two tracks are left to put on the sides.
+    std::vector<std::pair<std::string, float>> spreadPans(const std::vector<std::string>& trackIds, double width, std::string& error);
     bool setMuted(const std::string& id, bool muted);
     bool setSolo(const std::string& id, bool solo);
     bool setArmed(const std::string& id, bool armed);
@@ -653,6 +667,8 @@ public:
     // mirrorNotes; undoable, "Reverse" or "Invert"), and changes their
     // velocities (see changeNoteVelocities; undoable, "Velocity"). Each
     // returns how many notes changed, or -1 when there is no such MIDI clip.
+    // Accents count beats and bars on the track's clock; a negative
+    // `accentEvery` means one bar of it.
     int mirrorClip(const std::string& trackId, const std::string& clipId, NoteMirror axis, const std::vector<int>& which = {});
     int changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
                              const std::vector<int>& which = {});
@@ -680,6 +696,10 @@ public:
     // Thins a MIDI clip's notes out (thinNotes): every other place, or only
     // the notes on the clock's beats. Returns how many notes went away, -1
     // when it is not a MIDI clip.
+    // Rotates a MIDI clip's notes (rotateNotes) within its content: the loop
+    // when it loops, else offset plus length. Returns how many notes moved,
+    // -1 when it is not a MIDI clip.
+    int rotateClipNotes(const std::string& trackId, const std::string& clipId, double by, const std::vector<int>& which = {});
     int thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which = {});
     // Fit to the chords: moves a MIDI clip's notes onto the chords along its
     // track's clock (see fitNotesToChords). One undo step. Returns how many
@@ -845,6 +865,18 @@ public:
     // last chord starts in. One undo step. Returns the clip's id, or empty
     // with `error` (no chords, not a MIDI track, nothing sounds there).
     std::string clipFromChords(const std::string& trackId, ChordPart part, double from, double to, std::string& error);
+    // A part on every empty track of a clock from its chords, in one undo
+    // step: a bass line on the track named for one, block chords, an arpeggio
+    // and a melody sketch on up to three other pitched tracks (a name such as
+    // "Lead", "Pad" or "Pluck" picks which; the rest go in track order) and a
+    // stock beat on the first drum track (a trigger track, one with the Drum
+    // Machine, or one named for drums). A track with a clip in the stretch
+    // is left alone. `from` and `to` as for clipFromChords. Returns what was
+    // written, or nothing and an error.
+    struct ChordPartClip {
+        std::string track, clip, part;
+    };
+    std::vector<ChordPartClip> partsFromChords(const std::string& clockId, double from, double to, std::string& error);
     // The other way round: reads the chords a MIDI clip plays (as it is heard,
     // loops unrolled; see chordsFromNotes) and writes them along the track's
     // clock over the clip's stretch, in place of the chords that were there.
@@ -934,6 +966,18 @@ public:
     // starts the gap. Returns the new marker's id, empty with `error` when
     // the marker is unknown or the bars are out of range. One undo step.
     std::string insertSection(const std::string& beforeMarkerId, int bars, const std::string& name, std::string& error);
+    // Turns one section, a loop with every part playing, into the sketch of
+    // a song: five copies follow it and the six sections are named Intro,
+    // Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out
+    // (their clips muted, as muteSectionTrack does): no drums and no bass in
+    // the intro, no lead in the verse, no drums and no lead in the
+    // breakdown, no drums in the outro. Drums are trigger tracks and tracks
+    // with a Drum Machine; the bass is the MIDI track with the lowest notes
+    // (mean under C3), the lead the one with the highest when two other
+    // pitched parts remain. A section is never left silent. Returns the six
+    // markers in order; empty with `error` when there is no such section or
+    // fewer than two tracks play in it. One undo step.
+    std::vector<std::string> sketchSong(const std::string& markerId, std::string& error);
     // Moves the whole song to another key: every clock's key, key changes and
     // chords, and the notes of every MIDI clip on `trackIds`, by `semitones`
     // (-24 to 24, not 0). With no tracks named, every track that

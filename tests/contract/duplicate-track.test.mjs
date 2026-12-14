@@ -74,3 +74,31 @@ test('a duplicated track has the same sounds set the same way, the same strip an
     await ok(s, 'project.undo', {});
     assert.ok(!(await ok(s, 'tracks.list', {})).tracks.some((t) => t.id === empty.id));
   }));
+
+test('a part is doubled an octave up on a track of its own', () =>
+  withServer([], async (s) => {
+    const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead' });
+    await ok(s, 'clips.addMidi', {
+      track: lead.id,
+      start: 0,
+      length: 4,
+      notes: [
+        { start: 0, length: 1, pitch: 60, velocity: 0.8 },
+        { start: 1, length: 1, pitch: 67, velocity: 0.8 },
+      ],
+    });
+    const twin = await ok(s, 'tracks.duplicate', { track: lead.id, transpose: 12 });
+    assert.equal(twin.name, 'Lead +12');
+    assert.deepEqual(twin.clips[0].notes.map((n) => n.pitch), [72, 79]);
+    const first = await ok(s, 'tracks.get', { track: lead.id });
+    assert.deepEqual(first.clips[0].notes.map((n) => n.pitch), [60, 67]);
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Double track');
+    const low = await ok(s, 'tracks.duplicate', { track: lead.id, transpose: -12 });
+    assert.equal(low.name, 'Lead -12');
+    assert.deepEqual(low.clips[0].notes.map((n) => n.pitch), [48, 55]);
+
+    assert.equal((await s.rpc('tracks.duplicate', { track: lead.id, transpose: 12, clips: false })).error?.code, 1004);
+    assert.equal((await s.rpc('tracks.duplicate', { track: lead.id, transpose: 60 })).error?.code, -32602);
+    const voice = await ok(s, 'tracks.add', { kind: 'audio', name: 'Voice' });
+    assert.equal((await s.rpc('tracks.duplicate', { track: voice.id, transpose: 12 })).error?.code, 1004);
+  }));

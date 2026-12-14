@@ -51,6 +51,15 @@ test('chords written by name become block chords, a bass line and an arpeggio', 
     const walk = await ok(s, 'clips.fromChords', { track: keys.id, part: 'bassWalk', to: 4 });
     assert.equal(walk.notes.length, 4);
     assert.deepEqual(walk.notes.map((n) => n.start), [0, 1, 2, 3]);
+    await ok(s, 'project.undo', {});
+    // A melody sketch sits above the other parts and is the same each time.
+    const tune = await ok(s, 'clips.fromChords', { track: keys.id, part: 'melody', to: 8 });
+    assert.equal(tune.name, 'Melody');
+    assert.ok(tune.notes.length >= 6);
+    assert.ok(tune.notes.every((n) => n.pitch >= 64 && n.pitch <= 84));
+    await ok(s, 'project.undo', {});
+    const tuneAgain = await ok(s, 'clips.fromChords', { track: keys.id, part: 'melody', to: 8 });
+    assert.deepEqual(tuneAgain.notes.map((n) => n.pitch), tune.notes.map((n) => n.pitch));
     assert.equal((await s.rpc('clips.fromChords', { track: keys.id, part: 'polka' })).error?.code, -32602);
 
     const audio = await ok(s, 'tracks.add', { kind: 'audio', name: 'Voice' });

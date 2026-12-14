@@ -71,7 +71,7 @@ signalbox clocks set-chords A '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,
 ## Chords as notes
 
 `clips.fromChords {track, part?, from?, to?}` makes a MIDI clip on the track from the chords of its clock.
-`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths` or `bassWalk`; `from` and `to` are quarters of the clock and default
+`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths`, `bassWalk` or `melody`; `from` and `to` are quarters of the clock and default
 to the first chord and the end of the bar the last chord starts in. It returns the clip. The notes are
 ordinary notes afterwards, so the other note tools ([QUANTIZE.md](QUANTIZE.md)) work on them.
 
@@ -81,9 +81,35 @@ signalbox clips from-chords keys --part chords
 signalbox clips from-chords bass --part bass
 ```
 
-For agents: to sketch a song from a chord chart, write the chart with `clocks.writeChords`, then call
-`clips.fromChords` once per track with a different `part`. The function behind it is `notesFromChords` in
-`engine/include/signalbox/Quantize.h`.
+`melody` writes a first tune above the chords: four-bar phrases whose long notes land on tones of the chord
+sounding there and whose short notes step between them through the clock's key (through the chord when the
+clock has no key), each phrase ending on its chord's root. The same chords always give the same tune, so it
+is a draft to change by hand or with the note tools, in the chord menu as **Melody sketch**.
+
+### A part on every empty track
+
+`clips.partsFromChords {clock?, from?, to?}` does the round in one call and one undo step, and so does
+**Write a part on every empty track** on a chord's menu. Every track that follows the clock, holds MIDI
+clips and has no clip in the stretch gets a part:
+
+| Track | Part |
+| --- | --- |
+| the first with "bass" in its name | `bassFifths`: roots and fifths |
+| up to three other pitched tracks | `chords`, `arpeggio` and `melody` |
+| the first drum track (a trigger track, one with the Drum Machine, or one named Drums, Kit, Perc or Beat) | `beat`: a stock backbeat as a pattern clip |
+
+A name picks among the three pitched parts (Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck,
+Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody) and the rest are
+handed out in track order. Tracks that already have a clip there are left alone, so a second call fills
+only what is still empty. It returns `{clock, clips: [{track, part, clip}]}`.
+
+```js
+await sb.clocks.writeChords({ clock: 'A', text: 'Am F | C G' });
+const { clips } = await sb.clips.partsFromChords({ clock: 'A' });   // one clip per empty track
+```
+
+For agents: a template with instruments on its tracks, `clocks.writeChords` and this call give a sketch to
+play in three steps. To choose the parts yourself, call `clips.fromChords` once per track.
 
 ## The chords of the key
 
@@ -107,6 +133,32 @@ the Canon's eight bars and a twelve-bar blues. Picking one writes it from the ch
 chords that were there. **The chords from here on** then makes each chord from that one on twice as long or
 half as long, for a progression that should move every two bars, or twice a bar. The list is `progressions()` in the same header; from the API, build the text from
 `clocks.keyChords` and hand it to `clocks.writeChords`.
+
+**Chord colour from here on** makes the chords from the one clicked on plainer or richer in one step:
+**Plain triads**, **Sevenths** or **Ninths**. With a time selection it is **Chord colour of the selected
+chords**. When the clock has a key the sevenths and ninths are the key's own, so in C major `C G Am F`
+becomes `Cmaj7 G7 Am7 Fmaj7`, and a chord whose ninth lies outside the key (E minor in C major) stays a
+seventh. Without a key a major chord gets a major seventh and a minor chord a minor seventh. Suspended and
+augmented chords are left as they are and a bass note stays. It is `colourChords()` in
+`engine/include/signalbox/Scales.h`.
+
+These chord tools are API methods too, so a script or an agent can shape a progression the same way:
+
+```js
+await sb.clocks.colourChords({ clock: 'a', colour: 'sevenths' });          // triads | sevenths | ninths, from?, to?
+await sb.clocks.paceChords({ clock: 'a', factor: 2 });                     // each chord twice as long, from?
+await sb.clocks.repeatChords({ clock: 'a', from: 0, to: 16, until: 64 });  // four bars fill sixteen
+await sb.clocks.stepBass({ clock: 'a' });                                  // C G Am becomes C G/B Am; roots: true undoes it
+```
+
+Each returns the clock with its chords and is one undo step.
+
+**With the bass moving by step**, in the same **The chords from here on** submenu, looks for chords whose
+root leaps from the bass note before and puts the chord's third or fifth in the bass when that note lies a
+step from the bass notes on both sides: C G Am becomes C G/B Am, and F C Dm becomes F C/E Dm. Chords that
+already connect, chords with a bass note of their own and those no inversion helps stay as they are, and the
+item is grey when nothing would change. **With the roots in the bass** takes every bass note from there on
+away again. Bass parts written from the chords follow the bass notes.
 
 **Repeat the chords** fills the song with a progression written once. With a time selection it is **Repeat
 the selected chords**, and the chords of that stretch are written again and again after it; without one the
