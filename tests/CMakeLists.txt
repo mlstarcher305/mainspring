@@ -57,7 +57,7 @@ foreach(suite clock timing render slot session mixer sync signal show controls k
 endforeach()
 
 if(SIGNALBOX_WITH_FAUST)
-  add_executable(signalbox-faust-tests main.cpp faust_tests.cpp module_tests.cpp)
+  add_executable(signalbox-faust-tests main.cpp faust_tests.cpp module_tests.cpp template_tests.cpp)
   target_link_libraries(signalbox-faust-tests PRIVATE signalbox::faust doctest::doctest Threads::Threads)
   target_compile_definitions(signalbox-faust-tests PRIVATE
     SIGNALBOX_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/examples"

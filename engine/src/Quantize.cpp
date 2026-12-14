@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "signalbox/Quantize.h"
 
+#include "signalbox/Scales.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -178,6 +180,46 @@ int humanizeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, d
         if (start == n.start && vel == n.velocity) continue;
         n.start = start;
         n.velocity = vel;
+        ++changed;
+    }
+    return changed;
+}
+
+int transposeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, int steps, int root, uint16_t mask) {
+    if (steps == 0) return 0;
+    int changed = 0;
+    for (size_t i : chosenNotes(notes, which)) {
+        int pitch = notes[i].pitch;
+        if (mask == 0) {
+            pitch += steps;
+        } else {
+            pitch = toScale(pitch, root, mask);
+            for (int left = std::abs(steps); left > 0 && pitch >= 0 && pitch <= 127; --left) {
+                pitch += steps > 0 ? 1 : -1;
+                while (pitch >= 0 && pitch <= 127 && !inScale(pitch, root, mask)) pitch += steps > 0 ? 1 : -1;
+            }
+        }
+        if (pitch < 0 || pitch > 127 || pitch == notes[i].pitch) continue;
+        notes[i].pitch = pitch;
+        ++changed;
+    }
+    return changed;
+}
+
+int scaleNoteTimes(std::vector<ClipNote>& notes, const std::vector<int>& which, double factor) {
+    if (!std::isfinite(factor) || factor < 1.0 / 16.0 || factor > 16.0 || factor == 1.0) return 0;
+    const auto chosen = chosenNotes(notes, which);
+    double from = 0.0;
+    if (!which.empty() && !chosen.empty()) {
+        from = notes[chosen.front()].start;
+        for (size_t i : chosen) from = std::min(from, notes[i].start);
+    }
+    int changed = 0;
+    for (size_t i : chosen) {
+        ClipNote& n = notes[i];
+        n.start = from + (n.start - from) * factor;
+        n.length = std::max(n.length * factor, 1.0 / 1024.0);
+        for (auto& x : n.expression) x.at *= factor;
         ++changed;
     }
     return changed;

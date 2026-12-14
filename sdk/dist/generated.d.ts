@@ -137,6 +137,8 @@ export interface TrackSummary {
     muted: boolean;
     solo: boolean;
     armed: boolean;
+    /** The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour. */
+    colour?: number;
 }
 export interface Track {
     id: TrackId;
@@ -148,6 +150,8 @@ export interface Track {
     muted: boolean;
     solo: boolean;
     armed: boolean;
+    /** The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour. */
+    colour?: number;
     monitor: MonitorMode;
     player?: ClipPlayer;
     input: {
@@ -1837,6 +1841,15 @@ export interface TracksAddParams {
 }
 /** Result of tracks.add. */
 export type TracksAddResult = Track;
+/** Parameters of tracks.duplicate. */
+export interface TracksDuplicateParams {
+    /** The track to copy. */
+    track: TrackId;
+    /** False to copy the track without its clips. Default true. */
+    clips?: boolean;
+}
+/** Result of tracks.duplicate. */
+export type TracksDuplicateResult = Track;
 /** Parameters of tracks.remove. */
 export interface TracksRemoveParams {
     /** The track's id. */
@@ -1945,6 +1958,8 @@ export interface TracksUpdateParams {
     swingGrid?: 0.5 | 0.25;
     /** MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts. */
     mpeBendRange?: number;
+    /** The track's own colour: 0 to 5, one of the theme's six, or -1 to go back to its kind's colour. Tints the track's bar and its clips. */
+    colour?: number;
 }
 /** Result of tracks.update. */
 export type TracksUpdateResult = Track;
@@ -2069,6 +2084,42 @@ export interface ClipsLegatoParams {
 /** Result of clips.legato. */
 export type ClipsLegatoResult = {
     /** How many notes changed length. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.transpose. */
+export interface ClipsTransposeParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How far: semitones, or steps of the key with inKey. 12 is an octave up, -12 an octave down (7 and -7 with inKey in a seven-note scale). */
+    steps: number;
+    /** True to move by steps of the clock's key where the clip starts. InvalidValue when the clock has no key there. Default false. */
+    inKey?: boolean;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.transpose. */
+export type ClipsTransposeResult = {
+    /** How many notes moved. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.scaleNotes. */
+export interface ClipsScaleNotesParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How many times as long: 2 for half speed, 0.5 for double speed. From 1/16 to 16. */
+    factor: number;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.scaleNotes. */
+export type ClipsScaleNotesResult = {
+    /** How many notes changed. */
     changed: number;
     clip: Clip;
 };
@@ -2440,6 +2491,48 @@ export interface ProjectRedoParams {
 }
 /** Result of project.redo. */
 export type ProjectRedoResult = History;
+/** Parameters of project.insertTime. */
+export interface ProjectInsertTimeParams {
+    /** Where the gap opens. */
+    at: number;
+    /** How long the gap is, in seconds. */
+    length: number;
+}
+/** Result of project.insertTime. */
+export type ProjectInsertTimeResult = {
+    /** Where the edit starts, in seconds. */
+    from: number;
+    /** How many seconds were put in, taken out or repeated. */
+    length: number;
+};
+/** Parameters of project.deleteTime. */
+export interface ProjectDeleteTimeParams {
+    /** Where the stretch starts. */
+    from: number;
+    /** Where it ends. After from. */
+    to: number;
+}
+/** Result of project.deleteTime. */
+export type ProjectDeleteTimeResult = {
+    /** Where the edit starts, in seconds. */
+    from: number;
+    /** How many seconds were put in, taken out or repeated. */
+    length: number;
+};
+/** Parameters of project.duplicateTime. */
+export interface ProjectDuplicateTimeParams {
+    /** Where the stretch starts. */
+    from: number;
+    /** Where it ends. After from. */
+    to: number;
+}
+/** Result of project.duplicateTime. */
+export type ProjectDuplicateTimeResult = {
+    /** Where the edit starts, in seconds. */
+    from: number;
+    /** How many seconds were put in, taken out or repeated. */
+    length: number;
+};
 /** Parameters of project.get. */
 export interface ProjectGetParams {
     /** True to include the full project document (the same JSON as project.json on disk). Default false. */
@@ -4407,6 +4500,10 @@ export interface Methods {
         params: TracksAddParams;
         result: TracksAddResult;
     };
+    "tracks.duplicate": {
+        params: TracksDuplicateParams;
+        result: TracksDuplicateResult;
+    };
     "tracks.remove": {
         params: TracksRemoveParams;
         result: TracksRemoveResult;
@@ -4466,6 +4563,14 @@ export interface Methods {
     "clips.legato": {
         params: ClipsLegatoParams;
         result: ClipsLegatoResult;
+    };
+    "clips.transpose": {
+        params: ClipsTransposeParams;
+        result: ClipsTransposeResult;
+    };
+    "clips.scaleNotes": {
+        params: ClipsScaleNotesParams;
+        result: ClipsScaleNotesResult;
     };
     "clips.humanize": {
         params: ClipsHumanizeParams;
@@ -4594,6 +4699,18 @@ export interface Methods {
     "project.redo": {
         params: ProjectRedoParams;
         result: ProjectRedoResult;
+    };
+    "project.insertTime": {
+        params: ProjectInsertTimeParams;
+        result: ProjectInsertTimeResult;
+    };
+    "project.deleteTime": {
+        params: ProjectDeleteTimeParams;
+        result: ProjectDeleteTimeResult;
+    };
+    "project.duplicateTime": {
+        params: ProjectDuplicateTimeParams;
+        result: ProjectDuplicateTimeResult;
     };
     "project.get": {
         params: ProjectGetParams;
@@ -5553,6 +5670,12 @@ export declare class GeneratedApi {
          */
         add: (params: TracksAddParams) => Promise<TracksAddResult>;
         /**
+         * Copy a track, with its sounds, settings and clips, right below it.
+         * The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.
+         * Errors: NotFound, ShowLocked.
+         */
+        duplicate: (params: TracksDuplicateParams) => Promise<TracksDuplicateResult>;
+        /**
          * Remove a track and its clips.
          * Errors: NotFound, ShowLocked.
          */
@@ -5653,6 +5776,18 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         legato: (params: ClipsLegatoParams) => Promise<ClipsLegatoResult>;
+        /**
+         * Move the notes of a MIDI clip up or down.
+         * Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        transpose: (params: ClipsTransposeParams) => Promise<ClipsTransposeResult>;
+        /**
+         * Play a MIDI clip's notes at half speed, double speed or anything between.
+         * Makes notes last factor times as long and sit factor times as far apart: 2 is half speed, 0.5 double speed. Without notes the whole clip is stretched (its notes, controller points, length, loop and offset), so it plays the same music in factor times the time; clips after it on the lane are not moved. With notes only those move, measured from the earliest of them, and the clip grows to the next quarter that holds them if they pass its end. One undo step ("Change speed").
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        scaleNotes: (params: ClipsScaleNotesParams) => Promise<ClipsScaleNotesResult>;
         /**
          * Loosen the timing and velocity of a MIDI clip's notes.
          * Moves each note's start a little earlier or later and its velocity a little up or down, by chance, so a line drawn on the grid sounds played. Starts never go below 0 and velocities stay from 0.05 to 1. Give `seed` to get the same result every time; without it every call differs. One undo step ("Humanize").
@@ -6194,6 +6329,24 @@ export declare class GeneratedApi {
          * Errors: ShowLocked.
          */
         redo: (params?: ProjectRedoParams) => Promise<ProjectRedoResult>;
+        /**
+         * Open a gap in the whole arrangement: everything from a moment on moves later.
+         * Makes room for a new section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Automation holds its value across the gap, and a loop that the moment falls inside grows by the length.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        insertTime: (params: ProjectInsertTimeParams) => Promise<ProjectInsertTimeResult>;
+        /**
+         * Cut a stretch of time out of the whole arrangement and close the gap.
+         * Removes a section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Clips, points, chords and key changes inside the stretch go, and so do markers inside it, with the cues that start at them. The chord and key that held at the end of the stretch hold from the cut on. A loop that lay inside the stretch is switched off.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        deleteTime: (params: ProjectDeleteTimeParams) => Promise<ProjectDeleteTimeResult>;
+        /**
+         * Repeat a stretch of time right after itself, on every track.
+         * Plays a section twice. Everything after the stretch moves later by its length, then the stretch is copied into the room: clips (with ids of their own; linked clips stay linked), automation, signal points, chords and key changes. Markers are not copied, and a loop around the stretch stays on the original. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        duplicateTime: (params: ProjectDuplicateTimeParams) => Promise<ProjectDuplicateTimeResult>;
         /**
          * Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
          */

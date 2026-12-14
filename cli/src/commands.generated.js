@@ -1007,6 +1007,39 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "duplicate",
+    "method": "tracks.duplicate",
+    "summary": "Copy a track, with its sounds, settings and clips, right below it.",
+    "description": "The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track to copy."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "False to copy the track without its clips. Default true."
+      }
+    ],
+    "example": {
+      "name": "A second bells track",
+      "argv": [
+        "tracks",
+        "duplicate",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "remove",
     "method": "tracks.remove",
     "summary": "Remove a track and its clips.",
@@ -1380,6 +1413,14 @@ export const commands = [
         "positional": false,
         "type": "integer",
         "description": "MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts."
+      },
+      {
+        "name": "colour",
+        "flag": "colour",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "The track's own colour: 0 to 5, one of the theme's six, or -1 to go back to its kind's colour. Tints the track's bar and its clips."
       }
     ],
     "example": {
@@ -1829,6 +1870,116 @@ export const commands = [
         "legato",
         "drums",
         "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "transpose",
+    "method": "clips.transpose",
+    "summary": "Move the notes of a MIDI clip up or down.",
+    "description": "Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step (\"Transpose\"); nothing is recorded when no note changes.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "steps",
+        "flag": "steps",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "How far: semitones, or steps of the key with inKey. 12 is an octave up, -12 an octave down (7 and -7 with inKey in a seven-note scale)."
+      },
+      {
+        "name": "inKey",
+        "flag": "in-key",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "True to move by steps of the clock's key where the clip starts. InvalidValue when the clock has no key there. Default false."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Up an octave",
+      "argv": [
+        "clips",
+        "transpose",
+        "drums",
+        "c1",
+        "12"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "scale-notes",
+    "method": "clips.scaleNotes",
+    "summary": "Play a MIDI clip's notes at half speed, double speed or anything between.",
+    "description": "Makes notes last factor times as long and sit factor times as far apart: 2 is half speed, 0.5 double speed. Without notes the whole clip is stretched (its notes, controller points, length, loop and offset), so it plays the same music in factor times the time; clips after it on the lane are not moved. With notes only those move, measured from the earliest of them, and the clip grows to the next quarter that holds them if they pass its end. One undo step (\"Change speed\").",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "factor",
+        "flag": "factor",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "How many times as long: 2 for half speed, 0.5 for double speed. From 1/16 to 16."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Half speed",
+      "argv": [
+        "clips",
+        "scale-notes",
+        "drums",
+        "c1",
+        "2"
       ]
     }
   },
@@ -3079,6 +3230,108 @@ export const commands = [
       "argv": [
         "project",
         "redo"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "insert-time",
+    "method": "project.insertTime",
+    "summary": "Open a gap in the whole arrangement: everything from a moment on moves later.",
+    "description": "Makes room for a new section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Automation holds its value across the gap, and a loop that the moment falls inside grows by the length.",
+    "params": [
+      {
+        "name": "at",
+        "flag": "at",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the gap opens."
+      },
+      {
+        "name": "length",
+        "flag": "length",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "How long the gap is, in seconds."
+      }
+    ],
+    "example": {
+      "name": "Two seconds of room after the first second",
+      "argv": [
+        "project",
+        "insert-time",
+        "1",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "delete-time",
+    "method": "project.deleteTime",
+    "summary": "Cut a stretch of time out of the whole arrangement and close the gap.",
+    "description": "Removes a section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Clips, points, chords and key changes inside the stretch go, and so do markers inside it, with the cues that start at them. The chord and key that held at the end of the stretch hold from the cut on. A loop that lay inside the stretch is switched off.",
+    "params": [
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the stretch starts."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where it ends. After from."
+      }
+    ],
+    "example": {
+      "name": "Take out the second second",
+      "argv": [
+        "project",
+        "delete-time",
+        "1",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "duplicate-time",
+    "method": "project.duplicateTime",
+    "summary": "Repeat a stretch of time right after itself, on every track.",
+    "description": "Plays a section twice. Everything after the stretch moves later by its length, then the stretch is copied into the room: clips (with ids of their own; linked clips stay linked), automation, signal points, chords and key changes. Markers are not copied, and a loop around the stretch stays on the original. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step.",
+    "params": [
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the stretch starts."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where it ends. After from."
+      }
+    ],
+    "example": {
+      "name": "The first two seconds twice",
+      "argv": [
+        "project",
+        "duplicate-time",
+        "0",
+        "2"
       ]
     }
   },

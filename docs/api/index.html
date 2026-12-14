@@ -71,6 +71,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.list">tracks.list</a>
 <a href="#tracks.get">tracks.get</a>
 <a href="#tracks.add">tracks.add</a>
+<a href="#tracks.duplicate">tracks.duplicate</a>
 <a href="#tracks.remove">tracks.remove</a>
 <a href="#tracks.move">tracks.move</a>
 <a href="#tracks.freeze">tracks.freeze</a>
@@ -90,6 +91,8 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.quantize">clips.quantize</a>
 <a href="#clips.glide">clips.glide</a>
 <a href="#clips.legato">clips.legato</a>
+<a href="#clips.transpose">clips.transpose</a>
+<a href="#clips.scaleNotes">clips.scaleNotes</a>
 <a href="#clips.humanize">clips.humanize</a>
 <a href="#clips.strum">clips.strum</a>
 <a href="#clips.move">clips.move</a>
@@ -187,6 +190,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.history">project.history</a>
 <a href="#project.undo">project.undo</a>
 <a href="#project.redo">project.redo</a>
+<a href="#project.insertTime">project.insertTime</a>
+<a href="#project.deleteTime">project.deleteTime</a>
+<a href="#project.duplicateTime">project.duplicateTime</a>
 <a href="#project.get">project.get</a>
 <a href="#project.new">project.new</a>
 <a href="#project.templates">project.templates</a>
@@ -1855,6 +1861,225 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1010 (ShowLocked)</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/add &quot;midi&quot;</pre>
 </section>
+<section class="m" id="tracks.duplicate"><h3>tracks.duplicate</h3><p class="sum">Copy a track, with its sounds, settings and clips, right below it.</p>
+<p class="desc">The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (&quot;Bass&quot; gives &quot;Bass 2&quot;), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/duplicate track</span><span class="tag">sends tracks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track to copy. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clips</code></td><td><code>boolean</code></td><td>False to copy the track without its clips. Default true.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Track">Track</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A second bells track</div>
+<pre>await ms.tracks.duplicate({ track: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.duplicate&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;armed&quot;: false,
+  &quot;clips&quot;: [],
+  &quot;clock&quot;: &quot;b&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;id&quot;: &quot;t3&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: -1,
+    &quot;midi&quot;: false,
+    &quot;right&quot;: -1
+  },
+  &quot;kind&quot;: &quot;midi&quot;,
+  &quot;look&quot;: {
+    &quot;colour&quot;: &quot;&quot;,
+    &quot;editor&quot;: &quot;piano-roll&quot;,
+    &quot;holds&quot;: [
+      &quot;midi&quot;
+    ],
+    &quot;kindName&quot;: &quot;MIDI&quot;,
+    &quot;lane&quot;: &quot;notes&quot;
+  },
+  &quot;midiEffects&quot;: [],
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;muted&quot;: false,
+  &quot;name&quot;: &quot;bells 2&quot;,
+  &quot;pan&quot;: 0,
+  &quot;player&quot;: &quot;stretch&quot;,
+  &quot;slots&quot;: [
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;loaded&quot;: &quot;Basic synth&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;synth&quot;,
+      &quot;sandbox&quot;: false
+    },
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;sandbox&quot;: false
+    },
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;sandbox&quot;: false
+    },
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;sandbox&quot;: false
+    },
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;sandbox&quot;: false
+    }
+  ],
+  &quot;solo&quot;: false
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/duplicate &quot;bells&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Without its clips</div>
+<pre>await ms.tracks.duplicate({ track: &quot;drums&quot;, clips: false });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.duplicate&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clips&quot;: false
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;armed&quot;: false,
+  &quot;clips&quot;: [],
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;id&quot;: &quot;t3&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: -1,
+    &quot;midi&quot;: false,
+    &quot;right&quot;: -1
+  },
+  &quot;kind&quot;: &quot;midi&quot;,
+  &quot;look&quot;: {
+    &quot;colour&quot;: &quot;&quot;,
+    &quot;editor&quot;: &quot;piano-roll&quot;,
+    &quot;holds&quot;: [
+      &quot;midi&quot;
+    ],
+    &quot;kindName&quot;: &quot;MIDI&quot;,
+    &quot;lane&quot;: &quot;notes&quot;
+  },
+  &quot;midiEffects&quot;: [],
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;muted&quot;: false,
+  &quot;name&quot;: &quot;drums 2&quot;,
+  &quot;pan&quot;: 0,
+  &quot;player&quot;: &quot;stretch&quot;,
+  &quot;slots&quot;: [
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;loaded&quot;: &quot;Basic synth&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;synth&quot;,
+      &quot;sandbox&quot;: false
+    },
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;sandbox&quot;: false
+    },
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;sandbox&quot;: false
+    },
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;sandbox&quot;: false
+    },
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;sandbox&quot;: false
+    }
+  ],
+  &quot;solo&quot;: false
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/duplicate &quot;drums&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">No such track</div>
+<pre>await ms.tracks.duplicate({ track: &quot;nothing&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.duplicate&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;nothing&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/duplicate &quot;nothing&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Refused in show-safe mode <span style="font-weight:400">(after show.set)</span></div>
+<pre>await ms.tracks.duplicate({ track: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.duplicate&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1010 (ShowLocked)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/duplicate &quot;bells&quot;</pre>
+</section>
 <section class="m" id="tracks.remove"><h3>tracks.remove</h3><p class="sum">Remove a track and its clips.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/remove track</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
@@ -2067,6 +2292,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>swing</code></td><td><code>number</code></td><td>Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. <span style="color:var(--muted)">(≥ 0, ≤ 0.75)</span></td></tr>
 <tr><td><code>swingGrid</code></td><td><code>0.5 | 0.25</code></td><td>The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). <span style="color:var(--muted)">(one of 0.5, 0.25)</span></td></tr>
 <tr><td><code>mpeBendRange</code></td><td><code>number</code></td><td>MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts. <span style="color:var(--muted)">(≥ 1, ≤ 96)</span></td></tr>
+<tr><td><code>colour</code></td><td><code>number</code></td><td>The track's own colour: 0 to 5, one of the theme's six, or -1 to go back to its kind's colour. Tints the track's bar and its clips. <span style="color:var(--muted)">(≥ -1, ≤ 5)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Track">Track</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
@@ -2225,6 +2451,84 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ],
   &quot;swing&quot;: 0.333,
   &quot;swingGrid&quot;: 0.25
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/update &quot;bells&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Give the bells a colour of their own</div>
+<pre>await ms.tracks.update({ track: &quot;bells&quot;, colour: 3 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.update&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;colour&quot;: 3
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;bells&quot;,
+  &quot;name&quot;: &quot;bells&quot;,
+  &quot;kind&quot;: &quot;midi&quot;,
+  &quot;clock&quot;: &quot;b&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;solo&quot;: false,
+  &quot;armed&quot;: false,
+  &quot;colour&quot;: 3,
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: -1,
+    &quot;right&quot;: -1,
+    &quot;midi&quot;: false
+  },
+  &quot;clips&quot;: [],
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;synth&quot;,
+      &quot;loaded&quot;: &quot;synth&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    }
+  ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/update &quot;bells&quot;</pre>
 </section>
@@ -2864,6 +3168,305 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
         &quot;start&quot;: 2.5,
         &quot;length&quot;: 0.25,
         &quot;pitch&quot;: 62,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="clips.transpose"><h3>clips.transpose</h3><p class="sum">Move the notes of a MIDI clip up or down.</p>
+<p class="desc">Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step (&quot;Transpose&quot;); nothing is recorded when no note changes.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>steps</code> <span class="req">required</span></td><td><code>number</code></td><td>How far: semitones, or steps of the key with inKey. 12 is an octave up, -12 an octave down (7 and -7 with inKey in a seven-note scale). <span style="color:var(--muted)">(≥ -127, ≤ 127)</span></td></tr>
+<tr><td><code>inKey</code></td><td><code>boolean</code></td><td>True to move by steps of the clock's key where the clip starts. InvalidValue when the clock has no key there. Default false.</td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes moved. */ changed: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Up an octave <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.transpose({ track: &quot;drums&quot;, clip: &quot;c1&quot;, steps: 12 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.transpose&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;steps&quot;: 12
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 3,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 72,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 76,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 79,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Up a third in C major <span style="font-weight:400">(after clocks.setKey, clips.addMidi)</span></div>
+<pre>await ms.clips.transpose({ track: &quot;drums&quot;, clip: &quot;c1&quot;, steps: 2, inKey: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.transpose&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;steps&quot;: 2,
+    &quot;inKey&quot;: true
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 3,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 71,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Only the first note, down a semitone <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.transpose({ track: &quot;drums&quot;, clip: &quot;c1&quot;, steps: -1, notes: [0] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.transpose&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;steps&quot;: -1,
+    &quot;notes&quot;: [
+      0
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 1,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 59,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">In key on a clock with no key <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.transpose({ track: &quot;drums&quot;, clip: &quot;c1&quot;, steps: 1, inKey: true });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.transpose&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;steps&quot;: 1,
+    &quot;inKey&quot;: true
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.scaleNotes"><h3>clips.scaleNotes</h3><p class="sum">Play a MIDI clip's notes at half speed, double speed or anything between.</p>
+<p class="desc">Makes notes last factor times as long and sit factor times as far apart: 2 is half speed, 0.5 double speed. Without notes the whole clip is stretched (its notes, controller points, length, loop and offset), so it plays the same music in factor times the time; clips after it on the lane are not moved. With notes only those move, measured from the earliest of them, and the clip grows to the next quarter that holds them if they pass its end. One undo step (&quot;Change speed&quot;).</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>factor</code> <span class="req">required</span></td><td><code>number</code></td><td>How many times as long: 2 for half speed, 0.5 for double speed. From 1/16 to 16. <span style="color:var(--muted)">(≥ 0.0625, ≤ 16)</span></td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes changed. */ changed: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Half speed <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.scaleNotes({ track: &quot;drums&quot;, clip: &quot;c1&quot;, factor: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.scaleNotes&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;factor&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 3,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 8,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 4,
+        &quot;length&quot;: 4,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Double speed <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.scaleNotes({ track: &quot;drums&quot;, clip: &quot;c1&quot;, factor: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.scaleNotes&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;factor&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 3,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 2,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 0.5,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Stretch the last two notes <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.scaleNotes({ track: &quot;drums&quot;, clip: &quot;c1&quot;, factor: 2, notes: [1, 2] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.scaleNotes&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;factor&quot;: 2,
+    &quot;notes&quot;: [
+      1,
+      2
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 2,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 7,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 1,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 3,
+        &quot;length&quot;: 4,
+        &quot;pitch&quot;: 67,
         &quot;velocity&quot;: 0.8
       }
     ]
@@ -7993,6 +8596,117 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;done&quot;: 1
 }</pre></div></div>
 </section>
+<section class="m" id="project.insertTime"><h3>project.insertTime</h3><p class="sum">Open a gap in the whole arrangement: everything from a moment on moves later.</p>
+<p class="desc">Makes room for a new section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Automation holds its value across the gap, and a loop that the moment falls inside grows by the length.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>at</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the gap opens. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>length</code> <span class="req">required</span></td><td><code>number</code></td><td>How long the gap is, in seconds. <span style="color:var(--muted)">(&gt; 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code>{ /** Where the edit starts, in seconds. */ from: number; /** How many seconds were put in, taken out or repeated. */ length: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two seconds of room after the first second <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.insertTime({ at: 1, length: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.insertTime&quot;,
+  &quot;params&quot;: {
+    &quot;at&quot;: 1,
+    &quot;length&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;from&quot;: 1,
+  &quot;length&quot;: 2
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A gap of no length <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.insertTime({ at: 1, length: 1e-7 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.insertTime&quot;,
+  &quot;params&quot;: {
+    &quot;at&quot;: 1,
+    &quot;length&quot;: 1e-7
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="project.deleteTime"><h3>project.deleteTime</h3><p class="sum">Cut a stretch of time out of the whole arrangement and close the gap.</p>
+<p class="desc">Removes a section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Clips, points, chords and key changes inside the stretch go, and so do markers inside it, with the cues that start at them. The chord and key that held at the end of the stretch hold from the cut on. A loop that lay inside the stretch is switched off.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the stretch starts. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Where it ends. After from. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code>{ /** Where the edit starts, in seconds. */ from: number; /** How many seconds were put in, taken out or repeated. */ length: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Take out the second second <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.deleteTime({ from: 1, to: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.deleteTime&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 1,
+    &quot;to&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;from&quot;: 1,
+  &quot;length&quot;: 1
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An end before the start <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.deleteTime({ from: 2, to: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.deleteTime&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 2,
+    &quot;to&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="project.duplicateTime"><h3>project.duplicateTime</h3><p class="sum">Repeat a stretch of time right after itself, on every track.</p>
+<p class="desc">Plays a section twice. Everything after the stretch moves later by its length, then the stretch is copied into the room: clips (with ids of their own; linked clips stay linked), automation, signal points, chords and key changes. Markers are not copied, and a loop around the stretch stays on the original. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the stretch starts. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Where it ends. After from. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code>{ /** Where the edit starts, in seconds. */ from: number; /** How many seconds were put in, taken out or repeated. */ length: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The first two seconds twice <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.duplicateTime({ from: 0, to: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.duplicateTime&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 0,
+    &quot;to&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;from&quot;: 0,
+  &quot;length&quot;: 2
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An end before the start <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.duplicateTime({ from: 2, to: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.duplicateTime&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 2,
+    &quot;to&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
 <section class="m" id="project.get"><h3>project.get</h3><p class="sum">Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
@@ -8075,6 +8789,36 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Result</div><pre>{
   &quot;templates&quot;: [
+    {
+      &quot;id&quot;: &quot;ambient&quot;,
+      &quot;name&quot;: &quot;Ambient&quot;,
+      &quot;description&quot;: &quot;Glass, air, a felt piano, chimes, weather and a drone, all feeding a long shimmer, at 72 BPM.&quot;,
+      &quot;builtin&quot;: true
+    },
+    {
+      &quot;id&quot;: &quot;band&quot;,
+      &quot;name&quot;: &quot;Band&quot;,
+      &quot;description&quot;: &quot;Drums, bass guitar, electric guitar, piano and organ, a vocal track and a shared room, at 110 BPM.&quot;,
+      &quot;builtin&quot;: true
+    },
+    {
+      &quot;id&quot;: &quot;electronic&quot;,
+      &quot;name&quot;: &quot;Electronic&quot;,
+      &quot;description&quot;: &quot;Drums, an 808 bass, a pluck with echoes, a pad, a lead and a riser, with a limiter on the way out, at 126 BPM.&quot;,
+      &quot;builtin&quot;: true
+    },
+    {
+      &quot;id&quot;: &quot;lo-fi&quot;,
+      &quot;name&quot;: &quot;Lo-fi&quot;,
+      &quot;description&quot;: &quot;Dusty drums, upright bass, electric piano on tape, kalimba and nylon guitar, with vinyl on the way out, at 80 BPM.&quot;,
+      &quot;builtin&quot;: true
+    },
+    {
+      &quot;id&quot;: &quot;orchestra&quot;,
+      &quot;name&quot;: &quot;Orchestra sketch&quot;,
+      &quot;description&quot;: &quot;Strings, a solo cello, pizzicato, flute, clarinet, horns, harp and timpani in one hall, at 96 BPM.&quot;,
+      &quot;builtin&quot;: true
+    },
     {
       &quot;id&quot;: &quot;recording-session&quot;,
       &quot;name&quot;: &quot;Recording session&quot;,
@@ -13103,6 +13847,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   muted: boolean;
   solo: boolean;
   armed: boolean;
+  /** The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour. */
+  colour?: number;
 };</pre></section>
 <section class="m" id="type-Track"><h3>Track</h3>
 <pre>type Track = {
@@ -13115,6 +13861,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   muted: boolean;
   solo: boolean;
   armed: boolean;
+  /** The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour. */
+  colour?: number;
   monitor: MonitorMode;
   player?: ClipPlayer;
   input: {

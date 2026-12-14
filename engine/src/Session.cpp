@@ -1001,6 +1001,7 @@ SessionState Session::state() const {
         ti.player = static_cast<ClipPlayer>(tr.player.load());
         ti.groove = m.groove;
         ti.mpeBendRange = m.mpeBendRange;
+        ti.colourIndex = m.colourIndex;
         ti.midiOutput = m.midiOut;
         ti.midiOutputChannel = m.midiOutChannel;
         ti.peak = tr.peak.load();
@@ -1420,6 +1421,58 @@ bool Session::moveTrack(const std::string& id, int newIndex) {
     return true;
 }
 
+std::string Session::duplicateTrack(const std::string& id, bool withClips) {
+    const TrackModel* from = findModel(id);
+    if (!from) return {};
+    EditScope editScope(*this, "Duplicate track");
+    // The copy is written into the project as it stands and the project
+    // applied, the way undo puts a removed track back: sounds, their
+    // settings, MIDI effects, the mix strip and its automation all come
+    // along without each needing its own copying code.
+    json j = json::parse(toJson());
+    json& tracks = j["tracks"];
+    size_t at = 0;
+    while (at < tracks.size() && tracks[at].value("id", "") != id) ++at;
+    if (at >= tracks.size()) return {};
+    json copy = tracks[at];
+    const std::string fresh = newId("t", trackCounter_, [this](const std::string& s) { return findModel(s) != nullptr; });
+    copy["id"] = fresh;
+    // "Bass" becomes "Bass 2", and "Bass 2" becomes "Bass 3".
+    std::string base = from->name;
+    if (const auto space = base.find_last_of(' '); space != std::string::npos && space + 1 < base.size() &&
+                                                    std::all_of(base.begin() + static_cast<long>(space) + 1, base.end(),
+                                                                [](unsigned char c) { return std::isdigit(c) != 0; }))
+        base.erase(space);
+    auto taken = [&](const std::string& name) {
+        return std::any_of(tracks_.begin(), tracks_.end(), [&](const TrackModel& t) { return t.name == name; });
+    };
+    int n = 2;
+    while (taken(base + " " + std::to_string(n))) ++n;
+    copy["name"] = base + " " + std::to_string(n);
+    // A frozen track's copy starts unfrozen, playing its own clips.
+    copy.erase("frozen");
+    if (!withClips) {
+        copy["clips"] = json::array();
+    } else if (copy.contains("clips") && copy["clips"].is_array()) {
+        std::vector<std::string> given;
+        for (auto& c : copy["clips"]) {
+            std::string cid;
+            do cid = newClipId();
+            while (std::find(given.begin(), given.end(), cid) != given.end());
+            given.push_back(cid);
+            c["id"] = cid;
+        }
+    }
+    tracks.insert(tracks.begin() + static_cast<long>(at) + 1, copy);
+    // Armed is not part of a project, so the copy is not armed.
+    if (j.contains("mixer") && j["mixer"].contains("tracks") && j["mixer"]["tracks"].contains(id)) {
+        const json strip = j["mixer"]["tracks"][id];
+        j["mixer"]["tracks"][fresh] = strip;
+    }
+    applyProjectJson(j.dump());
+    return findModel(fresh) ? fresh : std::string();
+}
+
 bool Session::renameTrack(const std::string& id, const std::string& name) {
     EditScope editScope(*this, "Rename track");
     TrackModel* m = findModel(id);
@@ -1475,6 +1528,17 @@ bool Session::setSwing(const std::string& id, double swing, double grid) {
     EditScope editScope(*this, "Swing");
     m->groove = {swing, grid};
     pushClips(*m);
+    notify(SessionEvent::Kind::Track, id);
+    markDirty();
+    return true;
+}
+
+bool Session::setTrackColour(const std::string& id, int colour) {
+    TrackModel* m = findModel(id);
+    if (!m || colour < -1 || colour > 5) return false;
+    if (m->colourIndex == colour) return true;
+    EditScope editScope(*this, "Track colour");
+    m->colourIndex = colour;
     notify(SessionEvent::Kind::Track, id);
     markDirty();
     return true;
@@ -1845,6 +1909,56 @@ int Session::humanizeClip(const std::string& trackId, const std::string& clipId,
     if (!std::isfinite(timing) || !std::isfinite(velocity) || timing < 0.0 || velocity < 0.0f) return -1;
     return editClipNotes(trackId, clipId, "Humanize",
                          [&](std::vector<ClipNote>& notes) { return humanizeNotes(notes, which, timing, velocity, seed); });
+}
+
+int Session::transposeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey, const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    const Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi) return -1;
+    int root = 0;
+    uint16_t mask = 0;
+    if (inKey) {
+        const ClockModel* clock = findClockModel(m->clock);
+        if (!clock) return -1;
+        int keyRoot = clock->keyRoot;
+        const std::string* scale = &clock->keyScale;
+        for (const auto& k : clock->keyChanges)
+            if (k.quarter <= c->start + 1e-9) {
+                keyRoot = k.root;
+                scale = &k.scale;
+            }
+        const ScaleDef* def = scale->empty() ? nullptr : findScale(*scale);
+        if (!def) return -1;
+        root = keyRoot;
+        mask = def->mask;
+    }
+    return editClipNotes(trackId, clipId, "Transpose",
+                         [&](std::vector<ClipNote>& notes) { return transposeNotes(notes, which, steps, root, mask); });
+}
+
+int Session::scaleClipNotes(const std::string& trackId, const std::string& clipId, double factor, const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi || !std::isfinite(factor) || factor < 1.0 / 16.0 || factor > 16.0) return -1;
+    auto notes = c->notes;
+    const int changed = scaleNoteTimes(notes, which, factor);
+    if (changed <= 0) return changed;  // nothing changed: no undo step
+    EditScope editScope(*this, "Change speed");
+    c->notes = std::move(notes);
+    if (which.empty()) {
+        for (auto& k : c->controls) k.quarter *= factor;
+        c->length = std::max(c->length * factor, 1.0 / 64.0);
+        c->loopLength *= factor;
+        c->offset *= factor;
+    } else {
+        // Chosen notes that now pass the end: the clip grows to the next whole quarter that holds them.
+        double end = 0.0;
+        for (const auto& n : c->notes) end = std::max(end, n.start + n.length);
+        if (c->loopLength <= 0.0 && end > c->length + 1e-9) c->length = std::ceil(end - 1e-9);
+    }
+    keepLaneClear(*m, clipId);
+    clipsChanged(*m);
+    return changed;
 }
 
 int Session::strumClip(const std::string& trackId, const std::string& clipId, double step, bool down, const std::vector<int>& which) {
@@ -2771,6 +2885,7 @@ void Session::applyProjectJson(const std::string& text) {
             m->clips = parsed.clips;
             m->groove = parsed.groove;
             m->mpeBendRange = parsed.mpeBendRange;
+            m->colourIndex = parsed.colourIndex;
             m->signal = parsed.signal;
             m->frozen = parsed.frozen;
             m->frozenSource = parsed.frozenSource;
@@ -3020,6 +3135,7 @@ std::string Session::toJson() const {
             tj["player"] = clipPlayerName(static_cast<ClipPlayer>(t.player.load()));
         if (m.groove.active()) tj["groove"] = {{"swing", m.groove.swing}, {"grid", m.groove.grid}};
         if (m.mpeBendRange != 48) tj["mpeBendRange"] = m.mpeBendRange;
+        if (m.colourIndex >= 0) tj["colour"] = m.colourIndex;
         if (!m.midiOut.empty()) tj["midiOut"] = {{"device", m.midiOut}, {"channel", m.midiOutChannel}};
         if (m.hasPattern) tj["pattern"] = patternToJson(m.pattern);
         if (m.holdsSignal) tj["signal"] = signalTrackToJson(m.signal);
@@ -3256,6 +3372,7 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         m.groove.swing = std::clamp(t["groove"].value("swing", 0.0), 0.0, Groove::kMaxSwing);
         m.groove.grid = t["groove"].value("grid", 0.5) == 0.25 ? 0.25 : 0.5;
     }
+    if (t.contains("colour") && t["colour"].is_number_integer()) m.colourIndex = std::clamp(t["colour"].get<int>(), -1, 5);
     if (t.contains("mpeBendRange") && t["mpeBendRange"].is_number_integer())
         m.mpeBendRange = std::clamp(t["mpeBendRange"].get<int>(), 1, 96);
     if (t.contains("midiOut") && t["midiOut"].is_object()) {

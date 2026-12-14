@@ -485,6 +485,23 @@ Example, add a MIDI track on clock b:
 signalbox tracks add midi --name Lead --clock b
 ```
 
+### signalbox tracks duplicate
+
+Copy a track, with its sounds, settings and clips, right below it.
+
+```
+signalbox tracks duplicate <track> [--clips]
+```
+
+- `<track>` (string): The track to copy.
+- `--clips` (boolean): False to copy the track without its clips. Default true.
+
+Example, a second bells track:
+
+```sh
+signalbox tracks duplicate bells
+```
+
 ### signalbox tracks remove
 
 Remove a track and its clips.
@@ -597,7 +614,7 @@ signalbox tracks unfreeze bells
 Change a track's settings.
 
 ```
-signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>] [--player <string>] [--swing <number>] [--swing-grid <number>] [--mpe-bend-range <integer>]
+signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>] [--player <string>] [--swing <number>] [--swing-grid <number>] [--mpe-bend-range <integer>] [--colour <integer>]
 ```
 
 - `<track>` (string): The track's id.
@@ -613,6 +630,7 @@ signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <nu
 - `--swing` (number): Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most.
 - `--swing-grid` (0.5 | 0.25): The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths).
 - `--mpe-bend-range` (integer): MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts.
+- `--colour` (integer): The track's own colour: 0 to 5, one of the theme's six, or -1 to go back to its kind's colour. Tints the track's bar and its clips.
 
 Example, mute the bells:
 
@@ -772,6 +790,45 @@ Example, close the gaps in a line:
 
 ```sh
 signalbox clips legato drums c1
+```
+
+### signalbox clips transpose
+
+Move the notes of a MIDI clip up or down.
+
+```
+signalbox clips transpose <track> <clip> <steps> [--in-key] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<steps>` (integer): How far: semitones, or steps of the key with inKey. 12 is an octave up, -12 an octave down (7 and -7 with inKey in a seven-note scale).
+- `--in-key` (boolean): True to move by steps of the clock's key where the clip starts. InvalidValue when the clock has no key there. Default false.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, up an octave:
+
+```sh
+signalbox clips transpose drums c1 12
+```
+
+### signalbox clips scale-notes
+
+Play a MIDI clip's notes at half speed, double speed or anything between.
+
+```
+signalbox clips scale-notes <track> <clip> <factor> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<factor>` (number): How many times as long: 2 for half speed, 0.5 for double speed. From 1/16 to 16.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, half speed:
+
+```sh
+signalbox clips scale-notes drums c1 2
 ```
 
 ### signalbox clips humanize
@@ -1318,6 +1375,57 @@ Example, bring back an undone clip:
 
 ```sh
 signalbox project redo
+```
+
+### signalbox project insert-time
+
+Open a gap in the whole arrangement: everything from a moment on moves later.
+
+```
+signalbox project insert-time <at> <length>
+```
+
+- `<at>` (number): Where the gap opens.
+- `<length>` (number): How long the gap is, in seconds.
+
+Example, two seconds of room after the first second:
+
+```sh
+signalbox project insert-time 1 2
+```
+
+### signalbox project delete-time
+
+Cut a stretch of time out of the whole arrangement and close the gap.
+
+```
+signalbox project delete-time <from> <to>
+```
+
+- `<from>` (number): Where the stretch starts.
+- `<to>` (number): Where it ends. After from.
+
+Example, take out the second second:
+
+```sh
+signalbox project delete-time 1 2
+```
+
+### signalbox project duplicate-time
+
+Repeat a stretch of time right after itself, on every track.
+
+```
+signalbox project duplicate-time <from> <to>
+```
+
+- `<from>` (number): Where the stretch starts.
+- `<to>` (number): Where it ends. After from.
+
+Example, the first two seconds twice:
+
+```sh
+signalbox project duplicate-time 0 2
 ```
 
 ### signalbox project get

@@ -210,9 +210,11 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
 }
 
 json SessionApi::trackSummaryJson(const TrackInfo& t) {
-    return {{"id", t.id},     {"name", t.name},         {"kind", t.kind},
-            {"clock", t.clock}, {"gain", round6(t.gain)}, {"pan", round6(t.pan)},
-            {"muted", t.muted}, {"solo", t.solo},         {"armed", t.armed}};
+    json j = {{"id", t.id},     {"name", t.name},         {"kind", t.kind},
+              {"clock", t.clock}, {"gain", round6(t.gain)}, {"pan", round6(t.pan)},
+              {"muted", t.muted}, {"solo", t.solo},         {"armed", t.armed}};
+    if (t.colourIndex >= 0) j["colour"] = t.colourIndex;
+    return j;
 }
 
 json SessionApi::trackJson(const TrackInfo& t) {
@@ -708,6 +710,13 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const SessionState s = session_.state();
         return fullTrack(s, track(s, json(id)));
     });
+    api_.on("tracks.duplicate", [fullTrack, this](const json& p, CallContext&) {
+        track(session_.state(), p["track"]);
+        const std::string id = session_.duplicateTrack(p["track"].get<std::string>(), p.value("clips", true));
+        if (id.empty()) throw ApiError(errc::Limit, "The track could not be duplicated");
+        const SessionState s = session_.state();
+        return fullTrack(s, track(s, json(id)));
+    });
     api_.on("tracks.remove", [this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);
         session_.removeTrack(p["track"].get<std::string>());
@@ -808,6 +817,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             session_.setSwing(id, p.value("swing", now.swing), p.value("swingGrid", now.grid));
         }
         if (p.contains("mpeBendRange")) session_.setMpeBendRange(id, p["mpeBendRange"].get<int>());
+        if (p.contains("colour")) session_.setTrackColour(id, p["colour"].get<int>());
         const SessionState after = session_.state();
         return fullTrack(after, track(after, p["track"]));
     });
@@ -933,6 +943,31 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (changed < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
         return json{{"changed", changed}, {"clip", clipById(t, c)}};
     });
+    api_.on("clips.transpose", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        std::vector<int> which;
+        if (p.contains("notes"))
+            for (const auto& i : p["notes"]) which.push_back(i.get<int>());
+        if (p.contains("notes") && which.empty()) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const bool inKey = p.value("inKey", false);
+        const int changed = session_.transposeClip(t, c, p["steps"].get<int>(), inKey, which);
+        if (changed < 0)
+            throw ApiError(errc::InvalidValue, inKey ? "The track's clock has no key where clip '" + c + "' starts: set one with clocks.setKey"
+                                                     : "Clip '" + c + "' is not a MIDI clip");
+        return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.scaleNotes", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        std::vector<int> which;
+        if (p.contains("notes"))
+            for (const auto& i : p["notes"]) which.push_back(i.get<int>());
+        if (p.contains("notes") && which.empty()) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const int changed = session_.scaleClipNotes(t, c, p["factor"].get<double>(), which);
+        if (changed < 0) throw ApiError(errc::InvalidValue, "factor must be from 1/16 to 16");
+        return json{{"changed", changed}, {"clip", clipById(t, c)}};
+    });
     api_.on("clips.humanize", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);  // throws NotFound
@@ -996,6 +1031,22 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     api_.on("project.redo", [this, historyJson](const json& p, CallContext&) {
         return historyJson(session_.redoSteps(std::max(1, p.value("steps", 1))));
     });
+    // Time edits across the whole arrangement.
+    api_.on("project.insertTime", [this](const json& p, CallContext&) {
+        const double at = p["at"].get<double>(), length = p["length"].get<double>();
+        std::string error;
+        if (!session_.insertTime(at, length, error)) throw ApiError(errc::InvalidValue, error);
+        return json{{"from", at}, {"length", length}};
+    });
+    auto stretch = [this](const json& p, bool duplicate) {
+        const double from = p["from"].get<double>(), to = p["to"].get<double>();
+        std::string error;
+        const bool ok = duplicate ? session_.duplicateTime(from, to, error) : session_.deleteTime(from, to, error);
+        if (!ok) throw ApiError(errc::InvalidValue, error);
+        return json{{"from", from}, {"length", to - from}};
+    };
+    api_.on("project.deleteTime", [stretch](const json& p, CallContext&) { return stretch(p, false); });
+    api_.on("project.duplicateTime", [stretch](const json& p, CallContext&) { return stretch(p, true); });
     api_.on("project.get", [this](const json& p, CallContext&) {
         return projectJson(session_.state(), p.value("document", false));
     });

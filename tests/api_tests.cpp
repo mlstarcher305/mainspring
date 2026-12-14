@@ -22,7 +22,10 @@
 #include <thread>
 
 #include "signalbox/Session.h"
+#include <nlohmann/json.hpp>
+
 #include "signalbox/api/Api.h"
+#include "signalbox/api/ApiHost.h"
 #include "signalbox/api/ExtensionHost.h"
 #include "signalbox/api/Themes.h"
 #include "signalbox/api/Layouts.h"
@@ -764,5 +767,60 @@ TEST_CASE("layouts: presets, the layout in use, saving, checks") {
     CHECK(t["elements"].size() == LayoutStore::defaultTracks()["elements"].size());
     const auto bad = LayoutStore::check({{"id", "x"}, {"tracks", {{"header", "top"}, {"elements", {{{"id", "mute"}, {"align", "middle"}}}}}}});
     REQUIRE(bad.size() == 2);
+    fs::remove_all(dir);
+}
+
+TEST_CASE("built-in templates: bundled sounds are found in the bundled modules folder, missing ones are left out") {
+    using nlohmann::json;
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("signalbox-template-sounds-" + std::to_string(::getpid()));
+    fs::create_directories(dir / "instruments");
+    fs::create_directories(dir / "effects");
+    { std::ofstream(dir / "instruments" / "piano.dsp") << "process = 0;"; }
+    { std::ofstream(dir / "effects" / "room.dsp") << "process = _;"; }
+    const std::string text = R"({"format":"signalbox-project","version":1,
+        "template":{"name":"T","description":"d"},
+        "clocks":[{"id":"A","bpm":100,"meter":[4,4]}],
+        "tracks":[
+          {"id":"t1","name":"Keys","kind":"midi","clock":"A","instrument":"synth",
+           "slots":[{"slot":0,"kind":"faust","path":"instruments/piano.dsp"},
+                    {"slot":1,"kind":"faust","path":"effects/gone.dsp"},
+                    {"slot":2,"kind":"faust","path":"/somewhere/else.dsp"}]},
+          {"id":"t2","name":"Drums","kind":"trigger","clock":"A",
+           "slots":[{"slot":0,"kind":"drums","name":"Drum Machine","code":"boom"}]}],
+        "mixer":{"routing":2,"groups":[
+          {"id":"main","name":"Main","mode":"sum","output":"out:1-2",
+           "slots":[{"kind":"faust","path":"effects/gone.dsp"},{"kind":"faust","path":"effects/room.dsp"}]}]}})";
+
+    const json with = json::parse(builtinTemplateText(text, dir.string()));
+    const auto& slots = with["tracks"][0]["slots"];
+    REQUIRE(slots.size() == 2);
+    CHECK(slots[0]["path"] == (dir / "instruments" / "piano.dsp").string());
+    CHECK(slots[0]["slot"] == 0);
+    // A full path is left as written, whether or not anything is there.
+    CHECK(slots[1]["path"] == "/somewhere/else.dsp");
+    CHECK(with["tracks"][1]["slots"].size() == 1);
+    // A group's slots go by their place, so a missing sound leaves an empty slot.
+    const auto& main = with["mixer"]["groups"][0]["slots"];
+    REQUIRE(main.size() == 2);
+    CHECK(main[0]["kind"] == "");
+    CHECK(main[1]["path"] == (dir / "effects" / "room.dsp").string());
+    CHECK(with["template"]["name"] == "T");
+
+    // No bundled modules at all: the sounds go, the tracks stay and the session opens it.
+    const std::string bare = builtinTemplateText(text, {});
+    const json without = json::parse(bare);
+    CHECK(without["tracks"][0]["slots"].size() == 1);
+    CHECK(without["mixer"]["groups"][0]["slots"][1]["kind"] == "");
+    Session s;
+    s.prepare(48000.0, 256, 0, 2);
+    s.addBuiltinTemplate("t", bare);
+    std::string error;
+    REQUIRE_MESSAGE(s.newFromTemplate("t", error), error);
+    REQUIRE(s.state().tracks.size() == 2);
+    CHECK(s.state().tracks[0].slots[0].spec.kind == "builtin");
+
+    // Text that is not a project comes back as it was.
+    CHECK(builtinTemplateText("not json", dir.string()) == "not json");
     fs::remove_all(dir);
 }

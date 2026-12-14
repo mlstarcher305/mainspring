@@ -11,6 +11,8 @@
 #include <filesystem>
 #include <fstream>
 
+#include <nlohmann/json.hpp>
+
 #include "signalbox/api/Protocol.h"
 
 namespace signalbox::api {
@@ -74,6 +76,42 @@ std::vector<std::pair<std::string, std::string>> ApiHost::mountsUnder(const std:
             {"/docs/", (r / "docs" / "api").string()}};
 }
 
+std::string builtinTemplateText(const std::string& text, const std::string& bundledModulesDir) {
+    using nlohmann::json;
+    json j = json::parse(text, nullptr, false);
+    if (!j.is_object()) return text;
+    // The slots of one track or group: paths made whole, missing sounds dropped.
+    // A group's slots go by their place in the list, so there an empty slot
+    // stands in for a dropped one.
+    auto resolve = [&](json& slots, bool byPlace) {
+        if (!slots.is_array()) return;
+        json kept = json::array();
+        for (auto& s : slots) {
+            const fs::path path = s.is_object() ? fs::path(s.value("path", std::string())) : fs::path();
+            if (path.empty() || path.is_absolute()) {
+                kept.push_back(s);
+                continue;
+            }
+            std::error_code ec;
+            const fs::path whole = (fs::path(bundledModulesDir) / path).lexically_normal();
+            if (!bundledModulesDir.empty() && fs::is_regular_file(whole, ec)) {
+                s["path"] = whole.string();
+                kept.push_back(s);
+            } else if (byPlace) {
+                kept.push_back(json{{"kind", ""}});
+            }
+        }
+        slots = std::move(kept);
+    };
+    if (j.contains("tracks") && j["tracks"].is_array())
+        for (auto& t : j["tracks"])
+            if (t.is_object() && t.contains("slots")) resolve(t["slots"], false);
+    if (j.contains("mixer") && j["mixer"].is_object() && j["mixer"].contains("groups") && j["mixer"]["groups"].is_array())
+        for (auto& g : j["mixer"]["groups"])
+            if (g.is_object() && g.contains("slots")) resolve(g["slots"], true);
+    return j.dump();
+}
+
 ApiHost::ApiHost(Session& session, Options options) : session_(session), options_(std::move(options)) {
     themes_ = std::make_unique<ThemeStore>(ThemeStore::Options{options_.themesDir});
     // Layouts sit beside the themes: <themes>/../layouts.
@@ -85,7 +123,7 @@ ApiHost::ApiHost(Session& session, Options options) : session_(session), options
     // Project templates: the built-in ones, and the person's own beside the themes: <themes>/../templates.
     for (const auto& t : kBuiltinTemplates) {
         const std::string id = std::filesystem::path(t.file).stem().string();
-        session_.addBuiltinTemplate(id, t.text);
+        session_.addBuiltinTemplate(id, builtinTemplateText(t.text, options_.bundledModulesDir));
     }
     if (options_.themesDir == "-") {
         session_.setTemplateFolder({});

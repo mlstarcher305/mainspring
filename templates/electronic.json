@@ -1,0 +1,27 @@
+{
+  "format": "signalbox-project", "version": 1,
+  "template": {"name": "Electronic", "description": "Drums, an 808 bass, a pluck with echoes, a pad, a lead and a riser, with a limiter on the way out, at 126 BPM."},
+  "clocks": [{"id": "A", "bpm": 126, "meter": [4, 4]}],
+  "tracks": [
+    {"id": "t1", "name": "Drums", "kind": "trigger", "clock": "A", "slots": [{"slot": 0, "kind": "drums", "name": "Drum Machine", "code": "boom"}, {"slot": 1, "kind": "faust", "path": "effects/drumbus.dsp"}]},
+    {"id": "t2", "name": "Bass", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/bass808.dsp"}]},
+    {"id": "t3", "name": "Pluck", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/synthpluck.dsp"}, {"slot": 1, "kind": "faust", "path": "effects/delay.dsp"}]},
+    {"id": "t4", "name": "Pad", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/pulse.dsp"}]},
+    {"id": "t5", "name": "Lead", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/lead.dsp"}]},
+    {"id": "t6", "name": "Riser", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/riser.dsp"}]}
+  ],
+  "mixer": {"routing": 2, "mixTarget": "out:1-2",
+    "groups": [
+      {"id": "main", "name": "Main", "mode": "sum", "output": "out:1-2", "slots": [{"kind": "faust", "path": "effects/limiter.dsp"}]},
+      {"id": "g1", "name": "Reverb", "mode": "sum", "output": "main", "slots": [{"kind": "faust", "path": "effects/reverb.dsp"}], "parameters": {"0:decay": 2.4, "0:low decay ratio": 1.2, "0:damping": 6000, "0:predelay": 30, "0:mix": 1}}
+    ],
+    "tracks": {
+      "t1": {"output": "main", "parameters": {"1:drive": 0.3, "1:snap": 0.5}},
+      "t2": {"output": "main", "parameters": {"0:decay": 0.5, "0:drop": 18, "0:drop time": 30, "0:punch": 0.8, "0:drive": 0.4}},
+      "t3": {"output": "main", "parameters": {"0:fat": 14, "0:cutoff": 700, "0:pluck": 5, "0:snap": 0.12, "0:resonance": 0.35, "0:length": 0.8, "1:division": 1, "1:feedback": 0.4, "1:ping pong": 0.6, "1:tone": 5000, "1:mix": 0.3}, "sends": [{"bus": "g1", "level": 0.15, "preFader": false}]},
+      "t4": {"output": "main", "sends": [{"bus": "g1", "level": 0.25, "preFader": false}]},
+      "t5": {"output": "main", "sends": [{"bus": "g1", "level": 0.2, "preFader": false}]},
+      "t6": {"output": "main", "sends": [{"bus": "g1", "level": 0.2, "preFader": false}]}
+    }
+  }
+}

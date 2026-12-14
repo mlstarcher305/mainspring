@@ -1,0 +1,351 @@
+// Insert, delete and duplicate time: edits that move everything after a moment
+// on the timeline, on every track at once.
+#include "SessionInternal.h"
+
+#include <algorithm>
+#include <cmath>
+#include <optional>
+
+namespace signalbox {
+
+namespace {
+
+constexpr double kSecondsEps = 1e-6;
+constexpr double kLaneEdge = 1e-4;  // quarters between a boundary point and its neighbour
+
+enum class TimeEdit { Insert, Delete, Duplicate };
+
+// One clock's view of the edit: where a quarter sits against the range, and
+// where it goes.
+struct TimeEditMap {
+    TimeEdit kind;
+    double a, b;  // seconds: the range [a, b); for Insert, the gap opens at a and is b - a long
+    std::function<double(double)> secondsOf;
+    std::function<double(double)> quarterOf;
+
+    double length() const { return b - a; }
+    bool before(double q) const { return secondsOf(q) < a - kSecondsEps; }
+    bool inside(double q) const {
+        const double s = secondsOf(q);
+        return s >= a - kSecondsEps && s < b - kSecondsEps;
+    }
+    // Where something that the edit pushes along ends up.
+    double later(double q) const { return std::max(0.0, quarterOf(secondsOf(q) + length())); }
+    double earlier(double q) const { return std::max(0.0, quarterOf(secondsOf(q) - length())); }
+    double qa() const { return std::max(0.0, quarterOf(a)); }
+    double qb() const { return std::max(0.0, quarterOf(b)); }
+};
+
+// Points that only mark places (signal curve points, cues): moved, dropped or
+// copied with the stretch they sit in.
+template <typename T>
+bool editPlaces(std::vector<T>& list, const TimeEditMap& m) {
+    std::vector<T> out;
+    bool changed = false;
+    for (const auto& p : list) {
+        if (m.before(p.quarter)) {
+            out.push_back(p);
+            continue;
+        }
+        changed = true;
+        T moved = p;
+        if (m.kind == TimeEdit::Insert) {
+            moved.quarter = m.later(p.quarter);
+            out.push_back(moved);
+        } else if (m.kind == TimeEdit::Delete) {
+            if (m.inside(p.quarter)) continue;
+            moved.quarter = m.earlier(p.quarter);
+            out.push_back(moved);
+        } else {
+            if (m.inside(p.quarter)) out.push_back(p);
+            moved.quarter = m.later(p.quarter);
+            out.push_back(moved);
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const T& x, const T& y) { return x.quarter < y.quarter; });
+    if (changed) list = std::move(out);
+    return changed;
+}
+
+// Points whose value holds until the next one (chords, key changes). On top
+// of what editPlaces does: what held at the end of a deleted stretch still
+// holds after the cut, and a copy starts with what held at the start of the
+// stretch it was copied from. `atStart` is what holds before the first point.
+template <typename T>
+bool editHeld(std::vector<T>& list, const TimeEditMap& m, const std::optional<T>& atStart) {
+    const std::vector<T> was = list;
+    auto heldAt = [&](double quarter) -> std::optional<T> {
+        std::optional<T> held = atStart;
+        for (const auto& p : was)
+            if (p.quarter <= quarter + 1e-9) held = p;
+        return held;
+    };
+    auto hasNear = [&](double quarter) {
+        return std::any_of(was.begin(), was.end(), [&](const T& p) { return std::abs(p.quarter - quarter) < 1e-6; });
+    };
+    bool changed = editPlaces(list, m);
+    std::optional<T> extra;
+    if (m.kind == TimeEdit::Delete) {
+        // The last point inside the cut, unless another starts right at its end.
+        std::optional<T> last;
+        for (const auto& p : was)
+            if (m.inside(p.quarter)) last = p;
+        if (last && !hasNear(m.qb())) {
+            extra = last;
+            extra->quarter = m.qa();
+        }
+    } else if (m.kind == TimeEdit::Duplicate && !was.empty() && !hasNear(m.qa())) {
+        if (auto held = heldAt(m.qa())) {
+            extra = held;
+            extra->quarter = m.qb();
+        }
+    }
+    if (extra) {
+        std::erase_if(list, [&](const T& p) { return std::abs(p.quarter - extra->quarter) < 1e-6; });
+        list.push_back(*extra);
+        std::stable_sort(list.begin(), list.end(), [](const T& x, const T& y) { return x.quarter < y.quarter; });
+        changed = true;
+    }
+    return changed;
+}
+
+// An automation lane: a line, so the cut ends get points that keep the line
+// outside the edit as it was.
+bool editLane(std::vector<AutomationPoint>& pts, const TimeEditMap& m) {
+    if (pts.empty()) return false;
+    const double qa = m.qa(), qb = m.qb();
+    const double from = m.kind == TimeEdit::Duplicate ? qb : qa;  // points from here on move
+    if (!std::any_of(pts.begin(), pts.end(), [&](const auto& p) { return p.quarter >= from - kLaneEdge; }) &&
+        m.kind != TimeEdit::Duplicate)
+        return false;
+    auto at = [&](double q) { return automationValueAt(pts, q); };
+    auto plain = [](double q, float v) { return AutomationPoint{q, v, false, 0.0f}; };
+    std::vector<AutomationPoint> out;
+    if (m.kind == TimeEdit::Insert) {
+        const double to = m.later(qa);
+        for (const auto& p : pts)
+            if (p.quarter < qa) out.push_back(p);
+        out.push_back(plain(qa, at(qa)));
+        if (to - kLaneEdge > qa) out.push_back(plain(to - kLaneEdge, at(qa)));
+        for (auto p : pts)
+            if (p.quarter >= qa) {
+                p.quarter = m.later(p.quarter);
+                out.push_back(p);
+            }
+    } else if (m.kind == TimeEdit::Delete) {
+        for (const auto& p : pts)
+            if (p.quarter < qa - kLaneEdge) out.push_back(p);
+        if (qa - kLaneEdge >= 0) out.push_back(plain(qa - kLaneEdge, at(qa - kLaneEdge)));
+        out.push_back(plain(qa, at(qb)));
+        for (auto p : pts)
+            if (p.quarter > qb) {
+                p.quarter = m.earlier(p.quarter);
+                out.push_back(p);
+            }
+    } else {
+        const double to = m.later(qb);
+        for (const auto& p : pts)
+            if (p.quarter < qb - kLaneEdge) out.push_back(p);
+        if (qb - kLaneEdge >= 0) out.push_back(plain(qb - kLaneEdge, at(qb - kLaneEdge)));
+        out.push_back(plain(qb, at(qa)));
+        for (auto p : pts)
+            if (p.quarter > qa && p.quarter < qb - kLaneEdge) {
+                p.quarter = m.later(p.quarter);
+                if (p.quarter > qb && p.quarter < to - kLaneEdge) out.push_back(p);
+            }
+        if (to - kLaneEdge > qb) out.push_back(plain(to - kLaneEdge, at(qb - kLaneEdge)));
+        out.push_back(plain(to, at(qb)));
+        for (auto p : pts)
+            if (p.quarter > qb) {
+                p.quarter = m.later(p.quarter);
+                out.push_back(p);
+            }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const auto& x, const auto& y) { return x.quarter < y.quarter; });
+    pts = std::move(out);
+    return true;
+}
+
+}  // namespace
+
+bool Session::insertTime(double atSeconds, double lengthSeconds, std::string& error) {
+    if (!std::isfinite(atSeconds) || !std::isfinite(lengthSeconds) || atSeconds < 0 || !(lengthSeconds > kSecondsEps * 10) ||
+        atSeconds + lengthSeconds > 1e6) {
+        error = "insert time takes a place (seconds, 0 or more) and a length above 0";
+        return false;
+    }
+    editTime(0, atSeconds, atSeconds + lengthSeconds, "Insert time");
+    return true;
+}
+
+bool Session::deleteTime(double fromSeconds, double toSeconds, std::string& error) {
+    if (!std::isfinite(fromSeconds) || !std::isfinite(toSeconds) || fromSeconds < 0 ||
+        !(toSeconds > fromSeconds + kSecondsEps) || toSeconds > 1e6) {
+        error = "delete time takes a range in seconds whose end is after its start";
+        return false;
+    }
+    editTime(1, fromSeconds, toSeconds, "Delete time");
+    return true;
+}
+
+bool Session::duplicateTime(double fromSeconds, double toSeconds, std::string& error) {
+    if (!std::isfinite(fromSeconds) || !std::isfinite(toSeconds) || fromSeconds < 0 ||
+        !(toSeconds > fromSeconds + kSecondsEps) || toSeconds > 1e6) {
+        error = "duplicate time takes a range in seconds whose end is after its start";
+        return false;
+    }
+    editTime(2, fromSeconds, toSeconds, "Duplicate time");
+    return true;
+}
+
+void Session::editTime(int kindIndex, double a, double b, const char* label) {
+    const TimeEdit kind = kindIndex == 0 ? TimeEdit::Insert : kindIndex == 1 ? TimeEdit::Delete : TimeEdit::Duplicate;
+    EditScope editScope(*this, label);
+    const double length = b - a;
+    auto mapFor = [&](const std::string& clock) {
+        return TimeEditMap{kind, a, b, [this, clock](double q) { return secondsAt(clock, q); },
+                           [this, clock](double s) { return quarterAt(clock, std::max(0.0, s)); }};
+    };
+    const std::string firstClock = clocks_.empty() ? std::string() : clocks_.front().id;
+
+    // Clips: cut where the edit's edges fall inside one, then move, drop or copy whole clips.
+    std::vector<ClipRef> all;
+    std::vector<std::string> trackIds;
+    for (const auto& t : tracks_) {
+        trackIds.push_back(t.id);
+        for (const auto& c : t.clips) all.push_back({t.id, c.id});
+    }
+    splitClipsAt(all, kind == TimeEdit::Insert ? std::vector<double>{a} : std::vector<double>{a, b});
+    for (const auto& id : trackIds) {
+        TrackModel* m = findModel(id);
+        if (!m) continue;
+        const TimeEditMap map = mapFor(m->clock);
+        if (!m->clips.empty()) {
+            std::vector<Clip> out;
+            bool changed = false;
+            const std::vector<Clip> was = m->clips;
+            for (const auto& c : was) {
+                if (map.before(c.start)) {
+                    out.push_back(c);
+                    continue;
+                }
+                changed = true;
+                Clip moved = c;
+                if (kind == TimeEdit::Insert) {
+                    moved.start = map.later(c.start);
+                    out.push_back(moved);
+                } else if (kind == TimeEdit::Delete) {
+                    if (map.inside(c.start)) continue;
+                    moved.start = map.earlier(c.start);
+                    out.push_back(moved);
+                } else if (map.inside(c.start)) {
+                    out.push_back(c);
+                    moved.id.clear();  // named once the list is in place
+                    moved.start = map.later(c.start);
+                    out.push_back(moved);
+                } else {
+                    moved.start = map.later(c.start);
+                    out.push_back(moved);
+                }
+            }
+            if (changed) {
+                m->clips = std::move(out);
+                for (auto& c : m->clips)
+                    if (c.id.empty()) c.id = newClipId();
+                clipsChanged(*m);
+            }
+        }
+        if (m->holdsSignal && m->signal.loop <= 0.0) {
+            SignalTrack signal = m->signal;
+            bool changed = false;
+            for (auto& lane : signal.lanes) {
+                changed = editPlaces(lane.points, map) || changed;
+                changed = editPlaces(lane.cues, map) || changed;
+            }
+            std::string ignored;
+            if (changed) setSignalTrack(id, std::move(signal), ignored);
+        }
+    }
+
+    // Automation, on every track and group.
+    std::vector<std::pair<std::string, std::string>> strips;  // id, clock
+    for (const auto& t : tracks_) strips.push_back({t.id, t.clock});
+    for (const auto& g : mixer_->buses) strips.push_back({g.id, g.clock.empty() ? firstClock : g.clock});
+    for (const auto& [id, clock] : strips) {
+        SessionMixer::Ref r = SessionMixer::find(*this, id);
+        if (!r.model) continue;
+        const TimeEditMap map = mapFor(clock);
+        std::vector<std::pair<std::string, std::vector<AutomationPoint>>> changes;
+        for (const auto& l : r.model->lanes) {
+            std::vector<AutomationPoint> pts = l.points;
+            if (editLane(pts, map)) changes.push_back({l.target, std::move(pts)});
+        }
+        std::string ignored;
+        for (auto& [target, pts] : changes) setAutomation(id, target, std::move(pts), ignored);
+    }
+
+    // Markers.
+    const std::vector<MarkerInfo> markersWere = markers_;
+    for (auto mk : markersWere) {
+        if (mk.seconds < (kind == TimeEdit::Duplicate ? b : a) - kSecondsEps) continue;
+        std::string ignored;
+        if (kind == TimeEdit::Delete) {
+            if (mk.seconds < b - kSecondsEps) {
+                removeMarker(mk.id);
+                continue;
+            }
+            mk.seconds -= length;
+        } else {
+            mk.seconds += length;
+        }
+        updateMarker(mk, ignored);
+    }
+
+    // The loop.
+    {
+        const double start = static_cast<double>(engine_->loopStart()) / sampleRate_;
+        const double end = static_cast<double>(engine_->loopEnd()) / sampleRate_;
+        if (end > start) {
+            auto moved = [&](double s) {
+                if (kind == TimeEdit::Delete) return s < a ? s : s < b ? a : s - length;
+                const double edge = kind == TimeEdit::Duplicate ? b : a;
+                return s < edge - kSecondsEps ? s : s + length;
+            };
+            // A loop that starts at or after the edit moves whole; one the edit falls inside grows or shrinks.
+            const double edge = kind == TimeEdit::Duplicate ? b : a;
+            const double newStart = moved(start);
+            const double newEnd = kind == TimeEdit::Delete ? moved(end) : end <= edge + kSecondsEps ? end : end + length;
+            if (newStart != start || newEnd != end) {
+                if (newEnd > newStart + kSecondsEps) setLoop(engine_->loopEnabled(), newStart, newEnd);
+                else setLoop(false, 0.0, 0.0);
+            }
+        }
+    }
+
+    // Chords and key changes along each clock.
+    std::vector<std::string> clockIds;
+    for (const auto& c : clocks_) clockIds.push_back(c.id);
+    for (const auto& id : clockIds) {
+        const ClockModel* c = findClockModel(id);
+        if (!c) continue;
+        const TimeEditMap map = mapFor(id);
+        std::string ignored;
+        std::vector<ChordPoint> chords = c->chords;
+        if (editHeld(chords, map, std::optional<ChordPoint>())) setChords(id, std::move(chords), ignored);
+        c = findClockModel(id);
+        if (!c) continue;
+        std::vector<KeyChange> keys = c->keyChanges;
+        KeyChange base{0.0, c->keyRoot, c->keyScale};
+        if (editHeld(keys, map, std::optional<KeyChange>(base))) {
+            // A change that lands on the start becomes the clock's key.
+            for (const auto& k : keys)
+                if (k.quarter <= 1e-9) base = k;
+            std::erase_if(keys, [](const KeyChange& k) { return k.quarter <= 1e-9; });
+            if (base.root != c->keyRoot || base.scale != c->keyScale) setClockKey(id, base.root, base.scale, ignored);
+            setKeyChanges(id, std::move(keys), ignored);
+        }
+    }
+    markDirty();
+}
+
+}  // namespace signalbox

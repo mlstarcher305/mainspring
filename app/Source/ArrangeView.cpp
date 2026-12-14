@@ -25,8 +25,10 @@ namespace {
 
 const Theme& T() { return Theme::current(); }
 
-// A track's colour: its kind's own, or the theme's for what it holds.
+// A track's colour: its own when it has been given one, else its kind's, or
+// the theme's for what it holds.
 juce::Colour kindColour(const TrackInfo& t) {
+    if (t.colourIndex >= 0) return T().clockColour(t.colourIndex);
     if (t.colour.size() == 7 && t.colour[0] == '#')
         return juce::Colour::fromString("ff" + juce::String(t.colour.substr(1)));
     return t.lane == "waveform" ? T().clipAudio : T().clipMidi;
@@ -1268,7 +1270,10 @@ public:
                 }
             } faded{g, c.muted};
             if (c.muted) g.beginTransparencyLayer(fade);
-            g.setColour((c.type == Clip::Type::Midi ? T().clipMidi : T().clipAudio).withAlpha(0.85f));
+            // The track's own colour when it has one, else the theme's for what the clip holds.
+            g.setColour((info_.colourIndex >= 0 ? T().clockColour(info_.colourIndex)
+                                                : c.type == Clip::Type::Midi ? T().clipMidi : T().clipAudio)
+                            .withAlpha(0.85f));
             g.fillRoundedRectangle(r, 3.0f);
             g.setColour(sel ? T().selection : juce::Colours::black.withAlpha(0.5f));
             g.drawRoundedRectangle(r, 3.0f, sel ? 2.0f : 1.0f);
@@ -3219,6 +3224,37 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
     juce::PopupMenu m;
     const bool open = !locked_;
     auto safe = juce::Component::SafePointer<ArrangeView>(this);
+    // A copy right below: the sounds, their settings, the mix strip and (unless asked not to) the clips.
+    if (std::any_of(state_.tracks.begin(), state_.tracks.end(), [&](const TrackInfo& t) { return t.id == trackId; })) {
+        auto duplicate = [safe, trackId](bool clips) {
+            if (!safe) return;
+            Session* s = &safe->host_.session();
+            // Later: the menu that asked is still on the stack, and the rows are rebuilt by this.
+            juce::MessageManager::callAsync([safe, s, trackId, clips] {
+                if (safe) s->duplicateTrack(trackId, clips);
+            });
+        };
+        m.addItem("Duplicate track", open, false, [duplicate] { duplicate(true); });
+        m.addItem("Duplicate without clips", open, false, [duplicate] { duplicate(false); });
+        // The track's own colour: one of the theme's six, or its kind's.
+        int colour = -1;
+        for (const auto& t : state_.tracks)
+            if (t.id == trackId) colour = t.colourIndex;
+        juce::PopupMenu colours;
+        colours.addItem("Default", open, colour < 0, [safe, trackId] {
+            if (safe) safe->host_.session().setTrackColour(trackId, -1);
+        });
+        for (int c = 0; c < 6; ++c)
+            colours.addItem(juce::PopupMenu::Item("Colour " + juce::String(c + 1))
+                                .setColour(T().clockColour(c))
+                                .setEnabled(open)
+                                .setTicked(colour == c)
+                                .setAction([safe, trackId, c] {
+                                    if (safe) safe->host_.session().setTrackColour(trackId, c);
+                                }));
+        m.addSubMenu("Colour", colours);
+        m.addSeparator();
+    }
     // Heights, Pro Tools style: a few sizes, for this track or all of them.
     static const std::pair<const char*, int> kSizes[] = {{"Small", 36}, {"Medium", 72}, {"Large", 120}, {"Extra large", 200}};
     const int now = rowHeightOf(trackId);
@@ -3927,6 +3963,25 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
         m.addItem("Loop the time selection", [safe, a = selStart_, b = selEnd_] {
             if (!safe) return;
             safe->host_.session().setLoop(true, a, b);
+            safe->clearTimeSelection();
+        });
+        // Edits to the whole arrangement: every track, automation, markers, chords and keys move together.
+        m.addItem("Insert silence", open, false, [safe, a = selStart_, b = selEnd_] {
+            if (!safe) return;
+            std::string error;
+            safe->host_.session().insertTime(a, b - a, error);
+            safe->clearTimeSelection();
+        });
+        m.addItem("Delete time", open, false, [safe, a = selStart_, b = selEnd_] {
+            if (!safe) return;
+            std::string error;
+            safe->host_.session().deleteTime(a, b, error);
+            safe->clearTimeSelection();
+        });
+        m.addItem("Duplicate time", open, false, [safe, a = selStart_, b = selEnd_] {
+            if (!safe) return;
+            std::string error;
+            safe->host_.session().duplicateTime(a, b, error);
             safe->clearTimeSelection();
         });
     }

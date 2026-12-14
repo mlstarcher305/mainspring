@@ -7,6 +7,7 @@
 // play), so it is undone like any other note edit.
 #pragma once
 
+#include <cstdint>
 #include <vector>
 
 #include "signalbox/Clip.h"
@@ -60,5 +61,20 @@ int humanizeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = 
 // none is made shorter than `step`, so a very short chord is strummed as far
 // as it has room. Returns how many notes changed.
 int strumNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double step = 0.0625, bool down = false);
+
+// Transpose: moves each note `steps` up (down when negative). With `mask` 0
+// a step is a semitone. With a scale (`root` 0 to 11 and a mask from
+// Scales.h) a step is the next note of that scale, and a note outside the
+// scale counts from the scale note nearest to it. A note that would leave
+// the 128 MIDI notes stays where it is. Returns how many notes changed.
+int transposeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, int steps = 12, int root = 0,
+                   uint16_t mask = 0);
+
+// Makes notes last `factor` times as long and sit `factor` times as far
+// apart: 2 is half speed, 0.5 double speed. Every note (`which` empty) is
+// measured from the clip's start; chosen notes from the earliest of them, so
+// a phrase stays where it begins. Each note's own expression is stretched
+// with it. `factor` must be from 1/16 to 16. Returns how many notes changed.
+int scaleNoteTimes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double factor = 2.0);
 
 }  // namespace signalbox

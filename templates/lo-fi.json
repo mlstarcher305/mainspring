@@ -1,0 +1,25 @@
+{
+  "format": "signalbox-project", "version": 1,
+  "template": {"name": "Lo-fi", "description": "Dusty drums, upright bass, electric piano on tape, kalimba and nylon guitar, with vinyl on the way out, at 80 BPM."},
+  "clocks": [{"id": "A", "bpm": 80, "meter": [4, 4]}],
+  "tracks": [
+    {"id": "t1", "name": "Drums", "kind": "trigger", "clock": "A", "slots": [{"slot": 0, "kind": "drums", "name": "Drum Machine", "code": "boom"}, {"slot": 1, "kind": "faust", "path": "effects/drumbus.dsp"}]},
+    {"id": "t2", "name": "Bass", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/uprightbass.dsp"}]},
+    {"id": "t3", "name": "Keys", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/keys.dsp"}, {"slot": 1, "kind": "faust", "path": "effects/tape.dsp"}]},
+    {"id": "t4", "name": "Kalimba", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/kalimba.dsp"}]},
+    {"id": "t5", "name": "Guitar", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/guitar.dsp"}]}
+  ],
+  "mixer": {"routing": 2, "mixTarget": "out:1-2",
+    "groups": [
+      {"id": "main", "name": "Main", "mode": "sum", "output": "out:1-2", "slots": [{"kind": "faust", "path": "effects/vinyl.dsp"}]},
+      {"id": "g1", "name": "Room", "mode": "sum", "output": "main", "slots": [{"kind": "faust", "path": "effects/room.dsp"}], "parameters": {"0:mix": 1, "0:soften": 0.7}}
+    ],
+    "tracks": {
+      "t1": {"output": "main", "parameters": {"1:drive": 0.25, "1:snap": -0.7, "1:damp": 6000}},
+      "t2": {"output": "main", "parameters": {"0:pull": 0.2, "0:growl": 0, "0:thump": 0.3, "0:decay": 5}},
+      "t3": {"output": "main", "parameters": {"0:bark": 0.2, "0:bell": 0.15, "0:decay": 7, "0:tremolo": 0.2, "0:speed": 3.5, "1:drive": 0.55, "1:wow": 0.75, "1:tone": 0.3}, "sends": [{"bus": "g1", "level": 0.15, "preFader": false}]},
+      "t4": {"output": "main", "parameters": {"0:buzz": 0, "0:tine": 0.2, "0:ring": 1.8}, "sends": [{"bus": "g1", "level": 0.2, "preFader": false}]},
+      "t5": {"output": "main", "parameters": {"0:pick": 0.45, "0:bright": 0.35, "0:decay": 2.2, "0:damping": 0.65, "0:body": 0.6}, "sends": [{"bus": "g1", "level": 0.2, "preFader": false}]}
+    }
+  }
+}

@@ -1867,6 +1867,268 @@ await ms.tracks.add({ kind: "midi" });
 // error 1010
 ```
 
+### tracks.duplicate
+
+Copy a track, with its sounds, settings and clips, right below it. The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track to copy. (1 to 64 characters) |
+| `clips` | `boolean` | no | False to copy the track without its clips. Default true. |
+
+Result: `Track`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/tracks/duplicate` with arguments `track`
+
+Sends: `tracks.changed`
+
+Example, A second bells track:
+
+```ts
+await ms.tracks.duplicate({ track: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.duplicate",
+  "params": {
+    "track": "bells"
+  }
+}
+```
+
+```json
+{
+  "armed": false,
+  "clips": [],
+  "clock": "b",
+  "gain": 0.8,
+  "id": "t3",
+  "input": {
+    "left": -1,
+    "midi": false,
+    "right": -1
+  },
+  "kind": "midi",
+  "look": {
+    "colour": "",
+    "editor": "piano-roll",
+    "holds": [
+      "midi"
+    ],
+    "kindName": "MIDI",
+    "lane": "notes"
+  },
+  "midiEffects": [],
+  "monitor": "auto",
+  "muted": false,
+  "name": "bells 2",
+  "pan": 0,
+  "player": "stretch",
+  "slots": [
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 0,
+      "kind": "builtin",
+      "loaded": "Basic synth",
+      "loading": false,
+      "name": "synth",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 1,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 2,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 3,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 4,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    }
+  ],
+  "solo": false
+}
+```
+
+Example, Without its clips:
+
+```ts
+await ms.tracks.duplicate({ track: "drums", clips: false });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.duplicate",
+  "params": {
+    "track": "drums",
+    "clips": false
+  }
+}
+```
+
+```json
+{
+  "armed": false,
+  "clips": [],
+  "clock": "a",
+  "gain": 0.8,
+  "id": "t3",
+  "input": {
+    "left": -1,
+    "midi": false,
+    "right": -1
+  },
+  "kind": "midi",
+  "look": {
+    "colour": "",
+    "editor": "piano-roll",
+    "holds": [
+      "midi"
+    ],
+    "kindName": "MIDI",
+    "lane": "notes"
+  },
+  "midiEffects": [],
+  "monitor": "auto",
+  "muted": false,
+  "name": "drums 2",
+  "pan": 0,
+  "player": "stretch",
+  "slots": [
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 0,
+      "kind": "builtin",
+      "loaded": "Basic synth",
+      "loading": false,
+      "name": "synth",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 1,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 2,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 3,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 4,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    }
+  ],
+  "solo": false
+}
+```
+
+Example, No such track:
+
+```ts
+await ms.tracks.duplicate({ track: "nothing" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.duplicate",
+  "params": {
+    "track": "nothing"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+Example, Refused in show-safe mode (after show.set):
+
+```ts
+await ms.tracks.duplicate({ track: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.duplicate",
+  "params": {
+    "track": "bells"
+  }
+}
+```
+
+```json
+// error 1010
+```
+
 ### tracks.remove
 
 Remove a track and its clips.
@@ -2188,6 +2450,7 @@ Change a track's settings. Only the settings you pass change.
 | `swing` | `number` | no | Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. (≥ 0, ≤ 0.75) |
 | `swingGrid` | `0.5 \| 0.25` | no | The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). (one of 0.5, 0.25) |
 | `mpeBendRange` | `number` | no | MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts. (≥ 1, ≤ 96) |
+| `colour` | `number` | no | The track's own colour: 0 to 5, one of the theme's six, or -1 to go back to its kind's colour. Tints the track's bar and its clips. (≥ -1, ≤ 5) |
 
 Result: `Track`
 
@@ -2369,6 +2632,93 @@ await ms.tracks.update({ track: "bells", swing: 0.333, swingGrid: 0.25 });
   ],
   "swing": 0.333,
   "swingGrid": 0.25
+}
+```
+
+Example, Give the bells a colour of their own:
+
+```ts
+await ms.tracks.update({ track: "bells", colour: 3 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.update",
+  "params": {
+    "track": "bells",
+    "colour": 3
+  }
+}
+```
+
+```json
+{
+  "id": "bells",
+  "name": "bells",
+  "kind": "midi",
+  "clock": "b",
+  "gain": 0.8,
+  "pan": 0,
+  "muted": false,
+  "solo": false,
+  "armed": false,
+  "colour": 3,
+  "monitor": "auto",
+  "input": {
+    "left": -1,
+    "right": -1,
+    "midi": false
+  },
+  "clips": [],
+  "slots": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "synth",
+      "loaded": "synth",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 4,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    }
+  ]
 }
 ```
 
@@ -3032,6 +3382,389 @@ await ms.clips.legato({ track: "drums", clip: "c1" });
         "start": 2.5,
         "length": 0.25,
         "pitch": 62,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+### clips.transpose
+
+Move the notes of a MIDI clip up or down. Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `steps` | `number` | yes | How far: semitones, or steps of the key with inKey. 12 is an octave up, -12 an octave down (7 and -7 with inKey in a seven-note scale). (≥ -127, ≤ 127) |
+| `inKey` | `boolean` | no | True to move by steps of the clock's key where the clip starts. InvalidValue when the clock has no key there. Default false. |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes moved. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Up an octave (after clips.addMidi):
+
+```ts
+await ms.clips.transpose({ track: "drums", clip: "c1", steps: 12 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.transpose",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "steps": 12
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 72,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 76,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 79,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, Up a third in C major (after clocks.setKey, clips.addMidi):
+
+```ts
+await ms.clips.transpose({ track: "drums", clip: "c1", steps: 2, inKey: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.transpose",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "steps": 2,
+    "inKey": true
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 71,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, Only the first note, down a semitone (after clips.addMidi):
+
+```ts
+await ms.clips.transpose({ track: "drums", clip: "c1", steps: -1, notes: [0] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.transpose",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "steps": -1,
+    "notes": [
+      0
+    ]
+  }
+}
+```
+
+```json
+{
+  "changed": 1,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 59,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, In key on a clock with no key (after clips.addMidi):
+
+```ts
+await ms.clips.transpose({ track: "drums", clip: "c1", steps: 1, inKey: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.transpose",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "steps": 1,
+    "inKey": true
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clips.scaleNotes
+
+Play a MIDI clip's notes at half speed, double speed or anything between. Makes notes last factor times as long and sit factor times as far apart: 2 is half speed, 0.5 double speed. Without notes the whole clip is stretched (its notes, controller points, length, loop and offset), so it plays the same music in factor times the time; clips after it on the lane are not moved. With notes only those move, measured from the earliest of them, and the clip grows to the next quarter that holds them if they pass its end. One undo step ("Change speed").
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `factor` | `number` | yes | How many times as long: 2 for half speed, 0.5 for double speed. From 1/16 to 16. (≥ 0.0625, ≤ 16) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes changed. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Half speed (after clips.addMidi):
+
+```ts
+await ms.clips.scaleNotes({ track: "drums", clip: "c1", factor: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.scaleNotes",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "factor": 2
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 8,
+    "notes": [
+      {
+        "start": 0,
+        "length": 2,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 4,
+        "length": 4,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, Double speed (after clips.addMidi):
+
+```ts
+await ms.clips.scaleNotes({ track: "drums", clip: "c1", factor: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.scaleNotes",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "factor": 0.5
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 2,
+    "notes": [
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 0.5,
+        "length": 0.5,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 1,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, Stretch the last two notes (after clips.addMidi):
+
+```ts
+await ms.clips.scaleNotes({ track: "drums", clip: "c1", factor: 2, notes: [1, 2] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.scaleNotes",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "factor": 2,
+    "notes": [
+      1,
+      2
+    ]
+  }
+}
+```
+
+```json
+{
+  "changed": 2,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 7,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 2,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 3,
+        "length": 4,
+        "pitch": 67,
         "velocity": 0.8
       }
     ]
@@ -5186,6 +5919,198 @@ await ms.project.redo();
 }
 ```
 
+### project.insertTime
+
+Open a gap in the whole arrangement: everything from a moment on moves later. Makes room for a new section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Automation holds its value across the gap, and a loop that the moment falls inside grows by the length.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `at` | `number` | yes | Where the gap opens. (≥ 0, ≤ 1000000) |
+| `length` | `number` | yes | How long the gap is, in seconds. (> 0, ≤ 1000000) |
+
+Result: `{ /** Where the edit starts, in seconds. */ from: number; /** How many seconds were put in, taken out or repeated. */ length: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Two seconds of room after the first second (after clips.addMidi):
+
+```ts
+await ms.project.insertTime({ at: 1, length: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.insertTime",
+  "params": {
+    "at": 1,
+    "length": 2
+  }
+}
+```
+
+```json
+{
+  "from": 1,
+  "length": 2
+}
+```
+
+Example, A gap of no length (after clips.addMidi):
+
+```ts
+await ms.project.insertTime({ at: 1, length: 1e-7 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.insertTime",
+  "params": {
+    "at": 1,
+    "length": 1e-7
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### project.deleteTime
+
+Cut a stretch of time out of the whole arrangement and close the gap. Removes a section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Clips, points, chords and key changes inside the stretch go, and so do markers inside it, with the cues that start at them. The chord and key that held at the end of the stretch hold from the cut on. A loop that lay inside the stretch is switched off.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `from` | `number` | yes | Where the stretch starts. (≥ 0, ≤ 1000000) |
+| `to` | `number` | yes | Where it ends. After from. (≥ 0, ≤ 1000000) |
+
+Result: `{ /** Where the edit starts, in seconds. */ from: number; /** How many seconds were put in, taken out or repeated. */ length: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Take out the second second (after clips.addMidi):
+
+```ts
+await ms.project.deleteTime({ from: 1, to: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.deleteTime",
+  "params": {
+    "from": 1,
+    "to": 2
+  }
+}
+```
+
+```json
+{
+  "from": 1,
+  "length": 1
+}
+```
+
+Example, An end before the start (after clips.addMidi):
+
+```ts
+await ms.project.deleteTime({ from: 2, to: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.deleteTime",
+  "params": {
+    "from": 2,
+    "to": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### project.duplicateTime
+
+Repeat a stretch of time right after itself, on every track. Plays a section twice. Everything after the stretch moves later by its length, then the stretch is copied into the room: clips (with ids of their own; linked clips stay linked), automation, signal points, chords and key changes. Markers are not copied, and a loop around the stretch stays on the original. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `from` | `number` | yes | Where the stretch starts. (≥ 0, ≤ 1000000) |
+| `to` | `number` | yes | Where it ends. After from. (≥ 0, ≤ 1000000) |
+
+Result: `{ /** Where the edit starts, in seconds. */ from: number; /** How many seconds were put in, taken out or repeated. */ length: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The first two seconds twice (after clips.addMidi):
+
+```ts
+await ms.project.duplicateTime({ from: 0, to: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.duplicateTime",
+  "params": {
+    "from": 0,
+    "to": 2
+  }
+}
+```
+
+```json
+{
+  "from": 0,
+  "length": 2
+}
+```
+
+Example, An end before the start (after clips.addMidi):
+
+```ts
+await ms.project.duplicateTime({ from: 2, to: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.duplicateTime",
+  "params": {
+    "from": 2,
+    "to": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### project.get
 
 Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
@@ -5334,6 +6259,36 @@ await ms.project.templates();
 ```json
 {
   "templates": [
+    {
+      "id": "ambient",
+      "name": "Ambient",
+      "description": "Glass, air, a felt piano, chimes, weather and a drone, all feeding a long shimmer, at 72 BPM.",
+      "builtin": true
+    },
+    {
+      "id": "band",
+      "name": "Band",
+      "description": "Drums, bass guitar, electric guitar, piano and organ, a vocal track and a shared room, at 110 BPM.",
+      "builtin": true
+    },
+    {
+      "id": "electronic",
+      "name": "Electronic",
+      "description": "Drums, an 808 bass, a pluck with echoes, a pad, a lead and a riser, with a limiter on the way out, at 126 BPM.",
+      "builtin": true
+    },
+    {
+      "id": "lo-fi",
+      "name": "Lo-fi",
+      "description": "Dusty drums, upright bass, electric piano on tape, kalimba and nylon guitar, with vinyl on the way out, at 80 BPM.",
+      "builtin": true
+    },
+    {
+      "id": "orchestra",
+      "name": "Orchestra sketch",
+      "description": "Strings, a solo cello, pizzicato, flute, clarinet, horns, harp and timpani in one hall, at 96 BPM.",
+      "builtin": true
+    },
     {
       "id": "recording-session",
       "name": "Recording session",
@@ -17939,6 +18894,8 @@ type TrackSummary = {
   muted: boolean;
   solo: boolean;
   armed: boolean;
+  /** The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour. */
+  colour?: number;
 };
 ```
 
@@ -17955,6 +18912,8 @@ type Track = {
   muted: boolean;
   solo: boolean;
   armed: boolean;
+  /** The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour. */
+  colour?: number;
   monitor: MonitorMode;
   player?: ClipPlayer;
   input: {

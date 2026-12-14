@@ -18,6 +18,9 @@ to use the exact spot.
 | New MIDI clip here | Empty MIDI lanes only: a one-bar clip at that bar, as a double-click does. |
 | Set loop start here / Set loop end here | Moves one end of the loop. With no loop yet, the loop is one bar long and switched on. |
 | Loop the time selection | Shown when a range has been dragged across the lanes; the same as Cmd-L. |
+| Insert silence | Shown with a time selection: opens a gap as long as the selection at its start, on every track (see [TIME-EDITS.md](TIME-EDITS.md)). |
+| Delete time | Shown with a time selection: cuts that stretch out of every track and closes the gap. |
+| Duplicate time | Shown with a time selection: repeats that stretch right after itself on every track. |
 | Loop | The loop on or off (Transport > Loop). |
 | Chord lane | Shows or hides the chord lane (see [CHORDS.md](CHORDS.md)). |
 | Zoom to fit | The whole song in view (View > Zoom to Fit). |
@@ -27,13 +30,50 @@ to use the exact spot.
 - **A clip:** Copy, Split here (at the clicked moment, every selected clip with it), Split at playhead,
   join, duplicate, links, fades, crossfades, warp, takes and lanes, bounce, convert to MIDI, delete.
 - **A marker:** jump, rename, colour, loop to the next marker, delete.
-- **A track header or group row:** the track's or group's own menu (height, rename, devices,
-  automation, grouping and so on).
+- **A track header or group row:** the track's or group's own menu (duplicate, colour, height, takes, swing,
+  automation, freeze and so on).
 - **A chord or key change in the chord lane, a device card, a mixer strip, the cue list, the piano roll
   and the audio editor** each have their own menus.
+
+## Duplicating a track
+
+Right-click a track's header and pick **Duplicate track**. The copy appears right below with the same
+instrument, effects and MIDI effects, each set the way the first one is, and the same level, pan, output,
+sends, automation and modulators. Its clips are copies with ids of their own, so editing one track's notes
+leaves the other's alone; clips that were linked stay linked to the ones they were copied from
+([LINKED-CLIPS.md](LINKED-CLIPS.md)). **Duplicate without clips** gives the same track, empty: the same
+sound ready for a second part.
+
+The copy is named after the track with the next free number ("Bass" gives "Bass 2", and "Bass 2" gives
+"Bass 3"). It is not armed, a frozen track's copy starts unfrozen, and MIDI learn and OSC learn mappings
+stay with the first track. One undo takes the copy away.
+
+```js
+const copy = await sb.tracks.duplicate({ track: "bass" });            // with its clips
+const empty = await sb.tracks.duplicate({ track: "bass", clips: false });
+```
+
+```sh
+signalbox tracks duplicate bass
+```
+
+## A track's colour
+
+A track is drawn in its kind's colour until you give it one of its own: right-click its header, **Colour**,
+and pick one of the six. They are the theme's six colours, the ones clocks, groups and markers use, so a
+track's colour changes with the theme and still tells it apart. The bar on the track's edge and its clips
+take the colour. **Default** goes back to the kind's colour. The colour is saved with the project and a
+duplicated track keeps it.
+
+```js
+await sb.tracks.update({ track: "bass", colour: 3 });   // 0 to 5
+await sb.tracks.update({ track: "bass", colour: -1 });  // its kind's colour again
+```
+
+`tracks.get` and `tracks.list` give `colour` only for a track that has one.
 
 ## For agents
 
 The menus are built in `app/Source/ArrangeView.cpp`: `ArrangeView::timelineMenu` for the ruler, markers
-lane and empty lanes; `TrackRow::clipMenu` for clips. Everything they do is also in the API (`markers.add`,
-`transport.locate`, `transport.setLoop`, `clips.*`), so a script or agent never needs the menus.
+lane and empty lanes; `TrackRow::clipMenu` for clips; `ArrangeView::headerMenu` for track headers. Everything they do is also in the API (`markers.add`,
+`transport.locate`, `transport.setLoop`, `clips.*`, `tracks.duplicate`), so a script or agent never needs the menus.

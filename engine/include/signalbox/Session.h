@@ -139,6 +139,9 @@ struct TrackInfo {
     ClipPlayer player = ClipPlayer::Stretch;  // how tempo-following audio clips play
     Groove groove;  // swing on the track's MIDI
     int mpeBendRange = 48;  // semitones of a full bend for notes with their own expression
+    // The track's own colour: 0 to 5, one of the theme's six (the ones clocks,
+    // groups and markers use), or -1 for its kind's colour.
+    int colourIndex = -1;
     std::string midiOutput;     // MIDI output the track also plays into ("" for none)
     int midiOutputChannel = 0;  // 1-16 forces a channel, 0 keeps each message's own
     float peak = 0.0f;
@@ -477,6 +480,14 @@ public:
     std::string addClickTrack(const std::string& clock = {});
     bool removeTrack(const std::string& id);
     bool moveTrack(const std::string& id, int newIndex);
+    // A copy of a track right below it: the same kind, clock, sounds and
+    // their settings, MIDI effects, mix strip (level, pan, output, sends,
+    // automation, modulators) and, unless `withClips` is false, its clips
+    // (linked clips stay linked to the ones they were copied from). The copy
+    // is named after the track with the next free number, is not armed and
+    // not frozen. One undo step. Returns the new id, or empty when there is
+    // no such track.
+    std::string duplicateTrack(const std::string& id, bool withClips = true);
     bool renameTrack(const std::string& id, const std::string& name);
     bool setTrackClock(const std::string& id, const std::string& clock);
     bool setGain(const std::string& id, float gain);
@@ -495,6 +506,9 @@ public:
     // MPE default), on the channels of notes with their own expression. Set
     // it to what the instrument or controller uses. Undoable.
     bool setMpeBendRange(const std::string& id, int semitones);
+    // The track's own colour: 0 to 5 (one of the theme's six), or -1 to go
+    // back to its kind's colour. Saved with the project. Undoable.
+    bool setTrackColour(const std::string& id, int colour);
     bool setSwing(const std::string& id, double swing, double grid);
     // Sends the track's MIDI (clip notes and controllers, monitored live
     // input) to a named MIDI output as well as its instrument; "" for none.
@@ -606,6 +620,21 @@ public:
     int legatoClip(const std::string& trackId, const std::string& clipId, const std::vector<int>& which = {});
     int humanizeClip(const std::string& trackId, const std::string& clipId, double timing, float velocity, uint32_t seed,
                      const std::vector<int>& which = {});
+    // Transposes a MIDI clip's notes (see transposeNotes; undoable,
+    // "Transpose"): by semitones, or with `inKey` by steps of the key the
+    // track's clock is in where the clip starts. Returns how many notes
+    // changed, or -1 when there is no such MIDI clip, or `inKey` is asked for
+    // and the clock has no key there.
+    int transposeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey = false,
+                      const std::vector<int>& which = {});
+    // Half speed, double speed and anything between (see scaleNoteTimes;
+    // undoable, "Change speed"). With `which` empty the whole clip is
+    // stretched: its notes, controller points, length, loop and offset, so
+    // it plays the same music in `factor` times the time. With notes chosen
+    // only they move, and the clip grows if they pass its end. Returns how
+    // many notes changed, or -1 when there is no such MIDI clip or the
+    // factor is not from 1/16 to 16.
+    int scaleClipNotes(const std::string& trackId, const std::string& clipId, double factor, const std::vector<int>& which = {});
     // Strums the chords of a MIDI clip (see strumNotes; undoable, "Strum").
     // Returns how many notes changed, or -1 when there is no such MIDI clip
     // or the step is not above 0.
@@ -723,6 +752,18 @@ public:
     // that falls inside it: clips on tracks with different clocks cut at the
     // same moment. One undo step. Returns the new right-hand pieces.
     std::vector<ClipRef> splitClipsAt(const std::vector<ClipRef>& clips, std::vector<double> seconds);
+    // ---- time edits across the whole arrangement (SessionTimeEdit.cpp).
+    // Times are seconds from the timeline start, so tracks on different
+    // clocks move together. Each cuts clips that an edge falls inside, then
+    // moves clips, automation, markers, signal points, chords, key changes
+    // and the loop that come after. Tempo and meter changes stay where they
+    // are. One undo step each.
+    // Opens a gap of `length` seconds at `at`: everything from there on moves later.
+    bool insertTime(double atSeconds, double lengthSeconds, std::string& error);
+    // Removes [from, to) and closes the gap.
+    bool deleteTime(double fromSeconds, double toSeconds, std::string& error);
+    // Repeats [from, to) right after itself; what came after moves later.
+    bool duplicateTime(double fromSeconds, double toSeconds, std::string& error);
     // The clips on these tracks that overlap [from, to) seconds.
     std::vector<ClipRef> clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
                                       double toSeconds) const;
@@ -1302,6 +1343,7 @@ private:
         bool hasPattern = false;
         Groove groove;
         int mpeBendRange = 48;
+        int colourIndex = -1;
         std::string midiOut;          // MIDI output device name, "" for none
         int midiOutChannel = 0;
         struct MidiFx {
@@ -1517,6 +1559,7 @@ private:
     };
     int editDepth_ = 0;
     void applyProjectJson(const std::string& text);
+    void editTime(int kind, double a, double b, const char* label);
 
     std::unique_ptr<struct SessionMixer> mixer_;
     std::unique_ptr<struct SessionExporter> exporter_;

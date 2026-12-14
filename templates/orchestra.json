@@ -1,0 +1,31 @@
+{
+  "format": "signalbox-project", "version": 1,
+  "template": {"name": "Orchestra sketch", "description": "Strings, a solo cello, pizzicato, flute, clarinet, horns, harp and timpani in one hall, at 96 BPM."},
+  "clocks": [{"id": "A", "bpm": 96, "meter": [4, 4]}],
+  "tracks": [
+    {"id": "t1", "name": "Strings", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/strings.dsp"}]},
+    {"id": "t2", "name": "Cello", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/bow.dsp"}]},
+    {"id": "t3", "name": "Pizzicato", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/pizzicato.dsp"}]},
+    {"id": "t4", "name": "Flute", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/flute.dsp"}]},
+    {"id": "t5", "name": "Clarinet", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/woodwind.dsp"}]},
+    {"id": "t6", "name": "Horns", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/brass.dsp"}]},
+    {"id": "t7", "name": "Harp", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/guitar.dsp"}]},
+    {"id": "t8", "name": "Timpani", "kind": "midi", "clock": "A", "instrument": "synth", "slots": [{"slot": 0, "kind": "faust", "path": "instruments/timpani.dsp"}]}
+  ],
+  "mixer": {"routing": 2, "mixTarget": "out:1-2",
+    "groups": [
+      {"id": "main", "name": "Main", "mode": "sum", "output": "out:1-2"},
+      {"id": "g1", "name": "Hall", "mode": "sum", "output": "main", "slots": [{"kind": "faust", "path": "effects/reverb.dsp"}], "parameters": {"0:decay": 2.4, "0:low decay ratio": 1.2, "0:damping": 6000, "0:predelay": 30, "0:mix": 1}}
+    ],
+    "tracks": {
+      "t1": {"output": "main", "sends": [{"bus": "g1", "level": 0.3, "preFader": false}]},
+      "t2": {"output": "main", "sends": [{"bus": "g1", "level": 0.3, "preFader": false}]},
+      "t3": {"output": "main", "sends": [{"bus": "g1", "level": 0.3, "preFader": false}]},
+      "t4": {"output": "main", "sends": [{"bus": "g1", "level": 0.3, "preFader": false}]},
+      "t5": {"output": "main", "sends": [{"bus": "g1", "level": 0.3, "preFader": false}]},
+      "t6": {"output": "main", "parameters": {"0:bright": 0.2, "0:swell": 0.15, "0:section": 0.1, "0:scoop": 0.1, "0:vibrato": 0.1, "0:release": 0.25}, "sends": [{"bus": "g1", "level": 0.35, "preFader": false}]},
+      "t7": {"output": "main", "parameters": {"0:pick": 0.8, "0:bright": 0.3, "0:decay": 5, "0:damping": 0.4, "0:body": 0.3, "0:release": 1.5}, "sends": [{"bus": "g1", "level": 0.3, "preFader": false}]},
+      "t8": {"output": "main", "sends": [{"bus": "g1", "level": 0.35, "preFader": false}]}
+    }
+  }
+}

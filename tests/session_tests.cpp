@@ -2112,6 +2112,231 @@ TEST_SUITE("session") {
     }
 }
 
+TEST_CASE("transpose and change speed: by semitones or in the key, the whole clip or chosen notes") {
+    using namespace signalbox;
+    // Semitones; a note that would leave the 128 notes stays.
+    std::vector<ClipNote> notes = {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 64, 0.8f}, {2.0, 2.0, 120, 0.8f}};
+    CHECK(transposeNotes(notes, {}, 12) == 2);
+    CHECK(notes[0].pitch == 72);
+    CHECK(notes[1].pitch == 76);
+    CHECK(notes[2].pitch == 120);
+    CHECK(transposeNotes(notes, {0}, -24) == 1);
+    CHECK(notes[0].pitch == 48);
+    CHECK(transposeNotes(notes, {}, 0) == 0);
+    // In C major: steps of the scale, and a note outside it counts from the nearest inside.
+    const uint16_t major = findScale("major")->mask;
+    std::vector<ClipNote> line = {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 64, 0.8f}, {2.0, 1.0, 71, 0.8f}, {3.0, 1.0, 61, 0.8f}};
+    CHECK(transposeNotes(line, {}, 2, 0, major) == 4);
+    CHECK(line[0].pitch == 64);  // C to E
+    CHECK(line[1].pitch == 67);  // E to G
+    CHECK(line[2].pitch == 74);  // B to D
+    CHECK(line[3].pitch == 64);  // C sharp counts as C
+    CHECK(transposeNotes(line, {}, -7, 0, major) == 4);
+    CHECK(line[0].pitch == 52);  // a seven-note scale: seven steps is an octave
+    // In D major the same step lands on F sharp.
+    std::vector<ClipNote> d = {{0.0, 1.0, 62, 0.8f}};
+    CHECK(transposeNotes(d, {}, 2, 2, major) == 1);
+    CHECK(d[0].pitch == 66);
+
+    // Speed: every note from the clip's start, chosen notes from the earliest of them.
+    std::vector<ClipNote> run = {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 62, 0.8f}, {2.0, 2.0, 64, 0.8f}};
+    run[2].expression = {{1.0, NoteExpression::Bend, 2.0f}};
+    CHECK(scaleNoteTimes(run, {}, 2.0) == 3);
+    CHECK(run[1].start == 2.0);
+    CHECK(run[1].length == 2.0);
+    CHECK(run[2].start == 4.0);
+    CHECK(run[2].expression[0].at == 2.0);
+    CHECK(scaleNoteTimes(run, {1, 2}, 0.5) == 2);
+    CHECK(run[0].start == 0.0);
+    CHECK(run[1].start == 2.0);  // the phrase stays where it begins
+    CHECK(run[1].length == 1.0);
+    CHECK(run[2].start == 3.0);
+    CHECK(scaleNoteTimes(run, {}, 1.0) == 0);
+    CHECK(scaleNoteTimes(run, {}, 100.0) == 0);
+
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string clock = s.state().tracks.back().clock;
+    const std::string c = s.addMidiClip(t, 4.0, 4.0, {{0.0, 1.0, 60, 0.8f}, {1.0, 1.0, 64, 0.8f}, {2.0, 2.0, 67, 0.8f}});
+    auto clip = [&] { return s.state().tracks.back().clips[0]; };
+    const size_t steps = s.history().undo.size();
+    CHECK(s.transposeClip(t, c, 12) == 3);
+    CHECK(clip().notes[0].pitch == 72);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Transpose");
+    // No key on the clock: in key is refused, and nothing is recorded.
+    CHECK(s.transposeClip(t, c, 1, true) == -1);
+    CHECK(s.history().undo.size() == steps + 1);
+    std::string error;
+    REQUIRE_MESSAGE(s.setClockKey(clock, 7, "major", error), error);  // G major
+    CHECK(s.transposeClip(t, c, 1, true) == 3);
+    CHECK(clip().notes[0].pitch == 74);  // C to D
+    CHECK(clip().notes[1].pitch == 78);  // E to F sharp
+    CHECK(clip().notes[2].pitch == 81);  // G to A
+    CHECK(s.transposeClip(t, "nothing", 1) == -1);
+
+    // Half speed: the clip plays the same music in twice the time.
+    CHECK(s.scaleClipNotes(t, c, 2.0) == 3);
+    CHECK(clip().length == doctest::Approx(8.0));
+    CHECK(clip().start == doctest::Approx(4.0));
+    CHECK(clip().notes[2].start == doctest::Approx(4.0));
+    CHECK(clip().notes[2].length == doctest::Approx(4.0));
+    CHECK(s.history().undo.back() == "Change speed");
+    REQUIRE(s.undo());
+    CHECK(clip().length == doctest::Approx(4.0));
+    CHECK(clip().notes[2].start == doctest::Approx(2.0));
+    // Chosen notes: the clip grows to hold them.
+    CHECK(s.scaleClipNotes(t, c, 2.0, {1, 2}) == 2);
+    CHECK(clip().notes[0].start == doctest::Approx(0.0));
+    CHECK(clip().notes[1].start == doctest::Approx(1.0));
+    CHECK(clip().notes[2].start == doctest::Approx(3.0));
+    CHECK(clip().notes[2].length == doctest::Approx(4.0));
+    CHECK(clip().length == doctest::Approx(7.0));
+    CHECK(s.scaleClipNotes(t, c, 0.01) == -1);
+    CHECK(s.scaleClipNotes(t, c, 1.0) == 0);
+}
+
+TEST_CASE("insert, delete and duplicate time move everything after a moment, on every track, in one undo step") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string t = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string u = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string clock = s.state().tracks.back().clock;
+    // 120 a minute: a quarter is half a second, so seconds 2..4 are quarters 4..8.
+    const std::string first = s.addMidiClip(t, 0.0, 4.0, {{0.0, 1.0, 60, 0.8f}});
+    const std::string long_ = s.addMidiClip(t, 4.0, 8.0, {{0.0, 1.0, 62, 0.8f}, {5.0, 1.0, 65, 0.8f}});
+    const std::string bass = s.addMidiClip(u, 8.0, 4.0, {{0.0, 1.0, 36, 0.8f}});
+    std::string error;
+    REQUIRE_MESSAGE(s.setAutomation(t, "gain", {{0.0, 0.0f}, {16.0, 1.0f}}, error), error);
+    REQUIRE_MESSAGE(s.setChords(clock, {{0.0, 0, "maj"}, {6.0, 7, "maj"}, {12.0, 5, "maj"}}, error), error);
+    REQUIRE_MESSAGE(s.setKeyChanges(clock, {{12.0, 2, "major"}}, error), error);
+    const std::string verse = s.addMarker(1.0, "Verse");
+    const std::string chorus = s.addMarker(3.0, "Chorus");
+    const std::string end = s.addMarker(6.0, "End");
+    // The loop reaches the engine with the next block of audio.
+    auto block = [&] {
+        std::vector<float> l(kBlock), r(kBlock);
+        float* out[2] = {l.data(), r.data()};
+        s.process(nullptr, 0, out, 2, kBlock);
+    };
+    s.setLoop(true, 2.0, 4.0);
+    block();
+    auto track = [&](const std::string& id) {
+        for (const auto& tr : s.state().tracks)
+            if (tr.id == id) return tr;
+        return TrackInfo{};
+    };
+    auto clockInfo = [&] { return s.state().clocks.front(); };
+    auto marker = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return m.seconds;
+        return -1.0;
+    };
+    auto gainLane = [&] {
+        StripInfo info;
+        REQUIRE(s.stripInfo(t, info));
+        for (const auto& l : info.automation)
+            if (l.target == "gain") return l.points;
+        return std::vector<AutomationPoint>{};
+    };
+    auto starts = [&](const std::string& id) {
+        std::vector<double> out;
+        for (const auto& c : track(id).clips) out.push_back(c.start);
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    const std::string before = s.toJson();
+    const size_t steps = s.history().undo.size();
+
+    // Insert two seconds (four quarters) at second 3 (quarter 6), inside the long clip.
+    REQUIRE_MESSAGE(s.insertTime(3.0, 2.0, error), error);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Insert time");
+    CHECK(starts(t) == std::vector<double>{0.0, 4.0, 10.0});  // the long clip is cut, and its right part moves
+    CHECK(starts(u) == std::vector<double>{12.0});
+    CHECK(marker(verse) == doctest::Approx(1.0));
+    CHECK(marker(chorus) == doctest::Approx(5.0));  // a marker right where time goes in moves with what follows
+    CHECK(marker(end) == doctest::Approx(8.0));
+    block();
+    CHECK(s.state().transport.loopStartSeconds == doctest::Approx(2.0));
+    CHECK(s.state().transport.loopEndSeconds == doctest::Approx(6.0));  // the edit fell inside the loop
+    CHECK(clockInfo().chords[1].quarter == doctest::Approx(10.0));
+    CHECK(clockInfo().chords[2].quarter == doctest::Approx(16.0));
+    CHECK(clockInfo().keyChanges[0].quarter == doctest::Approx(16.0));
+    // The volume line holds its value across the gap and ends where it ended, four quarters later.
+    CHECK(automationValueAt(gainLane(), 6.0) == doctest::Approx(0.375f));
+    CHECK(automationValueAt(gainLane(), 9.0) == doctest::Approx(0.375f));
+    CHECK(automationValueAt(gainLane(), 12.0) == doctest::Approx(0.5f).epsilon(0.01));
+    CHECK(automationValueAt(gainLane(), 20.0) == doctest::Approx(1.0f));
+    REQUIRE(s.undo());
+    block();
+    CHECK(s.toJson() == before);
+
+    // Delete seconds 2..4 (quarters 4..8): the left part of the long clip goes, the rest closes up.
+    REQUIRE_MESSAGE(s.deleteTime(2.0, 4.0, error), error);
+    CHECK(s.history().undo.back() == "Delete time");
+    CHECK(starts(t) == std::vector<double>{0.0, 4.0});
+    CHECK(track(t).clips.back().offset == doctest::Approx(4.0));  // what is left of the long clip starts four quarters in
+    CHECK(track(t).clips.back().length == doctest::Approx(4.0));
+    CHECK(starts(u) == std::vector<double>{4.0});
+    CHECK(marker(verse) == doctest::Approx(1.0));
+    CHECK(marker(chorus) == -1.0);  // a marker inside the cut goes with it
+    CHECK(marker(end) == doctest::Approx(4.0));
+    block();
+    CHECK_FALSE(s.state().transport.loopEndSeconds > s.state().transport.loopStartSeconds);  // the loop was the cut
+    REQUIRE(clockInfo().chords.size() == 3);
+    CHECK(clockInfo().chords[1].quarter == doctest::Approx(4.0));  // G held at the end of the cut, so it holds after it
+    CHECK(clockInfo().chords[1].root == 7);
+    CHECK(clockInfo().chords[2].quarter == doctest::Approx(8.0));
+    CHECK(clockInfo().keyChanges[0].quarter == doctest::Approx(8.0));
+    CHECK(automationValueAt(gainLane(), 3.9) == doctest::Approx(0.24375f).epsilon(0.01));
+    CHECK(automationValueAt(gainLane(), 4.0) == doctest::Approx(0.5f).epsilon(0.01));
+    CHECK(automationValueAt(gainLane(), 12.0) == doctest::Approx(1.0f));
+    REQUIRE(s.undo());
+    block();
+    CHECK(s.toJson() == before);
+
+    // Duplicate seconds 2..4 (quarters 4..8: the first half of the long clip, where C turns to G).
+    REQUIRE_MESSAGE(s.duplicateTime(2.0, 4.0, error), error);
+    CHECK(s.history().undo.back() == "Duplicate time");
+    CHECK(starts(t) == std::vector<double>{0.0, 4.0, 8.0, 12.0});  // first, half, its copy, the other half
+    {
+        std::set<std::string> ids;
+        for (const auto& c : track(t).clips) ids.insert(c.id);
+        CHECK(ids.size() == 4);
+    }
+    CHECK(starts(u) == std::vector<double>{12.0});
+    CHECK(marker(verse) == doctest::Approx(1.0));
+    CHECK(marker(chorus) == doctest::Approx(3.0));  // markers are not copied, and those inside stay
+    CHECK(marker(end) == doctest::Approx(8.0));
+    block();
+    CHECK(s.state().transport.loopStartSeconds == doctest::Approx(2.0));  // the loop stays on the original
+    CHECK(s.state().transport.loopEndSeconds == doctest::Approx(4.0));
+    CHECK(automationValueAt(gainLane(), 6.0) == doctest::Approx(0.375f));
+    CHECK(automationValueAt(gainLane(), 10.0) == doctest::Approx(0.375f).epsilon(0.01));  // the copy of quarter 6
+    CHECK(automationValueAt(gainLane(), 12.0) == doctest::Approx(0.5f).epsilon(0.01));
+    CHECK(automationValueAt(gainLane(), 20.0) == doctest::Approx(1.0f));
+    // C, G at 6, then the copy: C again at 8, G at 10, and F four quarters later than it was.
+    REQUIRE(clockInfo().chords.size() == 5);
+    CHECK(clockInfo().chords[2].quarter == doctest::Approx(8.0));
+    CHECK(clockInfo().chords[2].root == 0);
+    CHECK(clockInfo().chords[3].quarter == doctest::Approx(10.0));
+    CHECK(clockInfo().chords[3].root == 7);
+    CHECK(clockInfo().chords[4].quarter == doctest::Approx(16.0));
+    CHECK(clockInfo().keyChanges[0].quarter == doctest::Approx(16.0));
+    REQUIRE(s.undo());
+    block();
+    CHECK(s.toJson() == before);
+
+    // Nonsense is refused and records nothing.
+    CHECK_FALSE(s.insertTime(1.0, 0.0, error));
+    CHECK_FALSE(s.deleteTime(3.0, 2.0, error));
+    CHECK_FALSE(s.duplicateTime(-1.0, 2.0, error));
+    CHECK(s.history().undo.size() == steps);
+}
+
 TEST_CASE("legato and humanize: note tools that edit a clip in one undo step") {
     std::vector<ClipNote> line = {{0.0, 0.25, 60, 0.8f}, {1.0, 3.0, 64, 0.8f}, {1.0, 0.1, 67, 0.8f}, {2.5, 0.25, 62, 0.8f}};
     CHECK(legatoNotes(line) == 3);
@@ -2336,6 +2561,140 @@ TEST_CASE("fuzzy matching: letters in order, word starts and runs score higher")
     // A run at the start of the name beats the same letters later on.
     CHECK(fuzzyScore("quan", "Quantize") > fuzzyScore("quan", "Launch Quantize"));
     CHECK(fuzzyScore("metro", "Metronome") > fuzzyScore("metro", "Meter Options"));
+}
+
+TEST_CASE("duplicating a track copies its sounds, settings, strip and clips under a new name, as one undo step") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : s.state().tracks) s.removeTrack(t.id);  // a session starts with tracks of its own
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string drums = s.addTrack(TrackKind::Audio, "Drums 2");
+    s.addMidiClip(keys, 0.0, 4.0, {{0.0, 0.5, 60, 0.8f}, {1.0, 0.5, 64, 0.7f}});
+    s.addMidiClip(keys, 8.0, 2.0, {{0.0, 1.0, 67, 0.6f}});
+    s.setGain(keys, 0.5f);
+    s.setPan(keys, -0.25f);
+    s.setSlot(keys, 1, {"builtin", "gain"});
+    std::string groupError;
+    const std::string bus = s.addGroup("Echoes", "sum", {}, groupError);
+    REQUIRE_MESSAGE(!bus.empty(), groupError);
+    REQUIRE(s.setSend(keys, 0, bus, 0.3f, false));
+    const size_t steps = s.history().undo.size();
+
+    const std::string copy = s.duplicateTrack(keys);
+    REQUIRE_FALSE(copy.empty());
+    CHECK(copy != keys);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Duplicate track");
+    SessionState st = s.state();
+    REQUIRE(st.tracks.size() == 3);
+    // Right below the track it came from.
+    CHECK(st.tracks[0].id == keys);
+    CHECK(st.tracks[1].id == copy);
+    CHECK(st.tracks[2].id == drums);
+    const TrackInfo& a = st.tracks[0];
+    const TrackInfo& b = st.tracks[1];
+    CHECK(b.name == "Keys 2");
+    CHECK(b.kind == a.kind);
+    CHECK(b.clock == a.clock);
+    CHECK(b.gain == doctest::Approx(0.5f));
+    CHECK(b.pan == doctest::Approx(-0.25f));
+    CHECK_FALSE(b.armed);
+    REQUIRE(b.slots.size() == a.slots.size());
+    CHECK(b.slots[0].spec.kind == a.slots[0].spec.kind);
+    CHECK(b.slots[0].spec.name == a.slots[0].spec.name);
+    CHECK(b.slots[1].spec.name == "gain");
+    // The clips, with ids of their own.
+    REQUIRE(b.clips.size() == 2);
+    CHECK(b.clips[0].start == doctest::Approx(0.0));
+    CHECK(b.clips[1].start == doctest::Approx(8.0));
+    CHECK(b.clips[0].notes.size() == 2);
+    for (const auto& c : b.clips)
+        for (const auto& o : a.clips) CHECK(c.id != o.id);
+    CHECK(b.clips[0].id != b.clips[1].id);
+    // The strip: the same send.
+    StripInfo strip;
+    REQUIRE(s.stripInfo(copy, strip));
+    CHECK(strip.sends[0].bus == bus);
+    CHECK(strip.sends[0].level == doctest::Approx(0.3f));
+    // Editing the copy leaves the first alone.
+    REQUIRE(s.removeClip(copy, b.clips[1].id));
+    CHECK(s.state().tracks[0].clips.size() == 2);
+
+    // Without clips; a name that ends in a number counts on from it.
+    const std::string bare = s.duplicateTrack(drums, false);
+    st = s.state();
+    REQUIRE(st.tracks.size() == 4);
+    CHECK(st.tracks[3].id == bare);
+    CHECK(st.tracks[3].name == "Drums 3");
+    CHECK(st.tracks[3].clips.empty());
+    // Again from the first: "Keys 2" is taken.
+    const std::string third = s.duplicateTrack(keys);
+    CHECK(s.state().tracks[1].name == "Keys 3");
+    CHECK(s.state().tracks[1].id == third);
+
+    // One undo each.
+    REQUIRE(s.undo());
+    CHECK(s.state().tracks.size() == 4);
+    REQUIRE(s.undo());
+    REQUIRE(s.undo());  // the removed clip
+    REQUIRE(s.undo());
+    st = s.state();
+    REQUIRE(st.tracks.size() == 2);
+    CHECK(st.tracks[0].id == keys);
+    CHECK(st.tracks[0].clips.size() == 2);
+    REQUIRE(s.redo());
+    CHECK(s.state().tracks.size() == 3);
+    CHECK(s.state().tracks[1].name == "Keys 2");
+
+    CHECK(s.duplicateTrack("nothing").empty());
+}
+
+TEST_CASE("a track's own colour is set, undone, saved with the project and copied with the track") {
+    using namespace signalbox;
+    const auto dir = tempDir("track-colour");
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string id = s.addTrack(TrackKind::Midi, "Keys");
+    auto colourOf = [&](Session& from, const std::string& track) {
+        for (const auto& t : from.state().tracks)
+            if (t.id == track) return t.colourIndex;
+        return -99;
+    };
+    CHECK(colourOf(s, id) == -1);  // its kind's colour
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.setTrackColour(id, 4));
+    CHECK(colourOf(s, id) == 4);
+    CHECK(s.history().undo.size() == steps + 1);
+    // The same colour again is not another step; out of range is refused.
+    CHECK(s.setTrackColour(id, 4));
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK_FALSE(s.setTrackColour(id, 6));
+    CHECK_FALSE(s.setTrackColour(id, -2));
+    CHECK_FALSE(s.setTrackColour("nothing", 1));
+    CHECK(colourOf(s, id) == 4);
+
+    REQUIRE(s.undo());
+    CHECK(colourOf(s, id) == -1);
+    REQUIRE(s.redo());
+    CHECK(colourOf(s, id) == 4);
+
+    // A copy of the track has it too.
+    const std::string copy = s.duplicateTrack(id);
+    CHECK(colourOf(s, copy) == 4);
+    REQUIRE(s.setTrackColour(copy, -1));
+    CHECK(colourOf(s, copy) == -1);
+    CHECK(colourOf(s, id) == 4);
+
+    // Saved and read back; a track without one stays without.
+    std::string error;
+    REQUIRE_MESSAGE(s.save((dir / "Song.signalbox").string(), error), error);
+    Session o;
+    o.prepare(kRate, kBlock, 0, 2);
+    REQUIRE_MESSAGE(o.open((dir / "Song.signalbox").string(), error), error);
+    CHECK(colourOf(o, id) == 4);
+    CHECK(colourOf(o, copy) == -1);
+    fs::remove_all(dir);
 }
 
 TEST_CASE("templates: built-in and saved templates start a new unsaved project, saving one leaves the project as it was") {

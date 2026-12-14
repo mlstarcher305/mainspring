@@ -2726,6 +2726,282 @@
       "x-show-lock": true
     },
     {
+      "name": "tracks.duplicate",
+      "summary": "Copy a track, with its sounds, settings and clips, right below it.",
+      "description": "The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track to copy.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clips",
+          "description": "False to copy the track without its clips. Default true.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Track"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track"
+        ]
+      },
+      "x-emits": [
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "A second bells track",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "armed": false,
+              "clips": [],
+              "clock": "b",
+              "gain": 0.8,
+              "id": "t3",
+              "input": {
+                "left": -1,
+                "midi": false,
+                "right": -1
+              },
+              "kind": "midi",
+              "look": {
+                "colour": "",
+                "editor": "piano-roll",
+                "holds": [
+                  "midi"
+                ],
+                "kindName": "MIDI",
+                "lane": "notes"
+              },
+              "midiEffects": [],
+              "monitor": "auto",
+              "muted": false,
+              "name": "bells 2",
+              "pan": 0,
+              "player": "stretch",
+              "slots": [
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 0,
+                  "kind": "builtin",
+                  "loaded": "Basic synth",
+                  "loading": false,
+                  "name": "synth",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 1,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 2,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 3,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 4,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                }
+              ],
+              "solo": false
+            }
+          },
+          "x-check": [
+            "/name",
+            "/kind",
+            "/clock"
+          ]
+        },
+        {
+          "name": "Without its clips",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clips",
+              "value": false
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "armed": false,
+              "clips": [],
+              "clock": "a",
+              "gain": 0.8,
+              "id": "t3",
+              "input": {
+                "left": -1,
+                "midi": false,
+                "right": -1
+              },
+              "kind": "midi",
+              "look": {
+                "colour": "",
+                "editor": "piano-roll",
+                "holds": [
+                  "midi"
+                ],
+                "kindName": "MIDI",
+                "lane": "notes"
+              },
+              "midiEffects": [],
+              "monitor": "auto",
+              "muted": false,
+              "name": "drums 2",
+              "pan": 0,
+              "player": "stretch",
+              "slots": [
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 0,
+                  "kind": "builtin",
+                  "loaded": "Basic synth",
+                  "loading": false,
+                  "name": "synth",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 1,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 2,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 3,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 4,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                }
+              ],
+              "solo": false
+            }
+          },
+          "x-check": [
+            "/name",
+            "/clips"
+          ]
+        },
+        {
+          "name": "No such track",
+          "params": [
+            {
+              "name": "track",
+              "value": "nothing"
+            }
+          ],
+          "x-error": 1001
+        },
+        {
+          "name": "Refused in show-safe mode",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "x-error": 1010,
+          "x-setup": [
+            {
+              "method": "show.set",
+              "params": {
+                "safe": true
+              }
+            }
+          ]
+        }
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true
+    },
+    {
       "name": "tracks.remove",
       "summary": "Remove a track and its clips.",
       "params": [
@@ -3477,6 +3753,16 @@
             "minimum": 1,
             "maximum": 96
           }
+        },
+        {
+          "name": "colour",
+          "required": false,
+          "description": "The track's own colour: 0 to 5, one of the theme's six, or -1 to go back to its kind's colour. Tints the track's bar and its clips.",
+          "schema": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 5
+          }
         }
       ],
       "result": {
@@ -3679,6 +3965,92 @@
             "/id",
             "/swing",
             "/swingGrid"
+          ]
+        },
+        {
+          "name": "Give the bells a colour of their own",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "colour",
+              "value": 3
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "bells",
+              "name": "bells",
+              "kind": "midi",
+              "clock": "b",
+              "gain": 0.8,
+              "pan": 0,
+              "muted": false,
+              "solo": false,
+              "armed": false,
+              "colour": 3,
+              "monitor": "auto",
+              "input": {
+                "left": -1,
+                "right": -1,
+                "midi": false
+              },
+              "clips": [],
+              "slots": [
+                {
+                  "index": 0,
+                  "kind": "builtin",
+                  "name": "synth",
+                  "loaded": "synth",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 1,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 2,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 3,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                },
+                {
+                  "index": 4,
+                  "kind": "",
+                  "name": "",
+                  "loaded": "",
+                  "loading": false,
+                  "error": "",
+                  "bypassedForCpu": false
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/colour",
+            "/id"
           ]
         }
       ],
@@ -4943,6 +5315,766 @@
                     "start": 2.5,
                     "length": 0.25,
                     "pitch": 62,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.transpose",
+      "summary": "Move the notes of a MIDI clip up or down.",
+      "description": "Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step (\"Transpose\"); nothing is recorded when no note changes.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "steps",
+          "description": "How far: semitones, or steps of the key with inKey. 12 is an octave up, -12 an octave down (7 and -7 with inKey in a seven-note scale).",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": -127,
+            "maximum": 127
+          }
+        },
+        {
+          "name": "inKey",
+          "description": "True to move by steps of the clock's key where the clip starts. InvalidValue when the clock has no key there. Default false.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "changed",
+            "clip"
+          ],
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "description": "How many notes moved."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Up an octave",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "steps",
+              "value": 12
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 3,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 72,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 76,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 79,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Up a third in C major",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "steps",
+              "value": 2
+            },
+            {
+              "name": "inKey",
+              "value": true
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 3,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 71,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes"
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.setKey",
+              "params": {
+                "clock": "a",
+                "root": 0,
+                "scale": "major"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Only the first note, down a semitone",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "steps",
+              "value": -1
+            },
+            {
+              "name": "notes",
+              "value": [
+                0
+              ]
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 1,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 59,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "In key on a clock with no key",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "steps",
+              "value": 1
+            },
+            {
+              "name": "inKey",
+              "value": true
+            }
+          ],
+          "x-error": 1004,
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true
+    },
+    {
+      "name": "clips.scaleNotes",
+      "summary": "Play a MIDI clip's notes at half speed, double speed or anything between.",
+      "description": "Makes notes last factor times as long and sit factor times as far apart: 2 is half speed, 0.5 double speed. Without notes the whole clip is stretched (its notes, controller points, length, loop and offset), so it plays the same music in factor times the time; clips after it on the lane are not moved. With notes only those move, measured from the earliest of them, and the clip grows to the next quarter that holds them if they pass its end. One undo step (\"Change speed\").",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "factor",
+          "description": "How many times as long: 2 for half speed, 0.5 for double speed. From 1/16 to 16.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0.0625,
+            "maximum": 16
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "changed",
+            "clip"
+          ],
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "description": "How many notes changed."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "Half speed",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "factor",
+              "value": 2
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 3,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 8,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 4,
+                    "length": 4,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes",
+            "/clip/length"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Double speed",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "factor",
+              "value": 0.5
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 3,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 2,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0.5,
+                    "length": 0.5,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes",
+            "/clip/length"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stretch the last two notes",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "factor",
+              "value": 2
+            },
+            {
+              "name": "notes",
+              "value": [
+                1,
+                2
+              ]
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 2,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 7,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 2,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 3,
+                    "length": 4,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes",
+            "/clip/length"
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
                     "velocity": 0.8
                   }
                 ]
@@ -8540,6 +9672,360 @@
       ]
     },
     {
+      "name": "project.insertTime",
+      "summary": "Open a gap in the whole arrangement: everything from a moment on moves later.",
+      "description": "Makes room for a new section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Automation holds its value across the gap, and a loop that the moment falls inside grows by the length.",
+      "params": [
+        {
+          "name": "at",
+          "description": "Where the gap opens.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "length",
+          "description": "How long the gap is, in seconds.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "from",
+            "length"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "number",
+              "description": "Where the edit starts, in seconds."
+            },
+            "length": {
+              "type": "number",
+              "description": "How many seconds were put in, taken out or repeated."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Two seconds of room after the first second",
+          "params": [
+            {
+              "name": "at",
+              "value": 1
+            },
+            {
+              "name": "length",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "from": 1,
+              "length": 2
+            }
+          }
+        },
+        {
+          "name": "A gap of no length",
+          "params": [
+            {
+              "name": "at",
+              "value": 1
+            },
+            {
+              "name": "length",
+              "value": 1e-07
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "project.deleteTime",
+      "summary": "Cut a stretch of time out of the whole arrangement and close the gap.",
+      "description": "Removes a section. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step. Clips, points, chords and key changes inside the stretch go, and so do markers inside it, with the cues that start at them. The chord and key that held at the end of the stretch hold from the cut on. A loop that lay inside the stretch is switched off.",
+      "params": [
+        {
+          "name": "from",
+          "description": "Where the stretch starts.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "to",
+          "description": "Where it ends. After from.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "from",
+            "length"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "number",
+              "description": "Where the edit starts, in seconds."
+            },
+            "length": {
+              "type": "number",
+              "description": "How many seconds were put in, taken out or repeated."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Take out the second second",
+          "params": [
+            {
+              "name": "from",
+              "value": 1
+            },
+            {
+              "name": "to",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "from": 1,
+              "length": 1
+            }
+          }
+        },
+        {
+          "name": "An end before the start",
+          "params": [
+            {
+              "name": "from",
+              "value": 2
+            },
+            {
+              "name": "to",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "project.duplicateTime",
+      "summary": "Repeat a stretch of time right after itself, on every track.",
+      "description": "Plays a section twice. Everything after the stretch moves later by its length, then the stretch is copied into the room: clips (with ids of their own; linked clips stay linked), automation, signal points, chords and key changes. Markers are not copied, and a loop around the stretch stays on the original. Times are seconds from the start of the timeline, so tracks on different clocks move together. A clip that an edge of the edit falls inside is cut there first. What moves: clips on every track, automation on every track and group, markers, the points and cues of signal tracks that do not loop, chords, key changes and the loop. Tempo and meter changes stay where they are, so with tempo changes after the edit a clip counted in beats can last a different time than before. One undo step.",
+      "params": [
+        {
+          "name": "from",
+          "description": "Where the stretch starts.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "to",
+          "description": "Where it ends. After from.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "from",
+            "length"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "number",
+              "description": "Where the edit starts, in seconds."
+            },
+            "length": {
+              "type": "number",
+              "description": "How many seconds were put in, taken out or repeated."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The first two seconds twice",
+          "params": [
+            {
+              "name": "from",
+              "value": 0
+            },
+            {
+              "name": "to",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "from": 0,
+              "length": 2
+            }
+          }
+        },
+        {
+          "name": "An end before the start",
+          "params": [
+            {
+              "name": "from",
+              "value": 2
+            },
+            {
+              "name": "to",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 8
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "project.get",
       "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",
       "params": [
@@ -8701,6 +10187,36 @@
             "name": "result",
             "value": {
               "templates": [
+                {
+                  "id": "ambient",
+                  "name": "Ambient",
+                  "description": "Glass, air, a felt piano, chimes, weather and a drone, all feeding a long shimmer, at 72 BPM.",
+                  "builtin": true
+                },
+                {
+                  "id": "band",
+                  "name": "Band",
+                  "description": "Drums, bass guitar, electric guitar, piano and organ, a vocal track and a shared room, at 110 BPM.",
+                  "builtin": true
+                },
+                {
+                  "id": "electronic",
+                  "name": "Electronic",
+                  "description": "Drums, an 808 bass, a pluck with echoes, a pad, a lead and a riser, with a limiter on the way out, at 126 BPM.",
+                  "builtin": true
+                },
+                {
+                  "id": "lo-fi",
+                  "name": "Lo-fi",
+                  "description": "Dusty drums, upright bass, electric piano on tape, kalimba and nylon guitar, with vinyl on the way out, at 80 BPM.",
+                  "builtin": true
+                },
+                {
+                  "id": "orchestra",
+                  "name": "Orchestra sketch",
+                  "description": "Strings, a solo cello, pizzicato, flute, clarinet, horns, harp and timpani in one hall, at 96 BPM.",
+                  "builtin": true
+                },
                 {
                   "id": "recording-session",
                   "name": "Recording session",
@@ -28532,6 +30048,12 @@
           },
           "armed": {
             "type": "boolean"
+          },
+          "colour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "description": "The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour."
           }
         }
       },
@@ -28583,6 +30105,12 @@
           },
           "armed": {
             "type": "boolean"
+          },
+          "colour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "description": "The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour."
           },
           "monitor": {
             "$ref": "#/components/schemas/MonitorMode"
