@@ -285,7 +285,7 @@ public:
         std::vector<std::pair<juce::String, int>> chips;
         for (const auto& g : snap.groups)
             if (std::find(g.members.begin(), g.members.end(), id_) != g.members.end()) chips.push_back({g.name, g.colour});
-        const int colour = group ? group->colour : -1;
+        const int colour = group ? group->colour : track ? track->colourIndex : -1;
         const int members = group ? static_cast<int>(group->members.size()) : 0;
         const bool link = group && group->link;
         if (name != name_ || clock != clock_ || clockIndex != clockIndex_ || chips != chips_ || colour != colour_ ||
@@ -463,7 +463,7 @@ public:
         g.setColour(t.border);
         g.drawRoundedRectangle(r, t.radius, t.borderWidth);
 
-        // Header: a colour bar (the clock's colour, or the group's for a VCA),
+        // Header: a colour bar (the track's own colour or its group's when one is set, else the clock's),
         // the name, then a clock badge and group chips.
         auto h = header_.toFloat();
         const auto barColour = colour_ >= 0 ? t.clockColour(colour_) : clockIndex_ >= 0 ? t.clockColour(clockIndex_) : t.border;

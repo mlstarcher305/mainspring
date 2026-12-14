@@ -61,8 +61,8 @@ signalbox tracks duplicate bass
 
 A track is drawn in its kind's colour until you give it one of its own: right-click its header, **Colour**,
 and pick one of the six. They are the theme's six colours, the ones clocks, groups and markers use, so a
-track's colour changes with the theme and still tells it apart. The bar on the track's edge and its clips
-take the colour. **Default** goes back to the kind's colour. The colour is saved with the project and a
+track's colour changes with the theme and still tells it apart. The bar on the track's edge, its clips
+and the bar at the top of its mixer strip take the colour. **Default** goes back to the kind's colour. The colour is saved with the project and a
 duplicated track keeps it.
 
 ```js
