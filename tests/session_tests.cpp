@@ -3421,3 +3421,69 @@ TEST_CASE("moving a section swaps it with its neighbour and keeps the markers' i
     CHECK(startOf(72) == doctest::Approx(0.0));
     CHECK(startOf(60) == doctest::Approx(4.0));
 }
+
+TEST_CASE("transposing the song moves keys, chords and notes once each") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    std::string error;
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    REQUIRE(s.setChords(clock, {ChordPoint{0.0, 0, "maj", -1}, ChordPoint{4.0, 7, "7", 11}}, error));
+
+    ClipNote n;
+    n.pitch = 60;
+    const std::string plain = s.addMidiClip(track, 0.0, 4.0, {n});
+    // Two linked clips share their notes.
+    const std::string linkedA = s.addMidiClip(track, 4.0, 4.0, {n});
+    const std::string linkedB = s.addMidiClip(track, 8.0, 4.0, {n});
+    REQUIRE(s.linkClips({{track, linkedA}, {track, linkedB}}, error));
+    // One pattern in steps of the key, one in note names.
+    const std::string steps = s.addMidiClip(track, 12.0, 4.0, {});
+    REQUIRE(s.setClipPattern(track, steps, "s1 s3", 4.0, error));
+    const std::string names = s.addMidiClip(track, 16.0, 4.0, {});
+    REQUIRE(s.setClipPattern(track, names, "c e", 4.0, error));
+
+    auto clip = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (c.id == id) return c;
+        return Clip{};
+    };
+    auto first = [&](const std::string& id) { return clip(id).notes.empty() ? -1 : clip(id).notes.front().pitch; };
+    const int stepsWas = first(steps), namesWas = first(names);
+    CHECK(s.transposesWithSong(track));
+
+    CHECK(s.transposeSong(2, {}, error) == 5);
+    CHECK(first(plain) == 62);
+    CHECK(first(linkedA) == 62);
+    CHECK(first(linkedB) == 62);
+    CHECK(first(steps) == stepsWas + 2);
+    CHECK(first(names) == namesWas + 2);
+    CHECK_FALSE(clip(steps).pattern.empty());  // still written in steps
+    CHECK(clip(names).pattern.empty());        // plain notes now
+    const auto info = s.state().clocks.front();
+    CHECK(info.keyRoot == 2);
+    CHECK(info.keyScale == "major");
+    REQUIRE(info.chords.size() == 2);
+    CHECK(info.chords[0].root == 2);
+    CHECK(info.chords[1].root == 9);
+    CHECK(info.chords[1].bass == 1);
+
+    // One step to undo.
+    s.undo();
+    CHECK(first(plain) == 60);
+    CHECK(first(linkedB) == 60);
+    CHECK(first(names) == namesWas);
+    CHECK_FALSE(clip(names).pattern.empty());
+    CHECK(s.state().clocks.front().keyRoot == 0);
+    CHECK(s.state().clocks.front().chords[1].root == 7);
+
+    CHECK(s.transposeSong(0, {}, error) == -1);
+    CHECK(s.transposeSong(30, {}, error) == -1);
+    CHECK(s.transposeSong(1, {"nothing"}, error) == -1);
+}

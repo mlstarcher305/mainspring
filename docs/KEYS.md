@@ -96,3 +96,19 @@ at a sample inside the block (the spans live in the clock's `TimeMap`, `keyAt(qu
 - A pattern clip in steps of the key is read in one key, the one where it starts (as the piano roll shows
   one key per clip). A clip that runs across a key change does not change key halfway: split it there.
 - Plugins do not receive the key. WebAssembly modules do: export `sb_harmony` ([WASM.md](WASM.md)).
+
+## Transpose the song
+
+**Edit > Transpose the Song** moves everything to another key in one step: every clock's key, its key
+changes and its chords, and the notes of every MIDI track that plays pitches. Tracks with a drum rack and
+trigger tracks stay as they are, and so do audio clips. A pattern clip written in steps of the key
+(`s1 s3 s5`) follows the new key by itself; a pattern written in note names becomes plain notes, moved like
+the rest. A note that would leave the 128 MIDI notes stays where it is. It is one step to undo.
+
+```js
+await sb.project.transpose({ semitones: -2 });                    // a whole tone down for the singer
+await sb.project.transpose({ semitones: 12, tracks: ["t3"] });    // only the notes on one track, and the keys
+```
+
+Naming `tracks` chooses whose notes move; the keys and chords always move. The engine function is
+`Session::transposeSong` in `engine/src/SessionTranspose.cpp`.

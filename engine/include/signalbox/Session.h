@@ -819,6 +819,17 @@ public:
     // everything in them. Both markers keep their ids. False with `error`
     // when there is no section on that side. One undo step.
     bool moveSection(const std::string& markerId, bool later, std::string& error);
+    // Moves the whole song to another key: every clock's key, key changes and
+    // chords, and the notes of every MIDI clip on `trackIds`, by `semitones`
+    // (-24 to 24, not 0). With no tracks named, every track that
+    // transposesWithSong. A pattern clip written in steps of the key follows
+    // the key; any other pattern clip becomes plain notes. A note that would
+    // leave the 128 MIDI notes stays. Returns how many clips changed, -1 with
+    // `error` when refused. One undo step.
+    int transposeSong(int semitones, const std::vector<std::string>& trackIds, std::string& error);
+    // A MIDI track whose notes are pitches: not a trigger track, and no drum
+    // rack in its slots.
+    bool transposesWithSong(const std::string& trackId) const;
     // The clips on these tracks that overlap [from, to) seconds.
     std::vector<ClipRef> clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
                                       double toSeconds) const;

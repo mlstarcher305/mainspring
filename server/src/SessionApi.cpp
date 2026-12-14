@@ -1117,6 +1117,15 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     };
     api_.on("project.deleteTime", [stretch](const json& p, CallContext&) { return stretch(p, false); });
     api_.on("project.duplicateTime", [stretch](const json& p, CallContext&) { return stretch(p, true); });
+    api_.on("project.transpose", [this](const json& p, CallContext&) {
+        std::vector<std::string> tracks;
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) tracks.push_back(t.get<std::string>());
+        std::string error;
+        const int clips = session_.transposeSong(p["semitones"].get<int>(), tracks, error);
+        if (clips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"semitones", p["semitones"].get<int>()}, {"clips", clips}};
+    });
     api_.on("project.get", [this](const json& p, CallContext&) {
         return projectJson(session_.state(), p.value("document", false));
     });

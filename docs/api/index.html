@@ -203,6 +203,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.insertTime">project.insertTime</a>
 <a href="#project.deleteTime">project.deleteTime</a>
 <a href="#project.duplicateTime">project.duplicateTime</a>
+<a href="#project.transpose">project.transpose</a>
 <a href="#project.get">project.get</a>
 <a href="#project.new">project.new</a>
 <a href="#project.templates">project.templates</a>
@@ -9412,6 +9413,41 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {
     &quot;from&quot;: 2,
     &quot;to&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="project.transpose"><h3>project.transpose</h3><p class="sum">Move the whole song to another key.</p>
+<p class="desc">Every clock's key, key changes and chords move by `semitones`, and so do the notes of every MIDI clip on the tracks that play pitches: MIDI tracks with no drum rack in their slots. Name `tracks` to choose the tracks yourself. A pattern clip written in steps of the key (`s1 s3 s5`) follows the key; any other pattern clip becomes plain notes. A note that would leave the 128 MIDI notes stays where it is. Audio clips do not change. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>semitones</code> <span class="req">required</span></td><td><code>number</code></td><td>How far to move, up (positive) or down. Not 0. <span style="color:var(--muted)">(≥ -24, ≤ 24)</span></td></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>Move the notes on these tracks only. Default: every MIDI track without a drum rack. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ semitones: number; /** How many clips changed. */ clips: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Up a whole tone <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.transpose({ semitones: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.transpose&quot;,
+  &quot;params&quot;: {
+    &quot;semitones&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;semitones&quot;: 2,
+  &quot;clips&quot;: 1
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nowhere is refused</div>
+<pre>await ms.project.transpose({ semitones: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.transpose&quot;,
+  &quot;params&quot;: {
+    &quot;semitones&quot;: 0
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

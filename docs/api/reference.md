@@ -6849,6 +6849,68 @@ await ms.project.duplicateTime({ from: 2, to: 1 });
 // error 1004
 ```
 
+### project.transpose
+
+Move the whole song to another key. Every clock's key, key changes and chords move by `semitones`, and so do the notes of every MIDI clip on the tracks that play pitches: MIDI tracks with no drum rack in their slots. Name `tracks` to choose the tracks yourself. A pattern clip written in steps of the key (`s1 s3 s5`) follows the key; any other pattern clip becomes plain notes. A note that would leave the 128 MIDI notes stays where it is. Audio clips do not change. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `semitones` | `number` | yes | How far to move, up (positive) or down. Not 0. (≥ -24, ≤ 24) |
+| `tracks` | `TrackId[]` | no | Move the notes on these tracks only. Default: every MIDI track without a drum rack. (each 1 to 64 characters) |
+
+Result: `{ semitones: number; /** How many clips changed. */ clips: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Up a whole tone (after clips.addMidi):
+
+```ts
+await ms.project.transpose({ semitones: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.transpose",
+  "params": {
+    "semitones": 2
+  }
+}
+```
+
+```json
+{
+  "semitones": 2,
+  "clips": 1
+}
+```
+
+Example, Nowhere is refused:
+
+```ts
+await ms.project.transpose({ semitones: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.transpose",
+  "params": {
+    "semitones": 0
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### project.get
 
 Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.

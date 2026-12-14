@@ -1562,6 +1562,23 @@ Example, the first two seconds twice:
 signalbox project duplicate-time 0 2
 ```
 
+### signalbox project transpose
+
+Move the whole song to another key.
+
+```
+signalbox project transpose <semitones> [--tracks <json>]
+```
+
+- `<semitones>` (integer): How far to move, up (positive) or down. Not 0.
+- `--tracks` (json): Move the notes on these tracks only. Default: every MIDI track without a drum rack.
+
+Example, up a whole tone:
+
+```sh
+signalbox project transpose 2
+```
+
 ### signalbox project get
 
 Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.

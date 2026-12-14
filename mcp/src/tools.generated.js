@@ -3671,6 +3671,42 @@ export const tools = [
     }
   },
   {
+    "name": "project_transpose",
+    "method": "project.transpose",
+    "description": "Move the whole song to another key.\n\nEvery clock's key, key changes and chords move by `semitones`, and so do the notes of every MIDI clip on the tracks that play pitches: MIDI tracks with no drum rack in their slots. Name `tracks` to choose the tracks yourself. A pattern clip written in steps of the key (`s1 s3 s5`) follows the key; any other pattern clip becomes plain notes. A note that would leave the 128 MIDI notes stays where it is. Audio clips do not change. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Up a whole tone): {\"semitones\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "semitones": {
+          "type": "integer",
+          "minimum": -24,
+          "maximum": 24,
+          "description": "How far to move, up (positive) or down. Not 0."
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 1024,
+          "description": "Move the notes on these tracks only. Default: every MIDI track without a drum rack."
+        }
+      },
+      "required": [
+        "semitones"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "project_get",
     "method": "project.get",
     "description": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",

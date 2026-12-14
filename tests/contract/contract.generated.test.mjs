@@ -682,6 +682,14 @@ describe("project.duplicateTime", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.duplicateTime", { notAParam: 1 }, -32602)));
 });
 
+describe("project.transpose", () => {
+  test("example: Up a whole tone", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8}]}}], (s) => expectResult(s, "project.transpose", {"semitones":2}, {"semitones":2,"clips":1}, [])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8}]}}], (s) => expectEvent(s, "project.transpose", {"semitones":2}, "clips.changed")));
+  test("example: Nowhere is refused", () => withServer([], (s) => expectError(s, "project.transpose", {"semitones":0}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.transpose", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.transpose", { notAParam: 1 }, -32602)));
+});
+
 describe("project.get", () => {
   test("example: Read the project", () => withServer([], (s) => expectResult(s, "project.get", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.get", { notAParam: 1 }, -32602)));

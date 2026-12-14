@@ -3784,6 +3784,18 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdDelete);
         m.addCommandItem(c, cmdQuantize);
         m.addCommandItem(c, cmdCrossfade);
+        {
+            // The whole song in another key: keys, chords and the notes of every track that plays pitches.
+            juce::PopupMenu key;
+            const std::pair<int, const char*> moves[] = {{1, "Up a semitone"},  {-1, "Down a semitone"}, {2, "Up a whole tone"}, {-2, "Down a whole tone"},
+                                                         {5, "Up a fourth"},    {-5, "Down a fourth"},   {12, "Up an octave"},   {-12, "Down an octave"}};
+            for (const auto& [steps, label] : moves)
+                key.addItem(label, !showShown_, false, [this, steps = steps] {
+                    std::string error;
+                    if (session_->transposeSong(steps, {}, error) < 0) log("Transpose: " + juce::String(error));
+                });
+            m.addSubMenu("Transpose the Song", key);
+        }
         m.addSeparator();
         m.addCommandItem(c, cmdBounceNew);
         m.addCommandItem(c, cmdBounceSame);

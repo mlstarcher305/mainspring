@@ -3714,6 +3714,39 @@ export const commands = [
   },
   {
     "namespace": "project",
+    "verb": "transpose",
+    "method": "project.transpose",
+    "summary": "Move the whole song to another key.",
+    "description": "Every clock's key, key changes and chords move by `semitones`, and so do the notes of every MIDI clip on the tracks that play pitches: MIDI tracks with no drum rack in their slots. Name `tracks` to choose the tracks yourself. A pattern clip written in steps of the key (`s1 s3 s5`) follows the key; any other pattern clip becomes plain notes. A note that would leave the 128 MIDI notes stays where it is. Audio clips do not change. One undo step.",
+    "params": [
+      {
+        "name": "semitones",
+        "flag": "semitones",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "How far to move, up (positive) or down. Not 0."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Move the notes on these tracks only. Default: every MIDI track without a drum rack."
+      }
+    ],
+    "example": {
+      "name": "Up a whole tone",
+      "argv": [
+        "project",
+        "transpose",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
     "verb": "get",
     "method": "project.get",
     "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",

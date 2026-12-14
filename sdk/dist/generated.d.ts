@@ -2652,6 +2652,19 @@ export type ProjectDuplicateTimeResult = {
     /** How many seconds were put in, taken out or repeated. */
     length: number;
 };
+/** Parameters of project.transpose. */
+export interface ProjectTransposeParams {
+    /** How far to move, up (positive) or down. Not 0. */
+    semitones: number;
+    /** Move the notes on these tracks only. Default: every MIDI track without a drum rack. */
+    tracks?: TrackId[];
+}
+/** Result of project.transpose. */
+export type ProjectTransposeResult = {
+    semitones: number;
+    /** How many clips changed. */
+    clips: number;
+};
 /** Parameters of project.get. */
 export interface ProjectGetParams {
     /** True to include the full project document (the same JSON as project.json on disk). Default false. */
@@ -4941,6 +4954,10 @@ export interface Methods {
         params: ProjectDuplicateTimeParams;
         result: ProjectDuplicateTimeResult;
     };
+    "project.transpose": {
+        params: ProjectTransposeParams;
+        result: ProjectTransposeResult;
+    };
     "project.get": {
         params: ProjectGetParams;
         result: ProjectGetResult;
@@ -6660,6 +6677,12 @@ export declare class GeneratedApi {
          * Errors: InvalidValue, ShowLocked.
          */
         duplicateTime: (params: ProjectDuplicateTimeParams) => Promise<ProjectDuplicateTimeResult>;
+        /**
+         * Move the whole song to another key.
+         * Every clock's key, key changes and chords move by `semitones`, and so do the notes of every MIDI clip on the tracks that play pitches: MIDI tracks with no drum rack in their slots. Name `tracks` to choose the tracks yourself. A pattern clip written in steps of the key (`s1 s3 s5`) follows the key; any other pattern clip becomes plain notes. A note that would leave the 128 MIDI notes stays where it is. Audio clips do not change. One undo step.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        transpose: (params: ProjectTransposeParams) => Promise<ProjectTransposeResult>;
         /**
          * Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
          */
