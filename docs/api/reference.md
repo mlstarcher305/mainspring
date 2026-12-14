@@ -6272,6 +6272,12 @@ await ms.project.templates();
       "builtin": true
     },
     {
+      "id": "demo",
+      "name": "Demo song",
+      "description": "A short finished lo-fi tune to play, pull apart and change: sixteen bars at 80 BPM.",
+      "builtin": true
+    },
+    {
       "id": "electronic",
       "name": "Electronic",
       "description": "Drums, an 808 bass, a pluck with echoes, a pad, a lead and a riser, with a limiter on the way out, at 126 BPM.",
