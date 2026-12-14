@@ -64,6 +64,14 @@ void SessionApi::bindMarkers() {
         if (made.empty()) throw ApiError(errc::InvalidValue, error);
         return json{{"marker", markerJson(find(made))}, {"from", from}, {"length", to - from}};
     });
+    api_.on("markers.fillSections", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error;
+        const int filled = session_.fillSameSections(id, error);
+        if (filled < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"sections", filled}, {"marker", markerJson(find(id))}};
+    });
     api_.on("markers.removeSection", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

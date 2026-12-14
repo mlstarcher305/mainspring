@@ -3088,6 +3088,22 @@ Example, the verse twice:
 signalbox markers duplicate-section m1
 ```
 
+### signalbox markers fill-sections
+
+Copy a section's clips over every other section of the same name.
+
+```
+signalbox markers fill-sections <id>
+```
+
+- `<id>` (string): The marker the section starts at.
+
+Example, every verse like the first:
+
+```sh
+signalbox markers fill-sections m1
+```
+
 ### signalbox markers remove-section
 
 Take a section out: the stretch from a marker to the next one, with the marker.

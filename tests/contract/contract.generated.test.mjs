@@ -1350,6 +1350,14 @@ describe("markers.duplicateSection", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.duplicateSection", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.fillSections", () => {
+  test("example: Every verse like the first", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":4,"length":4}},{"method":"clips.addMidi","params":{"track":"drums","start":16,"length":8}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}},{"method":"markers.add","params":{"seconds":6,"name":"Verse"}}], (s) => expectResult(s, "markers.fillSections", {"id":"m1"}, {"sections":1,"marker":{"id":"m1","name":"Verse","seconds":2,"colour":null}}, ["/sections","/marker/name","/marker/seconds"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":4,"length":4}},{"method":"clips.addMidi","params":{"track":"drums","start":16,"length":8}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}},{"method":"markers.add","params":{"seconds":6,"name":"Verse"}}], (s) => expectEvent(s, "markers.fillSections", {"id":"m1"}, "clips.changed")));
+  test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.fillSections", {"id":"m9"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.fillSections", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.fillSections", { notAParam: 1 }, -32602)));
+});
+
 describe("markers.removeSection", () => {
   test("example: Take the verse out", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectResult(s, "markers.removeSection", {"id":"m1"}, {"removed":"m1","from":2,"length":2}, ["/removed","/from","/length"])));
   test("emits markers.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectEvent(s, "markers.removeSection", {"id":"m1"}, "markers.changed")));

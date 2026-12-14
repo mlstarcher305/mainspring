@@ -3650,6 +3650,17 @@ export type MarkersDuplicateSectionResult = {
     /** How long the section is, in seconds. */
     length: number;
 };
+/** Parameters of markers.fillSections. */
+export interface MarkersFillSectionsParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+}
+/** Result of markers.fillSections. */
+export type MarkersFillSectionsResult = {
+    /** How many other sections were filled. */
+    sections: number;
+    marker: Marker;
+};
 /** Parameters of markers.removeSection. */
 export interface MarkersRemoveSectionParams {
     /** The marker the section starts at. */
@@ -5477,6 +5488,10 @@ export interface Methods {
         params: MarkersDuplicateSectionParams;
         result: MarkersDuplicateSectionResult;
     };
+    "markers.fillSections": {
+        params: MarkersFillSectionsParams;
+        result: MarkersFillSectionsResult;
+    };
     "markers.removeSection": {
         params: MarkersRemoveSectionParams;
         result: MarkersRemoveSectionResult;
@@ -7218,6 +7233,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         duplicateSection: (params: MarkersDuplicateSectionParams) => Promise<MarkersDuplicateSectionResult>;
+        /**
+         * Copy a section's clips over every other section of the same name.
+         * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. Every other section whose marker has the same name is cleared and gets copies of this section's clips, each as far into its section as the original is into this one: write the verse once, then fill every Verse with it. A section shorter than this one gets as much as fits, the last clip cut at its end; a longer one is left empty after the copies. Clips that cross this section's edges are cut there first. Markers, chords, tempo and meter stay as they are, and automation is copied with the clips when automation follows clips. One undo step. Refused when the marker has no name or no other section carries it.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        fillSections: (params: MarkersFillSectionsParams) => Promise<MarkersFillSectionsResult>;
         /**
          * Take a section out: the stretch from a marker to the next one, with the marker.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.

@@ -66,6 +66,12 @@ Right-click a marker:
   copies, so they have new ids. Over the API this is
   `markers.moveSection` with `direction` `later` or `earlier`.
 
+- **Copy this section to the others of its name** clears every other section whose marker has the same name
+  and puts copies of this section's clips there: write the verse once, then fill every Verse with it. A
+  shorter section gets as much as fits and a longer one stays empty after the copies. Only clips are copied
+  (with their automation when automation follows clips); markers, chords and tempo stay. Over the API this is
+  `markers.fillSections {id}`, which returns how many sections were filled.
+
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.
 

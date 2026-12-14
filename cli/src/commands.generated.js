@@ -6912,6 +6912,31 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "fill-sections",
+    "method": "markers.fillSections",
+    "summary": "Copy a section's clips over every other section of the same name.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. Every other section whose marker has the same name is cleared and gets copies of this section's clips, each as far into its section as the original is into this one: write the verse once, then fill every Verse with it. A section shorter than this one gets as much as fits, the last clip cut at its end; a longer one is left empty after the copies. Clips that cross this section's edges are cut there first. Markers, chords, tempo and meter stay as they are, and automation is copied with the clips when automation follows clips. One undo step. Refused when the marker has no name or no other section carries it.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      }
+    ],
+    "example": {
+      "name": "Every verse like the first",
+      "argv": [
+        "markers",
+        "fill-sections",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "remove-section",
     "method": "markers.removeSection",
     "summary": "Take a section out: the stretch from a marker to the next one, with the marker.",

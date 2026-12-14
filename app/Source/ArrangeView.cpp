@@ -838,6 +838,18 @@ private:
             std::string error;
             if (safe && safe->owner_.host_.session().duplicateSection(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
         });
+        {
+            // Only when another section carries this one's name.
+            bool twin = false;
+            for (const auto& x : all) {
+                double f = 0.0, t2 = 0.0;
+                if (x.id != marker.id && !marker.name.empty() && x.name == marker.name && owner_.host_.session().sectionRange(x.id, f, t2)) twin = true;
+            }
+            menu.addItem("Copy this section to the others of its name", open && section && twin, false, [safe, marker] {
+                std::string error;
+                if (safe && safe->owner_.host_.session().fillSameSections(marker.id, error) < 0) safe->owner_.host_.log(juce::String(error));
+            });
+        }
         for (const bool later : {false, true}) {
             // Only when there is a section on that side to swap with.
             bool neighbour = false;

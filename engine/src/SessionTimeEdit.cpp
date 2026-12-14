@@ -231,6 +231,74 @@ std::string Session::duplicateSection(const std::string& markerId, std::string& 
     return addMarker(to, marker.name, marker.colour);
 }
 
+int Session::fillSameSections(const std::string& markerId, std::string& error) {
+    double a = 0.0, b = 0.0;
+    if (!sectionRange(markerId, a, b)) {
+        error = "No section starts at marker '" + markerId + "'";
+        return -1;
+    }
+    std::string name;
+    for (const auto& m : markers())
+        if (m.id == markerId) name = m.name;
+    struct Target {
+        double from, to;
+    };
+    std::vector<Target> targets;
+    for (const auto& m : markers()) {
+        double c = 0.0, d = 0.0;
+        if (m.id != markerId && !name.empty() && m.name == name && sectionRange(m.id, c, d)) targets.push_back({c, d});
+    }
+    if (targets.empty()) {
+        error = name.empty() ? "The section's marker has no name to match" : "No other section is called '" + name + "'";
+        return -1;
+    }
+    EditScope editScope(*this, "Fill sections");
+    std::vector<std::string> all;
+    for (const auto& t : tracks_) all.push_back(t.id);
+    splitClipsAt(clipsBetween(all, a, b), {a, b});
+    // What lies wholly inside the section is what gets copied.
+    std::vector<ClipRef> source;
+    for (const auto& r : clipsBetween(all, a, b)) {
+        const TrackModel* m = findModel(r.track);
+        if (!m) continue;
+        for (const auto& c : m->clips)
+            if (c.id == r.clip && secondsAt(m->clock, c.start) >= a - 1e-4 && secondsAt(m->clock, clipEndQuarter(*m, c)) <= b + 1e-4)
+                source.push_back(r);
+    }
+    for (const auto& target : targets) {
+        clearTime(all, target.from, target.to);
+        for (const auto& r : source) {
+            TrackModel* m = findModel(r.track);
+            Clip copy;
+            bool found = false;
+            for (const auto& c : m->clips)
+                if (c.id == r.clip) {
+                    copy = c;
+                    found = true;
+                }
+            if (!found) continue;
+            const double into = secondsAt(m->clock, copy.start) - a;
+            if (into > target.to - target.from - 1e-4) continue;  // it starts past the end of a shorter section
+            const double from = copy.start, end = clipEndQuarter(*m, copy);
+            const double at = quarterAt(m->clock, target.from + into), until = quarterAt(m->clock, target.to);
+            copy.id = newClipId();
+            copy.start = at;
+            const std::string id = copy.id;
+            m->clips.push_back(std::move(copy));
+            // Cut to the section before anything else: nothing is in its way once it is cut.
+            const bool cut = clipEnd(r.track, id) > until + 1e-9;
+            if (cut && !trimClip(r.track, id, at, until)) {
+                m = findModel(r.track);
+                std::erase_if(m->clips, [&](const Clip& c) { return c.id == id; });
+                continue;
+            }
+            if (automationFollowsClips()) shiftAutomation(r.track, from, cut ? from + (until - at) : end, at - from, true);
+            clipsChanged(*findModel(r.track));
+        }
+    }
+    return static_cast<int>(targets.size());
+}
+
 bool Session::deleteSection(const std::string& markerId, std::string& error) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to)) {

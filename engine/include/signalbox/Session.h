@@ -847,6 +847,13 @@ public:
     // marker with the section's name and colour. Returns that marker's id, ""
     // with `error` when refused. One undo step.
     std::string duplicateSection(const std::string& markerId, std::string& error);
+    // Copies the clips of a marker's section over every other section whose
+    // marker has the same name: each of those is cleared first, the copies
+    // sit as far into it as they sit into this one, and a section shorter
+    // than this one gets as much as fits. Clips that cross this section's
+    // edges are cut there. Markers, chords and tempo stay. One undo step.
+    // Returns how many sections were filled, or -1 with a reason.
+    int fillSameSections(const std::string& markerId, std::string& error);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with

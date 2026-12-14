@@ -3877,3 +3877,53 @@ TEST_CASE("a song's form becomes markers on the bar lines of a clock") {
     CHECK(s.writeSongForm("nothing", "Verse 8", 0.0, error).empty());
     CHECK(s.history().undo.size() == before);
 }
+
+TEST_CASE("a section's clips are copied over the other sections of its name") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    ClipNote n;
+    n.pitch = 60;
+    s.addMidiClip(track, 0.0, 6.0, {n});  // crosses the end of the first verse at quarter 4
+    n.pitch = 72;
+    s.addMidiClip(track, 8.0, 3.0, {n});   // what the second verse held
+    s.addMidiClip(track, 12.0, 4.0, {n});  // after it, so the second verse has an end
+    const std::string verse = s.addMarker(sec(0.0), "Verse");
+    const std::string bridge = s.addMarker(sec(4.0), "Bridge");
+    s.addMarker(sec(8.0), "Verse");
+    const std::string unnamed = s.addMarker(sec(12.0), "");
+    auto starts = [&] {
+        std::vector<std::pair<double, int>> out;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips) out.push_back({c.start, c.notes.empty() ? -1 : c.notes[0].pitch});
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+
+    const size_t steps = s.history().undo.size();
+    std::string error;
+    CHECK(s.fillSameSections(bridge, error) == -1);   // no other Bridge
+    CHECK(s.fillSameSections(unnamed, error) == -1);  // no name to match
+    CHECK(s.fillSameSections("nothing", error) == -1);
+    CHECK(s.history().undo.size() == steps);
+
+    REQUIRE_MESSAGE(s.fillSameSections(verse, error) == 1, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    // The long clip is cut at the verse's end; its first part is copied to quarter 8, where the old clip went.
+    const auto now = starts();
+    REQUIRE(now.size() == 4);
+    CHECK(now[0] == std::pair<double, int>{0.0, 60});
+    CHECK(now[1].first == doctest::Approx(4.0));
+    CHECK(now[2] == std::pair<double, int>{8.0, 60});
+    CHECK(now[3] == std::pair<double, int>{12.0, 72});
+    CHECK(s.markers().size() == 4);
+
+    s.undo();
+    CHECK(starts().size() == 3);
+}
