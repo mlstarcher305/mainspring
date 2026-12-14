@@ -23675,7 +23675,8 @@
                 "id": "m1",
                 "seconds": 2,
                 "name": "Verse",
-                "colour": null
+                "colour": null,
+                "end": null
               },
               "from": 2,
               "length": 4
@@ -23826,7 +23827,8 @@
                 "id": "m3",
                 "seconds": 4,
                 "name": "Bridge",
-                "colour": null
+                "colour": null,
+                "end": null
               },
               "from": 4,
               "length": 4

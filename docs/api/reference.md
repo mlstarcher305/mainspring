@@ -14040,7 +14040,8 @@ await ms.markers.resizeSection({ id: "m1" });
     "id": "m1",
     "seconds": 2,
     "name": "Verse",
-    "colour": null
+    "colour": null,
+    "end": null
   },
   "from": 2,
   "length": 4
@@ -14111,7 +14112,8 @@ await ms.markers.insertSection({ before: "m2", bars: 2, name: "Bridge" });
     "id": "m3",
     "seconds": 4,
     "name": "Bridge",
-    "colour": null
+    "colour": null,
+    "end": null
   },
   "from": 4,
   "length": 4
