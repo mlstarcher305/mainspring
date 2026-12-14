@@ -69,6 +69,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Gated Room | `modules/effects/gatedroom.dsp` | Gated reverb: every hit opens a big room that is cut off a moment later, the 1980s drum sound |
 | Reverse | `modules/effects/reverse.dsp` | Backwards echo: plays each beat of what just went by the wrong way round, so plucks swell up to their attack |
 | Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
+| Step Filter | `modules/effects/stepfilter.dsp` | A low-pass filter that jumps through sixteen-step patterns in time with the track's clock, for bubbling chords and loops that open and shut |
 | Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Clipper | `modules/effects/clipper.dsp` | Cuts the tops off peaks so drums and whole mixes can go louder with no pumping and no delay |
@@ -1063,6 +1064,36 @@ beats wherever playback starts.
 
 The backwards sound of a piece is heard during the next one, so it is always between one and two pieces late.
 For repeats that play backwards at a chosen pitch use Grains, and for a caught moment played again use Stutter.
+
+### Step Filter
+
+A low-pass filter that jumps from one setting to the next in a rhythm. Sixteen steps go by in time with the
+track's own clock, and each step puts the filter at one of eight heights between `low` and `range` octaves
+above it. The steps sit on the clock's grid wherever playback starts. For a filter that sweeps smoothly use
+Filter, and for steps that open and shut the sound itself use Chop.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pattern | see below | Zigzag | The height of the filter on each of the sixteen steps |
+| step | Eighth, Sixteenth, Thirty-second | Sixteenth | How long a step is |
+| low | 40 to 2000 Hz | 250 | Where the filter is on the lowest step |
+| range | 0 to 6 octaves | 4 | How far above `low` the highest step is; 0 holds the filter still |
+| resonance | 0 to 1 | 0.5 | How much the filter rings at the place it is |
+| glide | 1 to 200 ms | 8 | How long the filter takes to get to each new step |
+| mix | 0 to 1 | 1 | 1 = only the filtered sound |
+
+The patterns, with each step's height from 0 (at `low`) to 7 (at the top of the range):
+
+| Pattern | Steps |
+| --- | --- |
+| Up | `0123 4567 0123 4567` |
+| Down | `7654 3210 7654 3210` |
+| Up and down | `0246 7642 0246 7642` |
+| High and low | `0707 0707 0707 0707` |
+| Zigzag | `0415 2637 0415 2637` |
+| Tresillo | `7005 0070 7005 0070` |
+| Wander | `3526 1472 5063 1742` |
+| Long climb | `0011 2233 4455 6677` |
 
 ### Chop
 

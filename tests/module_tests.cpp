@@ -1029,6 +1029,11 @@ TEST_SUITE("modules") {
         CHECK(rms(chopped, 0.02, 0.11) > full * 0.95);
         CHECK(rms(chopped, 0.14, 0.24) > full * 0.95);
         CHECK(rms(chopped, 0.39, 0.49) < full * 0.05);
+        // Step Filter, high and low in sixteenths: half a beat in is its third step, a low one, and the
+        // step after it is high.
+        const auto steps = from("effects/stepfilter.dsp", {{"pattern", 3.f}, {"low", 200.f}, {"range", 6.f}, {"resonance", 0.f}, {"glide", 1.f}}, 0.5);
+        CHECK(rms(steps, 0.02, 0.11) < full * 0.05);
+        CHECK(rms(steps, 0.145, 0.24) > full * 0.9);
         // Reverse, a quarter at a time: started half a beat in, the first piece ends on the beat a quarter
         // of a second in, and the one after it plays back the quarter second heard so far and then nothing.
         const auto back = from("effects/reverse.dsp", {{"mix", 1.f}, {"soft", 0.f}, {"tone", 18000.f}}, 0.5);
@@ -1107,6 +1112,77 @@ TEST_SUITE("modules") {
         CHECK(peak(ref.audio) < 1.0);
         checkReference("reverse", ref.audio);
         checkSpeed("reverse", ref);
+    }
+
+    TEST_CASE("step filter: a low-pass that jumps through a pattern of heights in time with the track's tempo") {
+        const auto in = sine(2000.0, 4.0, 0.5);
+        const double full = rms(in, 1.0, 3.0);
+        auto stepped = [&](std::map<std::string, float> p, double bpm = 120.0, const AudioData* input = nullptr) {
+            auto a = render(*load("effects/stepfilter.dsp", std::move(p)).processor, 4.0, input ? input : &in, {}, bpm).audio;
+            CHECK(allFinite(a));
+            return a;
+        };
+        // Mix 0 leaves the sound alone.
+        CHECK(rms(stepped({{"mix", 0.f}}), 1.0, 3.0) == doctest::Approx(full).epsilon(0.005));
+        // High and low: 200 Hz on the first step, five octaves up (6.4 kHz) on the next. At 120 BPM a
+        // sixteenth is an eighth of a second and a bar starts at 2 s. A 2 kHz tone is shut out of the
+        // low steps and passes the high ones.
+        const std::map<std::string, float> hilo{{"pattern", 3.f}, {"low", 200.f}, {"range", 5.f}, {"resonance", 0.f}, {"glide", 1.f}};
+        const auto h = stepped(hilo);
+        CHECK(rms(h, 2.02, 2.115) < full * 0.03);
+        CHECK(rms(h, 2.145, 2.24) > full * 0.9);
+        CHECK(rms(h, 2.27, 2.365) < full * 0.03);
+        // At half the tempo everything takes twice as long.
+        const auto slow = stepped(hilo, 60.0);
+        CHECK(rms(slow, 2.02, 2.24) < full * 0.03);
+        CHECK(rms(slow, 2.27, 2.49) > full * 0.9);
+        // Eighth steps are twice as long, thirty-seconds half as long.
+        auto h8 = hilo, h32 = hilo;
+        h8["step"] = 0.f;
+        h32["step"] = 2.f;
+        CHECK(rms(stepped(h8), 2.145, 2.24) < full * 0.03);
+        CHECK(rms(stepped(h32), 2.08, 2.12) > full * 0.9);
+        // Range 0 keeps the filter at `low` on every step, and `low` moves it.
+        auto flat = hilo;
+        flat["range"] = 0.f;
+        CHECK(rms(stepped(flat), 2.145, 2.24) < full * 0.03);
+        flat["low"] = 2000.f;
+        CHECK(rms(stepped(flat), 2.145, 2.24) > full * 0.5);
+        // The long climb goes up a height every two steps: each pair lets more of the tone through.
+        auto climb = hilo;
+        climb["pattern"] = 7.f;
+        climb["range"] = 3.f;
+        const auto c = stepped(climb);
+        double last = 0;
+        for (int pair = 0; pair < 8; ++pair) {
+            const double level = rms(c, 2.02 + pair * 0.25, 2.23 + pair * 0.25);
+            CAPTURE(pair);
+            CHECK(level > last * 1.15);
+            last = level;
+        }
+        // Heights are equal musical distances: zigzag's second step is height 4 of 7. With `low` at
+        // 250 Hz and 7 octaves that would be 4 kHz; here 3.5 octaves puts it at 1 kHz, an octave under the tone.
+        const auto z = stepped({{"pattern", 4.f}, {"low", 250.f}, {"range", 3.5f}, {"resonance", 0.f}, {"glide", 1.f}});
+        CHECK(rms(z, 2.145, 2.24) == doctest::Approx(full * 0.25).epsilon(0.1));
+        // Resonance rings at the place the filter is: a tone there comes through stronger than one below it.
+        const auto under = sine(500.0, 4.0, 0.5);
+        auto ringing = flat;
+        ringing["resonance"] = 1.f;
+        const double atPlace = rms(stepped(ringing), 2.0, 3.0), below = rms(stepped(ringing, 120.0, &under), 2.0, 3.0);
+        CHECK(atPlace > below * 3.0);
+        auto plainFlat = flat;
+        CHECK(rms(stepped(plainFlat), 2.0, 3.0) < rms(stepped(plainFlat, 120.0, &under), 2.0, 3.0));
+        // Glide: just after a step up the filter is still on its way.
+        auto sliding = hilo;
+        sliding["glide"] = 100.f;
+        CHECK(rms(stepped(sliding), 2.13, 2.15) < rms(h, 2.13, 2.15) * 0.5);
+
+        const auto played = phrase(4.0);
+        auto ref = render(*load("effects/stepfilter.dsp", {{"resonance", 0.7f}}).processor, 4.0, &played);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("stepfilter", ref.audio);
+        checkSpeed("step filter", ref);
     }
 
     TEST_CASE("chop: the sound is let through on the open steps of a pattern in time with the track's tempo") {
