@@ -646,6 +646,12 @@ public:
     // "Divide notes"). Returns how many notes were divided, or -1 when there
     // is no such MIDI clip or parts is not from 2 to 64.
     int divideClipNotes(const std::string& trackId, const std::string& clipId, int parts, const std::vector<int>& which = {});
+    // Note lengths of a MIDI clip (see changeNoteLengths; undoable, "Note
+    // lengths") and joining touching notes of one pitch (see joinNotes;
+    // undoable, "Join notes"). Each returns how many notes changed or went
+    // away, or -1 when there is no such MIDI clip or the values make no sense.
+    int setClipNoteLengths(const std::string& trackId, const std::string& clipId, double scale, double fixed, const std::vector<int>& which = {});
+    int joinClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<int>& which = {});
     // Makes a MIDI clip twice as long by writing what it plays a second time
     // after itself, ready to vary: the notes and controller points of its
     // content (its loop when it loops, else the part the clip shows) are

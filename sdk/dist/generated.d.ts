@@ -2155,6 +2155,40 @@ export type ClipsDivideNotesResult = {
     divided: number;
     clip: Clip;
 };
+/** Parameters of clips.joinNotes. */
+export interface ClipsJoinNotesParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.joinNotes. */
+export type ClipsJoinNotesResult = {
+    /** How many notes went away. */
+    joined: number;
+    clip: Clip;
+};
+/** Parameters of clips.setNoteLengths. */
+export interface ClipsSetNoteLengthsParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How many times as long each note becomes. */
+    scale?: number;
+    /** The length for every note, in quarters. */
+    length?: number;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.setNoteLengths. */
+export type ClipsSetNoteLengthsResult = {
+    /** How many notes changed. */
+    changed: number;
+    clip: Clip;
+};
 /** Parameters of clips.setVelocities. */
 export interface ClipsSetVelocitiesParams {
     /** The track's id. */
@@ -4735,6 +4769,14 @@ export interface Methods {
         params: ClipsDivideNotesParams;
         result: ClipsDivideNotesResult;
     };
+    "clips.joinNotes": {
+        params: ClipsJoinNotesParams;
+        result: ClipsJoinNotesResult;
+    };
+    "clips.setNoteLengths": {
+        params: ClipsSetNoteLengthsParams;
+        result: ClipsSetNoteLengthsResult;
+    };
     "clips.setVelocities": {
         params: ClipsSetVelocitiesParams;
         result: ClipsSetVelocitiesResult;
@@ -5995,6 +6037,18 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         divideNotes: (params: ClipsDivideNotesParams) => Promise<ClipsDivideNotesResult>;
+        /**
+         * Join a MIDI clip's touching notes of the same pitch into one.
+         * Notes of one pitch that touch or overlap become a single note from the first start to the last end, with the first one's velocity, chance and expression. It undoes `clips.divideNotes` and clears doubled notes left by recording over a part. Indices of notes change afterwards: read them from the returned clip. One undo step ("Join notes").
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        joinNotes: (params: ClipsJoinNotesParams) => Promise<ClipsJoinNotesResult>;
+        /**
+         * Make a MIDI clip's notes shorter or longer, or all one length.
+         * Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setNoteLengths: (params: ClipsSetNoteLengthsParams) => Promise<ClipsSetNoteLengthsResult>;
         /**
          * Make a MIDI clip's notes louder or softer, or shape them into a crescendo.
          * Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip.

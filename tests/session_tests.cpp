@@ -3289,3 +3289,65 @@ TEST_CASE("dividing notes turns each into equal parts in the same time") {
     for (const auto& t : s.state().tracks)
         if (t.id == track) CHECK(t.clips[0].notes.size() == 1);
 }
+
+TEST_CASE("note lengths are scaled or set, and touching notes of one pitch are joined") {
+    using namespace signalbox;
+    auto note = [](double start, double length, int pitch, float velocity = 0.8f) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        n.velocity = velocity;
+        return n;
+    };
+    std::vector<ClipNote> notes{note(0, 1, 60), note(1, 2, 64), note(3, 0.02, 67)};
+    CHECK(changeNoteLengths(notes, {}, 0.5) == 3);
+    CHECK(notes[0].length == doctest::Approx(0.5));
+    CHECK(notes[1].length == doctest::Approx(1.0));
+    CHECK(notes[2].length == doctest::Approx(1.0 / 64.0));  // never shorter than that
+    CHECK(notes[1].start == doctest::Approx(1.0));
+    // One length for the chosen notes; one already that long is not counted.
+    CHECK(changeNoteLengths(notes, {0, 1}, 1.0, 1.0) == 1);
+    CHECK(notes[0].length == doctest::Approx(1.0));
+    CHECK(changeNoteLengths(notes, {}, 0.0) == 0);
+    CHECK(changeNoteLengths(notes, {}, 1.0) == 0);
+
+    // Join: a divided note comes back, overlapping doubles become one, other pitches and gaps stay.
+    notes = {note(0, 0.5, 60, 0.3f), note(2, 1, 60), note(0.5, 0.5, 60, 0.9f), note(0, 1, 64), note(0.25, 1.5, 64), note(1.0, 0.5, 60)};
+    CHECK(joinNotes(notes) == 3);
+    REQUIRE(notes.size() == 3);
+    CHECK(notes[0].pitch == 60);
+    CHECK(notes[0].start == doctest::Approx(0.0));
+    CHECK(notes[0].length == doctest::Approx(1.5));
+    CHECK(notes[0].velocity == doctest::Approx(0.3f));  // the first one's
+    CHECK(notes[1].start == doctest::Approx(2.0));       // after a gap: left alone
+    CHECK(notes[2].pitch == 64);
+    CHECK(notes[2].length == doctest::Approx(1.75));
+    CHECK(joinNotes(notes) == 0);
+    // Only among the chosen notes.
+    notes = {note(0, 1, 60), note(1, 1, 60), note(2, 1, 60)};
+    CHECK(joinNotes(notes, {1, 2}) == 1);
+    REQUIRE(notes.size() == 2);
+    CHECK(notes[1].length == doctest::Approx(2.0));
+
+    // On a clip: divide then join gives the note back; each is one undo step.
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string clip = s.addMidiClip(track, 0.0, 4.0, {note(0, 2, 60)});
+    auto count = [&] {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track) return t.clips[0].notes.size();
+        return size_t{0};
+    };
+    REQUIRE(s.divideClipNotes(track, clip, 4) == 1);
+    const size_t steps = s.history().undo.size();
+    CHECK(s.joinClipNotes(track, clip) == 3);
+    CHECK(count() == 1);
+    CHECK(s.joinClipNotes(track, clip) == 0);
+    CHECK(s.setClipNoteLengths(track, clip, 0.5, 0.0) == 1);
+    CHECK(s.history().undo.size() == steps + 2);
+    CHECK(s.setClipNoteLengths(track, clip, 0.0, 0.0) == -1);
+    CHECK(s.setClipNoteLengths(track, clip, 1.0, -1.0) == -1);
+    CHECK(s.joinClipNotes(track, "nothing") == -1);
+}

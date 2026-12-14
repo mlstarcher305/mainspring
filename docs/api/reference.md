@@ -3906,6 +3906,185 @@ await ms.clips.divideNotes({ track: "drums", clip: "nope" });
 // error 1001
 ```
 
+### clips.joinNotes
+
+Join a MIDI clip's touching notes of the same pitch into one. Notes of one pitch that touch or overlap become a single note from the first start to the last end, with the first one's velocity, chance and expression. It undoes `clips.divideNotes` and clears doubled notes left by recording over a part. Indices of notes change afterwards: read them from the returned clip. One undo step ("Join notes").
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes went away. */ joined: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Two touching notes become one (after clips.addMidi):
+
+```ts
+await ms.clips.joinNotes({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.joinNotes",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "joined": 1,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 2,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.joinNotes({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.joinNotes",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.setNoteLengths
+
+Make a MIDI clip's notes shorter or longer, or all one length. Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `scale` | `number` | no | How many times as long each note becomes. (> 0, ≤ 64) |
+| `length` | `number` | no | The length for every note, in quarters. (> 0, ≤ 4096) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes changed. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Staccato (after clips.addMidi):
+
+```ts
+await ms.clips.setNoteLengths({ track: "drums", clip: "c1", scale: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setNoteLengths",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "scale": 0.5
+  }
+}
+```
+
+```json
+{
+  "changed": 3,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 1,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, Neither scale nor length is refused (after clips.addMidi):
+
+```ts
+await ms.clips.setNoteLengths({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setNoteLengths",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.setVelocities
 
 Make a MIDI clip's notes louder or softer, or shape them into a crescendo. Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip.

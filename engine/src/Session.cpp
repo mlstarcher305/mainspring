@@ -1947,6 +1947,17 @@ int Session::divideClipNotes(const std::string& trackId, const std::string& clip
                          [&](std::vector<ClipNote>& notes) { return divideNotes(notes, which, parts); });
 }
 
+int Session::setClipNoteLengths(const std::string& trackId, const std::string& clipId, double scale, double fixed,
+                                const std::vector<int>& which) {
+    if (!std::isfinite(scale) || !std::isfinite(fixed) || fixed < 0.0 || (!(fixed > 0.0) && !(scale > 0.0))) return -1;
+    return editClipNotes(trackId, clipId, "Note lengths",
+                         [&](std::vector<ClipNote>& notes) { return changeNoteLengths(notes, which, scale, fixed); });
+}
+
+int Session::joinClipNotes(const std::string& trackId, const std::string& clipId, const std::vector<int>& which) {
+    return editClipNotes(trackId, clipId, "Join notes", [&](std::vector<ClipNote>& notes) { return joinNotes(notes, which); });
+}
+
 int Session::changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
                                   const std::vector<int>& which) {
     return editClipNotes(trackId, clipId, "Velocity",

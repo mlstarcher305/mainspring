@@ -991,6 +991,22 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const int divided = session_.divideClipNotes(t, c, p.value("parts", 2), which);
         return json{{"divided", std::max(0, divided)}, {"clip", clipById(t, c)}};
     });
+    api_.on("clips.setNoteLengths", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        if (p.contains("scale") == p.contains("length")) throw ApiError(errc::InvalidValue, "Give scale or length, one of them");
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        const int changed = session_.setClipNoteLengths(t, c, p.value("scale", 1.0), p.value("length", 0.0), which);
+        return json{{"changed", std::max(0, changed)}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.joinNotes", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"joined", 0}, {"clip", clipById(t, c)}};
+        return json{{"joined", std::max(0, session_.joinClipNotes(t, c, which))}, {"clip", clipById(t, c)}};
+    });
     api_.on("clips.setVelocities", [this, whichNotes](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");

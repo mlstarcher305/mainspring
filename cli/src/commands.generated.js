@@ -2099,6 +2099,108 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "join-notes",
+    "method": "clips.joinNotes",
+    "summary": "Join a MIDI clip's touching notes of the same pitch into one.",
+    "description": "Notes of one pitch that touch or overlap become a single note from the first start to the last end, with the first one's velocity, chance and expression. It undoes `clips.divideNotes` and clears doubled notes left by recording over a part. Indices of notes change afterwards: read them from the returned clip. One undo step (\"Join notes\").",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Two touching notes become one",
+      "argv": [
+        "clips",
+        "join-notes",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "set-note-lengths",
+    "method": "clips.setNoteLengths",
+    "summary": "Make a MIDI clip's notes shorter or longer, or all one length.",
+    "description": "Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step (\"Note lengths\").",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "scale",
+        "flag": "scale",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "How many times as long each note becomes."
+      },
+      {
+        "name": "length",
+        "flag": "length",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The length for every note, in quarters."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Staccato",
+      "argv": [
+        "clips",
+        "set-note-lengths",
+        "drums",
+        "c1",
+        "--scale",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-velocities",
     "method": "clips.setVelocities",
     "summary": "Make a MIDI clip's notes louder or softer, or shape them into a crescendo.",

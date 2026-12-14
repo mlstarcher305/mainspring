@@ -1633,6 +1633,18 @@ void PianoRoll::showTools() {
         for (int i = 0; i < 4; ++i) divide.addItem(60 + i, "Into " + juce::String(parts[i]));
         m.addSubMenu("Divide each note", divide);
     }
+    m.addItem(64, "Join touching notes of the same pitch");
+    {
+        // Ids 70..74: note lengths.
+        juce::PopupMenu length;
+        length.addItem(70, "Staccato: half as long");
+        length.addItem(71, "Twice as long");
+        length.addSeparator();
+        length.addItem(72, "A sixteenth each");
+        length.addItem(73, "An eighth each");
+        length.addItem(74, "A quarter each");
+        m.addSubMenu("Length", length);
+    }
     m.addItem(40, "Reverse: play the notes backwards");
     m.addItem(41, "Invert: turn the notes upside down");
     juce::PopupMenu velocity;
@@ -1692,6 +1704,19 @@ void PianoRoll::showTools() {
             const std::vector<int> which(self.selected_.begin(), self.selected_.end());
             // The notes' places in the list change, so the selection cannot be kept.
             if (self.session_.divideClipNotes(self.trackId_, self.clipId_, parts[r - 60], which) > 0) self.selected_.clear();
+            return;
+        }
+        if (r == 64) {
+            const std::vector<int> which(self.selected_.begin(), self.selected_.end());
+            // The notes' places in the list change, so the selection cannot be kept.
+            if (self.session_.joinClipNotes(self.trackId_, self.clipId_, which) > 0) self.selected_.clear();
+            return;
+        }
+        if (r >= 70 && r <= 74) {
+            const double scale = r == 70 ? 0.5 : r == 71 ? 2.0 : 1.0;
+            const double fixed = r == 72 ? 0.25 : r == 73 ? 0.5 : r == 74 ? 1.0 : 0.0;
+            self.session_.setClipNoteLengths(self.trackId_, self.clipId_, scale, fixed,
+                                             std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
         if (r == 40 || r == 41) {

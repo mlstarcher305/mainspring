@@ -43,6 +43,12 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   a held hi-hat becomes a roll and a long chord becomes a pulse. With notes selected only they are divided.
   The pieces keep the note's pitch and velocity. From the API: `clips.divideNotes {track, clip, parts?,
   notes?}` with 2 to 64 parts.
+- **Join touching notes of the same pitch.** Notes of one pitch that touch or overlap become a single note.
+  It undoes Divide, and clears the doubled notes left by recording over a part. From the API:
+  `clips.joinNotes {track, clip, notes?}`.
+- **Length.** Staccato (half as long), twice as long, or every note a sixteenth, an eighth or a quarter.
+  Starts stay where they are. From the API: `clips.setNoteLengths {track, clip, scale?, length?, notes?}`
+  with `scale` (times as long) or `length` (quarters), one of them.
 - **Reverse** and **Invert.** Reverse plays the notes backwards within the stretch they cover, from the
   first start to the last end; each keeps its length. Invert turns the line upside down around the middle of
   its lowest and highest notes, so it stays in the same range (C E G becomes G D# C). From the API:

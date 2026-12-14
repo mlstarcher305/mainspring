@@ -251,6 +251,45 @@ int divideNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, int
     return divided;
 }
 
+int changeNoteLengths(std::vector<ClipNote>& notes, const std::vector<int>& which, double scale, double fixed) {
+    if (!std::isfinite(scale) || !std::isfinite(fixed) || (!(fixed > 0.0) && !(scale > 0.0))) return 0;
+    int changed = 0;
+    for (size_t i : chosenNotes(notes, which)) {
+        const double next = std::clamp(fixed > 0.0 ? fixed : notes[i].length * scale, 1.0 / 64.0, 4096.0);
+        if (std::abs(next - notes[i].length) < 1e-9) continue;
+        notes[i].length = next;
+        ++changed;
+    }
+    return changed;
+}
+
+int joinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which) {
+    auto chosen = chosenNotes(notes, which);
+    // By pitch, then by start: each note is joined to the run before it when it starts inside or at its end.
+    std::stable_sort(chosen.begin(), chosen.end(), [&](size_t a, size_t b) {
+        return notes[a].pitch != notes[b].pitch ? notes[a].pitch < notes[b].pitch : notes[a].start < notes[b].start;
+    });
+    std::vector<bool> gone(notes.size(), false);
+    int removed = 0;
+    size_t run = notes.size();
+    for (size_t i : chosen) {
+        if (run < notes.size() && notes[run].pitch == notes[i].pitch && notes[i].start <= notes[run].start + notes[run].length + 1e-6) {
+            notes[run].length = std::max(notes[run].length, notes[i].start + notes[i].length - notes[run].start);
+            gone[i] = true;
+            ++removed;
+        } else {
+            run = i;
+        }
+    }
+    if (removed == 0) return 0;
+    std::vector<ClipNote> out;
+    out.reserve(notes.size() - static_cast<size_t>(removed));
+    for (size_t i = 0; i < notes.size(); ++i)
+        if (!gone[i]) out.push_back(std::move(notes[i]));
+    notes = std::move(out);
+    return removed;
+}
+
 int mirrorNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteMirror axis) {
     const auto chosen = chosenNotes(notes, which);
     if (chosen.empty()) return 0;

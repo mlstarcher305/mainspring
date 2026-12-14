@@ -869,6 +869,44 @@ Example, the second note into four:
 signalbox clips divide-notes drums c1 --parts 4 --notes '[1]'
 ```
 
+### signalbox clips join-notes
+
+Join a MIDI clip's touching notes of the same pitch into one.
+
+```
+signalbox clips join-notes <track> <clip> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, two touching notes become one:
+
+```sh
+signalbox clips join-notes drums c1
+```
+
+### signalbox clips set-note-lengths
+
+Make a MIDI clip's notes shorter or longer, or all one length.
+
+```
+signalbox clips set-note-lengths <track> <clip> [--scale <number>] [--length <number>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--scale` (number): How many times as long each note becomes.
+- `--length` (number): The length for every note, in quarters.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, staccato:
+
+```sh
+signalbox clips set-note-lengths drums c1 --scale 0.5
+```
+
 ### signalbox clips set-velocities
 
 Make a MIDI clip's notes louder or softer, or shape them into a crescendo.

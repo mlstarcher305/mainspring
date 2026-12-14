@@ -87,3 +87,33 @@ test('dividing notes makes a roll of each chosen note, in one undo step', () =>
     assert.equal((await ok(s, 'clips.divideNotes', { track: track.id, clip: clip.id, notes: [] })).divided, 0);
     assert.ok((await s.rpc('clips.divideNotes', { track: track.id, clip: clip.id, parts: 65 })).error);
   }));
+
+test('note lengths are scaled or set, and touching notes of one pitch join into one', () =>
+  withServer([], async (s) => {
+    const track = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys' });
+    const notes = [
+      { start: 0, length: 1, pitch: 60, velocity: 0.5 },
+      { start: 1, length: 1, pitch: 60, velocity: 0.9 },
+      { start: 2, length: 2, pitch: 67, velocity: 0.8 },
+    ];
+    const clip = await ok(s, 'clips.addMidi', { track: track.id, start: 0, length: 4, notes });
+    const at = { track: track.id, clip: clip.id };
+
+    const joined = await ok(s, 'clips.joinNotes', at);
+    assert.equal(joined.joined, 1);
+    assert.deepEqual(joined.clip.notes.map((n) => [n.start, n.length, n.pitch]), [[0, 2, 60], [2, 2, 67]]);
+    assert.equal(joined.clip.notes[0].velocity, 0.5);
+
+    const short = await ok(s, 'clips.setNoteLengths', { ...at, scale: 0.5 });
+    assert.equal(short.changed, 2);
+    assert.deepEqual(short.clip.notes.map((n) => n.length), [1, 1]);
+    const eighths = await ok(s, 'clips.setNoteLengths', { ...at, length: 0.5, notes: [1] });
+    assert.equal(eighths.changed, 1);
+    assert.deepEqual(eighths.clip.notes.map((n) => n.length), [1, 0.5]);
+
+    for (let i = 0; i < 3; ++i) await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'tracks.get', { track: track.id })).clips[0].notes.length, 3);
+
+    assert.ok((await s.rpc('clips.setNoteLengths', at)).error, 'neither scale nor length');
+    assert.ok((await s.rpc('clips.setNoteLengths', { ...at, scale: 2, length: 1 })).error, 'both scale and length');
+  }));
