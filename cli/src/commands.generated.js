@@ -2238,6 +2238,48 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "parts-from-chords",
+    "method": "clips.partsFromChords",
+    "summary": "Write a part from a clock's chords on every empty track that follows it.",
+    "description": "A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock backbeat as a pattern clip (`beat`). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The clock whose chords to write. Default: the first clock."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Where the clips start, in quarters of the clock. Default: the first chord."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Where they end. Default: the end of the bar the last chord starts in."
+      }
+    ],
+    "example": {
+      "name": "A beat under two bars of chords",
+      "argv": [
+        "clips",
+        "parts-from-chords",
+        "--clock",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "transpose",
     "method": "clips.transpose",
     "summary": "Move the notes of a MIDI clip up or down.",

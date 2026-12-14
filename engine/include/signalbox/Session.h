@@ -839,6 +839,18 @@ public:
     // last chord starts in. One undo step. Returns the clip's id, or empty
     // with `error` (no chords, not a MIDI track, nothing sounds there).
     std::string clipFromChords(const std::string& trackId, ChordPart part, double from, double to, std::string& error);
+    // A part on every empty track of a clock from its chords, in one undo
+    // step: a bass line on the track named for one, block chords, an arpeggio
+    // and a melody sketch on up to three other pitched tracks (a name such as
+    // "Lead", "Pad" or "Pluck" picks which; the rest go in track order) and a
+    // stock beat on the first drum track (a trigger track, one with the Drum
+    // Machine, or one named for drums). A track with a clip in the stretch
+    // is left alone. `from` and `to` as for clipFromChords. Returns what was
+    // written, or nothing and an error.
+    struct ChordPartClip {
+        std::string track, clip, part;
+    };
+    std::vector<ChordPartClip> partsFromChords(const std::string& clockId, double from, double to, std::string& error);
     // The other way round: reads the chords a MIDI clip plays (as it is heard,
     // loops unrolled; see chordsFromNotes) and writes them along the track's
     // clock over the clip's stretch, in place of the chords that were there.

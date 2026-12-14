@@ -2197,6 +2197,25 @@ export interface ClipsFromChordsParams {
 }
 /** Result of clips.fromChords. */
 export type ClipsFromChordsResult = Clip;
+/** Parameters of clips.partsFromChords. */
+export interface ClipsPartsFromChordsParams {
+    /** The clock whose chords to write. Default: the first clock. */
+    clock?: ClockId;
+    /** Where the clips start, in quarters of the clock. Default: the first chord. */
+    from?: number;
+    /** Where they end. Default: the end of the bar the last chord starts in. */
+    to?: number;
+}
+/** Result of clips.partsFromChords. */
+export type ClipsPartsFromChordsResult = {
+    clock: ClockId;
+    /** What was written, one entry per track. */
+    clips: Array<{
+        track: TrackId;
+        part: "chords" | "arpeggio" | "melody" | "bassFifths" | "beat";
+        clip: Clip;
+    }>;
+};
 /** Parameters of clips.transpose. */
 export interface ClipsTransposeParams {
     /** The track's id. */
@@ -5234,6 +5253,10 @@ export interface Methods {
         params: ClipsFromChordsParams;
         result: ClipsFromChordsResult;
     };
+    "clips.partsFromChords": {
+        params: ClipsPartsFromChordsParams;
+        result: ClipsPartsFromChordsResult;
+    };
     "clips.transpose": {
         params: ClipsTransposeParams;
         result: ClipsTransposeResult;
@@ -6630,6 +6653,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         fromChords: (params: ClipsFromChordsParams) => Promise<ClipsFromChordsResult>;
+        /**
+         * Write a part from a clock's chords on every empty track that follows it.
+         * A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock backbeat as a pattern clip (`beat`). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        partsFromChords: (params?: ClipsPartsFromChordsParams) => Promise<ClipsPartsFromChordsResult>;
         /**
          * Move the notes of a MIDI clip up or down.
          * Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.

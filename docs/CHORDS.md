@@ -86,9 +86,30 @@ sounding there and whose short notes step between them through the clock's key (
 clock has no key), each phrase ending on its chord's root. The same chords always give the same tune, so it
 is a draft to change by hand or with the note tools, in the chord menu as **Melody sketch**.
 
-For agents: to sketch a song from a chord chart, write the chart with `clocks.writeChords`, then call
-`clips.fromChords` once per track with a different `part`. The function behind it is `notesFromChords` in
-`engine/include/signalbox/Quantize.h`.
+### A part on every empty track
+
+`clips.partsFromChords {clock?, from?, to?}` does the round in one call and one undo step, and so does
+**Write a part on every empty track** on a chord's menu. Every track that follows the clock, holds MIDI
+clips and has no clip in the stretch gets a part:
+
+| Track | Part |
+| --- | --- |
+| the first with "bass" in its name | `bassFifths`: roots and fifths |
+| up to three other pitched tracks | `chords`, `arpeggio` and `melody` |
+| the first drum track (a trigger track, one with the Drum Machine, or one named Drums, Kit, Perc or Beat) | `beat`: a stock backbeat as a pattern clip |
+
+A name picks among the three pitched parts (Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck,
+Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody) and the rest are
+handed out in track order. Tracks that already have a clip there are left alone, so a second call fills
+only what is still empty. It returns `{clock, clips: [{track, part, clip}]}`.
+
+```js
+await sb.clocks.writeChords({ clock: 'A', text: 'Am F | C G' });
+const { clips } = await sb.clips.partsFromChords({ clock: 'A' });   // one clip per empty track
+```
+
+For agents: a template with instruments on its tracks, `clocks.writeChords` and this call give a sketch to
+play in three steps. To choose the parts yourself, call `clips.fromChords` once per track.
 
 ## The chords of the key
 

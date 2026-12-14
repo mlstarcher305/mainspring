@@ -4055,6 +4055,89 @@ await ms.clips.fromChords({ track: "drums" });
 // error 1004
 ```
 
+### clips.partsFromChords
+
+Write a part from a clock's chords on every empty track that follows it. A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock backbeat as a pattern clip (`beat`). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | no | The clock whose chords to write. Default: the first clock. (1 to 64 characters) |
+| `from` | `number` | no | Where the clips start, in quarters of the clock. Default: the first chord. (≥ 0, ≤ 1000000) |
+| `to` | `number` | no | Where they end. Default: the end of the bar the last chord starts in. (≥ 0, ≤ 1000000) |
+
+Result: `{ clock: ClockId; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "bassFifths" | "beat"; clip: Clip; }>; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A beat under two bars of chords (after clocks.writeChords):
+
+```ts
+await ms.clips.partsFromChords({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.partsFromChords",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "clock": "a",
+  "clips": [
+    {
+      "track": "drums",
+      "part": "beat",
+      "clip": {
+        "id": "c1",
+        "type": "midi",
+        "name": "Backbeat",
+        "start": 0,
+        "length": 8,
+        "notes": [
+          {
+            "start": 0,
+            "length": 1,
+            "pitch": 36,
+            "velocity": 0.8
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+Example, A clock with no chords:
+
+```ts
+await ms.clips.partsFromChords({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.partsFromChords",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.transpose
 
 Move the notes of a MIDI clip up or down. Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.

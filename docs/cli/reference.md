@@ -937,6 +937,24 @@ Example, a bass line under two bars of chords:
 signalbox clips from-chords drums --part bass
 ```
 
+### signalbox clips parts-from-chords
+
+Write a part from a clock's chords on every empty track that follows it.
+
+```
+signalbox clips parts-from-chords [--clock <string>] [--from <number>] [--to <number>]
+```
+
+- `--clock` (string): The clock whose chords to write. Default: the first clock.
+- `--from` (number): Where the clips start, in quarters of the clock. Default: the first chord.
+- `--to` (number): Where they end. Default: the end of the bar the last chord starts in.
+
+Example, a beat under two bars of chords:
+
+```sh
+signalbox clips parts-from-chords --clock a
+```
+
 ### signalbox clips transpose
 
 Move the notes of a MIDI clip up or down.

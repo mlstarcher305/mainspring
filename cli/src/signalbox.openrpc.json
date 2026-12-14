@@ -6603,6 +6603,169 @@
       ]
     },
     {
+      "name": "clips.partsFromChords",
+      "summary": "Write a part from a clock's chords on every empty track that follows it.",
+      "description": "A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock backbeat as a pattern clip (`beat`). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock whose chords to write. Default: the first clock.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "from",
+          "description": "Where the clips start, in quarters of the clock. Default: the first chord.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        {
+          "name": "to",
+          "description": "Where they end. Default: the end of the bar the last chord starts in.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clock",
+            "clips"
+          ],
+          "properties": {
+            "clock": {
+              "$ref": "#/components/schemas/ClockId"
+            },
+            "clips": {
+              "type": "array",
+              "description": "What was written, one entry per track.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "track",
+                  "part",
+                  "clip"
+                ],
+                "properties": {
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "part": {
+                    "type": "string",
+                    "enum": [
+                      "chords",
+                      "arpeggio",
+                      "melody",
+                      "bassFifths",
+                      "beat"
+                    ]
+                  },
+                  "clip": {
+                    "$ref": "#/components/schemas/Clip"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A beat under two bars of chords",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.writeChords",
+              "params": {
+                "clock": "a",
+                "text": "C Am"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clock": "a",
+              "clips": [
+                {
+                  "track": "drums",
+                  "part": "beat",
+                  "clip": {
+                    "id": "c1",
+                    "type": "midi",
+                    "name": "Backbeat",
+                    "start": 0,
+                    "length": 8,
+                    "notes": [
+                      {
+                        "start": 0,
+                        "length": 1,
+                        "pitch": 36,
+                        "velocity": 0.8
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/clock",
+            "/clips/0/track",
+            "/clips/0/part",
+            "/clips/0/clip/start",
+            "/clips/0/clip/length"
+          ]
+        },
+        {
+          "name": "A clock with no chords",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "clips.transpose",
       "summary": "Move the notes of a MIDI clip up or down.",
       "description": "Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step (\"Transpose\"); nothing is recorded when no note changes.",

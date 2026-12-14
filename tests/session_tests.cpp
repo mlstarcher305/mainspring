@@ -4491,3 +4491,36 @@ TEST_CASE("one section becomes the sketch of a song with parts sitting out") {
     CHECK(solo.sketchSong(m, error).empty());
     CHECK(solo.sketchSong("nothing", error).empty());
 }
+
+TEST_CASE("parts from the chords fill every empty track of the clock") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack(TrackKind::Midi, "Drum kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error;
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error).empty());
+    CHECK(!error.empty());
+    double end = 0.0;
+    REQUIRE(s.writeChords(clock, "C F | G C", 0.0, end, error));
+    const size_t steps = s.history().undo.size();
+    const auto written = s.partsFromChords(clock, -1.0, -1.0, error);
+    REQUIRE(written.size() == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    for (const auto& w : written) {
+        if (w.track == keys) CHECK(w.part == "chords");
+        if (w.track == bass) CHECK(w.part == "bassFifths");
+        if (w.track == kit) CHECK(w.part == "beat");
+    }
+    // Everything is taken now: nothing is written and no undo step is left behind.
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error).empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error).size() == 3);
+    CHECK(s.partsFromChords("nothing", -1.0, -1.0, error).empty());
+}

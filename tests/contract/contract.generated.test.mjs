@@ -399,6 +399,13 @@ describe("clips.fromChords", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.fromChords", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.partsFromChords", () => {
+  test("example: A beat under two bars of chords", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C Am"}}], (s) => expectResult(s, "clips.partsFromChords", {"clock":"a"}, {"clock":"a","clips":[{"track":"drums","part":"beat","clip":{"id":"c1","type":"midi","name":"Backbeat","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":36,"velocity":0.8}]}}]}, ["/clock","/clips/0/track","/clips/0/part","/clips/0/clip/start","/clips/0/clip/length"])));
+  test("emits clips.changed", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C Am"}}], (s) => expectEvent(s, "clips.partsFromChords", {"clock":"a"}, "clips.changed")));
+  test("example: A clock with no chords", () => withServer([], (s) => expectError(s, "clips.partsFromChords", {"clock":"a"}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.partsFromChords", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.transpose", () => {
   test("example: Up an octave", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":2,"length":2,"pitch":67,"velocity":0.8}]}}], (s) => expectResult(s, "clips.transpose", {"track":"drums","clip":"c1","steps":12}, {"changed":3,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":72,"velocity":0.8},{"start":1,"length":1,"pitch":76,"velocity":0.8},{"start":2,"length":2,"pitch":79,"velocity":0.8}]}}, ["/changed","/clip/notes"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":2,"length":2,"pitch":67,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.transpose", {"track":"drums","clip":"c1","steps":12}, "clips.changed")));

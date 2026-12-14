@@ -692,6 +692,7 @@ private:
             write.addItem(608, "Melody sketch", target != nullptr && !owner_.locked_);
             m.addSeparator();
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
+            m.addItem(610, "Write a part on every empty track", !owner_.locked_);
         }
         m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey,
                              progressionTexts, swaps, repeatFrom, repeatTo, repeatEnd, repeatMarker, colourFrom, colourTo, colourRoot,
@@ -703,6 +704,19 @@ private:
                 if (!safe->owner_.host_.session().writeChords(clockId, progressionTexts[static_cast<size_t>(r - 800)],
                                                                chords[static_cast<size_t>(index)].quarter, end, error))
                     safe->owner_.host_.log("Chords: " + juce::String(error));
+                return;
+            }
+            if (r == 610) {
+                auto& owner = safe->owner_;
+                double from = -1.0, to = -1.0;
+                if (owner.hasTimeSelection()) {
+                    from = owner.host_.session().quarterAt(clockId, owner.selStart_);
+                    to = owner.host_.session().quarterAt(clockId, owner.selEnd_);
+                }
+                std::string error;
+                const auto written = owner.host_.session().partsFromChords(clockId, from, to, error);
+                if (written.empty()) owner.host_.log("Parts from the chords: " + juce::String(error));
+                else owner.host_.log("Wrote a part on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
                 return;
             }
             if (r >= 600 && r <= 608) {
