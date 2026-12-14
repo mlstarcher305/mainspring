@@ -1936,6 +1936,40 @@ int Session::transposeClip(const std::string& trackId, const std::string& clipId
                          [&](std::vector<ClipNote>& notes) { return transposeNotes(notes, which, steps, root, mask); });
 }
 
+int Session::echoClip(const std::string& trackId, const std::string& clipId, double step, int repeats, double decay,
+                      const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    const Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi) return -1;
+    const double end = c->loopLength > 0 ? c->loopLength : c->offset + c->length;
+    return editClipNotes(trackId, clipId, "Echo", [&](std::vector<ClipNote>& notes) { return echoNotes(notes, which, step, repeats, decay, end); });
+}
+
+int Session::harmonizeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey, const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    const Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi) return -1;
+    int root = 0;
+    uint16_t mask = 0;
+    if (inKey) {
+        const ClockModel* clock = findClockModel(m->clock);
+        if (!clock) return -1;
+        int keyRoot = clock->keyRoot;
+        const std::string* scale = &clock->keyScale;
+        for (const auto& k : clock->keyChanges)
+            if (k.quarter <= c->start + 1e-9) {
+                keyRoot = k.root;
+                scale = &k.scale;
+            }
+        const ScaleDef* def = scale->empty() ? nullptr : findScale(*scale);
+        if (!def) return -1;
+        root = keyRoot;
+        mask = def->mask;
+    }
+    return editClipNotes(trackId, clipId, "Add harmony",
+                         [&](std::vector<ClipNote>& notes) { return harmonizeNotes(notes, which, steps, root, mask); });
+}
+
 int Session::mirrorClip(const std::string& trackId, const std::string& clipId, NoteMirror axis, const std::vector<int>& which) {
     return editClipNotes(trackId, clipId, axis == NoteMirror::Pitch ? "Invert" : "Reverse",
                          [&](std::vector<ClipNote>& notes) { return mirrorNotes(notes, which, axis); });
@@ -1961,6 +1995,15 @@ int Session::joinClipNotes(const std::string& trackId, const std::string& clipId
 int Session::keepClipNoteLine(const std::string& trackId, const std::string& clipId, NoteLine line, const std::vector<int>& which) {
     return editClipNotes(trackId, clipId, line == NoteLine::Top ? "Keep the top line" : "Keep the bottom line",
                          [&](std::vector<ClipNote>& notes) { return keepNoteLine(notes, which, line); });
+}
+
+int Session::thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which) {
+    const TrackModel* m = findModel(trackId);
+    double offset = 0.0;
+    if (m)
+        for (const auto& c : m->clips)
+            if (c.id == clipId) offset = c.start - c.offset;
+    return editClipNotes(trackId, clipId, "Thin out", [&](std::vector<ClipNote>& notes) { return thinNotes(notes, which, keep, offset); });
 }
 
 int Session::fitClipToChords(const std::string& trackId, const std::string& clipId, const std::vector<int>& which) {

@@ -94,6 +94,15 @@ Right-click a marker:
   it, with everything in both. The markers travel with their sections and keep their ids; the clips of the section that ends up later are
   copies, so they have new ids. Over the API this is
   `markers.moveSection` with `direction` `later` or `earlier`.
+- **Insert a section before this one** opens 1, 2, 4, 8 or 16 empty bars where the marker is: the marker
+  and everything after it move later on every track, and a new marker called Section starts the gap, ready
+  to be renamed and filled. This is how a bridge or a longer intro gets its room. Over the API this is
+  `markers.insertSection` with `before` (the marker), `bars` (default 4) and `name`.
+- **Make this section** has **Twice as long** and **Half as long**. Twice as long repeats everything in
+  the section straight after it and leaves the marker where it is, so the verse simply goes round again.
+  Half as long takes the second half out; the cut sits on the bar line nearest the middle (by the first
+  clock). What comes after the section moves with it. Over the API this is `markers.resizeSection` with
+  `length` `double` or `half`.
 
 - **Copy this section to the others of its name** clears every other section whose marker has the same name
   and puts copies of this section's clips there: write the verse once, then fill every Verse with it. A
@@ -103,8 +112,10 @@ Right-click a marker:
 
 - **Transpose this section** moves the notes of the MIDI clips in the section, and the chords over it, up or
   down a semitone, a whole tone or an octave: the last chorus a tone higher. Drum tracks and audio clips are
-  left alone, the key stays, and clips that cross the section's edges are cut there. Over the API this is
-  `markers.transposeSection {id, semitones}`.
+  left alone, and clips that cross the section's edges are cut there. When the clock has a key, the key moves
+  over the section too: a key change at its start and one back at its end, so the Scale effect, the in-key
+  note tools and the piano roll's tint follow the new key there. Over the API this is
+  `markers.transposeSection {id, semitones, key?}`; there the key stays unless `key` is true.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.

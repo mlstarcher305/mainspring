@@ -99,7 +99,7 @@ void SessionApi::bindMarkers() {
         const std::string id = p["id"].get<std::string>();
         find(id);
         std::string error;
-        const int clips = session_.transposeSection(id, p["semitones"].get<int>(), error);
+        const int clips = session_.transposeSection(id, p["semitones"].get<int>(), error, p.value("key", false));
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(id))}};
     });
@@ -136,6 +136,27 @@ void SessionApi::bindMarkers() {
         if (!session_.moveSection(id, p.value("direction", std::string("later")) != "earlier", error))
             throw ApiError(errc::InvalidValue, error);
         return json{{"marker", markerJson(find(id))}};
+    });
+    api_.on("markers.insertSection", [this, find](const json& p, CallContext&) {
+        const std::string before = p["before"].get<std::string>();
+        find(before);
+        std::string error;
+        const std::string made = session_.insertSection(before, p.value("bars", 4), p.value("name", std::string()), error);
+        if (made.empty()) throw ApiError(errc::InvalidValue, error);
+        double from = 0.0, to = 0.0;
+        session_.sectionRange(made, from, to);
+        return json{{"marker", markerJson(find(made))}, {"from", from}, {"length", to - from}};
+    });
+    api_.on("markers.resizeSection", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        const std::string length = p.value("length", std::string("double"));
+        if (length != "double" && length != "half") throw ApiError(errc::InvalidParams, "length is \"double\" or \"half\"");
+        std::string error;
+        if (!session_.resizeSection(id, length == "double", error)) throw ApiError(errc::InvalidValue, error);
+        double from = 0.0, to = 0.0;
+        session_.sectionRange(id, from, to);
+        return json{{"marker", markerJson(find(id))}, {"from", from}, {"length", to - from}};
     });
     api_.on("markers.remove", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();

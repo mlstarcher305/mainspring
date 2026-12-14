@@ -1116,6 +1116,26 @@ private:
             });
         }
         {
+            // Room for a bridge: everything from here on moves later.
+            juce::PopupMenu room;
+            for (const int bars : {1, 2, 4, 8, 16})
+                room.addItem(bars == 1 ? juce::String("1 bar") : juce::String(bars) + " bars", [safe, marker, bars] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().insertSection(marker.id, bars, {}, error).empty()) safe->owner_.host_.log(juce::String(error));
+                });
+            menu.addSubMenu("Insert a section before this one", room, open);
+        }
+        {
+            // Twice round the verse, or only half of it.
+            juce::PopupMenu length;
+            for (const bool longer : {true, false})
+                length.addItem(longer ? "Twice as long" : "Half as long", [safe, marker, longer] {
+                    std::string error;
+                    if (safe && !safe->owner_.host_.session().resizeSection(marker.id, longer, error)) safe->owner_.host_.log(juce::String(error));
+                });
+            menu.addSubMenu("Make this section", length, open && section);
+        }
+        {
             // The section's notes and chords in another key: the last chorus a tone up.
             juce::PopupMenu transpose;
             const std::pair<const char*, int> steps[] = {{"Up a semitone", 1},   {"Up a whole tone", 2},   {"Up an octave", 12},
@@ -1124,7 +1144,7 @@ private:
                 if (by == -1) transpose.addSeparator();
                 transpose.addItem(label, [safe, marker, by] {
                     std::string error;
-                    if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error) < 0) safe->owner_.host_.log(juce::String(error));
+                    if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error, true) < 0) safe->owner_.host_.log(juce::String(error));
                 });
             }
             menu.addSubMenu("Transpose this section", transpose, open && section);
@@ -2358,6 +2378,7 @@ private:
             m.addItem(6, "Edit notes...");
             m.addItem(23, "Write its chords to the chord lane");
             m.addItem(24, "Set the key from its notes");
+            m.addItem(36, "Put each pitch on a track of its own");
         }
         {
             // Linked clips share their content: notes for MIDI clips, gain and gain envelope for audio clips of one file.
@@ -2374,6 +2395,13 @@ private:
         }
         if (c.type != Clip::Type::Midi) {
             m.addItem(11, "Edit audio...");
+            {
+                // Ids 200..203: one gain so the clip peaks at that level.
+                juce::PopupMenu norm;
+                const char* levels[] = {"0 dBFS", "-1 dBFS", "-3 dBFS", "-6 dBFS"};
+                for (int i = 0; i < 4; ++i) norm.addItem(200 + i, levels[i]);
+                m.addSubMenu("Normalize to", norm);
+            }
             {
                 // Ids 25..29: the song's tempo from this clip's length.
                 juce::PopupMenu tempo;
@@ -2505,6 +2533,11 @@ private:
                 const double bpm = s.tempoFromClip(t, clip.id, counts[r - 25], error);
                 safe->owner_.host_.log(bpm > 0.0 ? "Tempo " + juce::String(bpm, 2) + " BPM" : "Couldn't set the tempo: " + juce::String(error));
             }
+            if (r == 36) {
+                std::string error;
+                const size_t made = s.clipToTracksByPitch(t, clip.id, error).size();
+                safe->owner_.host_.log(made > 0 ? "Made " + juce::String(static_cast<int>(made)) + " tracks" : "Couldn't split by pitch: " + juce::String(error));
+            }
             if (r == 24) {
                 std::string error;
                 if (!s.keyFromClip(t, clip.id, error)) safe->owner_.host_.log("Couldn't tell the key: " + juce::String(error));
@@ -2615,6 +2648,11 @@ private:
             if (r == 9) s.setClipStretch(t, clip.id, !clip.stretch);
             if (r == 10) safe->askSourceTempo(clip);
             if (r == 8) s.setClipFades(t, clip.id, 0.01, 0.01);
+            if (r >= 200 && r <= 203) {
+                std::string error;
+                const double peak[] = {0.0, -1.0, -3.0, -6.0};
+                if (!s.normalizeClip(t, clip.id, peak[r - 200], error)) safe->owner_.host_.log("Couldn't normalize: " + juce::String(error));
+            }
             if (r >= 39 && r < 46) {
                 const double lengths[] = {0.0, 0.005, 0.02, 0.05, 0.1, 0.25, 0.5};
                 std::string error;

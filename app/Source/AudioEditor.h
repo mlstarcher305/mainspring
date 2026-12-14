@@ -68,7 +68,7 @@ private:
     void fit();
     void refreshHits();
     void ensureSummary();
-    void showTools();
+    void showTools(bool atMouse = false);  // atMouse: as a right-click menu
     void say(const juce::String& text, bool isError = false);
     double sourceToTimeline(double sourceSecond) const;  // -1 when outside the clip
     double timelineToSource(double seconds) const;       // -1 when outside the clip

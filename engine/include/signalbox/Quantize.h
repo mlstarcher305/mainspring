@@ -71,6 +71,23 @@ int strumNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {},
 int transposeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, int steps = 12, int root = 0,
                    uint16_t mask = 0);
 
+// Harmony: adds, for each note, a second note `steps` away that starts and
+// ends with it, a little softer. Steps count as in transposeNotes: semitones
+// with `mask` 0, notes of the scale otherwise, so 2 in a key is a third above
+// and -5 a sixth below. A note whose harmony would leave the 128 MIDI notes,
+// or already has a note there at its start, gets none. The new notes follow
+// the old ones in the list. Returns how many were added.
+int harmonizeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, int steps = 2, int root = 0,
+                   uint16_t mask = 0);
+
+// Echo: after each note come `repeats` copies (1..16), `step` quarters apart
+// (at least 1/64), each `decay` (0.1..1) times as loud as the one before. A
+// copy that would start at or after `end` (0 = no end) is left out, and so
+// is one that would start where a note of its pitch already starts. The new
+// notes follow the old ones in the list. Returns how many were added.
+int echoNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double step = 0.5, int repeats = 3,
+              double decay = 0.6, double end = 0.0);
+
 // Makes notes last `factor` times as long and sit `factor` times as far
 // apart: 2 is half speed, 0.5 double speed. Every note (`which` empty) is
 // measured from the clip's start; chosen notes from the earliest of them, so
@@ -103,6 +120,16 @@ int joinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {});
 // went away.
 enum class NoteLine { Top, Bottom };
 int keepNoteLine(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteLine line = NoteLine::Top);
+
+// Thin a part out. EveryOther: the notes worked on are taken place by place
+// (notes starting within 1/64 of a quarter of each other are one place, so
+// a chord stays whole) and every second place goes, the first stays.
+// OnBeats: a note goes unless it starts within 1/32 of a whole quarter of
+// the clock; `offset` is where the notes' zero lies on the clock (the clip's
+// start less its offset). Returns how many notes went away.
+enum class NoteThin { EveryOther, OnBeats };
+int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteThin keep = NoteThin::EveryOther,
+              double offset = 0.0);
 
 // Mirror. Time: the notes play backwards within the stretch they cover (from
 // the first start to the last end), each keeping its length, and a note's own

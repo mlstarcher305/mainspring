@@ -19,6 +19,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <map>
 #include <set>
 
 #include "SessionInternal.h"
@@ -234,6 +235,48 @@ double Session::tempoFromClip(const std::string& trackId, const std::string& cli
     }
     if (follows) setClipStretch(trackId, clipId, true, bpm);
     return bpm;
+}
+
+std::vector<std::string> Session::clipToTracksByPitch(const std::string& trackId, const std::string& clipId, std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    const Clip* clip = nullptr;
+    if (m)
+        for (const auto& c : m->clips)
+            if (c.id == clipId) clip = &c;
+    if (!clip || clip->type != Clip::Type::Midi) {
+        error = "No MIDI clip '" + clipId + "' on track '" + trackId + "'";
+        return {};
+    }
+    std::vector<ClipNote> notes;
+    std::vector<ClipControl> controls;
+    heardContent(*clip, notes, controls);
+    std::map<int, std::vector<ClipNote>> byPitch;
+    for (const auto& n : notes) byPitch[n.pitch].push_back(n);
+    if (byPitch.size() < 2) {
+        error = "The clip's notes are all of one pitch, so there is nothing to split";
+        return {};
+    }
+    if (byPitch.size() > 16) {
+        error = "The clip has notes of " + std::to_string(byPitch.size()) + " pitches; 16 tracks is the most this makes";
+        return {};
+    }
+    // The track and clip are read before the first copy: the copies replace the models.
+    const double start = clip->start, length = clip->length;
+    const std::string name = m->name;
+    EditScope editScope(*this, "Split by pitch onto tracks");
+    std::vector<std::string> made;
+    // Each copy lands right below the track, so the lowest goes first and ends up at the bottom.
+    for (const auto& [pitch, mine] : byPitch) {
+        const std::string id = duplicateTrack(trackId, false);
+        if (id.empty()) {
+            error = "The track could not be copied";
+            break;
+        }
+        renameTrack(id, name + " " + kNoteNames[static_cast<size_t>(pitch % 12)] + std::to_string(pitch / 12 - 1));
+        addMidiClip(id, start, length, mine);
+        made.insert(made.begin(), id);
+    }
+    return made;
 }
 
 bool Session::keyFromClip(const std::string& trackId, const std::string& clipId, std::string& error) {

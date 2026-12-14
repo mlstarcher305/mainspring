@@ -321,7 +321,7 @@ void AudioEditor::say(const juce::String& text, bool isError) {
     saidAt_ = juce::Time::getMillisecondCounter();
 }
 
-void AudioEditor::showTools() {
+void AudioEditor::showTools(bool atMouse) {
     if (!hasClip_) return;
     juce::PopupMenu m;
     m.addItem(1, "Reverse");
@@ -342,7 +342,7 @@ void AudioEditor::showTools() {
     m.addSeparator();
     m.addItem(8, "Follow the track's tempo", true, clip_.stretch);
     juce::Component::SafePointer<AudioEditor> safe(this);
-    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&tools_), [safe](int r) {
+    m.showMenuAsync(atMouse ? juce::PopupMenu::Options() : juce::PopupMenu::Options().withTargetComponent(&tools_), [safe](int r) {
         if (!safe || !safe->hasClip_ || r == 0) return;
         Session& s = safe->session_;
         const std::string t = safe->trackId_, c = safe->clipId_;
@@ -557,10 +557,14 @@ void AudioEditor::mouseDown(const juce::MouseEvent& e) {
     grabKeyboardFocus();
     const int hit = pointAt(e.position);
     if (e.mods.isPopupMenu()) {
+        // On an envelope point: remove it. Anywhere else: the clip's tools
+        // (reverse, normalize, envelope, fades, tempo) at the mouse.
         if (hit >= 0) {
             auto env = clip_.envelope;
             env.erase(env.begin() + hit);
             commitEnvelope(std::move(env));
+        } else {
+            showTools(true);
         }
         return;
     }

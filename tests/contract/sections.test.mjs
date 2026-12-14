@@ -111,4 +111,70 @@ test('a section is transposed with its chords, drums stay, and one undo puts it 
     await ok(s, 'project.undo', {});
     assert.deepEqual(await pitches(keys.id), [60, 60]);
     assert.equal((await s.rpc('markers.transposeSection', { id: chorus.id, semitones: 0 })).error.code, 1004);
+
+    // With `key` the key moves over the section too: D major at the chorus, C major again where it ends.
+    await ok(s, 'clocks.setKey', { clock: clock.id, root: 0, scale: 'major' });
+    await ok(s, 'markers.transposeSection', { id: chorus.id, semitones: 2, key: true });
+    const state = await ok(s, 'clocks.get', { clock: clock.id });
+    assert.deepEqual(state.keyChanges.map((k) => [k.quarter ?? k.at, k.root]), [[8, 2], [16, 0]]);
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'clocks.get', { clock: clock.id })).keyChanges?.length ?? 0, 0);
+  }));
+
+test('a section is made twice as long and half as long, and what follows moves', () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const track = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: clock.id });
+    await ok(s, 'clips.addMidi', { track: track.id, start: 0, length: 8 });    // the verse, 0 to 4 s
+    await ok(s, 'clips.addMidi', { track: track.id, start: 8, length: 4 });    // the chorus, 4 to 6 s
+    const verse = await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    const chorus = await ok(s, 'markers.add', { seconds: 4, name: 'Chorus' });
+    const starts = async () => (await ok(s, 'tracks.get', { track: track.id })).clips.map((c) => c.start).sort((a, b) => a - b);
+    const at = async (id) => (await ok(s, 'markers.list', {})).markers.find((m) => m.id === id).seconds;
+
+    const twice = await ok(s, 'markers.resizeSection', { id: verse.id });
+    assert.equal(twice.from, 0);
+    assert.equal(twice.length, 8);
+    assert.equal(await at(chorus.id), 8);
+    assert.deepEqual(await starts(), [0, 8, 16]);
+
+    await ok(s, 'project.undo', {});
+    assert.deepEqual(await starts(), [0, 8]);
+
+    const half = await ok(s, 'markers.resizeSection', { id: verse.id, length: 'half' });
+    assert.equal(half.length, 2);
+    assert.equal(await at(chorus.id), 2);
+    assert.deepEqual(await starts(), [0, 4]);
+
+    assert.ok((await s.rpc('markers.resizeSection', { id: verse.id, length: 'triple' })).error, 'only double or half');
+    assert.ok((await s.rpc('markers.resizeSection', { id: 'm99' })).error, 'an unknown marker is refused');
+  }));
+
+test('an empty section opens before a marker, and one undo closes it', () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const track = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: clock.id });
+    await ok(s, 'clips.addMidi', { track: track.id, start: 0, length: 8 });    // the verse, 0 to 4 s
+    await ok(s, 'clips.addMidi', { track: track.id, start: 8, length: 8 });    // the chorus, 4 to 8 s
+    const verse = await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    const chorus = await ok(s, 'markers.add', { seconds: 4, name: 'Chorus' });
+    const starts = async () => (await ok(s, 'tracks.get', { track: track.id })).clips.map((c) => c.start).sort((a, b) => a - b);
+    const at = async () => Object.fromEntries((await ok(s, 'markers.list', {})).markers.map((m) => [m.name, m.seconds]));
+
+    const made = await ok(s, 'markers.insertSection', { before: chorus.id, bars: 2, name: 'Bridge' });
+    assert.equal(made.marker.name, 'Bridge');
+    assert.equal(made.from, 4);
+    assert.equal(made.length, 4);
+    assert.deepEqual(await at(), { Verse: 0, Bridge: 4, Chorus: 8 });
+    assert.deepEqual(await starts(), [0, 16]);
+
+    await ok(s, 'project.undo', {});
+    assert.deepEqual(await at(), { Verse: 0, Chorus: 4 });
+    assert.deepEqual(await starts(), [0, 8]);
+
+    const four = await ok(s, 'markers.insertSection', { before: verse.id });
+    assert.equal(four.marker.name, 'Section');
+    assert.equal(four.length, 8);
+    assert.ok((await s.rpc('markers.insertSection', { before: 'm99' })).error, 'an unknown marker is refused');
+    assert.equal((await s.rpc('markers.insertSection', { before: verse.id, bars: 0 })).error?.code, -32602);
   }));

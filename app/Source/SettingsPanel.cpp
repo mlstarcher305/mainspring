@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SettingsPanel.h"
 
+#include "ExportPanel.h"
+
 #include <nlohmann/json.hpp>
 
 #include "ExtensionManager.h"
@@ -53,10 +55,33 @@ public:
             if (host_.setTestTone) host_.setTestTone(tone_.getToggleState());
         };
         addAndMakeVisible(tone_);
+        // The format File > Export Mix starts with.
+        const auto prefs = loadExportPrefs();
+        int id = 1;
+        for (const auto& f : exportFormats()) {
+            exportFormat_.addItem(f.label, id);
+            if (prefs.format == f.id) exportFormat_.setSelectedId(id, juce::dontSendNotification);
+            ++id;
+        }
+        exportFormat_.setTooltip("The format File > Export Mix starts with");
+        exportFormat_.onChange = [this] {
+            const auto& formats = exportFormats();
+            const int i = exportFormat_.getSelectedId() - 1;
+            if (i < 0 || i >= static_cast<int>(formats.size())) return;
+            auto p = loadExportPrefs();
+            p.format = formats[static_cast<size_t>(i)].id;
+            saveExportPrefs(p);
+        };
+        addAndMakeVisible(exportFormat_);
+        exportLabel_.setText("Export format", juce::dontSendNotification);
+        addAndMakeVisible(exportLabel_);
     }
     void resized() override {
         auto r = body();
-        tone_.setBounds(r.removeFromBottom(28).removeFromLeft(220));
+        auto bottom = r.removeFromBottom(28);
+        tone_.setBounds(bottom.removeFromLeft(220));
+        exportFormat_.setBounds(bottom.removeFromRight(170).reduced(0, 2));
+        exportLabel_.setBounds(bottom.removeFromRight(100));
         selector_->setBounds(r);
     }
 
@@ -64,6 +89,8 @@ private:
     SettingsHost& host_;
     std::unique_ptr<juce::AudioDeviceSelectorComponent> selector_;
     juce::ToggleButton tone_{"Play a test tone"};
+    juce::ComboBox exportFormat_;
+    juce::Label exportLabel_;
 };
 
 // ------------------------------------------------------------------ appearance
