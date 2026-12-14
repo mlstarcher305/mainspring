@@ -8526,6 +8526,86 @@ await ms.clips.splitAt({ at: [1] });
 // error 1004
 ```
 
+### clips.crop
+
+Crop clips to a stretch of time, across tracks. Trims each clip to the part of it between two times (seconds from the start of the timeline), so clips on tracks with different clocks are cropped to the same stretch. What is left stays where it was. A clip wholly outside the stretch, or wholly inside it, is left alone. Name the clips, or tracks to crop every clip on them. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `from` | `number` | yes | Where the stretch starts, in seconds from the start of the timeline. (≥ 0) |
+| `to` | `number` | yes | Where it ends, in seconds. After `from`. (≥ 0) |
+| `clips` | `{ track: TrackId; clip: ClipId; }[]` | no | The clips to crop. |
+| `tracks` | `TrackId[]` | no | Crop every clip on these tracks. (each 1 to 64 characters) |
+
+Result: `{ /** The clips that were trimmed, as they are now. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Keep the second beat of a one-bar clip (after clips.addMidi):
+
+```ts
+await ms.clips.crop({ from: 0.5, to: 1, tracks: ["drums"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.crop",
+  "params": {
+    "from": 0.5,
+    "to": 1,
+    "tracks": [
+      "drums"
+    ]
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c1",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 1,
+      "length": 1,
+      "notes": [],
+      "offset": 1
+    }
+  ]
+}
+```
+
+Example, Naming neither clips nor tracks is refused:
+
+```ts
+await ms.clips.crop({ from: 0, to: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.crop",
+  "params": {
+    "from": 0,
+    "to": 1
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.link
 
 Link clips so they share their content. Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.

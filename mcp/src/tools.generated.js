@@ -4382,6 +4382,74 @@ export const tools = [
     }
   },
   {
+    "name": "clips_crop",
+    "method": "clips.crop",
+    "description": "Crop clips to a stretch of time, across tracks.\n\nTrims each clip to the part of it between two times (seconds from the start of the timeline), so clips on tracks with different clocks are cropped to the same stretch. What is left stays where it was. A clip wholly outside the stretch, or wholly inside it, is left alone. Name the clips, or tracks to crop every clip on them. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Keep the second beat of a one-bar clip): {\"from\":0.5,\"to\":1,\"tracks\":[\"drums\"]}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where the stretch starts, in seconds from the start of the timeline."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where it ends, in seconds. After `from`."
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "track",
+              "clip"
+            ],
+            "properties": {
+              "track": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A track's id, such as \"drums\"."
+              },
+              "clip": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A clip's id, unique within the project."
+              }
+            }
+          },
+          "maxItems": 4096,
+          "description": "The clips to crop."
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 1024,
+          "description": "Crop every clip on these tracks."
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_link",
     "method": "clips.link",
     "description": "Link clips so they share their content.\n\nLinked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Make the second clip a linked copy of the first): {\"clips\":[{\"track\":\"bells\",\"clip\":\"c1\"},{\"track\":\"bells\",\"clip\":\"c2\"}]}",

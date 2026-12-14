@@ -29,7 +29,7 @@ to use the exact spot.
 ## Other surfaces
 
 - **A clip:** Copy, Split here (at the clicked moment, every selected clip with it), Split at playhead,
-  join, duplicate, repeat, rename, links, fades, crossfades, warp, takes and lanes, colour, bounce, convert to MIDI, delete.
+  join, duplicate, repeat, rename, crop to the time selection, links, fades, crossfades, warp, takes and lanes, colour, bounce, convert to MIDI, delete.
 - **A marker:** jump, rename, colour, loop to the next marker, delete.
 - **A track header or group row:** the track's or group's own menu (duplicate, colour, height, takes, swing,
   automation, freeze and so on).
@@ -86,6 +86,22 @@ await sb.clips.rename({ track: "drums", clip: "c1", name: "Verse beat" });
 
 `clips.repeat` takes 1 to 64 copies (1 when `times` is left out) and gives the copies in order. To have the
 copies share their notes, link them afterwards with `clips.link` (see [LINKED-CLIPS.md](LINKED-CLIPS.md)).
+
+## Cropping clips to the time selection
+
+Drag a time selection across a clip, right-click the clip and choose **Crop to the time selection**: the
+clip keeps only the part inside the selection, and that part stays where it was. When the clip is one of
+several selected, they are all cropped, one step to undo. The item shows only when the selection cuts into
+the clip. It is the quick way to keep the good two bars of a long take.
+
+```js
+// Seconds from the start of the timeline, so tracks on different clocks are cropped to the same stretch.
+await sb.clips.crop({ from: 8, to: 16, tracks: ["keys", "bass"] });
+await sb.clips.crop({ from: 8, to: 16, clips: [{ track: "keys", clip: "c3" }] });
+```
+
+`clips.crop` gives back the clips it trimmed. A clip wholly outside the stretch is left alone (delete it
+with `clips.remove` if you want it gone), and so is one that already fits inside.
 
 ## A clip's colour
 

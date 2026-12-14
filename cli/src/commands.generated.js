@@ -4401,6 +4401,58 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "crop",
+    "method": "clips.crop",
+    "summary": "Crop clips to a stretch of time, across tracks.",
+    "description": "Trims each clip to the part of it between two times (seconds from the start of the timeline), so clips on tracks with different clocks are cropped to the same stretch. What is left stays where it was. A clip wholly outside the stretch, or wholly inside it, is left alone. Name the clips, or tracks to crop every clip on them. One undo step.",
+    "params": [
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the stretch starts, in seconds from the start of the timeline."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where it ends, in seconds. After `from`."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The clips to crop."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Crop every clip on these tracks."
+      }
+    ],
+    "example": {
+      "name": "Keep the second beat of a one-bar clip",
+      "argv": [
+        "clips",
+        "crop",
+        "0.5",
+        "1",
+        "--tracks",
+        "[\"drums\"]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "link",
     "method": "clips.link",
     "summary": "Link clips so they share their content.",

@@ -3027,3 +3027,53 @@ TEST_CASE("repeating a clip puts copies end to end as one undo step") {
     CHECK(s.repeatClip("nothing", clip, 2).empty());
     CHECK(s.history().undo.size() == steps);
 }
+
+TEST_CASE("cropping clips keeps the part inside a stretch of time and leaves the rest alone") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    ClipNote early, late;
+    early.start = 0.5;
+    early.pitch = 60;
+    late.start = 5.0;
+    late.pitch = 67;
+    const std::string across = s.addMidiClip(track, 0.0, 8.0, {early, late});
+    const std::string inside = s.addMidiClip(track, 9.0, 1.0, {});
+    const std::string outside = s.addMidiClip(track, 20.0, 4.0, {});
+    auto find = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                if (t.id == track && c.id == id) return c;
+        return Clip{};
+    };
+    // Quarters 4 to 12 of the track's clock, as seconds.
+    const double from = s.secondsAt(clock, 4.0), to = s.secondsAt(clock, 12.0);
+    const size_t steps = s.history().undo.size();
+    const auto done = s.cropClips({{track, across}, {track, inside}, {track, outside}}, from, to);
+    REQUIRE(done.size() == 1);
+    CHECK(done[0].clip == across);
+    CHECK(s.history().undo.size() == steps + 1);
+    const Clip c = find(across);
+    CHECK(c.start == doctest::Approx(4.0));
+    CHECK(c.length == doctest::Approx(4.0));
+    // The notes stay at the same moments: the content is read from quarter 4 on.
+    CHECK(c.offset == doctest::Approx(4.0));
+    CHECK(find(inside).start == doctest::Approx(9.0));
+    CHECK(find(inside).length == doctest::Approx(1.0));
+    CHECK(find(outside).start == doctest::Approx(20.0));
+    CHECK(find(outside).length == doctest::Approx(4.0));
+
+    REQUIRE(s.undo());
+    CHECK(find(across).start == doctest::Approx(0.0));
+    CHECK(find(across).length == doctest::Approx(8.0));
+
+    // Nothing to do is not a step: a stretch that holds the clips whole, an empty stretch, no clips.
+    CHECK(s.cropClips({{track, across}, {track, inside}}, 0.0, s.secondsAt(clock, 16.0)).empty());
+    CHECK(s.cropClips({{track, across}}, to, from).empty());
+    CHECK(s.cropClips({{track, "nothing"}, {"nothing", across}}, from, to).empty());
+    CHECK(s.history().undo.size() == steps);
+}

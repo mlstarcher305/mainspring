@@ -104,6 +104,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.trim">clips.trim</a>
 <a href="#clips.split">clips.split</a>
 <a href="#clips.splitAt">clips.splitAt</a>
+<a href="#clips.crop">clips.crop</a>
 <a href="#clips.link">clips.link</a>
 <a href="#clips.unlink">clips.unlink</a>
 <a href="#clips.capture">clips.capture</a>
@@ -4096,6 +4097,59 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;at&quot;: [
       1
     ]
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.crop"><h3>clips.crop</h3><p class="sum">Crop clips to a stretch of time, across tracks.</p>
+<p class="desc">Trims each clip to the part of it between two times (seconds from the start of the timeline), so clips on tracks with different clocks are cropped to the same stretch. What is left stays where it was. A clip wholly outside the stretch, or wholly inside it, is left alone. Name the clips, or tracks to crop every clip on them. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the stretch starts, in seconds from the start of the timeline. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Where it ends, in seconds. After `from`. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+<tr><td><code>clips</code></td><td><code>{ track: TrackId; clip: ClipId; }[]</code></td><td>The clips to crop.</td></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>Crop every clip on these tracks. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The clips that were trimmed, as they are now. */ clips: Clip[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Keep the second beat of a one-bar clip <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.crop({ from: 0.5, to: 1, tracks: [&quot;drums&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.crop&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 0.5,
+    &quot;to&quot;: 1,
+    &quot;tracks&quot;: [
+      &quot;drums&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;muted&quot;: false,
+      &quot;lane&quot;: 0,
+      &quot;start&quot;: 1,
+      &quot;length&quot;: 1,
+      &quot;notes&quot;: [],
+      &quot;offset&quot;: 1
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Naming neither clips nor tracks is refused</div>
+<pre>await ms.clips.crop({ from: 0, to: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.crop&quot;,
+  &quot;params&quot;: {
+    &quot;from&quot;: 0,
+    &quot;to&quot;: 1
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

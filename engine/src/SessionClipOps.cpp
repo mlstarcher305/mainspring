@@ -113,6 +113,35 @@ bool renderNow(Session& off, double fromSeconds, int64_t frames, FreezeTap& tap)
 
 // ------------------------------------------------------------------ split
 
+std::vector<Session::ClipRef> Session::cropClips(const std::vector<ClipRef>& clips, double fromSeconds, double toSeconds) {
+    std::vector<ClipRef> done;
+    if (!(toSeconds > fromSeconds) || fromSeconds < 0.0) return done;
+    // Work out every trim first, so nothing is recorded when there is nothing to do.
+    struct Trim {
+        ClipRef ref;
+        double start, end;
+    };
+    std::vector<Trim> trims;
+    for (const auto& r : clips) {
+        const TrackModel* m = findModel(r.track);
+        if (!m) continue;
+        for (const auto& c : m->clips) {
+            if (c.id != r.clip) continue;
+            const double end = clipEndQuarter(*m, c);
+            const double a = std::max(c.start, quarterAt(m->clock, fromSeconds));
+            const double b = std::min(end, quarterAt(m->clock, toSeconds));
+            if (b - a < 1.0 / 64.0) continue;                       // wholly outside
+            if (a <= c.start + 1e-9 && b >= end - 1e-9) continue;  // wholly inside
+            trims.push_back({r, a, b});
+        }
+    }
+    if (trims.empty()) return done;
+    EditScope editScope(*this, trims.size() == 1 ? "Crop clip" : "Crop clips");
+    for (const auto& t : trims)
+        if (trimClip(t.ref.track, t.ref.clip, t.start, t.end)) done.push_back(t.ref);
+    return done;
+}
+
 std::vector<Session::ClipRef> Session::splitClipsAt(const std::vector<ClipRef>& clips, std::vector<double> seconds) {
     std::vector<ClipRef> made;
     std::sort(seconds.begin(), seconds.end());

@@ -73,6 +73,23 @@ void SessionApi::bindClips() {
         }
         return refs;
     };
+    api_.on("clips.crop", [this, clipRefs](const json& p, CallContext&) {
+        std::vector<Session::ClipRef> refs;
+        if (p.contains("clips")) refs = clipRefs(p["clips"]);
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) {
+                track(session_.state(), t);
+                const auto on = session_.clipsBetween({t.get<std::string>()}, 0.0, 1e12);
+                refs.insert(refs.end(), on.begin(), on.end());
+            }
+        if (!p.contains("clips") && !p.contains("tracks"))
+            throw ApiError(errc::InvalidValue, "Name the clips or the tracks to crop");
+        const double from = p["from"].get<double>(), to = p["to"].get<double>();
+        if (!(to > from)) throw ApiError(errc::InvalidValue, "'to' must be after 'from'");
+        json list = json::array();
+        for (const auto& r : session_.cropClips(refs, from, to)) list.push_back(clipById(r.track, r.clip));
+        return json{{"clips", list}};
+    });
     api_.on("clips.link", [this, clipRefs](const json& p, CallContext&) {
         const auto refs = clipRefs(p["clips"]);
         std::string error;

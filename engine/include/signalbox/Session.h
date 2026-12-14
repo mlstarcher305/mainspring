@@ -764,6 +764,10 @@ public:
     // that falls inside it: clips on tracks with different clocks cut at the
     // same moment. One undo step. Returns the new right-hand pieces.
     std::vector<ClipRef> splitClipsAt(const std::vector<ClipRef>& clips, std::vector<double> seconds);
+    // Trims each listed clip to the part of it between two times (seconds from
+    // the timeline start); clips wholly outside or already inside are left
+    // alone. One undo step. Returns the clips that were trimmed.
+    std::vector<ClipRef> cropClips(const std::vector<ClipRef>& clips, double fromSeconds, double toSeconds);
     // Writes the chords along the track's clock into a new MIDI clip on the
     // track: block chords, a bass line or an arpeggio (see notesFromChords).
     // `from` and `to` are quarters of that clock; a negative `from` starts at

@@ -886,6 +886,14 @@ describe("clips.splitAt", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.splitAt", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.crop", () => {
+  test("example: Keep the second beat of a one-bar clip", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectResult(s, "clips.crop", {"from":0.5,"to":1,"tracks":["drums"]}, {"clips":[{"id":"c1","type":"midi","name":"","muted":false,"lane":0,"start":1,"length":1,"notes":[],"offset":1}]}, ["/clips/0/start","/clips/0/length"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectEvent(s, "clips.crop", {"from":0.5,"to":1,"tracks":["drums"]}, "clips.changed")));
+  test("example: Naming neither clips nor tracks is refused", () => withServer([], (s) => expectError(s, "clips.crop", {"from":0,"to":1}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.crop", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.crop", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.link", () => {
   test("example: Make the second clip a linked copy of the first", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"pitch":60,"length":1,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"bells","start":4,"length":4}}], (s) => expectResult(s, "clips.link", {"clips":[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2"}]}, {"link":"k1","clips":[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2"}]}, [])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"pitch":60,"length":1,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"bells","start":4,"length":4}}], (s) => expectEvent(s, "clips.link", {"clips":[{"track":"bells","clip":"c1"},{"track":"bells","clip":"c2"}]}, "clips.changed")));

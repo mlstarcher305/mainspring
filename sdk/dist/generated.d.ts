@@ -2872,6 +2872,25 @@ export type ClipsSplitAtResult = {
         clip: ClipId;
     }[];
 };
+/** Parameters of clips.crop. */
+export interface ClipsCropParams {
+    /** Where the stretch starts, in seconds from the start of the timeline. */
+    from: number;
+    /** Where it ends, in seconds. After `from`. */
+    to: number;
+    /** The clips to crop. */
+    clips?: {
+        track: TrackId;
+        clip: ClipId;
+    }[];
+    /** Crop every clip on these tracks. */
+    tracks?: TrackId[];
+}
+/** Result of clips.crop. */
+export type ClipsCropResult = {
+    /** The clips that were trimmed, as they are now. */
+    clips: Clip[];
+};
 /** Parameters of clips.link. */
 export interface ClipsLinkParams {
     /** Two or more MIDI clips, or two or more audio clips of one file. The first one's content becomes everyone's. */
@@ -4936,6 +4955,10 @@ export interface Methods {
         params: ClipsSplitAtParams;
         result: ClipsSplitAtResult;
     };
+    "clips.crop": {
+        params: ClipsCropParams;
+        result: ClipsCropResult;
+    };
     "clips.link": {
         params: ClipsLinkParams;
         result: ClipsLinkResult;
@@ -5953,6 +5976,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         splitAt: (params: ClipsSplitAtParams) => Promise<ClipsSplitAtResult>;
+        /**
+         * Crop clips to a stretch of time, across tracks.
+         * Trims each clip to the part of it between two times (seconds from the start of the timeline), so clips on tracks with different clocks are cropped to the same stretch. What is left stays where it was. A clip wholly outside the stretch, or wholly inside it, is left alone. Name the clips, or tracks to crop every clip on them. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        crop: (params: ClipsCropParams) => Promise<ClipsCropResult>;
         /**
          * Link clips so they share their content.
          * Linked MIDI clips hold one set of notes, controller points and loop length between them: an edit to any of them, by any method, is an edit to all, on any track. Each keeps its own place, length, offset, name and mute. Audio clips that play the same file link too: they share their gain and gain envelope, and each keeps its own trim, fades, speed and warp markers. A link holds MIDI clips or audio clips, not both. The first clip listed gives its content to the others. If one of the clips is already linked, the rest join its link. Copies and split pieces of a linked clip stay linked; an audio clip that is reversed leaves its link. Linked clips carry the same `link` id in `state.get`. One undo step.

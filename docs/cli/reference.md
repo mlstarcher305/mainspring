@@ -2001,6 +2001,25 @@ Example, cut a track's clips at one second:
 signalbox clips split-at '[1]' --tracks '["bells"]'
 ```
 
+### signalbox clips crop
+
+Crop clips to a stretch of time, across tracks.
+
+```
+signalbox clips crop <from> <to> [--clips <json>] [--tracks <json>]
+```
+
+- `<from>` (number): Where the stretch starts, in seconds from the start of the timeline.
+- `<to>` (number): Where it ends, in seconds. After `from`.
+- `--clips` (json): The clips to crop.
+- `--tracks` (json): Crop every clip on these tracks.
+
+Example, keep the second beat of a one-bar clip:
+
+```sh
+signalbox clips crop 0.5 1 --tracks '["drums"]'
+```
+
 ### signalbox clips link
 
 Link clips so they share their content.

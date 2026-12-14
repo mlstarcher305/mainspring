@@ -1528,7 +1528,9 @@ public:
             }
             if (!owner_.isSelected(clip.id)) owner_.selectOnly(clip.id);
             else owner_.selectedClip_ = clip.id;  // the clicked one leads; the rest stay selected
-            owner_.clearTimeSelection();  // Cmd-L now loops this clip
+            // A click chooses the clip over the time selection (Cmd-L now loops this clip); a right-click
+            // keeps it, for the menu's items that use it (crop, comp a range).
+            if (!e.mods.isPopupMenu()) owner_.clearTimeSelection();
             if (owner_.locked_) {  // show-safe: select only
                 owner_.repaint();
                 return;
@@ -1902,6 +1904,12 @@ private:
             m.addSubMenu("Repeat", repeat);
         }
         m.addItem(14, "Rename...");
+        {
+            // Only with a time selection that cuts into this clip.
+            const double a = session().quarterAt(info_.clock, owner_.selStart_), b = session().quarterAt(info_.clock, owner_.selEnd_);
+            const bool crops = owner_.selEnd_ > owner_.selStart_ && std::min(end, b) - std::max(c.start, a) > 1.0 / 64.0 && (a > c.start + 1e-9 || b < end - 1e-9);
+            if (crops) m.addItem(15, "Crop to the time selection");
+        }
         if (c.type == Clip::Type::Midi) {
             m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(6, "Edit notes...");
@@ -2041,6 +2049,12 @@ private:
                 s.repeatClip(t, clip.id, counts[r - 90]);
             }
             if (r == 14) safe->askClipName(clip);
+            if (r == 15) {
+                // Every selected clip is cropped with it.
+                std::vector<Session::ClipRef> crop{{t, clip.id}};
+                if (safe->owner_.isSelected(clip.id)) crop = safe->owner_.selectedClipRefs();
+                s.cropClips(crop, safe->owner_.selStart_, safe->owner_.selEnd_);
+            }
             if (r == 60) {
                 s.beginEdit("Duplicate linked");
                 const std::string copy = s.duplicateClip(t, clip.id, end);
