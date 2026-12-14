@@ -35,6 +35,9 @@ public:
     virtual void openPianoRoll(const std::string& trackId, const std::string& clipId) = 0;
     virtual void openAudioEditor(const std::string& trackId, const std::string& clipId) = 0;
     virtual void log(const juce::String& line) = 0;
+    // Asks for a file and renders the mix between two times to it; `name`
+    // is added to the suggested file name.
+    virtual void exportStretch(double fromSeconds, double toSeconds, const juce::String& name) { (void)fromSeconds, (void)toSeconds, (void)name; }
     // Brings files (audio, Faust) into the project: onto `trackId` at
     // `seconds`, or onto new tracks when `trackId` is empty.
     virtual void importFiles(const juce::Array<juce::File>& files, const std::string& trackId, double seconds) = 0;

@@ -915,6 +915,9 @@ private:
             }
             menu.addSubMenu("Transpose this section", transpose, open && section);
         }
+        menu.addItem("Export this section...", open && section, false, [safe, marker, sectionFrom, sectionTo] {
+            if (safe) safe->owner_.host_.exportStretch(sectionFrom, sectionTo, juce::String(marker.name));
+        });
         menu.addItem("Delete this section", open && section, false, [safe, marker] {
             std::string error;
             if (safe && !safe->owner_.host_.session().deleteSection(marker.id, error)) safe->owner_.host_.log(juce::String(error));

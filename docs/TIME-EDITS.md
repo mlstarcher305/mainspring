@@ -60,6 +60,10 @@ Right-click a marker:
 - **Duplicate this section** plays the stretch from this marker to the next one twice. The copy gets a
   marker with the same name and colour, so a Verse, Chorus arrangement becomes Verse, Verse, Chorus in one
   step.
+- **Export this section...** asks for a file and renders just that stretch of the mix to it, with the
+  section's name in the suggested file name. It is the mix as File > Export Mix writes it, cut at the
+  section's ends with no tail, so a section that loops cleanly in the song loops cleanly as a file. Over the
+  API: `export.start` with `startSeconds` and `endSeconds` (see [MIXING.md](MIXING.md)).
 - **Delete this section** takes that stretch out, with its marker, and closes the gap.
 - **Move this section later** and **Move this section earlier** swap it with the section after or before
   it, with everything in both. The markers travel with their sections and keep their ids; the clips of the section that ends up later are
