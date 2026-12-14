@@ -94,6 +94,7 @@ private:
     bool syncPreview_ = true;
     float previewGain_ = 0.7f;
     juce::String playingPath_;
+    std::string useWhenHere_;  // an away sample that was double-clicked: put on the track when it arrives
 
     juce::TextButton allButton_{"All"}, loopsButton_{"Loops"}, shotsButton_{"One-shots"};
     juce::TextButton favButton_, filterButton_{"Filters"}, clearButton_{"Clear"};

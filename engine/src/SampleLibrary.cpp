@@ -144,7 +144,10 @@ SampleLibrary::SampleLibrary(std::string dataDir) : dataDir_(std::move(dataDir))
     loadLocked();
 }
 
-SampleLibrary::~SampleLibrary() { stopScan(); }
+SampleLibrary::~SampleLibrary() {
+    setWatch(0.0);
+    stopScan();
+}
 
 void SampleLibrary::stopScan() {
     stop_ = true;
@@ -284,6 +287,7 @@ std::optional<SampleInfo> SampleLibrary::analyseFile(const std::string& path, co
     } else {
         s.folder = fs::path(path).parent_path().filename().string();
     }
+    s.pack = samplePackOf(fs::path(path).parent_path().generic_string());
     s.bytes = static_cast<int64_t>(fs::file_size(path, ec));
     if (ec) return std::nullopt;
     s.modified = modifiedSeconds(path);
@@ -361,7 +365,8 @@ void SampleLibrary::scanThread(std::vector<std::string>) {
                 std::lock_guard lock(mutex_);
                 ++status_.seen;
                 auto f = index_.find(path);
-                known = f != index_.end() && f->second.bytes == bytes && f->second.modified == modified;
+                known = f != index_.end() && !f->second.remote && f->second.bytes == bytes &&
+                        f->second.modified == modified;
                 if (known) f->second.root = root;
             }
             if (!known) {
@@ -385,7 +390,8 @@ void SampleLibrary::scanThread(std::vector<std::string>) {
             // Forget files that are gone.
             std::lock_guard lock(mutex_);
             for (auto i = index_.begin(); i != index_.end();)
-                i = (i->second.root == root && !seen.count(i->first)) ? index_.erase(i) : std::next(i);
+                i = (i->second.root == root && !i->second.remote && !seen.count(i->first)) ? index_.erase(i)
+                                                                                           : std::next(i);
         }
         {
             std::lock_guard lock(mutex_);
@@ -397,12 +403,18 @@ void SampleLibrary::scanThread(std::vector<std::string>) {
 
 SampleInfo SampleLibrary::withUser(const SampleInfo& s) const {
     SampleInfo out = s;
+    // A pack reads as a collection nobody had to make.
+    if (!s.pack.empty()) out.collections.push_back(s.pack);
     auto it = user_.find(s.path);
     if (it == user_.end()) return out;
     const auto& u = it->second;
     out.favorite = u.favorite;
     out.tags = u.tags;
     out.collections = u.collections;
+    if (!s.pack.empty() && std::find(out.collections.begin(), out.collections.end(), s.pack) == out.collections.end()) {
+        out.collections.push_back(s.pack);
+        std::sort(out.collections.begin(), out.collections.end());
+    }
     out.lastUsed = u.lastUsed;
     out.uses = u.uses;
     out.bpmSet = u.bpm;
@@ -431,6 +443,8 @@ SampleSearchResult SampleLibrary::search(const SampleQuery& q) const {
         for (const auto& [path, raw] : index_) {
             const SampleInfo s = withUser(raw);
             if (!q.root.empty() && s.root != q.root) continue;
+            if (q.where == "here" && s.remote) continue;
+            if (q.where == "away" && !s.remote) continue;
             if (!q.type.empty() && s.type() != q.type) continue;
             if (!q.category.empty() && s.category() != q.category) continue;
             if (q.favorites && !s.favorite) continue;
@@ -543,6 +557,7 @@ SampleLibrary::Facets SampleLibrary::facets() const {
     for (const auto& [path, raw] : index_) {
         const auto s = withUser(raw);
         ++f.total;
+        if (s.remote) ++f.away;
         if (s.type() == "loop") ++f.loops;
         else ++f.oneShots;
         if (s.favorite) ++f.favorites;
@@ -604,7 +619,12 @@ std::optional<SampleInfo> SampleLibrary::update(const std::string& given, const 
     auto& u = user_[path];
     if (change.favorite) u.favorite = *change.favorite;
     if (change.tags) u.tags = uniqueSorted(*change.tags);
-    if (change.collections) u.collections = uniqueSorted(*change.collections);
+    if (change.collections) {
+        u.collections = uniqueSorted(*change.collections);
+        // The pack is always shown as a collection; it is not the user's to keep or drop.
+        const auto& pack = index_[path].pack;
+        u.collections.erase(std::remove(u.collections.begin(), u.collections.end(), pack), u.collections.end());
+    }
     if (change.bpm) u.bpm = *change.bpm;
     if (change.key) {
         u.key = *change.key;
@@ -648,6 +668,234 @@ int SampleLibrary::renameCollection(const std::string& from, const std::string& 
     return n;
 }
 
+// ---- known places and packs
+
+std::vector<SampleSource> knownSampleSources(const std::string& home) {
+    const fs::path h(home);
+    std::vector<SampleSource> out = {
+        {"splice", "Splice", (h / "Splice" / "sounds").string(), false},
+        {"splice", "Splice", (h / "Documents" / "Splice" / "sounds").string(), false},
+        {"splice-ableton", "Splice in Ableton Live",
+         (h / "Music" / "Ableton" / "User Library" / "Samples" / "Splice").string(), false},
+        {"splice-ableton", "Splice in Ableton Live",
+         (h / "Documents" / "Ableton" / "User Library" / "Samples" / "Splice").string(), false},
+    };
+    std::error_code ec;
+    for (auto& s : out) s.exists = !home.empty() && fs::is_directory(s.path, ec);
+    // One row per id: the place that exists, else the first.
+    std::vector<SampleSource> one;
+    for (const auto& s : out) {
+        auto it = std::find_if(one.begin(), one.end(), [&](const SampleSource& o) { return o.id == s.id; });
+        if (it == one.end()) one.push_back(s);
+        else if (!it->exists && s.exists) *it = s;
+    }
+    return one;
+}
+
+std::string samplePackOf(const std::string& folders) {
+    std::vector<std::string> parts;
+    std::string part;
+    for (char c : folders) {
+        if (c == '/' || c == '\\') {
+            if (!part.empty()) parts.push_back(part);
+            part.clear();
+        } else {
+            part += c;
+        }
+    }
+    if (!part.empty()) parts.push_back(part);
+    for (size_t i = parts.size(); i-- > 0;)
+        if (lower(parts[i]) == "packs" && i + 1 < parts.size()) return parts[i + 1];
+    return {};
+}
+
+// ---- samples kept somewhere else
+
+int SampleLibrary::addRemote(const std::string& provider, std::vector<SampleInfo> samples) {
+    int listed = 0, changed = 0;
+    std::error_code ec;
+    std::lock_guard lock(mutex_);
+    for (auto& s : samples) {
+        if (s.path.empty() || !fs::path(s.path).is_absolute() || !isSampleFile(s.path)) continue;
+        auto it = index_.find(s.path);
+        if (it != index_.end() && !it->second.remote) continue;  // already here
+        if (fs::exists(s.path, ec)) continue;                    // here, and the next scan takes it in
+        ++listed;
+        // Listing the same thing again changes nothing (and wakes nobody).
+        if (it != index_.end() && it->second.provider == provider && it->second.bytes == s.bytes &&
+            it->second.analysis.seconds == s.analysis.seconds && it->second.analysis.bpm == s.analysis.bpm &&
+            it->second.analysis.key == s.analysis.key && it->second.analysis.type == s.analysis.type &&
+            it->second.analysis.category == s.analysis.category)
+            continue;
+        s.name = fs::path(s.path).stem().string();
+        s.format = extensionOf(s.path);
+        s.root.clear();
+        for (const auto& r : roots_)
+            if (isUnder(s.path, r)) s.root = r;
+        const auto parent = fs::path(s.path).parent_path();
+        if (!s.root.empty()) {
+            const auto rel = parent.lexically_relative(s.root).generic_string();
+            s.folder = rel == "." ? std::string() : rel;
+        } else {
+            s.folder = parent.filename().string();
+        }
+        s.pack = samplePackOf(parent.generic_string());
+        s.remote = true;
+        s.provider = provider;
+        s.fetching = it != index_.end() && it->second.fetching;
+        s.error.clear();
+        if (s.analysis.type != "loop") s.analysis.type = "one-shot";
+        index_[s.path] = std::move(s);
+        ++changed;
+    }
+    if (changed > 0) {
+        saveIndexLocked();
+        bump();
+    }
+    return listed;
+}
+
+int SampleLibrary::removeRemote(const std::string& provider, const std::vector<std::string>& paths) {
+    int n = 0;
+    std::lock_guard lock(mutex_);
+    const std::set<std::string> only(paths.begin(), paths.end());
+    for (auto i = index_.begin(); i != index_.end();) {
+        const auto& s = i->second;
+        if (s.remote && s.provider == provider && (only.empty() || only.count(s.path))) {
+            i = index_.erase(i);
+            ++n;
+        } else {
+            ++i;
+        }
+    }
+    if (n > 0) {
+        saveIndexLocked();
+        bump();
+    }
+    return n;
+}
+
+bool SampleLibrary::requestFetch(const std::string& path, std::string& provider) {
+    std::lock_guard lock(mutex_);
+    auto it = index_.find(path);
+    if (it == index_.end() || !it->second.remote) return false;
+    provider = it->second.provider;
+    it->second.fetching = true;
+    it->second.error.clear();
+    bump();
+    return true;
+}
+
+std::optional<SampleInfo> SampleLibrary::arrived(const std::string& path, const std::string& failure,
+                                                 std::string& error) {
+    if (!failure.empty()) {
+        std::lock_guard lock(mutex_);
+        auto it = index_.find(path);
+        if (it == index_.end() || !it->second.remote) {
+            error = "not waiting for " + path;
+            return std::nullopt;
+        }
+        it->second.fetching = false;
+        it->second.error = failure;
+        bump();
+        return withUser(it->second);
+    }
+    std::error_code ec;
+    if (!fs::is_regular_file(path, ec) || !isSampleFile(path)) {
+        error = "no sample at " + path;
+        return std::nullopt;
+    }
+    std::string root;
+    {
+        std::lock_guard lock(mutex_);
+        for (const auto& r : roots_)
+            if (isUnder(path, r)) root = r;
+    }
+    auto info = analyseFile(path, root);
+    if (!info) {
+        error = "can't read " + path;
+        return std::nullopt;
+    }
+    std::lock_guard lock(mutex_);
+    index_[path] = std::move(*info);
+    saveIndexLocked();
+    bump();
+    return withUser(index_[path]);
+}
+
+// ---- noticing new files
+
+// Changes whenever a file or folder is added to, removed from or renamed in
+// any folder under `root`: a folder's modification time moves then, so only
+// folders are looked at.
+std::string SampleLibrary::folderStamp(const std::string& root) const {
+    std::error_code ec;
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&h](uint64_t v) {
+        h ^= v;
+        h *= 1099511628211ull;
+    };
+    int64_t folders = 1;
+    mix(static_cast<uint64_t>(fs::last_write_time(root, ec).time_since_epoch().count()));
+    fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
+    for (; !ec && it != end; it.increment(ec)) {
+        if (stopWatch_) break;
+        if (!it->is_directory(ec)) continue;
+        const auto name = it->path().filename().string();
+        if (!name.empty() && name[0] == '.') {
+            it.disable_recursion_pending();
+            continue;
+        }
+        ++folders;
+        mix(std::hash<std::string>{}(it->path().string()));
+        mix(static_cast<uint64_t>(fs::last_write_time(it->path(), ec).time_since_epoch().count()));
+    }
+    return std::to_string(folders) + ":" + std::to_string(h);
+}
+
+void SampleLibrary::watchThread() {
+    std::map<std::string, std::string> stamps;
+    std::map<std::string, int> settle;
+    while (!stopWatch_) {
+        std::vector<std::string> all;
+        bool busy;
+        {
+            std::lock_guard lock(mutex_);
+            all = roots_;
+            busy = status_.scanning;
+        }
+        if (!busy) {
+            for (const auto& r : all) {
+                const auto now = folderStamp(r);
+                if (stopWatch_) return;
+                auto it = stamps.find(r);
+                // A file being downloaded moves its folder's time once, when it
+                // appears, and then only grows. So after a change the folder is
+                // scanned on the next two rounds as well: a scan is cheap for
+                // files it knows, and takes in a file again once its size or
+                // time has moved.
+                if (it != stamps.end() && it->second != now) settle[r] = 3;
+                stamps[r] = now;
+                if (settle[r] > 0) {
+                    --settle[r];
+                    scan(r);
+                }
+            }
+        }
+        const int ms = watchMs_.load();
+        for (int waited = 0; waited < ms && !stopWatch_; waited += 50)
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+}
+
+void SampleLibrary::setWatch(double seconds) {
+    stopWatch_ = true;
+    if (watch_.joinable()) watch_.join();
+    stopWatch_ = false;
+    watchMs_ = seconds > 0.0 ? std::max(50, static_cast<int>(seconds * 1000.0)) : 0;
+    if (watchMs_ > 0) watch_ = std::thread([this] { watchThread(); });
+}
+
 // ---- files
 
 void SampleLibrary::loadLocked() {
@@ -688,6 +936,9 @@ void SampleLibrary::loadLocked() {
             s.bytes = j.value("bytes", int64_t{0});
             s.modified = j.value("modified", int64_t{0});
             s.error = j.value("error", "");
+            s.pack = samplePackOf(fs::path(s.path).parent_path().generic_string());
+            s.remote = j.value("remote", false);
+            s.provider = j.value("provider", "");
             auto& a = s.analysis;
             a.seconds = j.value("seconds", 0.0);
             a.sampleRate = j.value("rate", 0.0);
@@ -731,6 +982,7 @@ void SampleLibrary::saveIndexLocked() const {
         if (!a.key.empty()) j["key"] = a.key, j["keyFrom"] = a.keyFrom;
         if (!a.category.empty()) j["category"] = a.category;
         if (!s.error.empty()) j["error"] = s.error;
+        if (s.remote) j["remote"] = true, j["provider"] = s.provider;
         list.push_back(std::move(j));
     }
     writeAtomically(fs::path(dataDir_) / "index.json",

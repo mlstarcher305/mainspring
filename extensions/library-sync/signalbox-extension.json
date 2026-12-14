@@ -1,0 +1,12 @@
+{
+  "id": "org.signalbox.library-sync",
+  "name": "Library sync",
+  "version": "0.1.0",
+  "description": "Keeps a copy of your sample library, with its tags and favorites, in a storage bucket of your own (Cloudflare R2, Backblaze B2, Google Cloud Storage, Amazon S3 or anything else that speaks S3), and brings samples down on another computer when you play or use them.",
+  "usage": "Create a private bucket with your storage provider and an access key for it. Press Show in Finder and put the endpoint, bucket and key in config.json (see config.example.json). From then on every sample in the Library's Samples section is copied to the bucket. On another computer with the same settings, the samples appear in the Samples section marked as away: selecting one downloads and plays it, and it can then be dragged into a project. Keep the bucket private: sample licences usually do not allow sharing the files.",
+  "licence": "MIT",
+  "api": "^0.1",
+  "entry": "main.js",
+  "permissions": ["samples"],
+  "signature": null
+}

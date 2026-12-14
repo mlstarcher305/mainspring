@@ -104,6 +104,9 @@ ApiHost::ApiHost(Session& session, Options options) : session_(session), options
     samples_ = std::make_unique<SampleLibrary>(options_.samplesDir);
     // Files may have changed while Signalbox was closed.
     if (!samples_->roots().empty()) samples_->scan();
+    // New downloads (from a sample app, or a library mirrored from a store)
+    // show up without anyone asking for a scan.
+    samples_->setWatch(3.0);
     reloadKinds();
     if (options_.token.empty()) options_.token = loadOrCreateToken(options_.tokenFile);
     if (options_.extensions) {

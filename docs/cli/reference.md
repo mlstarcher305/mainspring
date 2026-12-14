@@ -3299,12 +3299,87 @@ Example, nothing to scan:
 signalbox samples scan
 ```
 
+### signalbox samples sources
+
+Folders where sample apps keep their downloads, found on this computer or not.
+
+```
+signalbox samples sources
+```
+
+Example, what is known:
+
+```sh
+signalbox samples sources
+```
+
+### signalbox samples add-remote
+
+List samples that are kept somewhere else and not on this computer yet.
+
+```
+signalbox samples add-remote <samples> [--provider <string>]
+```
+
+- `<samples>` (json): Up to 2000 per call.
+- `--provider` (string): Who fetches them, when the caller is not an extension.
+
+Example, one kick that is still in the store:
+
+```sh
+signalbox samples add-remote '[{"path":"{tmp}/cloud/kick.wav","bytes":88244,"seconds":0.5,"sampleRate":44100,"channels":2,"type":"one-shot","category":"kick"}]' --provider org.example.store
+```
+
+### signalbox samples remove-remote
+
+Forget away samples.
+
+```
+signalbox samples remove-remote [--paths <json>] [--provider <string>]
+```
+
+- `--paths` (json): Which; left out, all of them.
+- `--provider` (string): Whose, when the caller is not an extension.
+
+Example, forget everything from one store:
+
+```sh
+signalbox samples remove-remote --provider org.example.store
+```
+
+### signalbox samples fetch
+
+Ask for an away sample's file.
+
+```
+signalbox samples fetch <path>
+```
+
+- `<path>` (string): An away sample.
+
+Example, fetch the kick:
+
+```sh
+signalbox samples fetch '{tmp}/cloud/kick.wav'
+```
+
+### signalbox samples arrived
+
+Say that a file is now at its path (or could not be fetched).
+
+```
+signalbox samples arrived <path> [--error <string>]
+```
+
+- `<path>` (string): The file.
+- `--error` (string): Why the fetch failed, in words for a person.
+
 ### signalbox samples search
 
 Find samples by words, type, tempo, key, tags and more.
 
 ```
-signalbox samples search [--text <string>] [--type <string>] [--category <string>] [--bpm-min <number>] [--bpm-max <number>] [--key <string>] [--key-relative] [--favorites] [--tag <string>] [--collection <string>] [--root <string>] [--max-seconds <number>] [--sort <string>] [--offset <integer>] [--limit <integer>]
+signalbox samples search [--text <string>] [--type <string>] [--category <string>] [--bpm-min <number>] [--bpm-max <number>] [--key <string>] [--key-relative] [--favorites] [--tag <string>] [--collection <string>] [--root <string>] [--where <string>] [--max-seconds <number>] [--sort <string>] [--offset <integer>] [--limit <integer>]
 ```
 
 - `--text` (string): Words to look for.
@@ -3318,6 +3393,7 @@ signalbox samples search [--text <string>] [--type <string>] [--category <string
 - `--tag` (string): Only samples with this tag.
 - `--collection` (string): Only samples in this collection.
 - `--root` (string): Only under this library folder.
+- `--where` ("here" | "away"): here: only files on this computer; away: only samples not downloaded yet. Left out, both.
 - `--max-seconds` (number): Only samples this short or shorter.
 - `--sort` ("name" | "bpm" | "key" | "length" | "recent" | "added"): Order: name (default), bpm, key, length, recent (last used first), added (newest file first).
 - `--offset` (integer): Skip this many (paging).

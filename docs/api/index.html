@@ -263,6 +263,11 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#samples.addRoot">samples.addRoot</a>
 <a href="#samples.removeRoot">samples.removeRoot</a>
 <a href="#samples.scan">samples.scan</a>
+<a href="#samples.sources">samples.sources</a>
+<a href="#samples.addRemote">samples.addRemote</a>
+<a href="#samples.removeRemote">samples.removeRemote</a>
+<a href="#samples.fetch">samples.fetch</a>
+<a href="#samples.arrived">samples.arrived</a>
 <a href="#samples.search">samples.search</a>
 <a href="#samples.get">samples.get</a>
 <a href="#samples.update">samples.update</a>
@@ -332,6 +337,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#event-markers.changed">markers.changed</a>
 <a href="#event-performance.dropout">performance.dropout</a>
 <a href="#event-samples.changed">samples.changed</a>
+<a href="#event-samples.fetchRequested">samples.fetchRequested</a>
 <a href="#event-cues.changed">cues.changed</a>
 <a href="#event-cues.state">cues.state</a>
 <a href="#event-drums.pads">drums.pads</a>
@@ -463,6 +469,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#type-ClockTuning">ClockTuning</a>
 <a href="#type-PadEffect">PadEffect</a>
 <a href="#type-Preset">Preset</a>
+<a href="#type-RemoteSample">RemoteSample</a>
 </nav><main>
 <h1 class="title">Signalbox API</h1><p class="lead">Control Signalbox from outside the app. Every call is JSON-RPC 2.0 over a WebSocket at ws://&lt;host&gt;:7400/api, and most calls can also be sent as OSC messages over UDP to port 7401. This file is the single source of truth: the server validates every request against it, and the TypeScript SDK, the reference docs and the contract tests are generated from it.</p>
 <h2 class="sec">Concepts</h2>
@@ -8989,7 +8996,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <p class="desc">Adds the named events to this connection's subscriptions. The server then sends a notification whose method is the event name each time the event happens. Over OSC this method is not available.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;, &quot;drums.pads&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names, from the Events section. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;samples.fetchRequested&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;, &quot;drums.pads&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Follow the clocks</div>
@@ -9015,7 +9022,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="events.unsubscribe"><h3>events.unsubscribe</h3><p class="sum">Stop receiving events.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
-<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;, &quot;drums.pads&quot;)</span></td></tr>
+<tr><td><code>events</code> <span class="req">required</span></td><td><code>EventName[]</code></td><td>Event names to drop. <span style="color:var(--muted)">(at least 1 item, each one of &quot;transport.changed&quot;, &quot;clocks.tick&quot;, &quot;clocks.changed&quot;, &quot;tracks.changed&quot;, &quot;track.changed&quot;, &quot;clips.changed&quot;, &quot;slot.changed&quot;, &quot;mixer.changed&quot;, &quot;export.progress&quot;, &quot;project.changed&quot;, &quot;recording.finished&quot;, &quot;session.error&quot;, &quot;extensions.changed&quot;, &quot;extensions.log&quot;, &quot;ports.frame&quot;, &quot;show.changed&quot;, &quot;bus.message&quot;, &quot;theme.changed&quot;, &quot;layout.changed&quot;, &quot;markers.changed&quot;, &quot;performance.dropout&quot;, &quot;samples.changed&quot;, &quot;samples.fetchRequested&quot;, &quot;cues.changed&quot;, &quot;cues.state&quot;, &quot;drums.pads&quot;)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Subscriptions">Subscriptions</a></code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Drop clock ticks</div>
@@ -10242,6 +10249,167 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;samples&quot;: 0
 }</pre></div></div>
 </section>
+<section class="m" id="samples.sources"><h3>samples.sources</h3><p class="sum">Folders where sample apps keep their downloads, found on this computer or not.</p>
+<p class="desc">Today this knows where Splice puts sounds (its desktop app and plugin, and its Ableton Live integration). Add one with samples.addRoot: files are indexed where they are, and each pack shows up as a collection.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<div>Result: <code>{ sources: { /** splice or splice-ableton. */ id: string; name: string; path: string; /** The folder is there. */ exists: boolean; /** It is in the library already (itself or a folder above it). */ added: boolean; }[]; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">What is known</div>
+<pre>await ms.samples.sources();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.sources&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;sources&quot;: [
+    {
+      &quot;id&quot;: &quot;splice&quot;,
+      &quot;name&quot;: &quot;Splice&quot;,
+      &quot;path&quot;: &quot;/Users/me/Splice/sounds&quot;,
+      &quot;exists&quot;: true,
+      &quot;added&quot;: false
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="samples.addRemote"><h3>samples.addRemote</h3><p class="sum">List samples that are kept somewhere else and not on this computer yet.</p>
+<p class="desc">For extensions that mirror the library to a store (see extensions/library-sync). Each sample is listed and searched like any other, marked away, until samples.fetch brings its file to path. Paths that already have a file, or are in the library from a scan, are left alone. Called by an extension, the samples belong to it; otherwise to provider.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>samples</code> <span class="req">required</span></td><td><code>RemoteSample[]</code></td><td>Up to 2000 per call.</td></tr>
+<tr><td><code>provider</code></td><td><code>string</code></td><td>Who fetches them, when the caller is not an extension. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many are now listed as away. */ listed: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">One kick that is still in the store</div>
+<pre>await ms.samples.addRemote({ samples: [{path: &quot;{tmp}/cloud/kick.wav&quot;, bytes: 88244, seconds: 0.5, sampleRate: 44100, channels: 2, type: &quot;one-shot&quot;, category: &quot;kick&quot;}], provider: &quot;org.example.store&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.addRemote&quot;,
+  &quot;params&quot;: {
+    &quot;samples&quot;: [
+      {
+        &quot;path&quot;: &quot;{tmp}/cloud/kick.wav&quot;,
+        &quot;bytes&quot;: 88244,
+        &quot;seconds&quot;: 0.5,
+        &quot;sampleRate&quot;: 44100,
+        &quot;channels&quot;: 2,
+        &quot;type&quot;: &quot;one-shot&quot;,
+        &quot;category&quot;: &quot;kick&quot;
+      }
+    ],
+    &quot;provider&quot;: &quot;org.example.store&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;listed&quot;: 1
+}</pre></div></div>
+</section>
+<section class="m" id="samples.removeRemote"><h3>samples.removeRemote</h3><p class="sum">Forget away samples.</p>
+<p class="desc">Only samples that are still away, and only the caller's own (an extension's, or provider's). Files that have arrived stay.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>paths</code></td><td><code>SamplePath[]</code></td><td>Which; left out, all of them. <span style="color:var(--muted)">(each 1 to 4096 characters)</span></td></tr>
+<tr><td><code>provider</code></td><td><code>string</code></td><td>Whose, when the caller is not an extension. <span style="color:var(--muted)">(up to 200 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: number; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Forget everything from one store <span style="font-weight:400">(after samples.addRemote)</span></div>
+<pre>await ms.samples.removeRemote({ provider: &quot;org.example.store&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.removeRemote&quot;,
+  &quot;params&quot;: {
+    &quot;provider&quot;: &quot;org.example.store&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: 1
+}</pre></div></div>
+</section>
+<section class="m" id="samples.fetch"><h3>samples.fetch</h3><p class="sum">Ask for an away sample's file.</p>
+<p class="desc">Returns at once. Whoever listed the sample hears samples.fetchRequested, downloads the file to its path and calls samples.arrived; samples.changed follows and the sample is no longer away.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends samples.fetchRequested</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>SamplePath</code></td><td>An away sample. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Sample">Sample</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Fetch the kick <span style="font-weight:400">(after samples.addRemote)</span></div>
+<pre>await ms.samples.fetch({ path: &quot;{tmp}/cloud/kick.wav&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.fetch&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;{tmp}/cloud/kick.wav&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;path&quot;: &quot;{tmp}/cloud/kick.wav&quot;,
+  &quot;name&quot;: &quot;kick&quot;,
+  &quot;format&quot;: &quot;wav&quot;,
+  &quot;root&quot;: &quot;&quot;,
+  &quot;folder&quot;: &quot;cloud&quot;,
+  &quot;bytes&quot;: 88244,
+  &quot;seconds&quot;: 0.5,
+  &quot;sampleRate&quot;: 44100,
+  &quot;channels&quot;: 2,
+  &quot;bpm&quot;: null,
+  &quot;bpmFrom&quot;: &quot;&quot;,
+  &quot;key&quot;: null,
+  &quot;keyFrom&quot;: &quot;&quot;,
+  &quot;type&quot;: &quot;one-shot&quot;,
+  &quot;category&quot;: &quot;kick&quot;,
+  &quot;peak&quot;: 0,
+  &quot;loudness&quot;: 0,
+  &quot;overview&quot;: [],
+  &quot;favorite&quot;: false,
+  &quot;tags&quot;: [],
+  &quot;collections&quot;: [],
+  &quot;uses&quot;: 0,
+  &quot;lastUsed&quot;: 0,
+  &quot;error&quot;: &quot;&quot;,
+  &quot;pack&quot;: &quot;&quot;,
+  &quot;away&quot;: true,
+  &quot;fetching&quot;: true,
+  &quot;provider&quot;: &quot;org.example.store&quot;
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Not an away sample</div>
+<pre>await ms.samples.fetch({ path: &quot;/no/such/file.wav&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.fetch&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;/no/such/file.wav&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="samples.arrived"><h3>samples.arrived</h3><p class="sum">Say that a file is now at its path (or could not be fetched).</p>
+<p class="desc">The file is analysed at once and becomes an ordinary sample; a preview that was waiting for it starts. With error, the sample stays away and shows the reason. Also takes in any new sample file without waiting for a scan.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends samples.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>path</code> <span class="req">required</span></td><td><code>SamplePath</code></td><td>The file. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
+<tr><td><code>error</code></td><td><code>string</code></td><td>Why the fetch failed, in words for a person. <span style="color:var(--muted)">(up to 500 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Sample">Sample</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1007</code> Only from this computer</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No file there</div>
+<pre>await ms.samples.arrived({ path: &quot;/no/such/file.wav&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;samples.arrived&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;/no/such/file.wav&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
 <section class="m" id="samples.search"><h3>samples.search</h3><p class="sum">Find samples by words, type, tempo, key, tags and more.</p>
 <p class="desc">Every word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
@@ -10257,6 +10425,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>tag</code></td><td><code>string</code></td><td>Only samples with this tag.</td></tr>
 <tr><td><code>collection</code></td><td><code>string</code></td><td>Only samples in this collection.</td></tr>
 <tr><td><code>root</code></td><td><code>string</code></td><td>Only under this library folder.</td></tr>
+<tr><td><code>where</code></td><td><code>&quot;here&quot; | &quot;away&quot;</code></td><td>here: only files on this computer; away: only samples not downloaded yet. Left out, both. <span style="color:var(--muted)">(one of &quot;here&quot;, &quot;away&quot;)</span></td></tr>
 <tr><td><code>maxSeconds</code></td><td><code>number</code></td><td>Only samples this short or shorter. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 <tr><td><code>sort</code></td><td><code>&quot;name&quot; | &quot;bpm&quot; | &quot;key&quot; | &quot;length&quot; | &quot;recent&quot; | &quot;added&quot;</code></td><td>Order: name (default), bpm, key, length, recent (last used first), added (newest file first). <span style="color:var(--muted)">(one of &quot;name&quot;, &quot;bpm&quot;, &quot;key&quot;, &quot;length&quot;, &quot;recent&quot;, &quot;added&quot;)</span></td></tr>
 <tr><td><code>offset</code></td><td><code>number</code></td><td>Skip this many (paging). <span style="color:var(--muted)">(≥ 0)</span></td></tr>
@@ -10330,7 +10499,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="samples.facets"><h3>samples.facets</h3><p class="sum">What the library holds: counts by category, key, tag and collection.</p>
 <p class="desc">Useful for filter menus.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
-<div>Result: <code>{ total: number; loops: number; oneShots: number; favorites: number; categories: { name: string; count: number; }[]; keys: { name: string; count: number; }[]; tags: { name: string; count: number; }[]; collections: { name: string; count: number; }[]; }</code></div>
+<div>Result: <code>{ total: number; loops: number; oneShots: number; favorites: number; categories: { name: string; count: number; }[]; keys: { name: string; count: number; }[]; tags: { name: string; count: number; }[]; collections: { name: string; count: number; }[]; /** Samples not on this computer yet. */ away: number; }</code></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">An empty library</div>
 <pre>await ms.samples.facets();</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -10347,7 +10516,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;categories&quot;: [],
   &quot;keys&quot;: [],
   &quot;tags&quot;: [],
-  &quot;collections&quot;: []
+  &quot;collections&quot;: [],
+  &quot;away&quot;: 0
 }</pre></div></div>
 </section>
 <section class="m" id="samples.renameCollection"><h3>samples.renameCollection</h3><p class="sum">Rename a collection, or remove it (empty name) from every sample.</p>
@@ -10373,7 +10543,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="samples.preview"><h3>samples.preview</h3><p class="sum">Audition a sample on the main outputs, transport running or not.</p>
-<p class="desc">Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.</p>
+<p class="desc">Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat. An away sample is fetched first (fetching is true in the reply) and plays when it arrives.</p>
 <div class="tags"><span class="tag">this computer only</span><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>path</code> <span class="req">required</span></td><td><code>SamplePath</code></td><td>Any audio file on this computer. <span style="color:var(--muted)">(1 to 4096 characters)</span></td></tr>
@@ -10413,7 +10583,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;seconds&quot;: 0,
   &quot;length&quot;: 0,
   &quot;speed&quot;: 1,
-  &quot;loop&quot;: false
+  &quot;loop&quot;: false,
+  &quot;fetching&quot;: false
 }</pre></div></div>
 </section>
 <section class="m" id="samples.previewState"><h3>samples.previewState</h3><p class="sum">What is being auditioned, and where it is.</p>
@@ -10433,7 +10604,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;seconds&quot;: 0,
   &quot;length&quot;: 0,
   &quot;speed&quot;: 1,
-  &quot;loop&quot;: false
+  &quot;loop&quot;: false,
+  &quot;fetching&quot;: false
 }</pre></div></div>
 </section>
 <section class="m" id="samples.missing"><h3>samples.missing</h3><p class="sum">Audio files the open project uses that can't be found, with library files of the same name.</p>
@@ -12707,6 +12879,16 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;samples&quot;: 1520
   }
 }</pre></section>
+<section class="m" id="event-samples.fetchRequested"><h3>samples.fetchRequested</h3><p class="sum">Someone asked for an away sample (samples.fetch, or a preview of it). The extension named in provider downloads the file to path and calls samples.arrived.</p>
+<pre>ms.on('samples.fetchRequested', (data) =&gt; { ... });</pre>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;method&quot;: &quot;samples.fetchRequested&quot;,
+  &quot;params&quot;: {
+    &quot;path&quot;: &quot;/Users/me/Splice/sounds/packs/Lo-Fi Keys/kick.wav&quot;,
+    &quot;provider&quot;: &quot;org.signalbox.library-sync&quot;
+  }
+}</pre></section>
 <section class="m" id="event-cues.changed"><h3>cues.changed</h3><p class="sum">The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved.</p>
 <pre>ms.on('cues.changed', (data) =&gt; { ... });</pre>
 <pre>{
@@ -12781,7 +12963,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <section class="m" id="type-Bpm"><h3>Bpm</h3><p class="desc">Tempo in quarter notes per minute.</p>
 <pre>type Bpm = number;</pre></section>
 <section class="m" id="type-EventName"><h3>EventName</h3>
-<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;markers.changed&quot; | &quot;performance.dropout&quot; | &quot;samples.changed&quot; | &quot;cues.changed&quot; | &quot;cues.state&quot; | &quot;drums.pads&quot;;</pre></section>
+<pre>type EventName = &quot;transport.changed&quot; | &quot;clocks.tick&quot; | &quot;clocks.changed&quot; | &quot;tracks.changed&quot; | &quot;track.changed&quot; | &quot;clips.changed&quot; | &quot;slot.changed&quot; | &quot;mixer.changed&quot; | &quot;export.progress&quot; | &quot;project.changed&quot; | &quot;recording.finished&quot; | &quot;session.error&quot; | &quot;extensions.changed&quot; | &quot;extensions.log&quot; | &quot;ports.frame&quot; | &quot;show.changed&quot; | &quot;bus.message&quot; | &quot;theme.changed&quot; | &quot;layout.changed&quot; | &quot;markers.changed&quot; | &quot;performance.dropout&quot; | &quot;samples.changed&quot; | &quot;samples.fetchRequested&quot; | &quot;cues.changed&quot; | &quot;cues.state&quot; | &quot;drums.pads&quot;;</pre></section>
 <section class="m" id="type-Hello"><h3>Hello</h3>
 <pre>type Hello = {
   app: &quot;Signalbox&quot;;
@@ -13817,6 +13999,16 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   lastUsed: number;
   /** Why it could not be read, or empty. */
   error: string;
+  /** The sample pack it came in: the folder after one named packs, which is how Splice lays out its downloads. Empty when there is none. A pack is also listed in collections. */
+  pack: string;
+  /** True when the file is not on this computer yet: it is kept in a store an extension mirrors the library to. samples.fetch (or samples.preview) brings it down. */
+  away: boolean;
+  /** True between samples.fetch and the file's arrival. */
+  fetching: boolean;
+  /** For an away sample, who can fetch it: an extension's id. Empty otherwise. */
+  provider: string;
+  /** The file's size. */
+  bytes: number;
 };</pre></section>
 <section class="m" id="type-SampleScan"><h3>SampleScan</h3>
 <pre>type SampleScan = {
@@ -13851,6 +14043,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   /** 1 = the sample's own tempo; tempo sync stretches it to the project's. */
   speed: number;
   loop: boolean;
+  /** True when the sample asked for is away and is being fetched; it plays when it arrives. */
+  fetching: boolean;
 };</pre></section>
 <section class="m" id="type-MidiOutput"><h3>MidiOutput</h3><p class="desc">Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors.</p>
 <pre>type MidiOutput = {
@@ -14387,6 +14581,22 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   source: &quot;module&quot; | &quot;user&quot;;
   /** Only from mixer.presets, and only when true: the slot's parameters are where this preset puts them, so this is the preset the sound is on. Turning any knob clears it. */
   current?: boolean;
+};</pre></section>
+<section class="m" id="type-RemoteSample"><h3>RemoteSample</h3><p class="desc">A sample kept somewhere else, with what is known about it, so it can be listed and searched before its file is on this computer.</p>
+<pre>type RemoteSample = {
+  path: SamplePath;
+  bytes?: number;
+  seconds?: number;
+  sampleRate?: number;
+  channels?: number;
+  bpm?: number | null;
+  key?: string | null;
+  type?: SampleType;
+  category?: string;
+  peak?: number;
+  loudness?: number;
+  /** The waveform, as samples.get returns it. */
+  overview?: number[];
 };</pre></section>
 <h2 class="sec">Error codes</h2><table><tr><th>Code</th><th>Name</th><th>Meaning</th></tr>
 <tr><td><code>1001</code></td><td>NotFound</td><td>Not found: Names the clock or track that does not exist.</td></tr>

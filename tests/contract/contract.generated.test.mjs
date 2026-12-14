@@ -1427,6 +1427,39 @@ describe("samples.scan", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.scan", { notAParam: 1 }, -32602)));
 });
 
+describe("samples.sources", () => {
+  test("example: What is known", () => withServer([], (s) => expectResult(s, "samples.sources", {}, {"sources":[{"id":"splice","name":"Splice","path":"/Users/me/Splice/sounds","exists":true,"added":false}]}, [])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.sources", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.addRemote", () => {
+  test("example: One kick that is still in the store", () => withServer([], (s) => expectResult(s, "samples.addRemote", {"samples":[{"path":"{tmp}/cloud/kick.wav","bytes":88244,"seconds":0.5,"sampleRate":44100,"channels":2,"type":"one-shot","category":"kick"}],"provider":"org.example.store"}, {"listed":1}, ["/listed"])));
+  test("emits samples.changed", () => withServer([], (s) => expectEvent(s, "samples.addRemote", {"samples":[{"path":"{tmp}/cloud/kick.wav","bytes":88244,"seconds":0.5,"sampleRate":44100,"channels":2,"type":"one-shot","category":"kick"}],"provider":"org.example.store"}, "samples.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "samples.addRemote", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.addRemote", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.removeRemote", () => {
+  test("example: Forget everything from one store", () => withServer([{"method":"samples.addRemote","params":{"provider":"org.example.store","samples":[{"path":"{tmp}/cloud/kick.wav","bytes":88244,"seconds":0.5,"sampleRate":44100,"channels":2,"type":"one-shot","category":"kick"}]}}], (s) => expectResult(s, "samples.removeRemote", {"provider":"org.example.store"}, {"removed":1}, ["/removed"])));
+  test("emits samples.changed", () => withServer([{"method":"samples.addRemote","params":{"provider":"org.example.store","samples":[{"path":"{tmp}/cloud/kick.wav","bytes":88244,"seconds":0.5,"sampleRate":44100,"channels":2,"type":"one-shot","category":"kick"}]}}], (s) => expectEvent(s, "samples.removeRemote", {"provider":"org.example.store"}, "samples.changed")));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.removeRemote", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.fetch", () => {
+  test("example: Fetch the kick", () => withServer([{"method":"samples.addRemote","params":{"provider":"org.example.store","samples":[{"path":"{tmp}/cloud/kick.wav","bytes":88244,"seconds":0.5,"sampleRate":44100,"channels":2,"type":"one-shot","category":"kick"}]}}], (s) => expectResult(s, "samples.fetch", {"path":"{tmp}/cloud/kick.wav"}, {"path":"{tmp}/cloud/kick.wav","name":"kick","format":"wav","root":"","folder":"cloud","bytes":88244,"seconds":0.5,"sampleRate":44100,"channels":2,"bpm":null,"bpmFrom":"","key":null,"keyFrom":"","type":"one-shot","category":"kick","peak":0,"loudness":0,"overview":[],"favorite":false,"tags":[],"collections":[],"uses":0,"lastUsed":0,"error":"","pack":"","away":true,"fetching":true,"provider":"org.example.store"}, ["/away","/fetching","/provider"])));
+  test("emits samples.fetchRequested", () => withServer([{"method":"samples.addRemote","params":{"provider":"org.example.store","samples":[{"path":"{tmp}/cloud/kick.wav","bytes":88244,"seconds":0.5,"sampleRate":44100,"channels":2,"type":"one-shot","category":"kick"}]}}], (s) => expectEvent(s, "samples.fetch", {"path":"{tmp}/cloud/kick.wav"}, "samples.fetchRequested")));
+  test("emits samples.changed", () => withServer([{"method":"samples.addRemote","params":{"provider":"org.example.store","samples":[{"path":"{tmp}/cloud/kick.wav","bytes":88244,"seconds":0.5,"sampleRate":44100,"channels":2,"type":"one-shot","category":"kick"}]}}], (s) => expectEvent(s, "samples.fetch", {"path":"{tmp}/cloud/kick.wav"}, "samples.changed")));
+  test("example: Not an away sample", () => withServer([], (s) => expectError(s, "samples.fetch", {"path":"/no/such/file.wav"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "samples.fetch", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.fetch", { notAParam: 1 }, -32602)));
+});
+
+describe("samples.arrived", () => {
+  test("example: No file there", () => withServer([], (s) => expectError(s, "samples.arrived", {"path":"/no/such/file.wav"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "samples.arrived", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.arrived", { notAParam: 1 }, -32602)));
+});
+
 describe("samples.search", () => {
   test("example: An empty library", () => withServer([], (s) => expectResult(s, "samples.search", {"text":"kick","type":"one-shot"}, {"total":0,"samples":[]}, ["/total"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.search", { notAParam: 1 }, -32602)));
@@ -1445,7 +1478,7 @@ describe("samples.update", () => {
 });
 
 describe("samples.facets", () => {
-  test("example: An empty library", () => withServer([], (s) => expectResult(s, "samples.facets", {}, {"total":0,"loops":0,"oneShots":0,"favorites":0,"categories":[],"keys":[],"tags":[],"collections":[]}, ["/total","/collections"])));
+  test("example: An empty library", () => withServer([], (s) => expectResult(s, "samples.facets", {}, {"total":0,"loops":0,"oneShots":0,"favorites":0,"categories":[],"keys":[],"tags":[],"collections":[],"away":0}, ["/total","/collections"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.facets", { notAParam: 1 }, -32602)));
 });
 
@@ -1463,12 +1496,12 @@ describe("samples.preview", () => {
 });
 
 describe("samples.stopPreview", () => {
-  test("example: Stop", () => withServer([], (s) => expectResult(s, "samples.stopPreview", {}, {"playing":false,"path":"","seconds":0,"length":0,"speed":1,"loop":false}, ["/playing"])));
+  test("example: Stop", () => withServer([], (s) => expectResult(s, "samples.stopPreview", {}, {"playing":false,"path":"","seconds":0,"length":0,"speed":1,"loop":false,"fetching":false}, ["/playing"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.stopPreview", { notAParam: 1 }, -32602)));
 });
 
 describe("samples.previewState", () => {
-  test("example: Nothing playing", () => withServer([], (s) => expectResult(s, "samples.previewState", {}, {"playing":false,"path":"","seconds":0,"length":0,"speed":1,"loop":false}, ["/playing"])));
+  test("example: Nothing playing", () => withServer([], (s) => expectResult(s, "samples.previewState", {}, {"playing":false,"path":"","seconds":0,"length":0,"speed":1,"loop":false,"fetching":false}, ["/playing"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "samples.previewState", { notAParam: 1 }, -32602)));
 });
 

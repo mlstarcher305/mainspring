@@ -7,7 +7,7 @@ export type ClockId = string;
 export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "cues.changed" | "cues.state" | "drums.pads";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "samples.fetchRequested" | "cues.changed" | "cues.state" | "drums.pads";
 export interface Hello {
     app: "Signalbox";
     appVersion: string;
@@ -1004,6 +1004,16 @@ export interface Sample {
     lastUsed: number;
     /** Why it could not be read, or empty. */
     error: string;
+    /** The sample pack it came in: the folder after one named packs, which is how Splice lays out its downloads. Empty when there is none. A pack is also listed in collections. */
+    pack: string;
+    /** True when the file is not on this computer yet: it is kept in a store an extension mirrors the library to. samples.fetch (or samples.preview) brings it down. */
+    away: boolean;
+    /** True between samples.fetch and the file's arrival. */
+    fetching: boolean;
+    /** For an away sample, who can fetch it: an extension's id. Empty otherwise. */
+    provider: string;
+    /** The file's size. */
+    bytes: number;
 }
 export interface SampleScan {
     scanning: boolean;
@@ -1035,6 +1045,8 @@ export interface SamplePreview {
     /** 1 = the sample's own tempo; tempo sync stretches it to the project's. */
     speed: number;
     loop: boolean;
+    /** True when the sample asked for is away and is being fetched; it plays when it arrives. */
+    fetching: boolean;
 }
 /** Where a track also sends its MIDI: its clip notes and controllers and the live input it monitors. */
 export interface MidiOutput {
@@ -1558,6 +1570,22 @@ export interface Preset {
     source: "module" | "user";
     /** Only from mixer.presets, and only when true: the slot's parameters are where this preset puts them, so this is the preset the sound is on. Turning any knob clears it. */
     current?: boolean;
+}
+/** A sample kept somewhere else, with what is known about it, so it can be listed and searched before its file is on this computer. */
+export interface RemoteSample {
+    path: SamplePath;
+    bytes?: number;
+    seconds?: number;
+    sampleRate?: number;
+    channels?: number;
+    bpm?: number | null;
+    key?: string | null;
+    type?: SampleType;
+    category?: string;
+    peak?: number;
+    loudness?: number;
+    /** The waveform, as samples.get returns it. */
+    overview?: number[];
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -3617,6 +3645,58 @@ export interface SamplesScanParams {
 }
 /** Result of samples.scan. */
 export type SamplesScanResult = SampleScan;
+/** Result of samples.sources. */
+export type SamplesSourcesResult = {
+    sources: {
+        /** splice or splice-ableton. */
+        id: string;
+        name: string;
+        path: string;
+        /** The folder is there. */
+        exists: boolean;
+        /** It is in the library already (itself or a folder above it). */
+        added: boolean;
+    }[];
+};
+/** Parameters of samples.addRemote. */
+export interface SamplesAddRemoteParams {
+    /** Up to 2000 per call. */
+    samples: RemoteSample[];
+    /** Who fetches them, when the caller is not an extension. */
+    provider?: string;
+}
+/** Result of samples.addRemote. */
+export type SamplesAddRemoteResult = {
+    /** How many are now listed as away. */
+    listed: number;
+};
+/** Parameters of samples.removeRemote. */
+export interface SamplesRemoveRemoteParams {
+    /** Which; left out, all of them. */
+    paths?: SamplePath[];
+    /** Whose, when the caller is not an extension. */
+    provider?: string;
+}
+/** Result of samples.removeRemote. */
+export type SamplesRemoveRemoteResult = {
+    removed: number;
+};
+/** Parameters of samples.fetch. */
+export interface SamplesFetchParams {
+    /** An away sample. */
+    path: SamplePath;
+}
+/** Result of samples.fetch. */
+export type SamplesFetchResult = Sample;
+/** Parameters of samples.arrived. */
+export interface SamplesArrivedParams {
+    /** The file. */
+    path: SamplePath;
+    /** Why the fetch failed, in words for a person. */
+    error?: string;
+}
+/** Result of samples.arrived. */
+export type SamplesArrivedResult = Sample;
 /** Parameters of samples.search. */
 export interface SamplesSearchParams {
     /** Words to look for. */
@@ -3641,6 +3721,8 @@ export interface SamplesSearchParams {
     collection?: string;
     /** Only under this library folder. */
     root?: string;
+    /** here: only files on this computer; away: only samples not downloaded yet. Left out, both. */
+    where?: "here" | "away";
     /** Only samples this short or shorter. */
     maxSeconds?: number;
     /** Order: name (default), bpm, key, length, recent (last used first), added (newest file first). */
@@ -3706,6 +3788,8 @@ export type SamplesFacetsResult = {
         name: string;
         count: number;
     }[];
+    /** Samples not on this computer yet. */
+    away: number;
 };
 /** Parameters of samples.renameCollection. */
 export interface SamplesRenameCollectionParams {
@@ -4987,6 +5071,26 @@ export interface Methods {
         params: SamplesScanParams;
         result: SamplesScanResult;
     };
+    "samples.sources": {
+        params: Record<string, never>;
+        result: SamplesSourcesResult;
+    };
+    "samples.addRemote": {
+        params: SamplesAddRemoteParams;
+        result: SamplesAddRemoteResult;
+    };
+    "samples.removeRemote": {
+        params: SamplesRemoveRemoteParams;
+        result: SamplesRemoveRemoteResult;
+    };
+    "samples.fetch": {
+        params: SamplesFetchParams;
+        result: SamplesFetchResult;
+    };
+    "samples.arrived": {
+        params: SamplesArrivedParams;
+        result: SamplesArrivedResult;
+    };
     "samples.search": {
         params: SamplesSearchParams;
         result: SamplesSearchResult;
@@ -5260,6 +5364,11 @@ export interface Events {
     "performance.dropout": Performance;
     /** The sample library changed: a scan made progress or finished, or a sample was tagged, starred or corrected. At most a few times a second. */
     "samples.changed": SampleScan;
+    /** Someone asked for an away sample (samples.fetch, or a preview of it). The extension named in provider downloads the file to path and calls samples.arrived. */
+    "samples.fetchRequested": {
+        path: string;
+        provider: string;
+    };
     /** The cue list changed: a cue was added, removed, moved or changed, or a marker it uses moved. */
     "cues.changed": CueList;
     /** The current cue, a queued jump or a wait changed: a cue started, stopped, or is counting down. */
@@ -6438,6 +6547,34 @@ export declare class GeneratedApi {
          */
         scan: (params?: SamplesScanParams) => Promise<SamplesScanResult>;
         /**
+         * Folders where sample apps keep their downloads, found on this computer or not.
+         * Today this knows where Splice puts sounds (its desktop app and plugin, and its Ableton Live integration). Add one with samples.addRoot: files are indexed where they are, and each pack shows up as a collection.
+         */
+        sources: () => Promise<SamplesSourcesResult>;
+        /**
+         * List samples that are kept somewhere else and not on this computer yet.
+         * For extensions that mirror the library to a store (see extensions/library-sync). Each sample is listed and searched like any other, marked away, until samples.fetch brings its file to path. Paths that already have a file, or are in the library from a scan, are left alone. Called by an extension, the samples belong to it; otherwise to provider.
+         * Errors: InvalidValue.
+         */
+        addRemote: (params: SamplesAddRemoteParams) => Promise<SamplesAddRemoteResult>;
+        /**
+         * Forget away samples.
+         * Only samples that are still away, and only the caller's own (an extension's, or provider's). Files that have arrived stay.
+         */
+        removeRemote: (params?: SamplesRemoveRemoteParams) => Promise<SamplesRemoveRemoteResult>;
+        /**
+         * Ask for an away sample's file.
+         * Returns at once. Whoever listed the sample hears samples.fetchRequested, downloads the file to its path and calls samples.arrived; samples.changed follows and the sample is no longer away.
+         * Errors: NotFound.
+         */
+        fetch: (params: SamplesFetchParams) => Promise<SamplesFetchResult>;
+        /**
+         * Say that a file is now at its path (or could not be fetched).
+         * The file is analysed at once and becomes an ordinary sample; a preview that was waiting for it starts. With error, the sample stays away and shows the reason. Also takes in any new sample file without waiting for a scan.
+         * Errors: NotFound, LocalOnly.
+         */
+        arrived: (params: SamplesArrivedParams) => Promise<SamplesArrivedResult>;
+        /**
          * Find samples by words, type, tempo, key, tags and more.
          * Every word must appear in the name, folders, category, tags, collections or key; a word starting with - must not. With a tempo range, samples without a tempo are left out.
          * Errors: InvalidValue.
@@ -6465,7 +6602,7 @@ export declare class GeneratedApi {
         renameCollection: (params: SamplesRenameCollectionParams) => Promise<SamplesRenameCollectionResult>;
         /**
          * Audition a sample on the main outputs, transport running or not.
-         * Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat.
+         * Starting another sample replaces the one playing. With sync, a sample with a tempo is stretched to the project tempo (pitch kept) and, when the transport runs, starts in time with the beat. An away sample is fetched first (fetching is true in the reply) and plays when it arrives.
          * Errors: NotFound, InvalidValue, LocalOnly.
          */
         preview: (params: SamplesPreviewParams) => Promise<SamplesPreviewResult>;
