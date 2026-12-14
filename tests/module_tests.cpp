@@ -4749,6 +4749,48 @@ TEST_SUITE("modules") {
         checkSpeed("dehiss", ref);
     }
 
+    TEST_CASE("body: a sound put inside a body rings at that body's pitches, which move with its size") {
+        auto with = [](std::map<std::string, float> p, const AudioData& in, double seconds = 1.0) {
+            return render(*load("effects/body.dsp", std::move(p)).processor, seconds, &in).audio;
+        };
+        // How much louder or quieter a tone comes out than it went in.
+        auto gainAt = [&](double hz, std::map<std::string, float> p) {
+            const auto tone = sine(hz, 1.0, 0.2);
+            p["amount"] = 1.f;
+            return partialAt(with(std::move(p), tone), hz) / 0.2;
+        };
+        // A guitar's box rings at 200 Hz and not at 150 or 240.
+        CHECK(gainAt(200.0, {}) > gainAt(150.0, {}) * 2);
+        CHECK(gainAt(200.0, {}) > gainAt(240.0, {}) * 2);
+        // A violin rings at 280 Hz; half the size and that ring is at 560, twice the size and it is at 140.
+        CHECK(gainAt(280.0, {{"body", 1.f}}) > gainAt(140.0, {{"body", 1.f}}) * 3);
+        CHECK(gainAt(140.0, {{"body", 1.f}, {"size", 2.f}}) > gainAt(140.0, {{"body", 1.f}}) * 3);
+        CHECK(gainAt(370.0, {{"body", 1.f}, {"size", 0.5f}}) < gainAt(560.0, {{"body", 1.f}, {"size", 0.5f}}) * 0.5);
+        // Bodies differ: a tin can rings far up where a guitar and a cardboard box have nothing.
+        CHECK(gainAt(3400.0, {{"body", 5.f}}) > gainAt(3400.0, {{"body", 0.f}}) * 5);
+        CHECK(gainAt(3400.0, {{"body", 5.f}}) > gainAt(3400.0, {{"body", 6.f}}) * 5);
+        // With amount 0 the sound is exactly as it came, and nothing gets out of hand at any setting.
+        const auto in = phrase(1.0);
+        const auto same = with({{"amount", 0.f}}, in);
+        for (size_t i = 0; i < in.numFrames(); i += 97) CHECK(same.channels[0][i] == doctest::Approx(in.channels[0][i]).epsilon(1e-5));
+        for (float body = 0.f; body < 6.5f; body += 1.f) {
+            const auto out = with({{"body", body}, {"amount", 1.f}, {"ring", 1.f}}, in);
+            CHECK(allFinite(out));
+            CHECK(peak(out) < 1.5);
+            CHECK(rms(out, 0.1, 0.9) > rms(in, 0.1, 0.9) * 0.1);
+        }
+        // More ring: a knock on the body rings for longer.
+        const auto click = impulse(1.0);
+        CHECK(rms(with({{"body", 4.f}, {"amount", 1.f}, {"ring", 1.f}}, click), 0.05, 0.1) > rms(with({{"body", 4.f}, {"amount", 1.f}, {"ring", 0.f}}, click), 0.05, 0.1) * 10);
+
+        const auto long3 = phrase(3.0);
+        auto ref = render(*load("effects/body.dsp").processor, 3.0, &long3);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("body", ref.audio);
+        checkSpeed("body", ref);
+    }
+
     TEST_CASE("limiter: nothing passes the ceiling, quiet sound is left alone, and it says how late it is") {
         const double ceiling = std::pow(10.0, -1.0 / 20.0);
         const auto loud = phrase(2.0);

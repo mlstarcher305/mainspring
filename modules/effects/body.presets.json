@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Guitar box", "values": {} },
+    { "name": "Violin", "values": { "body": 1, "amount": 0.7 } },
+    { "name": "Cello", "values": { "body": 2, "amount": 0.7 } },
+    { "name": "Piano soundboard", "values": { "body": 3, "amount": 0.5, "ring": 0.7 } },
+    { "name": "Inside a drum", "values": { "body": 4, "amount": 0.8, "ring": 0.8 } },
+    { "name": "Tin can telephone", "values": { "body": 5, "amount": 1, "ring": 0.6 } },
+    { "name": "Cardboard box", "values": { "body": 6, "amount": 1, "ring": 0.3 } },
+    { "name": "Double bass, big", "values": { "body": 2, "size": 1.8, "amount": 0.7 } },
+    { "name": "Ukulele, small", "values": { "body": 0, "size": 0.6, "amount": 0.7 } }
+  ]
+}

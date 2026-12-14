@@ -92,6 +92,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Rotary | `modules/effects/rotary.dsp` | A cabinet with a turning horn and drum: stop, slow or fast, with the wind-up between them, drive and two microphones |
 | Exciter | `modules/effects/exciter.dsp` | Adds overtones above the top of the sound, for air and presence an EQ cannot give: frequency, drive, amount, listen |
 | Bass Enhancer | `modules/effects/bassenhancer.dsp` | Adds overtones above the bass so it is heard on small speakers that cannot play the bottom itself |
+| Body | `modules/effects/body.dsp` | Puts a sound inside a guitar, violin, cello, piano, drum shell, tin can or cardboard box by ringing at the pitches that body has |
 | Ring Mod | `modules/effects/ringmod.dsp` | Ring modulator and frequency shifter: bells, robots, shimmer and metal (mode, frequency, spread, mix) |
 | Resonator | `modules/effects/resonator.dsp` | Four tuned strings that ring a chord when sound passes through (note, chord, decay, tone, spread, mix) |
 | Pitch Shifter | `modules/effects/pitch.dsp` | Moves the sound up or down in pitch without changing its length (pitch, fine, grain, feedback, mix) |
@@ -1299,6 +1300,23 @@ under the ceiling passes exactly as it came. Pushed hard it is a distortion.
 
 Turn `listen` on and bring `gain` up until you hear short ticks on the hits and nothing between them, then turn
 it off. If what you hear with `listen` on has pitch or words in it, it is cutting too much.
+
+### Body
+
+Puts a sound inside something. Every hollow thing rings at a handful of pitches of its own, and those are
+what make a string sound like an instrument and not like a wire. Each body here is five such rings, a little
+of the sound itself and a roof over the top. A plain synth or the Electric Guitar gets wood around it; a drum
+loop through the tin can is a different thing altogether.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| body | Guitar, Violin, Cello, Piano, Drum shell, Tin can, Cardboard box | Guitar | What the sound is put inside |
+| size | 0.5 to 2 | 1 | How big it is: at 2 every ring is an octave lower, at 0.5 an octave higher |
+| ring | 0 to 1 | 0.5 | How long its pitches ring on |
+| amount | 0 to 1 | 0.6 | 0 the sound exactly as it came, 1 only what comes out of the body |
+
+The rings are fixed pitches and do not follow the notes played, as on a real instrument, so some notes come
+out stronger than others. If one note booms, change `size` a little.
 
 ### Plate
 
