@@ -1,0 +1,10 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Joined up", "values": {} },
+    { "name": "Glide every note", "values": { "overlap": 60 } },
+    { "name": "End to end, no overlap", "values": { "overlap": 0 } },
+    { "name": "Long pedal notes", "values": { "overlap": 30, "longest": 8 } },
+    { "name": "Short breath", "values": { "overlap": 10, "longest": 0.4 } }
+  ]
+}

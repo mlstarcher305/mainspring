@@ -64,6 +64,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Choir | Ah, Ooh pad, Boys' choir, Monks, Wandering vowels, Breathy and close, Solo voice, Ee lead |
 | Guitar | Steel string, Nylon, By the bridge, Palm mute, Harp, Koto, Banjo, Twelve feet of wire |
 | Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
+| Steel Pan | Tenor pan, Lead, bright, Double seconds, Bass pans, Rolled, for long notes, Slow roll, Soft sticks, Hammered |
 | Bow | Cello, Violin, Viola, warm, Double bass, bowed, Soft and far, Digging in, Fiddle, No vibrato, early music |
 | Air | Air, Glass rim, Blown bottle, Wind in the wires, Surf, Whisper choir, Thin whistle, Breath hits |
 | Flute | Flute, Recorder, Pan pipes, Ocarina, Tin whistle, Bamboo, slow breath, Breath pad, Plain and steady |
@@ -87,7 +88,9 @@ The bundled effects have them too:
 | Exciter | Air, Presence, Open a dull voice, Wake an old sample, Crisp drums, Just a touch |
 | Plate | Vocal plate, Snare plate, Short splash, Long and dark, Bright shimmer, Drum room stand-in, Wash |
 | Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
+| Dehum | 50 Hz hum, 60 Hz hum, 50 Hz, hum only, 60 Hz, hum only, 50 Hz, buzz too, 60 Hz, buzz too, Wide and safe |
 | Widen | Wider, Just a little, Mono synth, wide, Tight, for guitar, Roomy, Top only, All of it, bass too |
+| Harmonic Tremolo | Brown amp, Slow throb, Fast shimmer, On the quarter, Eighths, wide, Barely there, Low split, for bass, Side to side |
 | Tilt | Flat, A little brighter, A little darker, Open up, Warm and round, Thin, for behind a voice, Dark and far away, Telephone bright |
 | Duck Delay | Out of the way, Vocal throw, Lead trail, Quick answer, Long tail after, Slap, tucked under, Half ducked, Plain echo |
 | Dub Echo | Dotted eighth dub, Snare throw, Runaway, Worn tape slap, Thin and far, Clean and steady, Triplet skank, All wet, for a send |
@@ -202,6 +205,8 @@ of your own away. Choosing a preset is one undo step.
 | Euclid (pack) | Tresillo, Cinquillo, Bossa nova, Bell, seven over twelve, Four on the floor, Off beats, Five over thirteen, Fast and tight |
 | Accent (pack) | On the beat, Backbeat, Offbeat eighths, Six eight lilt, Threes over fours, Downbeat only, Ghost the rest |
 | Swing (pack) | Light swing, Straight, Triplet swing, Hard shuffle, Sixteenths, a touch, Sixteenths, drum machine, Sixteenths, triplet |
+| In key (pack) | A third above, A third below, A sixth below, Thirds and fifths, A tenth above, Octaves, Only the harmony, Fourths, both ways |
+| Legato (pack) | Joined up, Glide every note, End to end, no overlap, Long pedal notes, Short breath |
 
 Where they are kept:
 

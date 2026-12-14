@@ -29,6 +29,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
+| Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
@@ -64,6 +65,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
+| Harmonic Tremolo | `modules/effects/harmtrem.dsp` | The lows and the highs rise and fall in turn, so the colour throbs while the loudness stays (depth, rate or division, split, spread) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
 | Overdrive | `modules/effects/overdrive.dsp` | Warmth to fuzz: drive into a soft ceiling, `bite` for a buzzier, lopsided edge, tone, level, mix |
 | Fuzz | `modules/effects/fuzz.dsp` | Fuzz box: a nearly square, buzzing wall of sound with an octave above on top, a sputter that cuts quiet notes out, and a scooped tone |
@@ -72,6 +74,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
 | Widen | `modules/effects/widen.dsp` | Makes a narrow sound wide in a way that vanishes in mono, with the bass left in the middle (amount, size, bass) |
+| Dehum | `modules/effects/dehum.dsp` | Takes 50 or 60 Hz mains hum and the buzz above it out with narrow notches (mains, tune, notches, narrow) |
 | Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
@@ -262,6 +265,24 @@ moment.
 
 Pressure on a note (MPE or aftertouch) deepens the vibrato and opens the filter, and timbre opens the filter.
 For a bass line use Bass, which is built the same way around a filter that snaps shut.
+
+### Steel Pan
+
+The steel drum of Trinidad. Each note rings at its own pitch, an octave above and a twelfth above, which gives
+the pan its sweet tone; hit harder and the steel bends, the upper pitches jump out and the note bites. Up to 10
+notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| stick | 0 to 1 | 0.5 | How hard the rubber of the stick is: soft is round, hard is bright |
+| ring | 0.1 to 6 s | 1.2 | How long a note rings; high notes ring for less time than low ones |
+| bite | 0 to 1 | 0.5 | How much a hard hit bends the steel: more pitches above while the note is loud, and a pitch that sags a hair as it settles |
+| roll | 0 to 16 Hz | 0 | Holding a key hits the note again this many times a second, the players' tremolo for long notes; 0 = one hit |
+| pan | 0 to 1 | 0.3 | Which drum: 0 a lead pan (bright and short), 1 bass pans (round and long) |
+| release | 0.01 to 3 s | 0.3 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) or sliding up (timbre) brightens that note.
 
 ### Bow
 
@@ -632,6 +653,22 @@ works on whole lines, such as a singer who moves around the microphone or takes 
 It also holds still in the moment a sound stops or starts, so a gap does not send the fader up. Both sides get
 the same turn. It starts with the fader in the middle, so the first seconds of a project are as they came.
 
+### Dehum
+
+Takes mains hum out of a recording: the low drone from a guitar pickup, a ground loop or a cheap power supply.
+Hum sits at the pitch of the mains and at whole multiples of it, so narrow notches cut it and leave the music
+between them alone.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| mains | 50 Hz, 60 Hz | 50 Hz | The mains where the recording was made: 50 Hz in most of the world, 60 Hz in the Americas |
+| tune | -2 to 2 Hz | 0 | A little above or below, for a recording that runs off speed |
+| notches | 1 to 8 | 4 | How many multiples are cut: 1 is the hum alone, 8 reaches the buzz above it |
+| narrow | 0 to 1 | 0.5 | How narrow each cut is, from 12 Hz down to 1 Hz. Narrower takes less of the music but needs `tune` to be right |
+
+The settings are not glided, so moving one while sound plays can click; set them and leave them. A note that
+sits exactly on a notch (G1 at 49 Hz is close to 50) loses some of its bottom at the wider settings.
+
 ### Widen
 
 Makes a narrow sound wide. A copy of the middle, a few milliseconds late, is added to the left and taken from
@@ -644,6 +681,24 @@ differs between its sides; Widen also works on one that is the same on both.
 | amount | 0 to 1 | 0.5 | How wide; 0 leaves the sound as it is |
 | size | 3 to 30 ms | 12 | How late the copy is: longer is roomier, shorter is tighter |
 | bass | 20 to 600 Hz | 150 | Below this pitch the sound stays in the middle |
+
+### Harmonic Tremolo
+
+The tremolo of early-1960s guitar amplifiers. The sound is split into its bottom and its top, and the two rise
+and fall in turn: when the lows are up the highs are down. The loudness stays put and the colour moves, a slow
+chewy throb somewhere between Tremolo and Phaser.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| depth | 0 to 1 | 0.8 | How far each half goes down; 0 leaves the sound as it is |
+| sync | Off, On | Off | On: one cycle is a note length on the track's own clock, with the lows up on the beat. Off: the speed is `rate` |
+| division | Bar, Half, Quarter, Eighth, Eighth triplet, Sixteenth | Quarter | The note length when `sync` is on |
+| rate | 0.05 to 15 Hz | 4 | The speed when `sync` is off |
+| split | 200 to 3000 Hz | 800 | Where the bottom ends and the top begins |
+| spread | 0 to 1 | 0 | How far the right side is behind the left, up to half a cycle: at 1 the lows are on one side while the highs are on the other |
+
+The two halves cross at equal power, so a full sound is as loud all the way round the cycle (3 dB under what
+came in at depth 1, since one half is always down).
 
 ### Tilt
 

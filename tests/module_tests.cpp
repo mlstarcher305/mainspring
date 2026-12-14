@@ -1186,6 +1186,69 @@ TEST_SUITE("modules") {
         checkSpeed("pump", ref);
     }
 
+    TEST_CASE("harmonic tremolo: the lows and the highs rise and fall in turn, on the clock or free, while a sound with both keeps its level") {
+        const auto low = sine(100.0, 4.0, 0.5), high = sine(8000.0, 4.0, 0.5);
+        const double full = rms(low, 1.0, 3.0);
+        auto trem = [&](const AudioData& in, std::map<std::string, float> p, double bpm = 120.0) {
+            auto a = render(*load("effects/harmtrem.dsp", std::move(p)).processor, in.numFrames() / kRate, &in, {}, bpm).audio;
+            CHECK(allFinite(a));
+            return a;
+        };
+        // No depth: the sound as it came.
+        const auto still = trem(low, {{"depth", 0.f}});
+        double off = 0.0;
+        for (size_t i = 0; i < still.numFrames(); ++i) off = std::max(off, std::abs(double(still.channels[0][i]) - low.channels[0][i]));
+        CHECK(off < 1e-5);
+        // Synced to quarters at 120 BPM: on the beat the lows are up and the highs down, and half a beat
+        // later it is the other way round.
+        const std::map<std::string, float> onBeat{{"depth", 1.f}, {"sync", 1.f}, {"division", 2.f}, {"split", 400.f}};
+        const auto lows = trem(low, onBeat), highs = trem(high, onBeat);
+        CHECK(rms(lows, 2.0, 2.01) > full * 0.85);
+        CHECK(rms(highs, 2.0, 2.01) < full * 0.1);
+        CHECK(rms(lows, 2.245, 2.255) < full * 0.3);
+        CHECK(rms(highs, 2.245, 2.255) > full * 0.9);
+        CHECK(rms(lows, 2.5, 2.51) > full * 0.85);
+        // Not synced, `rate` sets the speed: a low note dips so many times a second.
+        auto dips = [&](const AudioData& a) {
+            int n = 0;
+            bool down = false;
+            for (double t = 1.0; t < 2.995; t += 0.01) {
+                const bool now = rms(a, t, t + 0.01) < full * 0.3;
+                n += now && !down;
+                down = now;
+            }
+            return n;
+        };
+        CHECK(dips(trem(low, {{"depth", 1.f}, {"rate", 3.f}, {"split", 400.f}})) == 6);
+        CHECK(dips(trem(low, {{"depth", 1.f}, {"rate", 2.f}, {"split", 400.f}})) == 4);
+        // Depth is how far down each half goes: at 0.5 to half its power.
+        CHECK(rms(trem(high, {{"depth", 0.5f}, {"sync", 1.f}, {"division", 2.f}, {"split", 400.f}}), 2.0, 2.01) == doctest::Approx(full * std::sqrt(0.5)).epsilon(0.05));
+        // A sound with both halves keeps its level where a plain tremolo would shut it.
+        AudioData both = low;
+        for (size_t ch = 0; ch < 2; ++ch)
+            for (size_t i = 0; i < both.numFrames(); ++i) both.channels[ch][i] = 0.5f * (low.channels[ch][i] + high.channels[ch][i]);
+        const auto kept = trem(both, onBeat);
+        double least = 1e9, most = 0.0;
+        for (double t = 1.0; t < 2.99; t += 0.01) {
+            least = std::min(least, rms(kept, t, t + 0.01));
+            most = std::max(most, rms(kept, t, t + 0.01));
+        }
+        // With one half always down it is 3 dB quieter than it came, and stays there all the way round.
+        CHECK(least > rms(both, 1.0, 3.0) * 0.65);
+        CHECK(most < rms(both, 1.0, 3.0) * 0.78);
+        // Spread puts the right side behind the left.
+        const auto wide = trem(low, {{"depth", 1.f}, {"sync", 1.f}, {"division", 2.f}, {"split", 400.f}, {"spread", 1.f}});
+        CHECK(rms(wide, 2.0, 2.01, 0) > full * 0.85);
+        CHECK(rms(wide, 2.0, 2.01, 1) < full * 0.3);
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/harmtrem.dsp").processor, 2.0, &ph, {}, 120.0);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("harmtrem", ref.audio);
+        checkSpeed("harmtrem", ref);
+    }
+
     TEST_CASE("tremolo: the level rises and falls with the track's tempo, and pan makes the sides take turns") {
         const auto in = sine(440.0, 4.0, 0.5);
         const double full = rms(in, 1.0, 3.0);
@@ -2414,6 +2477,71 @@ TEST_SUITE("modules") {
         CHECK(peak(d.audio) < 1.0);
         checkReference("bells", d.audio);
         checkSpeed("bells (3 voices)", d);
+    }
+
+    TEST_CASE("steel pan: a note with its octave and twelfth, brighter and bent when hit hard, that can be rolled") {
+        auto m = load("instruments/steelpan.dsp");
+        CHECK(m.voices == 10);
+        CHECK(m.processor->isInstrument());
+        auto strike = [](std::map<std::string, float> params, int velocity = 100, int key = 69) {
+            auto r = render(*load("instruments/steelpan.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 1.9, key, velocity}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto a = strike({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(rms(a, 0.1, 0.3) > 0.02);
+        CHECK(pitchOf(a, 0.3, 0.8) == doctest::Approx(440.0).epsilon(0.01));
+        CHECK(pitchOf(strike({}, 100, 57), 0.3, 0.8) == doctest::Approx(220.0).epsilon(0.01));
+        // It rings at the note, an octave above and a twelfth above, and not in between.
+        const auto early = part(a, 0.1, 0.2);
+        CHECK(partialAt(early, 880.0) > partialAt(early, 440.0) * 0.1);
+        CHECK(partialAt(early, 1320.0) > partialAt(early, 440.0) * 0.05);
+        CHECK(partialAt(early, 660.0) < partialAt(early, 440.0) * 0.02);
+        // It dies away, the upper pitches first, and `ring` says how fast.
+        CHECK(rms(a, 1.5, 1.8) < rms(a, 0.1, 0.3) * 0.2);
+        const auto late = part(a, 0.8, 1.2);
+        CHECK(partialAt(late, 880.0) / partialAt(late, 440.0) < partialAt(early, 880.0) / partialAt(early, 440.0) * 0.6);
+        CHECK(rms(strike({{"ring", 4.f}}), 1.5, 1.8) > rms(a, 1.5, 1.8) * 3.0);
+        // A harder stick has more of the upper pitches; a bass pan less, and it rings longer.
+        const auto hardStick = part(strike({{"stick", 1.f}}), 0.1, 0.2), softStick = part(strike({{"stick", 0.f}}), 0.1, 0.2);
+        CHECK(partialAt(hardStick, 880.0) > partialAt(softStick, 880.0) * 2.0);
+        const auto bassPan = strike({{"pan", 1.f}});
+        const auto bassEarly = part(bassPan, 0.1, 0.2);
+        CHECK(partialAt(bassEarly, 1320.0) / partialAt(bassEarly, 440.0) < partialAt(early, 1320.0) / partialAt(early, 440.0) * 0.7);
+        CHECK(rms(bassPan, 1.5, 1.8) > rms(a, 1.5, 1.8) * 1.5);
+        // Bite: a hard hit is bent, which puts pitches where a soft hit has none (four times the note).
+        const auto bitten = part(strike({{"bite", 1.f}, {"stick", 0.f}}, 127), 0.1, 0.25), plain = part(strike({{"bite", 0.f}, {"stick", 0.f}}, 127), 0.1, 0.25);
+        CHECK(partialAt(bitten, 1760.0) > partialAt(plain, 1760.0) * 3.0 + 1e-5);
+        // A soft hit is quieter than a hard one.
+        CHECK(rms(strike({}, 30), 0.1, 0.3) < rms(a, 0.1, 0.3) * 0.7);
+        // The key comes up and the note stops.
+        auto cut = render(*load("instruments/steelpan.dsp", {{"release", 0.02f}}).processor, 1.0, nullptr, {{0.1, 0.3, 69, 100}}).audio;
+        CHECK(rms(cut, 0.5, 1.0) < 1e-4);
+        // Roll: while the key is held the note is hit again so many times a second.
+        auto hits = [](const AudioData& x) {
+            int n = 0;
+            for (double t = 0.5; t < 1.5; t += 0.005) n += rms(x, t, t + 0.005) > rms(x, t - 0.005, t) * 1.3;
+            return n;
+        };
+        CHECK(hits(a) == 0);
+        const int rolled = hits(strike({{"roll", 8.f}, {"ring", 0.3f}}));
+        CHECK(rolled >= 7);
+        CHECK(rolled <= 9);
+
+        auto ref = render(*load("instruments/steelpan.dsp").processor, 3.0, nullptr, {{0.1, 1.0, 60, 100}, {0.5, 1.4, 67, 80}, {1.0, 2.2, 72, 120}, {1.6, 2.6, 64, 60}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("steelpan", ref.audio);
+        checkSpeed("steelpan", ref);
     }
 
     TEST_CASE("mallets: each bar rings at its own pitches, high ones die first, metal outlasts wood and a hard mallet is brighter") {
@@ -4574,6 +4702,53 @@ TEST_SUITE("modules") {
         CHECK(peak(ref.audio) < 0.98);
         checkReference("widen", ref.audio);
         checkSpeed("widen", ref);
+    }
+
+    TEST_CASE("dehum: the mains pitch and its multiples go, and what is between them stays") {
+        // How many dB one pitch changes on its way through.
+        auto change = [](double hz, std::map<std::string, float> p) {
+            const auto in = sine(hz, 4.0, 0.25);
+            auto out = render(*load("effects/dehum.dsp", std::move(p)).processor, 4.0, &in).audio;
+            CHECK(allFinite(out));
+            return 20.0 * std::log10(std::max(rms(out, 3.0, 4.0), 1e-9) / rms(in, 3.0, 4.0));
+        };
+        // 50 Hz and its first four multiples are gone; the music between them is as it was.
+        for (double hz : {50.0, 100.0, 150.0, 200.0}) CHECK(change(hz, {}) < -40.0);
+        for (double hz : {41.2, 82.4, 110.0, 130.8, 220.0, 440.0, 2000.0}) CHECK(std::abs(change(hz, {})) < 0.5);
+        // The fifth multiple is left alone until `notches` reaches it.
+        CHECK(std::abs(change(250.0, {})) < 0.1);
+        CHECK(change(250.0, {{"notches", 8.f}}) < -40.0);
+        CHECK(change(400.0, {{"notches", 8.f}}) < -40.0);
+        CHECK(std::abs(change(100.0, {{"notches", 1.f}})) < 0.1);
+        // 60 Hz mains.
+        CHECK(change(60.0, {{"mains", 1.f}}) < -40.0);
+        CHECK(change(120.0, {{"mains", 1.f}}) < -40.0);
+        CHECK(std::abs(change(50.0, {{"mains", 1.f}})) < 0.5);
+        // Narrow takes less of what is near the hum; wide takes more.
+        CHECK(change(52.0, {{"narrow", 1.f}}) > change(52.0, {{"narrow", 0.f}}) + 3.0);
+        CHECK(std::abs(change(55.0, {{"narrow", 1.f}})) < 0.2);
+        // Tune moves the notches for a recording off speed.
+        CHECK(change(50.8, {{"tune", 0.8f}, {"narrow", 1.f}}) < -40.0);
+        CHECK(change(101.6, {{"tune", 0.8f}, {"narrow", 1.f}}) < -40.0);
+
+        // A phrase with hum under it comes out close to the phrase alone.
+        AudioData ph = phrase(3.0);
+        AudioData dirty = ph;
+        for (size_t ch = 0; ch < 2; ++ch)
+            for (size_t i = 0; i < dirty.numFrames(); ++i)
+                dirty.channels[ch][i] += 0.05f * float(std::sin(2 * std::numbers::pi * 50.0 * double(i) / kRate) + 0.5 * std::sin(2 * std::numbers::pi * 150.0 * double(i) / kRate));
+        auto ref = render(*load("effects/dehum.dsp").processor, 3.0, &dirty);
+        auto alone = render(*load("effects/dehum.dsp").processor, 3.0, &ph).audio;
+        double left = 0.0, was = 0.0;
+        for (size_t i = static_cast<size_t>(2.0 * kRate); i < ref.audio.numFrames(); ++i) {
+            left += double(ref.audio.channels[0][i] - alone.channels[0][i]) * (ref.audio.channels[0][i] - alone.channels[0][i]);
+            was += double(dirty.channels[0][i] - ph.channels[0][i]) * (dirty.channels[0][i] - ph.channels[0][i]);
+        }
+        CHECK(left < was * 1e-4);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("dehum", ref.audio);
+        checkSpeed("dehum", ref);
     }
 
     TEST_CASE("tilt: the top goes up and the bottom down by so many dB around a pivot that stays, or the other way") {

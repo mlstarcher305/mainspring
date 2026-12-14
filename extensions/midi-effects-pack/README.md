@@ -1,6 +1,6 @@
 # MIDI effects pack
 
-An extension that brings sound modules instead of a program: fourteen WebAssembly
+An extension that brings sound modules instead of a program: sixteen WebAssembly
 MIDI effects that show up in every MIDI track's MIDI effects menu while the
 extension is on.
 
@@ -20,6 +20,8 @@ extension is on.
 | Euclid | While keys are held, plays them in a Euclidean rhythm on the track's clock: "Hits" spread as evenly as they will go over "Steps". 3 over 8 is the tresillo, 5 over 8 the cinquillo, 5 over 16 a bossa nova, 7 over 12 a bell pattern. "Rotate" starts the rhythm on a later step, "Step" is the note each step lasts and "Gate" how much of a step a note sounds. Hold a chord and every hit plays the chord. With the transport stopped the rhythm starts on the first key. |
 | Accent | Notes that fall on the strong steps of the clock play harder and the ones between play softer, so a part at one even loudness gets a pulse. "Step" and "Strong every" say which steps are strong (every fourth sixteenth is the beat, every third eighth a 6/8 lilt), "Starting at" moves them later (every second quarter starting at 1 is the backbeat), and "Harder" and "Softer" say by how much. A note within a quarter of a step counts as on it. With the transport stopped notes pass as played. |
 | Swing | The notes on every second eighth or sixteenth of the clock come late, so an even part gets a lilt. "Amount" is where the second note of each pair falls: 50 is straight, 67 is triplet swing, 75 a hard shuffle. Only notes that sit on the off step are moved, and a note ends as late as it started, so lengths stay. With the transport stopped notes pass as played. |
+| In key | Every note gets one or two more beside it, so many steps of the clock's key above or below: a melody comes out in thirds, sixths or tenths that stay in the key. "First voice" and "Second voice" are counted in notes of the key (2 is a third above, -5 a sixth below, 7 an octave; 0 is no voice), "Level" is how hard the added notes play next to yours, and "The note played" can be left out so only the harmony sounds. Where the clock has no key the steps are those of C major. |
+| Legato | Every note is held until the next one starts, so a line drawn or played with gaps comes out joined up. With "Overlap" the old note is still down for a moment when the new one begins, which makes a mono synth such as Bass or Lead glide from one to the other. A note with nothing after it ends by itself after "Longest wait". Notes of a chord that are down together all stay until the next note. |
 
 Several of them come with presets, in a `NAME.presets.json` beside the
 `.wasm` file: see the Presets submenu of an effect's card, or

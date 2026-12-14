@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Brown amp", "values": {} },
+    { "name": "Slow throb", "values": { "rate": 1.6, "depth": 1 } },
+    { "name": "Fast shimmer", "values": { "rate": 8, "depth": 0.6, "split": 1200 } },
+    { "name": "On the quarter", "values": { "sync": 1, "depth": 0.9 } },
+    { "name": "Eighths, wide", "values": { "sync": 1, "division": 3, "depth": 0.8, "spread": 1 } },
+    { "name": "Barely there", "values": { "rate": 3, "depth": 0.3 } },
+    { "name": "Low split, for bass", "values": { "rate": 2.5, "depth": 0.7, "split": 300 } },
+    { "name": "Side to side", "values": { "rate": 2, "depth": 1, "spread": 1 } }
+  ]
+}

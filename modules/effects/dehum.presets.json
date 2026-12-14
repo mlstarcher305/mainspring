@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "50 Hz hum", "values": {} },
+    { "name": "60 Hz hum", "values": { "mains": 1 } },
+    { "name": "50 Hz, hum only", "values": { "notches": 1, "narrow": 0.3 } },
+    { "name": "60 Hz, hum only", "values": { "mains": 1, "notches": 1, "narrow": 0.3 } },
+    { "name": "50 Hz, buzz too", "values": { "notches": 8, "narrow": 0.6 } },
+    { "name": "60 Hz, buzz too", "values": { "mains": 1, "notches": 8, "narrow": 0.6 } },
+    { "name": "Wide and safe", "values": { "notches": 3, "narrow": 0 } }
+  ]
+}
