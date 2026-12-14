@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeView.h"
+
+#include "signalbox/StarterBeats.h"
 #include "signalbox/Scales.h"
 #include "ArrangeAutomation.h"
 #include "Snap.h"
@@ -4283,6 +4285,30 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                 safe->selectedClip_ = s.addMidiClip(id, start, c->map->nextBarAtOrAfter(start + 1e-6) - start);
                 safe->repaint();
             });
+            // A drum track: a bar of a stock beat as a pattern clip, over the time selection when there is one.
+            // (A trigger track, or a MIDI track with the Drum Machine: the tracks that do not transpose with the song.)
+            if (!host_.session().transposesWithSong(track->id)) {
+                juce::PopupMenu beats;
+                for (const auto& beat : kStarterBeats)
+                    beats.addItem(beat.name, [safe, seconds, id = track->id, clock = track->clock, text = std::string(beat.pattern)] {
+                        if (!safe) return;
+                        auto& s = safe->host_.session();
+                        const ClockInfo* c = findClock(safe->state_, clock);
+                        if (!c || !c->map) return;
+                        const bool selection = safe->hasTimeSelection();
+                        const double start = std::max(0.0, c->map->barStartAtOrBefore(s.quarterAt(clock, selection ? safe->selStart_ : seconds)));
+                        const double bar = c->map->nextBarAtOrAfter(start + 1e-6) - start;
+                        const double end = selection ? std::max(start + bar, s.quarterAt(clock, safe->selEnd_)) : start + bar;
+                        s.beginEdit("Add a beat");
+                        const std::string clip = s.addMidiClip(id, start, end - start);
+                        std::string error;
+                        if (!clip.empty() && !s.setClipPattern(id, clip, text, bar, error)) safe->host_.log("Beat: " + juce::String(error));
+                        s.endEdit();
+                        safe->selectedClip_ = clip;
+                        safe->repaint();
+                    });
+                m.addSubMenu("Add a beat here", beats, open);
+            }
         }
     }
     m.addSeparator();
