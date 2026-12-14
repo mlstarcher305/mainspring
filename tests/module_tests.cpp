@@ -6467,6 +6467,64 @@ TEST_SUITE("modules") {
         checkSpeed("room", ref);
     }
 
+    TEST_CASE("expander: quiet sound is turned down more the quieter it is, and loud sound is left alone") {
+        auto through = [&](std::map<std::string, float> p, const AudioData& in) {
+            auto out = render(*load("effects/expander.dsp", std::move(p)).processor, double(in.numFrames()) / kRate, &in).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        const auto loud = sine(1000.0, 1.0, 0.1);      // -20 dB
+        const auto quiet = sine(1000.0, 1.0, 0.00316f); // -50 dB
+        auto kept = [&](std::map<std::string, float> p, const AudioData& in) { return rms(through(std::move(p), in), 0.5, 1.0) / rms(in, 0.5, 1.0); };
+        // Over the threshold nothing happens, at any ratio.
+        CHECK(kept({{"threshold", -30.f}, {"ratio", 8.f}}, loud) == doctest::Approx(1.0).epsilon(0.001));
+        // 20 dB under the threshold at 2 to 1 is 20 dB more down; at 1.5 to 1 it is 10.
+        CHECK(kept({{"threshold", -30.f}, {"ratio", 2.f}}, quiet) == doctest::Approx(0.1).epsilon(0.12));
+        CHECK(kept({{"threshold", -30.f}, {"ratio", 1.5f}}, quiet) == doctest::Approx(0.316).epsilon(0.08));
+        // The range is the most it ever takes.
+        CHECK(kept({{"threshold", -30.f}, {"ratio", 8.f}, {"range", 12.f}}, quiet) == doctest::Approx(0.251).epsilon(0.02));
+        CHECK(kept({{"threshold", -30.f}, {"ratio", 8.f}}, quiet) == doctest::Approx(0.01).epsilon(0.02));
+        CHECK(kept({{"threshold", -30.f}, {"ratio", 8.f}, {"range", 0.f}}, quiet) == doctest::Approx(1.0).epsilon(0.001));
+        // A ratio of 1 is the sound as it came, sample for sample.
+        const auto ph = phrase(1.0);
+        const auto same = through({{"ratio", 1.f}, {"threshold", 0.f}}, ph);
+        double off = 0.0;
+        for (size_t i = 0; i < ph.numFrames(); ++i) off = std::max(off, std::abs(double(same.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-6);
+        // A lower threshold leaves the quiet tone alone.
+        CHECK(kept({{"threshold", -60.f}, {"ratio", 4.f}}, quiet) == doctest::Approx(1.0).epsilon(0.001));
+
+        // Loud for half a second and then 40 dB down: the release sets how fast it sinks.
+        AudioData fall = sine(440.0, 2.0, 0.5);
+        const auto drop = static_cast<size_t>(0.5 * kRate);
+        for (auto& ch : fall.channels)
+            for (size_t i = drop; i < ch.size(); ++i) ch[i] *= 0.01f;
+        const auto quick = through({{"threshold", -30.f}, {"ratio", 3.f}, {"release", 20.f}}, fall);
+        const auto slow = through({{"threshold", -30.f}, {"ratio", 3.f}, {"release", 800.f}}, fall);
+        CHECK(rms(quick, 0.1, 0.45) == doctest::Approx(rms(fall, 0.1, 0.45)).epsilon(0.001));
+        CHECK(rms(quick, 0.7, 0.8) < rms(fall, 0.7, 0.8) * 0.08);
+        CHECK(rms(slow, 0.7, 0.8) > rms(quick, 0.7, 0.8) * 4.0);
+        CHECK(rms(slow, 0.7, 0.8) < rms(fall, 0.7, 0.8));
+        // Both sides move together.
+        CHECK(rms(quick, 0.7, 0.8, 1) == doctest::Approx(rms(quick, 0.7, 0.8, 0)).epsilon(0.01));
+        // And back up again when the sound is: quiet, then loud, the attack sets how soon it is whole.
+        AudioData rise = sine(440.0, 1.0, 0.5);
+        for (auto& ch : rise.channels)
+            for (size_t i = 0; i < drop; ++i) ch[i] *= 0.01f;
+        const auto fast = through({{"threshold", -30.f}, {"ratio", 3.f}, {"attack", 0.5f}}, rise);
+        const auto late = through({{"threshold", -30.f}, {"ratio", 3.f}, {"attack", 100.f}}, rise);
+        CHECK(rms(fast, 0.51, 0.53) == doctest::Approx(rms(rise, 0.51, 0.53)).epsilon(0.03));
+        CHECK(rms(late, 0.51, 0.53) < rms(rise, 0.51, 0.53) * 0.5);
+        CHECK(rms(late, 0.9, 1.0) == doctest::Approx(rms(rise, 0.9, 1.0)).epsilon(0.02));
+
+        const auto longer = phrase(2.0);
+        auto ref = render(*load("effects/expander.dsp", {{"threshold", -18.f}, {"ratio", 3.f}, {"range", 30.f}}).processor, 2.0, &longer);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("expander", ref.audio);
+        checkSpeed("expander", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

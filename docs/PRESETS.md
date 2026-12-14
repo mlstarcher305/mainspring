@@ -131,6 +131,7 @@ The bundled effects have them too:
 | Grains | Clean echo, Cloud, Shimmer, Backwards, Half and half, Sinking, Stutter, Fifths climbing, Smear, all wet |
 | Amp | Clean, Edge of breakup, Crunch, Roar, Scooped metal, Jazz box, Bass amp, Dirty organ, Straight to the desk |
 | Gate | Quiet the gaps, Tight drum, Turn down, not off, Chop the tail |
+| Expander | Gentle, Breaths between words, Spill in a tom microphone, Hiss under a guitar, Room out of a snare, Nearly a gate, Only a little |
 | Swell | Volume pedal, Bowed, Just the pick off, Slow pad from chords, Half swell, Only after a gap |
 | Fuzz | Wall of fuzz, Octave up, Dying battery, Dark and thick, Thin rasp, Just a little hair, Synth shredder |
 | Fold | Glass, Just rounded, Bell tones from a sine, Leaning, Torn, Dark growl, A little on top |

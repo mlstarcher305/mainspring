@@ -99,6 +99,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Fuzz | `modules/effects/fuzz.dsp` | Fuzz box: a nearly square, buzzing wall of sound with an octave above on top, a sputter that cuts quiet notes out, and a scooped tone |
 | Fold | `modules/effects/fold.dsp` | Wavefolder: folds the tops of the wave back down for glassy, bell-like overtones that move with how loud you play |
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
+| Expander | `modules/effects/expander.dsp` | Turns quiet sound down, more the quieter it is: breaths, spill and hiss sink away without the on and off of a gate (threshold, ratio, range, attack, release) |
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
 | Mid Side | `modules/effects/midside.dsp` | Sets the middle and the sides of a stereo sound apart: their levels, the lows and the air of the sides, and a listen to either alone |
@@ -1592,6 +1593,24 @@ and again. A plain tone grows glassy, bell-like overtones that change as the pla
 
 It suits simple sounds best: a sine or triangle from Waves, a bass, an electric piano. Chords turn to noise
 quickly. Automate `fold`, or put a modulator on it, for a sweep no filter makes.
+
+### Expander
+
+Turns quiet sound down, more the quieter it is. A gate is either open or shut, and on a voice or a guitar the
+shutting can be heard. An expander leans on the quiet parts instead, so the breath between words, the spill in
+a drum microphone and the hiss under a held note sink away and the playing itself is not touched.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| threshold | -80 to 0 dB | -40 | Sound louder than this passes as it is |
+| ratio | 1 to 8 | 2 | How hard quieter sound is pushed down: at 2, every dB under the threshold becomes two; 1 does nothing |
+| range | 0 to 80 dB | 40 | The most it ever turns the sound down |
+| attack | 0.1 to 100 ms | 2 | How fast it lets the sound back up |
+| release | 5 to 2000 ms | 150 | How fast it turns the sound down |
+
+The card shows how far the sound is turned down at the moment. Both sides move together. Set the threshold just
+under the quietest playing you want to keep, then raise the ratio until the gaps are as quiet as you want; a
+small range (6 to 12 dB) is the hardest to hear working. For a hard on and off use [Gate](#gate).
 
 ### Gate
 
