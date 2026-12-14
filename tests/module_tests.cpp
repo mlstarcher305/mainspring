@@ -5056,6 +5056,79 @@ TEST_SUITE("modules") {
         checkSpeed("pipe organ", ref);
     }
 
+    TEST_CASE("glass: a nearly pure note that swells in, wavers between the sides, hisses under the finger, can be tapped and rings on") {
+        auto m = load("instruments/glass.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> still{{"shimmer", 0.f}, {"rub", 0.f}, {"strike", 0.f}, {"swell", 0.05f}, {"ring", 0.1f}};
+        auto sing = [&](std::map<std::string, float> more, int velocity = 100) {
+            auto p = still;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/glass.dsp", std::move(p)).processor, 4.0, nullptr, {{0.1, 2.0, 69, velocity}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto a = sing({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(rms(a, 0.5, 1.5) > 0.02);
+        CHECK(pitchOf(a, 0.5, 1.5) == doctest::Approx(440.0).epsilon(0.005));
+        // It holds while the finger is on it. Nearly pure: a little at 2.32 times the note, more
+        // with `bright`, and nothing at twice the note.
+        CHECK(rms(a, 1.5, 1.9) == doctest::Approx(rms(a, 0.6, 1.0)).epsilon(0.02));
+        const auto steady = part(a, 0.4, 2.0), brighter = part(sing({{"bright", 1.f}}), 0.4, 2.0);
+        CHECK(partialAt(steady, 440.0 * 2.32) > partialAt(steady, 440.0) * 0.03);
+        CHECK(partialAt(steady, 440.0 * 2.32) < partialAt(steady, 440.0) * 0.15);
+        CHECK(partialAt(brighter, 440.0 * 2.32) > partialAt(steady, 440.0 * 2.32) * 2.5);
+        CHECK(partialAt(steady, 880.0) < partialAt(steady, 440.0) * 0.01);
+        // Swell: the note comes in slowly under the finger.
+        const auto slow = sing({{"swell", 2.f}});
+        CHECK(rms(slow, 0.1, 0.3) < rms(a, 0.1, 0.3) * 0.2);
+        CHECK(rms(slow, 1.7, 2.0) > rms(slow, 0.1, 0.3) * 4.0);
+        // Ring: it sings on after the key comes up.
+        CHECK(rms(a, 2.6, 3.0) < 1e-4);
+        CHECK(rms(sing({{"ring", 6.f}}), 2.6, 3.0) > rms(a, 1.5, 1.9) * 0.3);
+        // Shimmer: the two sides are a hair apart in pitch, so together they come and go.
+        auto beats = [&](const AudioData& x) {
+            double lo = 1e9, hi = 0;
+            for (double t = 0.6; t < 1.9; t += 0.02) {
+                double sum = 0;
+                for (size_t i = static_cast<size_t>(t * kRate); i < static_cast<size_t>((t + 0.02) * kRate); ++i) {
+                    const double both = double(x.channels[0][i]) + x.channels[1][i];
+                    sum += both * both;
+                }
+                lo = std::min(lo, sum);
+                hi = std::max(hi, sum);
+            }
+            return hi / (lo + 1e-12);
+        };
+        CHECK(beats(a) < 1.1);
+        CHECK(beats(sing({{"shimmer", 1.f}})) > 10.0);
+        // Rub: the finger's hiss sits around the note's octave, where the glass itself has nothing.
+        auto hiss = [&](const AudioData& x) { return bandAt(part(x, 0.4, 2.0), 800.0, 960.0); };
+        CHECK(hiss(sing({{"rub", 1.f}})) > hiss(a) * 5.0 + 1e-5);
+        // Strike: a tap sets the glass ringing at once, even where the finger is slow.
+        const auto tapped = sing({{"swell", 2.f}, {"strike", 1.f}, {"ring", 2.f}});
+        CHECK(rms(tapped, 0.1, 0.2) > rms(slow, 0.1, 0.2) * 5.0);
+        // A soft touch is quieter.
+        CHECK(rms(sing({}, 30), 0.5, 1.5) < rms(a, 0.5, 1.5) * 0.75);
+        // Nothing sounds before a key is played.
+        CHECK(peak(render(*load("instruments/glass.dsp").processor, 0.5, nullptr, {}).audio) < 1e-6);
+
+        auto ref = render(*load("instruments/glass.dsp").processor, 4.0, nullptr, {{0.1, 1.5, 60, 100}, {0.6, 2.0, 67, 80}, {1.2, 2.5, 72, 110}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("glass", ref.audio);
+        checkSpeed("glass", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

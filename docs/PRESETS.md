@@ -76,6 +76,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Hand Drum | Congas, Bongos, Djembe, Tabla, singing, Tabla bass, bending, Muted congas, All slaps, Deep and round |
 | Bow | Cello, Violin, Viola, warm, Double bass, bowed, Soft and far, Digging in, Fiddle, No vibrato, early music |
 | Air | Air, Glass rim, Blown bottle, Wind in the wires, Surf, Whisper choir, Thin whistle, Breath hits |
+| Glass | Wine glasses, Glass harmonica, Singing bowl, struck, Bowl, rubbed, Pure and still, Slow drift, Tapped glasses, Fast flutter |
 | Flute | Flute, Recorder, Pan pipes, Ocarina, Tin whistle, Bamboo, slow breath, Breath pad, Plain and steady |
 | Sax | Alto, Smoky tenor, Rock and roll tenor, Soprano, clear, Baritone honk, Section, no vibrato, Ballad alto, Soft and breathy |
 | Brass | Horn section, Trumpet, French horn, Trombones, Stabs, Slow swell, Muted trumpet, Growling, Synth brass |

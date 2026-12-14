@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Wine glasses", "values": {} },
+    { "name": "Glass harmonica", "values": { "swell": 0.25, "ring": 1.2, "shimmer": 0.25, "rub": 0.45, "strike": 0, "bright": 0.45 } },
+    { "name": "Singing bowl, struck", "values": { "strike": 1, "swell": 1.5, "ring": 8, "shimmer": 0.55, "rub": 0.1, "bright": 0.6 } },
+    { "name": "Bowl, rubbed", "values": { "strike": 0, "swell": 2, "ring": 6, "shimmer": 0.5, "rub": 0.5 } },
+    { "name": "Pure and still", "values": { "shimmer": 0, "rub": 0, "strike": 0, "bright": 0.1 } },
+    { "name": "Slow drift", "values": { "swell": 3, "ring": 9, "shimmer": 0.3, "rub": 0.15 } },
+    { "name": "Tapped glasses", "values": { "strike": 1, "swell": 0.05, "ring": 1.5, "rub": 0, "bright": 0.7, "shimmer": 0.2 } },
+    { "name": "Fast flutter", "values": { "shimmer": 1, "swell": 0.3, "ring": 2 } }
+  ]
+}

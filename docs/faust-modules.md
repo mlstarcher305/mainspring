@@ -34,6 +34,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | Sax | `modules/instruments/sax.dsp` | A saxophone, soprano to baritone: an edgy reed tone that scoops into notes, growls when blown hard and takes a vibrato on long ones, 4 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
+| Glass | `modules/instruments/glass.dsp` | Singing glass and bowls: pure notes that swell in, waver between the sides and ring on, with a finger on the rim or a tap to start, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
 | Kalimba | `modules/instruments/kalimba.dsp` | A thumb piano: round steel notes with a glassy chime, a knock on the box and caps that rattle, 10 voices |
@@ -460,6 +461,25 @@ notes at once.
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressing harder on a key (pressure) blows harder, and sliding up (timbre) focuses the note.
+
+### Glass
+
+Glass and metal made to sing: a wet finger round the rim of a wine glass, a glass harmonica, a singing bowl.
+The note is nearly pure, with a little at 2.32 and 4.25 times its pitch, the places a glass rings. The left and
+right sides are a hair apart in pitch, so the note wavers between them. Up to 8 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| swell | 0.02 to 4 s | 0.5 | How long the note takes to come in under the finger |
+| ring | 0.05 to 12 s | 3 | How long it rings on after the key comes up |
+| shimmer | 0 to 1 | 0.4 | How fast the note wavers between the two sides: up to four times a second; 0 = still |
+| rub | 0 to 1 | 0.3 | How much of the finger on the rim is heard: a hiss around the note that comes and goes |
+| strike | 0 to 1 | 0.15 | How hard the glass is tapped as the note starts, as a singing bowl is struck before it is rubbed |
+| bright | 0 to 1 | 0.3 | How much of the glass's higher pitches there is |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) rubs harder: louder, with more of the finger. Sliding up (timbre) brings out
+the higher pitches.
 
 ### Flute
 
