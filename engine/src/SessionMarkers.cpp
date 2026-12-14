@@ -46,6 +46,8 @@ void Session::markersFromJson(const json& project) {
             info.name = m.value("name", std::string());
             info.seconds = std::max(0.0, m.value("seconds", 0.0));
             info.colour = m.value("colour", -1);
+            info.end = m.contains("end") && m["end"].is_number() ? m["end"].get<double>() : -1.0;
+            if (!(info.end > info.seconds)) info.end = -1.0;
             if (info.id.empty()) info.id = "m" + std::to_string(counter + 1);
             if (info.id.size() > 1 && info.id[0] == 'm')
                 counter = std::max(counter, std::atoi(info.id.c_str() + 1));
@@ -54,7 +56,8 @@ void Session::markersFromJson(const json& project) {
     sortMarkers(list);
     const bool same = list.size() == markers_.size() &&
                       std::equal(list.begin(), list.end(), markers_.begin(), [](const MarkerInfo& a, const MarkerInfo& b) {
-                          return a.id == b.id && a.name == b.name && a.seconds == b.seconds && a.colour == b.colour;
+                          return a.id == b.id && a.name == b.name && a.seconds == b.seconds && a.colour == b.colour &&
+                                 a.end == b.end;
                       });
     markerCounter_ = std::max(counter, static_cast<int>(list.size()));
     if (same) return;
@@ -67,6 +70,7 @@ json Session::markersToJson() const {
     for (const auto& m : markers_) {
         json j = {{"id", m.id}, {"name", m.name}, {"seconds", m.seconds}};
         if (m.colour >= 0) j["colour"] = m.colour;
+        if (m.end > m.seconds) j["end"] = m.end;
         out.push_back(j);
     }
     return out;
@@ -168,7 +172,7 @@ std::string Session::songForm(const std::string& clock, double& atSeconds) const
     return text;
 }
 
-bool Session::updateMarker(const MarkerInfo& marker, std::string& error) {
+bool Session::updateMarker(const MarkerInfo& marker, std::string& error, bool endAsGiven) {
     auto it = std::find_if(markers_.begin(), markers_.end(), [&](const MarkerInfo& m) { return m.id == marker.id; });
     if (it == markers_.end()) {
         error = "no marker " + marker.id;
@@ -182,10 +186,20 @@ bool Session::updateMarker(const MarkerInfo& marker, std::string& error) {
         error = "a marker needs a time";
         return false;
     }
+    const double seconds = std::max(0.0, marker.seconds);
+    double end = marker.end;
+    // The pair moves together when only the start was moved.
+    if (!endAsGiven && end > 0.0 && end == it->end && seconds != it->seconds) end += seconds - it->seconds;
+    if (!std::isfinite(end) || end < 0.0) end = -1.0;
+    if (end >= 0.0 && end <= seconds + 1e-6) {
+        error = "a marker's end must come after it";
+        return false;
+    }
     EditScope editScope(*this, "Change marker");
     it->name = marker.name;
-    it->seconds = std::max(0.0, marker.seconds);
+    it->seconds = seconds;
     it->colour = marker.colour;
+    it->end = end;
     sortMarkers(markers_);
     ++markersGen_;
     markDirty();

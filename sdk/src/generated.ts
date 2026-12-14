@@ -994,13 +994,15 @@ export interface LibraryItem {
 /** A marker's id, such as m1. */
 export type MarkerId = string;
 
-/** A named place on the timeline, in seconds from the start (the same on every clock). */
+/** A named place on the timeline, in seconds from the start (the same on every clock). It can have an end marker that closes its section; without one, its section runs to the next marker. */
 export interface Marker {
   id: MarkerId;
   name: string;
   seconds: number;
   /** Index into the theme's clock colours; null for the default. */
   colour: number | null;
+  /** Its end marker, in seconds: its section and cue end here instead of at the next marker. Null for none (a classic marker that runs to the next one). */
+  end: number | null;
 }
 
 export interface MarkerList {
@@ -4091,6 +4093,8 @@ export interface MarkersAddParams {
   name?: string;
   /** Index into the theme's clock colours; null or left out for the default. */
   colour?: number | null;
+  /** Its end marker, in seconds, after the marker (its section and cue end there); left out for none. */
+  end?: number | null;
 }
 
 /** Result of markers.add. */
@@ -4140,6 +4144,8 @@ export interface MarkersUpdateParams {
   seconds?: number;
   /** Index into the theme's clock colours; null for the default. */
   colour?: number | null;
+  /** Its end marker, in seconds, after the marker; null removes it. Left out on update, the end moves with the marker. */
+  end?: number | null;
 }
 
 /** Result of markers.update. */
@@ -7161,7 +7167,7 @@ export class GeneratedApi {
     form: (params?: MarkersFormParams): Promise<MarkersFormResult> => this.caller.call("markers.form", params ?? {}),
     /**
      * Rename, move or recolour a marker.
-     * Undoable. Only the fields given change.
+     * Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     update: (params: MarkersUpdateParams): Promise<MarkersUpdateResult> => this.caller.call("markers.update", params ?? {}),

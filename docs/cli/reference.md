@@ -3027,12 +3027,13 @@ signalbox markers list
 Add a marker at a time on the timeline.
 
 ```
-signalbox markers add <seconds> [--name <string>] [--colour <json>]
+signalbox markers add <seconds> [--name <string>] [--colour <json>] [--end <json>]
 ```
 
 - `<seconds>` (number): Seconds from the start.
 - `--name` (string): Shown in the markers lane.
 - `--colour` (json): Index into the theme's clock colours; null or left out for the default.
+- `--end` (json): Its end marker, in seconds, after the marker (its section and cue end there); left out for none.
 
 Example, mark the chorus:
 
@@ -3080,13 +3081,14 @@ signalbox markers form
 Rename, move or recolour a marker.
 
 ```
-signalbox markers update <id> [--name <string>] [--seconds <number>] [--colour <json>]
+signalbox markers update <id> [--name <string>] [--seconds <number>] [--colour <json>] [--end <json>]
 ```
 
 - `<id>` (string): The marker.
 - `--name` (string): New name.
 - `--seconds` (number): New time, seconds from the start.
 - `--colour` (json): Index into the theme's clock colours; null for the default.
+- `--end` (json): Its end marker, in seconds, after the marker; null removes it. Left out on update, the end moves with the marker.
 
 Example, move a marker:
 

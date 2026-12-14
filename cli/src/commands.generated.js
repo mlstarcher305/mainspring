@@ -6831,6 +6831,14 @@ export const commands = [
         "positional": false,
         "type": "json",
         "description": "Index into the theme's clock colours; null or left out for the default."
+      },
+      {
+        "name": "end",
+        "flag": "end",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Its end marker, in seconds, after the marker (its section and cue end there); left out for none."
       }
     ],
     "example": {
@@ -6922,7 +6930,7 @@ export const commands = [
     "verb": "update",
     "method": "markers.update",
     "summary": "Rename, move or recolour a marker.",
-    "description": "Undoable. Only the fields given change.",
+    "description": "Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.",
     "params": [
       {
         "name": "id",
@@ -6955,6 +6963,14 @@ export const commands = [
         "positional": false,
         "type": "json",
         "description": "Index into the theme's clock colours; null for the default."
+      },
+      {
+        "name": "end",
+        "flag": "end",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Its end marker, in seconds, after the marker; null removes it. Left out on update, the end moves with the marker."
       }
     ],
     "example": {

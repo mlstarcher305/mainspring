@@ -273,6 +273,10 @@ struct MarkerInfo {
     std::string name;
     double seconds = 0.0;
     int colour = -1;  // index into the theme's clock colours; -1 for the default
+    // Its end marker, when it has one: its section (and cue) ends here rather
+    // than at the next marker. -1 for none (a classic marker). Always after
+    // `seconds`; sections with ends may leave gaps or overlap.
+    double end = -1.0;
 };
 
 // A cue in the cue list (live playback): it plays from its marker to its
@@ -1064,7 +1068,10 @@ public:
     const std::vector<MarkerInfo>& markers() const { return markers_; }
     // Adds one; an empty name picks the next free letter ("A", "B", ...). Returns its id.
     std::string addMarker(double seconds, const std::string& name = {}, int colour = -1);
-    bool updateMarker(const MarkerInfo& marker, std::string& error);
+    // Moving a marker moves its end with it, unless `endAsGiven` (then `end`
+    // is taken as it is; -1 removes the end). An end at or before the marker
+    // is refused.
+    bool updateMarker(const MarkerInfo& marker, std::string& error, bool endAsGiven = false);
     // Lays a song's form out as markers: one at the start of each section of
     // `text` (see parseSongForm in SongForm.h), counted in bars of `clock`
     // from the bar line at or after `atSeconds`, and one named "End" where the
@@ -1499,6 +1506,7 @@ private:
     nlohmann::json cuesToJson() const;
     void syncCuePlan(bool force = false);
     int cueIndex(const std::string& id) const;
+    CueSpan cueSpanOf(const CueInfo& q) const;  // ignores skip
     // Gives every marker without a cue one, placed after the cue of the marker
     // before it in time. Returns whether the list changed (bumps cuesGen_).
     bool ensureMarkerCues();

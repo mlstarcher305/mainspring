@@ -1241,7 +1241,7 @@ export class GeneratedApi {
         form: (params) => this.caller.call("markers.form", params ?? {}),
         /**
          * Rename, move or recolour a marker.
-         * Undoable. Only the fields given change.
+         * Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         update: (params) => this.caller.call("markers.update", params ?? {}),

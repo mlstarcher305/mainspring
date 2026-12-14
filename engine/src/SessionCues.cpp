@@ -134,46 +134,43 @@ json Session::cuesToJson() const {
     return out;
 }
 
+Session::CueSpan Session::cueSpanOf(const CueInfo& q) const {
+    CueSpan span;
+    const MarkerInfo* m = findMarker(markers_, q.marker);
+    if (!m) return span;
+    span.start = m->seconds;
+    if (!q.endMarker.empty()) {  // the cue's own end wins
+        if (const MarkerInfo* e = findMarker(markers_, q.endMarker); e && e->seconds > m->seconds) span.end = e->seconds;
+    } else if (m->end > m->seconds) {  // the marker's end marker
+        span.end = m->end;
+    } else {
+        // The next marker after it in time (markers are kept sorted).
+        for (const auto& n : markers_)
+            if (n.seconds > m->seconds) {
+                span.end = n.seconds;
+                break;
+            }
+    }
+    if (q.follow == CueFollow::Loop && q.loopFrom > 0 && q.loopTo >= q.loopFrom && !clocks_.empty() && clocks_.front().map) {
+        // Bars of the first clock, counted from the bar the marker is in.
+        const auto& map = *clocks_.front().map;
+        const int first = map.barAt(map.quarterAt(span.start) + 1e-9);
+        double from = map.secondsAt(map.barQuarter(first + q.loopFrom - 1));
+        double to = map.secondsAt(map.barQuarter(first + q.loopTo));
+        from = std::max(from, span.start);
+        if (span.end >= 0) to = std::min(to, span.end);
+        if (to > from + 1e-6) {
+            span.loopStart = from;
+            span.loopEnd = to;
+        }
+    }
+    return span;
+}
+
 std::vector<Session::CueSpan> Session::cueSpans() const {
     std::vector<CueSpan> spans;
     spans.reserve(cues_.size());
-    for (const auto& q : cues_) {
-        CueSpan span;
-        if (q.skip) {  // a skipped cue has no span, so nothing plays it
-            spans.push_back(span);
-            continue;
-        }
-        if (const MarkerInfo* m = findMarker(markers_, q.marker)) {
-            span.start = m->seconds;
-            if (!q.endMarker.empty()) {
-                if (const MarkerInfo* e = findMarker(markers_, q.endMarker); e && e->seconds > m->seconds)
-                    span.end = e->seconds;
-            } else {
-                // The next marker after it in time (markers are kept sorted).
-                for (const auto& n : markers_)
-                    if (n.seconds > m->seconds) {
-                        span.end = n.seconds;
-                        break;
-                    }
-            }
-            if (q.follow == CueFollow::Loop && q.loopFrom > 0 && q.loopTo >= q.loopFrom) {
-                // Bars of the first clock, counted from the bar the marker is in.
-                if (!clocks_.empty() && clocks_.front().map) {
-                    const auto& map = *clocks_.front().map;
-                    const int first = map.barAt(map.quarterAt(span.start) + 1e-9);
-                    double from = map.secondsAt(map.barQuarter(first + q.loopFrom - 1));
-                    double to = map.secondsAt(map.barQuarter(first + q.loopTo));
-                    from = std::max(from, span.start);
-                    if (span.end >= 0) to = std::min(to, span.end);
-                    if (to > from + 1e-6) {
-                        span.loopStart = from;
-                        span.loopEnd = to;
-                    }
-                }
-            }
-        }
-        spans.push_back(span);
-    }
+    for (const auto& q : cues_) spans.push_back(q.skip ? CueSpan{} : cueSpanOf(q));  // a skipped cue has no span
     return spans;
 }
 
@@ -264,22 +261,12 @@ int Session::cueBars(const std::string& id) const {
     const int i = cueIndex(id);
     if (i < 0 || clocks_.empty() || !clocks_.front().map) return 0;
     CueInfo whole = cues_[static_cast<size_t>(i)];
-    const MarkerInfo* m = findMarker(markers_, whole.marker);
-    if (!m) return 0;
-    double end = -1.0;
-    if (!whole.endMarker.empty()) {
-        if (const MarkerInfo* e = findMarker(markers_, whole.endMarker); e && e->seconds > m->seconds) end = e->seconds;
-    } else {
-        for (const auto& n : markers_)
-            if (n.seconds > m->seconds) {
-                end = n.seconds;
-                break;
-            }
-    }
-    if (end < 0) return 0;
+    whole.loopFrom = whole.loopTo = 0;
+    const CueSpan span = cueSpanOf(whole);
+    if (span.start < 0 || span.end < 0) return 0;
     const auto& map = *clocks_.front().map;
-    const int first = map.barAt(map.quarterAt(m->seconds) + 1e-9);
-    const int last = map.barAt(map.quarterAt(end) - 1e-6);  // the bar the end falls in (or closes)
+    const int first = map.barAt(map.quarterAt(span.start) + 1e-9);
+    const int last = map.barAt(map.quarterAt(span.end) - 1e-6);  // the bar the end falls in (or closes)
     return std::max(1, last - first + 1);
 }
 

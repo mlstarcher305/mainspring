@@ -204,6 +204,10 @@ bool Session::sectionRange(const std::string& markerId, double& fromSeconds, dou
         if (m.id == markerId) marker = &m;
     if (!marker) return false;
     fromSeconds = marker->seconds;
+    if (marker->end > fromSeconds) {  // its end marker closes it
+        toSeconds = marker->end;
+        return true;
+    }
     // The next marker in time, or where the last clip ends.
     double next = -1.0;
     for (const auto& m : markers_)
@@ -228,7 +232,14 @@ std::string Session::duplicateSection(const std::string& markerId, std::string& 
         if (m.id == markerId) marker = m;
     EditScope editScope(*this, "Duplicate section");
     if (!duplicateTime(from, to, error)) return {};
-    return addMarker(to, marker.name, marker.colour);
+    const std::string made = addMarker(to, marker.name, marker.colour);
+    if (marker.end > marker.seconds)  // the copy has an end where the original's falls
+        for (auto m : markers_)
+            if (m.id == made) {
+                m.end = to + (to - from);
+                updateMarker(m, error, true);
+            }
+    return made;
 }
 
 int Session::fillSameSections(const std::string& markerId, std::string& error) {
@@ -608,9 +619,22 @@ void Session::editTime(int kindIndex, double a, double b, const char* label) {
 
     // Markers.
     const std::vector<MarkerInfo> markersWere = markers_;
+    auto movedEnd = [&](double s) {  // an end marker inside a deleted range comes to its start
+        if (s < 0.0) return s;
+        if (kind == TimeEdit::Delete) return s < a ? s : s < b ? a : s - length;
+        const double edge = kind == TimeEdit::Duplicate ? b : a;
+        return s < edge - kSecondsEps ? s : s + length;
+    };
     for (auto mk : markersWere) {
-        if (mk.seconds < (kind == TimeEdit::Duplicate ? b : a) - kSecondsEps) continue;
         std::string ignored;
+        double end = movedEnd(mk.end);
+        if (mk.seconds < (kind == TimeEdit::Duplicate ? b : a) - kSecondsEps) {
+            if (end != mk.end) {
+                mk.end = end > mk.seconds + kSecondsEps ? end : -1.0;
+                updateMarker(mk, ignored, true);
+            }
+            continue;
+        }
         if (kind == TimeEdit::Delete) {
             if (mk.seconds < b - kSecondsEps) {
                 removeMarker(mk.id);
@@ -620,7 +644,8 @@ void Session::editTime(int kindIndex, double a, double b, const char* label) {
         } else {
             mk.seconds += length;
         }
-        updateMarker(mk, ignored);
+        mk.end = end;
+        updateMarker(mk, ignored, true);
     }
 
     // The loop.

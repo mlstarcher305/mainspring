@@ -465,4 +465,48 @@ TEST_SUITE("cues") {
         CHECK(again.cues()[0].loopFrom == 4);
         CHECK(again.cues()[0].loopTo == 4);
     }
+
+    TEST_CASE("a marker's end marker closes its cue and section") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        const auto a = s.addMarker(1.0, "A");
+        const auto b = s.addMarker(4.0, "B");
+        std::string error;
+        MarkerInfo ma = s.markers()[0];
+        ma.end = 0.5;
+        CHECK_FALSE(s.updateMarker(ma, error, true));  // an end before the marker
+        ma.end = 2.0;
+        REQUIRE_MESSAGE(s.updateMarker(ma, error, true), error);
+        CHECK(s.cueSpans()[0].end == 2.0);  // not B's 4.0
+        double from = 0, to = 0;
+        REQUIRE(s.sectionRange(a, from, to));
+        CHECK(to == 2.0);
+
+        // Moving the marker moves its end; saved and read back.
+        ma = s.markers()[0];
+        ma.seconds = 1.5;
+        REQUIRE(s.updateMarker(ma, error));
+        CHECK(s.markers()[0].end == 2.5);
+        Session again;
+        again.prepare(kRate, kBlock, 0, 2);
+        REQUIRE_MESSAGE(again.loadJson(s.toJson(), {}, error), error);
+        CHECK(again.markers()[0].end == 2.5);
+        CHECK(again.markers()[1].end < 0);
+
+        // A gap: A plays 1.5 to 2.5, then B plays from 4.
+        run(s, kBlock);
+        REQUIRE(s.cueJump(s.cues()[0].id, "now", true, error));
+        run(s, kBlock);
+        run(s, kSec + kSec / 2 - kBlock);
+        CHECK(s.cueState().current == s.cues()[1].id);
+        CHECK(pos(s) == 4 * kSec + kSec / 2);
+
+        // Without its end it is a classic marker again.
+        s.stop();
+        ma = s.markers()[0];
+        ma.end = -1.0;
+        REQUIRE(s.updateMarker(ma, error, true));
+        CHECK(s.cueSpans()[0].end == 4.0);
+        (void)b;
+    }
 }

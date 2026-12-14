@@ -12867,6 +12867,7 @@ Add a marker at a time on the timeline. Undoable. Without a name it gets the nex
 | `seconds` | `number` | yes | Seconds from the start. (≥ 0) |
 | `name` | `string` | no | Shown in the markers lane. (1 to 200 characters) |
 | `colour` | `number \| null` | no | Index into the theme's clock colours; null or left out for the default. (≥ 0, ≤ 63) |
+| `end` | `number \| null` | no | Its end marker, in seconds, after the marker (its section and cue end there); left out for none. (≥ 0) |
 
 Result: `Marker`
 
@@ -12899,7 +12900,8 @@ await ms.markers.add({ seconds: 32, name: "Chorus" });
   "id": "m1",
   "name": "Chorus",
   "seconds": 32,
-  "colour": null
+  "colour": null,
+  "end": null
 }
 ```
 
@@ -12925,7 +12927,8 @@ await ms.markers.add({ seconds: 8 });
   "id": "m1",
   "name": "A",
   "seconds": 8,
-  "colour": null
+  "colour": null,
+  "end": null
 }
 ```
 
@@ -12973,31 +12976,36 @@ await ms.markers.writeForm({ text: "Intro 2 | Verse 4 | Chorus 4 | Verse 4" });
       "id": "m1",
       "name": "Intro",
       "seconds": 0,
-      "colour": 0
+      "colour": 0,
+      "end": null
     },
     {
       "id": "m2",
       "name": "Verse",
       "seconds": 4,
-      "colour": 1
+      "colour": 1,
+      "end": null
     },
     {
       "id": "m3",
       "name": "Chorus",
       "seconds": 12,
-      "colour": 2
+      "colour": 2,
+      "end": null
     },
     {
       "id": "m4",
       "name": "Verse",
       "seconds": 20,
-      "colour": 1
+      "colour": 1,
+      "end": null
     },
     {
       "id": "m5",
       "name": "End",
       "seconds": 28,
-      "colour": null
+      "colour": null,
+      "end": null
     }
   ]
 }
@@ -13063,7 +13071,7 @@ await ms.markers.form();
 
 ### markers.update
 
-Rename, move or recolour a marker. Undoable. Only the fields given change.
+Rename, move or recolour a marker. Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -13071,6 +13079,7 @@ Rename, move or recolour a marker. Undoable. Only the fields given change.
 | `name` | `string` | no | New name. (1 to 200 characters) |
 | `seconds` | `number` | no | New time, seconds from the start. (≥ 0) |
 | `colour` | `number \| null` | no | Index into the theme's clock colours; null for the default. (≥ 0, ≤ 63) |
+| `end` | `number \| null` | no | Its end marker, in seconds, after the marker; null removes it. Left out on update, the end moves with the marker. (≥ 0) |
 
 Result: `Marker`
 
@@ -13103,7 +13112,8 @@ await ms.markers.update({ id: "m1", seconds: 40 });
   "id": "m1",
   "name": "Chorus",
   "seconds": 40,
-  "colour": null
+  "colour": null,
+  "end": null
 }
 ```
 
@@ -13207,7 +13217,8 @@ await ms.markers.duplicateSection({ id: "m1" });
     "id": "m3",
     "name": "Verse",
     "seconds": 4,
-    "colour": null
+    "colour": null,
+    "end": null
   },
   "from": 2,
   "length": 2
@@ -13275,7 +13286,8 @@ await ms.markers.fillSections({ id: "m1" });
     "id": "m1",
     "name": "Verse",
     "seconds": 2,
-    "colour": null
+    "colour": null,
+    "end": null
   }
 }
 ```
@@ -13343,7 +13355,8 @@ await ms.markers.transposeSection({ id: "m1", semitones: 2 });
     "id": "m1",
     "name": "Chorus",
     "seconds": 2,
-    "colour": null
+    "colour": null,
+    "end": null
   }
 }
 ```
@@ -13411,7 +13424,8 @@ await ms.markers.fadeSection({ id: "m1" });
     "id": "m1",
     "name": "Chorus",
     "seconds": 2,
-    "colour": null
+    "colour": null,
+    "end": null
   }
 }
 ```
@@ -13480,7 +13494,8 @@ await ms.markers.muteTrack({ id: "m1", track: "drums" });
     "id": "m1",
     "name": "Chorus",
     "seconds": 2,
-    "colour": null
+    "colour": null,
+    "end": null
   }
 }
 ```
@@ -13609,7 +13624,8 @@ await ms.markers.moveSection({ id: "m1" });
     "id": "m1",
     "seconds": 6,
     "name": "Verse",
-    "colour": null
+    "colour": null,
+    "end": null
   }
 }
 ```
@@ -21256,13 +21272,15 @@ Data: `MarkerList`
         "id": "m1",
         "name": "Verse",
         "seconds": 0,
-        "colour": null
+        "colour": null,
+        "end": null
       },
       {
         "id": "m2",
         "name": "Chorus",
         "seconds": 32,
-        "colour": 2
+        "colour": 2,
+        "end": null
       }
     ]
   }
@@ -22756,7 +22774,7 @@ type MarkerId = string;
 
 ### Marker
 
-A named place on the timeline, in seconds from the start (the same on every clock).
+A named place on the timeline, in seconds from the start (the same on every clock). It can have an end marker that closes its section; without one, its section runs to the next marker.
 
 ```ts
 type Marker = {
@@ -22765,6 +22783,8 @@ type Marker = {
   seconds: number;
   /** Index into the theme's clock colours; null for the default. */
   colour: number | null;
+  /** Its end marker, in seconds: its section and cue end here instead of at the next marker. Null for none (a classic marker that runs to the next one). */
+  end: number | null;
 };
 ```
 

@@ -62,8 +62,8 @@ locked:
 ## The cue list
 
 A cue list plays a song (or a whole show on one timeline) as a series of sections, in any order, with a
-decision at the end of each. Every cue starts at a marker and runs to the next marker in time, or to a marker
-you choose. When the playhead reaches a cue's end, its **follow action** decides what happens.
+decision at the end of each. Every cue starts at a marker and runs to the marker's end marker when it has one
+([TIME-EDITS.md](TIME-EDITS.md)), else to the next marker in time, or to a marker you choose. When the playhead reaches a cue's end, its **follow action** decides what happens.
 
 **Markers and cues are one thing.** Adding a marker anywhere (double-click the markers lane, right-click the
 ruler or a lane and choose Add marker here, `markers.add`, a song form) adds its cue to the list, after the cue

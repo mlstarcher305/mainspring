@@ -11826,6 +11826,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>seconds</code> <span class="req">required</span></td><td><code>number</code></td><td>Seconds from the start. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>Shown in the markers lane. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
 <tr><td><code>colour</code></td><td><code>number | null</code></td><td>Index into the theme's clock colours; null or left out for the default. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
+<tr><td><code>end</code></td><td><code>number | null</code></td><td>Its end marker, in seconds, after the marker (its section and cue end there); left out for none. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Marker">Marker</a></code></div>
 <div style="margin-top:6px">Errors: <code>1010</code> Show-safe mode is on</div>
@@ -11844,7 +11845,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;id&quot;: &quot;m1&quot;,
   &quot;name&quot;: &quot;Chorus&quot;,
   &quot;seconds&quot;: 32,
-  &quot;colour&quot;: null
+  &quot;colour&quot;: null,
+  &quot;end&quot;: null
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">Unnamed markers get letters</div>
 <pre>await ms.markers.add({ seconds: 8 });</pre>
@@ -11860,7 +11862,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;id&quot;: &quot;m1&quot;,
   &quot;name&quot;: &quot;A&quot;,
   &quot;seconds&quot;: 8,
-  &quot;colour&quot;: null
+  &quot;colour&quot;: null,
+  &quot;end&quot;: null
 }</pre></div></div>
 </section>
 <section class="m" id="markers.writeForm"><h3>markers.writeForm</h3><p class="sum">Lay a song's form out as markers, written as text.</p>
@@ -11891,31 +11894,36 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;id&quot;: &quot;m1&quot;,
       &quot;name&quot;: &quot;Intro&quot;,
       &quot;seconds&quot;: 0,
-      &quot;colour&quot;: 0
+      &quot;colour&quot;: 0,
+      &quot;end&quot;: null
     },
     {
       &quot;id&quot;: &quot;m2&quot;,
       &quot;name&quot;: &quot;Verse&quot;,
       &quot;seconds&quot;: 4,
-      &quot;colour&quot;: 1
+      &quot;colour&quot;: 1,
+      &quot;end&quot;: null
     },
     {
       &quot;id&quot;: &quot;m3&quot;,
       &quot;name&quot;: &quot;Chorus&quot;,
       &quot;seconds&quot;: 12,
-      &quot;colour&quot;: 2
+      &quot;colour&quot;: 2,
+      &quot;end&quot;: null
     },
     {
       &quot;id&quot;: &quot;m4&quot;,
       &quot;name&quot;: &quot;Verse&quot;,
       &quot;seconds&quot;: 20,
-      &quot;colour&quot;: 1
+      &quot;colour&quot;: 1,
+      &quot;end&quot;: null
     },
     {
       &quot;id&quot;: &quot;m5&quot;,
       &quot;name&quot;: &quot;End&quot;,
       &quot;seconds&quot;: 28,
-      &quot;colour&quot;: null
+      &quot;colour&quot;: null,
+      &quot;end&quot;: null
     }
   ]
 }</pre></div></div>
@@ -11954,13 +11962,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="markers.update"><h3>markers.update</h3><p class="sum">Rename, move or recolour a marker.</p>
-<p class="desc">Undoable. Only the fields given change.</p>
+<p class="desc">Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends markers.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>name</code></td><td><code>string</code></td><td>New name. <span style="color:var(--muted)">(1 to 200 characters)</span></td></tr>
 <tr><td><code>seconds</code></td><td><code>number</code></td><td>New time, seconds from the start. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 <tr><td><code>colour</code></td><td><code>number | null</code></td><td>Index into the theme's clock colours; null for the default. <span style="color:var(--muted)">(≥ 0, ≤ 63)</span></td></tr>
+<tr><td><code>end</code></td><td><code>number | null</code></td><td>Its end marker, in seconds, after the marker; null removes it. Left out on update, the end moves with the marker. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Marker">Marker</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
@@ -11979,7 +11988,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;id&quot;: &quot;m1&quot;,
   &quot;name&quot;: &quot;Chorus&quot;,
   &quot;seconds&quot;: 40,
-  &quot;colour&quot;: null
+  &quot;colour&quot;: null,
+  &quot;end&quot;: null
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
 <pre>await ms.markers.update({ id: &quot;nope&quot;, name: &quot;x&quot; });</pre>
@@ -12039,7 +12049,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;id&quot;: &quot;m3&quot;,
     &quot;name&quot;: &quot;Verse&quot;,
     &quot;seconds&quot;: 4,
-    &quot;colour&quot;: null
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null
   },
   &quot;from&quot;: 2,
   &quot;length&quot;: 2
@@ -12080,7 +12091,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;id&quot;: &quot;m1&quot;,
     &quot;name&quot;: &quot;Verse&quot;,
     &quot;seconds&quot;: 2,
-    &quot;colour&quot;: null
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null
   }
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
@@ -12121,7 +12133,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;id&quot;: &quot;m1&quot;,
     &quot;name&quot;: &quot;Chorus&quot;,
     &quot;seconds&quot;: 2,
-    &quot;colour&quot;: null
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null
   }
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
@@ -12162,7 +12175,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;id&quot;: &quot;m1&quot;,
     &quot;name&quot;: &quot;Chorus&quot;,
     &quot;seconds&quot;: 2,
-    &quot;colour&quot;: null
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null
   }
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
@@ -12204,7 +12218,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;id&quot;: &quot;m1&quot;,
     &quot;name&quot;: &quot;Chorus&quot;,
     &quot;seconds&quot;: 2,
-    &quot;colour&quot;: null
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null
   }
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
@@ -12279,7 +12294,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;id&quot;: &quot;m1&quot;,
     &quot;seconds&quot;: 6,
     &quot;name&quot;: &quot;Verse&quot;,
-    &quot;colour&quot;: null
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null
   }
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
@@ -15518,13 +15534,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
         &quot;id&quot;: &quot;m1&quot;,
         &quot;name&quot;: &quot;Verse&quot;,
         &quot;seconds&quot;: 0,
-        &quot;colour&quot;: null
+        &quot;colour&quot;: null,
+        &quot;end&quot;: null
       },
       {
         &quot;id&quot;: &quot;m2&quot;,
         &quot;name&quot;: &quot;Chorus&quot;,
         &quot;seconds&quot;: 32,
-        &quot;colour&quot;: 2
+        &quot;colour&quot;: 2,
+        &quot;end&quot;: null
       }
     ]
   }
@@ -16593,13 +16611,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 };</pre></section>
 <section class="m" id="type-MarkerId"><h3>MarkerId</h3><p class="desc">A marker's id, such as m1.</p>
 <pre>type MarkerId = string;</pre></section>
-<section class="m" id="type-Marker"><h3>Marker</h3><p class="desc">A named place on the timeline, in seconds from the start (the same on every clock).</p>
+<section class="m" id="type-Marker"><h3>Marker</h3><p class="desc">A named place on the timeline, in seconds from the start (the same on every clock). It can have an end marker that closes its section; without one, its section runs to the next marker.</p>
 <pre>type Marker = {
   id: MarkerId;
   name: string;
   seconds: number;
   /** Index into the theme's clock colours; null for the default. */
   colour: number | null;
+  /** Its end marker, in seconds: its section and cue end here instead of at the next marker. Null for none (a classic marker that runs to the next one). */
+  end: number | null;
 };</pre></section>
 <section class="m" id="type-MarkerList"><h3>MarkerList</h3>
 <pre>type MarkerList = {

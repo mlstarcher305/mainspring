@@ -6966,6 +6966,14 @@ export const tools = [
           "minimum": 0,
           "maximum": 63,
           "description": "Index into the theme's clock colours; null or left out for the default."
+        },
+        "end": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Its end marker, in seconds, after the marker (its section and cue end there); left out for none."
         }
       },
       "required": [
@@ -7045,7 +7053,7 @@ export const tools = [
   {
     "name": "markers_update",
     "method": "markers.update",
-    "description": "Rename, move or recolour a marker.\n\nUndoable. Only the fields given change.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move a marker): {\"id\":\"m1\",\"seconds\":40}",
+    "description": "Rename, move or recolour a marker.\n\nUndoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move a marker): {\"id\":\"m1\",\"seconds\":40}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -7074,6 +7082,14 @@ export const tools = [
           "minimum": 0,
           "maximum": 63,
           "description": "Index into the theme's clock colours; null for the default."
+        },
+        "end": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Its end marker, in seconds, after the marker; null removes it. Left out on update, the end moves with the marker."
         }
       },
       "required": [

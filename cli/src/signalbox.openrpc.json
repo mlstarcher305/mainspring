@@ -21391,6 +21391,18 @@
             "minimum": 0,
             "maximum": 63
           }
+        },
+        {
+          "name": "end",
+          "description": "Its end marker, in seconds, after the marker (its section and cue end there); left out for none.",
+          "required": false,
+          "schema": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          }
         }
       ],
       "result": {
@@ -21429,7 +21441,8 @@
               "id": "m1",
               "name": "Chorus",
               "seconds": 32,
-              "colour": null
+              "colour": null,
+              "end": null
             }
           },
           "x-check": [
@@ -21451,7 +21464,8 @@
               "id": "m1",
               "name": "A",
               "seconds": 8,
-              "colour": null
+              "colour": null,
+              "end": null
             }
           },
           "x-check": [
@@ -21558,31 +21572,36 @@
                   "id": "m1",
                   "name": "Intro",
                   "seconds": 0,
-                  "colour": 0
+                  "colour": 0,
+                  "end": null
                 },
                 {
                   "id": "m2",
                   "name": "Verse",
                   "seconds": 4,
-                  "colour": 1
+                  "colour": 1,
+                  "end": null
                 },
                 {
                   "id": "m3",
                   "name": "Chorus",
                   "seconds": 12,
-                  "colour": 2
+                  "colour": 2,
+                  "end": null
                 },
                 {
                   "id": "m4",
                   "name": "Verse",
                   "seconds": 20,
-                  "colour": 1
+                  "colour": 1,
+                  "end": null
                 },
                 {
                   "id": "m5",
                   "name": "End",
                   "seconds": 28,
-                  "colour": null
+                  "colour": null,
+                  "end": null
                 }
               ]
             }
@@ -21701,7 +21720,7 @@
     {
       "name": "markers.update",
       "summary": "Rename, move or recolour a marker.",
-      "description": "Undoable. Only the fields given change.",
+      "description": "Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.",
       "params": [
         {
           "name": "id",
@@ -21741,6 +21760,18 @@
             ],
             "minimum": 0,
             "maximum": 63
+          }
+        },
+        {
+          "name": "end",
+          "description": "Its end marker, in seconds, after the marker; null removes it. Left out on update, the end moves with the marker.",
+          "required": false,
+          "schema": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
           }
         }
       ],
@@ -21795,7 +21826,8 @@
               "id": "m1",
               "name": "Chorus",
               "seconds": 40,
-              "colour": null
+              "colour": null,
+              "end": null
             }
           },
           "x-check": [
@@ -21988,7 +22020,8 @@
                 "id": "m3",
                 "name": "Verse",
                 "seconds": 4,
-                "colour": null
+                "colour": null,
+                "end": null
               },
               "from": 2,
               "length": 2
@@ -22120,7 +22153,8 @@
                 "id": "m1",
                 "name": "Verse",
                 "seconds": 2,
-                "colour": null
+                "colour": null,
+                "end": null
               }
             }
           },
@@ -22255,7 +22289,8 @@
                 "id": "m1",
                 "name": "Chorus",
                 "seconds": 2,
-                "colour": null
+                "colour": null,
+                "end": null
               }
             }
           },
@@ -22392,7 +22427,8 @@
                 "id": "m1",
                 "name": "Chorus",
                 "seconds": 2,
-                "colour": null
+                "colour": null,
+                "end": null
               }
             }
           },
@@ -22533,7 +22569,8 @@
                 "id": "m1",
                 "name": "Chorus",
                 "seconds": 2,
-                "colour": null
+                "colour": null,
+                "end": null
               }
             }
           },
@@ -22774,7 +22811,8 @@
                 "id": "m1",
                 "seconds": 6,
                 "name": "Verse",
-                "colour": null
+                "colour": null,
+                "end": null
               }
             }
           },
@@ -34602,13 +34640,15 @@
             "id": "m1",
             "name": "Verse",
             "seconds": 0,
-            "colour": null
+            "colour": null,
+            "end": null
           },
           {
             "id": "m2",
             "name": "Chorus",
             "seconds": 32,
-            "colour": 2
+            "colour": 2,
+            "end": null
           }
         ]
       }
@@ -37972,9 +38012,10 @@
           "id",
           "name",
           "seconds",
-          "colour"
+          "colour",
+          "end"
         ],
-        "description": "A named place on the timeline, in seconds from the start (the same on every clock).",
+        "description": "A named place on the timeline, in seconds from the start (the same on every clock). It can have an end marker that closes its section; without one, its section runs to the next marker.",
         "properties": {
           "id": {
             "$ref": "#/components/schemas/MarkerId"
@@ -37995,6 +38036,13 @@
             "minimum": 0,
             "maximum": 63,
             "description": "Index into the theme's clock colours; null for the default."
+          },
+          "end": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Its end marker, in seconds: its section and cue end here instead of at the next marker. Null for none (a classic marker that runs to the next one)."
           }
         }
       },
