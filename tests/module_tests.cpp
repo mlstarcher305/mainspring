@@ -5606,6 +5606,57 @@ TEST_SUITE("modules") {
         checkSpeed("gong (4 voices)", ref);
     }
 
+    TEST_CASE("ensemble: three copies a third of a cycle apart, moved by a slow drift and a fast shimmer") {
+        const auto in = sine(1000.0, 2.0, 0.25);
+        auto through = [&](std::map<std::string, float> p) {
+            auto out = render(*load("effects/ensemble.dsp", std::move(p)).processor, 2.0, &in).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        // With nothing moving the copies are the sound 9 ms late, all in step.
+        const auto still = through({{"drift", 0.f}, {"shimmer", 0.f}});
+        double off = 0.0;
+        for (size_t i = 24000; i < still.numFrames(); ++i)
+            off = std::max(off, std::abs(double(still.channels[0][i]) - 1.394 * in.channels[0][i - 432]));
+        CHECK(off < 2e-3);
+        // The shimmer bends the pitch about six times a second: the tone gains neighbours 6.1 Hz away.
+        const auto fast = through({{"drift", 0.f}, {"shimmer", 0.2f}});
+        CHECK(partialAt(fast, 1006.1) > 0.01);
+        CHECK(partialAt(fast, 1006.1) > partialAt(still, 1006.1) * 4);
+        CHECK(partialAt(fast, 1012.2) < partialAt(fast, 1006.1));
+        // Twice the speed, twice as far away.
+        const auto faster = through({{"drift", 0.f}, {"shimmer", 0.2f}, {"speed", 2.f}});
+        CHECK(partialAt(faster, 1012.2) > partialAt(fast, 1012.2) * 3);
+        // The drift is slow and deep: it takes far more out of the plain tone than the shimmer does.
+        const auto slow = through({{"drift", 1.f}, {"shimmer", 0.f}});
+        CHECK(partialAt(slow, 1000.0) < partialAt(still, 1000.0) * 0.6);
+        CHECK(partialAt(fast, 1000.0) > partialAt(slow, 1000.0));
+        // The three copies cover for each other: the level stays near what came in.
+        const auto full = through({});
+        CHECK(rms(full, 0.5, 2.0) > rms(in, 0.5, 2.0) * 0.6);
+        CHECK(rms(full, 0.5, 2.0) < rms(in, 0.5, 2.0) * 1.5);
+        // Width spreads the copies; at 0 both sides are the same.
+        auto sidesApart = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = a.numFrames() / 2; i < a.numFrames(); ++i) d = std::max(d, std::abs(double(a.channels[0][i]) - a.channels[1][i]));
+            return d;
+        };
+        CHECK(sidesApart(full) > 0.05);
+        CHECK(sidesApart(through({{"width", 0.f}})) < 1e-5);
+        // Mix 0 is the sound that came in.
+        const auto ph = phrase(2.0);
+        const auto dry = render(*load("effects/ensemble.dsp", {{"mix", 0.f}}).processor, 2.0, &ph).audio;
+        off = 0.0;
+        for (size_t i = 0; i < dry.numFrames(); ++i) off = std::max(off, std::abs(double(dry.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+
+        auto ref = render(*load("effects/ensemble.dsp").processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("ensemble", ref.audio);
+        checkSpeed("ensemble", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

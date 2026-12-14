@@ -94,6 +94,7 @@ The bundled effects have them too:
 | Doubler | Double tracked, Tight double, Loose second take, Thicker, not wider, Wide guitars, Soft behind, Slap either side |
 | Vibrato | Gentle, Singer, on long notes, Violin, Wide and slow, Nervous, Warped tape, Wide stereo, Seasick |
 | Chorus | Classic, Subtle width, Thick, Fast shimmer, Mono wobble |
+| Ensemble | String machine, Slow and deep, All shimmer, Gentle, under the sound, Electric piano, Organ swirl, Seasick, Thick and mono |
 | Leveler | Hand on the fader, Voice, steady, Slow and gentle, Bass, even, Quiet takes up, Only a nudge, Quick catch |
 | Compressor | Gentle glue, Vocal, Bass hold, Drum punch, Smash, mixed in, Catch the peaks |
 | Crush | Old sampler, Eight bit, Game console, Ringing, Buzz, A little dirt |

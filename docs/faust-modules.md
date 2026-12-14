@@ -66,6 +66,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Vinyl | `modules/effects/vinyl.dsp` | An old record: crackle and pops, hiss, a worn, narrow sound and the slow pitch sway of a warped disc, for lo-fi |
 | Radio | `modules/effects/radio.dsp` | A small speaker: telephone, transistor radio, megaphone or intercom, with a narrow band, a honk, drive and static |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
+| Ensemble | `modules/effects/ensemble.dsp` | The three-voice chorus of a 1970s string machine: a slow drift and a fast shimmer, thick and wide (drift, shimmer, speed, width, mix) |
 | Vibrato | `modules/effects/vibrato.dsp` | The pitch rises and falls like a singer's or a violinist's, and can wait for long notes (depth, rate, onset, spread) |
 | Doubler | `modules/effects/doubler.dsp` | Double tracking: two copies follow a few hundredths of a second behind, one to each side, wandering in time and pitch like second takes |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
@@ -1750,6 +1751,25 @@ shapes itself.
 
 Learn `freeze` to a controller button or draw it in an automation lane. The held sound goes round in two
 overlapping grains, so there is no seam; play over it, or set `live` to 0 to stop on the moment.
+
+### Ensemble
+
+The chorus of a 1970s string machine, the thing that turns one plain sawtooth into a string section. Three
+copies of the sound go through short delays that move a third of a cycle apart, and each is moved by two cycles
+at once: a slow one that drifts and a fast one that shimmers. Because the three are spread evenly, the wobble of
+any one is covered by the other two, so it sounds thick where one deep chorus would sound seasick. Put it after
+Strings, Supersaw, Organ or Electric Piano.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| drift | 0 to 1 | 0.6 | How far the slow cycle (0.63 Hz) moves the copies |
+| shimmer | 0 to 1 | 0.5 | How far the fast cycle (6.1 Hz) moves them |
+| speed | 0.25 to 4 | 1 | How fast both cycles go; 1 is the classic setting |
+| width | 0 to 1 | 1 | 0 is the same on both sides; 1 deals the copies out left and right |
+| mix | 0 to 1 | 1 | 0 is the original only; 1 is the copies only, as on a string machine |
+
+The copies are made from both sides together, so a wide sound comes out as wide as `width` says and no wider.
+The Chorus keeps each side to itself and has one cycle; use that for a lighter touch.
 
 ### Doubler
 
