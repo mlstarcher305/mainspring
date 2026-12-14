@@ -2002,8 +2002,11 @@ private:
             colours.addItem(80, "The track's", true, c.colour < 0);
             for (int k = 0; k < 6; ++k)
                 colours.addItem(juce::PopupMenu::Item("Colour " + juce::String(k + 1)).setID(81 + k).setColour(T().clockColour(k)).setTicked(c.colour == k));
+            colours.addSeparator();
+            colours.addItem(87, "Select every clip of this colour");
             m.addSubMenu("Colour", colours);
         }
+        m.addItem(16, "Loop playback over this clip");
         m.addSeparator();
         m.addItem(31, "Bounce to a new track");
         m.addItem(32, "Bounce in place on this track");
@@ -2099,6 +2102,15 @@ private:
                 if (!s.linkClips(refs, error)) safe->owner_.host_.log("Couldn't link: " + juce::String(error));
             }
             if (r == 62) s.unlinkClips({{t, clip.id}});
+            if (r == 87) {
+                // Every clip painted like this one; with the track's colour, the unpainted clips of this track.
+                safe->owner_.selectOnly(clip.id);
+                for (const auto& track : safe->owner_.state_.tracks)
+                    for (const auto& o : track.clips)
+                        if (o.colour == clip.colour && o.id != clip.id && (clip.colour >= 0 || track.id == t)) safe->owner_.moreClips_.insert(o.id);
+                safe->owner_.repaint();
+            }
+            if (r == 16) s.setLoop(true, s.secondsAt(safe->info_.clock, clip.start), s.secondsAt(safe->info_.clock, end));
             if (r == 63) {
                 // Every clip that shares this one's notes, on any track; the clicked one leads.
                 safe->owner_.selectOnly(clip.id);

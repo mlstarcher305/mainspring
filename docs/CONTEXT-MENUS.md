@@ -29,7 +29,9 @@ to use the exact spot.
 ## Other surfaces
 
 - **A clip:** Copy, Split here (at the clicked moment, every selected clip with it), Split at playhead,
-  join, duplicate, repeat, rename, crop to the time selection, links, fades, crossfades, warp, takes and lanes, colour, bounce, convert to MIDI, delete.
+  join, duplicate, repeat, rename, crop to the time selection, links, fades, crossfades, warp, takes and
+  lanes, colour (with **Select every clip of this colour**, on every track), **Loop playback over this clip**
+  (the loop ends go to the clip's ends and the loop turns on), bounce, convert to MIDI, delete.
 - **A marker:** jump, rename, colour, loop to the next marker, select, duplicate, move or delete its section
   (see [TIME-EDITS.md](TIME-EDITS.md)), delete.
 - **A track header or group row:** the track's or group's own menu (duplicate, colour, height, takes, swing,
