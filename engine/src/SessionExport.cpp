@@ -115,6 +115,10 @@ bool Session::startExport(const ExportOptions& opts, std::string& error) {
             return false;
         }
     }
+    if (opts.normalize && !(opts.normalizeDb <= 0.0 && opts.normalizeDb >= -60.0)) {
+        error = "normalize to a peak between -60 and 0 dBFS";
+        return false;
+    }
     if (opts.folder.empty()) {
         error = "give a folder to export into";
         return false;
@@ -258,15 +262,10 @@ void Session::exportIdle() {
     std::vector<std::string> order = {"mix"};
     for (const auto& id : ex.tap->trackIds) order.push_back("track:" + id);
     for (const auto& [k, id] : ex.tap->busIds) order.push_back("group:" + id);
-    for (const auto& key : order) {
-        auto found = ex.tap->streams.find(key);
-        if (found == ex.tap->streams.end()) continue;
-        auto& s = found->second;
-        if (!error.empty()) break;
-        if (key == "mix" && !ex.options.mix) continue;
+    const size_t count = static_cast<size_t>(ex.frames);
+    auto read = [&](const SessionExporter::Tap::Stream& s) {
         AudioData a;
         a.sampleRate = sampleRate_;
-        const size_t count = static_cast<size_t>(ex.frames);
         a.channels.assign(2, std::vector<float>(count, 0.0f));
         if (std::FILE* f = std::fopen(s.path.c_str(), "rb")) {
             std::fseek(f, static_cast<long>(std::max(0, s.latency)) * 2 * static_cast<long>(sizeof(float)), SEEK_SET);
@@ -284,6 +283,34 @@ void Session::exportIdle() {
             }
             std::fclose(f);
         }
+        return a;
+    };
+    // Normalize: one gain, measured on the mix and used for every file, so
+    // the stems still add up to the mix.
+    float gain = 1.0f;
+    double gainDb = 0.0;
+    if (ex.options.normalize && error.empty()) {
+        auto mix = ex.tap->streams.find("mix");
+        if (mix != ex.tap->streams.end()) {
+            const AudioData a = read(mix->second);
+            float peak = 0.0f;
+            for (const auto& ch : a.channels)
+                for (float v : ch) peak = std::max(peak, std::abs(v));
+            if (peak > 1e-6f) {
+                gainDb = ex.options.normalizeDb - 20.0 * std::log10(double(peak));
+                gain = static_cast<float>(std::pow(10.0, gainDb / 20.0));
+            }
+        }
+    }
+    for (const auto& key : order) {
+        auto found = ex.tap->streams.find(key);
+        if (found == ex.tap->streams.end()) continue;
+        if (!error.empty()) break;
+        if (key == "mix" && !ex.options.mix) continue;
+        AudioData a = read(found->second);
+        if (gain != 1.0f)
+            for (auto& ch : a.channels)
+                for (float& v : ch) v *= gain;
         const std::string label = key == "mix" ? stem : stem + " - " + safeName(ex.names[key]);
         const std::string path = (fs::path(ex.options.folder) / (label + ext)).string();
         if (!writeAudio(path, a, ex.options.format, error)) break;
@@ -296,6 +323,7 @@ void Session::exportIdle() {
     ex.status.progress = 1.0;
     ex.status.error = error;
     ex.status.files = files;
+    ex.status.gainDb = error.empty() ? gainDb : 0.0;
     notify(SessionEvent::Kind::Export, {}, -1, error.empty() ? "finished" : error);
 }
 

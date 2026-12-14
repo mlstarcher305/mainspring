@@ -1182,13 +1182,14 @@ MixerView::MixerView(Session& session, Host host) : session_(session), host_(std
     formatBox_.setSelectedId(1, juce::dontSendNotification);
     stemsButton_.setTooltip("Also write one file per track and group, lined up with the mix");
     loopOnlyButton_.setTooltip("Export only the stretch between the loop's ends, whether or not looping is on");
+    normalizeButton_.setTooltip("Turn every exported file up or down by one amount so the mix peaks at -1 dBFS");
     loudnessButton_.setTooltip("Loudness of the mix outputs (EBU R128): momentary, short-term and integrated LUFS, and "
                                "the highest true peak. Click for the full meter.");
     loudnessButton_.onClick = [this] {
         if (host_.showLoudness) host_.showLoudness("mix");
     };
     for (auto* c : std::initializer_list<juce::Component*>{&addBusButton_, &groupButton_, &exportButton_, &formatBox_,
-                                                           &stemsButton_, &loopOnlyButton_, &statusLabel_, &loudnessButton_})
+                                                           &stemsButton_, &loopOnlyButton_, &normalizeButton_, &statusLabel_, &loudnessButton_})
         addAndMakeVisible(c);
     viewport_.setViewedComponent(&strips_, false);
     viewport_.setScrollBarsShown(true, true);
@@ -1216,6 +1217,7 @@ void MixerView::resized() {
         formatBox_.setVisible(!rows_);
         stemsButton_.setVisible(!rows_);
         loopOnlyButton_.setVisible(!rows_);
+        normalizeButton_.setVisible(!rows_);
         exportButton_.setTooltip(rows_ ? "Export the mix: choose the format, stems, then a folder" : juce::String());
         keys_.clear();  // rebuild in the other order
         refresh();
@@ -1247,6 +1249,8 @@ void MixerView::resized() {
     stemsButton_.setBounds(header.removeFromLeft(66));
     header.removeFromLeft(4);
     loopOnlyButton_.setBounds(header.removeFromLeft(96));
+    header.removeFromLeft(4);
+    normalizeButton_.setBounds(header.removeFromLeft(96));
     loudnessButton_.setBounds(header.removeFromRight(std::min(330, std::max(200, header.getWidth() / 2))));
     header.removeFromRight(6);
     statusLabel_.setBounds(header);
@@ -1463,7 +1467,10 @@ void MixerView::refresh() {
         else
             statusLabel_.setText("Exported " + juce::String(static_cast<int>(ex.files.size())) + " file" +
                                      (ex.files.size() == 1 ? "" : "s") + " to " +
-                                     juce::File(ex.files.empty() ? "" : ex.files.front()).getParentDirectory().getFullPathName(),
+                                     juce::File(ex.files.empty() ? "" : ex.files.front()).getParentDirectory().getFullPathName() +
+                                     (std::abs(ex.gainDb) < 0.05 ? juce::String()
+                                                                 : ", turned " + juce::String(ex.gainDb > 0 ? "up " : "down ") +
+                                                                       juce::String(std::abs(ex.gainDb), 1) + " dB"),
                                  juce::dontSendNotification);
     } else {
         const int latency = session_.mixLatency();
@@ -1493,6 +1500,7 @@ void MixerView::showExportMenu() {
         m.addItem(51, range ? "Only the loop (" + clock(t.loopStartSeconds) + " to " + clock(t.loopEndSeconds) + ")" : juce::String("Only the loop"),
                   range, range && loopOnlyButton_.getToggleState());
     }
+    m.addItem(52, "Normalize (the mix peaks at -1 dBFS)", true, normalizeButton_.getToggleState());
     m.addSeparator();
     m.addItem(60, "Choose a folder and export...", !locked_);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(exportButton_),
@@ -1500,6 +1508,7 @@ void MixerView::showExportMenu() {
                         if (!safe || r <= 0) return;
                         if (r == 50) safe->stemsButton_.setToggleState(!safe->stemsButton_.getToggleState(), juce::dontSendNotification);
                         else if (r == 51) safe->loopOnlyButton_.setToggleState(!safe->loopOnlyButton_.getToggleState(), juce::dontSendNotification);
+                        else if (r == 52) safe->normalizeButton_.setToggleState(!safe->normalizeButton_.getToggleState(), juce::dontSendNotification);
                         else if (r == 60) safe->startExport();
                         else safe->formatBox_.setSelectedId(r, juce::dontSendNotification);
                         if (r != 60) safe->showExportMenu();  // keep it open while choosing
@@ -1530,6 +1539,7 @@ void MixerView::startExport() {
                                   o.startSeconds = transport.loopStartSeconds;
                                   o.endSeconds = transport.loopEndSeconds;
                               }
+                              o.normalize = safe->normalizeButton_.getToggleState();
                               GroupInfo g;
                               for (const auto& id : safe->bounce_)
                                   if (safe->session_.group(id, g)) o.groups.push_back(g.id);

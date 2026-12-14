@@ -1562,7 +1562,7 @@ signalbox mixer remove-preset <strip> <slot> <name>
 Render the project to audio files: the mix, and optionally stems and chosen groups. Only from this computer.
 
 ```
-signalbox export start <folder> [--name <string>] [--format <string>] [--mix] [--stems] [--groups <json>] [--start-seconds <number>] [--end-seconds <number>] [--tail-seconds <number>]
+signalbox export start <folder> [--name <string>] [--format <string>] [--mix] [--stems] [--groups <json>] [--start-seconds <number>] [--end-seconds <number>] [--tail-seconds <number>] [--normalize <number>]
 ```
 
 - `<folder>` (string): Where the files go; created if needed.
@@ -1574,6 +1574,7 @@ signalbox export start <folder> [--name <string>] [--format <string>] [--mix] [-
 - `--start-seconds` (number): Where to start. Default 0.
 - `--end-seconds` (number): Where to stop. Default: the end of the last clip plus the tail.
 - `--tail-seconds` (number): Extra time after the last clip, for reverb and delay tails. Default 2.
+- `--normalize` (number): Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are.
 
 Example, export the mix and stems:
 

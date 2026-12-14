@@ -3876,6 +3876,14 @@ export const commands = [
         "positional": false,
         "type": "number",
         "description": "Extra time after the last clip, for reverb and delay tails. Default 2."
+      },
+      {
+        "name": "normalize",
+        "flag": "normalize",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are."
       }
     ],
     "example": {

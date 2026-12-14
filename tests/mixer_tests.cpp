@@ -352,6 +352,37 @@ TEST_CASE("export writes the mix and stems that add up to it") {
     CHECK(energy > 100.0);  // there is sound
     CHECK(worst < 1e-4);    // and the stems line up with it
 
+    // Normalize: one gain for every file, so the mix peaks where asked and
+    // the stems still add up to it.
+    double peakBefore = 0.0;
+    for (size_t c = 0; c < 2; ++c)
+        for (float v : mix.channels[c]) peakBefore = std::max(peakBefore, double(std::abs(v)));
+    o.normalize = true;
+    o.normalizeDb = -6.0;
+    o.format = "wav32f";
+    REQUIRE_MESSAGE(s.startExport(o, error), error);
+    for (int i = 0; i < 2000 && s.exportStatus().running; ++i) s.idle();
+    REQUIRE_MESSAGE(s.exportStatus().error.empty(), s.exportStatus().error);
+    CHECK(s.exportStatus().gainDb == doctest::Approx(-6.0 - 20.0 * std::log10(peakBefore)).epsilon(0.01));
+    REQUIRE(readWav((dir / "song.wav").string(), mix, error));
+    REQUIRE(readWav((dir / "song - Audio 1.wav").string(), a, error));
+    REQUIRE(readWav((dir / "song - MIDI 1.wav").string(), b, error));
+    REQUIRE(readWav((dir / "song - Verb.wav").string(), bus, error));
+    double peak = 0.0;
+    worst = 0.0;
+    for (size_t c = 0; c < 2; ++c)
+        for (size_t i = 0; i < mix.numFrames(); ++i) {
+            peak = std::max(peak, double(std::abs(mix.channels[c][i])));
+            const float sum = a.channels[c][i] + b.channels[c][i] + bus.channels[c][i];
+            worst = std::max(worst, double(std::abs(sum - mix.channels[c][i])));
+        }
+    CHECK(20.0 * std::log10(peak) == doctest::Approx(-6.0).epsilon(0.001));
+    CHECK(worst < 1e-4);
+    o.normalizeDb = 3.0;  // above full scale is refused
+    CHECK_FALSE(s.startExport(o, error));
+    o.normalize = false;
+    o.normalizeDb = -1.0;
+
     o.format = "flac16";
     o.stems = false;
     REQUIRE_MESSAGE(s.startExport(o, error), error);

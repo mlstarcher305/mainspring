@@ -7159,6 +7159,7 @@ Render the project to audio files: the mix, and optionally stems and chosen grou
 | `startSeconds` | `number` | no | Where to start. Default 0. (≥ 0) |
 | `endSeconds` | `number` | no | Where to stop. Default: the end of the last clip plus the tail. (≥ 0) |
 | `tailSeconds` | `number` | no | Extra time after the last clip, for reverb and delay tails. Default 2. (≥ 0, ≤ 60) |
+| `normalize` | `number` | no | Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are. (≥ -60, ≤ 0) |
 
 Result: `ExportStatus`
 
@@ -7194,7 +7195,8 @@ await ms.export.start({ folder: "{tmp}/bounce", stems: true, endSeconds: 1 });
   "progress": 0,
   "error": "",
   "files": [],
-  "seconds": 1
+  "seconds": 1,
+  "gainDb": 0
 }
 ```
 
@@ -7230,7 +7232,8 @@ await ms.export.get();
   "progress": 0,
   "error": "",
   "files": [],
-  "seconds": 0
+  "seconds": 0,
+  "gainDb": 0
 }
 ```
 
@@ -7268,7 +7271,8 @@ await ms.export.cancel();
   "progress": 0,
   "error": "cancelled",
   "files": [],
-  "seconds": 600
+  "seconds": 600,
+  "gainDb": 0
 }
 ```
 
@@ -20851,7 +20855,8 @@ Data: `ExportStatus`
     "files": [
       "/Users/me/bounce/mix.wav"
     ],
-    "seconds": 12.5
+    "seconds": 12.5,
+    "gainDb": 0
   }
 }
 ```
@@ -21914,6 +21919,8 @@ type ExportStatus = {
   files: string[];
   /** Length of the audio being written. */
   seconds: number;
+  /** What normalize turned every file up (or down) by, in dB, once the export has finished. 0 without normalize. */
+  gainDb: number;
 };
 ```
 

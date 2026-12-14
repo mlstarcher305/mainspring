@@ -1487,6 +1487,10 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         o.startSeconds = p.value("startSeconds", o.startSeconds);
         o.endSeconds = p.value("endSeconds", o.endSeconds);
         o.tailSeconds = p.value("tailSeconds", o.tailSeconds);
+        if (p.contains("normalize")) {
+            o.normalize = true;
+            o.normalizeDb = p["normalize"].get<double>();
+        }
         std::string error;
         if (!session_.startExport(o, error)) throw ApiError(errc::InvalidValue, "Could not export: " + error);
         return exportJson(session_.exportStatus());
@@ -1728,7 +1732,8 @@ json SessionApi::parameterJson(const ParameterValueInfo& v) {
 
 json SessionApi::exportJson(const ExportStatus& s) {
     return {{"running", s.running}, {"finished", s.finished}, {"progress", round6(std::clamp(s.progress, 0.0, 1.0))},
-            {"error", s.error},     {"files", s.files},       {"seconds", round6(std::max(0.0, s.seconds))}};
+            {"error", s.error},     {"files", s.files},       {"seconds", round6(std::max(0.0, s.seconds))},
+            {"gainDb", round6(s.gainDb)}};
 }
 
 void SessionApi::onSessionEvent(const SessionEvent& e) {

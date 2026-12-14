@@ -3802,6 +3802,12 @@ export const tools = [
           "minimum": 0,
           "maximum": 60,
           "description": "Extra time after the last clip, for reverb and delay tails. Default 2."
+        },
+        "normalize": {
+          "type": "number",
+          "minimum": -60,
+          "maximum": 0,
+          "description": "Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are."
         }
       },
       "required": [

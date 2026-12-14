@@ -490,6 +490,8 @@ export interface ExportStatus {
   files: string[];
   /** Length of the audio being written. */
   seconds: number;
+  /** What normalize turned every file up (or down) by, in dB, once the export has finished. 0 without normalize. */
+  gainDb: number;
 }
 
 /** Which clocks send and follow outside clocks, and the timecode sent for the timeline. These are studio settings: they stay when another project opens and are not saved in projects. */
@@ -3015,6 +3017,8 @@ export interface ExportStartParams {
   endSeconds?: number;
   /** Extra time after the last clip, for reverb and delay tails. Default 2. */
   tailSeconds?: number;
+  /** Peak for the mix in dBFS, 0 or lower (-1 is usual). One gain is worked out from the mix and used for every file, so stems still add up to it; the result's gainDb says what it was. Leave out to write the levels as they are. */
+  normalize?: number;
 }
 
 /** Result of export.start. */
