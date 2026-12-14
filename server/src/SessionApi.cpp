@@ -1013,7 +1013,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     api_.on("clips.turnChords", [this, whichNotes](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
-        const ChordTurn turn = p.value("direction", std::string("up")) == "down" ? ChordTurn::Down : ChordTurn::Up;
+        const std::string direction = p.value("direction", std::string("up"));
+        const ChordTurn turn = direction == "down" ? ChordTurn::Down : direction == "smooth" ? ChordTurn::Smooth : ChordTurn::Up;
         std::vector<int> which;
         if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
         return json{{"changed", std::max(0, session_.turnClipChords(t, c, turn, which))}, {"clip", clipById(t, c)}};

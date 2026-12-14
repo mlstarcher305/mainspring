@@ -1642,10 +1642,11 @@ void PianoRoll::showTools() {
         m.addSubMenu("Keep only", keep);
     }
     {
-        // Ids 77, 78: the same chords in another shape.
+        // Ids 77..79: the same chords in another shape.
         juce::PopupMenu turn;
         turn.addItem(77, "Up: the lowest note goes on top");
         turn.addItem(78, "Down: the highest note goes underneath");
+        turn.addItem(79, "Smooth: keep each chord close to the one before");
         m.addSubMenu("Chord inversion", turn);
     }
     {
@@ -1726,8 +1727,9 @@ void PianoRoll::showTools() {
             if (self.session_.joinClipNotes(self.trackId_, self.clipId_, which) > 0) self.selected_.clear();
             return;
         }
-        if (r == 77 || r == 78) {
-            self.session_.turnClipChords(self.trackId_, self.clipId_, r == 77 ? ChordTurn::Up : ChordTurn::Down,
+        if (r >= 77 && r <= 79) {
+            self.session_.turnClipChords(self.trackId_, self.clipId_,
+                                         r == 77 ? ChordTurn::Up : r == 78 ? ChordTurn::Down : ChordTurn::Smooth,
                                          std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }

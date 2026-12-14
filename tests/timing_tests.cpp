@@ -270,3 +270,30 @@ TEST_CASE("chord inversion moves one note of each chord past the others") {
     CHECK(pitches()[1] == 76);
     CHECK(turnChords(notes, {6}, ChordTurn::Up) == 0);
 }
+
+TEST_CASE("smooth chord inversion keeps each chord close to the one before") {
+    using namespace signalbox;
+    auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 1.0;
+        n.pitch = pitch;
+        return n;
+    };
+    // C (C4 E4 G4), F in root position a fourth up, G a fifth up, then a single note.
+    std::vector<ClipNote> notes = {note(0, 60), note(0, 64), note(0, 67), note(4, 65), note(4, 69), note(4, 72),
+                                   note(8, 67), note(8, 71), note(8, 74), note(12, 84)};
+    auto pitches = [&] {
+        std::vector<int> out;
+        for (const auto& n : notes) out.push_back(n.pitch);
+        return out;
+    };
+    CHECK(turnChords(notes, {}, ChordTurn::Smooth) == 3);
+    // The first chord's middle is 63.7: F's C comes down to C4. That chord's middle is 64.7: G's B and D come down.
+    CHECK(pitches() == std::vector<int>{60, 64, 67, 65, 69, 60, 67, 59, 62, 84});
+    // Close already: nothing moves.
+    CHECK(turnChords(notes, {}, ChordTurn::Smooth) == 0);
+    // A doubled root an octave apart stays apart, because its place is taken.
+    std::vector<ClipNote> wide = {note(0, 60), note(0, 64), note(0, 67), note(4, 48), note(4, 60), note(4, 64), note(4, 67)};
+    CHECK(turnChords(wide, {}, ChordTurn::Smooth) == 0);
+}

@@ -139,8 +139,11 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
 // quarter of one another, two or more of them), Up lifts the lowest note by
 // octaves until it sits on top, and Down drops the highest note under the
 // rest. The same chord in another shape. A note that would leave the MIDI
-// range stays. Returns how many notes moved.
-enum class ChordTurn { Up, Down };
+// range stays. Smooth leads one chord into the next: each note of a chord
+// goes to the octave nearest the middle of the chord before it (the first
+// chord stays), so the chords sit close together and the hands hardly move.
+// Returns how many notes moved.
+enum class ChordTurn { Up, Down, Smooth };
 int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, ChordTurn turn = ChordTurn::Up);
 
 // The other way round: names the chords a part plays. A chord is read at each

@@ -426,6 +426,8 @@ int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which, Chor
     auto chosen = chosenNotes(notes, which);
     std::stable_sort(chosen.begin(), chosen.end(), [&](size_t a, size_t b) { return notes[a].start < notes[b].start; });
     int moved = 0;
+    bool haveCentre = false;
+    double centre = 0.0;
     for (size_t i = 0; i < chosen.size();) {
         size_t j = i;
         while (j + 1 < chosen.size() && notes[chosen[j + 1]].start - notes[chosen[i]].start <= 0.125) ++j;
@@ -434,8 +436,32 @@ int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which, Chor
             if (notes[chosen[k]].pitch < notes[low].pitch) low = chosen[k];
             if (notes[chosen[k]].pitch > notes[high].pitch) high = chosen[k];
         }
+        const size_t first = i, last = j;
         i = j + 1;
         if (notes[low].pitch == notes[high].pitch) continue;  // one note, or one pitch doubled
+        if (turn == ChordTurn::Smooth) {
+            // Each note goes to the octave nearest the middle of the chord before, unless
+            // another note of its chord is there already. The first chord sets the middle.
+            if (haveCentre) {
+                for (size_t k = first; k <= last; ++k) {
+                    ClipNote& n = notes[chosen[k]];
+                    int pitch = n.pitch;
+                    while (pitch - centre > 6.0) pitch -= 12;
+                    while (centre - pitch >= 6.0) pitch += 12;
+                    if (pitch == n.pitch || pitch < 0 || pitch > 127) continue;
+                    bool taken = false;
+                    for (size_t o = first; o <= last; ++o) taken = taken || (o != k && notes[chosen[o]].pitch == pitch);
+                    if (taken) continue;
+                    n.pitch = pitch;
+                    ++moved;
+                }
+            }
+            double sum = 0.0;
+            for (size_t k = first; k <= last; ++k) sum += notes[chosen[k]].pitch;
+            centre = sum / static_cast<double>(last - first + 1);
+            haveCentre = true;
+            continue;
+        }
         if (turn == ChordTurn::Up) {
             int pitch = notes[low].pitch;
             while (pitch <= notes[high].pitch) pitch += 12;

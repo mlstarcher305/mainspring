@@ -2202,14 +2202,14 @@ export interface ClipsTurnChordsParams {
     track: TrackId;
     /** The clip's id. */
     clip: ClipId;
-    /** `up` or `down`. Default `up`. */
-    direction?: "up" | "down";
+    /** `up`, `down` or `smooth`. Default `up`. */
+    direction?: "up" | "down" | "smooth";
     /** Indices into the clip's notes to work on. Leave out for every note. */
     notes?: number[];
 }
 /** Result of clips.turnChords. */
 export type ClipsTurnChordsResult = {
-    /** How many notes moved: one for each chord. */
+    /** How many notes moved: one for each chord with `up` and `down`. */
     changed: number;
     clip: Clip;
 };
@@ -6200,7 +6200,7 @@ export declare class GeneratedApi {
         keepLine: (params: ClipsKeepLineParams) => Promise<ClipsKeepLineResult>;
         /**
          * Chord inversion: turn the chords of a MIDI clip into their next shape up or down.
-         * In each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. Single notes stay, and so does a note that would leave the MIDI range. One undo step.
+         * In each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. `smooth` leads one chord into the next: each note of a chord goes to the octave nearest the middle of the chord before it (the first chord stays), so the chords sit close together. Single notes stay, and so does a note that would leave the MIDI range. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         turnChords: (params: ClipsTurnChordsParams) => Promise<ClipsTurnChordsResult>;
