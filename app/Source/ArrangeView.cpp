@@ -1943,6 +1943,14 @@ private:
     }
 
     // `clickQuarter` is where it was right-clicked (snapped), for "Split here".
+    // The first marker later than a place, in seconds, or 0 when there is none.
+    double nextMarkerAfter(double seconds) {
+        double found = 0.0;
+        for (const auto& m : session().markers())
+            if (m.seconds > seconds + 1e-6 && (found <= 0.0 || m.seconds < found)) found = m.seconds;
+        return found;
+    }
+
     void clipMenu(const Clip& c, int warpMarker = -1, double clickQuarter = -1.0) {
         juce::PopupMenu m;
         const double playQ = session().quarterAt(info_.clock, owner_.state_.transport.positionSeconds);
@@ -1980,6 +1988,8 @@ private:
             const double selEndQ = session().quarterAt(info_.clock, owner_.selEnd_);
             repeat.addItem(95, "To fill the time selection", owner_.hasTimeSelection() && selEndQ > end + 1.0 / 64.0);
             repeat.addItem(96, "To the end of the song");
+            // Id 97: up to the first marker after the clip, which fills the rest of a section.
+            repeat.addItem(97, "To the next marker", nextMarkerAfter(session().secondsAt(info_.clock, end)) > 0.0);
             m.addSubMenu("Repeat", repeat);
         }
         m.addItem(14, "Rename...");
@@ -2155,9 +2165,13 @@ private:
                 const int counts[] = {2, 3, 4, 8, 16};
                 s.repeatClip(t, clip.id, counts[r - 90]);
             }
-            if (r == 95 || r == 96) {
+            if (r >= 95 && r <= 97) {
                 std::string error;
-                if (s.repeatClipUntil(t, clip.id, r == 95 ? safe->owner_.selEnd_ : -1.0, error).empty())
+                const double until = r == 95   ? safe->owner_.selEnd_
+                                     : r == 97 ? safe->nextMarkerAfter(s.secondsAt(safe->info_.clock, end))
+                                               : -1.0;
+                if (r == 97 && until <= 0.0) return;
+                if (s.repeatClipUntil(t, clip.id, until, error).empty())
                     safe->owner_.host_.log("Couldn't repeat: " + juce::String(error));
             }
             if (r >= 17 && r <= 19) {
