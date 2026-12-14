@@ -88,6 +88,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Gong | Gong, Tam-tam, Soft boom, Opera gong, falling, Opera gong, rising, Singing bowl, Hard and clangy, Slow swell, Stopped by hand |
 | Hand Drum | Congas, Bongos, Djembe, Tabla, singing, Tabla bass, bending, Muted congas, All slaps, Deep and round |
 | Shakers | Maraca, Maracas there and back, Egg shaker, Cabasa, Tambourine, Tambourine roll, Sleigh bells, One small bell, Rain on a roof |
+| Chimes | Bar chimes down, Bar chimes up, Slow shimmer, Quick flick, Wind chimes, Breeze, Three bells down, Pentatonic run, In the middle |
 | Bow | Cello, Violin, Viola, warm, Double bass, bowed, Soft and far, Digging in, Fiddle, No vibrato, early music |
 | Air | Air, Glass rim, Blown bottle, Wind in the wires, Surf, Whisper choir, Thin whistle, Breath hits |
 | Glass | Wine glasses, Glass harmonica, Singing bowl, struck, Bowl, rubbed, Pure and still, Slow drift, Tapped glasses, Fast flutter |

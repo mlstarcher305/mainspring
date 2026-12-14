@@ -53,6 +53,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Gong | `modules/instruments/gong.dsp` | A big sheet of metal hit with a mallet: gongs, tam-tams and singing bowls, with a boom first, a bloom after it and a bend as it settles, 4 voices |
 | Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
 | Shakers | `modules/instruments/shakers.dsp` | A maraca, a cabasa, a tambourine and sleigh bells, made from beads thrown against a shell: every key is one shake, with the hand coming back if wanted, 8 voices |
+| Chimes | `modules/instruments/chimes.dsp` | A row of small metal bars struck in a run: bar chimes swept down or up, or scattered like wind chimes, across both sides, 4 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
 | Chip | `modules/instruments/chip.dsp` | An 8-bit sound chip: raw squares, a stepped triangle and pitched noise, volume in sixteen steps, fast-run chords, swoops and late vibrato, 6 voices |
 | Riser | `modules/instruments/riser.dsp` | The sweep into a drop: noise and a tone that climb for a set number of beats, louder, brighter and faster, or fall away after it, 4 voices |
@@ -743,6 +744,26 @@ notes. How long a key is held does not matter. Up to 8 shakes at once.
 Higher keys shake a smaller one: an octave of keys is half an octave of pitch, so a row of keys is a set of sizes. For steady
 sixteenths, play one key on every other sixteenth with `back` set to the length of a sixteenth, or play every
 one with `back` at 0. Playing harder shakes harder.
+
+### Chimes
+
+A row of small metal bars hung side by side, the sparkle a percussionist runs a finger along at the top of a
+chorus. Each key is one run: up to ten bars struck one after another from the highest down, from the lowest
+up, or scattered as wind would do it. The key sets the pitch of the highest bar, two octaves above the key, so
+the middle of the keyboard sparkles. How long a key is held does not matter. Up to 4 runs at once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| order | Down, Up, Wind | Down | Wind scatters the bars through the sweep and strikes each with a different strength |
+| bars | 2 to 10 | 10 | How many bars are struck |
+| sweep | 0.05 to 6 s | 0.7 | How long the run takes from the first bar to the last |
+| span | 0.25 to 3 oct | 1.5 | How far below the highest bar the lowest is |
+| tuning | Even, Pentatonic | Even | Even steps, or each bar moved to a note of a five-note scale so any run is sweet |
+| ring | 0.1 to 8 s | 1.8 | How long each bar rings (the high ones ring longest) |
+| wide | 0 to 1 | 0.8 | How far across the two sides the bars hang: the highest on the left, the lowest on the right |
+| volume | -60 to 6 dB | -9 | Output level |
+
+For wind chimes pick Wind, a few bars, a long sweep and Pentatonic, and play a key now and then.
 
 ### Bow
 

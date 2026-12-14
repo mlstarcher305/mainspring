@@ -7117,6 +7117,80 @@ TEST_SUITE("modules") {
         checkSpeed("harmonics", ref);
     }
 
+    TEST_CASE("chimes: a row of bars struck in a run, down, up or scattered, each at its pitch and in its place") {
+        auto m = load("instruments/chimes.dsp");
+        CHECK(m.voices == 4);
+        CHECK(m.processor->isInstrument());
+        // Five bars an octave apart from top to bottom, one every quarter of a second, each gone before the next.
+        // Key 72 puts the highest bar at 2093 Hz.
+        auto run = [](std::map<std::string, float> p, int velocity = 100, double held = 0.05, double seconds = 2.0) {
+            for (const auto& [k, v] : std::map<std::string, float>{{"bars", 5.f}, {"span", 1.f}, {"sweep", 1.f}, {"ring", 0.3f}, {"wide", 0.f}})
+                if (!p.count(k)) p[k] = v;
+            auto r = render(*load("instruments/chimes.dsp", std::move(p)).processor, seconds, nullptr, {{0.1, 0.1 + held, 72, velocity}}).audio;
+            CHECK(allFinite(r));
+            CHECK(peak(r) < 1.0);
+            return r;
+        };
+        const double top = 523.25 * 4;
+        auto barHz = [&](double semitonesUnder) { return top * std::pow(2.0, -semitonesUnder / 12.0); };
+        // The pitch sounding just after the strike at `at` seconds into the run.
+        auto heard = [&](const AudioData& a, double at) { return pitchOf(a, 0.1 + at + 0.02, 0.1 + at + 0.1, 400.0, 4000.0); };
+        const auto down = run({});
+        CHECK(rms(down, 0.0, 0.09) < 1e-6);
+        for (int i = 0; i < 5; ++i) {
+            CAPTURE(i);
+            CHECK(heard(down, 0.25 * i) == doctest::Approx(barHz(3.0 * i)).epsilon(0.015));
+        }
+        // Nothing more after the last bar has rung.
+        CHECK(rms(down, 1.7, 2.0) < rms(down, 1.12, 1.2) * 0.01);
+        // The key came up long before the run ended, and it does not matter how long it was held.
+        const auto held = run({}, 100, 1.5);
+        CHECK(rms(held, 0.6, 1.3) == doctest::Approx(rms(down, 0.6, 1.3)).epsilon(0.01));
+        // Up is the same bars from the bottom.
+        const auto up = run({{"order", 1.f}});
+        for (int i = 0; i < 5; ++i) {
+            CAPTURE(i);
+            CHECK(heard(up, 0.25 * i) == doctest::Approx(barHz(3.0 * (4 - i))).epsilon(0.015));
+        }
+        // Fewer bars over the same sweep and span: three, half a second and half an octave apart.
+        const auto three = run({{"bars", 3.f}});
+        CHECK(heard(three, 0.5) == doctest::Approx(barHz(6.0)).epsilon(0.015));
+        CHECK(heard(three, 1.0) == doctest::Approx(barHz(12.0)).epsilon(0.015));
+        CHECK(rms(three, 0.45, 0.58) < rms(three, 0.62, 0.7) * 0.05);
+        // A wider span puts the bottom bar lower.
+        CHECK(heard(run({{"span", 2.f}}), 1.0) == doctest::Approx(barHz(24.0)).epsilon(0.015));
+        // Pentatonic moves each bar to a note of the five: 3, 6 and 9 semitones down become 2, 7 and 9.
+        const auto sweet = run({{"bars", 4.f}, {"span", 0.75f}, {"sweep", 0.75f}, {"tuning", 1.f}});
+        CHECK(heard(sweet, 0.0) == doctest::Approx(barHz(0)).epsilon(0.01));
+        CHECK(heard(sweet, 0.25) == doctest::Approx(barHz(2)).epsilon(0.01));
+        CHECK(heard(sweet, 0.5) == doctest::Approx(barHz(7)).epsilon(0.015));
+        CHECK(heard(sweet, 0.75) == doctest::Approx(barHz(9)).epsilon(0.015));
+        // Wind scatters them: the highest first, then the sixth bar 7% of the way through and the third at 21%.
+        const auto wind = run({{"order", 2.f}, {"bars", 10.f}, {"span", 1.5f}, {"sweep", 4.f}, {"ring", 0.15f}}, 100, 0.05, 5.0);
+        CHECK(heard(wind, 0.0) == doctest::Approx(barHz(0)).epsilon(0.015));
+        CHECK(heard(wind, 0.28) == doctest::Approx(barHz(18.0 * 5 / 9)).epsilon(0.015));
+        CHECK(heard(wind, 0.84) == doctest::Approx(barHz(18.0 * 2 / 9)).epsilon(0.015));
+        // The run is not cut off in the gaps between bars: the last one, the eighth, sounds at the end of the sweep.
+        CHECK(heard(wind, 4.0) == doctest::Approx(barHz(18.0 * 7 / 9)).epsilon(0.015));
+        // A longer ring lasts longer.
+        CHECK(rms(run({{"ring", 2.f}}), 1.7, 2.0) > rms(down, 1.7, 2.0) * 20.0 + 1e-4);
+        // The bars hang from one side to the other: in a run down, the first is on the left and the last on the right.
+        const auto across = run({{"wide", 1.f}});
+        CHECK(rms(across, 0.12, 0.2, 0) > rms(across, 0.12, 0.2, 1) * 5.0);
+        CHECK(rms(across, 1.12, 1.2, 1) > rms(across, 1.12, 1.2, 0) * 5.0);
+        CHECK(rms(across, 0.62, 0.7, 0) == doctest::Approx(rms(across, 0.62, 0.7, 1)).epsilon(0.02));
+        CHECK(rms(down, 0.12, 0.2, 0) == doctest::Approx(rms(down, 0.12, 0.2, 1)).epsilon(0.001));
+        // A soft run is quieter, and nothing sounds before a key is played.
+        CHECK(rms(run({}, 30), 0.1, 1.3) < rms(down, 0.1, 1.3) * 0.7);
+        auto idle = render(*load("instruments/chimes.dsp").processor, 0.5, nullptr, {}).audio;
+        CHECK(peak(idle) < 1e-6);
+
+        auto ref = render(*load("instruments/chimes.dsp", {{"sweep", 0.5f}, {"ring", 0.8f}}).processor, 2.0, nullptr, {{0.1, 0.2, 72, 100}, {1.0, 1.1, 67, 90}});
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("chimes", ref.audio);
+        checkSpeed("chimes", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
