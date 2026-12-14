@@ -80,6 +80,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
 | Widen | `modules/effects/widen.dsp` | Makes a narrow sound wide in a way that vanishes in mono, with the bass left in the middle (amount, size, bass) |
 | Dehum | `modules/effects/dehum.dsp` | Takes 50 or 60 Hz mains hum and the buzz above it out with narrow notches (mains, tune, notches, narrow) |
+| Dehiss | `modules/effects/dehiss.dsp` | Takes tape and amp hiss down by closing a filter over the top whenever there is nothing but hiss up there |
 | Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
@@ -740,6 +741,25 @@ works on whole lines, such as a singer who moves around the microphone or takes 
 
 It also holds still in the moment a sound stops or starts, so a gap does not send the fader up. Both sides get
 the same turn. It starts with the fader in the middle, so the first seconds of a project are as they came.
+
+### Dehiss
+
+Takes tape hiss, amp hiss and preamp noise down. Hiss is steady and quiet, and it is only heard when nothing
+louder is playing up where it lives. So a filter closes over the top of the sound whenever the top has nothing
+but hiss in it, and opens the moment a cymbal, a consonant or a pick comes along. Both sides are heard together
+and move together. A low note does not open the filter, so the hiss over a bass or a kick comes down too.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| threshold | -80 to -20 dB | -50 | A top quieter than this is taken to be hiss |
+| amount | 0 to 1 | 0.8 | How much of the hiss is taken out; 0 leaves the sound exactly as it came |
+| down to | 500 to 8000 Hz | 2500 | How far down the filter comes when it closes |
+| release | 20 to 1000 ms | 120 | How fast the filter closes again after a sound |
+| listen | Off, On | Off | On plays only what is being taken out |
+
+Find a moment with nothing but hiss, turn `listen` on and raise `threshold` until the hiss is heard, then play
+the music: if cymbal tails or breaths show up in what is taken out, lower the threshold or raise `down to`.
+For mains hum use Dehum.
 
 ### Dehum
 

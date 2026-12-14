@@ -1,0 +1,11 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Tape hiss", "values": {} },
+    { "name": "Guitar amp between notes", "values": { "threshold": -42, "down to": 1800, "release": 200 } },
+    { "name": "Gentle", "values": { "amount": 0.5, "down to": 4000 } },
+    { "name": "Noisy preamp on a voice", "values": { "threshold": -46, "down to": 3000, "release": 80 } },
+    { "name": "Old cassette", "values": { "threshold": -38, "amount": 1, "down to": 2000, "release": 250 } },
+    { "name": "Only the very top", "values": { "threshold": -55, "amount": 0.7, "down to": 7000 } }
+  ]
+}

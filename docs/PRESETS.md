@@ -95,6 +95,7 @@ The bundled effects have them too:
 | Plate | Vocal plate, Snare plate, Short splash, Long and dark, Bright shimmer, Drum room stand-in, Wash |
 | Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
 | Dehum | 50 Hz hum, 60 Hz hum, 50 Hz, hum only, 60 Hz, hum only, 50 Hz, buzz too, 60 Hz, buzz too, Wide and safe |
+| Dehiss | Tape hiss, Guitar amp between notes, Gentle, Noisy preamp on a voice, Old cassette, Only the very top |
 | Widen | Wider, Just a little, Mono synth, wide, Tight, for guitar, Roomy, Top only, All of it, bass too |
 | Harmonic Tremolo | Brown amp, Slow throb, Fast shimmer, On the quarter, Eighths, wide, Barely there, Low split, for bass, Side to side |
 | Tilt | Flat, A little brighter, A little darker, Open up, Warm and round, Thin, for behind a voice, Dark and far away, Telephone bright |

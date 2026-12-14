@@ -4593,6 +4593,48 @@ TEST_SUITE("modules") {
         checkSpeed("clipper", ref);
     }
 
+    TEST_CASE("dehiss: hiss by itself is taken down, a bright sound opens the filter, and a low note does not hide the hiss") {
+        auto with = [](std::map<std::string, float> p, const AudioData& in) {
+            return render(*load("effects/dehiss.dsp", std::move(p)).processor, 1.0, &in).audio;
+        };
+        auto plus = [](AudioData a, const AudioData& b) {
+            for (size_t ch = 0; ch < a.channels.size(); ++ch)
+                for (size_t i = 0; i < a.numFrames(); ++i) a.channels[ch][i] += b.channels[ch][i];
+            return a;
+        };
+        // Quiet hiss alone: its top comes down a long way and its bottom stays.
+        const auto noise = hiss(1.0, 0.003);
+        const auto cleaned = with({}, noise);
+        CHECK(allFinite(cleaned));
+        CHECK(bandAt(cleaned, 6000.0, 10000.0) < bandAt(noise, 6000.0, 10000.0) * 0.25);
+        CHECK(bandAt(cleaned, 100.0, 600.0) > bandAt(noise, 100.0, 600.0) * 0.85);
+        // More amount takes more, and at 0 the sound is exactly as it came.
+        CHECK(bandAt(with({{"amount", 0.4f}}, noise), 6000.0, 10000.0) > bandAt(cleaned, 6000.0, 10000.0) * 1.5);
+        const auto same = with({{"amount", 0.f}}, noise);
+        for (size_t i = 0; i < noise.numFrames(); i += 97) CHECK(same.channels[0][i] == doctest::Approx(noise.channels[0][i]).epsilon(1e-5));
+        // A filter that comes less far down leaves the middle of the hiss alone.
+        CHECK(bandAt(with({{"down to", 8000.f}}, noise), 3000.0, 5000.0) > bandAt(with({{"down to", 500.f}}, noise), 3000.0, 5000.0) * 2);
+        // A bright sound over the threshold opens the filter: it passes nearly whole.
+        const auto bright = sine(7000.0, 1.0, 0.3);
+        CHECK(partialAt(with({}, bright), 7000.0) > 0.3 * 0.85);
+        // A low note does not open it: the note passes and the hiss above it still comes down.
+        const auto low = plus(sine(200.0, 1.0, 0.4), noise);
+        const auto lowCleaned = with({}, low);
+        CHECK(partialAt(lowCleaned, 200.0) == doctest::Approx(0.4).epsilon(0.03));
+        CHECK(bandAt(lowCleaned, 6000.0, 10000.0) < bandAt(low, 6000.0, 10000.0) * 0.3);
+        // With a threshold under the hiss, nothing counts as hiss and the top stays.
+        CHECK(bandAt(with({{"threshold", -80.f}}, noise), 6000.0, 10000.0) > bandAt(noise, 6000.0, 10000.0) * 0.8);
+        // Listen plays what is taken out: for hiss alone, most of its top.
+        CHECK(bandAt(with({{"listen", 1.f}}, noise), 6000.0, 10000.0) > bandAt(noise, 6000.0, 10000.0) * 0.6);
+
+        auto in = plus(phrase(3.0), hiss(3.0, 0.004));
+        auto ref = render(*load("effects/dehiss.dsp").processor, 3.0, &in);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("dehiss", ref.audio);
+        checkSpeed("dehiss", ref);
+    }
+
     TEST_CASE("limiter: nothing passes the ceiling, quiet sound is left alone, and it says how late it is") {
         const double ceiling = std::pow(10.0, -1.0 / 20.0);
         const auto loud = phrase(2.0);
