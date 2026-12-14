@@ -6198,6 +6198,56 @@ TEST_SUITE("modules") {
         checkSpeed("mandolin (2 notes)", ref);
     }
 
+    TEST_CASE("align: a track made late by milliseconds and samples, each side by itself, and flipped over") {
+        const auto ph = phrase(1.0);
+        auto through = [&](std::map<std::string, float> p) {
+            auto out = render(*load("effects/align.dsp", std::move(p)).processor, 1.0, &ph).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        // The furthest the output is from the input moved `by` samples and turned by `sign`.
+        auto offBy = [&](const AudioData& out, int ch, size_t by, double sign) {
+            double off = 0.0;
+            for (size_t i = by; i < out.numFrames(); ++i) off = std::max(off, std::abs(double(out.channels[ch][i]) - sign * ph.channels[ch][i - by]));
+            return off;
+        };
+        // At rest the sound is what came in.
+        const auto same = through({});
+        CHECK(offBy(same, 0, 0, 1.0) < 1e-6);
+        CHECK(offBy(same, 1, 0, 1.0) < 1e-6);
+        // 2 ms at 48 kHz is 96 samples, and fine adds whole samples to that.
+        const auto late = through({{"delay", 2.f}});
+        CHECK(offBy(late, 0, 96, 1.0) < 1e-5);
+        CHECK(offBy(late, 1, 96, 1.0) < 1e-5);
+        CHECK(offBy(late, 0, 95, 1.0) > 1e-3);
+        for (size_t i = 0; i < 96; ++i) CHECK(std::abs(late.channels[0][i]) < 1e-6);
+        CHECK(offBy(through({{"delay", 2.f}, {"fine", 7.f}}), 0, 103, 1.0) < 1e-5);
+        CHECK(offBy(through({{"fine", 1.f}}), 0, 1, 1.0) < 1e-6);
+        // Each side by itself.
+        const auto lean = through({{"left", 1.f}, {"right", 0.5f}});
+        CHECK(offBy(lean, 0, 48, 1.0) < 1e-5);
+        CHECK(offBy(lean, 1, 24, 1.0) < 1e-5);
+        const auto both = through({{"delay", 1.f}, {"right", 1.f}});
+        CHECK(offBy(both, 0, 48, 1.0) < 1e-5);
+        CHECK(offBy(both, 1, 96, 1.0) < 1e-5);
+        // Flipped over, and late and flipped.
+        CHECK(offBy(through({{"flip", 1.f}}), 0, 0, -1.0) < 1e-6);
+        CHECK(offBy(through({{"flip", 1.f}, {"delay", 2.f}}), 1, 96, -1.0) < 1e-5);
+        // A part of a sample is a part of a sample: a tone a quarter of a millisecond late is that far round.
+        const auto tone = sine(1000.0, 1.0, 0.25);
+        auto moved = render(*load("effects/align.dsp", {{"delay", 0.26f}}).processor, 1.0, &tone).audio;
+        double worst = 0.0;
+        for (size_t i = 24000; i < moved.numFrames(); ++i)
+            worst = std::max(worst, std::abs(double(moved.channels[0][i]) - 0.25 * std::sin(2 * std::numbers::pi * 1000.0 * (double(i) / kRate - 0.00026))));
+        CHECK(worst < 2e-3);
+
+        auto ref = render(*load("effects/align.dsp", {{"delay", 3.f}, {"right", 0.4f}, {"flip", 1.f}}).processor, 1.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("align", ref.audio);
+        checkSpeed("align", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

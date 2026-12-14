@@ -100,6 +100,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
 | Mid Side | `modules/effects/midside.dsp` | Sets the middle and the sides of a stereo sound apart: their levels, the lows and the air of the sides, and a listen to either alone |
+| Align | `modules/effects/align.dsp` | Lines one recording up with another: delays a track by milliseconds and samples, each side by itself if wanted, and flips it over (delay, fine, left, right, flip) |
 | Test Tone | `modules/effects/testtone.dsp` | A steady tone, pink or white noise or a sweep for checking outputs, speakers, levels and anything that reacts to sound |
 | Widen | `modules/effects/widen.dsp` | Makes a narrow sound wide in a way that vanishes in mono, with the bass left in the middle (amount, size, bass) |
 | Dehum | `modules/effects/dehum.dsp` | Takes 50 or 60 Hz mains hum and the buzz above it out with narrow notches (mains, tune, notches, narrow) |
@@ -2042,6 +2043,26 @@ playing.
 | side | Both, Left, Right, Take turns | Both | Which side it comes out of; "Take turns" gives a second on the left, then a second on the right |
 | sweep | 1 to 60 s | 10 | How long one sweep takes |
 | through | Off, On | On | On lets the track's own sound pass as well; Off leaves only the test sound |
+
+### Align
+
+Lines one recording up with another. Two microphones on one instrument hear it at slightly different times: the
+one further away is late, and mixed together the two thin each other out. Put Align on the nearer one and delay
+it until they agree, about a millisecond for every 34 cm between them, and flip it over if one of them was
+pointing the other way, as under a snare. The same goes for a bass recorded through a pickup and a microphone.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| delay | 0 to 100 ms | 0 | How late the whole sound is made |
+| fine | 0 to 64 samples | 0 | A few more samples on top, for the last little bit |
+| left | 0 to 20 ms | 0 | Extra delay for the left side only |
+| right | 0 to 20 ms | 0 | Extra delay for the right side only |
+| flip | Off, On | Off | Turns the sound upside down |
+
+Listen to the two tracks together and move `delay` until the low end is fullest; if it only ever gets thinner,
+try `flip`. A side delayed by under a millisecond leans the sound to the other side without changing its level.
+At rest the sound passes exactly as it came. Align makes its track late on purpose, so it reports no latency
+for Signalbox to make up.
 
 ### Mid Side
 

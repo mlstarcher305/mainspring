@@ -114,6 +114,7 @@ The bundled effects have them too:
 | Dehum | 50 Hz hum, 60 Hz hum, 50 Hz, hum only, 60 Hz, hum only, 50 Hz, buzz too, 60 Hz, buzz too, Wide and safe |
 | Test Tone | 1 kHz at -18, Pink noise, Which side is which, Left only, Right only, Slow sweep, Tuning A, Low rumble check, White noise, quiet |
 | Mid Side | As it came, Bass in the middle, Air on the sides, Wider, Narrower, Bring out the room, Hear the middle, Hear the sides |
+| Align | Nothing, Flipped over, Microphone 34 cm nearer, Microphone a metre nearer, Top of the snare against the bottom, Pickup against the microphone, Nudged to the left, Nudged to the right, Wide by delay |
 | Dehiss | Tape hiss, Guitar amp between notes, Gentle, Noisy preamp on a voice, Old cassette, Only the very top |
 | Widen | Wider, Just a little, Mono synth, wide, Tight, for guitar, Roomy, Top only, All of it, bass too |
 | Harmonic Tremolo | Brown amp, Slow throb, Fast shimmer, On the quarter, Eighths, wide, Barely there, Low split, for bass, Side to side |
