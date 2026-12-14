@@ -2245,6 +2245,23 @@ export type ClipsKeepLineResult = {
     removed: number;
     clip: Clip;
 };
+/** Parameters of clips.thin. */
+export interface ClipsThinParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** What stays. Default `everyOther`. */
+    keep?: "everyOther" | "onBeats";
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.thin. */
+export type ClipsThinResult = {
+    /** How many notes went away. */
+    removed: number;
+    clip: Clip;
+};
 /** Parameters of clips.fitToChords. */
 export interface ClipsFitToChordsParams {
     /** The track's id. */
@@ -2309,6 +2326,27 @@ export interface ClipsHarmonizeParams {
 }
 /** Result of clips.harmonize. */
 export type ClipsHarmonizeResult = {
+    /** How many notes were added. */
+    added: number;
+    clip: Clip;
+};
+/** Parameters of clips.echo. */
+export interface ClipsEchoParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Quarters between a note and its echo, and between echoes. Default 0.5, an eighth. */
+    step?: number;
+    /** How many echoes each note gets. Default 3. */
+    repeats?: number;
+    /** Each echo's loudness as a share of the one before. Default 0.6. */
+    decay?: number;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.echo. */
+export type ClipsEchoResult = {
     /** How many notes were added. */
     added: number;
     clip: Clip;
@@ -3451,6 +3489,18 @@ export type ClipsToMidiResult = {
     /** How many notes were written. */
     notes: number;
 };
+/** Parameters of clips.toTracksByPitch. */
+export interface ClipsToTracksByPitchParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+}
+/** Result of clips.toTracksByPitch. */
+export type ClipsToTracksByPitchResult = {
+    /** The new tracks, from the top: the highest pitch first. */
+    tracks: TrackId[];
+};
 /** Parameters of clips.fromLooper. */
 export interface ClipsFromLooperParams {
     /** The track's id. */
@@ -3798,6 +3848,24 @@ export type MarkersResizeSectionResult = {
     /** Where the section starts, in seconds. */
     from: number;
     /** How long the section is now, in seconds. */
+    length: number;
+};
+/** Parameters of markers.insertSection. */
+export interface MarkersInsertSectionParams {
+    /** The marker the new section goes in front of. */
+    before: MarkerId;
+    /** How long the new section is. Default 4. */
+    bars?: number;
+    /** The new marker's name. Default `Section`. */
+    name?: string;
+}
+/** Result of markers.insertSection. */
+export type MarkersInsertSectionResult = {
+    /** The new marker. */
+    marker: Marker;
+    /** Where the section starts, in seconds. */
+    from: number;
+    /** How long the new section is, in seconds. */
     length: number;
 };
 /** Parameters of mixer.controls. */
@@ -5106,6 +5174,10 @@ export interface Methods {
         params: ClipsKeepLineParams;
         result: ClipsKeepLineResult;
     };
+    "clips.thin": {
+        params: ClipsThinParams;
+        result: ClipsThinResult;
+    };
     "clips.fitToChords": {
         params: ClipsFitToChordsParams;
         result: ClipsFitToChordsResult;
@@ -5121,6 +5193,10 @@ export interface Methods {
     "clips.harmonize": {
         params: ClipsHarmonizeParams;
         result: ClipsHarmonizeResult;
+    };
+    "clips.echo": {
+        params: ClipsEchoParams;
+        result: ClipsEchoResult;
     };
     "clips.setNoteLengths": {
         params: ClipsSetNoteLengthsParams;
@@ -5522,6 +5598,10 @@ export interface Methods {
         params: ClipsToMidiParams;
         result: ClipsToMidiResult;
     };
+    "clips.toTracksByPitch": {
+        params: ClipsToTracksByPitchParams;
+        result: ClipsToTracksByPitchResult;
+    };
     "clips.fromLooper": {
         params: ClipsFromLooperParams;
         result: ClipsFromLooperResult;
@@ -5641,6 +5721,10 @@ export interface Methods {
     "markers.resizeSection": {
         params: MarkersResizeSectionParams;
         result: MarkersResizeSectionResult;
+    };
+    "markers.insertSection": {
+        params: MarkersInsertSectionParams;
+        result: MarkersInsertSectionResult;
     };
     "mixer.controls": {
         params: MixerControlsParams;
@@ -6471,6 +6555,12 @@ export declare class GeneratedApi {
          */
         keepLine: (params: ClipsKeepLineParams) => Promise<ClipsKeepLineResult>;
         /**
+         * Thin a MIDI clip's notes out: every other one, or only those on the beat.
+         * `everyOther` takes the notes (or `notes`) place by place, where notes starting within 1/64 of a quarter of each other are one place so a chord stays whole, and removes every second place; the first stays. `onBeats` removes every note that does not start within 1/32 of a whole quarter of the track's clock. Use it for a sparser copy of a busy part: a breakdown, a half-time hat. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        thin: (params: ClipsThinParams) => Promise<ClipsThinResult>;
+        /**
          * Fit a MIDI clip's notes to the chords along its track's clock.
          * Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -6494,6 +6584,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         harmonize: (params: ClipsHarmonizeParams) => Promise<ClipsHarmonizeResult>;
+        /**
+         * Echo a MIDI clip's notes: each one again and again, softer every time.
+         * After each note (or each of `notes`) come `repeats` copies, `step` quarters apart, each `decay` times as loud as the one before, like a delay written into the notes so each echo can be moved or removed. A copy that would start at or after the end of the clip's content (the loop, when the clip loops) is left out, and so is one that would start where a note of its pitch already starts. The new notes follow the old ones in the list. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        echo: (params: ClipsEchoParams) => Promise<ClipsEchoResult>;
         /**
          * Make a MIDI clip's notes shorter or longer, or all one length.
          * Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").
@@ -6727,6 +6823,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         toMidi: (params: ClipsToMidiParams) => Promise<ClipsToMidiResult>;
+        /**
+         * Put each pitch of a MIDI clip on a track of its own.
+         * For every pitch in the clip a copy of the clip's track is made right below it, with its sounds, settings and mix strip and without its clips, named after the track and the note (`Drums C1`), the highest pitch on top. Each gets a clip in the same place holding that pitch's notes as they are heard (loops unrolled). The clip itself stays where it is, so mute or remove it once the new tracks play. Use it to give the kick, the snare and the hats of one drum clip their own tracks and strips. Refused when the clip's notes are all of one pitch or of more than 16. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        toTracksByPitch: (params: ClipsToTracksByPitchParams) => Promise<ClipsToTracksByPitchResult>;
         /**
          * Keep a Looper's loop as an audio clip.
          * Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.
@@ -7435,6 +7537,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         resizeSection: (params: MarkersResizeSectionParams) => Promise<MarkersResizeSectionResult>;
+        /**
+         * Open an empty section before a marker.
+         * Everything from the marker on moves later by `bars` bars of the first clock, on every track, with clips, automation, chords, key changes and the markers after it, and a new marker starts the gap. Use it to make room for a bridge or a longer intro, then fill it. Tempo and meter changes stay where they are, as with `project.insertTime`. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        insertSection: (params: MarkersInsertSectionParams) => Promise<MarkersInsertSectionResult>;
     };
     readonly kinds: {
         /**

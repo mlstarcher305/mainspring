@@ -2353,6 +2353,60 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "thin",
+    "method": "clips.thin",
+    "summary": "Thin a MIDI clip's notes out: every other one, or only those on the beat.",
+    "description": "`everyOther` takes the notes (or `notes`) place by place, where notes starting within 1/64 of a quarter of each other are one place so a chord stays whole, and removes every second place; the first stays. `onBeats` removes every note that does not start within 1/32 of a whole quarter of the track's clock. Use it for a sparser copy of a busy part: a breakdown, a half-time hat. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "keep",
+        "flag": "keep",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "everyOther",
+          "onBeats"
+        ],
+        "description": "What stays. Default `everyOther`."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Eighths become quarters",
+      "argv": [
+        "clips",
+        "thin",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "fit-to-chords",
     "method": "clips.fitToChords",
     "summary": "Fit a MIDI clip's notes to the chords along its track's clock.",
@@ -2568,6 +2622,78 @@ export const commands = [
         "c1",
         "--interval",
         "octaveAbove"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "echo",
+    "method": "clips.echo",
+    "summary": "Echo a MIDI clip's notes: each one again and again, softer every time.",
+    "description": "After each note (or each of `notes`) come `repeats` copies, `step` quarters apart, each `decay` times as loud as the one before, like a delay written into the notes so each echo can be moved or removed. A copy that would start at or after the end of the clip's content (the loop, when the clip loops) is left out, and so is one that would start where a note of its pitch already starts. The new notes follow the old ones in the list. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "step",
+        "flag": "step",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Quarters between a note and its echo, and between echoes. Default 0.5, an eighth."
+      },
+      {
+        "name": "repeats",
+        "flag": "repeats",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many echoes each note gets. Default 3."
+      },
+      {
+        "name": "decay",
+        "flag": "decay",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Each echo's loudness as a share of the one before. Default 0.6."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "A note with two echoes a quarter apart",
+      "argv": [
+        "clips",
+        "echo",
+        "drums",
+        "c1",
+        "--step",
+        "1",
+        "--repeats",
+        "2",
+        "--decay",
+        "0.5"
       ]
     }
   },
@@ -6241,6 +6367,40 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "to-tracks-by-pitch",
+    "method": "clips.toTracksByPitch",
+    "summary": "Put each pitch of a MIDI clip on a track of its own.",
+    "description": "For every pitch in the clip a copy of the clip's track is made right below it, with its sounds, settings and mix strip and without its clips, named after the track and the note (`Drums C1`), the highest pitch on top. Each gets a clip in the same place holding that pitch's notes as they are heard (loops unrolled). The clip itself stays where it is, so mute or remove it once the new tracks play. Use it to give the kick, the snare and the hats of one drum clip their own tracks and strips. Refused when the clip's notes are all of one pitch or of more than 16. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      }
+    ],
+    "example": {
+      "name": "A kick and a snare each get a track",
+      "argv": [
+        "clips",
+        "to-tracks-by-pitch",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "from-looper",
     "method": "clips.fromLooper",
     "summary": "Keep a Looper's loop as an audio clip.",
@@ -7320,6 +7480,51 @@ export const commands = [
         "markers",
         "resize-section",
         "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "insert-section",
+    "method": "markers.insertSection",
+    "summary": "Open an empty section before a marker.",
+    "description": "Everything from the marker on moves later by `bars` bars of the first clock, on every track, with clips, automation, chords, key changes and the markers after it, and a new marker starts the gap. Use it to make room for a bridge or a longer intro, then fill it. Tempo and meter changes stay where they are, as with `project.insertTime`. One undo step.",
+    "params": [
+      {
+        "name": "before",
+        "flag": "before",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the new section goes in front of."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How long the new section is. Default 4."
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The new marker's name. Default `Section`."
+      }
+    ],
+    "example": {
+      "name": "Two bars for a bridge before the chorus",
+      "argv": [
+        "markers",
+        "insert-section",
+        "m2",
+        "--bars",
+        "2",
+        "--name",
+        "Bridge"
       ]
     }
   },

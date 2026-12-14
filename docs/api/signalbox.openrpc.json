@@ -7344,6 +7344,186 @@
       ]
     },
     {
+      "name": "clips.thin",
+      "summary": "Thin a MIDI clip's notes out: every other one, or only those on the beat.",
+      "description": "`everyOther` takes the notes (or `notes`) place by place, where notes starting within 1/64 of a quarter of each other are one place so a chord stays whole, and removes every second place; the first stays. `onBeats` removes every note that does not start within 1/32 of a whole quarter of the track's clock. Use it for a sparser copy of a busy part: a breakdown, a half-time hat. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "keep",
+          "description": "What stays. Default `everyOther`.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "everyOther",
+              "onBeats"
+            ]
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed",
+            "clip"
+          ],
+          "properties": {
+            "removed": {
+              "type": "integer",
+              "description": "How many notes went away."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Eighths become quarters",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 42,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0.5,
+                    "length": 0.5,
+                    "pitch": 42,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 42,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1.5,
+                    "length": 0.5,
+                    "pitch": 42,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": 2,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 42,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 42,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/removed",
+            "/clip/notes"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "clips.fitToChords",
       "summary": "Fit a MIDI clip's notes to the chords along its track's clock.",
       "description": "Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.",
@@ -8112,6 +8292,208 @@
             "/added",
             "/clip/notes/2/pitch",
             "/clip/notes/3/pitch"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "clips.echo",
+      "summary": "Echo a MIDI clip's notes: each one again and again, softer every time.",
+      "description": "After each note (or each of `notes`) come `repeats` copies, `step` quarters apart, each `decay` times as loud as the one before, like a delay written into the notes so each echo can be moved or removed. A copy that would start at or after the end of the clip's content (the loop, when the clip loops) is left out, and so is one that would start where a note of its pitch already starts. The new notes follow the old ones in the list. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "step",
+          "description": "Quarters between a note and its echo, and between echoes. Default 0.5, an eighth.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0.015625,
+            "maximum": 16,
+            "default": 0.5
+          }
+        },
+        {
+          "name": "repeats",
+          "description": "How many echoes each note gets. Default 3.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "default": 3
+          }
+        },
+        {
+          "name": "decay",
+          "description": "Each echo's loudness as a share of the one before. Default 0.6.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1,
+            "default": 0.6
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "added",
+            "clip"
+          ],
+          "properties": {
+            "added": {
+              "type": "integer",
+              "description": "How many notes were added."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A note with two echoes a quarter apart",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "step",
+              "value": 1
+            },
+            {
+              "name": "repeats",
+              "value": 2
+            },
+            {
+              "name": "decay",
+              "value": 0.5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "added": 2,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.4
+                  },
+                  {
+                    "start": 2,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.2
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/added",
+            "/clip/notes/1/start",
+            "/clip/notes/2/start"
           ]
         },
         {
@@ -19869,6 +20251,156 @@
       "x-show-lock": true
     },
     {
+      "name": "clips.toTracksByPitch",
+      "summary": "Put each pitch of a MIDI clip on a track of its own.",
+      "description": "For every pitch in the clip a copy of the clip's track is made right below it, with its sounds, settings and mix strip and without its clips, named after the track and the note (`Drums C1`), the highest pitch on top. Each gets a clip in the same place holding that pitch's notes as they are heard (loops unrolled). The clip itself stays where it is, so mute or remove it once the new tracks play. Use it to give the kick, the snare and the hats of one drum clip their own tracks and strips. Refused when the clip's notes are all of one pitch or of more than 16. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tracks"
+          ],
+          "properties": {
+            "tracks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TrackId"
+              },
+              "description": "The new tracks, from the top: the highest pitch first."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "tracks.changed",
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "A kick and a snare each get a track",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 36
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 38
+                  },
+                  {
+                    "start": 2,
+                    "length": 0.5,
+                    "pitch": 36
+                  },
+                  {
+                    "start": 3,
+                    "length": 0.5,
+                    "pitch": 38
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "tracks": [
+                "t4",
+                "t3"
+              ]
+            }
+          },
+          "x-check": [
+            "/tracks"
+          ]
+        },
+        {
+          "name": "One pitch is nothing to split",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 36
+                  }
+                ]
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true
+    },
+    {
       "name": "clips.fromLooper",
       "summary": "Keep a Looper's loop as an audio clip.",
       "description": "Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.",
@@ -23123,6 +23655,157 @@
           "params": [
             {
               "name": "id",
+              "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "markers.insertSection",
+      "summary": "Open an empty section before a marker.",
+      "description": "Everything from the marker on moves later by `bars` bars of the first clock, on every track, with clips, automation, chords, key changes and the markers after it, and a new marker starts the gap. Use it to make room for a bridge or a longer intro, then fill it. Tempo and meter changes stay where they are, as with `project.insertTime`. One undo step.",
+      "params": [
+        {
+          "name": "before",
+          "description": "The marker the new section goes in front of.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "bars",
+          "description": "How long the new section is. Default 4.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "default": 4
+          }
+        },
+        {
+          "name": "name",
+          "description": "The new marker's name. Default `Section`.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "marker",
+            "from",
+            "length"
+          ],
+          "properties": {
+            "marker": {
+              "$ref": "#/components/schemas/Marker",
+              "description": "The new marker."
+            },
+            "from": {
+              "type": "number",
+              "description": "Where the section starts, in seconds."
+            },
+            "length": {
+              "type": "number",
+              "description": "How long the new section is, in seconds."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "markers.changed",
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Two bars for a bridge before the chorus",
+          "params": [
+            {
+              "name": "before",
+              "value": "m2"
+            },
+            {
+              "name": "bars",
+              "value": 2
+            },
+            {
+              "name": "name",
+              "value": "Bridge"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 2,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "marker": {
+                "id": "m3",
+                "seconds": 4,
+                "name": "Bridge",
+                "colour": null
+              },
+              "from": 4,
+              "length": 4
+            }
+          },
+          "x-check": [
+            "/marker/seconds",
+            "/marker/name",
+            "/from",
+            "/length"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "before",
               "value": "m9"
             }
           ],

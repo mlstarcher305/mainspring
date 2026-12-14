@@ -976,6 +976,25 @@ Example, the melody over two chords:
 signalbox clips keep-line drums c1
 ```
 
+### signalbox clips thin
+
+Thin a MIDI clip's notes out: every other one, or only those on the beat.
+
+```
+signalbox clips thin <track> <clip> [--keep <string>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--keep` ("everyOther" | "onBeats"): What stays. Default `everyOther`.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, eighths become quarters:
+
+```sh
+signalbox clips thin drums c1
+```
+
 ### signalbox clips fit-to-chords
 
 Fit a MIDI clip's notes to the chords along its track's clock.
@@ -1050,6 +1069,27 @@ Example, a melody doubled an octave above:
 
 ```sh
 signalbox clips harmonize drums c1 --interval octaveAbove
+```
+
+### signalbox clips echo
+
+Echo a MIDI clip's notes: each one again and again, softer every time.
+
+```
+signalbox clips echo <track> <clip> [--step <number>] [--repeats <integer>] [--decay <number>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--step` (number): Quarters between a note and its echo, and between echoes. Default 0.5, an eighth.
+- `--repeats` (integer): How many echoes each note gets. Default 3.
+- `--decay` (number): Each echo's loudness as a share of the one before. Default 0.6.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, a note with two echoes a quarter apart:
+
+```sh
+signalbox clips echo drums c1 --step 1 --repeats 2 --decay 0.5
 ```
 
 ### signalbox clips set-note-lengths
@@ -2740,6 +2780,23 @@ Example, turn a bell sample into its note on a new track:
 signalbox clips to-midi bells c1
 ```
 
+### signalbox clips to-tracks-by-pitch
+
+Put each pitch of a MIDI clip on a track of its own.
+
+```
+signalbox clips to-tracks-by-pitch <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, a kick and a snare each get a track:
+
+```sh
+signalbox clips to-tracks-by-pitch drums c1
+```
+
 ### signalbox clips from-looper
 
 Keep a Looper's loop as an audio clip.
@@ -3262,6 +3319,24 @@ Example, play the verse twice:
 
 ```sh
 signalbox markers resize-section m1
+```
+
+### signalbox markers insert-section
+
+Open an empty section before a marker.
+
+```
+signalbox markers insert-section <before> [--bars <integer>] [--name <string>]
+```
+
+- `<before>` (string): The marker the new section goes in front of.
+- `--bars` (integer): How long the new section is. Default 4.
+- `--name` (string): The new marker's name. Default `Section`.
+
+Example, two bars for a bridge before the chorus:
+
+```sh
+signalbox markers insert-section m2 --bars 2 --name Bridge
 ```
 
 ## mixer

@@ -149,3 +149,32 @@ test('a section is made twice as long and half as long, and what follows moves',
     assert.ok((await s.rpc('markers.resizeSection', { id: verse.id, length: 'triple' })).error, 'only double or half');
     assert.ok((await s.rpc('markers.resizeSection', { id: 'm99' })).error, 'an unknown marker is refused');
   }));
+
+test('an empty section opens before a marker, and one undo closes it', () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const track = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: clock.id });
+    await ok(s, 'clips.addMidi', { track: track.id, start: 0, length: 8 });    // the verse, 0 to 4 s
+    await ok(s, 'clips.addMidi', { track: track.id, start: 8, length: 8 });    // the chorus, 4 to 8 s
+    const verse = await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    const chorus = await ok(s, 'markers.add', { seconds: 4, name: 'Chorus' });
+    const starts = async () => (await ok(s, 'tracks.get', { track: track.id })).clips.map((c) => c.start).sort((a, b) => a - b);
+    const at = async () => Object.fromEntries((await ok(s, 'markers.list', {})).markers.map((m) => [m.name, m.seconds]));
+
+    const made = await ok(s, 'markers.insertSection', { before: chorus.id, bars: 2, name: 'Bridge' });
+    assert.equal(made.marker.name, 'Bridge');
+    assert.equal(made.from, 4);
+    assert.equal(made.length, 4);
+    assert.deepEqual(await at(), { Verse: 0, Bridge: 4, Chorus: 8 });
+    assert.deepEqual(await starts(), [0, 16]);
+
+    await ok(s, 'project.undo', {});
+    assert.deepEqual(await at(), { Verse: 0, Chorus: 4 });
+    assert.deepEqual(await starts(), [0, 8]);
+
+    const four = await ok(s, 'markers.insertSection', { before: verse.id });
+    assert.equal(four.marker.name, 'Section');
+    assert.equal(four.length, 8);
+    assert.ok((await s.rpc('markers.insertSection', { before: 'm99' })).error, 'an unknown marker is refused');
+    assert.equal((await s.rpc('markers.insertSection', { before: verse.id, bars: 0 })).error?.code, -32602);
+  }));

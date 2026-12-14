@@ -630,6 +630,11 @@ public:
     // how many notes were added, or -1 (no such MIDI clip, or no key).
     int harmonizeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey = true,
                       const std::vector<int>& which = {});
+    // Echoes a MIDI clip's notes (echoNotes); copies stop at the end of the
+    // clip's content (its loop when it loops). Returns how many notes were
+    // added, or -1 when there is no such MIDI clip.
+    int echoClip(const std::string& trackId, const std::string& clipId, double step, int repeats, double decay,
+                 const std::vector<int>& which = {});
     int transposeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey = false,
                       const std::vector<int>& which = {});
     // Plays a MIDI clip's notes backwards or turns them upside down (see
@@ -660,6 +665,10 @@ public:
     // Keeps the top or the bottom line of a MIDI clip's notes (keepNoteLine).
     // Returns how many notes went away, -1 when it is not a MIDI clip.
     int keepClipNoteLine(const std::string& trackId, const std::string& clipId, NoteLine line, const std::vector<int>& which = {});
+    // Thins a MIDI clip's notes out (thinNotes): every other place, or only
+    // the notes on the clock's beats. Returns how many notes went away, -1
+    // when it is not a MIDI clip.
+    int thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which = {});
     // Fit to the chords: moves a MIDI clip's notes onto the chords along its
     // track's clock (see fitNotesToChords). One undo step. Returns how many
     // moved; -1 when there is no such MIDI clip or the clock has no chords.
@@ -835,6 +844,14 @@ public:
     // keyFromNotes) and makes it the key of the track's clock. One undo step.
     // False with `error` when it is not a MIDI clip or holds too few notes.
     bool keyFromClip(const std::string& trackId, const std::string& clipId, std::string& error);
+    // Puts each pitch of a MIDI clip on a track of its own: a copy of the
+    // clip's track (sounds, settings and strip, no clips) per pitch, named
+    // after the note, right below it, highest first, each with a clip in the
+    // same place holding that pitch's notes as they are heard. The clip
+    // itself stays. Returns the new tracks from the top; empty with `error`
+    // when it is not a MIDI clip or has fewer than 2 or more than 16
+    // pitches. One undo step.
+    std::vector<std::string> clipToTracksByPitch(const std::string& trackId, const std::string& clipId, std::string& error);
     // ---- time edits across the whole arrangement (SessionTimeEdit.cpp).
     // Times are seconds from the timeline start, so tracks on different
     // clocks move together. Each cuts clips that an edge falls inside, then
@@ -899,6 +916,12 @@ public:
     // line of the first clock nearest the middle. The marker stays, what
     // comes after moves. One undo step.
     bool resizeSection(const std::string& markerId, bool longer, std::string& error);
+    // Opens an empty section of `bars` bars (1..64, of the first clock)
+    // where the marker is: everything from the marker on moves later
+    // (insertTime) and a new marker called `name` ("Section" when empty)
+    // starts the gap. Returns the new marker's id, empty with `error` when
+    // the marker is unknown or the bars are out of range. One undo step.
+    std::string insertSection(const std::string& beforeMarkerId, int bars, const std::string& name, std::string& error);
     // Moves the whole song to another key: every clock's key, key changes and
     // chords, and the notes of every MIDI clip on `trackIds`, by `semitones`
     // (-24 to 24, not 0). With no tracks named, every track that

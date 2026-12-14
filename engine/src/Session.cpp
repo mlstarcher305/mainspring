@@ -1936,6 +1936,15 @@ int Session::transposeClip(const std::string& trackId, const std::string& clipId
                          [&](std::vector<ClipNote>& notes) { return transposeNotes(notes, which, steps, root, mask); });
 }
 
+int Session::echoClip(const std::string& trackId, const std::string& clipId, double step, int repeats, double decay,
+                      const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    const Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi) return -1;
+    const double end = c->loopLength > 0 ? c->loopLength : c->offset + c->length;
+    return editClipNotes(trackId, clipId, "Echo", [&](std::vector<ClipNote>& notes) { return echoNotes(notes, which, step, repeats, decay, end); });
+}
+
 int Session::harmonizeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey, const std::vector<int>& which) {
     TrackModel* m = findModel(trackId);
     const Clip* c = m ? findClip(m->clips, clipId) : nullptr;
@@ -1986,6 +1995,15 @@ int Session::joinClipNotes(const std::string& trackId, const std::string& clipId
 int Session::keepClipNoteLine(const std::string& trackId, const std::string& clipId, NoteLine line, const std::vector<int>& which) {
     return editClipNotes(trackId, clipId, line == NoteLine::Top ? "Keep the top line" : "Keep the bottom line",
                          [&](std::vector<ClipNote>& notes) { return keepNoteLine(notes, which, line); });
+}
+
+int Session::thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which) {
+    const TrackModel* m = findModel(trackId);
+    double offset = 0.0;
+    if (m)
+        for (const auto& c : m->clips)
+            if (c.id == clipId) offset = c.start - c.offset;
+    return editClipNotes(trackId, clipId, "Thin out", [&](std::vector<ClipNote>& notes) { return thinNotes(notes, which, keep, offset); });
 }
 
 int Session::fitClipToChords(const std::string& trackId, const std::string& clipId, const std::vector<int>& which) {

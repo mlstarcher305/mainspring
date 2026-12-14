@@ -1648,6 +1648,10 @@ void PianoRoll::showTools() {
         juce::PopupMenu keep;
         keep.addItem(75, "The top line (the melody)");
         keep.addItem(76, "The bottom line (the bass)");
+        // Ids 244, 245: a sparser part.
+        keep.addSeparator();
+        keep.addItem(244, "Every other note");
+        keep.addItem(245, "The notes on the beat");
         m.addSubMenu("Keep only", keep);
     }
     {
@@ -1681,6 +1685,15 @@ void PianoRoll::showTools() {
         harmony.addItem(234, "An octave above");
         harmony.addItem(235, "An octave below");
         m.addSubMenu("Add a harmony", harmony);
+    }
+    {
+        // Ids 240..243: each note again, softer each time, like a delay written into the notes.
+        juce::PopupMenu echo;
+        echo.addItem(240, "In sixteenths");
+        echo.addItem(241, "In eighths");
+        echo.addItem(242, "In dotted eighths");
+        echo.addItem(243, "In quarters");
+        m.addSubMenu("Echo", echo);
     }
     {
         // Ids 70..74: note lengths.
@@ -1785,6 +1798,12 @@ void PianoRoll::showTools() {
             self.session_.fitClipToChords(self.trackId_, self.clipId_, std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
+        if (r >= 240 && r <= 243) {
+            static const double kEcho[] = {0.25, 0.5, 0.75, 1.0};
+            const std::vector<int> which(self.selected_.begin(), self.selected_.end());
+            self.session_.echoClip(self.trackId_, self.clipId_, kEcho[r - 240], 3, 0.6, which);
+            return;
+        }
         if (r >= 230 && r <= 235) {
             static const int kHarmony[] = {2, -2, 5, -5, 12, -12};
             const std::vector<int> which(self.selected_.begin(), self.selected_.end());
@@ -1804,6 +1823,13 @@ void PianoRoll::showTools() {
             self.session_.turnClipChords(self.trackId_, self.clipId_,
                                          r == 77 ? ChordTurn::Up : r == 78 ? ChordTurn::Down : ChordTurn::Smooth,
                                          std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r == 244 || r == 245) {
+            const std::vector<int> which(self.selected_.begin(), self.selected_.end());
+            // The notes' places in the list change, so the selection cannot be kept.
+            if (self.session_.thinClipNotes(self.trackId_, self.clipId_, r == 244 ? NoteThin::EveryOther : NoteThin::OnBeats, which) > 0)
+                self.selected_.clear();
             return;
         }
         if (r == 75 || r == 76) {

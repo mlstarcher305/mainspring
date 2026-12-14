@@ -112,6 +112,21 @@ await sb.clips.rename({ track: "drums", clip: "c1", name: "Verse beat" });
 `clips.repeat` takes 1 to 64 copies (1 when `times` is left out) and gives the copies in order. To have the
 copies share their notes, link them afterwards with `clips.link` (see [LINKED-CLIPS.md](LINKED-CLIPS.md)).
 
+## Each pitch on a track of its own
+
+Right-click a MIDI clip and choose **Put each pitch on a track of its own**. For every pitch in the clip
+Signalbox makes a copy of the clip's track right below it, with the same sounds, settings and mix strip,
+named after the track and the note (`Drums C2`, `Drums D2`), the highest pitch on top. Each new track gets
+a clip in the same place with that pitch's notes as they are heard, loops unrolled. The clip you clicked
+stays as it was, so mute or delete it once the new tracks play.
+
+This is how a kick, a snare and the hats that were played into one clip get their own strips, effects and
+automation. It needs at least two pitches and makes at most 16 tracks. One undo step takes all of it back.
+
+```js
+const { tracks } = await sb.clips.toTracksByPitch({ track: 'drums', clip: 'c1' });
+```
+
 ## Cropping clips to the time selection
 
 Drag a time selection across a clip, right-click the clip and choose **Crop to the time selection**: the

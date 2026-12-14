@@ -4263,3 +4263,108 @@ TEST_CASE("a section is made twice as long by repeating it and half as long by c
     CHECK(markerAt(tag) == doctest::Approx(sec(12.0)));
     CHECK_FALSE(s.resizeSection("nothing", true, error));
 }
+
+TEST_CASE("each pitch of a clip goes to a track of its own and the clip stays") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Drums");
+    const size_t before = s.state().tracks.size();
+    auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 0.5;
+        n.pitch = pitch;
+        return n;
+    };
+    // A kick on 1 and 3, a snare on 2 and 4, one hat.
+    const std::string clip = s.addMidiClip(track, 4.0, 4.0, {note(0.0, 36), note(1.0, 38), note(2.0, 36), note(3.0, 38), note(0.5, 42)});
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    const std::vector<std::string> made = s.clipToTracksByPitch(track, clip, error);
+    REQUIRE(made.size() == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    const auto tracks = s.state().tracks;
+    REQUIRE(tracks.size() == before + 3);
+    // Right below the track, the highest pitch first.
+    size_t at = 0;
+    while (at < tracks.size() && tracks[at].id != track) ++at;
+    REQUIRE(at + 3 < tracks.size() + 0);
+    const int pitches[] = {42, 38, 36};
+    const char* names[] = {"Drums F#2", "Drums D2", "Drums C2"};
+    const size_t counts[] = {1, 2, 2};
+    for (size_t i = 0; i < 3; ++i) {
+        const auto& t = tracks[at + 1 + i];
+        CHECK(t.id == made[i]);
+        CHECK(t.name == names[i]);
+        REQUIRE(t.clips.size() == 1);
+        CHECK(t.clips[0].start == doctest::Approx(4.0));
+        CHECK(t.clips[0].length == doctest::Approx(4.0));
+        CHECK(t.clips[0].notes.size() == counts[i]);
+        for (const auto& n : t.clips[0].notes) CHECK(n.pitch == pitches[i]);
+    }
+    // The clip itself is untouched.
+    CHECK(tracks[at].clips.size() == 1);
+    CHECK(tracks[at].clips[0].notes.size() == 5);
+
+    s.undo();
+    CHECK(s.state().tracks.size() == before);
+
+    const std::string one = s.addMidiClip(track, 12.0, 4.0, {note(0.0, 36), note(1.0, 36)});
+    CHECK(s.clipToTracksByPitch(track, one, error).empty());
+    CHECK(s.clipToTracksByPitch(track, "nothing", error).empty());
+}
+
+TEST_CASE("an empty section opens before a marker and what follows moves later") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double q) { return s.secondsAt(clock, q); };
+    ClipNote n;
+    n.pitch = 60;
+    s.addMidiClip(track, 0.0, 8.0, {n});
+    n.pitch = 72;
+    s.addMidiClip(track, 8.0, 8.0, {n});
+    const std::string verse = s.addMarker(sec(0.0), "Verse");
+    const std::string chorus = s.addMarker(sec(8.0), "Chorus");
+    auto marker = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return m;
+        return MarkerInfo{};
+    };
+    auto startOf = [&](int pitch) {
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                if (!c.notes.empty() && c.notes.front().pitch == pitch) return c.start;
+        return -1.0;
+    };
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    const std::string bridge = s.insertSection(chorus, 2, "Bridge", error);
+    REQUIRE_FALSE(bridge.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(marker(bridge).name == "Bridge");
+    CHECK(marker(bridge).seconds == doctest::Approx(sec(8.0)));
+    CHECK(marker(chorus).seconds == doctest::Approx(sec(16.0)));
+    CHECK(marker(verse).seconds == doctest::Approx(sec(0.0)));
+    CHECK(startOf(60) == doctest::Approx(0.0));
+    CHECK(startOf(72) == doctest::Approx(16.0));
+    double from = 0.0, to = 0.0;
+    REQUIRE(s.sectionRange(bridge, from, to));
+    CHECK(to - from == doctest::Approx(sec(8.0)));
+
+    // Without a name it is called Section; before the first marker the whole song moves.
+    const std::string intro = s.insertSection(verse, 1, "", error);
+    REQUIRE_FALSE(intro.empty());
+    CHECK(marker(intro).name == "Section");
+    CHECK(marker(verse).seconds == doctest::Approx(sec(4.0)));
+    CHECK(startOf(60) == doctest::Approx(4.0));
+
+    CHECK(s.insertSection("nothing", 4, "", error).empty());
+    CHECK(s.insertSection(verse, 0, "", error).empty());
+    CHECK(s.insertSection(verse, 65, "", error).empty());
+}

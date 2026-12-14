@@ -269,6 +269,25 @@ int harmonizeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, 
     return static_cast<int>(added.size());
 }
 
+int echoNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double step, int repeats, double decay, double end) {
+    if (!std::isfinite(step) || step < 1.0 / 64.0 || repeats < 1 || repeats > 16 || !std::isfinite(decay)) return 0;
+    decay = std::clamp(decay, 0.1, 1.0);
+    std::vector<ClipNote> added;
+    for (size_t i : chosenNotes(notes, which)) {
+        ClipNote echo = notes[i];
+        for (int k = 1; k <= repeats; ++k) {
+            echo.start = notes[i].start + step * k;
+            echo.velocity = std::max(0.01f, echo.velocity * static_cast<float>(decay));
+            if (end > 0.0 && echo.start >= end - 1e-9) break;
+            const auto taken = [&](const ClipNote& n) { return n.pitch == echo.pitch && std::abs(n.start - echo.start) < 1e-6; };
+            if (std::any_of(notes.begin(), notes.end(), taken) || std::any_of(added.begin(), added.end(), taken)) continue;
+            added.push_back(echo);
+        }
+    }
+    notes.insert(notes.end(), added.begin(), added.end());
+    return static_cast<int>(added.size());
+}
+
 int scaleNoteTimes(std::vector<ClipNote>& notes, const std::vector<int>& which, double factor) {
     if (!std::isfinite(factor) || factor < 1.0 / 16.0 || factor > 16.0 || factor == 1.0) return 0;
     const auto chosen = chosenNotes(notes, which);
@@ -370,6 +389,36 @@ int keepNoteLine(std::vector<ClipNote>& notes, const std::vector<int>& which, No
                 break;
             }
         }
+    if (removed == 0) return 0;
+    std::vector<ClipNote> out;
+    out.reserve(notes.size() - static_cast<size_t>(removed));
+    for (size_t i = 0; i < notes.size(); ++i)
+        if (!gone[i]) out.push_back(std::move(notes[i]));
+    notes = std::move(out);
+    return removed;
+}
+
+int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteThin keep, double offset) {
+    auto chosen = chosenNotes(notes, which);
+    std::vector<bool> gone(notes.size(), false);
+    int removed = 0;
+    if (keep == NoteThin::OnBeats) {
+        for (size_t i : chosen) {
+            const double at = notes[i].start + offset;
+            if (std::abs(at - std::round(at)) > 1.0 / 32.0) gone[i] = true, ++removed;
+        }
+    } else {
+        std::stable_sort(chosen.begin(), chosen.end(), [&](size_t a, size_t b) { return notes[a].start < notes[b].start; });
+        int place = -1;
+        double placeStart = 0.0;
+        for (size_t i : chosen) {
+            if (place < 0 || notes[i].start - placeStart > 1.0 / 64.0) {
+                ++place;
+                placeStart = notes[i].start;
+            }
+            if (place % 2 == 1) gone[i] = true, ++removed;
+        }
+    }
     if (removed == 0) return 0;
     std::vector<ClipNote> out;
     out.reserve(notes.size() - static_cast<size_t>(removed));

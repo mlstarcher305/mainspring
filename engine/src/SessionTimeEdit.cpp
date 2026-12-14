@@ -231,6 +231,41 @@ std::string Session::duplicateSection(const std::string& markerId, std::string& 
     return addMarker(to, marker.name, marker.colour);
 }
 
+std::string Session::insertSection(const std::string& beforeMarkerId, int bars, const std::string& name, std::string& error) {
+    const MarkerInfo* before = nullptr;
+    for (const auto& m : markers_)
+        if (m.id == beforeMarkerId) before = &m;
+    if (!before) {
+        error = "No marker '" + beforeMarkerId + "'";
+        return {};
+    }
+    if (bars < 1 || bars > 64) {
+        error = "A new section is 1 to 64 bars long";
+        return {};
+    }
+    const double at = before->seconds;
+    // Bars of the first clock, counted from the marker.
+    double length = 0.0;
+    const auto clocks = state().clocks;
+    if (!clocks.empty()) {
+        const auto& info = clocks.front();
+        const double q = quarterAt(info.id, at);
+        double end = q + bars * Meter{info.numerator, info.denominator}.quartersPerBar();
+        if (info.map) {
+            const int b = info.map->barAt(info.map->nextBarAtOrAfter(q - 1e-6));
+            end = q + (info.map->barQuarter(b + bars) - info.map->barQuarter(b));
+        }
+        length = secondsAt(info.id, end) - at;
+    }
+    if (!(length > 0.0)) {
+        error = "There is no clock to count the bars on";
+        return {};
+    }
+    EditScope editScope(*this, "Insert section");
+    if (!insertTime(at, length, error)) return {};
+    return addMarker(at, name.empty() ? "Section" : name);
+}
+
 bool Session::resizeSection(const std::string& markerId, bool longer, std::string& error) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to) || to - from < 1e-6) {
