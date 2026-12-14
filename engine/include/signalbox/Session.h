@@ -877,6 +877,15 @@ public:
         std::string track, clip, part;
     };
     std::vector<ChordPartClip> partsFromChords(const std::string& clockId, double from, double to, std::string& error);
+    // An ending: at the bar line after the last MIDI clip on the clock, every
+    // track that plays MIDI clips gets one last clip `bars` (1 to 8) long. The
+    // pitched ones hold the home chord (the tonic chord of the key there, or
+    // without a key the first chord of the chord lane; a part whose notes lie
+    // low holds its root), the drum tracks (as partsFromChords tells them)
+    // play one kick. `part` in what is
+    // returned is "chord", "bass" or "hit". One undo step; nothing and an
+    // error when the clock has neither key nor chords, or no MIDI clips.
+    std::vector<ChordPartClip> addEnding(const std::string& clockId, int bars, std::string& error);
     // The other way round: reads the chords a MIDI clip plays (as it is heard,
     // loops unrolled; see chordsFromNotes) and writes them along the track's
     // clock over the clip's stretch, in place of the chords that were there.

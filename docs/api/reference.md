@@ -4387,6 +4387,108 @@ await ms.clips.partsFromChords({ clock: "a" });
 // error 1004
 ```
 
+### clips.addEnding
+
+End the song: one last held chord on every track that plays. A sketch that just stops sounds unfinished. This writes an ending at the bar line after the last MIDI clip on the clock: every track that follows the clock and has MIDI clips gets one more clip, `bars` long. Pitched tracks strike the home chord once and hold it (`chord`), a part whose notes lie low holds the chord's root (`bass`), and drum tracks (trigger tracks, tracks with the Drum Machine, and tracks with Drum, Kit, Perc or Beat in their name) play one kick on the downbeat (`hit`, a pattern clip one bar long). The home chord is the tonic chord of the clock's key at that place; without a key it is the first chord on the chord lane. One undo step. The clips are named Ending and are ordinary clips to edit.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | no | The clock whose tracks get the ending. Default: the first clock. (1 to 64 characters) |
+| `bars` | `number` | no | How long the last chord is held. Default 2. (≥ 1, ≤ 8) |
+
+Result: `{ clock: ClockId; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chord" | "bass" | "hit"; clip: Clip; }>; /** Where the ending starts, in quarters of the clock. */ from: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A last kick and a held C chord after two bars (after clocks.setKey, tracks.add, clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clips.addEnding({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.addEnding",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "clock": "a",
+  "from": 8,
+  "clips": [
+    {
+      "track": "drums",
+      "part": "hit",
+      "clip": {
+        "id": "c3",
+        "type": "midi",
+        "name": "Ending",
+        "start": 8,
+        "length": 4,
+        "notes": [
+          {
+            "start": 0,
+            "length": 1,
+            "pitch": 36,
+            "velocity": 0.8
+          }
+        ]
+      }
+    },
+    {
+      "track": "t3",
+      "part": "chord",
+      "clip": {
+        "id": "c4",
+        "type": "midi",
+        "name": "Ending",
+        "start": 8,
+        "length": 8,
+        "notes": [
+          {
+            "start": 0,
+            "length": 7.9375,
+            "pitch": 55,
+            "velocity": 0.7
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+Example, Nothing to end:
+
+```ts
+await ms.clips.addEnding({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.addEnding",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.transpose
 
 Move the notes of a MIDI clip up or down. Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.

@@ -992,6 +992,23 @@ Example, a beat under two bars of chords:
 signalbox clips parts-from-chords --clock a
 ```
 
+### signalbox clips add-ending
+
+End the song: one last held chord on every track that plays.
+
+```
+signalbox clips add-ending [--clock <string>] [--bars <integer>]
+```
+
+- `--clock` (string): The clock whose tracks get the ending. Default: the first clock.
+- `--bars` (integer): How long the last chord is held. Default 2.
+
+Example, a last kick and a held C chord after two bars:
+
+```sh
+signalbox clips add-ending --clock a
+```
+
 ### signalbox clips transpose
 
 Move the notes of a MIDI clip up or down.

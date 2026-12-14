@@ -2254,6 +2254,25 @@ export type ClipsPartsFromChordsResult = {
         clip: Clip;
     }>;
 };
+/** Parameters of clips.addEnding. */
+export interface ClipsAddEndingParams {
+    /** The clock whose tracks get the ending. Default: the first clock. */
+    clock?: ClockId;
+    /** How long the last chord is held. Default 2. */
+    bars?: number;
+}
+/** Result of clips.addEnding. */
+export type ClipsAddEndingResult = {
+    clock: ClockId;
+    /** What was written, one entry per track. */
+    clips: Array<{
+        track: TrackId;
+        part: "chord" | "bass" | "hit";
+        clip: Clip;
+    }>;
+    /** Where the ending starts, in quarters of the clock. */
+    from: number;
+};
 /** Parameters of clips.transpose. */
 export interface ClipsTransposeParams {
     /** The track's id. */
@@ -5333,6 +5352,10 @@ export interface Methods {
         params: ClipsPartsFromChordsParams;
         result: ClipsPartsFromChordsResult;
     };
+    "clips.addEnding": {
+        params: ClipsAddEndingParams;
+        result: ClipsAddEndingResult;
+    };
     "clips.transpose": {
         params: ClipsTransposeParams;
         result: ClipsTransposeResult;
@@ -6751,6 +6774,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         partsFromChords: (params?: ClipsPartsFromChordsParams) => Promise<ClipsPartsFromChordsResult>;
+        /**
+         * End the song: one last held chord on every track that plays.
+         * A sketch that just stops sounds unfinished. This writes an ending at the bar line after the last MIDI clip on the clock: every track that follows the clock and has MIDI clips gets one more clip, `bars` long. Pitched tracks strike the home chord once and hold it (`chord`), a part whose notes lie low holds the chord's root (`bass`), and drum tracks (trigger tracks, tracks with the Drum Machine, and tracks with Drum, Kit, Perc or Beat in their name) play one kick on the downbeat (`hit`, a pattern clip one bar long). The home chord is the tonic chord of the clock's key at that place; without a key it is the first chord on the chord lane. One undo step. The clips are named Ending and are ordinary clips to edit.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        addEnding: (params?: ClipsAddEndingParams) => Promise<ClipsAddEndingResult>;
         /**
          * Move the notes of a MIDI clip up or down.
          * Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.

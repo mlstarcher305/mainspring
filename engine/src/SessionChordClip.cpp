@@ -166,4 +166,96 @@ std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& 
     return written;
 }
 
+std::vector<Session::ChordPartClip> Session::addEnding(const std::string& clockId, int bars, std::string& error) {
+    std::vector<ChordPartClip> written;
+    const ClockModel* clock = findClockModel(clockId);
+    if (!clock) {
+        error = "no clock '" + clockId + "'";
+        return written;
+    }
+    if (bars < 1 || bars > 8) {
+        error = "an ending is 1 to 8 bars long";
+        return written;
+    }
+    // The tracks that play, and where the last of their clips ends.
+    struct Part {
+        std::string id;
+        bool drums = false, low = false;
+    };
+    std::vector<Part> parts;
+    double last = -1.0;
+    for (const auto& t : state().tracks) {
+        if (t.clock != clockId || !t.holdsType("midi")) continue;
+        const TrackModel* m = findModel(t.id);
+        if (!m) continue;
+        double sum = 0.0, end = -1.0;
+        int count = 0;
+        for (const auto& c : m->clips) {
+            if (c.type != Clip::Type::Midi) continue;
+            end = std::max(end, c.start + c.length);
+            for (const auto& n : c.notes) sum += n.pitch, ++count;
+        }
+        if (end < 0.0) continue;
+        last = std::max(last, end);
+        std::string lower;
+        for (char ch : t.name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        bool drums = !transposesWithSong(t.id);
+        for (const char* w : {"drum", "kit", "perc", "beat"}) drums = drums || lower.find(w) != std::string::npos;
+        parts.push_back({t.id, drums, !drums && count > 0 && sum / count < 48.0});
+    }
+    if (parts.empty()) {
+        error = "no track on this clock has MIDI clips to end";
+        return written;
+    }
+    const double from = clock->map ? clock->map->nextBarAtOrAfter(last - 1e-6) : last;
+    const double bar = clock->map ? clock->map->meterAt(from).quartersPerBar() : 4.0;
+    const double length = bar * bars;
+    // The home chord: the key's, else the first chord written.
+    ChordPoint home{from, 0, "maj", -1};
+    int keyRoot = clock->keyRoot;
+    const std::string* scale = &clock->keyScale;
+    for (const auto& k : clock->keyChanges)
+        if (k.quarter <= from + 1e-9) {
+            keyRoot = k.root;
+            scale = &k.scale;
+        }
+    if (const ScaleDef* key = scale->empty() ? nullptr : findScale(*scale)) {
+        home.root = keyRoot;
+        home.type = ((key->mask >> 3) & 1) && !((key->mask >> 4) & 1) ? "min" : "maj";
+    } else {
+        const ChordPoint* first = nullptr;
+        for (const auto& c : clock->chords) {
+            const ChordDef* def = findChord(c.type);
+            if (!first && def && def->mask != 0) first = &c;
+        }
+        if (!first) {
+            error = "the clock has no key and no chords to end on: set a key or write a chord";
+            return written;
+        }
+        home.root = first->root;
+        home.type = first->type;
+    }
+    EditScope editScope(*this, "Add an ending");
+    for (const auto& part : parts) {
+        std::string id;
+        if (part.drums) {
+            id = addMidiClip(part.id, from, bar);
+            std::string patternError;
+            if (!id.empty() && !setClipPattern(part.id, id, "bd ~ ~ ~", bar, patternError)) {
+                removeClip(part.id, id);
+                id.clear();
+            }
+        } else {
+            // One bar as long as the ending, so the chord is struck once and held.
+            const auto notes = notesFromChords({home}, from, from + length, part.low ? ChordPart::Bass : ChordPart::Chords, length);
+            if (!notes.empty()) id = addMidiClip(part.id, from, length, notes);
+        }
+        if (id.empty()) continue;
+        renameClip(part.id, id, "Ending");
+        written.push_back({part.id, id, part.drums ? "hit" : part.low ? "bass" : "chord"});
+    }
+    if (written.empty()) error = "the ending could not be written";
+    return written;
+}
+
 }  // namespace signalbox

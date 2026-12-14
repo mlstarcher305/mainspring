@@ -102,6 +102,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.legato">clips.legato</a>
 <a href="#clips.fromChords">clips.fromChords</a>
 <a href="#clips.partsFromChords">clips.partsFromChords</a>
+<a href="#clips.addEnding">clips.addEnding</a>
 <a href="#clips.transpose">clips.transpose</a>
 <a href="#clips.mirror">clips.mirror</a>
 <a href="#clips.divideNotes">clips.divideNotes</a>
@@ -3949,6 +3950,81 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;clips.partsFromChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.addEnding"><h3>clips.addEnding</h3><p class="sum">End the song: one last held chord on every track that plays.</p>
+<p class="desc">A sketch that just stops sounds unfinished. This writes an ending at the bar line after the last MIDI clip on the clock: every track that follows the clock and has MIDI clips gets one more clip, `bars` long. Pitched tracks strike the home chord once and hold it (`chord`), a part whose notes lie low holds the chord's root (`bass`), and drum tracks (trigger tracks, tracks with the Drum Machine, and tracks with Drum, Kit, Perc or Beat in their name) play one kick on the downbeat (`hit`, a pattern clip one bar long). The home chord is the tonic chord of the clock's key at that place; without a key it is the first chord on the chord lane. One undo step. The clips are named Ending and are ordinary clips to edit.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock whose tracks get the ending. Default: the first clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bars</code></td><td><code>number</code></td><td>How long the last chord is held. Default 2. <span style="color:var(--muted)">(≥ 1, ≤ 8)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; /** What was written, one entry per track. */ clips: Array&lt;{ track: TrackId; part: &quot;chord&quot; | &quot;bass&quot; | &quot;hit&quot;; clip: Clip; }&gt;; /** Where the ending starts, in quarters of the clock. */ from: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A last kick and a held C chord after two bars <span style="font-weight:400">(after clocks.setKey, tracks.add, clips.addMidi, clips.addMidi)</span></div>
+<pre>await ms.clips.addEnding({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.addEnding&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;from&quot;: 8,
+  &quot;clips&quot;: [
+    {
+      &quot;track&quot;: &quot;drums&quot;,
+      &quot;part&quot;: &quot;hit&quot;,
+      &quot;clip&quot;: {
+        &quot;id&quot;: &quot;c3&quot;,
+        &quot;type&quot;: &quot;midi&quot;,
+        &quot;name&quot;: &quot;Ending&quot;,
+        &quot;start&quot;: 8,
+        &quot;length&quot;: 4,
+        &quot;notes&quot;: [
+          {
+            &quot;start&quot;: 0,
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 36,
+            &quot;velocity&quot;: 0.8
+          }
+        ]
+      }
+    },
+    {
+      &quot;track&quot;: &quot;t3&quot;,
+      &quot;part&quot;: &quot;chord&quot;,
+      &quot;clip&quot;: {
+        &quot;id&quot;: &quot;c4&quot;,
+        &quot;type&quot;: &quot;midi&quot;,
+        &quot;name&quot;: &quot;Ending&quot;,
+        &quot;start&quot;: 8,
+        &quot;length&quot;: 8,
+        &quot;notes&quot;: [
+          {
+            &quot;start&quot;: 0,
+            &quot;length&quot;: 7.9375,
+            &quot;pitch&quot;: 55,
+            &quot;velocity&quot;: 0.7
+          }
+        ]
+      }
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing to end</div>
+<pre>await ms.clips.addEnding({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.addEnding&quot;,
   &quot;params&quot;: {
     &quot;clock&quot;: &quot;a&quot;
   }

@@ -4732,6 +4732,15 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
     m.addItem("Type the song's sections...", open, false, [safe, at] {
         if (safe) safe->typeSongForm(at);
     });
+    // One last held chord after the last clip, on every track that plays.
+    m.addItem("End the song on a held chord", open, false, [safe] {
+        if (!safe) return;
+        std::string error;
+        const auto written = safe->host_.session().addEnding(safe->referenceClock(), 2, error);
+        if (written.empty()) safe->host_.log("Ending: " + juce::String(error));
+        else safe->host_.log("Wrote an ending on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
+        safe->repaint();
+    });
     {
         // The form the markers make now, to change and write again from the first marker.
         double first = 0.0;
