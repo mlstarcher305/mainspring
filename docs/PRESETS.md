@@ -75,6 +75,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Bow | Cello, Violin, Viola, warm, Double bass, bowed, Soft and far, Digging in, Fiddle, No vibrato, early music |
 | Air | Air, Glass rim, Blown bottle, Wind in the wires, Surf, Whisper choir, Thin whistle, Breath hits |
 | Flute | Flute, Recorder, Pan pipes, Ocarina, Tin whistle, Bamboo, slow breath, Breath pad, Plain and steady |
+| Sax | Alto, Smoky tenor, Rock and roll tenor, Soprano, clear, Baritone honk, Section, no vibrato, Ballad alto, Soft and breathy |
 | Brass | Horn section, Trumpet, French horn, Trombones, Stabs, Slow swell, Muted trumpet, Growling, Synth brass |
 | Reeds | Accordion, Musette, Bandoneon, Harmonica, Blues harp, Melodica, Harmonium, Reed organ, full, Bellows shake |
 

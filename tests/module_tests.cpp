@@ -4765,6 +4765,86 @@ TEST_SUITE("modules") {
         checkSpeed("kalimba", ref);
     }
 
+    TEST_CASE("sax: an edgy reed tone shaped by the horn, that scoops into notes, growls, breathes and takes a vibrato") {
+        auto m = load("instruments/sax.dsp");
+        CHECK(m.voices == 4);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> plainSettings{{"vibrato", 0.f}, {"growl", 0.f}, {"breath", 0.f}, {"scoop", 0.f}};
+        auto blow = [&](std::map<std::string, float> more, int velocity = 100, int key = 69) {
+            auto p = plainSettings;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/sax.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.6, key, velocity}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto a = blow({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(rms(a, 0.5, 1.5) > 0.02);
+        CHECK(pitchOf(a, 0.5, 1.5) == doctest::Approx(440.0).epsilon(0.005));
+        CHECK(pitchOf(blow({}, 100, 45), 0.5, 1.5) == doctest::Approx(110.0).epsilon(0.005));
+        // A reed on a cone has every partial, the even ones too.
+        const auto steady = part(a, 0.4, 1.6);
+        CHECK(partialAt(steady, 880.0) > partialAt(steady, 440.0) * 0.1);
+        CHECK(partialAt(steady, 1320.0) > partialAt(steady, 440.0) * 0.05);
+        // Driven harder the tone is edgier, and so is a hard note beside a soft one.
+        auto edge = [&](const AudioData& x) { return bandAt(part(x, 0.4, 1.6), 3000.0, 9000.0) / partialAt(part(x, 0.4, 1.6), 440.0); };
+        CHECK(edge(blow({{"bright", 1.f}})) > edge(blow({{"bright", 0.f}})) * 3.0);
+        CHECK(edge(blow({}, 127)) > edge(blow({}, 30)) * 1.3);
+        CHECK(rms(blow({}, 30), 0.5, 1.5) < rms(a, 0.5, 1.5) * 0.7);
+        // The horn: a baritone's body sits lower than a soprano's, so the same low note has
+        // less up high from it.
+        auto high = [&](float horn) {
+            const auto x = part(blow({{"horn", horn}}, 100, 57), 0.4, 1.6);
+            return bandAt(x, 1500.0, 4500.0) / bandAt(x, 200.0, 700.0);
+        };
+        CHECK(high(0.f) > high(1.f) * 1.3);
+        CHECK(high(1.f) > high(2.f) * 1.15);
+        CHECK(high(2.f) > high(3.f) * 1.15);
+        // Scoop: the note starts under its pitch and is in tune a little later.
+        const auto scooped = blow({{"scoop", 1.f}});
+        CHECK(pitchOf(scooped, 0.11, 0.16) < 440.0 * 0.985);
+        CHECK(pitchOf(a, 0.11, 0.16) == doctest::Approx(440.0).epsilon(0.005));
+        CHECK(pitchOf(scooped, 0.6, 1.5) == doctest::Approx(440.0).epsilon(0.005));
+        // Growl roughens the tone: sound appears between the partials.
+        auto between = [&](const AudioData& x) { return bandAt(part(x, 0.4, 1.6), 480.0, 840.0); };
+        CHECK(between(blow({{"growl", 1.f}})) > between(a) * 5.0);
+        // Breath puts air there too, and more as the note starts.
+        const auto airy = blow({{"breath", 1.f}});
+        auto air = [&](const AudioData& x, double from, double to) { return bandAt(part(x, from, to), 1400.0, 1680.0); };
+        CHECK(air(airy, 0.4, 1.6) > air(a, 0.4, 1.6) * 3.0);
+        CHECK(air(airy, 0.1, 0.22) > air(airy, 1.0, 1.6) * 1.25);
+        // Vibrato comes in on a held note after `wait`: the pitch moves late in the note and not early.
+        const auto shaken = blow({{"vibrato", 1.f}, {"wait", 0.4f}});
+        auto spread = [&](const AudioData& x, double from, double to) {
+            double lo = 1e9, hi = 0;
+            for (double t = from; t + 0.05 <= to; t += 0.025) {
+                const double p = pitchOf(x, t, t + 0.05);
+                lo = std::min(lo, p);
+                hi = std::max(hi, p);
+            }
+            return hi / lo;
+        };
+        CHECK(spread(shaken, 0.15, 0.3) < 1.006);
+        CHECK(spread(shaken, 1.0, 1.5) > 1.015);
+        CHECK(spread(a, 1.0, 1.5) < 1.004);
+        // The key comes up and the note stops.
+        CHECK(rms(a, 1.9, 2.0) < 1e-4);
+
+        auto ref = render(*load("instruments/sax.dsp").processor, 3.0, nullptr, {{0.1, 0.9, 58, 100}, {0.9, 1.3, 61, 80}, {1.3, 2.6, 65, 115}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("sax", ref.audio);
+        checkSpeed("sax", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

@@ -31,6 +31,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Electric Guitar | `modules/instruments/electricguitar.dsp` | A solid electric guitar plugged straight in: neck or bridge pickup, a tone knob, palm mutes and a little crunch, ready for the Amp, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
+| Sax | `modules/instruments/sax.dsp` | A saxophone, soprano to baritone: an edgy reed tone that scoops into notes, growls when blown hard and takes a vibrato on long ones, 4 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
@@ -455,6 +456,28 @@ air hissing at the pitch of the note, and a puff as each note starts.
 
 Harder notes are louder and brighter. Pressure on a note (MPE or aftertouch) blows harder: louder, more air and
 a deeper vibrato. Timbre brightens the note.
+
+### Sax
+
+A saxophone: a reed buzzing into a brass cone. The reed gives an edgy tone with every partial in it, and the
+horn's body puts its own stamp on that, lower for a big horn and higher for a small one. Notes scoop up from
+under their pitch, long ones take a vibrato, and hard ones growl. Up to 4 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| horn | Soprano, Alto, Tenor, Baritone | Alto | Which sax: where the body of the horn rings |
+| bright | 0 to 1 | 0.5 | How hard the reed is driven: mellow to edgy. Hard notes are edgier than soft ones |
+| breath | 0 to 1 | 0.25 | How much air is heard along with the note, most of it as the note starts |
+| growl | 0 to 1 | 0.15 | A rough flutter in the tone, as when the player hums into the horn; stronger on hard notes |
+| scoop | 0 to 1 | 0.3 | How far under the pitch each note starts (up to a semitone) before it slides up |
+| vibrato | 0 to 1 | 0.35 | How deep the vibrato on a held note is |
+| wait | 0 to 2 s | 0.3 | How long a note is held before the vibrato comes in |
+| attack | 0.005 to 1 s | 0.035 | How fast a note starts |
+| release | 0.01 to 3 s | 0.12 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) blows harder: louder, rougher and with more vibrato. Sliding up (timbre)
+brightens the note.
 
 ### Reeds
 
