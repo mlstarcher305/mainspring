@@ -3351,3 +3351,73 @@ TEST_CASE("note lengths are scaled or set, and touching notes of one pitch are j
     CHECK(s.setClipNoteLengths(track, clip, 1.0, -1.0) == -1);
     CHECK(s.joinClipNotes(track, "nothing") == -1);
 }
+
+TEST_CASE("moving a section swaps it with its neighbour and keeps the markers' ids") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    ClipNote n;
+    n.pitch = 60;
+    s.addMidiClip(track, 0.0, 8.0, {n});
+    n.pitch = 72;
+    s.addMidiClip(track, 8.0, 4.0, {n});
+    n.pitch = 84;
+    s.addMidiClip(track, 12.0, 4.0, {n});
+    const std::string verse = s.addMarker(sec(0.0), "Verse", 2);
+    const std::string chorus = s.addMarker(sec(8.0), "Chorus");
+    const std::string outro = s.addMarker(sec(12.0), "Outro");
+    // Where the clip with this pitch starts, in quarters; -1 when there is not exactly one.
+    auto startOf = [&](int pitch) {
+        double at = -1.0;
+        int found = 0;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (!c.notes.empty() && c.notes.front().pitch == pitch) {
+                        at = c.start;
+                        ++found;
+                    }
+        return found == 1 ? at : -1.0;
+    };
+    auto markerAt = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return m.seconds;
+        return -1.0;
+    };
+
+    std::string error;
+    REQUIRE(s.moveSection(verse, true, error));
+    // One step to undo.
+    s.undo();
+    CHECK(startOf(60) == doctest::Approx(0.0));
+    CHECK(startOf(72) == doctest::Approx(8.0));
+    CHECK(markerAt(verse) == doctest::Approx(sec(0.0)));
+    REQUIRE(s.moveSection(verse, true, error));
+    CHECK(startOf(72) == doctest::Approx(0.0));
+    CHECK(startOf(60) == doctest::Approx(4.0));
+    CHECK(startOf(84) == doctest::Approx(12.0));
+    CHECK(markerAt(chorus) == doctest::Approx(sec(0.0)));
+    CHECK(markerAt(verse) == doctest::Approx(sec(4.0)));
+    CHECK(markerAt(outro) == doctest::Approx(sec(12.0)));
+    CHECK(s.markers().size() == 3);
+
+    // Earlier from the other side puts it back.
+    REQUIRE(s.moveSection(verse, false, error));
+    CHECK(startOf(60) == doctest::Approx(0.0));
+    CHECK(startOf(72) == doctest::Approx(8.0));
+    CHECK(markerAt(verse) == doctest::Approx(sec(0.0)));
+    CHECK(markerAt(chorus) == doctest::Approx(sec(8.0)));
+
+    // No neighbour on that side: refused, and no undo step is left behind.
+    CHECK_FALSE(s.moveSection(verse, false, error));
+    CHECK_FALSE(s.moveSection(outro, true, error));
+    CHECK_FALSE(s.moveSection("nothing", true, error));
+    s.undo();
+    CHECK(startOf(72) == doctest::Approx(0.0));
+    CHECK(startOf(60) == doctest::Approx(4.0));
+}

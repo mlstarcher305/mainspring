@@ -2904,6 +2904,23 @@ Example, take the verse out:
 signalbox markers remove-section m1
 ```
 
+### signalbox markers move-section
+
+Swap a section with the one after or before it.
+
+```
+signalbox markers move-section <id> [--direction <string>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--direction` ("later" | "earlier"): Which neighbour to swap with. Default `later`.
+
+Example, put the verse after the chorus:
+
+```sh
+signalbox markers move-section m1
+```
+
 ## mixer
 
 ### signalbox mixer controls

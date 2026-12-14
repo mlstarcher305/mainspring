@@ -49,8 +49,12 @@ Right-click a marker:
   marker with the same name and colour, so a Verse, Chorus arrangement becomes Verse, Verse, Chorus in one
   step.
 - **Delete this section** takes that stretch out, with its marker, and closes the gap.
+- **Move this section later** and **Move this section earlier** swap it with the section after or before
+  it, with everything in both. The markers travel with their sections and keep their ids; the clips of the section that ends up later are
+  copies, so they have new ids. Over the API this is
+  `markers.moveSection` with `direction` `later` or `earlier`.
 
-The last marker's section ends where the last clip ends. Both are one step to undo, and they move exactly
+The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.
 
 ```js

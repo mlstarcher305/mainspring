@@ -50,3 +50,37 @@ test('a section is played twice with a marker of its own, and taken out with its
     assert.ok((await s.rpc('markers.duplicateSection', { id: empty.id })).error, 'no section after the last clip');
     assert.ok((await s.rpc('markers.removeSection', { id: 'm99' })).error, 'an unknown marker is refused');
   }));
+
+test('a section changes places with its neighbour and both markers keep their ids', () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const track = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: clock.id });
+    await ok(s, 'clips.addMidi', { track: track.id, start: 0, length: 4 });    // the verse, 0 to 2 s
+    await ok(s, 'clips.addMidi', { track: track.id, start: 4, length: 8 });    // the chorus, 2 to 6 s
+    await ok(s, 'clips.addMidi', { track: track.id, start: 12, length: 2 });   // the outro, 6 to 7 s
+    const verse = await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    const chorus = await ok(s, 'markers.add', { seconds: 2, name: 'Chorus' });
+    const outro = await ok(s, 'markers.add', { seconds: 6, name: 'Outro' });
+    // The clips are told apart by their lengths.
+    const part = { 4: 'verse', 8: 'chorus', 2: 'outro' };
+    const named = async () =>
+      Object.fromEntries((await ok(s, 'tracks.get', { track: track.id })).clips.map((c) => [part[c.length], c.start]));
+    const at = async () => Object.fromEntries((await ok(s, 'markers.list', {})).markers.map((m) => [m.id, m.seconds]));
+
+    const moved = await ok(s, 'markers.moveSection', { id: verse.id });
+    assert.equal(moved.marker.id, verse.id);
+    assert.equal(moved.marker.seconds, 4);
+    assert.deepEqual(await named(), { chorus: 0, verse: 8, outro: 12 });
+    assert.deepEqual(await at(), { [verse.id]: 4, [chorus.id]: 0, [outro.id]: 6 });
+
+    await ok(s, 'project.undo', {});
+    assert.deepEqual(await named(), { verse: 0, chorus: 4, outro: 12 });
+
+    // Earlier is the same swap asked from the other side.
+    await ok(s, 'markers.moveSection', { id: outro.id, direction: 'earlier' });
+    assert.deepEqual(await named(), { verse: 0, outro: 4, chorus: 6 });
+    assert.deepEqual(await at(), { [verse.id]: 0, [outro.id]: 2, [chorus.id]: 3 });
+
+    assert.ok((await s.rpc('markers.moveSection', { id: verse.id, direction: 'earlier' })).error, 'the first has nothing before it');
+    assert.ok((await s.rpc('markers.moveSection', { id: chorus.id })).error, 'the last has nothing after it');
+  }));

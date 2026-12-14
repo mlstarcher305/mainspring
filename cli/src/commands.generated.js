@@ -6448,6 +6448,43 @@ export const commands = [
     }
   },
   {
+    "namespace": "markers",
+    "verb": "move-section",
+    "method": "markers.moveSection",
+    "summary": "Swap a section with the one after or before it.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section changes places with the one after it (`later`) or before it (`earlier`), on every track, with its clips, automation, chords and key changes; what lies outside the two sections stays where it is. Both markers keep their ids; the clips of the section that ends up later are copies with new ids. One undo step. Refused when there is no section on that side.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "direction",
+        "flag": "direction",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "later",
+          "earlier"
+        ],
+        "description": "Which neighbour to swap with. Default `later`."
+      }
+    ],
+    "example": {
+      "name": "Put the verse after the chorus",
+      "argv": [
+        "markers",
+        "move-section",
+        "m1"
+      ]
+    }
+  },
+  {
     "namespace": "mixer",
     "verb": "controls",
     "method": "mixer.controls",

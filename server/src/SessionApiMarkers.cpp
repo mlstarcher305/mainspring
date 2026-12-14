@@ -62,6 +62,14 @@ void SessionApi::bindMarkers() {
         if (!session_.deleteSection(id, error)) throw ApiError(errc::InvalidValue, error);
         return json{{"removed", id}, {"from", from}, {"length", to - from}};
     });
+    api_.on("markers.moveSection", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error;
+        if (!session_.moveSection(id, p.value("direction", std::string("later")) != "earlier", error))
+            throw ApiError(errc::InvalidValue, error);
+        return json{{"marker", markerJson(find(id))}};
+    });
     api_.on("markers.remove", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

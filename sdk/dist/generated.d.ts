@@ -3496,6 +3496,18 @@ export type MarkersRemoveSectionResult = {
     /** How long the section was, in seconds. */
     length: number;
 };
+/** Parameters of markers.moveSection. */
+export interface MarkersMoveSectionParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** Which neighbour to swap with. Default `later`. */
+    direction?: "later" | "earlier";
+}
+/** Result of markers.moveSection. */
+export type MarkersMoveSectionResult = {
+    /** The marker, where its section starts now. */
+    marker: Marker;
+};
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
     /** The strip. */
@@ -5249,6 +5261,10 @@ export interface Methods {
         params: MarkersRemoveSectionParams;
         result: MarkersRemoveSectionResult;
     };
+    "markers.moveSection": {
+        params: MarkersMoveSectionParams;
+        result: MarkersMoveSectionResult;
+    };
     "mixer.controls": {
         params: MixerControlsParams;
         result: MixerControlsResult;
@@ -6912,6 +6928,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         removeSection: (params: MarkersRemoveSectionParams) => Promise<MarkersRemoveSectionResult>;
+        /**
+         * Swap a section with the one after or before it.
+         * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section changes places with the one after it (`later`) or before it (`earlier`), on every track, with its clips, automation, chords and key changes; what lies outside the two sections stays where it is. Both markers keep their ids; the clips of the section that ends up later are copies with new ids. One undo step. Refused when there is no section on that side.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        moveSection: (params: MarkersMoveSectionParams) => Promise<MarkersMoveSectionResult>;
     };
     readonly kinds: {
         /**

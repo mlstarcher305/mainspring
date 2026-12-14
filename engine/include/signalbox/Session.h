@@ -815,6 +815,10 @@ public:
     std::string duplicateSection(const std::string& markerId, std::string& error);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
+    // Swaps a section with the one after it (`later`) or before it, with
+    // everything in them. Both markers keep their ids. False with `error`
+    // when there is no section on that side. One undo step.
+    bool moveSection(const std::string& markerId, bool later, std::string& error);
     // The clips on these tracks that overlap [from, to) seconds.
     std::vector<ClipRef> clipsBetween(const std::vector<std::string>& tracks, double fromSeconds,
                                       double toSeconds) const;

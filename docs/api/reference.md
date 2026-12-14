@@ -12079,6 +12079,72 @@ await ms.markers.removeSection({ id: "m9" });
 // error 1001
 ```
 
+### markers.moveSection
+
+Swap a section with the one after or before it. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The section changes places with the one after it (`later`) or before it (`earlier`), on every track, with its clips, automation, chords and key changes; what lies outside the two sections stays where it is. Both markers keep their ids; the clips of the section that ends up later are copies with new ids. One undo step. Refused when there is no section on that side.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `direction` | `"later" \| "earlier"` | no | Which neighbour to swap with. Default `later`. (one of "later", "earlier") |
+
+Result: `{ /** The marker, where its section starts now. */ marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`, `clips.changed`
+
+Example, Put the verse after the chorus (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.moveSection({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.moveSection",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "id": "m1",
+    "seconds": 6,
+    "name": "Verse",
+    "colour": null
+  }
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.moveSection({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.moveSection",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### mixer.controls
 
 List a strip's controls: its faders, knobs and toggles, with their units and values. Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.

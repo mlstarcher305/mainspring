@@ -809,6 +809,18 @@ private:
             std::string error;
             if (safe && safe->owner_.host_.session().duplicateSection(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
         });
+        for (const bool later : {false, true}) {
+            // Only when there is a section on that side to swap with.
+            bool neighbour = false;
+            for (const auto& x : all) {
+                double f = 0.0, t2 = 0.0;
+                if (later ? x.seconds > marker.seconds + 1e-6 && owner_.host_.session().sectionRange(x.id, f, t2) : x.seconds < marker.seconds - 1e-6) neighbour = true;
+            }
+            menu.addItem(later ? "Move this section later" : "Move this section earlier", open && section && neighbour, false, [safe, marker, later] {
+                std::string error;
+                if (safe && !safe->owner_.host_.session().moveSection(marker.id, later, error)) safe->owner_.host_.log(juce::String(error));
+            });
+        }
         menu.addItem("Delete this section", open && section, false, [safe, marker] {
             std::string error;
             if (safe && !safe->owner_.host_.session().deleteSection(marker.id, error)) safe->owner_.host_.log(juce::String(error));
