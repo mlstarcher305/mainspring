@@ -231,6 +231,7 @@ of your own away. Choosing a preset is one undo step.
 | Trill (pack) | Trill, Fast trill, From the note above, Mordent below, Tremolo in thirds, Octave shake, Slow rocking fifth |
 | Grace (pack) | From below, From above, Scoop into the phrase, Piper's cut, Quick flick, Slow lean, From a third below |
 | Voices (pack) | Four voices, Six voices, Eight voices, Two voices, keep the bass, Three voices, keep the top, First four keys only, Sixteen, to spare the computer |
+| Run (pack) | Run up to it, Harp sweep, Two-note lead in, Only when joined, Slow walk, Triplet run, Light flourish |
 
 Where they are kept:
 

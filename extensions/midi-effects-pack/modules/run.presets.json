@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Run up to it", "values": {} },
+    { "name": "Harp sweep", "values": { "rate": 3, "most": 12, "level": 0.6 } },
+    { "name": "Two-note lead in", "values": { "most": 2, "rate": 2 } },
+    { "name": "Only when joined", "values": { "on": 1 } },
+    { "name": "Slow walk", "values": { "rate": 0, "most": 4, "level": 0.9 } },
+    { "name": "Triplet run", "values": { "rate": 1, "most": 3, "level": 0.8 } },
+    { "name": "Light flourish", "values": { "rate": 3, "most": 4, "level": 0.4 } }
+  ]
+}
