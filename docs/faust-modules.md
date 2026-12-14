@@ -44,6 +44,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Sax | `modules/instruments/sax.dsp` | A saxophone, soprano to baritone: an edgy reed tone that scoops into notes, growls when blown hard and takes a vibrato on long ones, 4 voices |
 | Woodwinds | `modules/instruments/woodwind.dsp` | Reed instruments: clarinet, oboe, English horn and bassoon, hollow or nasal, small or big, 4 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
+| Weather | `modules/instruments/weather.dsp` | Wind, rain, surf and fire made from noise: hold a key and the weather stays, in gusts and waves, a little different on each side, 4 voices |
 | Glass | `modules/instruments/glass.dsp` | Singing glass and bowls: pure notes that swell in, waver between the sides and ring on, with a finger on the rim or a tap to start, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
@@ -804,6 +805,28 @@ notes at once.
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressing harder on a key (pressure) blows harder, and sliding up (timbre) focuses the note.
+
+### Weather
+
+Wind, rain, surf and fire, made from noise and nothing recorded. Hold a key and the weather is there for as
+long as it is held, a little different on each side. Wind rises and falls in gusts and whistles higher as it
+rises, rain is thousands of small drops, surf comes in, breaks and draws back, and fire rumbles and crackles.
+Up to 4 at once, so a chord can be a storm.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| scene | Wind, Rain, Surf, Fire | Wind | What the weather is |
+| strength | 0 to 1 | 0.5 | A breeze or a gale, a drizzle or a downpour, embers or a blaze |
+| gusts | 0 to 1 | 0.6 | How much it comes and goes; for surf, how far the waves rise and fall |
+| pace | 0.02 to 2 Hz | 0.12 | How fast the gusts or the waves come; surf breaks once every turn |
+| tone | -1 to 1 | 0 | Darker or brighter |
+| wide | 0 to 1 | 1 | 0 = the same on both sides, 1 = each side its own |
+| attack | 0.005 to 10 s | 0.5 | How long it takes to arrive |
+| release | 0.01 to 10 s | 1.5 | How long it takes to go |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Higher keys are brighter and smaller, lower keys bigger and further off: an octave of keys is half an octave of
+tone. Each key starts its own gusts, so two keys a moment apart never rise together.
 
 ### Glass
 

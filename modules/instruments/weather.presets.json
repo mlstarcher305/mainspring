@@ -1,0 +1,15 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Wind", "values": {} },
+    { "name": "Gale", "values": { "strength": 1, "gusts": 0.8, "pace": 0.25, "tone": 0.3 } },
+    { "name": "Draught under a door", "values": { "strength": 0.2, "gusts": 0.9, "pace": 0.08, "tone": 0.7, "wide": 0.3 } },
+    { "name": "Steady rain", "values": { "scene": 1, "strength": 0.6, "gusts": 0.15 } },
+    { "name": "Drizzle", "values": { "scene": 1, "strength": 0.15, "gusts": 0.3, "tone": 0.3 } },
+    { "name": "Downpour in gusts", "values": { "scene": 1, "strength": 1, "gusts": 0.7, "pace": 0.2, "tone": -0.3 } },
+    { "name": "Surf", "values": { "scene": 2, "gusts": 0.9, "pace": 0.11, "attack": 1.5, "release": 3 } },
+    { "name": "Small waves on a lake", "values": { "scene": 2, "strength": 0.25, "gusts": 0.6, "pace": 0.3, "tone": 0.4 } },
+    { "name": "Campfire", "values": { "scene": 3, "strength": 0.5, "gusts": 0.5, "pace": 0.3 } },
+    { "name": "Embers", "values": { "scene": 3, "strength": 0.1, "gusts": 0.3, "tone": -0.4 } }
+  ]
+}

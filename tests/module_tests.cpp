@@ -7191,6 +7191,99 @@ TEST_SUITE("modules") {
         checkSpeed("chimes", ref);
     }
 
+    TEST_CASE("weather: wind, rain, surf and fire from noise, in gusts and waves, a little different on each side") {
+        auto m = load("instruments/weather.dsp");
+        CHECK(m.voices == 4);
+        CHECK(m.processor->isInstrument());
+        // One key held for four and a half seconds, arriving at once unless asked otherwise.
+        auto sky = [](std::map<std::string, float> p, int velocity = 100, int key = 60) {
+            if (!p.count("attack")) p["attack"] = 0.01f;
+            if (!p.count("release")) p["release"] = 0.05f;
+            auto r = render(*load("instruments/weather.dsp", std::move(p)).processor, 5.0, nullptr, {{0.1, 4.6, key, velocity}}).audio;
+            CHECK(allFinite(r));
+            CHECK(peak(r) < 1.0);
+            return r;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        auto band = [&](const AudioData& a, double lo, double hi) { return bandAt(part(a, 0.2, 4.4), lo, hi); };
+        // The most and the least of the loudness over fifths of a second.
+        auto swell = [&](const AudioData& a) {
+            double least = 1e9, most = 0;
+            for (double t = 0.4; t < 4.4; t += 0.2) {
+                const double v = rms(a, t, t + 0.2);
+                least = std::min(least, v);
+                most = std::max(most, v);
+            }
+            return most / (least + 1e-9);
+        };
+        std::vector<AudioData> scenes;
+        for (float scene : {0.f, 1.f, 2.f, 3.f}) {
+            CAPTURE(scene);
+            const auto a = sky({{"scene", scene}});
+            INFO("peak " << 20 * std::log10(peak(a)));
+            // Silent until the key, there while it is held, and gone after it.
+            CHECK(rms(a, 0.0, 0.09) < 1e-6);
+            CHECK(rms(a, 0.2, 4.4) > 0.004);
+            CHECK(peak(a) > 0.12);
+            CHECK(peak(a) < 0.24);
+            CHECK(rms(a, 4.85, 5.0) < rms(a, 0.2, 4.4) * 0.01);
+            scenes.push_back(a);
+        }
+        const auto& wind = scenes[0];
+        const auto& rain = scenes[1];
+        const auto& fire = scenes[3];
+        // Wind is low and middle, rain is high, and a fire rumbles under its crackle.
+        CHECK(band(wind, 200.0, 1500.0) > band(wind, 4000.0, 12000.0) * 5.0);
+        CHECK(band(rain, 4000.0, 12000.0) > band(rain, 200.0, 1500.0) * 2.0);
+        CHECK(band(fire, 40.0, 250.0) / band(fire, 250.0, 12000.0) > band(rain, 40.0, 250.0) / band(rain, 250.0, 12000.0) * 10.0);
+        // A stronger fire crackles more, and by more than its rumble grows.
+        const auto blaze = sky({{"scene", 3.f}, {"strength", 1.f}, {"gusts", 0.f}}), embers = sky({{"scene", 3.f}, {"strength", 0.f}, {"gusts", 0.f}});
+        CHECK(band(blaze, 1500.0, 4000.0) > band(embers, 1500.0, 4000.0) * 3.0);
+        CHECK(band(blaze, 1500.0, 4000.0) / band(blaze, 40.0, 150.0) > band(embers, 1500.0, 4000.0) / band(embers, 40.0, 150.0) * 1.1);
+        // Gusts come and go at their pace; without them the wind is steady.
+        CHECK(swell(sky({{"gusts", 1.f}, {"pace", 0.4f}})) > 3.0);
+        CHECK(swell(sky({{"gusts", 0.f}})) < 1.6);
+        // Surf comes in, breaks and draws back once every turn: with two-second waves, what is heard repeats after two seconds.
+        const auto surf = sky({{"scene", 2.f}, {"gusts", 1.f}, {"pace", 0.5f}});
+        CHECK(swell(surf) > 4.0);
+        CHECK(rms(surf, 1.2, 1.5) == doctest::Approx(rms(surf, 3.2, 3.5)).epsilon(0.25));
+        CHECK(rms(surf, 1.2, 1.5) > rms(surf, 0.3, 0.6) * 2.0);
+        // More strength is more of it.
+        CHECK(rms(sky({{"scene", 1.f}, {"strength", 1.f}}), 0.2, 4.4) > rms(sky({{"scene", 1.f}, {"strength", 0.1f}}), 0.2, 4.4) * 2.0);
+        CHECK(rms(sky({{"strength", 1.f}, {"gusts", 0.f}}), 0.2, 4.4) > rms(sky({{"strength", 0.1f}, {"gusts", 0.f}}), 0.2, 4.4) * 1.5);
+        // A higher tone and a higher key are both brighter.
+        auto top = [&](const AudioData& a) { return band(a, 1500.0, 6000.0) / band(a, 100.0, 600.0); };
+        CHECK(top(sky({{"tone", 1.f}, {"gusts", 0.f}})) > top(sky({{"tone", -1.f}, {"gusts", 0.f}})) * 4.0);
+        CHECK(top(sky({{"gusts", 0.f}}, 100, 84)) > top(sky({{"gusts", 0.f}}, 100, 36)) * 4.0);
+        // Each side has its own weather, unless the sides are brought together.
+        auto apart = [&](const AudioData& a) {
+            double sum = 0;
+            for (size_t i = static_cast<size_t>(0.2 * kRate); i < static_cast<size_t>(4.4 * kRate); ++i) sum += std::pow(double(a.channels[0][i]) - a.channels[1][i], 2);
+            return std::sqrt(sum / (4.2 * kRate)) / rms(a, 0.2, 4.4);
+        };
+        CHECK(apart(wind) > 0.7);
+        CHECK(apart(sky({{"wide", 0.f}})) < 1e-4);
+        // It can take its time to arrive and to go.
+        const auto slow = sky({{"gusts", 0.f}, {"attack", 2.f}, {"release", 2.f}});
+        CHECK(rms(slow, 0.1, 0.4) < rms(slow, 3.0, 4.0) * 0.4);
+        CHECK(rms(slow, 4.7, 4.9) > rms(slow, 3.0, 4.0) * 0.1);
+        // A soft key is quieter, and nothing sounds before a key is played.
+        CHECK(rms(sky({{"gusts", 0.f}}, 30), 0.2, 4.4) < rms(sky({{"gusts", 0.f}}), 0.2, 4.4) * 0.8);
+        auto idle = render(*load("instruments/weather.dsp").processor, 0.5, nullptr, {}).audio;
+        CHECK(peak(idle) < 1e-6);
+
+        auto ref = render(*load("instruments/weather.dsp", {{"scene", 2.f}, {"pace", 0.6f}, {"attack", 0.05f}, {"release", 0.3f}}).processor, 3.0, nullptr, {{0.1, 2.5, 60, 100}});
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("weather", ref.audio);
+        checkSpeed("weather", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

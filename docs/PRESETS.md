@@ -91,6 +91,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Chimes | Bar chimes down, Bar chimes up, Slow shimmer, Quick flick, Wind chimes, Breeze, Three bells down, Pentatonic run, In the middle |
 | Bow | Cello, Violin, Viola, warm, Double bass, bowed, Soft and far, Digging in, Fiddle, No vibrato, early music |
 | Air | Air, Glass rim, Blown bottle, Wind in the wires, Surf, Whisper choir, Thin whistle, Breath hits |
+| Weather | Wind, Gale, Draught under a door, Steady rain, Drizzle, Downpour in gusts, Surf, Small waves on a lake, Campfire, Embers |
 | Glass | Wine glasses, Glass harmonica, Singing bowl, struck, Bowl, rubbed, Pure and still, Slow drift, Tapped glasses, Fast flutter |
 | Flute | Flute, Recorder, Pan pipes, Ocarina, Tin whistle, Bamboo, slow breath, Breath pad, Plain and steady |
 | Sax | Alto, Smoky tenor, Rock and roll tenor, Soprano, clear, Baritone honk, Section, no vibrato, Ballad alto, Soft and breathy |
