@@ -642,6 +642,10 @@ public:
     // many notes changed, or -1 when there is no such MIDI clip or the
     // factor is not from 1/16 to 16.
     int scaleClipNotes(const std::string& trackId, const std::string& clipId, double factor, const std::vector<int>& which = {});
+    // Divides notes of a MIDI clip into equal parts (see divideNotes; undoable,
+    // "Divide notes"). Returns how many notes were divided, or -1 when there
+    // is no such MIDI clip or parts is not from 2 to 64.
+    int divideClipNotes(const std::string& trackId, const std::string& clipId, int parts, const std::vector<int>& which = {});
     // Makes a MIDI clip twice as long by writing what it plays a second time
     // after itself, ready to vary: the notes and controller points of its
     // content (its loop when it loops, else the part the clip shows) are

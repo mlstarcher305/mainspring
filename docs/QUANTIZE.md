@@ -39,6 +39,10 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   it sounds as before, twice, and the second half is yours to vary: a one-bar beat becomes two bars with a
   different ending. A looping clip gets a loop twice as long. A clip after it on the lane is pushed along.
   Pattern clips are left alone (double the text instead). From the API: `clips.double {track, clip}`.
+- **Divide each note.** Into 2, 3, 4 or 8: each note becomes that many equal notes filling the same time, so
+  a held hi-hat becomes a roll and a long chord becomes a pulse. With notes selected only they are divided.
+  The pieces keep the note's pitch and velocity. From the API: `clips.divideNotes {track, clip, parts?,
+  notes?}` with 2 to 64 parts.
 - **Reverse** and **Invert.** Reverse plays the notes backwards within the stretch they cover, from the
   first start to the last end; each keeps its length. Invert turns the line upside down around the middle of
   its lowest and highest notes, so it stays in the same range (C E G becomes G D# C). From the API:

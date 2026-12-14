@@ -850,6 +850,25 @@ Example, backwards:
 signalbox clips mirror drums c1 time
 ```
 
+### signalbox clips divide-notes
+
+Divide a MIDI clip's notes into equal parts.
+
+```
+signalbox clips divide-notes <track> <clip> [--parts <integer>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--parts` (integer): How many notes each becomes. 2 when left out.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, the second note into four:
+
+```sh
+signalbox clips divide-notes drums c1 --parts 4 --notes '[1]'
+```
+
 ### signalbox clips set-velocities
 
 Make a MIDI clip's notes louder or softer, or shape them into a crescendo.

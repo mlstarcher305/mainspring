@@ -2045,6 +2045,60 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "divide-notes",
+    "method": "clips.divideNotes",
+    "summary": "Divide a MIDI clip's notes into equal parts.",
+    "description": "Each note becomes `parts` notes of equal length filling the same time, so a held hi-hat becomes a roll and a long chord becomes a pulse. The pieces keep the note's pitch, velocity and chance; a note's own expression is dropped. A note whose pieces would be shorter than 1/64 of a quarter is left whole. Indices of notes change afterwards: read them from the returned clip. One undo step (\"Divide notes\").",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "parts",
+        "flag": "parts",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many notes each becomes. 2 when left out."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "The second note into four",
+      "argv": [
+        "clips",
+        "divide-notes",
+        "drums",
+        "c1",
+        "--parts",
+        "4",
+        "--notes",
+        "[1]"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-velocities",
     "method": "clips.setVelocities",
     "summary": "Make a MIDI clip's notes louder or softer, or shape them into a crescendo.",

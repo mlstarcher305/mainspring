@@ -3235,3 +3235,57 @@ TEST_CASE("doubling a MIDI clip writes what it plays a second time") {
     const std::string huge = s.addMidiClip(track, 100.0, 3000.0, {});
     CHECK(s.doubleClip(track, huge) == -1);
 }
+
+TEST_CASE("dividing notes turns each into equal parts in the same time") {
+    using namespace signalbox;
+    ClipNote a, b, tiny;
+    a.start = 0.0;
+    a.length = 1.0;
+    a.pitch = 42;
+    a.velocity = 0.6f;
+    a.expression.push_back({});
+    b.start = 2.0;
+    b.length = 1.5;
+    b.pitch = 60;
+    tiny.start = 3.75;
+    tiny.length = 1.0 / 64.0;
+    tiny.pitch = 61;
+    std::vector<ClipNote> notes{a, b, tiny};
+    // Only the first: four sixteenths where the quarter was.
+    CHECK(divideNotes(notes, {0}, 4) == 1);
+    REQUIRE(notes.size() == 6);
+    for (int k = 0; k < 4; ++k) {
+        CHECK(notes[static_cast<size_t>(k)].start == doctest::Approx(0.25 * k));
+        CHECK(notes[static_cast<size_t>(k)].length == doctest::Approx(0.25));
+        CHECK(notes[static_cast<size_t>(k)].pitch == 42);
+        CHECK(notes[static_cast<size_t>(k)].velocity == doctest::Approx(0.6f));
+        CHECK(notes[static_cast<size_t>(k)].expression.empty());
+    }
+    CHECK(notes[4].start == doctest::Approx(2.0));
+    CHECK(notes[4].length == doctest::Approx(1.5));
+    // Every note: one too short to divide is left whole.
+    notes = {b, tiny};
+    CHECK(divideNotes(notes, {}, 3) == 1);
+    REQUIRE(notes.size() == 4);
+    CHECK(notes[1].start == doctest::Approx(2.5));
+    CHECK(notes[2].length == doctest::Approx(0.5));
+    CHECK(notes[3].pitch == 61);
+    // Parts out of range change nothing.
+    CHECK(divideNotes(notes, {}, 1) == 0);
+    CHECK(divideNotes(notes, {}, 65) == 0);
+    CHECK(notes.size() == 4);
+
+    // On a clip: one undo step.
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Drums");
+    const std::string clip = s.addMidiClip(track, 0.0, 4.0, {b});
+    const size_t steps = s.history().undo.size();
+    CHECK(s.divideClipNotes(track, clip, 2) == 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.divideClipNotes(track, clip, 0) == -1);
+    CHECK(s.divideClipNotes(track, "nothing", 2) == -1);
+    REQUIRE(s.undo());
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) CHECK(t.clips[0].notes.size() == 1);
+}

@@ -225,6 +225,32 @@ int scaleNoteTimes(std::vector<ClipNote>& notes, const std::vector<int>& which, 
     return changed;
 }
 
+int divideNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, int parts) {
+    if (parts < 2 || parts > 64) return 0;
+    const auto chosen = chosenNotes(notes, which);
+    std::vector<bool> divide(notes.size(), false);
+    for (size_t i : chosen) divide[i] = notes[i].length / parts >= 1.0 / 64.0;
+    std::vector<ClipNote> out;
+    out.reserve(notes.size() + chosen.size() * static_cast<size_t>(parts - 1));
+    int divided = 0;
+    for (size_t i = 0; i < notes.size(); ++i) {
+        if (!divide[i]) {
+            out.push_back(std::move(notes[i]));
+            continue;
+        }
+        ClipNote piece = notes[i];
+        piece.expression.clear();
+        piece.length = notes[i].length / parts;
+        for (int k = 0; k < parts; ++k) {
+            piece.start = notes[i].start + piece.length * k;
+            out.push_back(piece);
+        }
+        ++divided;
+    }
+    if (divided > 0) notes = std::move(out);
+    return divided;
+}
+
 int mirrorNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteMirror axis) {
     const auto chosen = chosenNotes(notes, which);
     if (chosen.empty()) return 0;

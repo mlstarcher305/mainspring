@@ -1626,6 +1626,13 @@ void PianoRoll::showTools() {
     m.addItem(30, "Half speed: twice as long");
     m.addItem(31, "Double speed: half as long");
     m.addItem(32, "Double the clip: the same again, to vary");
+    {
+        // Ids 60..63: each note into that many equal notes.
+        juce::PopupMenu divide;
+        const int parts[] = {2, 3, 4, 8};
+        for (int i = 0; i < 4; ++i) divide.addItem(60 + i, "Into " + juce::String(parts[i]));
+        m.addSubMenu("Divide each note", divide);
+    }
     m.addItem(40, "Reverse: play the notes backwards");
     m.addItem(41, "Invert: turn the notes upside down");
     juce::PopupMenu velocity;
@@ -1678,6 +1685,13 @@ void PianoRoll::showTools() {
             static const int kSteps[] = {12, -12, 1, -1, 1, -1, 2, -2};
             self.session_.transposeClip(self.trackId_, self.clipId_, kSteps[r - 20], r >= 24,
                                         std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r >= 60 && r <= 63) {
+            const int parts[] = {2, 3, 4, 8};
+            const std::vector<int> which(self.selected_.begin(), self.selected_.end());
+            // The notes' places in the list change, so the selection cannot be kept.
+            if (self.session_.divideClipNotes(self.trackId_, self.clipId_, parts[r - 60], which) > 0) self.selected_.clear();
             return;
         }
         if (r == 40 || r == 41) {

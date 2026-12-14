@@ -6134,6 +6134,200 @@
       ]
     },
     {
+      "name": "clips.divideNotes",
+      "summary": "Divide a MIDI clip's notes into equal parts.",
+      "description": "Each note becomes `parts` notes of equal length filling the same time, so a held hi-hat becomes a roll and a long chord becomes a pulse. The pieces keep the note's pitch, velocity and chance; a note's own expression is dropped. A note whose pieces would be shorter than 1/64 of a quarter is left whole. Indices of notes change afterwards: read them from the returned clip. One undo step (\"Divide notes\").",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "parts",
+          "description": "How many notes each becomes. 2 when left out.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 64
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "divided",
+            "clip"
+          ],
+          "properties": {
+            "divided": {
+              "type": "integer",
+              "description": "How many notes were divided."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The second note into four",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "parts",
+              "value": 4
+            },
+            {
+              "name": "notes",
+              "value": [
+                1
+              ]
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "divided": 1,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 0.5,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2.5,
+                    "length": 0.5,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 3,
+                    "length": 0.5,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 3.5,
+                    "length": 0.5,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/divided",
+            "/clip/notes"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "clips.setVelocities",
       "summary": "Make a MIDI clip's notes louder or softer, or shape them into a crescendo.",
       "description": "Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step (\"Velocity\"). Returns how many notes changed and the clip.",

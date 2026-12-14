@@ -2138,6 +2138,23 @@ export type ClipsMirrorResult = {
     changed: number;
     clip: Clip;
 };
+/** Parameters of clips.divideNotes. */
+export interface ClipsDivideNotesParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How many notes each becomes. 2 when left out. */
+    parts?: number;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.divideNotes. */
+export type ClipsDivideNotesResult = {
+    /** How many notes were divided. */
+    divided: number;
+    clip: Clip;
+};
 /** Parameters of clips.setVelocities. */
 export interface ClipsSetVelocitiesParams {
     /** The track's id. */
@@ -4714,6 +4731,10 @@ export interface Methods {
         params: ClipsMirrorParams;
         result: ClipsMirrorResult;
     };
+    "clips.divideNotes": {
+        params: ClipsDivideNotesParams;
+        result: ClipsDivideNotesResult;
+    };
     "clips.setVelocities": {
         params: ClipsSetVelocitiesParams;
         result: ClipsSetVelocitiesResult;
@@ -5968,6 +5989,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         mirror: (params: ClipsMirrorParams) => Promise<ClipsMirrorResult>;
+        /**
+         * Divide a MIDI clip's notes into equal parts.
+         * Each note becomes `parts` notes of equal length filling the same time, so a held hi-hat becomes a roll and a long chord becomes a pulse. The pieces keep the note's pitch, velocity and chance; a note's own expression is dropped. A note whose pieces would be shorter than 1/64 of a quarter is left whole. Indices of notes change afterwards: read them from the returned clip. One undo step ("Divide notes").
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        divideNotes: (params: ClipsDivideNotesParams) => Promise<ClipsDivideNotesResult>;
         /**
          * Make a MIDI clip's notes louder or softer, or shape them into a crescendo.
          * Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip.

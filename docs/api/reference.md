@@ -3798,6 +3798,114 @@ await ms.clips.mirror({ track: "drums", clip: "c1", axis: "pitch" });
 }
 ```
 
+### clips.divideNotes
+
+Divide a MIDI clip's notes into equal parts. Each note becomes `parts` notes of equal length filling the same time, so a held hi-hat becomes a roll and a long chord becomes a pulse. The pieces keep the note's pitch, velocity and chance; a note's own expression is dropped. A note whose pieces would be shorter than 1/64 of a quarter is left whole. Indices of notes change afterwards: read them from the returned clip. One undo step ("Divide notes").
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `parts` | `number` | no | How many notes each becomes. 2 when left out. (≥ 2, ≤ 64) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes were divided. */ divided: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The second note into four (after clips.addMidi):
+
+```ts
+await ms.clips.divideNotes({ track: "drums", clip: "c1", parts: 4, notes: [1] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.divideNotes",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "parts": 4,
+    "notes": [
+      1
+    ]
+  }
+}
+```
+
+```json
+{
+  "divided": 1,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 2,
+        "length": 0.5,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 2.5,
+        "length": 0.5,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 3,
+        "length": 0.5,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 3.5,
+        "length": 0.5,
+        "pitch": 67,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.divideNotes({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.divideNotes",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.setVelocities
 
 Make a MIDI clip's notes louder or softer, or shape them into a crescendo. Without `from` and `to`, each note's velocity becomes velocity x `scale` + `offset`. With both, the notes go in a straight line from `from` at the first note to `to` at the last: a crescendo, its opposite, or one level for all when the two are equal. Velocities stay from 0.01 to 1. One undo step ("Velocity"). Returns how many notes changed and the clip.

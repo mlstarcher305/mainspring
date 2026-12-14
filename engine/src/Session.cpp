@@ -1941,6 +1941,12 @@ int Session::mirrorClip(const std::string& trackId, const std::string& clipId, N
                          [&](std::vector<ClipNote>& notes) { return mirrorNotes(notes, which, axis); });
 }
 
+int Session::divideClipNotes(const std::string& trackId, const std::string& clipId, int parts, const std::vector<int>& which) {
+    if (parts < 2 || parts > 64) return -1;
+    return editClipNotes(trackId, clipId, "Divide notes",
+                         [&](std::vector<ClipNote>& notes) { return divideNotes(notes, which, parts); });
+}
+
 int Session::changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
                                   const std::vector<int>& which) {
     return editClipNotes(trackId, clipId, "Velocity",
