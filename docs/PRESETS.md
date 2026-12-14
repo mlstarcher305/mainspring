@@ -89,6 +89,7 @@ The bundled effects have them too:
 | Effect | Presets |
 | --- | --- |
 | Auto Wah | Funk guitar, Quack, Slow and vocal, Bass bubble, Closes when loud |
+| Wah | Pedal in the middle, Heel down, Toe down, Parked for a solo, Narrow and vocal, Wide and gentle, Bass wah, Clav funk, Half under the sound |
 | Doubler | Double tracked, Tight double, Loose second take, Thicker, not wider, Wide guitars, Soft behind, Slap either side |
 | Vibrato | Gentle, Singer, on long notes, Violin, Wide and slow, Nervous, Warped tape, Wide stereo, Seasick |
 | Chorus | Classic, Subtle width, Thick, Fast shimmer, Mono wobble |

@@ -99,6 +99,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
+| Wah | `modules/effects/wah.dsp` | A wah pedal you move yourself, with a knob, an expression pedal or automation (pedal, heel, toe, sharp, mix) |
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
 | Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
@@ -1778,6 +1779,24 @@ the vibrato, the way players add it. Notes that run into each other without a ga
 | bits | 1 to 16 | 8 | How many bits each sample keeps: 16 is clean, 8 is gritty, 2 is a buzz |
 | rate | 200 to 48000 Hz | 12000 | Samples a second; lower gives the ringing tones of an old sampler |
 | mix | 0 to 1 | 1 | 0 = the original only, 1 = the crushed sound only |
+
+### Wah
+
+A wah pedal you move yourself. One narrow band of the sound is let through, and `pedal` says where it sits:
+heel down is a dull "oo", toe down a sharp "ee". Give `pedal` to a knob or an expression pedal with MIDI learn,
+draw it as automation, or put a modulator on it. Left in one place it is the "parked wah" lead sound. For a wah
+that follows how hard you play, use the Auto Wah below.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| pedal | 0 to 1 | 0.5 | Where the pedal is, from heel to toe. Equal steps are equal musical steps |
+| heel | 150 to 1000 Hz | 380 | The pitch of the band with the heel down |
+| toe | 1000 to 5000 Hz | 2300 | The pitch of the band with the toe down |
+| sharp | 1.5 to 12 | 4 | How narrow the band is |
+| mix | 0 to 1 | 1 | How much of the wah against the sound that came in |
+
+The middle of the band comes out about 18 dB up however narrow it is, as on a real pedal, and some of the low
+end stays underneath so a bass keeps its weight. Turn the track down a little if a parked wah is too loud.
 
 ### Auto Wah
 

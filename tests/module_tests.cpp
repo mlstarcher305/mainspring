@@ -5477,6 +5477,55 @@ TEST_SUITE("modules") {
         checkSpeed("freqshift", ref);
     }
 
+    TEST_CASE("wah: one narrow band that the pedal moves from the heel's pitch to the toe's") {
+        // How many dB louder one pitch comes out than it went in.
+        auto change = [](double hz, std::map<std::string, float> p) {
+            const auto in = sine(hz, 1.0, 0.1);
+            auto out = render(*load("effects/wah.dsp", std::move(p)).processor, 1.0, &in).audio;
+            CHECK(allFinite(out));
+            return 20.0 * std::log10(rms(out, 0.5, 1.0) / rms(in, 0.5, 1.0));
+        };
+        // Heel down the band is at the heel's pitch, toe down at the toe's, and about 18 dB up there.
+        CHECK(change(380.0, {{"pedal", 0.f}}) == doctest::Approx(18.0).epsilon(0.1));
+        CHECK(change(2300.0, {{"pedal", 1.f}}) == doctest::Approx(18.0).epsilon(0.1));
+        CHECK(change(2300.0, {{"pedal", 0.f}}) < -6.0);
+        CHECK(change(380.0, {{"pedal", 1.f}}) < -6.0);
+        // In the middle it is halfway by pitch: the square root of heel times toe.
+        const double mid = std::sqrt(380.0 * 2300.0);
+        CHECK(change(mid, {}) == doctest::Approx(18.0).epsilon(0.1));
+        CHECK(change(mid, {}) > change(mid * 1.5, {}) + 3.0);
+        CHECK(change(mid, {}) > change(mid / 1.5, {}) + 3.0);
+        // The band goes up with the pedal all the way.
+        double before = 0.0;
+        for (float at : {0.f, 0.25f, 0.5f, 0.75f, 1.f}) {
+            double best = 0.0, top = -100.0;
+            for (double hz = 300.0; hz < 3000.0; hz *= 1.06) {
+                const double now = change(hz, {{"pedal", at}});
+                if (now > top) { top = now; best = hz; }
+            }
+            CHECK(best > before);
+            before = best;
+        }
+        // Heel and toe can be set.
+        CHECK(change(200.0, {{"pedal", 0.f}, {"heel", 200.f}}) == doctest::Approx(18.0).epsilon(0.12));
+        CHECK(change(4000.0, {{"pedal", 1.f}, {"toe", 4000.f}}) == doctest::Approx(18.0).epsilon(0.12));
+        // Sharper is narrower: the same distance from the middle is further down.
+        CHECK(change(mid * 1.4, {{"sharp", 10.f}}) < change(mid * 1.4, {{"sharp", 2.f}}) - 4.0);
+        CHECK(change(mid, {{"sharp", 10.f}}) == doctest::Approx(18.0).epsilon(0.1));
+        // Mix 0 is the sound that came in.
+        const auto ph = phrase(2.0);
+        const auto dry = render(*load("effects/wah.dsp", {{"mix", 0.f}}).processor, 2.0, &ph).audio;
+        double off = 0.0;
+        for (size_t i = 0; i < dry.numFrames(); ++i) off = std::max(off, std::abs(double(dry.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+
+        auto ref = render(*load("effects/wah.dsp", {{"pedal", 0.3f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("wah", ref.audio);
+        checkSpeed("wah", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
