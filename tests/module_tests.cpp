@@ -4426,6 +4426,47 @@ TEST_SUITE("modules") {
         CHECK(files >= 20);
     }
 
+    TEST_CASE("clipper: peaks are cut at the ceiling, what is under it passes untouched, and soft rounds the corner") {
+        auto with = [](std::map<std::string, float> p, const AudioData& in) {
+            return render(*load("effects/clipper.dsp", std::move(p)).processor, 1.0, &in).audio;
+        };
+        const double ceiling = std::pow(10.0, -6.0 / 20.0);
+        // A loud tone is cut flat at the ceiling, and that makes overtones.
+        const auto loud = sine(200.0, 1.0, 0.9);
+        const auto hard = with({{"ceiling", -6.f}, {"soft", 0.f}}, loud);
+        CHECK(allFinite(hard));
+        CHECK(peak(hard) <= ceiling * 1.001);
+        CHECK(peak(hard) > ceiling * 0.99);
+        CHECK(partialAt(hard, 600.0) > 0.03);
+        // A tone under the ceiling comes out exactly as it went in, soft or not, with no delay.
+        const auto quiet = sine(200.0, 1.0, 0.1);
+        for (float soft : {0.f, 1.f}) {
+            const auto same = with({{"ceiling", -6.f}, {"soft", soft}}, quiet);
+            for (size_t i = 0; i < quiet.numFrames(); i += 97) CHECK(same.channels[0][i] == doctest::Approx(quiet.channels[0][i]).epsilon(1e-5));
+        }
+        // Soft never passes the ceiling either, starts bending sooner, and has less of the high overtones.
+        const auto round = with({{"ceiling", -6.f}, {"soft", 1.f}}, loud);
+        CHECK(peak(round) <= ceiling * 1.001);
+        CHECK(partialAt(round, 200.0) < partialAt(hard, 200.0));
+        CHECK(partialAt(round, 3000.0) + partialAt(round, 3400.0) < (partialAt(hard, 3000.0) + partialAt(hard, 3400.0)) * 0.5);
+        // Gain pushes a quiet tone into the ceiling, and level turns the result up afterwards.
+        const auto pushed = with({{"ceiling", -6.f}, {"soft", 0.f}, {"gain", 20.f}}, quiet);
+        CHECK(peak(pushed) == doctest::Approx(ceiling).epsilon(0.01));
+        const auto up = with({{"ceiling", -6.f}, {"soft", 0.f}, {"gain", 20.f}, {"level", 3.f}}, quiet);
+        CHECK(peak(up) == doctest::Approx(ceiling * std::pow(10.0, 3.0 / 20.0)).epsilon(0.01));
+        // Listen plays only what was cut off: nothing for the quiet tone, the tips for the loud one.
+        CHECK(peak(with({{"ceiling", -6.f}, {"soft", 0.f}, {"listen", 1.f}}, quiet)) < 1e-6);
+        const auto tips = with({{"ceiling", -6.f}, {"soft", 0.f}, {"listen", 1.f}}, loud);
+        CHECK(peak(tips) == doctest::Approx(0.9 - ceiling).epsilon(0.02));
+
+        const auto in = phrase(3.0);
+        auto ref = render(*load("effects/clipper.dsp", {{"gain", 9.f}}).processor, 3.0, &in);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("clipper", ref.audio);
+        checkSpeed("clipper", ref);
+    }
+
     TEST_CASE("limiter: nothing passes the ceiling, quiet sound is left alone, and it says how late it is") {
         const double ceiling = std::pow(10.0, -1.0 / 20.0);
         const auto loud = phrase(2.0);

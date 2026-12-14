@@ -66,6 +66,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
 | Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
+| Clipper | `modules/effects/clipper.dsp` | Cuts the tops off peaks so drums and whole mixes can go louder with no pumping and no delay |
 | Tremolo | `modules/effects/tremolo.dsp` | The level rises and falls in time with the track's own clock, smooth or chopped; `pan` makes the sides take turns (auto-pan) |
 | Harmonic Tremolo | `modules/effects/harmtrem.dsp` | The lows and the highs rise and fall in turn, so the colour throbs while the loudness stays (depth, rate or division, split, spread) |
 | Pump | `modules/effects/pump.dsp` | Ducks the sound on every beat of the track's own clock and lets it swell back: sidechain pumping with no routing |
@@ -1177,6 +1178,24 @@ overtones make a bass line easier to follow.
 With `amount` at 0 and `low` at 1 the sound passes exactly as it came. Turn `listen` on to hear what is being
 added, set `frequency` just above the lowest notes of the part, and check the result on the smallest speaker
 you have. The Sub effect does the opposite job: it adds a tone below the note.
+
+### Clipper
+
+Cuts the tops off peaks. A limiter turns the whole sound down for a moment when a peak comes; a clipper
+leaves everything alone except the peak itself, which it flattens. On drums that is often the better trade:
+the hit loses a tip nobody hears, nothing pumps, and the track can go louder. It adds no delay, and anything
+under the ceiling passes exactly as it came. Pushed hard it is a distortion.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| gain | 0 to 24 dB | 0 | Turns the sound up into the clipper |
+| ceiling | -24 to 0 dB | -3 | The level nothing gets past |
+| soft | 0 to 1 | 0.3 | 0 cuts flat at the ceiling; higher starts rounding the peak off below it, which sounds smoother |
+| level | -24 to 12 dB | 0 | Turns the result up or down afterwards |
+| listen | Off, On | Off | On plays only what is being cut off |
+
+Turn `listen` on and bring `gain` up until you hear short ticks on the hits and nothing between them, then turn
+it off. If what you hear with `listen` on has pitch or words in it, it is cutting too much.
 
 ### Plate
 

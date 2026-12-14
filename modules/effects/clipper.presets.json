@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Shave the peaks", "values": {} },
+    { "name": "Drum group, louder", "values": { "gain": 6, "ceiling": -1, "soft": 0.2 } },
+    { "name": "Snare crack", "values": { "gain": 4, "ceiling": -6, "soft": 0, "level": 4 } },
+    { "name": "Soft knee on a mix", "values": { "gain": 3, "ceiling": -1, "soft": 0.8 } },
+    { "name": "Hard and flat", "values": { "gain": 9, "ceiling": -3, "soft": 0 } },
+    { "name": "808 into the red", "values": { "gain": 14, "ceiling": -6, "soft": 0.5, "level": 3 } },
+    { "name": "Square it off", "values": { "gain": 24, "ceiling": -12, "soft": 0, "level": 6 } }
+  ]
+}

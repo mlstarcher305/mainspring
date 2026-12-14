@@ -89,6 +89,7 @@ The bundled effects have them too:
 | Rotary | Slow, Fast, Brake, Overdriven, Guitar swirl, Gentle keys, Mono cabinet |
 | Exciter | Air, Presence, Open a dull voice, Wake an old sample, Crisp drums, Just a touch |
 | Bass Enhancer | Heard on a phone, Small speakers only, Follow the bass line, 808 that carries, Kick with a knock, Headroom back, Just a touch |
+| Clipper | Shave the peaks, Drum group, louder, Snare crack, Soft knee on a mix, Hard and flat, 808 into the red, Square it off |
 | Plate | Vocal plate, Snare plate, Short splash, Long and dark, Bright shimmer, Drum room stand-in, Wash |
 | Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
 | Dehum | 50 Hz hum, 60 Hz hum, 50 Hz, hum only, 60 Hz, hum only, 50 Hz, buzz too, 60 Hz, buzz too, Wide and safe |
