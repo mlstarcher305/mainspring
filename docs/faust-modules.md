@@ -85,6 +85,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
 | Rotary | `modules/effects/rotary.dsp` | A cabinet with a turning horn and drum: stop, slow or fast, with the wind-up between them, drive and two microphones |
 | Exciter | `modules/effects/exciter.dsp` | Adds overtones above the top of the sound, for air and presence an EQ cannot give: frequency, drive, amount, listen |
+| Bass Enhancer | `modules/effects/bassenhancer.dsp` | Adds overtones above the bass so it is heard on small speakers that cannot play the bottom itself |
 | Ring Mod | `modules/effects/ringmod.dsp` | Ring modulator and frequency shifter: bells, robots, shimmer and metal (mode, frequency, spread, mix) |
 | Resonator | `modules/effects/resonator.dsp` | Four tuned strings that ring a chord when sound passes through (note, chord, decay, tone, spread, mix) |
 | Pitch Shifter | `modules/effects/pitch.dsp` | Moves the sound up or down in pitch without changing its length (pitch, fine, grain, feedback, mix) |
@@ -1157,6 +1158,25 @@ only those back. It opens up a dull voice or an old sample where an EQ has nothi
 
 Turn `listen` on, set `frequency` and `drive` until what you hear is bright but not gritty, turn it off and
 bring `amount` up from zero until you miss it when the effect is bypassed.
+
+### Bass Enhancer
+
+Makes bass heard on speakers that cannot play it. The bottom of the sound is taken aside, pushed until it
+grows overtones above itself, and those are added back. A phone cannot play a 50 Hz note, but it plays the
+note's overtones at 100 and 150 Hz and the ear fills in the note under them. On big speakers the same
+overtones make a bass line easier to follow.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| frequency | 40 to 250 Hz | 90 | Only what is below this is used to make overtones |
+| drive | 0 to 1 | 0.5 | How hard that part is pushed: more drive, more overtones |
+| amount | 0 to 1 | 0.4 | How much of the new overtones is added |
+| low | 0 to 1 | 1 | How much of the real bottom stays: 1 all of it, 0 none, which gives headroom back |
+| listen | Off, On | Off | On plays only what is being added |
+
+With `amount` at 0 and `low` at 1 the sound passes exactly as it came. Turn `listen` on to hear what is being
+added, set `frequency` just above the lowest notes of the part, and check the result on the smallest speaker
+you have. The Sub effect does the opposite job: it adds a tone below the note.
 
 ### Plate
 

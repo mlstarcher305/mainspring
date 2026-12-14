@@ -938,6 +938,52 @@ TEST_SUITE("modules") {
         checkSpeed("exciter", ref);
     }
 
+    TEST_CASE("bass enhancer: the bottom grows overtones above itself, the rest is left alone, and the real bottom can go") {
+        const std::map<std::string, float> set = {{"frequency", 90.f}, {"drive", 0.5f}, {"amount", 0.5f}};
+        auto with = [&](std::map<std::string, float> more, const AudioData& in) {
+            auto p = set;
+            for (const auto& [k, v] : more) p[k] = v;
+            return render(*load("effects/bassenhancer.dsp", std::move(p)).processor, 1.0, &in).audio;
+        };
+        // A 60 Hz note grows overtones at 120 and 180 Hz, and the note itself stays about as loud.
+        const auto note = sine(60.0, 1.0, 0.4);
+        const auto r = with({}, note);
+        CHECK(allFinite(r));
+        CHECK(peak(r) < 1.0);
+        CHECK(partialAt(note, 120.0) < 1e-4);
+        CHECK(partialAt(r, 120.0) > 0.02);
+        CHECK(partialAt(r, 180.0) > 0.02);
+        CHECK(partialAt(r, 60.0) == doctest::Approx(0.4).epsilon(0.25));
+        // The fizz far above is not added.
+        CHECK(partialAt(r, 1500.0) < partialAt(r, 180.0) * 0.02);
+        // More drive, more overtones; amount 0 with all of the bottom changes nothing at all.
+        CHECK(partialAt(with({{"drive", 1.f}}, note), 180.0) + partialAt(with({{"drive", 1.f}}, note), 240.0)
+              > (partialAt(with({{"drive", 0.f}}, note), 180.0) + partialAt(with({{"drive", 0.f}}, note), 240.0)) * 1.3);
+        const auto none = with({{"amount", 0.f}}, note);
+        for (size_t i = 0; i < note.numFrames(); i += 97) CHECK(none.channels[0][i] == doctest::Approx(note.channels[0][i]).epsilon(1e-5));
+        // With `low` at 0 the note itself is mostly gone and its overtones are still there.
+        const auto small = with({{"low", 0.f}}, note);
+        CHECK(partialAt(small, 60.0) < 0.15);
+        CHECK(partialAt(small, 120.0) > 0.02);
+        // Listen plays only what is added.
+        const auto only = with({{"listen", 1.f}}, note);
+        CHECK(partialAt(only, 60.0) < 0.1);
+        CHECK(partialAt(only, 120.0) == doctest::Approx(partialAt(r, 120.0)).epsilon(0.3));
+        // A tone well above the frequency is left alone.
+        const auto mid = sine(1000.0, 1.0, 0.5);
+        const auto m = with({}, mid);
+        CHECK(partialAt(m, 1000.0) == doctest::Approx(0.5).epsilon(0.02));
+        CHECK(partialAt(m, 2000.0) < 0.002);
+        CHECK(partialAt(m, 3000.0) < 0.002);
+
+        const auto in = phrase(3.0);
+        auto ref = render(*load("effects/bassenhancer.dsp").processor, 3.0, &in);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("bassenhancer", ref.audio);
+        checkSpeed("bass enhancer", ref);
+    }
+
     TEST_CASE("synced cycles sit on the clock's beats wherever playback starts") {
         // Half a second of a 3 kHz tone at 120 BPM, with the clock starting half a beat in.
         auto from = [](const char* file, std::map<std::string, float> p, double startQuarter) {
