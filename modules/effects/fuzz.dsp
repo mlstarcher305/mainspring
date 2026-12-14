@@ -51,7 +51,7 @@ with {
 
 // Dark at one end, thin at the other, and both a little in the middle,
 // which leaves a dip where the two meet.
-voiced = _ <: fi.lowpass(2, 500) * (1 - tone) * 1.6, fi.highpass(2, 1400) * tone * 1.6 :> _;
+voiced = _ <: fi.lowpass(2, 500) * (1 - tone) * 0.7, fi.highpass(2, 1400) * tone * 0.7 :> _;
 
 box = fi.highpass(1, 60) : starved : folded : *(ba.db2linear(fuzz)) : ceiling : fi.dcblocker : voiced;
 

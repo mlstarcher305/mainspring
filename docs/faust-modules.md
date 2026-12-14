@@ -1698,6 +1698,12 @@ peak between -18.5 and -8 dBFS with the instrument's own settings, and four note
 -1 dBFS. A new instrument in `modules/instruments/` is checked the same way; set its level inside the voice and
 leave `volume` near -6 to -9 dB so the knob has room both ways.
 
+Effects are held to a similar rule, so adding one to a track does not make the track jump. With the settings an
+effect starts with, a played phrase has to come out within 5 dB of the level it went in at (Vowel, a narrow
+filter, may take away more). A new effect in `modules/effects/` is checked the same way; make up for what a
+drive or a filter does to the level inside the effect and leave its `level` or `mix` knob where it would
+naturally sit.
+
 ## Licences
 
 The modules are AGPL-3.0-or-later like the rest of Signalbox. They use these Faust library functions, all

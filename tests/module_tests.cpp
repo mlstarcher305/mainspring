@@ -608,12 +608,14 @@ TEST_SUITE("modules") {
     }
 
     TEST_CASE("tape: drive saturates without getting louder than full scale, tone darkens") {
-        // Quiet signals come up with drive (the curve is steepest near zero);
-        // a full-scale one still peaks at full scale.
+        // Quiet signals come up a little with drive (the curve is steepest near
+        // zero, and most of the push is taken back); a full-scale one stays
+        // under full scale.
         const auto quiet = sine(220.0, 1.0, 0.05);
         auto clean = render(*load("effects/tape.dsp", {{"drive", 0.f}, {"wow", 0.f}, {"tone", 1.f}}).processor, 1.0, &quiet);
         auto driven = render(*load("effects/tape.dsp", {{"drive", 1.f}, {"wow", 0.f}, {"tone", 1.f}}).processor, 1.0, &quiet);
-        CHECK(rms(driven.audio, 0.5, 1.0) > rms(clean.audio, 0.5, 1.0) * 2);
+        CHECK(rms(driven.audio, 0.5, 1.0) > rms(clean.audio, 0.5, 1.0) * 1.2);
+        CHECK(rms(driven.audio, 0.5, 1.0) < rms(clean.audio, 0.5, 1.0) * 2);
         const auto loud = sine(220.0, 1.0, 1.0);
         auto hot = render(*load("effects/tape.dsp", {{"drive", 1.f}, {"wow", 0.f}, {"tone", 1.f}}).processor, 1.0, &loud);
         CHECK(allFinite(hot.audio));
@@ -4590,6 +4592,24 @@ TEST_SUITE("modules") {
             CHECK(note > -18.5);
             CHECK(note < -8.0);
             CHECK(chord < -1.0);
+        }
+    }
+
+    TEST_CASE("the bundled effects keep about the level they are given") {
+        // Putting an effect on a track at the settings it starts with should not
+        // make the track jump: the same phrase comes out within about 5 dB of how
+        // it went in. Vowel is a narrow filter by nature and may take more away.
+        const auto in = phrase(4.0);
+        const double given = rms(in, 0.0, 4.0);
+        for (const auto& entry : fs::directory_iterator(fs::path(SIGNALBOX_MODULES_DIR) / "effects")) {
+            if (entry.path().extension() != ".dsp") continue;
+            const std::string name = entry.path().stem().string();
+            CAPTURE(name);
+            const auto out = render(*load("effects/" + name + ".dsp").processor, 4.0, &in).audio;
+            const double change = 20 * std::log10((rms(out, 0.0, 4.0) + 1e-9) / given);
+            CAPTURE(change);
+            CHECK(change < 5.0);
+            CHECK(change > (name == "vowel" ? -18.0 : -5.0));
         }
     }
 

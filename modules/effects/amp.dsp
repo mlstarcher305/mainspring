@@ -56,7 +56,7 @@ speaker = fi.highpass(2, pick(95, 70)) : fi.peak_eq(pick(4, 6), pick(150, 105), 
 box(x) = ba.if(cabinet > 1.5, x, speaker(x));
 
 // More gain is more grit, not more volume.
-even = 0.9 / (1 + gain * 2.2);
+even = 0.42 / (1 + gain * 2.2);
 
 side = first : second : stack : edge : power : box : *(even * level);
 

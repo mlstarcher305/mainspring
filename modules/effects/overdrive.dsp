@@ -38,7 +38,7 @@ with {
 };
 
 // Brings the level back: a full-scale sine comes out near the level it went in at.
-makeup = 1 / max(ma.tanh(push), 0.1) * (1 - 0.5 * min(drive / 48, 1));
+makeup = 1 / max(ma.tanh(push), 0.1) * (1 - 0.5 * min(drive / 48, 1)) * 0.36;
 
 top = 700 * pow(2, 4.5 * tone) : min(ma.SR * 0.45);
 

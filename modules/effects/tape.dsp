@@ -19,8 +19,10 @@ drive = hslider("[1]drive", 0.35, 0, 1, 0.01) : glide(0.02);
 wow   = hslider("[2]wow", 0.2, 0, 1, 0.01) : glide(0.05);
 tone  = hslider("[3]tone", 0.6, 0, 1, 0.01) : glide(0.05);
 
-// Saturation, scaled so a full-scale input still peaks at full scale.
-saturate(x) = ma.tanh(x * k) / ma.tanh(k) with { k = 1 + drive * 6; };
+// Saturation. Most of the gain that pushes the sound into the tape is taken
+// back afterwards, so turning drive up thickens the sound more than it
+// raises it.
+saturate(x) = ma.tanh(x * k) / pow(k, 0.75) with { k = 1 + drive * 6; };
 
 // Wow: two slow sines at unrelated rates move a short delay, so the pitch
 // drifts without an obvious repeating cycle. Up to about 1.5 ms of movement.
