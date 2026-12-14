@@ -840,6 +840,47 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_stepBass",
+    "method": "clocks.stepBass",
+    "description": "Put thirds and fifths in the bass where that makes the bass line move by step.\n\nAmong the chords that start in the stretch, one whose root leaps from the bass note before it gets its third or its fifth in the bass when that note lies a step (one or two semitones) from the bass note before and from the bass note after: C G Am becomes C G/B Am. Chords that already connect by step, chords that have a bass note of their own, and those no inversion helps are left alone, as are the first and last chord of the lane. With `roots` every bass note in the stretch is taken away instead, so the roots are back in the bass. The parts written from the chords (`clips.fromChords` with a bass part) and the Scale effect follow the bass notes. One undo step; nothing changes and no step is taken when no chord qualifies.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (C G Am F with the bass walking down): {\"clock\":\"a\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "roots": {
+          "type": "boolean",
+          "description": "True to take the bass notes away instead. Default false."
+        },
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "The quarter the change starts at. Default 0."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "The quarter it stops before. Default: the end."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_paceChords",
     "method": "clocks.paceChords",
     "description": "Spread a clock's chords out or pull them together.\n\nEvery chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A chord every two bars): {\"clock\":\"a\",\"factor\":2}",

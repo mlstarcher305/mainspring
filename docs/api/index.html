@@ -64,6 +64,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setKeyChanges">clocks.setKeyChanges</a>
 <a href="#clocks.setChords">clocks.setChords</a>
 <a href="#clocks.colourChords">clocks.colourChords</a>
+<a href="#clocks.stepBass">clocks.stepBass</a>
 <a href="#clocks.paceChords">clocks.paceChords</a>
 <a href="#clocks.repeatChords">clocks.repeatChords</a>
 <a href="#clocks.writeChords">clocks.writeChords</a>
@@ -1574,6 +1575,67 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;scale&quot;: &quot;major&quot;,
     &quot;name&quot;: &quot;C Major&quot;
   }
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.stepBass"><h3>clocks.stepBass</h3><p class="sum">Put thirds and fifths in the bass where that makes the bass line move by step.</p>
+<p class="desc">Among the chords that start in the stretch, one whose root leaps from the bass note before it gets its third or its fifth in the bass when that note lies a step (one or two semitones) from the bass note before and from the bass note after: C G Am becomes C G/B Am. Chords that already connect by step, chords that have a bass note of their own, and those no inversion helps are left alone, as are the first and last chord of the lane. With `roots` every bass note in the stretch is taken away instead, so the roots are back in the bass. The parts written from the chords (`clips.fromChords` with a bass part) and the Scale effect follow the bass notes. One undo step; nothing changes and no step is taken when no chord qualifies.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>roots</code></td><td><code>boolean</code></td><td>True to take the bass notes away instead. Default false.</td></tr>
+<tr><td><code>from</code></td><td><code>number</code></td><td>The quarter the change starts at. Default 0. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>The quarter it stops before. Default: the end. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">C G Am F with the bass walking down <span style="font-weight:400">(after clocks.setChords)</span></div>
+<pre>await ms.clocks.stepBass({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.stepBass&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;C&quot;
+    },
+    {
+      &quot;at&quot;: 4,
+      &quot;root&quot;: 7,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;bass&quot;: 11,
+      &quot;name&quot;: &quot;G/B&quot;
+    },
+    {
+      &quot;at&quot;: 8,
+      &quot;root&quot;: 9,
+      &quot;type&quot;: &quot;min&quot;,
+      &quot;name&quot;: &quot;Am&quot;
+    },
+    {
+      &quot;at&quot;: 12,
+      &quot;root&quot;: 5,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;F&quot;
+    }
+  ]
 }</pre></div></div>
 </section>
 <section class="m" id="clocks.paceChords"><h3>clocks.paceChords</h3><p class="sum">Spread a clock's chords out or pull them together.</p>

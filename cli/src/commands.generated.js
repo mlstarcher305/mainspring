@@ -833,6 +833,55 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "step-bass",
+    "method": "clocks.stepBass",
+    "summary": "Put thirds and fifths in the bass where that makes the bass line move by step.",
+    "description": "Among the chords that start in the stretch, one whose root leaps from the bass note before it gets its third or its fifth in the bass when that note lies a step (one or two semitones) from the bass note before and from the bass note after: C G Am becomes C G/B Am. Chords that already connect by step, chords that have a bass note of their own, and those no inversion helps are left alone, as are the first and last chord of the lane. With `roots` every bass note in the stretch is taken away instead, so the roots are back in the bass. The parts written from the chords (`clips.fromChords` with a bass part) and the Scale effect follow the bass notes. One undo step; nothing changes and no step is taken when no chord qualifies.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "roots",
+        "flag": "roots",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "True to take the bass notes away instead. Default false."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter the change starts at. Default 0."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter it stops before. Default: the end."
+      }
+    ],
+    "example": {
+      "name": "C G Am F with the bass walking down",
+      "argv": [
+        "clocks",
+        "step-bass",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "pace-chords",
     "method": "clocks.paceChords",
     "summary": "Spread a clock's chords out or pull them together.",

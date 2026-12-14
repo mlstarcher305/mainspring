@@ -1814,6 +1814,19 @@ export interface ClocksColourChordsParams {
 }
 /** Result of clocks.colourChords. */
 export type ClocksColourChordsResult = ClockState;
+/** Parameters of clocks.stepBass. */
+export interface ClocksStepBassParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** True to take the bass notes away instead. Default false. */
+    roots?: boolean;
+    /** The quarter the change starts at. Default 0. */
+    from?: number;
+    /** The quarter it stops before. Default: the end. */
+    to?: number;
+}
+/** Result of clocks.stepBass. */
+export type ClocksStepBassResult = ClockState;
 /** Parameters of clocks.paceChords. */
 export interface ClocksPaceChordsParams {
     /** The clock's id. */
@@ -5135,6 +5148,10 @@ export interface Methods {
         params: ClocksColourChordsParams;
         result: ClocksColourChordsResult;
     };
+    "clocks.stepBass": {
+        params: ClocksStepBassParams;
+        result: ClocksStepBassResult;
+    };
     "clocks.paceChords": {
         params: ClocksPaceChordsParams;
         result: ClocksPaceChordsResult;
@@ -6465,6 +6482,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         colourChords: (params: ClocksColourChordsParams) => Promise<ClocksColourChordsResult>;
+        /**
+         * Put thirds and fifths in the bass where that makes the bass line move by step.
+         * Among the chords that start in the stretch, one whose root leaps from the bass note before it gets its third or its fifth in the bass when that note lies a step (one or two semitones) from the bass note before and from the bass note after: C G Am becomes C G/B Am. Chords that already connect by step, chords that have a bass note of their own, and those no inversion helps are left alone, as are the first and last chord of the lane. With `roots` every bass note in the stretch is taken away instead, so the roots are back in the bass. The parts written from the chords (`clips.fromChords` with a bass part) and the Scale effect follow the bass notes. One undo step; nothing changes and no step is taken when no chord qualifies.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        stepBass: (params: ClocksStepBassParams) => Promise<ClocksStepBassResult>;
         /**
          * Spread a clock's chords out or pull them together.
          * Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.

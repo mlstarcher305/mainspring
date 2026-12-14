@@ -148,9 +148,17 @@ These chord tools are API methods too, so a script or an agent can shape a progr
 await sb.clocks.colourChords({ clock: 'a', colour: 'sevenths' });          // triads | sevenths | ninths, from?, to?
 await sb.clocks.paceChords({ clock: 'a', factor: 2 });                     // each chord twice as long, from?
 await sb.clocks.repeatChords({ clock: 'a', from: 0, to: 16, until: 64 });  // four bars fill sixteen
+await sb.clocks.stepBass({ clock: 'a' });                                  // C G Am becomes C G/B Am; roots: true undoes it
 ```
 
 Each returns the clock with its chords and is one undo step.
+
+**With the bass moving by step**, in the same **The chords from here on** submenu, looks for chords whose
+root leaps from the bass note before and puts the chord's third or fifth in the bass when that note lies a
+step from the bass notes on both sides: C G Am becomes C G/B Am, and F C Dm becomes F C/E Dm. Chords that
+already connect, chords with a bass note of their own and those no inversion helps stay as they are, and the
+item is grey when nothing would change. **With the roots in the bass** takes every bass note from there on
+away again. Bass parts written from the chords follow the bass notes.
 
 **Repeat the chords** fills the song with a progression written once. With a time selection it is **Repeat
 the selected chords**, and the chords of that stretch are written again and again after it; without one the

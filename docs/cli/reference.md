@@ -385,6 +385,25 @@ Example, c G Am F with the sevenths of C major:
 signalbox clocks colour-chords a
 ```
 
+### signalbox clocks step-bass
+
+Put thirds and fifths in the bass where that makes the bass line move by step.
+
+```
+signalbox clocks step-bass <clock> [--roots] [--from <number>] [--to <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--roots` (boolean): True to take the bass notes away instead. Default false.
+- `--from` (number): The quarter the change starts at. Default 0.
+- `--to` (number): The quarter it stops before. Default: the end.
+
+Example, c G Am F with the bass walking down:
+
+```sh
+signalbox clocks step-bass a
+```
+
 ### signalbox clocks pace-chords
 
 Spread a clock's chords out or pull them together.

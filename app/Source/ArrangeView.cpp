@@ -614,7 +614,13 @@ private:
             juce::PopupMenu pace;
             pace.addItem(850, "Twice as long each", later);
             pace.addItem(851, "Half as long each", later);
-            m.addSubMenu("The chords from here on", pace, later && !owner_.locked_);
+            // Ids 852, 853: thirds and fifths in the bass where the bass line then moves by step, or the roots back.
+            auto stepped = chords;
+            auto rooted = chords;
+            pace.addSeparator();
+            pace.addItem(852, "With the bass moving by step", stepBass(stepped, now.quarter, 1e18) > 0);
+            pace.addItem(853, "With the roots in the bass", stepBass(rooted, now.quarter, 1e18, true) > 0);
+            m.addSubMenu("The chords from here on", pace, !owner_.locked_);
         }
         // Ids 870, 871: the chords of the time selection (without one, every chord up to the end of the bar the
         // last one starts in) again and again, to the end of the song or to the next marker.
@@ -757,6 +763,7 @@ private:
             }
             else if (r >= 880 && r <= 882) colourChords(chords, colourFrom, colourTo, r - 880, colourRoot, colourMask);
             else if (r == 850 || r == 851) scaleChordTimes(chords, chords[i].quarter, r == 850 ? 2.0 : 0.5);
+            else if (r == 852 || r == 853) stepBass(chords, chords[i].quarter, 1e18, r == 853);
             else if (r == 1) chords.erase(chords.begin() + index);
             else if (r == 2) chords[i].type = "none";
             else if (r >= 700 && r - 700 < static_cast<int>(inKey.size())) {

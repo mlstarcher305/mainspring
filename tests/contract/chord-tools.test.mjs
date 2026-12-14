@@ -40,3 +40,18 @@ test('a progression is coloured by the key, paced, repeated, and each step undoe
     assert.equal((await s.rpc('clocks.paceChords', { clock })).error?.code, -32602);
     assert.equal((await s.rpc('clocks.colourChords', { clock: 'nope' })).error?.code, 1001);
   }));
+
+test('the bass walks by step under a progression, and the roots come back', () =>
+  withServer([], async (s) => {
+    const clock = (await ok(s, 'clocks.add', { bpm: 120 })).id;
+    await ok(s, 'clocks.writeChords', { clock, text: 'C G Am F' });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+    assert.deepEqual(names(await ok(s, 'clocks.stepBass', { clock })), ['0:C', '4:G/B', '8:Am', '12:F']);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before + 1);
+    // Nothing left to change: the same chords and no new undo step.
+    assert.deepEqual(names(await ok(s, 'clocks.stepBass', { clock })), ['0:C', '4:G/B', '8:Am', '12:F']);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before + 1);
+    assert.deepEqual(names(await ok(s, 'clocks.stepBass', { clock, roots: true })), ['0:C', '4:G', '8:Am', '12:F']);
+    assert.deepEqual(names(await ok(s, 'clocks.stepBass', { clock, from: 8 })), ['0:C', '4:G', '8:Am', '12:F']);
+    assert.equal((await s.rpc('clocks.stepBass', { clock: 'nothing' })).error?.code, 1001);
+  }));

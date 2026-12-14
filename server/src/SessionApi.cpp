@@ -636,6 +636,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
         return clockJson(clock(session_.state(), p["clock"]));
     });
+    api_.on("clocks.stepBass", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        std::vector<ChordPoint> chords = c.chords;
+        std::string error;
+        if (stepBass(chords, p.value("from", 0.0), p.value("to", 1e18), p.value("roots", false)) > 0 && !session_.setChords(c.id, std::move(chords), error))
+            throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
+        return clockJson(clock(session_.state(), p["clock"]));
+    });
     api_.on("clocks.paceChords", [this](const json& p, CallContext&) {
         const ClockInfo c = clock(session_.state(), p["clock"]);
         std::vector<ChordPoint> chords = c.chords;
