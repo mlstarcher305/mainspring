@@ -32,6 +32,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Tanpura | `modules/instruments/tanpura.dsp` | The drone of Indian classical music: four buzzing strings plucked in turn for as long as a key is held, tuned around the note played, 2 voices |
 | Pizzicato | `modules/instruments/pizzicato.dsp` | Orchestral strings plucked with the finger, on the body of violins, violas, cellos or basses, with a second player a touch late and out of tune, 8 voices |
 | Mandolin | `modules/instruments/mandolin.dsp` | Strings in pairs, picked hard: mandolin, bouzouki and twelve-string, with a tremolo that starts by itself on held notes, 8 voices |
+| Slide Guitar | `modules/instruments/slideguitar.dsp` | One steel string under a slide: lap steel and bottleneck guitar, with scoops into notes, slides between held ones and a bar that shakes, one note at a time |
 | Electric Guitar | `modules/instruments/electricguitar.dsp` | A solid electric guitar plugged straight in: neck or bridge pickup, a tone knob, palm mutes and a little crunch, ready for the Amp, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
@@ -298,6 +299,29 @@ on after it stops, so set `tuning` to the home note of the piece.
 | volume | -60 to 6 dB | -6 | Output level |
 
 Sliding up on a note (MPE timbre) makes that note buzz more. Kind: Plucked.
+
+### Slide Guitar
+
+One steel string under a slide: the cry of a lap steel, a bottleneck blues guitar, a Hawaiian guitar. It plays
+one note at a time. Each picked note is scooped up into from a little below, the way a slide arrives. Play a new
+key while the last is still down and the bar slides there without picking again; hold a note and the bar starts
+to shake. The string rings for as long as the key is held.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| glide | 0 to 1.5 s | 0.15 | How long the bar takes to slide to the next note |
+| scoop | 0 to 7 st | 1 | How far below a picked note starts. It is on the note in about a fifth of a second |
+| vibrato | 0 to 1 | 0.4 | How far the bar shakes on a held note, up to a third of a semitone. Pressure adds to it |
+| wait | 0 to 2 s | 0.3 | How long a note is held before the shaking starts |
+| bright | 0 to 1 | 0.6 | How bright the pick and the pickup are |
+| ring | 0.5 to 20 s | 8 | How long the string rings while the key is held |
+| bar | 0 to 1 | 0.3 | How much of the hiss of steel on string is heard while the bar moves |
+| drive | 0 to 1 | 0.2 | Pushes the sound into a soft ceiling, as a small amp would. 0 is clean |
+| release | 0.01 to 3 s | 0.3 | How fast the note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+What is ringing bends with the bar, so a slide between two overlapping keys carries the note along and gets
+quieter as a real one does. Let go between notes to pick again. Amp and Spring after it are the classic chain.
 
 ### Mandolin
 

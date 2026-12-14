@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Lap steel", "values": {} },
+    { "name": "Hawaiian", "values": { "glide": 0.25, "scoop": 2, "vibrato": 0.7, "wait": 0.2, "bright": 0.5, "drive": 0 } },
+    { "name": "Bottleneck blues", "values": { "glide": 0.1, "scoop": 1.5, "vibrato": 0.5, "bright": 0.75, "drive": 0.6, "bar": 0.6, "ring": 5 } },
+    { "name": "Country cry", "values": { "glide": 0.3, "scoop": 0.5, "vibrato": 0.25, "wait": 0.5, "bright": 0.7, "drive": 0.1 } },
+    { "name": "Long slow slides", "values": { "glide": 0.9, "scoop": 0, "vibrato": 0.3, "ring": 14 } },
+    { "name": "Clean, no scoop", "values": { "scoop": 0, "glide": 0.06, "vibrato": 0.2, "drive": 0, "bar": 0.1 } },
+    { "name": "Dirty and dark", "values": { "bright": 0.3, "drive": 0.9, "scoop": 2.5, "bar": 0.5 } },
+    { "name": "Dobro", "values": { "bright": 0.9, "ring": 3.5, "drive": 0, "scoop": 1, "vibrato": 0.3, "glide": 0.12 } }
+  ]
+}

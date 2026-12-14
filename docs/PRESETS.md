@@ -70,6 +70,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Tanpura | Pa tuning, Ma tuning, Ni tuning, Slow and deep, Quick and bright, Soft, little buzz, Full bloom |
 | Pizzicato | Violins, Violas, Cellos, Basses, One violin, Jazz bass, plucked, Big loose section, Tight and dry, Snap pizzicato, Soft and dark |
 | Mandolin | Mandolin, No tremolo, Fast tremolo, at once, Slow Italian tremolo, Bouzouki, Twelve-string, Honky pair, Soft thumb, Dry and short |
+| Slide Guitar | Lap steel, Hawaiian, Bottleneck blues, Country cry, Long slow slides, Clean, no scoop, Dirty and dark, Dobro |
 | Electric Guitar | Clean, both pickups, Neck, warm, Bridge, bright, Palm muted chug, Crunch chords, Jazz box, Funk scratch, Long singing lead |
 | Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
 | Synth Pluck | Pluck, Trance arp, Soft bell pluck, Tight sequence, Acid tick, Hollow marimba, Wide and long, Deep stab |

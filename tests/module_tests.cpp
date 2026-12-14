@@ -6315,6 +6315,82 @@ TEST_SUITE("modules") {
         checkSpeed("mixbus", ref);
     }
 
+    TEST_CASE("slideguitar: one string under a slide, scooped into, slid between held notes, with a bar that shakes") {
+        auto m = load("instruments/slideguitar.dsp");
+        CHECK(m.voices == 1);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> plain{{"scoop", 0.f}, {"vibrato", 0.f}, {"bar", 0.f}, {"drive", 0.f}};
+        auto play = [&](std::map<std::string, float> more, std::vector<Note> notes = {{0.1, 1.7, 57, 100}}) {
+            auto p = plain;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/slideguitar.dsp", std::move(p)).processor, 2.0, nullptr, std::move(notes));
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        auto part = [](const AudioData& x, double from, double to) {
+            AudioData y;
+            y.sampleRate = x.sampleRate;
+            y.channels.emplace_back(x.channels[0].begin() + static_cast<long>(from * kRate), x.channels[0].begin() + static_cast<long>(to * kRate));
+            return y;
+        };
+        const auto a = play({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.2, 0.6) > 0.02);
+        CHECK(pitchOf(a, 0.3, 0.6) == doctest::Approx(220.0).epsilon(0.01));
+        CHECK(pitchOf(play({}, {{0.1, 1.7, 64, 100}}), 0.3, 0.6) == doctest::Approx(329.63).epsilon(0.01));
+        // The string rings for as long as the key is held and stops soon after.
+        CHECK(rms(a, 1.4, 1.7) > rms(a, 0.2, 0.5) * 0.15);
+        CHECK(rms(a, 1.95, 2.0) < rms(a, 1.4, 1.7) * 0.2);
+        CHECK(rms(play({{"ring", 0.5f}}), 1.4, 1.7) < rms(a, 1.4, 1.7) * 0.05);
+        // The scoop: a picked note starts below and is on the note a moment later.
+        const auto scooped = play({{"scoop", 5.f}});
+        auto cycles = [](const AudioData& x, double from, double to) {
+            int n = 0;
+            const auto& c = x.channels[0];
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i) n += c[i - 1] <= 0.0f && c[i] > 0.0f;
+            return n;
+        };
+        CHECK(cycles(scooped, 0.1, 0.2) <= cycles(a, 0.1, 0.2) - 2);
+        CHECK(pitchOf(scooped, 0.6, 0.9) == doctest::Approx(220.0).epsilon(0.01));
+        // A second key over the first: the bar slides there, and with a long glide it is still on its way.
+        const std::vector<Note> two{{0.1, 1.0, 57, 100}, {0.8, 1.9, 64, 100}};
+        const auto slow = play({{"glide", 1.f}}, two), quick = play({{"glide", 0.03f}}, two);
+        CHECK(pitchOf(slow, 0.5, 0.75) == doctest::Approx(220.0).epsilon(0.01));
+        const double onTheWay = pitchOf(slow, 0.95, 1.05, 150, 500);
+        CHECK(onTheWay > 230.0);
+        CHECK(onTheWay < 320.0);
+        CHECK(pitchOf(slow, 1.7, 1.95) > 312.0);
+        CHECK(pitchOf(slow, 1.7, 1.95) < 331.0);
+        CHECK(pitchOf(quick, 0.95, 1.05, 150, 500) == doctest::Approx(329.63).epsilon(0.015));
+        // What was ringing bends with the bar: the second note is there without having to be loud again.
+        CHECK(rms(slow, 1.5, 1.8) > rms(slow, 0.5, 0.75) * 0.2);
+        // The bar hisses while it moves and is silent when it is still.
+        auto hissed = play({{"glide", 1.f}, {"bar", 1.f}}, two);
+        for (size_t i = 0; i < hissed.channels[0].size(); ++i) hissed.channels[0][i] -= slow.channels[0][i];
+        CHECK(rms(hissed, 0.9, 1.1) > 0.0005);
+        CHECK(rms(hissed, 0.4, 0.75) < rms(hissed, 0.9, 1.1) * 0.02);
+        // The bar shakes on a held note after a wait.
+        const auto v = play({{"vibrato", 1.f}, {"wait", 0.8f}});
+        CHECK(partialAt(part(v, 0.2, 0.45), 220.0) == doctest::Approx(partialAt(part(a, 0.2, 0.45), 220.0)).epsilon(0.05));
+        CHECK(partialAt(part(v, 1.0, 1.7), 220.0) < partialAt(part(a, 1.0, 1.7), 220.0) * 0.9);
+        // Brighter has more high up; drive bends the sound and holds a loud note back.
+        auto edge = [](const AudioData& x) { return (partialAt(x, 1760.0) + partialAt(x, 2200.0) + partialAt(x, 2640.0)) / partialAt(x, 220.0); };
+        CHECK(edge(play({{"bright", 1.f}})) > edge(play({{"bright", 0.f}})) * 2);
+        const auto driven = play({{"drive", 1.f}});
+        CHECK(rms(driven, 1.0, 1.5) > rms(a, 1.0, 1.5) * 1.5);
+        CHECK(rms(driven, 0.12, 0.2) / rms(driven, 1.0, 1.5) < rms(a, 0.12, 0.2) / rms(a, 1.0, 1.5) * 0.8);
+        // A soft note is quieter than a hard one.
+        CHECK(rms(play({}, {{0.1, 1.7, 57, 30}}), 0.2, 0.6) < rms(a, 0.2, 0.6) * 0.6);
+
+        auto ref = render(*load("instruments/slideguitar.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.8, 52, 100}, {0.6, 1.4, 57, 90}, {1.2, 2.0, 59, 110}, {2.1, 2.8, 64, 100}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("slideguitar", ref.audio);
+        checkSpeed("slideguitar", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
