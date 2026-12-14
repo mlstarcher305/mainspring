@@ -80,6 +80,18 @@ export async function setLooperPlayback(ms, looper, which, on) {
 }
 
 /**
+ * Waits until the engine has run `count` more audio blocks (two seconds at most; not at all when
+ * no audio runs). A device only sees the latest value of a control at each block, so two changes
+ * sent one after the other can reach it as one.
+ */
+export async function audioBlocks(ms, count) {
+  const blocks = async () => (await ms.performance.get()).blocks ?? 0;
+  const from = await blocks();
+  if (!(from > 0)) return;
+  for (let i = 0; i < 100 && (await blocks()) < from + count; ++i) await new Promise((r) => setTimeout(r, 20));
+}
+
+/**
  * Takes a looper's last dub out, or puts it back. `dub` is the looper's "dub" readout value
  * (1 can undo, 2 undone). The control acts on a change (to 1 undoes, to 0 redoes), so it is
  * moved to the other side first when it already sits where it has to end up.
@@ -88,7 +100,10 @@ export async function undoLastDub(ms, looper, dub) {
   const set = (value) => ms.mixer.setParameter({ strip: looper.strip, slot: looper.slot, id: 'undo', value });
   if (dub === 1) {
     const { parameters } = await ms.mixer.parameters({ strip: looper.strip, slot: looper.slot });
-    if (Math.round(parameters.find((p) => p.id === 'undo')?.value ?? 0) === 1) await set(0);
+    if (Math.round(parameters.find((p) => p.id === 'undo')?.value ?? 0) === 1) {
+      await set(0);
+      await audioBlocks(ms, 2);
+    }
     await set(1);
   } else if (dub === 2) {
     await set(0);
