@@ -3627,12 +3627,27 @@ export interface MarkersWriteFormParams {
     clock?: ClockId;
     /** Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0. */
     at?: number;
+    /** `true` also removes the markers after the end of the form, so a changed form replaces the old one whole. Default `false`: only markers inside the stretch the form covers go. */
+    replace?: boolean;
 }
 /** Result of markers.writeForm. */
 export type MarkersWriteFormResult = {
     clock: ClockId;
     /** The new markers in order, the End marker last. */
     markers: Marker[];
+};
+/** Parameters of markers.form. */
+export interface MarkersFormParams {
+    /** The clock whose bars are counted. The first clock when left out. */
+    clock?: ClockId;
+}
+/** Result of markers.form. */
+export type MarkersFormResult = {
+    clock: ClockId;
+    /** The form, sections separated by ` | `. */
+    text: string;
+    /** Where the first marker is, in seconds; 0 when there are none. */
+    at: number;
 };
 /** Parameters of markers.update. */
 export interface MarkersUpdateParams {
@@ -3678,6 +3693,19 @@ export interface MarkersFillSectionsParams {
 export type MarkersFillSectionsResult = {
     /** How many other sections were filled. */
     sections: number;
+    marker: Marker;
+};
+/** Parameters of markers.transposeSection. */
+export interface MarkersTransposeSectionParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** How far to move, -24 to 24, not 0. */
+    semitones: number;
+}
+/** Result of markers.transposeSection. */
+export type MarkersTransposeSectionResult = {
+    /** How many clips had notes moved. */
+    clips: number;
     marker: Marker;
 };
 /** Parameters of markers.removeSection. */
@@ -5499,6 +5527,10 @@ export interface Methods {
         params: MarkersWriteFormParams;
         result: MarkersWriteFormResult;
     };
+    "markers.form": {
+        params: MarkersFormParams;
+        result: MarkersFormResult;
+    };
     "markers.update": {
         params: MarkersUpdateParams;
         result: MarkersUpdateResult;
@@ -5514,6 +5546,10 @@ export interface Methods {
     "markers.fillSections": {
         params: MarkersFillSectionsParams;
         result: MarkersFillSectionsResult;
+    };
+    "markers.transposeSection": {
+        params: MarkersTransposeSectionParams;
+        result: MarkersTransposeSectionResult;
     };
     "markers.removeSection": {
         params: MarkersRemoveSectionParams;
@@ -7245,6 +7281,12 @@ export declare class GeneratedApi {
          */
         writeForm: (params: MarkersWriteFormParams) => Promise<MarkersWriteFormResult>;
         /**
+         * Read the song's sections back as text.
+         * The markers as a form, `Intro 4 | Verse 8 | Chorus 8`: each marker's name and how many bars of the clock lie between it and the next marker (to the nearest bar, one at least). A last marker named `End` closes the form and is not a section; without one, the last section runs to the end of the last clip, and has no number when nothing follows its marker. Change the text and hand it to `markers.writeForm` with `at` to lay the song out again. Changes nothing. `text` is empty when the project has no markers.
+         * Errors: NotFound, InvalidValue.
+         */
+        form: (params?: MarkersFormParams) => Promise<MarkersFormResult>;
+        /**
          * Rename, move or recolour a marker.
          * Undoable. Only the fields given change.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -7268,6 +7310,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         fillSections: (params: MarkersFillSectionsParams) => Promise<MarkersFillSectionsResult>;
+        /**
+         * Move one section up or down by semitones: its notes and its chords.
+         * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay; audio clips are not changed. One undo step. Refused when the marker starts no section.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        transposeSection: (params: MarkersTransposeSectionParams) => Promise<MarkersTransposeSectionResult>;
         /**
          * Take a section out: the stretch from a marker to the next one, with the marker.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.

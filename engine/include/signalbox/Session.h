@@ -857,6 +857,14 @@ public:
     // edges are cut there. Markers, chords and tempo stay. One undo step.
     // Returns how many sections were filled, or -1 with a reason.
     int fillSameSections(const std::string& markerId, std::string& error);
+    // Moves one section up or down by semitones (1..24 either way): the notes
+    // of the MIDI clips in it on the tracks that transpose with the song (not
+    // drums), and the chords over it on every clock. Clips that cross the
+    // section's edges are cut there, a linked clip in it becomes its own, and
+    // the chord lane gets a chord at each edge where one is needed so the
+    // chords outside read as before. Keys stay. One undo step. Returns how
+    // many clips moved, or -1 with a reason.
+    int transposeSection(const std::string& markerId, int semitones, std::string& error);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with
@@ -1041,7 +1049,17 @@ public:
     // last section ends. Markers that were inside that stretch go. Sections of
     // the same name share a colour. One undo step. Returns the new markers'
     // ids in order (the End marker last); empty with `error` when refused.
-    std::vector<std::string> writeSongForm(const std::string& clock, const std::string& text, double atSeconds, std::string& error);
+    // With `replaceLater`, every marker from the form's start on goes, also
+    // those after its end: the way to write a changed form over the old one.
+    std::vector<std::string> writeSongForm(const std::string& clock, const std::string& text, double atSeconds, std::string& error,
+                                           bool replaceLater = false);
+    // The other way round: the markers read back as a form, "Intro 4 | Verse
+    // 8", in bars of `clock` (to the nearest bar, one at least). A last marker
+    // named "End" closes the form and is not a section; without it the last
+    // section runs to the end of the last clip, or has no number when nothing
+    // follows it. `atSeconds` is where the first marker is. Empty when there
+    // are no markers or no such clock.
+    std::string songForm(const std::string& clock, double& atSeconds) const;
     bool removeMarker(const std::string& id);
     // Bumped by every marker change (to notice them without a listener).
     uint64_t markersGeneration() const { return markersGen_; }

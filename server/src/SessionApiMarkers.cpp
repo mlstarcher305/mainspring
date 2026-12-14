@@ -39,11 +39,19 @@ void SessionApi::bindMarkers() {
         if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
         const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
         std::string error;
-        const auto ids = session_.writeSongForm(clockId, p["text"].get<std::string>(), p.value("at", 0.0), error);
+        const auto ids = session_.writeSongForm(clockId, p["text"].get<std::string>(), p.value("at", 0.0), error, p.value("replace", false));
         if (ids.empty()) throw ApiError(errc::InvalidValue, error);
         json made = json::array();
         for (const auto& id : ids) made.push_back(markerJson(find(id)));
         return json{{"clock", clockId}, {"markers", made}};
+    });
+    api_.on("markers.form", [this](const json& p, CallContext&) {
+        const SessionState state = session_.state();
+        if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
+        const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
+        double at = 0.0;
+        const std::string text = session_.songForm(clockId, at);
+        return json{{"clock", clockId}, {"text", text}, {"at", at}};
     });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {
         MarkerInfo m = find(p["id"].get<std::string>());
@@ -71,6 +79,14 @@ void SessionApi::bindMarkers() {
         const int filled = session_.fillSameSections(id, error);
         if (filled < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"sections", filled}, {"marker", markerJson(find(id))}};
+    });
+    api_.on("markers.transposeSection", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error;
+        const int clips = session_.transposeSection(id, p["semitones"].get<int>(), error);
+        if (clips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"clips", clips}, {"marker", markerJson(find(id))}};
     });
     api_.on("markers.removeSection", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();

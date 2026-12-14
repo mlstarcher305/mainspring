@@ -36,3 +36,29 @@ test('a typed form lays out markers, replaces the ones in its way and makes sect
     assert.match((await s.rpc('markers.writeForm', { text: 'Verse 0' })).error.message, /1 to 999 bars/);
     assert.ok((await s.rpc('markers.writeForm', { text: 'Verse 8', clock: 'nope' })).error);
   }));
+
+test('the form is read back from the markers and can be written again', () =>
+  withServer([], async (s) => {
+    assert.deepEqual(await ok(s, 'markers.form', {}), { clock: (await ok(s, 'clocks.list', {})).clocks[0].id, text: '', at: 0 });
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    await ok(s, 'markers.writeForm', { text: 'Intro 2 | Verse 4 | Chorus 4', clock: clock.id, at: 4 });
+    let form = await ok(s, 'markers.form', { clock: clock.id });
+    assert.equal(form.text, 'Intro 2 | Verse 4 | Chorus 4');
+    assert.equal(form.at, 4);
+    // A longer verse, written from where the form starts: the chorus moves four bars later.
+    const again = await ok(s, 'markers.writeForm', { text: form.text.replace('Verse 4', 'Verse 8'), clock: clock.id, at: form.at });
+    assert.equal(again.markers[2].seconds, 4 + 10 * 2);
+    form = await ok(s, 'markers.form', { clock: clock.id });
+    assert.equal(form.text, 'Intro 2 | Verse 8 | Chorus 4');
+    // A shorter form leaves the old End marker behind unless it replaces the rest.
+    const short = { text: 'Intro 2 | Verse 2', clock: clock.id, at: form.at };
+    await ok(s, 'markers.writeForm', short);
+    assert.equal((await ok(s, 'markers.list', {})).markers.length, 5);
+    await ok(s, 'project.undo', {});
+    await ok(s, 'markers.writeForm', { ...short, replace: true });
+    assert.equal((await ok(s, 'markers.form', { clock: clock.id })).text, 'Intro 2 | Verse 2');
+    await ok(s, 'project.undo', {});
+    // Without an End marker the last section has no number until a clip gives it an end.
+    await ok(s, 'markers.remove', { id: again.markers[3].id });
+    assert.equal((await ok(s, 'markers.form', { clock: clock.id })).text, 'Intro 2 | Verse 8 | Chorus');
+  }));

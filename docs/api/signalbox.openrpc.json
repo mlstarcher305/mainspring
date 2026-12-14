@@ -21473,6 +21473,14 @@
             "type": "number",
             "minimum": 0
           }
+        },
+        {
+          "name": "replace",
+          "description": "`true` also removes the markers after the end of the form, so a changed form replaces the old one whole. Default `false`: only markers inside the stretch the form covers go.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
         }
       ],
       "result": {
@@ -21578,6 +21586,97 @@
             }
           ],
           "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "markers.form",
+      "summary": "Read the song's sections back as text.",
+      "description": "The markers as a form, `Intro 4 | Verse 8 | Chorus 8`: each marker's name and how many bars of the clock lie between it and the next marker (to the nearest bar, one at least). A last marker named `End` closes the form and is not a section; without one, the last section runs to the end of the last clip, and has no number when nothing follows its marker. Change the text and hand it to `markers.writeForm` with `at` to lay the song out again. Changes nothing. `text` is empty when the project has no markers.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock whose bars are counted. The first clock when left out.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "clock",
+            "text",
+            "at"
+          ],
+          "properties": {
+            "clock": {
+              "$ref": "#/components/schemas/ClockId"
+            },
+            "text": {
+              "type": "string",
+              "description": "The form, sections separated by ` | `."
+            },
+            "at": {
+              "type": "number",
+              "description": "Where the first marker is, in seconds; 0 when there are none."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Two sections and an End marker at 120 BPM in 4/4",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 2,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 10,
+                "name": "Chorus"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 26,
+                "name": "End"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clock": "a",
+              "text": "Verse 4 | Chorus 8",
+              "at": 2
+            }
+          },
+          "x-check": [
+            "/clock",
+            "/text",
+            "/at"
+          ]
         }
       ]
     },
@@ -22019,6 +22118,144 @@
             {
               "name": "id",
               "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "markers.transposeSection",
+      "summary": "Move one section up or down by semitones: its notes and its chords.",
+      "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay; audio clips are not changed. One undo step. Refused when the marker starts no section.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the section starts at.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "semitones",
+          "description": "How far to move, -24 to 24, not 0.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": -24,
+            "maximum": 24
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clips",
+            "marker"
+          ],
+          "properties": {
+            "clips": {
+              "type": "integer",
+              "description": "How many clips had notes moved."
+            },
+            "marker": {
+              "$ref": "#/components/schemas/Marker"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The second half of a clip up a tone",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            },
+            {
+              "name": "semitones",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 8,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 4,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 2,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": 1,
+              "marker": {
+                "id": "m1",
+                "name": "Chorus",
+                "seconds": 2,
+                "colour": null
+              }
+            }
+          },
+          "x-check": [
+            "/clips",
+            "/marker/name"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "m9"
+            },
+            {
+              "name": "semitones",
+              "value": 2
             }
           ],
           "x-error": 1001

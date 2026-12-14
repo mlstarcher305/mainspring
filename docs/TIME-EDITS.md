@@ -72,6 +72,11 @@ Right-click a marker:
   (with their automation when automation follows clips); markers, chords and tempo stay. Over the API this is
   `markers.fillSections {id}`, which returns how many sections were filled.
 
+- **Transpose this section** moves the notes of the MIDI clips in the section, and the chords over it, up or
+  down a semitone, a whole tone or an octave: the last chorus a tone higher. Drum tracks and audio clips are
+  left alone, the key stays, and clips that cross the section's edges are cut there. Over the API this is
+  `markers.transposeSection {id, semitones}`.
+
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.
 
@@ -82,6 +87,12 @@ after the place clicked, and one named End closes the last part. Parts with the 
 colour, a part with no number gets eight bars, and markers that were in the way go. Over the API this is
 `markers.writeForm {text, clock?, at?}`; the reader behind it is `parseSongForm` in
 `engine/include/signalbox/SongForm.h`.
+
+Once there are markers, the same menu has **Edit the song's sections...**: the form the markers make now is
+already in the box (`Intro 4 | Verse 8 | Chorus 8`), so making the second verse twice as long or adding a
+bridge is a matter of changing the text. It is written again from the first marker and replaces every marker there was. Only the markers move;
+clips stay where they are. Over the API, `markers.form {clock?}` returns `{clock, text, at}` to change and
+hand back to `markers.writeForm` with `replace: true`, which also clears the markers after the new form's end.
 
 ```js
 const { marker } = await sb.markers.duplicateSection({ id: "m2" });  // the copy's marker

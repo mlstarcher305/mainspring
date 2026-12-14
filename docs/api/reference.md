@@ -12934,6 +12934,7 @@ Lay a song's form out as markers, written as text. Takes the sections of a song 
 | `text` | `string` | yes | The sections, for example `Intro 4 | Verse 8 | Chorus 8`. (1 to 4000 characters) |
 | `clock` | `ClockId` | no | The clock whose bars are counted. The first clock when left out. (1 to 64 characters) |
 | `at` | `number` | no | Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0. (≥ 0) |
+| `replace` | `boolean` | no | `true` also removes the markers after the end of the form, so a changed form replaces the old one whole. Default `false`: only markers inside the stretch the form covers go. |
 
 Result: `{ clock: ClockId; /** The new markers in order, the End marker last. */ markers: Marker[]; }`
 
@@ -13017,6 +13018,43 @@ await ms.markers.writeForm({ text: " | " });
 
 ```json
 // error 1004
+```
+
+### markers.form
+
+Read the song's sections back as text. The markers as a form, `Intro 4 | Verse 8 | Chorus 8`: each marker's name and how many bars of the clock lie between it and the next marker (to the nearest bar, one at least). A last marker named `End` closes the form and is not a section; without one, the last section runs to the end of the last clip, and has no number when nothing follows its marker. Change the text and hand it to `markers.writeForm` with `at` to lay the song out again. Changes nothing. `text` is empty when the project has no markers.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | no | The clock whose bars are counted. The first clock when left out. (1 to 64 characters) |
+
+Result: `{ clock: ClockId; /** The form, sections separated by ` | `. */ text: string; /** Where the first marker is, in seconds; 0 when there are none. */ at: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Two sections and an End marker at 120 BPM in 4/4 (after markers.add, markers.add, markers.add):
+
+```ts
+await ms.markers.form();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.form",
+  "params": {}
+}
+```
+
+```json
+{
+  "clock": "a",
+  "text": "Verse 4 | Chorus 8",
+  "at": 2
+}
 ```
 
 ### markers.update
@@ -13251,6 +13289,75 @@ await ms.markers.fillSections({ id: "m9" });
   "method": "markers.fillSections",
   "params": {
     "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.transposeSection
+
+Move one section up or down by semitones: its notes and its chords. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay; audio clips are not changed. One undo step. Refused when the marker starts no section.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `semitones` | `number` | yes | How far to move, -24 to 24, not 0. (≥ -24, ≤ 24) |
+
+Result: `{ /** How many clips had notes moved. */ clips: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The second half of a clip up a tone (after clips.addMidi, markers.add):
+
+```ts
+await ms.markers.transposeSection({ id: "m1", semitones: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.transposeSection",
+  "params": {
+    "id": "m1",
+    "semitones": 2
+  }
+}
+```
+
+```json
+{
+  "clips": 1,
+  "marker": {
+    "id": "m1",
+    "name": "Chorus",
+    "seconds": 2,
+    "colour": null
+  }
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.transposeSection({ id: "m9", semitones: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.transposeSection",
+  "params": {
+    "id": "m9",
+    "semitones": 2
   }
 }
 ```

@@ -1334,6 +1334,11 @@ describe("markers.writeForm", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.writeForm", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.form", () => {
+  test("example: Two sections and an End marker at 120 BPM in 4/4", () => withServer([{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":10,"name":"Chorus"}},{"method":"markers.add","params":{"seconds":26,"name":"End"}}], (s) => expectResult(s, "markers.form", {}, {"clock":"a","text":"Verse 4 | Chorus 8","at":2}, ["/clock","/text","/at"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.form", { notAParam: 1 }, -32602)));
+});
+
 describe("markers.update", () => {
   test("example: Move a marker", () => withServer([{"method":"markers.add","params":{"seconds":32,"name":"Chorus"}}], (s) => expectResult(s, "markers.update", {"id":"m1","seconds":40}, {"id":"m1","name":"Chorus","seconds":40,"colour":null}, ["/seconds","/name"])));
   test("emits markers.changed", () => withServer([{"method":"markers.add","params":{"seconds":32,"name":"Chorus"}}], (s) => expectEvent(s, "markers.update", {"id":"m1","seconds":40}, "markers.changed")));
@@ -1364,6 +1369,14 @@ describe("markers.fillSections", () => {
   test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.fillSections", {"id":"m9"}, 1001)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.fillSections", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.fillSections", { notAParam: 1 }, -32602)));
+});
+
+describe("markers.transposeSection", () => {
+  test("example: The second half of a clip up a tone", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":4,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}}], (s) => expectResult(s, "markers.transposeSection", {"id":"m1","semitones":2}, {"clips":1,"marker":{"id":"m1","name":"Chorus","seconds":2,"colour":null}}, ["/clips","/marker/name"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":4,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"markers.add","params":{"seconds":2,"name":"Chorus"}}], (s) => expectEvent(s, "markers.transposeSection", {"id":"m1","semitones":2}, "clips.changed")));
+  test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.transposeSection", {"id":"m9","semitones":2}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.transposeSection", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.transposeSection", { notAParam: 1 }, -32602)));
 });
 
 describe("markers.removeSection", () => {

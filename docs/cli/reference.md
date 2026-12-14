@@ -3044,17 +3044,34 @@ signalbox markers add 32 --name Chorus
 Lay a song's form out as markers, written as text.
 
 ```
-signalbox markers write-form <text> [--clock <string>] [--at <number>]
+signalbox markers write-form <text> [--clock <string>] [--at <number>] [--replace]
 ```
 
 - `<text>` (string): The sections, for example `Intro 4 | Verse 8 | Chorus 8`.
 - `--clock` (string): The clock whose bars are counted. The first clock when left out.
 - `--at` (number): Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0.
+- `--replace` (boolean): `true` also removes the markers after the end of the form, so a changed form replaces the old one whole. Default `false`: only markers inside the stretch the form covers go.
 
 Example, a short song at 120 BPM in 4/4:
 
 ```sh
 signalbox markers write-form 'Intro 2 | Verse 4 | Chorus 4 | Verse 4'
+```
+
+### signalbox markers form
+
+Read the song's sections back as text.
+
+```
+signalbox markers form [--clock <string>]
+```
+
+- `--clock` (string): The clock whose bars are counted. The first clock when left out.
+
+Example, two sections and an End marker at 120 BPM in 4/4:
+
+```sh
+signalbox markers form
 ```
 
 ### signalbox markers update
@@ -3122,6 +3139,23 @@ Example, every verse like the first:
 
 ```sh
 signalbox markers fill-sections m1
+```
+
+### signalbox markers transpose-section
+
+Move one section up or down by semitones: its notes and its chords.
+
+```
+signalbox markers transpose-section <id> <semitones>
+```
+
+- `<id>` (string): The marker the section starts at.
+- `<semitones>` (integer): How far to move, -24 to 24, not 0.
+
+Example, the second half of a clip up a tone:
+
+```sh
+signalbox markers transpose-section m1 2
 ```
 
 ### signalbox markers remove-section

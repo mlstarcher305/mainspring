@@ -87,7 +87,7 @@ std::string Session::addMarker(double seconds, const std::string& name, int colo
 }
 
 std::vector<std::string> Session::writeSongForm(const std::string& clock, const std::string& text, double atSeconds,
-                                                std::string& error) {
+                                                std::string& error, bool replaceLater) {
     const ClockModel* c = findClockModel(clock);
     if (!c) {
         error = "no clock '" + clock + "'";
@@ -117,7 +117,7 @@ std::vector<std::string> Session::writeSongForm(const std::string& clock, const 
     EditScope editScope(*this, "Song form");
     std::vector<std::string> gone;
     for (const auto& m : markers_)
-        if (m.seconds >= from - 1e-6 && m.seconds <= to + 1e-6) gone.push_back(m.id);
+        if (m.seconds >= from - 1e-6 && (replaceLater || m.seconds <= to + 1e-6)) gone.push_back(m.id);
     for (const auto& id : gone) removeMarker(id);
     std::vector<std::string> ids, names;
     int at = firstBar;
@@ -130,6 +130,41 @@ std::vector<std::string> Session::writeSongForm(const std::string& clock, const 
     }
     ids.push_back(addMarker(to, "End", -1));
     return ids;
+}
+
+std::string Session::songForm(const std::string& clock, double& atSeconds) const {
+    const ClockModel* c = findClockModel(clock);
+    if (!c || markers_.empty()) return {};
+    std::shared_ptr<const TimeMap> map;
+    double bar = 4.0;
+    for (const auto& info : state().clocks)
+        if (info.id == c->id) {
+            map = info.map;
+            bar = Meter{info.numerator, info.denominator}.quartersPerBar();
+        }
+    // Bars, with fractions, from the start of the clock to a moment.
+    auto barsAt = [&](double seconds) {
+        const double q = quarterAt(c->id, seconds);
+        if (!map) return q / bar;
+        const int b = map->barAt(q);
+        const double start = map->barQuarter(b), length = map->barQuarter(b + 1) - start;
+        return b + (length > 0.0 ? (q - start) / length : 0.0);
+    };
+    auto sorted = markers_;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+    atSeconds = sorted.front().seconds;
+    std::string text;
+    for (size_t i = 0; i < sorted.size(); ++i) {
+        const bool last = i + 1 == sorted.size();
+        if (last && i > 0 && sorted[i].name == "End") break;
+        double end = last ? 0.0 : sorted[i + 1].seconds, from = 0.0;
+        if (last && !sectionRange(sorted[i].id, from, end)) end = 0.0;
+        if (!text.empty()) text += " | ";
+        text += sorted[i].name.empty() ? std::string("Section") : sorted[i].name;
+        if (end > sorted[i].seconds)
+            text += " " + std::to_string(std::max(1, static_cast<int>(std::lround(barsAt(end) - barsAt(sorted[i].seconds)))));
+    }
+    return text;
 }
 
 bool Session::updateMarker(const MarkerInfo& marker, std::string& error) {

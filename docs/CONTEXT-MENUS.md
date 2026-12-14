@@ -29,7 +29,8 @@ to use the exact spot.
 ## Other surfaces
 
 - **A clip:** Copy, Split here (at the clicked moment, every selected clip with it), Split at playhead,
-  **Slice** (into pieces at every bar, quarter note or eighth note; `clips.slice` with `bars` or `every`),
+  **Slice** (into pieces at every bar, quarter note or eighth note, or at the song's markers, so a long take
+  becomes one clip for each section; `clips.slice` with `bars`, `every`, or `at` for the markers' places),
   **Rearrange selected clips** (reverse their order or shuffle them over the stretch they occupy;
   `clips.arrange` takes any order),
   join, duplicate, repeat, rename, crop to the time selection, links, fades, crossfades, warp, takes and
