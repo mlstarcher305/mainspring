@@ -30,6 +30,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
 | Tanpura | `modules/instruments/tanpura.dsp` | The drone of Indian classical music: four buzzing strings plucked in turn for as long as a key is held, tuned around the note played, 2 voices |
+| Pizzicato | `modules/instruments/pizzicato.dsp` | Orchestral strings plucked with the finger, on the body of violins, violas, cellos or basses, with a second player a touch late and out of tune, 8 voices |
 | Electric Guitar | `modules/instruments/electricguitar.dsp` | A solid electric guitar plugged straight in: neck or bridge pickup, a tone knob, palm mutes and a little crunch, ready for the Amp, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
@@ -292,6 +293,26 @@ on after it stops, so set `tuning` to the home note of the piece.
 | volume | -60 to 6 dB | -6 | Output level |
 
 Sliding up on a note (MPE timbre) makes that note buzz more. Kind: Plucked.
+
+### Pizzicato
+
+Orchestral strings plucked with the finger: the short, round "plink" of violins and the "pom" of cellos and
+basses. Each key is a string on the body you choose, and a second player can pluck along, a touch late and a
+touch out of tune, which is what makes a section sound like a section.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| body | Violins, Violas, Cellos, Basses | Violins | Whose body the strings sit on. The body rings at the same pitches on every note, lower for the bigger instruments |
+| ring | 0.1 to 5 s | 0.7 | How long a note rings. High notes ring for less time than low ones |
+| bright | 0 to 1 | 0.45 | How bright the pluck is. Harder notes and sliding up are brighter |
+| section | 0 to 1 | 0.7 | How much of a second player there is; 0 is one player alone |
+| apart | 0 to 30 cents | 7 | How far out of tune the second player is |
+| loose | 0 to 40 ms | 12 | How late the second player is |
+| snap | 0 to 1 | 0 | How much hard notes slap the fingerboard (a snap or Bartók pizzicato). Soft notes never do |
+| release | 0.01 to 3 s | 0.12 | How fast a finger stops the string when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+For the same players with a bow, use Bow or Strings; for a plucked string with a pick, Guitar.
 
 ### Tanpura
 

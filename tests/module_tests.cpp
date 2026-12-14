@@ -5953,6 +5953,73 @@ TEST_SUITE("modules") {
         checkSpeed("chip (2 notes)", ref);
     }
 
+    TEST_CASE("pizzicato: short plucked strings on the body of a violin or a bass, with a second player late and out of tune") {
+        auto m = load("instruments/pizzicato.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> solo{{"section", 0.f}};
+        auto note = [&](std::map<std::string, float> more, int key = 69, int velocity = 100, double held = 1.6) {
+            auto p = solo;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/pizzicato.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}});
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        auto apartFrom = [](AudioData x, const AudioData& y) {
+            for (size_t i = 0; i < x.channels[0].size(); ++i) x.channels[0][i] -= y.channels[0][i];
+            return x;
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.1, 0.3) > 0.02);
+        CHECK(pitchOf(a, 0.12, 0.3) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(note({}, 57), 0.12, 0.35) == doctest::Approx(220.0).epsilon(0.02));
+        // Pizzicato is short, and `ring` says how short.
+        CHECK(rms(a, 1.0, 1.2) < rms(a, 0.12, 0.3) * 0.05);
+        CHECK(rms(note({{"ring", 4.f}}), 1.0, 1.2) > rms(a, 1.0, 1.2) * 8);
+        // A finger stops the string when the key comes up.
+        CHECK(rms(note({{"ring", 4.f}, {"release", 0.03f}}, 69, 100, 0.2), 0.6, 0.8) < rms(note({{"ring", 4.f}}), 0.6, 0.8) * 0.02);
+        // Brighter has more high up, and so does a harder note.
+        auto edge = [](const AudioData& x) {
+            AudioData y;
+            y.sampleRate = x.sampleRate;
+            y.channels.emplace_back(x.channels[0].begin() + static_cast<long>(0.1 * kRate), x.channels[0].begin() + static_cast<long>(0.4 * kRate));
+            return (partialAt(y, 1760.0) + partialAt(y, 2200.0) + partialAt(y, 2640.0)) / partialAt(y, 440.0);
+        };
+        CHECK(edge(note({{"bright", 1.f}})) > edge(note({{"bright", 0.f}})) * 2);
+        CHECK(edge(note({}, 69, 120)) > edge(note({}, 69, 40)) * 1.2);
+        // The body is the same rings on every note, lower for the bigger instruments: the basses lift
+        // a low note that the violins leave thin.
+        auto lows = [&](float body) {
+            const auto x = note({{"body", body}, {"ring", 2.f}}, 36);
+            return partialAt(x, 65.41) / partialAt(x, 65.41 * 4);
+        };
+        CHECK(lows(3.f) > lows(0.f) * 3);
+        // The second player is the same note a moment behind and a little out of tune.
+        const auto two = apartFrom(note({{"section", 1.f}, {"loose", 30.f}, {"apart", 20.f}}), a);
+        CHECK(rms(two, 0.1, 0.128) < 1e-6);
+        CHECK(rms(two, 0.135, 0.3) > rms(a, 0.135, 0.3) * 0.4);
+        CHECK(pitchOf(two, 0.14, 0.35) == doctest::Approx(440.0 * std::pow(2.0, 20.0 / 1200.0)).epsilon(0.004));
+        const auto tight = apartFrom(note({{"section", 1.f}, {"loose", 0.f}, {"apart", 0.f}}), a);
+        CHECK(rms(tight, 0.1, 0.11) > rms(a, 0.1, 0.11) * 0.3);
+        CHECK(pitchOf(tight, 0.12, 0.3) == doctest::Approx(440.0).epsilon(0.004));
+        // The snap is a slap at the very start of hard notes only.
+        const auto slap = apartFrom(note({{"snap", 1.f}}, 69, 120), note({}, 69, 120));
+        CHECK(rms(slap, 0.1, 0.106) > 0.005);
+        CHECK(rms(slap, 0.2, 1.0) < rms(slap, 0.1, 0.106) * 0.01);
+        CHECK(rms(apartFrom(note({{"snap", 1.f}}, 69, 50), note({}, 69, 50)), 0.1, 0.106) < 1e-6);
+        // A soft note is quieter than a hard one.
+        CHECK(rms(note({}, 69, 30), 0.1, 0.3) < rms(a, 0.1, 0.3) * 0.6);
+
+        auto ref = render(*load("instruments/pizzicato.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.3, 67, 100}, {0.4, 0.6, 71, 90}, {0.7, 0.9, 74, 110}, {1.0, 1.2, 79, 100}, {1.5, 2.2, 55, 100}, {1.5, 2.2, 62, 90}, {1.5, 2.2, 71, 80}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("pizzicato", ref.audio);
+        checkSpeed("pizzicato (3 notes)", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
