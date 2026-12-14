@@ -586,6 +586,7 @@ MainComponent::MainComponent() {
     mixHost.trackSlotMenu = [this](const std::string& track, int slot, juce::Component& t) { showTrackSlotMenu(track, slot, t); };
     mixHost.openEditors = [this](const std::string& track) { openEditors(track); };
     mixHost.log = [this](const juce::String& line) { log(line); };
+    mixHost.numAudioInputs = [this] { return numAudioInputs(); };
     mixHost.showDevices = [this](const std::string& strip) { showDevices(strip); };
     mixHost.showLoudness = [this](const std::string& strip) { showLoudness(strip); };
     mixHost.dropItem = [this](const std::string& strip, int slot, const LibraryItem& item) {

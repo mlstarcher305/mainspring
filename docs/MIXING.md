@@ -23,26 +23,30 @@ drag the tab bar to make it taller and double-click the bar to fold it back to t
 group tree: what is inside a group sits just left of the group's strip, and the group's **hide** button
 folds it away. Groups going straight to outputs (Main) stay pinned on the right.
 
-Each strip shows, from the top: its clock (the colour bar and badge), its slots (click one to load or clear
-it), **Sends** (pick buses, pre or post fader) and **auto** (play its automation), then **pan** as a slider
-across the strip (it fills from the centre; double-click centres it), any pinned knobs, then the **fader**
-and the peak/RMS meter side by side, filling the height that is left, the volume as a **dB number** under
-them, its buttons, and its **output**. The fader moves on the meter's own scale (-60 dB at the bottom is
--inf, +6 at the top), so 0 dB on the fader sits level with 0 on the meter; drag it, or drag or type the
-number, which also reads out where the fader is (and is how to go above +6 dB, up to the gain's limit). The output is the strip's one destination: a group (listed
-under **Groups**), a pair of outputs (**Outputs**) or None. Being in a group and going to it are the same
-thing, so the output is the only place a strip shows the group it is in. Click a strip's name for its menu: move it into a group, make a new group or VCA around it,
-switch a group between sum, VCA and link, ungroup, a knob for any plugin or Faust parameter, plugin
-editors. The header shows only the loudness of the mix outputs (momentary, short-term and integrated LUFS, and the
-highest true peak; click it for the full loudness meter) and export progress. Right-click the header or the
-empty space beside the strips for **New empty group** (for example a reverb return), **Mix outputs** and
-**Ungroup**. Export is **File > Export Mix** (see below); normalizing one clip is in an audio clip's
-right-click menu and in the audio editor's. Every sum group's strip, and its row in the track list, also shows its short-term and integrated
-loudness; click that for the group's full meter.
+Each strip shows, from the top: its **input** (a track: what it records and hears, the same choice as in the
+track header; a sum group shows its loudness there instead), its slots (click one to load or clear it),
+**Sends** (pick buses, pre or post fader) and **auto** (play its automation), then **pan** as a slider across
+the strip (it fills from the centre; double-click centres it), any pinned knobs, then the **fader** and the
+peak/RMS meter side by side, filling the height that is left, the volume as a **dB number** under them, its
+buttons, its **output**, and at the bottom its **name** over its colour bar. The fader moves on the meter's
+own scale (-60 dB at the bottom is -inf, +6 at the top), so 0 dB on the fader sits level with 0 on the meter;
+drag it, or drag or type the number, which also reads out where the fader is (and is how to go above +6 dB,
+up to the gain's limit). The output is the strip's one destination: a group (listed under **Groups**), a
+pair of outputs (**Outputs**) or None. Being in a group and going to it are the same thing, so the output is
+the only place a strip shows the group it is in. Click a strip's name for its menu: move it into a group,
+make a new group or VCA around it, switch a group between sum, VCA and link, ungroup, a knob for any plugin or
+Faust parameter, plugin editors.
+
+There is no header row: the mix view is all strips. A sum group's loudness badge shows its short-term (and,
+when the strip is wide, integrated) loudness; click it for the full meter. On a group going to the mix
+outputs (Main, in a new project) the click opens the meter for the mix outputs: momentary, short-term and
+integrated LUFS and true peak. Right-click the empty space beside the strips for **New empty group** (for
+example a reverb return), **Mix outputs** and **Ungroup**. Export is **File > Export Mix** (see below);
+normalizing one clip is in an audio clip's right-click menu and in the audio editor's.
 
 **Strips line up.** Every strip in the view is the same height and reserves the same rows: an instrument
 row (blank on audio tracks and groups when any MIDI track shows one), as many insert rows as the longest
-chain, the same number of knob and button rows, and the same space for a group's loudness badge and a
+chain, the same number of knob and button rows, a top row for inputs and group loudness, and the same space for a
 latency readout. A strip with a shorter chain shows its **+ effect** after its last effect and empty slot
 rows below it; click an empty row, or drop an effect or plugin on it, to add after the last effect. So the
 fader and meter are always the same size, and pan, the dB number, M/S and the output sit at the same height
