@@ -51,6 +51,34 @@ int Session::cueIndex(const std::string& id) const {
     return -1;
 }
 
+std::string Session::cueForMarker(const std::string& markerId) const {
+    for (const auto& q : cues_)
+        if (q.marker == markerId) return q.id;
+    return {};
+}
+
+bool Session::ensureMarkerCues() {
+    bool changed = false;
+    // Markers are sorted by time, so each one's earlier neighbour already has
+    // its cue by the time we reach it.
+    for (size_t mi = 0; mi < markers_.size(); ++mi) {
+        const auto& m = markers_[mi];
+        if (!cueForMarker(m.id).empty()) continue;
+        int index = 0;
+        if (mi > 0) {
+            const int prev = cueIndex(cueForMarker(markers_[mi - 1].id));
+            index = prev >= 0 ? prev + 1 : static_cast<int>(cues_.size());
+        }
+        CueInfo q;
+        q.id = "q" + std::to_string(++cueCounter_);
+        q.marker = m.id;
+        cues_.insert(cues_.begin() + index, q);
+        changed = true;
+    }
+    if (changed) ++cuesGen_;
+    return changed;
+}
+
 void Session::cuesFromJson(const json& project) {
     std::vector<CueInfo> list;
     int counter = 0;
@@ -64,6 +92,9 @@ void Session::cuesFromJson(const json& project) {
             q.name = c.value("name", std::string());
             q.follow = followFrom(c.value("follow", std::string("next")));
             q.wait = std::clamp(c.value("wait", 0.0), 0.0, kMaxWait);
+            q.skip = c.value("skip", false);
+            q.loopFrom = std::clamp(c.value("loopFrom", 0), 0, 9999);
+            q.loopTo = std::clamp(c.value("loopTo", 0), 0, 9999);
             if (q.marker.empty()) continue;
             if (q.id.empty()) q.id = "q" + std::to_string(counter + 1);
             if (q.id.size() > 1 && q.id[0] == 'q') counter = std::max(counter, std::atoi(q.id.c_str() + 1));
@@ -72,13 +103,17 @@ void Session::cuesFromJson(const json& project) {
     const bool same = list.size() == cues_.size() &&
                       std::equal(list.begin(), list.end(), cues_.begin(), [](const CueInfo& a, const CueInfo& b) {
                           return a.id == b.id && a.marker == b.marker && a.endMarker == b.endMarker &&
-                                 a.name == b.name && a.follow == b.follow && a.wait == b.wait;
+                                 a.name == b.name && a.follow == b.follow && a.wait == b.wait && a.skip == b.skip &&
+                                 a.loopFrom == b.loopFrom && a.loopTo == b.loopTo;
                       });
     cueCounter_ = std::max(counter, static_cast<int>(list.size()));
     if (!same) {
         cues_ = std::move(list);
         ++cuesGen_;
     }
+    // Projects from before markers and cues were one thing can have markers
+    // with no cue.
+    ensureMarkerCues();
     syncCuePlan(true);  // the engine may be a new one (a project was opened)
 }
 
@@ -89,6 +124,11 @@ json Session::cuesToJson() const {
         if (!q.endMarker.empty()) j["end"] = q.endMarker;
         if (!q.name.empty()) j["name"] = q.name;
         if (q.follow == CueFollow::Wait) j["wait"] = q.wait;
+        if (q.skip) j["skip"] = true;
+        if (q.loopFrom > 0 && q.loopTo >= q.loopFrom) {
+            j["loopFrom"] = q.loopFrom;
+            j["loopTo"] = q.loopTo;
+        }
         out.push_back(j);
     }
     return out;
@@ -99,6 +139,10 @@ std::vector<Session::CueSpan> Session::cueSpans() const {
     spans.reserve(cues_.size());
     for (const auto& q : cues_) {
         CueSpan span;
+        if (q.skip) {  // a skipped cue has no span, so nothing plays it
+            spans.push_back(span);
+            continue;
+        }
         if (const MarkerInfo* m = findMarker(markers_, q.marker)) {
             span.start = m->seconds;
             if (!q.endMarker.empty()) {
@@ -111,6 +155,21 @@ std::vector<Session::CueSpan> Session::cueSpans() const {
                         span.end = n.seconds;
                         break;
                     }
+            }
+            if (q.follow == CueFollow::Loop && q.loopFrom > 0 && q.loopTo >= q.loopFrom) {
+                // Bars of the first clock, counted from the bar the marker is in.
+                if (!clocks_.empty() && clocks_.front().map) {
+                    const auto& map = *clocks_.front().map;
+                    const int first = map.barAt(map.quarterAt(span.start) + 1e-9);
+                    double from = map.secondsAt(map.barQuarter(first + q.loopFrom - 1));
+                    double to = map.secondsAt(map.barQuarter(first + q.loopTo));
+                    from = std::max(from, span.start);
+                    if (span.end >= 0) to = std::min(to, span.end);
+                    if (to > from + 1e-6) {
+                        span.loopStart = from;
+                        span.loopEnd = to;
+                    }
+                }
             }
         }
         spans.push_back(span);
@@ -156,14 +215,17 @@ Session::PendingTransport Session::pendingTransport() const {
 
 void Session::syncCuePlan(bool force) {
     const Engine* engine = engine_.get();
+    // Loop bars move with the first clock's tempo and meter (a new map).
+    const TimeMap* map = clocks_.empty() ? nullptr : clocks_.front().map.get();
     if (engine_->launchQuantize() != quantize_) engine_->setLaunchQuantize(quantize_);
     if (!force && cuePlanCues_ == cuesGen_ && cuePlanMarkers_ == markersGen_ && cuePlanRate_ == sampleRate_ &&
-        cuePlanEngine_ == engine)
+        cuePlanEngine_ == engine && cuePlanMap_ == map)
         return;
     cuePlanCues_ = cuesGen_;
     cuePlanMarkers_ = markersGen_;
     cuePlanRate_ = sampleRate_;
     cuePlanEngine_ = engine;
+    cuePlanMap_ = map;
     if (cues_.empty()) {
         engine_->setCuePlan(nullptr);
         return;
@@ -177,6 +239,11 @@ void Session::syncCuePlan(bool force) {
             st.start = toSamples(spans[i].start);
             st.end = spans[i].end >= 0 ? toSamples(spans[i].end) : -1;
             if (st.end >= 0 && st.end <= st.start) st.end = -1;
+            if (cues_[i].follow == CueFollow::Loop && spans[i].loopEnd > spans[i].loopStart && spans[i].loopStart >= 0) {
+                // Vamping bars: the cue ends at the last of them, and each pass starts at the first.
+                st.end = toSamples(spans[i].loopEnd);
+                st.loopStart = toSamples(spans[i].loopStart);
+            }
         }
         st.follow = static_cast<Engine::CueFollow>(static_cast<int>(cues_[i].follow));
         st.wait = toSamples(cues_[i].wait);
@@ -191,6 +258,29 @@ void Session::syncCuePlan(bool force) {
         if (plan->steps[static_cast<size_t>(i)].start >= 0) next = i;
     }
     engine_->setCuePlan(std::move(plan));
+}
+
+int Session::cueBars(const std::string& id) const {
+    const int i = cueIndex(id);
+    if (i < 0 || clocks_.empty() || !clocks_.front().map) return 0;
+    CueInfo whole = cues_[static_cast<size_t>(i)];
+    const MarkerInfo* m = findMarker(markers_, whole.marker);
+    if (!m) return 0;
+    double end = -1.0;
+    if (!whole.endMarker.empty()) {
+        if (const MarkerInfo* e = findMarker(markers_, whole.endMarker); e && e->seconds > m->seconds) end = e->seconds;
+    } else {
+        for (const auto& n : markers_)
+            if (n.seconds > m->seconds) {
+                end = n.seconds;
+                break;
+            }
+    }
+    if (end < 0) return 0;
+    const auto& map = *clocks_.front().map;
+    const int first = map.barAt(map.quarterAt(m->seconds) + 1e-9);
+    const int last = map.barAt(map.quarterAt(end) - 1e-6);  // the bar the end falls in (or closes)
+    return std::max(1, last - first + 1);
 }
 
 std::string Session::addCue(const CueInfo& cue, int index, std::string& error) {
@@ -232,11 +322,16 @@ bool Session::updateCue(const CueInfo& cue, std::string& error) {
         error = "a wait needs a number of seconds";
         return false;
     }
+    if (cue.loopFrom < 0 || cue.loopTo < 0 || (cue.loopFrom > 0) != (cue.loopTo > 0) || cue.loopTo < cue.loopFrom) {
+        error = "loop bars need a first bar of 1 or more and a last bar at or after it (0 and 0 loop the whole cue)";
+        return false;
+    }
     EditScope editScope(*this, "Change cue");
     CueInfo q = cue;
     q.wait = std::clamp(q.wait, 0.0, kMaxWait);
     cues_[static_cast<size_t>(i)] = q;
     ++cuesGen_;
+    ensureMarkerCues();  // the marker it left keeps a cue of its own
     markDirty();
     syncCuePlan();
     return true;
@@ -245,6 +340,9 @@ bool Session::updateCue(const CueInfo& cue, std::string& error) {
 bool Session::removeCue(const std::string& id) {
     const int i = cueIndex(id);
     if (i < 0) return false;
+    const std::string marker = cues_[static_cast<size_t>(i)].marker;
+    const bool last = std::count_if(cues_.begin(), cues_.end(), [&](const CueInfo& q) { return q.marker == marker; }) == 1;
+    if (last && findMarker(markers_, marker)) return removeMarker(marker);  // takes its cues with it
     EditScope editScope(*this, "Remove cue");
     cues_.erase(cues_.begin() + i);
     ++cuesGen_;
@@ -269,14 +367,20 @@ bool Session::moveCue(const std::string& id, int index) {
 }
 
 void Session::cuesFromMarkers() {
-    EditScope editScope(*this, "Cues from markers");
-    cues_.clear();
+    EditScope editScope(*this, "Cues in timeline order");
+    std::vector<CueInfo> list;
     for (const auto& m : markers_) {
+        const int at = cueIndex(cueForMarker(m.id));
         CueInfo q;
-        q.id = "q" + std::to_string(++cueCounter_);
-        q.marker = m.id;
-        cues_.push_back(q);
+        if (at >= 0) {
+            q = cues_[static_cast<size_t>(at)];
+        } else {
+            q.id = "q" + std::to_string(++cueCounter_);
+            q.marker = m.id;
+        }
+        list.push_back(q);
     }
+    cues_ = std::move(list);
     ++cuesGen_;
     markDirty();
     syncCuePlan();
@@ -357,7 +461,7 @@ bool Session::cueJump(const std::string& id, const std::string& when, bool play,
         return false;
     }
     if (cueSpans()[static_cast<size_t>(i)].start < 0) {
-        error = "cue " + id + " has no marker to start from";
+        error = cues_[static_cast<size_t>(i)].skip ? "cue " + id + " is skipped" : "cue " + id + " has no marker to start from";
         return false;
     }
     Engine::CueWhen w = Engine::CueWhen::Now;

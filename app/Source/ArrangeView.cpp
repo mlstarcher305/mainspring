@@ -750,8 +750,8 @@ private:
 class ArrangeView::MarkerLane final : public juce::Component, public juce::SettableTooltipClient {
 public:
     explicit MarkerLane(ArrangeView& owner) : owner_(owner) {
-        setTooltip("Markers. Double-click to add one; click one to jump there; drag to move; double-click to rename; "
-                   "right-click for more.");
+        setTooltip("Markers, which are also the cues in the Cue list. Double-click to add one; click one to jump there; "
+                   "drag to move; double-click to rename; right-click for more.");
     }
 
     void paint(juce::Graphics& g) override {
@@ -775,8 +775,32 @@ public:
             g.fillRoundedRectangle(flag, 3.0f);
             g.setColour(colour);
             g.fillRect(x, 0.0f, 2.0f, static_cast<float>(getHeight()));
-            g.setColour(t.text);
-            if (flag.getWidth() > 14) g.drawText(juce::String(m.name), flag.reduced(6, 0), juce::Justification::centredLeft, true);
+            // What its cue does at its end, when that is not just going on: a
+            // tag on the right of the flag, coloured as in the Cue list.
+            const CueInfo* cue = nullptr;
+            for (const auto& q : owner_.host_.session().cues())
+                if (q.marker == m.id) {
+                    cue = &q;
+                    break;
+                }
+            auto label = flag.reduced(6, 0);
+            if (cue && (cue->skip || cue->follow != CueFollow::Next) && label.getWidth() > 60) {
+                const juce::String tag = cue->skip ? "Skip"
+                                         : cue->follow == CueFollow::Stop ? "Stop"
+                                         : cue->follow == CueFollow::Wait ? "Wait"
+                                                                          : "Loop";
+                const auto tagColour = cue->skip ? t.textDim
+                                       : cue->follow == CueFollow::Stop ? t.record
+                                       : cue->follow == CueFollow::Wait ? t.warning
+                                                                        : t.automation;
+                auto box = label.removeFromRight(34.0f).reduced(0.0f, 2.0f);
+                g.setColour(tagColour);
+                g.drawRoundedRectangle(box.reduced(0.5f), 2.0f, 1.0f);
+                g.drawText(tag, box, juce::Justification::centred, false);
+                label.removeFromRight(4.0f);
+            }
+            g.setColour(cue && cue->skip ? t.textDim : t.text);
+            if (flag.getWidth() > 14) g.drawText(juce::String(m.name), label, juce::Justification::centredLeft, true);
         }
         owner_.paintPlayhead(g, static_cast<float>(getHeight()));
     }
@@ -894,6 +918,35 @@ private:
         menu.addItem("Rename", open, false, [safe, marker] {
             if (safe) safe->rename(marker);
         });
+        {
+            // The marker is a cue too: what happens when its section ends in the Cue list.
+            CueInfo cue;
+            for (const auto& q : owner_.host_.session().cues())
+                if (q.marker == marker.id) {
+                    cue = q;
+                    break;
+                }
+            juce::PopupMenu ends;
+            auto setCue = [safe](CueInfo q) {
+                std::string error;
+                if (safe && !safe->owner_.host_.session().updateCue(q, error)) safe->owner_.host_.log("Cue: " + juce::String(error));
+            };
+            const std::pair<const char*, CueFollow> follows[] = {
+                {"Play the next cue", CueFollow::Next}, {"Stop (Go plays on)", CueFollow::Stop}, {"Loop until Go", CueFollow::Loop}};
+            for (const auto& [label, f] : follows)
+                ends.addItem(label, open, cue.follow == f, [setCue, cue, f] {
+                    auto q = cue;
+                    q.follow = f;
+                    setCue(q);
+                });
+            ends.addSeparator();
+            ends.addItem("Skip it in the Cue list", open, cue.skip, [setCue, cue] {
+                auto q = cue;
+                q.skip = !q.skip;
+                setCue(q);
+            });
+            menu.addSubMenu("When this cue ends", ends, open && !cue.id.empty());
+        }
         juce::PopupMenu colours;
         const auto& t = T();
         colours.addItem("Default", open, marker.colour < 0, [safe, marker] {

@@ -1223,7 +1223,7 @@ export class GeneratedApi {
         list: () => this.caller.call("markers.list", {}),
         /**
          * Add a marker at a time on the timeline.
-         * Undoable. Without a name it gets the next free letter (A, B, ...).
+         * Undoable. Without a name it gets the next free letter (A, B, ...). A marker is also a cue: it joins the cue list, after the cue of the marker before it in time.
          * Errors: ShowLocked.
          */
         add: (params) => this.caller.call("markers.add", params ?? {}),
@@ -1574,20 +1574,20 @@ export class GeneratedApi {
          */
         list: () => this.caller.call("cues.list", {}),
         /**
-         * Add a cue that starts at a marker.
-         * Undoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.
+         * Add another cue for a marker (to play its section again).
+         * Undoable. Every marker already has a cue of its own (adding a marker adds it), so this adds a repeat. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         add: (params) => this.caller.call("cues.add", params ?? {}),
         /**
-         * Change a cue's marker, end, name, follow action or wait.
-         * Undoable. Only the fields given change.
+         * Change a cue's marker, end, name, follow action, wait or skip.
+         * Undoable. Only the fields given change. A marker left with no cue gets a fresh one, after the cue of the marker before it in time.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         update: (params) => this.caller.call("cues.update", params ?? {}),
         /**
          * Remove a cue (its marker stays).
-         * Undoable.
+         * Undoable. Removing a marker's last cue removes the marker too, since a marker and its cue are one thing; use skip to leave a section out without removing it.
          * Errors: NotFound, ShowLocked.
          */
         remove: (params) => this.caller.call("cues.remove", params ?? {}),
@@ -1598,8 +1598,8 @@ export class GeneratedApi {
          */
         move: (params) => this.caller.call("cues.move", params ?? {}),
         /**
-         * Replace the cue list with one cue per marker, in time order, each going on to the next.
-         * Undoable. A quick start: then reorder and change follow actions.
+         * Put the cue list in timeline order.
+         * Undoable. One cue per marker in time order, each keeping the follow action, wait and skip of that marker's first cue; repeats are dropped.
          * Errors: ShowLocked.
          */
         fromMarkers: () => this.caller.call("cues.fromMarkers", {}),

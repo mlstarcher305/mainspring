@@ -12860,7 +12860,7 @@ await ms.markers.list();
 
 ### markers.add
 
-Add a marker at a time on the timeline. Undoable. Without a name it gets the next free letter (A, B, ...).
+Add a marker at a time on the timeline. Undoable. Without a name it gets the next free letter (A, B, ...). A marker is also a cue: it joins the cue list, after the cue of the marker before it in time.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -19557,7 +19557,7 @@ await ms.cues.list();
 
 ### cues.add
 
-Add a cue that starts at a marker. Undoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.
+Add another cue for a marker (to play its section again). Undoable. Every marker already has a cue of its own (adding a marker adds it), so this adds a repeat. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -19567,6 +19567,9 @@ Add a cue that starts at a marker. Undoable. It ends at the next marker in time 
 | `wait` | `number` | no | Seconds before the next cue plays, for follow wait (up to an hour). (≥ 0, ≤ 3600) |
 | `end` | `string \| null` | no | The marker it ends at; null or left out for the next marker in time. (up to 64 characters) |
 | `name` | `string \| null` | no | Its own name; null or left out to use the marker's. (1 to 200 characters) |
+| `skip` | `boolean` | no | Skip it: it stays in the list, but Go and follow actions pass over it. |
+| `loopFrom` | `number \| null` | no | For follow loop: the first bar to vamp, counted from 1 (the bar its marker is in) on the first clock. Give loopTo with it; null or 0 with loopTo null or 0 loops the whole cue. (≥ 0, ≤ 9999) |
+| `loopTo` | `number \| null` | no | For follow loop: the last bar to vamp, included; at or after loopFrom. (≥ 0, ≤ 9999) |
 
 Result: `Cue`
 
@@ -19602,6 +19605,9 @@ await ms.cues.add({ marker: "m1" });
   "title": "Verse",
   "follow": "next",
   "wait": 0,
+  "skip": false,
+  "loopFrom": null,
+  "loopTo": null,
   "startSeconds": 8,
   "endSeconds": 24
 }
@@ -19634,6 +19640,9 @@ await ms.cues.add({ marker: "m2", follow: "loop" });
   "title": "Chorus",
   "follow": "loop",
   "wait": 0,
+  "skip": false,
+  "loopFrom": null,
+  "loopTo": null,
   "startSeconds": 24,
   "endSeconds": null
 }
@@ -19662,7 +19671,7 @@ await ms.cues.add({ marker: "m9" });
 
 ### cues.update
 
-Change a cue's marker, end, name, follow action or wait. Undoable. Only the fields given change.
+Change a cue's marker, end, name, follow action, wait or skip. Undoable. Only the fields given change. A marker left with no cue gets a fresh one, after the cue of the marker before it in time.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -19672,6 +19681,9 @@ Change a cue's marker, end, name, follow action or wait. Undoable. Only the fiel
 | `wait` | `number` | no | Seconds before the next cue plays, for follow wait (up to an hour). (≥ 0, ≤ 3600) |
 | `end` | `string \| null` | no | The marker it ends at; null or left out for the next marker in time. (up to 64 characters) |
 | `name` | `string \| null` | no | Its own name; null or left out to use the marker's. (1 to 200 characters) |
+| `skip` | `boolean` | no | Skip it: it stays in the list, but Go and follow actions pass over it. |
+| `loopFrom` | `number \| null` | no | For follow loop: the first bar to vamp, counted from 1 (the bar its marker is in) on the first clock. Give loopTo with it; null or 0 with loopTo null or 0 loops the whole cue. (≥ 0, ≤ 9999) |
+| `loopTo` | `number \| null` | no | For follow loop: the last bar to vamp, included; at or after loopFrom. (≥ 0, ≤ 9999) |
 
 Result: `Cue`
 
@@ -19709,6 +19721,9 @@ await ms.cues.update({ id: "q1", follow: "wait", wait: 4 });
   "title": "Verse",
   "follow": "wait",
   "wait": 4,
+  "skip": false,
+  "loopFrom": null,
+  "loopTo": null,
   "startSeconds": 8,
   "endSeconds": 24
 }
@@ -19738,7 +19753,7 @@ await ms.cues.update({ id: "q9", follow: "stop" });
 
 ### cues.remove
 
-Remove a cue (its marker stays). Undoable.
+Remove a cue (its marker stays). Undoable. Removing a marker's last cue removes the marker too, since a marker and its cue are one thing; use skip to leave a section out without removing it.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -19821,6 +19836,9 @@ await ms.cues.move({ id: "q2", index: 0 });
       "title": "Chorus",
       "follow": "next",
       "wait": 0,
+      "skip": false,
+      "loopFrom": null,
+      "loopTo": null,
       "startSeconds": 24,
       "endSeconds": null
     },
@@ -19832,6 +19850,9 @@ await ms.cues.move({ id: "q2", index: 0 });
       "title": "Verse",
       "follow": "next",
       "wait": 0,
+      "skip": false,
+      "loopFrom": null,
+      "loopTo": null,
       "startSeconds": 8,
       "endSeconds": 24
     }
@@ -19851,7 +19872,7 @@ await ms.cues.move({ id: "q2", index: 0 });
 
 ### cues.fromMarkers
 
-Replace the cue list with one cue per marker, in time order, each going on to the next. Undoable. A quick start: then reorder and change follow actions.
+Put the cue list in timeline order. Undoable. One cue per marker in time order, each keeping the follow action, wait and skip of that marker's first cue; repeats are dropped.
 
 No parameters.
 
@@ -19889,6 +19910,9 @@ await ms.cues.fromMarkers();
       "title": "Verse",
       "follow": "next",
       "wait": 0,
+      "skip": false,
+      "loopFrom": null,
+      "loopTo": null,
       "startSeconds": 8,
       "endSeconds": 24
     },
@@ -19900,6 +19924,9 @@ await ms.cues.fromMarkers();
       "title": "Chorus",
       "follow": "next",
       "wait": 0,
+      "skip": false,
+      "loopFrom": null,
+      "loopTo": null,
       "startSeconds": 24,
       "endSeconds": null
     }
@@ -21328,6 +21355,9 @@ Data: `CueList`
         "title": "Verse",
         "follow": "next",
         "wait": 0,
+        "skip": false,
+        "loopFrom": null,
+        "loopTo": null,
         "startSeconds": 8,
         "endSeconds": 24
       }
@@ -23127,7 +23157,7 @@ type CueId = string;
 
 ### CueFollow
 
-What happens when a cue's end is reached: next plays the next cue in the list (straight on when it starts there, otherwise a jump on the exact sample); stop stops, ready at the next cue; wait stops, then plays the next cue after the cue's wait; loop plays the cue again until Go or a jump (a vamp).
+What happens when a cue's end is reached: next plays the next cue in the list (straight on when it starts there, otherwise a jump on the exact sample); stop stops, ready at the next cue; wait stops, then plays the next cue after the cue's wait; loop plays the cue again until Go or a jump (a vamp), or with loopFrom and loopTo only those bars of it.
 
 ```ts
 type CueFollow = "next" | "stop" | "wait" | "loop";
@@ -23135,7 +23165,7 @@ type CueFollow = "next" | "stop" | "wait" | "loop";
 
 ### Cue
 
-A cue in the cue list: it plays from its marker to its end, then does its follow action. The list's order is the play order.
+A cue in the cue list: it plays from its marker to its end, then does its follow action. The list's order is the play order. Markers and cues are one thing: every marker has at least one cue (markers.add adds it, in time order), and more cues for one marker play its section again.
 
 ```ts
 type Cue = {
@@ -23150,6 +23180,12 @@ type Cue = {
   follow: CueFollow;
   /** Seconds to wait before playing the next cue, for follow wait. */
   wait: number;
+  /** Skipped: it stays in the list, but Go and follow actions pass over it. */
+  skip: boolean;
+  /** For follow loop: the first bar to vamp, counted from 1 (the bar its marker is in) on the first clock; null loops the whole cue. */
+  loopFrom: number | null;
+  /** For follow loop: the last bar to vamp (included). The cue plays from its start to the end of this bar, then repeats loopFrom..loopTo until Go. */
+  loopTo: number | null;
   /** Where it starts; null when its marker is gone. */
   startSeconds: number | null;
   /** Where it ends; null when nothing comes after it (it plays on). */

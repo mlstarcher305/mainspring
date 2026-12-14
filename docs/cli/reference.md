@@ -4629,10 +4629,10 @@ signalbox cues list
 
 ### signalbox cues add
 
-Add a cue that starts at a marker.
+Add another cue for a marker (to play its section again).
 
 ```
-signalbox cues add <marker> [--index <integer>] [--follow <string>] [--wait <number>] [--end <json>] [--name <json>]
+signalbox cues add <marker> [--index <integer>] [--follow <string>] [--wait <number>] [--end <json>] [--name <json>] [--skip] [--loop-from <json>] [--loop-to <json>]
 ```
 
 - `<marker>` (string): The marker it starts at.
@@ -4641,6 +4641,9 @@ signalbox cues add <marker> [--index <integer>] [--follow <string>] [--wait <num
 - `--wait` (number): Seconds before the next cue plays, for follow wait (up to an hour).
 - `--end` (json): The marker it ends at; null or left out for the next marker in time.
 - `--name` (json): Its own name; null or left out to use the marker's.
+- `--skip` (boolean): Skip it: it stays in the list, but Go and follow actions pass over it.
+- `--loop-from` (json): For follow loop: the first bar to vamp, counted from 1 (the bar its marker is in) on the first clock. Give loopTo with it; null or 0 with loopTo null or 0 loops the whole cue.
+- `--loop-to` (json): For follow loop: the last bar to vamp, included; at or after loopFrom.
 
 Example, cue the verse:
 
@@ -4650,10 +4653,10 @@ signalbox cues add m1
 
 ### signalbox cues update
 
-Change a cue's marker, end, name, follow action or wait.
+Change a cue's marker, end, name, follow action, wait or skip.
 
 ```
-signalbox cues update <id> [--marker <string>] [--follow <string>] [--wait <number>] [--end <json>] [--name <json>]
+signalbox cues update <id> [--marker <string>] [--follow <string>] [--wait <number>] [--end <json>] [--name <json>] [--skip] [--loop-from <json>] [--loop-to <json>]
 ```
 
 - `<id>` (string): The cue.
@@ -4662,6 +4665,9 @@ signalbox cues update <id> [--marker <string>] [--follow <string>] [--wait <numb
 - `--wait` (number): Seconds before the next cue plays, for follow wait (up to an hour).
 - `--end` (json): The marker it ends at; null or left out for the next marker in time.
 - `--name` (json): Its own name; null or left out to use the marker's.
+- `--skip` (boolean): Skip it: it stays in the list, but Go and follow actions pass over it.
+- `--loop-from` (json): For follow loop: the first bar to vamp, counted from 1 (the bar its marker is in) on the first clock. Give loopTo with it; null or 0 with loopTo null or 0 loops the whole cue.
+- `--loop-to` (json): For follow loop: the last bar to vamp, included; at or after loopFrom.
 
 Example, stop after the verse, wait 4 seconds, then play on:
 
@@ -4704,7 +4710,7 @@ signalbox cues move q2 0
 
 ### signalbox cues from-markers
 
-Replace the cue list with one cue per marker, in time order, each going on to the next.
+Put the cue list in timeline order.
 
 ```
 signalbox cues from-markers

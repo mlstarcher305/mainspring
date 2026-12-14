@@ -82,6 +82,7 @@ std::string Session::addMarker(double seconds, const std::string& name, int colo
     markers_.push_back(m);
     sortMarkers(markers_);
     ++markersGen_;
+    ensureMarkerCues();  // a marker is a cue: it joins the cue list in time order
     markDirty();
     return m.id;
 }

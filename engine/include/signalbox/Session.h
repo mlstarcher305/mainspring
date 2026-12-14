@@ -277,14 +277,16 @@ struct MarkerInfo {
 
 // A cue in the cue list (live playback): it plays from its marker to its
 // end (another marker, or by default the next marker in time), then does its
-// follow action. The list's order is the play order, so a song can be played
-// in another order than the timeline's, repeat a section, or skip one.
-// Saved as "cues" in project.json.
+// follow action. Markers and cues are one thing to the user: every marker has
+// at least one cue (adding a marker adds its cue, in time order), and removing
+// a marker's last cue removes the marker. The list's order is the play order,
+// so a song can be played in another order than the timeline's or repeat a
+// section (more cues for one marker). Saved as "cues" in project.json.
 enum class CueFollow {
     Next,  // play the next cue in the list
     Stop,  // stop, ready at the next cue
     Wait,  // stop, then play the next cue after `wait` seconds
-    Loop,  // play this cue again until Go (a vamp)
+    Loop,  // play this cue (or bars loopFrom..loopTo of it) again until Go (a vamp)
 };
 struct CueInfo {
     std::string id;
@@ -293,6 +295,12 @@ struct CueInfo {
     std::string name;       // "" to show the marker's name
     CueFollow follow = CueFollow::Next;
     double wait = 0.0;      // seconds, for Wait
+    bool skip = false;      // stays in the list (its marker stays a cue) but Go and follow pass over it
+    // For Loop: vamp bars loopFrom..loopTo (counted from 1, the bar its marker
+    // is in, on the first clock; both ends included) instead of the whole cue.
+    // The cue plays from its start to the end of bar loopTo, then repeats
+    // loopFrom..loopTo until Go. 0 and 0 loop the whole cue.
+    int loopFrom = 0, loopTo = 0;
 };
 // Where the playhead is in the cue list.
 struct CueState {
@@ -1082,17 +1090,26 @@ public:
     // Inserts at `index` (-1 or past the end appends). Returns the id, or "" with `error`.
     std::string addCue(const CueInfo& cue, int index, std::string& error);
     bool updateCue(const CueInfo& cue, std::string& error);
+    // Removing a marker's last cue removes the marker too (they are one thing).
     bool removeCue(const std::string& id);
     bool moveCue(const std::string& id, int index);
-    // Replaces the list with one cue per marker in time order, each going on
-    // to the next (a quick start from the markers lane).
+    // Puts the list back in time order: one cue per marker, each keeping the
+    // follow action of that marker's first cue (repeats are dropped).
     void cuesFromMarkers();
+    // The cue that stands for a marker: its first in the list ("" for none).
+    std::string cueForMarker(const std::string& markerId) const;
     uint64_t cuesGeneration() const { return cuesGen_; }
     // Each cue's span on the timeline, in list order (-1 where it has none).
     struct CueSpan {
         double start = -1.0, end = -1.0;
+        // Bars loopFrom..loopTo of a Loop cue, in seconds (-1: it loops whole).
+        double loopStart = -1.0, loopEnd = -1.0;
     };
     std::vector<CueSpan> cueSpans() const;
+    // How many bars of the first clock a cue covers, counted as loopFrom and
+    // loopTo count them (the bar its marker is in is 1; a bar it only
+    // starts counts). 0 when it has no end or no clock.
+    int cueBars(const std::string& id) const;
     CueState cueState() const;
     // Go: stopped, plays the current cue (or the first); waiting, plays now;
     // playing, goes on to the next cue at the end of this one (which also
@@ -1477,10 +1494,14 @@ private:
     int quantize_ = 0;  // Engine::setLaunchQuantize's mode
     static int quantizeMode(const std::string& name);  // -1 when unknown
     const Engine* cuePlanEngine_ = nullptr;
+    const TimeMap* cuePlanMap_ = nullptr;
     void cuesFromJson(const nlohmann::json& project);
     nlohmann::json cuesToJson() const;
     void syncCuePlan(bool force = false);
     int cueIndex(const std::string& id) const;
+    // Gives every marker without a cue one, placed after the cue of the marker
+    // before it in time. Returns whether the list changed (bumps cuesGen_).
+    bool ensureMarkerCues();
     void exportIdle();
 
     struct TrackModel {

@@ -1079,7 +1079,7 @@ void Engine::cueArrive(int64_t at, int frameOffset) {
     const int n = st.next >= 0 && st.next < static_cast<int>(plan->steps.size()) ? st.next : -1;
     switch (st.follow) {
         case CueFollow::Loop:
-            relocate(st.start);
+            relocate(st.loopStart >= 0 ? st.loopStart : st.start);
             return;
         case CueFollow::Next:
             if (n < 0) {
