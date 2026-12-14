@@ -862,6 +862,20 @@ private:
                 if (safe && !safe->owner_.host_.session().moveSection(marker.id, later, error)) safe->owner_.host_.log(juce::String(error));
             });
         }
+        {
+            // The section's notes and chords in another key: the last chorus a tone up.
+            juce::PopupMenu transpose;
+            const std::pair<const char*, int> steps[] = {{"Up a semitone", 1},   {"Up a whole tone", 2},   {"Up an octave", 12},
+                                                         {"Down a semitone", -1}, {"Down a whole tone", -2}, {"Down an octave", -12}};
+            for (const auto& [label, by] : steps) {
+                if (by == -1) transpose.addSeparator();
+                transpose.addItem(label, [safe, marker, by] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error) < 0) safe->owner_.host_.log(juce::String(error));
+                });
+            }
+            menu.addSubMenu("Transpose this section", transpose, open && section);
+        }
         menu.addItem("Delete this section", open && section, false, [safe, marker] {
             std::string error;
             if (safe && !safe->owner_.host_.session().deleteSection(marker.id, error)) safe->owner_.host_.log(juce::String(error));

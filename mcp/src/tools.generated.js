@@ -7152,6 +7152,38 @@ export const tools = [
     }
   },
   {
+    "name": "markers_transposeSection",
+    "method": "markers.transposeSection",
+    "description": "Move one section up or down by semitones: its notes and its chords.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay; audio clips are not changed. One undo step. Refused when the marker starts no section.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The second half of a clip up a tone): {\"id\":\"m1\",\"semitones\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker the section starts at."
+        },
+        "semitones": {
+          "type": "integer",
+          "minimum": -24,
+          "maximum": 24,
+          "description": "How far to move, -24 to 24, not 0."
+        }
+      },
+      "required": [
+        "id",
+        "semitones"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "markers_removeSection",
     "method": "markers.removeSection",
     "description": "Take a section out: the stretch from a marker to the next one, with the marker.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Take the verse out): {\"id\":\"m1\"}",

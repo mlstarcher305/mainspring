@@ -275,6 +275,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.remove">markers.remove</a>
 <a href="#markers.duplicateSection">markers.duplicateSection</a>
 <a href="#markers.fillSections">markers.fillSections</a>
+<a href="#markers.transposeSection">markers.transposeSection</a>
 <a href="#markers.removeSection">markers.removeSection</a>
 <a href="#markers.moveSection">markers.moveSection</a>
 <h2>kinds</h2>
@@ -12085,6 +12086,48 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;markers.fillSections&quot;,
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.transposeSection"><h3>markers.transposeSection</h3><p class="sum">Move one section up or down by semitones: its notes and its chords.</p>
+<p class="desc">A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay; audio clips are not changed. One undo step. Refused when the marker starts no section.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>semitones</code> <span class="req">required</span></td><td><code>number</code></td><td>How far to move, -24 to 24, not 0. <span style="color:var(--muted)">(≥ -24, ≤ 24)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many clips had notes moved. */ clips: number; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The second half of a clip up a tone <span style="font-weight:400">(after clips.addMidi, markers.add)</span></div>
+<pre>await ms.markers.transposeSection({ id: &quot;m1&quot;, semitones: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.transposeSection&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;semitones&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: 1,
+  &quot;marker&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Chorus&quot;,
+    &quot;seconds&quot;: 2,
+    &quot;colour&quot;: null
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.transposeSection({ id: &quot;m9&quot;, semitones: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.transposeSection&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;,
+    &quot;semitones&quot;: 2
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

@@ -299,6 +299,76 @@ int Session::fillSameSections(const std::string& markerId, std::string& error) {
     return static_cast<int>(targets.size());
 }
 
+int Session::transposeSection(const std::string& markerId, int semitones, std::string& error) {
+    double a = 0.0, b = 0.0;
+    if (!sectionRange(markerId, a, b)) {
+        error = "No section starts at marker '" + markerId + "'";
+        return -1;
+    }
+    if (semitones == 0 || semitones < -24 || semitones > 24) {
+        error = "A section moves by 1 to 24 semitones up or down";
+        return -1;
+    }
+    auto wrap12 = [](int note) { return ((note % 12) + 12) % 12; };
+    EditScope editScope(*this, "Transpose section");
+
+    // The chords over the section, with one at each edge so those outside stay as they were.
+    std::vector<std::string> clockIds;
+    for (const auto& c : clocks_) clockIds.push_back(c.id);
+    for (const auto& id : clockIds) {
+        const ClockModel* c = findClockModel(id);
+        if (!c || c->chords.empty()) continue;
+        auto chords = c->chords;
+        std::sort(chords.begin(), chords.end(), [](const ChordPoint& x, const ChordPoint& y) { return x.quarter < y.quarter; });
+        const double qa = quarterAt(id, a), qb = quarterAt(id, b);
+        auto heldAt = [&](double q) -> const ChordPoint* {
+            const ChordPoint* held = nullptr;
+            for (const auto& p : chords)
+                if (p.quarter <= q + 1e-6) held = &p;
+            return held;
+        };
+        auto startsAt = [&](double q) {
+            return std::any_of(chords.begin(), chords.end(), [&](const ChordPoint& p) { return std::abs(p.quarter - q) <= 1e-6; });
+        };
+        std::vector<ChordPoint> edges;
+        for (const double q : {qa, qb})
+            if (const ChordPoint* held = heldAt(q); held && !startsAt(q)) {
+                ChordPoint edge = *held;
+                edge.quarter = q;
+                edges.push_back(edge);
+            }
+        chords.insert(chords.end(), edges.begin(), edges.end());
+        bool any = !edges.empty();
+        for (auto& p : chords)
+            if (p.quarter >= qa - 1e-6 && p.quarter < qb - 1e-6 && p.type != "none") {
+                p.root = wrap12(p.root + semitones);
+                if (p.bass >= 0) p.bass = wrap12(p.bass + semitones);
+                any = true;
+            }
+        std::sort(chords.begin(), chords.end(), [](const ChordPoint& x, const ChordPoint& y) { return x.quarter < y.quarter; });
+        if (any && !setChords(id, std::move(chords), error)) return -1;
+    }
+
+    // The notes of what lies inside.
+    std::vector<std::string> moving;
+    for (const auto& t : tracks_)
+        if (transposesWithSong(t.id)) moving.push_back(t.id);
+    splitClipsAt(clipsBetween(moving, a, b), {a, b});
+    int clips = 0;
+    for (const auto& r : clipsBetween(moving, a, b)) {
+        const TrackModel* m = findModel(r.track);
+        const Clip* c = nullptr;
+        if (m)
+            for (const auto& x : m->clips)
+                if (x.id == r.clip) c = &x;
+        if (!c || c->type != Clip::Type::Midi || c->notes.empty()) continue;
+        if (secondsAt(m->clock, c->start) < a - 1e-4 || secondsAt(m->clock, clipEndQuarter(*m, *c)) > b + 1e-4) continue;
+        if (!c->link.empty()) unlinkClips({r});
+        if (transposeClip(r.track, r.clip, semitones) > 0) ++clips;
+    }
+    return clips;
+}
+
 bool Session::deleteSection(const std::string& markerId, std::string& error) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to)) {

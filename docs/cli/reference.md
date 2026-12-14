@@ -3141,6 +3141,23 @@ Example, every verse like the first:
 signalbox markers fill-sections m1
 ```
 
+### signalbox markers transpose-section
+
+Move one section up or down by semitones: its notes and its chords.
+
+```
+signalbox markers transpose-section <id> <semitones>
+```
+
+- `<id>` (string): The marker the section starts at.
+- `<semitones>` (integer): How far to move, -24 to 24, not 0.
+
+Example, the second half of a clip up a tone:
+
+```sh
+signalbox markers transpose-section m1 2
+```
+
 ### signalbox markers remove-section
 
 Take a section out: the stretch from a marker to the next one, with the marker.

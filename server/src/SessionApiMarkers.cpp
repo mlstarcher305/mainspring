@@ -80,6 +80,14 @@ void SessionApi::bindMarkers() {
         if (filled < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"sections", filled}, {"marker", markerJson(find(id))}};
     });
+    api_.on("markers.transposeSection", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error;
+        const int clips = session_.transposeSection(id, p["semitones"].get<int>(), error);
+        if (clips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"clips", clips}, {"marker", markerJson(find(id))}};
+    });
     api_.on("markers.removeSection", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

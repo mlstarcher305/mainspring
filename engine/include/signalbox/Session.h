@@ -857,6 +857,14 @@ public:
     // edges are cut there. Markers, chords and tempo stay. One undo step.
     // Returns how many sections were filled, or -1 with a reason.
     int fillSameSections(const std::string& markerId, std::string& error);
+    // Moves one section up or down by semitones (1..24 either way): the notes
+    // of the MIDI clips in it on the tracks that transpose with the song (not
+    // drums), and the chords over it on every clock. Clips that cross the
+    // section's edges are cut there, a linked clip in it becomes its own, and
+    // the chord lane gets a chord at each edge where one is needed so the
+    // chords outside read as before. Keys stay. One undo step. Returns how
+    // many clips moved, or -1 with a reason.
+    int transposeSection(const std::string& markerId, int semitones, std::string& error);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with

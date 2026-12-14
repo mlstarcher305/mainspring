@@ -84,3 +84,31 @@ test('a section changes places with its neighbour and both markers keep their id
     assert.ok((await s.rpc('markers.moveSection', { id: verse.id, direction: 'earlier' })).error, 'the first has nothing before it');
     assert.ok((await s.rpc('markers.moveSection', { id: chorus.id })).error, 'the last has nothing after it');
   }));
+
+test('a section is transposed with its chords, drums stay, and one undo puts it back', () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: clock.id });
+    const kit = await ok(s, 'tracks.add', { kind: 'midi', name: 'Kit', clock: clock.id });
+    await ok(s, 'slots.set', { track: kit.id, slot: 0, kind: 'drums', code: 'boom' });
+    const note = (start) => ({ start, length: 1, pitch: 60, velocity: 0.8 });
+    for (const t of [keys, kit]) await ok(s, 'clips.addMidi', { track: t.id, start: 0, length: 16, notes: [note(0), note(8)] });
+    await ok(s, 'clocks.setChords', { clock: clock.id, chords: [{ at: 0, root: 0, type: 'maj' }] });
+    await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    const chorus = await ok(s, 'markers.add', { seconds: 4, name: 'Chorus' });
+
+    const done = await ok(s, 'markers.transposeSection', { id: chorus.id, semitones: 2 });
+    assert.equal(done.clips, 1);
+    const pitches = async (track) =>
+      (await ok(s, 'tracks.get', { track })).clips
+        .flatMap((c) => c.notes.filter((n) => n.start >= (c.offset ?? 0) && n.start < (c.offset ?? 0) + c.length).map((n) => n.pitch))
+        .sort();
+    assert.deepEqual(await pitches(keys.id), [60, 62]);
+    assert.deepEqual(await pitches(kit.id), [60, 60]);
+    const chords = (await ok(s, 'clocks.get', { clock: clock.id })).chords;
+    assert.deepEqual(chords.map((c) => [c.quarter ?? c.at, c.root]), [[0, 0], [8, 2], [16, 0]]);  // C again where the section ends
+
+    await ok(s, 'project.undo', {});
+    assert.deepEqual(await pitches(keys.id), [60, 60]);
+    assert.equal((await s.rpc('markers.transposeSection', { id: chorus.id, semitones: 0 })).error.code, 1004);
+  }));

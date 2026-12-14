@@ -3695,6 +3695,19 @@ export type MarkersFillSectionsResult = {
     sections: number;
     marker: Marker;
 };
+/** Parameters of markers.transposeSection. */
+export interface MarkersTransposeSectionParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** How far to move, -24 to 24, not 0. */
+    semitones: number;
+}
+/** Result of markers.transposeSection. */
+export type MarkersTransposeSectionResult = {
+    /** How many clips had notes moved. */
+    clips: number;
+    marker: Marker;
+};
 /** Parameters of markers.removeSection. */
 export interface MarkersRemoveSectionParams {
     /** The marker the section starts at. */
@@ -5534,6 +5547,10 @@ export interface Methods {
         params: MarkersFillSectionsParams;
         result: MarkersFillSectionsResult;
     };
+    "markers.transposeSection": {
+        params: MarkersTransposeSectionParams;
+        result: MarkersTransposeSectionResult;
+    };
     "markers.removeSection": {
         params: MarkersRemoveSectionParams;
         result: MarkersRemoveSectionResult;
@@ -7293,6 +7310,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         fillSections: (params: MarkersFillSectionsParams) => Promise<MarkersFillSectionsResult>;
+        /**
+         * Move one section up or down by semitones: its notes and its chords.
+         * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay; audio clips are not changed. One undo step. Refused when the marker starts no section.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        transposeSection: (params: MarkersTransposeSectionParams) => Promise<MarkersTransposeSectionResult>;
         /**
          * Take a section out: the stretch from a marker to the next one, with the marker.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.

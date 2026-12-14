@@ -3927,3 +3927,61 @@ TEST_CASE("a section's clips are copied over the other sections of its name") {
     s.undo();
     CHECK(starts().size() == 3);
 }
+
+TEST_CASE("a section is transposed: its notes and its chords, with the rest left as it was") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    ClipNote n;
+    n.pitch = 60;
+    n.length = 1.0;
+    std::vector<ClipNote> notes;
+    for (double at : {0.0, 4.0, 8.0}) {
+        n.start = at;
+        notes.push_back(n);
+    }
+    s.addMidiClip(track, 0.0, 12.0, notes);  // one clip over verse, chorus and what follows
+    std::string error;
+    // C from the start, F in the middle of the chorus.
+    REQUIRE(s.setChords(clock, {ChordPoint{0.0, 0, "maj", -1}, ChordPoint{6.0, 5, "maj", -1}}, error));
+    s.addMarker(sec(0.0), "Verse");
+    const std::string chorus = s.addMarker(sec(4.0), "Chorus");
+    s.addMarker(sec(8.0), "Outro");
+
+    const size_t steps = s.history().undo.size();
+    CHECK(s.transposeSection(chorus, 0, error) == -1);
+    CHECK(s.transposeSection("nothing", 2, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+
+    REQUIRE_MESSAGE(s.transposeSection(chorus, 2, error) == 1, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    std::vector<std::pair<double, int>> heard;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track)
+            for (const auto& c : t.clips)
+                for (const auto& note : c.notes)  // a piece of a cut clip keeps every note and shows its own stretch
+                    if (note.start >= c.offset - 1e-9 && note.start < c.offset + c.length - 1e-9) heard.push_back({c.start, note.pitch});
+    std::sort(heard.begin(), heard.end());
+    REQUIRE(heard.size() == 3);
+    CHECK(heard[0] == std::pair<double, int>{0.0, 60});
+    CHECK(heard[1] == std::pair<double, int>{4.0, 62});
+    CHECK(heard[2] == std::pair<double, int>{8.0, 60});
+    // Chords: C, then D at the chorus, G where F was, and F again from the outro on.
+    std::vector<ChordPoint> chords;
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock) chords = c.chords;
+    REQUIRE(chords.size() == 4);
+    CHECK(chords[0] == ChordPoint{0.0, 0, "maj", -1});
+    CHECK(chords[1] == ChordPoint{4.0, 2, "maj", -1});
+    CHECK(chords[2] == ChordPoint{6.0, 7, "maj", -1});
+    CHECK(chords[3] == ChordPoint{8.0, 5, "maj", -1});
+
+    s.undo();
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock) CHECK(c.chords.size() == 2);
+}
