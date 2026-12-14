@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Clarinet", "values": {} },
+    { "name": "Clarinet, soft and low", "values": { "bright": 0.2, "breath": 0.25, "vibrato": 0, "attack": 0.08 } },
+    { "name": "Bass clarinet", "values": { "bright": 0.5, "size": 0.9, "nasal": 0.3, "breath": 0.25, "vibrato": 0.05 } },
+    { "name": "Oboe", "values": { "hollow": 0, "bright": 0.55, "nasal": 0.85, "size": 0.25, "breath": 0.05, "vibrato": 0.35, "attack": 0.03 } },
+    { "name": "English horn", "values": { "hollow": 0, "bright": 0.4, "nasal": 0.7, "size": 0.5, "breath": 0.08, "vibrato": 0.3, "attack": 0.05 } },
+    { "name": "Bassoon", "values": { "hollow": 0, "bright": 0.45, "nasal": 0.75, "size": 0.9, "breath": 0.1, "vibrato": 0.2, "attack": 0.05 } },
+    { "name": "Folk shawm", "values": { "hollow": 0, "bright": 1, "nasal": 1, "size": 0.15, "breath": 0, "vibrato": 0, "attack": 0.01, "release": 0.05 } },
+    { "name": "Klezmer clarinet", "values": { "bright": 0.8, "nasal": 0.35, "size": 0.35, "vibrato": 0.6, "wait": 0.15, "attack": 0.02 } },
+    { "name": "Chalumeau, breathy", "values": { "bright": 0.1, "breath": 0.6, "vibrato": 0.1, "attack": 0.1, "release": 0.2 } }
+  ]
+}

@@ -82,6 +82,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Glass | Wine glasses, Glass harmonica, Singing bowl, struck, Bowl, rubbed, Pure and still, Slow drift, Tapped glasses, Fast flutter |
 | Flute | Flute, Recorder, Pan pipes, Ocarina, Tin whistle, Bamboo, slow breath, Breath pad, Plain and steady |
 | Sax | Alto, Smoky tenor, Rock and roll tenor, Soprano, clear, Baritone honk, Section, no vibrato, Ballad alto, Soft and breathy |
+| Woodwinds | Clarinet, Clarinet, soft and low, Bass clarinet, Oboe, English horn, Bassoon, Folk shawm, Klezmer clarinet, Chalumeau, breathy |
 | Brass | Horn section, Trumpet, French horn, Trombones, Stabs, Slow swell, Muted trumpet, Growling, Synth brass |
 | Reeds | Accordion, Musette, Bandoneon, Harmonica, Blues harp, Melodica, Harmonium, Reed organ, full, Bellows shake |
 

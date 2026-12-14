@@ -5657,6 +5657,74 @@ TEST_SUITE("modules") {
         checkSpeed("ensemble", ref);
     }
 
+    TEST_CASE("woodwind: a reed in a tube, hollow like a clarinet or nasal like an oboe, small or big") {
+        auto m = load("instruments/woodwind.dsp");
+        CHECK(m.voices == 4);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> plain{{"vibrato", 0.f}, {"breath", 0.f}, {"nasal", 0.f}};
+        auto note = [&](std::map<std::string, float> more, int key = 57, int velocity = 100) {
+            auto p = plain;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/woodwind.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.7, key, velocity}});
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.5, 1.5) > 0.02);
+        CHECK(pitchOf(a, 0.5, 0.9) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(pitchOf(note({}, 69), 0.5, 0.9) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(rms(a, 1.95, 2.0) < rms(a, 0.5, 1.5) * 0.05);
+        // Hollow, a clarinet: the odd partials are there and the even ones are not.
+        CHECK(partialAt(a, 660.0) > partialAt(a, 220.0) * 0.1);
+        CHECK(partialAt(a, 440.0) < partialAt(a, 660.0) * 0.05);
+        CHECK(partialAt(a, 880.0) < partialAt(a, 660.0) * 0.05);
+        // Not hollow, an oboe or a bassoon: all of them.
+        const auto cone = note({{"hollow", 0.f}});
+        CHECK(partialAt(cone, 440.0) > partialAt(cone, 220.0) * 0.2);
+        CHECK(partialAt(cone, 880.0) > partialAt(cone, 220.0) * 0.05);
+        // Blown harder it is brighter, by the setting and by the key.
+        auto edge = [](const AudioData& x) { return partialAt(x, 1540.0) / partialAt(x, 220.0); };
+        CHECK(edge(note({{"bright", 1.f}})) > edge(note({{"bright", 0.f}})) * 3);
+        CHECK(edge(note({}, 57, 120)) > edge(note({}, 57, 40)) * 1.3);
+        // The tube's ring stays where it is: with a small tube it lifts what is near 1100 Hz, with a
+        // big one what is near 550, whatever the note.
+        const auto small = note({{"hollow", 0.f}, {"nasal", 1.f}, {"size", 0.5f}});
+        const auto big = note({{"hollow", 0.f}, {"nasal", 1.f}, {"size", 1.f}});
+        CHECK(partialAt(small, 1100.0) / partialAt(small, 220.0) > partialAt(cone, 1100.0) / partialAt(cone, 220.0) * 2.5);
+        CHECK(partialAt(big, 660.0) / partialAt(big, 220.0) > partialAt(cone, 660.0) / partialAt(cone, 220.0) * 1.8);
+        CHECK(partialAt(big, 1100.0) / partialAt(big, 660.0) < partialAt(small, 1100.0) / partialAt(small, 660.0) * 0.6);
+        const auto smallHigh = note({{"hollow", 0.f}, {"nasal", 1.f}, {"size", 0.5f}}, 45), coneHigh = note({{"hollow", 0.f}}, 45);
+        CHECK(partialAt(smallHigh, 1100.0) / partialAt(smallHigh, 110.0) > partialAt(coneHigh, 1100.0) / partialAt(coneHigh, 110.0) * 2.5);
+        // Breath is air that is there for as long as the note.
+        auto airy = note({{"breath", 1.f}});
+        for (size_t i = 0; i < airy.channels[0].size(); ++i) airy.channels[0][i] -= a.channels[0][i];
+        CHECK(rms(airy, 0.6, 1.5) > rms(a, 0.6, 1.5) * 0.03);
+        CHECK(rms(airy, 1.95, 2.0) < rms(airy, 0.6, 1.5) * 0.1);
+        // Vibrato: none while the note is young; later the pitch moves and takes some of the steady note with it.
+        const auto v = note({{"vibrato", 1.f}, {"wait", 0.8f}, {"bright", 0.f}});
+        const auto steady = note({{"bright", 0.f}});
+        auto part = [](const AudioData& x, double from, double to) {
+            AudioData y;
+            y.sampleRate = x.sampleRate;
+            y.channels.emplace_back(x.channels[0].begin() + static_cast<long>(from * kRate), x.channels[0].begin() + static_cast<long>(to * kRate));
+            return y;
+        };
+        CHECK(partialAt(part(v, 0.2, 0.4), 220.0) == doctest::Approx(partialAt(part(steady, 0.2, 0.4), 220.0)).epsilon(0.05));
+        CHECK(partialAt(part(v, 1.0, 1.6), 220.0) < partialAt(part(steady, 1.0, 1.6), 220.0) * 0.95);
+        CHECK(partialAt(part(v, 1.0, 1.6), 220.0) > partialAt(part(steady, 1.0, 1.6), 220.0) * 0.4);
+        // A soft note is quieter than a hard one.
+        CHECK(rms(note({}, 57, 30), 0.6, 1.5) < rms(a, 0.6, 1.5) * 0.7);
+
+        auto ref = render(*load("instruments/woodwind.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.6, 60, 100}, {0.6, 1.0, 62, 90}, {1.0, 1.4, 64, 110}, {1.5, 2.7, 67, 100}, {1.5, 2.7, 52, 80}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("woodwind", ref.audio);
+        checkSpeed("woodwind (2 notes)", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

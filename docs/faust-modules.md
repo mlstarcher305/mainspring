@@ -34,6 +34,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | Sax | `modules/instruments/sax.dsp` | A saxophone, soprano to baritone: an edgy reed tone that scoops into notes, growls when blown hard and takes a vibrato on long ones, 4 voices |
+| Woodwinds | `modules/instruments/woodwind.dsp` | Reed instruments: clarinet, oboe, English horn and bassoon, hollow or nasal, small or big, 4 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
 | Glass | `modules/instruments/glass.dsp` | Singing glass and bowls: pure notes that swell in, waver between the sides and ring on, with a finger on the rim or a tap to start, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
@@ -566,6 +567,29 @@ air hissing at the pitch of the note, and a puff as each note starts.
 
 Harder notes are louder and brighter. Pressure on a note (MPE or aftertouch) blows harder: louder, more air and
 a deeper vibrato. Timbre brightens the note.
+
+### Woodwinds
+
+The reed instruments of the orchestra. A clarinet's straight tube lets through only the odd partials, which is
+its hollow, woody sound. An oboe's or a bassoon's cone lets through all of them and adds a nasal ring of its own
+that stays put whatever note is played: high for the small oboe, low for the big bassoon. The presets are the
+instruments; the knobs take you between them.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| hollow | 0 to 1 | 1 | 0 is every partial (oboe, bassoon); 1 is only the odd ones (clarinet) |
+| bright | 0 to 1 | 0.4 | How much there is high above the note. Harder notes, pressure and sliding up add more |
+| nasal | 0 to 1 | 0.15 | How strong the ring of the tube is: the honk of an oboe |
+| size | 0 to 1 | 0.5 | How big the instrument is. The ring sits near 2200 Hz at 0, 1100 Hz at 0.5 and 550 Hz at 1 |
+| breath | 0 to 1 | 0.15 | How much air is heard along with the note |
+| vibrato | 0 to 1 | 0.15 | How deep the vibrato on a held note is |
+| wait | 0 to 2 s | 0.4 | How long a note is held before the vibrato comes in |
+| attack | 0.005 to 1 s | 0.04 | How fast a note starts |
+| release | 0.01 to 3 s | 0.12 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Play a clarinet from about E3 up, an oboe from B♭3, a bassoon from B♭1: the sound is right at any pitch, but the
+instrument is recognised by its range as much as its tone.
 
 ### Sax
 
