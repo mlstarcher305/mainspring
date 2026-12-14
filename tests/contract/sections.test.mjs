@@ -215,3 +215,39 @@ test('a loop becomes six named sections with parts sitting out, and one undo tak
     const alone = await ok(s, 'markers.add', { seconds: 60, name: 'Nothing here' });
     assert.ok((await s.rpc('markers.sketchSong', { id: alone.id })).error, 'no section after the last clip');
   }));
+
+test('a break silences the bar before a marker, for everything or only the drums', () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: clock.id });
+    const kit = await ok(s, 'tracks.add', { kind: 'midi', name: 'Kit', clock: clock.id });
+    await ok(s, 'slots.set', { track: kit.id, slot: 0, kind: 'drums', code: 'boom' });
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 16 });
+    await ok(s, 'clips.addMidi', { track: kit.id, start: 0, length: 16 });
+    const verse = await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    const chorus = await ok(s, 'markers.add', { seconds: 4, name: 'Chorus' });   // quarter 8
+    const spans = async (track) =>
+      (await ok(s, 'tracks.get', { track })).clips.map((c) => [c.start, c.start + c.length]).sort((a, b) => a[0] - b[0]);
+
+    const drums = await ok(s, 'markers.breakBefore', { id: chorus.id, tracks: 'drums' });
+    assert.equal(drums.removed, 1);
+    assert.equal(drums.marker.name, 'Chorus');
+    assert.deepEqual(await spans(kit.id), [[0, 4], [8, 16]]);
+    assert.deepEqual(await spans(keys.id), [[0, 16]]);
+    assert.equal((await ok(s, 'markers.breakBefore', { id: chorus.id, tracks: 'drums' })).removed, 0);
+    await ok(s, 'project.undo', {});
+    assert.deepEqual(await spans(kit.id), [[0, 16]]);
+
+    assert.equal((await ok(s, 'markers.breakBefore', { id: chorus.id, length: 'beat' })).removed, 2);
+    assert.deepEqual(await spans(keys.id), [[0, 7], [8, 16]]);
+    assert.deepEqual(await spans(kit.id), [[0, 7], [8, 16]]);
+    await ok(s, 'project.undo', {});
+
+    assert.equal((await ok(s, 'markers.breakBefore', { id: chorus.id, tracks: 'others' })).removed, 1);
+    assert.deepEqual(await spans(keys.id), [[0, 4], [8, 16]]);
+    assert.deepEqual(await spans(kit.id), [[0, 16]]);
+
+    assert.equal((await s.rpc('markers.breakBefore', { id: verse.id })).error?.code, 1004, 'nothing comes before the start');
+    assert.equal((await s.rpc('markers.breakBefore', { id: 'm99' })).error?.code, 1001);
+    assert.equal((await s.rpc('markers.breakBefore', { id: chorus.id, length: 'week' })).error?.code, -32602);
+  }));

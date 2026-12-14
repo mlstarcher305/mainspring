@@ -35,10 +35,13 @@ same General MIDI notes play the same drums.
 ## Starting from a stock beat
 
 Right-click an empty part of a drum track's lane and choose **Add a beat here**: Four on the floor, Backbeat,
-Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova or One drop. A one-bar clip with that beat lands on
+Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step,
+Twelve-eight or Ride swing. A one-bar clip with that beat lands on
 the bar clicked, or fills the time selection when there is one, looping the bar. Under the beats are four one-bar fills (a snare roll, a tom run, a
 build-up, and a beat with a fill on its last beat) for the bar before a new section. A marker's menu has the
-same four under **Add a drum fill before this section**, which puts the fill in the bar before that marker. The beat is a
+same four under **Add a drum fill before this section**, which puts the fill in the bar before that marker. A drum clip's own menu has **Change the beat to** with the same
+list: the clip keeps its place and length and plays the other beat, in one undo step, which is the quick way
+to try beats under a song. The beat is a
 [pattern clip](PATTERNS.md): open it and Tools > Write as pattern text shows it as a line of text
 (`bd ~ [bd bd] ~, ~ sn ~ sn, hh*8`) to change, or edit the hits in the lanes like any clip. The beats use the
 General MIDI drum notes, so they play on every kit. The menu is on trigger tracks and on MIDI tracks that hold

@@ -11,6 +11,7 @@ view, a driver, a track kind) before you write any code.
 | Guide | You will |
 |---|---|
 | [Make a simple song](make-a-song.md) | Drums, a synth part, a reverb and a WAV file, with only what ships in the app |
+| [Sketch a song from a chord chart](sketch-a-song.md) | Chords, a part on every track, six sections, a break and an ending, by menu or by script |
 | [Your first script](first-script.md) | Drive Signalbox from a Node script, or from any language that can open a WebSocket |
 | [Build an extension](build-an-extension.md) | Write, install, configure and test an extension, step by step |
 | [The signalbox command](command-line.md) | Drive Signalbox from a terminal or a shell script, with a section for agents |

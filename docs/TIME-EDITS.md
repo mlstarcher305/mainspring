@@ -110,6 +110,12 @@ Right-click a marker:
   and everything after it move later on every track, and a new marker called Section starts the gap, ready
   to be renamed and filled. This is how a bridge or a longer intro gets its room. Over the API this is
   `markers.insertSection` with `before` (the marker), `bars` (default 4) and `name`.
+- **A break before this section** stops the music just before the marker so the section lands harder:
+  **Everything stops for a beat**, **Everything stops for a bar**, **The drums stop for a bar** or **Only
+  the drums play the bar**. The clips are cut and the piece before the marker is removed (by the first
+  clock's beat or bar), so reverb and delay tails ring into the gap. Over the API this is
+  `markers.breakBefore` with the marker's `id`, `length` (`bar` or `beat`) and `tracks` (`all`, `drums` or
+  `others`); it returns how many pieces were `removed`.
 - **Make this section** has **Twice as long** and **Half as long**. Twice as long repeats everything in
   the section straight after it and leaves the marker where it is, so the verse simply goes round again.
   Half as long takes the second half out; the cut sits on the bar line nearest the middle (by the first

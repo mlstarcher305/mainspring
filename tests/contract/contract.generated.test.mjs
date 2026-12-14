@@ -422,6 +422,13 @@ describe("clips.partsFromChords", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.partsFromChords", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.addEnding", () => {
+  test("example: A last kick and a held C chord after two bars", () => withServer([{"method":"clocks.setKey","params":{"clock":"a","root":0,"scale":"major"}},{"method":"tracks.add","params":{"kind":"midi","name":"Keys"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8}]}}], (s) => expectResult(s, "clips.addEnding", {"clock":"a"}, {"clock":"a","from":8,"clips":[{"track":"drums","part":"hit","clip":{"id":"c3","type":"midi","name":"Ending","start":8,"length":4,"notes":[{"start":0,"length":1,"pitch":36,"velocity":0.8}]}},{"track":"t3","part":"chord","clip":{"id":"c4","type":"midi","name":"Ending","start":8,"length":8,"notes":[{"start":0,"length":7.9375,"pitch":55,"velocity":0.7}]}}]}, ["/clock","/from","/clips/0/track","/clips/0/part","/clips/0/clip/length","/clips/1/track","/clips/1/part","/clips/1/clip/start","/clips/1/clip/length","/clips/1/clip/name"])));
+  test("emits clips.changed", () => withServer([{"method":"clocks.setKey","params":{"clock":"a","root":0,"scale":"major"}},{"method":"tracks.add","params":{"kind":"midi","name":"Keys"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.addEnding", {"clock":"a"}, "clips.changed")));
+  test("example: Nothing to end", () => withServer([], (s) => expectError(s, "clips.addEnding", {"clock":"a"}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.addEnding", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.transpose", () => {
   test("example: Up an octave", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":2,"length":2,"pitch":67,"velocity":0.8}]}}], (s) => expectResult(s, "clips.transpose", {"track":"drums","clip":"c1","steps":12}, {"changed":3,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":72,"velocity":0.8},{"start":1,"length":1,"pitch":76,"velocity":0.8},{"start":2,"length":2,"pitch":79,"velocity":0.8}]}}, ["/changed","/clip/notes"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":2,"length":2,"pitch":67,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.transpose", {"track":"drums","clip":"c1","steps":12}, "clips.changed")));
@@ -1514,6 +1521,14 @@ describe("markers.insertSection", () => {
   test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.insertSection", {"before":"m9"}, 1001)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.insertSection", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.insertSection", { notAParam: 1 }, -32602)));
+});
+
+describe("markers.breakBefore", () => {
+  test("example: A bar of silence before the chorus", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectResult(s, "markers.breakBefore", {"id":"m2"}, {"removed":1,"marker":{"id":"m2","seconds":4,"name":"Chorus","colour":null,"end":null}}, ["/removed","/marker/seconds","/marker/name"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectEvent(s, "markers.breakBefore", {"id":"m2"}, "clips.changed")));
+  test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.breakBefore", {"id":"m9"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.breakBefore", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.breakBefore", { notAParam: 1 }, -32602)));
 });
 
 describe("markers.sketchSong", () => {

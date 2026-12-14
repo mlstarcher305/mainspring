@@ -4306,13 +4306,14 @@ await ms.clips.fromChords({ track: "drums" });
 
 ### clips.partsFromChords
 
-Write a part from a clock's chords on every empty track that follows it. A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock backbeat as a pattern clip (`beat`). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.
+Write a part from a clock's chords on every empty track that follows it. A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock beat as a pattern clip (`beat`; the Backbeat unless `beat` names another). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `clock` | `ClockId` | no | The clock whose chords to write. Default: the first clock. (1 to 64 characters) |
 | `from` | `number` | no | Where the clips start, in quarters of the clock. Default: the first chord. (≥ 0, ≤ 1000000) |
 | `to` | `number` | no | Where they end. Default: the end of the bar the last chord starts in. (≥ 0, ≤ 1000000) |
+| `beat` | `string` | no | The stock beat for the drum track, by name in any case: Four on the floor, Backbeat, Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step, Twelve-eight or Ride swing. Default: Backbeat. An unknown name is refused and the error lists the names. (1 to 40 characters) |
 
 Result: `{ clock: ClockId; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "bassFifths" | "beat"; clip: Clip; }>; }`
 
@@ -4377,6 +4378,108 @@ await ms.clips.partsFromChords({ clock: "a" });
   "jsonrpc": "2.0",
   "id": 1,
   "method": "clips.partsFromChords",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clips.addEnding
+
+End the song: one last held chord on every track that plays. A sketch that just stops sounds unfinished. This writes an ending at the bar line after the last MIDI clip on the clock: every track that follows the clock and has MIDI clips gets one more clip, `bars` long. Pitched tracks strike the home chord once and hold it (`chord`), a part whose notes lie low holds the chord's root (`bass`), and drum tracks (trigger tracks, tracks with the Drum Machine, and tracks with Drum, Kit, Perc or Beat in their name) play one kick with a crash on the downbeat (`hit`, a pattern clip one bar long). The home chord is the tonic chord of the clock's key at that place; without a key it is the first chord on the chord lane. One undo step. The clips are named Ending and are ordinary clips to edit.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | no | The clock whose tracks get the ending. Default: the first clock. (1 to 64 characters) |
+| `bars` | `number` | no | How long the last chord is held. Default 2. (≥ 1, ≤ 8) |
+
+Result: `{ clock: ClockId; /** What was written, one entry per track. */ clips: Array<{ track: TrackId; part: "chord" | "bass" | "hit"; clip: Clip; }>; /** Where the ending starts, in quarters of the clock. */ from: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A last kick and a held C chord after two bars (after clocks.setKey, tracks.add, clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clips.addEnding({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.addEnding",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "clock": "a",
+  "from": 8,
+  "clips": [
+    {
+      "track": "drums",
+      "part": "hit",
+      "clip": {
+        "id": "c3",
+        "type": "midi",
+        "name": "Ending",
+        "start": 8,
+        "length": 4,
+        "notes": [
+          {
+            "start": 0,
+            "length": 1,
+            "pitch": 36,
+            "velocity": 0.8
+          }
+        ]
+      }
+    },
+    {
+      "track": "t3",
+      "part": "chord",
+      "clip": {
+        "id": "c4",
+        "type": "midi",
+        "name": "Ending",
+        "start": 8,
+        "length": 8,
+        "notes": [
+          {
+            "start": 0,
+            "length": 7.9375,
+            "pitch": 55,
+            "velocity": 0.7
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+Example, Nothing to end:
+
+```ts
+await ms.clips.addEnding({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.addEnding",
   "params": {
     "clock": "a"
   }
@@ -14794,6 +14897,75 @@ await ms.markers.insertSection({ before: "m9" });
   "method": "markers.insertSection",
   "params": {
     "before": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.breakBefore
+
+Silence the last beat or bar before a marker, so its section lands harder. A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the break leads into. (1 to 64 characters) |
+| `length` | `"beat" \| "bar"` | no | How much goes silent. Default bar. (one of "beat", "bar") |
+| `tracks` | `"all" \| "drums" \| "others"` | no | What stops. Default all. (one of "all", "drums", "others") |
+
+Result: `{ removed: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A bar of silence before the chorus (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.breakBefore({ id: "m2" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.breakBefore",
+  "params": {
+    "id": "m2"
+  }
+}
+```
+
+```json
+{
+  "removed": 1,
+  "marker": {
+    "id": "m2",
+    "seconds": 4,
+    "name": "Chorus",
+    "colour": null,
+    "end": null
+  }
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.breakBefore({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.breakBefore",
+  "params": {
+    "id": "m9"
   }
 }
 ```

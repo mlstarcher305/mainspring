@@ -2361,7 +2361,7 @@ export const tools = [
   {
     "name": "clips_partsFromChords",
     "method": "clips.partsFromChords",
-    "description": "Write a part from a clock's chords on every empty track that follows it.\n\nA chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock backbeat as a pattern clip (`beat`). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A beat under two bars of chords): {\"clock\":\"a\"}",
+    "description": "Write a part from a clock's chords on every empty track that follows it.\n\nA chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock beat as a pattern clip (`beat`; the Backbeat unless `beat` names another). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A beat under two bars of chords): {\"clock\":\"a\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2382,6 +2382,42 @@ export const tools = [
           "minimum": 0,
           "maximum": 1000000,
           "description": "Where they end. Default: the end of the bar the last chord starts in."
+        },
+        "beat": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "The stock beat for the drum track, by name in any case: Four on the floor, Backbeat, Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step, Twelve-eight or Ride swing. Default: Backbeat. An unknown name is refused and the error lists the names."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clips_addEnding",
+    "method": "clips.addEnding",
+    "description": "End the song: one last held chord on every track that plays.\n\nA sketch that just stops sounds unfinished. This writes an ending at the bar line after the last MIDI clip on the clock: every track that follows the clock and has MIDI clips gets one more clip, `bars` long. Pitched tracks strike the home chord once and hold it (`chord`), a part whose notes lie low holds the chord's root (`bass`), and drum tracks (trigger tracks, tracks with the Drum Machine, and tracks with Drum, Kit, Perc or Beat in their name) play one kick with a crash on the downbeat (`hit`, a pattern clip one bar long). The home chord is the tonic chord of the clock's key at that place; without a key it is the first chord on the chord lane. One undo step. The clips are named Ending and are ordinary clips to edit.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A last kick and a held C chord after two bars): {\"clock\":\"a\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock whose tracks get the ending. Default: the first clock."
+        },
+        "bars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "default": 2,
+          "description": "How long the last chord is held. Default 2."
         }
       },
       "required": [],
@@ -7912,6 +7948,50 @@ export const tools = [
       },
       "required": [
         "before"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_breakBefore",
+    "method": "markers.breakBefore",
+    "description": "Silence the last beat or bar before a marker, so its section lands harder.\n\nA break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A bar of silence before the chorus): {\"id\":\"m2\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker the break leads into."
+        },
+        "length": {
+          "type": "string",
+          "enum": [
+            "beat",
+            "bar"
+          ],
+          "default": "bar",
+          "description": "How much goes silent. Default bar."
+        },
+        "tracks": {
+          "type": "string",
+          "enum": [
+            "all",
+            "drums",
+            "others"
+          ],
+          "default": "all",
+          "description": "What stops. Default all."
+        }
+      },
+      "required": [
+        "id"
       ],
       "additionalProperties": false
     },

@@ -4522,6 +4522,20 @@ TEST_CASE("parts from the chords fill every empty track of the clock") {
     CHECK(s.history().undo.size() == steps + 1);
     s.undo();
     CHECK(s.partsFromChords(clock, -1.0, -1.0, error).size() == 3);
+    s.undo();
+    // Another stock beat by name, in any case; a fill or an unknown name is refused with nothing written.
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error, "Fill: tom run").empty());
+    CHECK(error.find("Disco") != std::string::npos);
+    CHECK(s.history().undo.size() == steps);
+    const auto disco = s.partsFromChords(clock, -1.0, -1.0, error, "disco");
+    REQUIRE(disco.size() == 3);
+    for (const auto& w : disco) {
+        if (w.track != kit) continue;
+        for (const auto& t : s.state().tracks)
+            if (t.id == kit)
+                for (const auto& c : t.clips)
+                    if (c.id == w.clip) CHECK(c.name == "Disco");
+    }
     CHECK(s.partsFromChords("nothing", -1.0, -1.0, error).empty());
 }
 
@@ -4614,4 +4628,120 @@ TEST_CASE("pan the tracks apart: drums and bass in the middle, the rest either s
     CHECK(panOf(guitar) == doctest::Approx(0.0f));
     CHECK(s.spreadPans({"nothing"}, 0.6, error).empty());
     CHECK(s.spreadPans({}, 2.0, error).empty());
+}
+
+TEST_CASE("a break before a section: the bar or the beat before a marker goes silent") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    auto sec = [&](double q) { return s.secondsAt(clock, q); };
+    ClipNote n;
+    n.pitch = 60, n.length = 1.0, n.velocity = 0.8f;
+    s.addMidiClip(keys, 0.0, 16.0, {n});
+    s.addMidiClip(kit, 0.0, 16.0, {n});
+    const std::string verse = s.addMarker(sec(0.0), "Verse");
+    const std::string chorus = s.addMarker(sec(8.0), "Chorus");
+    // Whether anything of a track sounds in [a, b) quarters.
+    auto plays = [&](const std::string& track, double a, double b) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (c.start < b - 1e-6 && c.start + c.length > a + 1e-6) return true;
+        return false;
+    };
+    std::string error;
+    CHECK(s.breakBeforeSection("nothing", true, 0, error) == -1);
+    CHECK(s.breakBeforeSection(verse, true, 0, error) == -1);  // nothing comes before the start
+    const size_t steps = s.history().undo.size();
+    // Only the drums stop for the bar.
+    CHECK(s.breakBeforeSection(chorus, true, 1, error) == 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(!plays(kit, 4.0, 8.0));
+    CHECK(plays(kit, 0.0, 4.0));
+    CHECK(plays(kit, 8.0, 16.0));
+    CHECK(plays(keys, 4.0, 8.0));
+    // Again: nothing of the drums is left there, and no undo step is taken.
+    CHECK(s.breakBeforeSection(chorus, true, 1, error) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(plays(kit, 4.0, 8.0));
+    // Everything stops for the last beat.
+    CHECK(s.breakBeforeSection(chorus, false, 0, error) == 2);
+    CHECK(!plays(keys, 7.0, 8.0));
+    CHECK(!plays(kit, 7.0, 8.0));
+    CHECK(plays(keys, 6.0, 7.0));
+    s.undo();
+    // Only the drums play the bar.
+    CHECK(s.breakBeforeSection(chorus, true, 2, error) == 1);
+    CHECK(!plays(keys, 4.0, 8.0));
+    CHECK(plays(kit, 4.0, 8.0));
+}
+
+TEST_CASE("an ending: a held home chord after the last clip") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Moog");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string empty = s.addTrack(TrackKind::Midi, "Spare");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error;
+    CHECK(s.addEnding(clock, 2, error).empty());  // nothing to end yet
+    ClipNote n;
+    n.start = 0.0, n.length = 1.0, n.pitch = 64, n.velocity = 0.8f;
+    s.addMidiClip(keys, 0.0, 6.0, {n});  // ends inside the second bar
+    n.pitch = 33;
+    s.addMidiClip(bass, 0.0, 4.0, {n});
+    n.pitch = 36;
+    s.addMidiClip(kit, 0.0, 4.0, {n});
+    CHECK(s.addEnding(clock, 2, error).empty());  // no key and no chords
+    CHECK(s.addEnding(clock, 0, error).empty());
+    CHECK(s.addEnding("nothing", 2, error).empty());
+    REQUIRE(s.setClockKey(clock, 9, "minor", error));
+    const size_t steps = s.history().undo.size();
+    const auto written = s.addEnding(clock, 2, error);
+    REQUIRE(written.size() == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    for (const auto& w : written) {
+        CHECK(w.track != empty);
+        const Clip* clip = nullptr;
+        const auto state = s.state();
+        for (const auto& t : state.tracks)
+            if (t.id == w.track)
+                for (const auto& c : t.clips)
+                    if (c.id == w.clip) clip = &c;
+        REQUIRE(clip != nullptr);
+        CHECK(clip->start == doctest::Approx(8.0));  // the bar line after the keys' clip
+        CHECK(clip->name == "Ending");
+        if (w.track == keys) {
+            CHECK(w.part == "chord");
+            CHECK(clip->length == doctest::Approx(8.0));
+            REQUIRE(clip->notes.size() == 3);  // A minor, struck once
+            for (const auto& note : clip->notes) {
+                CHECK(note.start == 0.0);
+                CHECK((note.pitch % 12 == 9 || note.pitch % 12 == 0 || note.pitch % 12 == 4));
+            }
+        }
+        if (w.track == bass) {
+            CHECK(w.part == "bass");
+            REQUIRE(clip->notes.size() == 1);
+            CHECK(clip->notes[0].pitch % 12 == 9);
+        }
+        if (w.track == kit) {
+            CHECK(w.part == "hit");
+            CHECK(clip->length == doctest::Approx(4.0));
+        }
+    }
+    s.undo();
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) CHECK(t.clips.size() == 1);
 }

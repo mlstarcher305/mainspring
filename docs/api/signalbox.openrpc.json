@@ -6991,7 +6991,7 @@
     {
       "name": "clips.partsFromChords",
       "summary": "Write a part from a clock's chords on every empty track that follows it.",
-      "description": "A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock backbeat as a pattern clip (`beat`). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.",
+      "description": "A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock beat as a pattern clip (`beat`; the Backbeat unless `beat` names another). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.",
       "params": [
         {
           "name": "clock",
@@ -7019,6 +7019,16 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1000000
+          }
+        },
+        {
+          "name": "beat",
+          "description": "The stock beat for the drum track, by name in any case: Four on the floor, Backbeat, Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step, Twelve-eight or Ride swing. Default: Backbeat. An unknown name is refused and the error lists the names.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
           }
         }
       ],
@@ -7141,6 +7151,228 @@
         },
         {
           "name": "A clock with no chords",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "clips.addEnding",
+      "summary": "End the song: one last held chord on every track that plays.",
+      "description": "A sketch that just stops sounds unfinished. This writes an ending at the bar line after the last MIDI clip on the clock: every track that follows the clock and has MIDI clips gets one more clip, `bars` long. Pitched tracks strike the home chord once and hold it (`chord`), a part whose notes lie low holds the chord's root (`bass`), and drum tracks (trigger tracks, tracks with the Drum Machine, and tracks with Drum, Kit, Perc or Beat in their name) play one kick with a crash on the downbeat (`hit`, a pattern clip one bar long). The home chord is the tonic chord of the clock's key at that place; without a key it is the first chord on the chord lane. One undo step. The clips are named Ending and are ordinary clips to edit.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock whose tracks get the ending. Default: the first clock.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "bars",
+          "description": "How long the last chord is held. Default 2.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "default": 2
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clock",
+            "from",
+            "clips"
+          ],
+          "properties": {
+            "clock": {
+              "$ref": "#/components/schemas/ClockId"
+            },
+            "clips": {
+              "type": "array",
+              "description": "What was written, one entry per track.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "track",
+                  "part",
+                  "clip"
+                ],
+                "properties": {
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "part": {
+                    "type": "string",
+                    "enum": [
+                      "chord",
+                      "bass",
+                      "hit"
+                    ]
+                  },
+                  "clip": {
+                    "$ref": "#/components/schemas/Clip"
+                  }
+                }
+              }
+            },
+            "from": {
+              "type": "number",
+              "description": "Where the ending starts, in quarters of the clock."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A last kick and a held C chord after two bars",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.setKey",
+              "params": {
+                "clock": "a",
+                "root": 0,
+                "scale": "major"
+              }
+            },
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "midi",
+                "name": "Keys"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 8,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "t3",
+                "start": 0,
+                "length": 8,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clock": "a",
+              "from": 8,
+              "clips": [
+                {
+                  "track": "drums",
+                  "part": "hit",
+                  "clip": {
+                    "id": "c3",
+                    "type": "midi",
+                    "name": "Ending",
+                    "start": 8,
+                    "length": 4,
+                    "notes": [
+                      {
+                        "start": 0,
+                        "length": 1,
+                        "pitch": 36,
+                        "velocity": 0.8
+                      }
+                    ]
+                  }
+                },
+                {
+                  "track": "t3",
+                  "part": "chord",
+                  "clip": {
+                    "id": "c4",
+                    "type": "midi",
+                    "name": "Ending",
+                    "start": 8,
+                    "length": 8,
+                    "notes": [
+                      {
+                        "start": 0,
+                        "length": 7.9375,
+                        "pitch": 55,
+                        "velocity": 0.7
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/clock",
+            "/from",
+            "/clips/0/track",
+            "/clips/0/part",
+            "/clips/0/clip/length",
+            "/clips/1/track",
+            "/clips/1/part",
+            "/clips/1/clip/start",
+            "/clips/1/clip/length",
+            "/clips/1/clip/name"
+          ]
+        },
+        {
+          "name": "Nothing to end",
           "params": [
             {
               "name": "clock",
@@ -25061,6 +25293,148 @@
           "params": [
             {
               "name": "before",
+              "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "markers.breakBefore",
+      "summary": "Silence the last beat or bar before a marker, so its section lands harder.",
+      "description": "A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the break leads into.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "length",
+          "description": "How much goes silent. Default bar.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "beat",
+              "bar"
+            ],
+            "default": "bar"
+          }
+        },
+        {
+          "name": "tracks",
+          "description": "What stops. Default all.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "all",
+              "drums",
+              "others"
+            ],
+            "default": "all"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "removed",
+            "marker"
+          ],
+          "properties": {
+            "removed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "marker": {
+              "$ref": "#/components/schemas/Marker"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A bar of silence before the chorus",
+          "params": [
+            {
+              "name": "id",
+              "value": "m2"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 2,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": 1,
+              "marker": {
+                "id": "m2",
+                "seconds": 4,
+                "name": "Chorus",
+                "colour": null,
+                "end": null
+              }
+            }
+          },
+          "x-check": [
+            "/removed",
+            "/marker/seconds",
+            "/marker/name"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
               "value": "m9"
             }
           ],

@@ -102,6 +102,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.legato">clips.legato</a>
 <a href="#clips.fromChords">clips.fromChords</a>
 <a href="#clips.partsFromChords">clips.partsFromChords</a>
+<a href="#clips.addEnding">clips.addEnding</a>
 <a href="#clips.transpose">clips.transpose</a>
 <a href="#clips.mirror">clips.mirror</a>
 <a href="#clips.divideNotes">clips.divideNotes</a>
@@ -293,6 +294,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.moveSection">markers.moveSection</a>
 <a href="#markers.resizeSection">markers.resizeSection</a>
 <a href="#markers.insertSection">markers.insertSection</a>
+<a href="#markers.breakBefore">markers.breakBefore</a>
 <a href="#markers.sketchSong">markers.sketchSong</a>
 <h2>kinds</h2>
 <a href="#kinds.list">kinds.list</a>
@@ -3898,12 +3900,13 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="clips.partsFromChords"><h3>clips.partsFromChords</h3><p class="sum">Write a part from a clock's chords on every empty track that follows it.</p>
-<p class="desc">A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock backbeat as a pattern clip (`beat`). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.</p>
+<p class="desc">A chord chart to a playable sketch in one call, and one undo step. Among the tracks that follow the clock and hold MIDI clips, each one with no clip in the stretch gets a part: the track with `bass` in its name a bass line of roots and fifths (`bassFifths`), up to three other pitched tracks block `chords`, an `arpeggio` and a `melody` sketch (a name picks which: Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck, Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody; the rest are handed out in track order), and the first drum track (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) a stock beat as a pattern clip (`beat`; the Backbeat unless `beat` names another). A track that already has a clip in the stretch is left alone, so calling it again fills only what is still empty. The parts are those of `clips.fromChords`; the clips are ordinary clips to edit afterwards.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock whose chords to write. Default: the first clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>from</code></td><td><code>number</code></td><td>Where the clips start, in quarters of the clock. Default: the first chord. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
 <tr><td><code>to</code></td><td><code>number</code></td><td>Where they end. Default: the end of the bar the last chord starts in. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>beat</code></td><td><code>string</code></td><td>The stock beat for the drum track, by name in any case: Four on the floor, Backbeat, Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step, Twelve-eight or Ride swing. Default: Backbeat. An unknown name is refused and the error lists the names. <span style="color:var(--muted)">(1 to 40 characters)</span></td></tr>
 </table>
 <div>Result: <code>{ clock: ClockId; /** What was written, one entry per track. */ clips: Array&lt;{ track: TrackId; part: &quot;chords&quot; | &quot;arpeggio&quot; | &quot;melody&quot; | &quot;bassFifths&quot; | &quot;beat&quot;; clip: Clip; }&gt;; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
@@ -3948,6 +3951,81 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;clips.partsFromChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.addEnding"><h3>clips.addEnding</h3><p class="sum">End the song: one last held chord on every track that plays.</p>
+<p class="desc">A sketch that just stops sounds unfinished. This writes an ending at the bar line after the last MIDI clip on the clock: every track that follows the clock and has MIDI clips gets one more clip, `bars` long. Pitched tracks strike the home chord once and hold it (`chord`), a part whose notes lie low holds the chord's root (`bass`), and drum tracks (trigger tracks, tracks with the Drum Machine, and tracks with Drum, Kit, Perc or Beat in their name) play one kick with a crash on the downbeat (`hit`, a pattern clip one bar long). The home chord is the tonic chord of the clock's key at that place; without a key it is the first chord on the chord lane. One undo step. The clips are named Ending and are ordinary clips to edit.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock whose tracks get the ending. Default: the first clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bars</code></td><td><code>number</code></td><td>How long the last chord is held. Default 2. <span style="color:var(--muted)">(≥ 1, ≤ 8)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; /** What was written, one entry per track. */ clips: Array&lt;{ track: TrackId; part: &quot;chord&quot; | &quot;bass&quot; | &quot;hit&quot;; clip: Clip; }&gt;; /** Where the ending starts, in quarters of the clock. */ from: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A last kick and a held C chord after two bars <span style="font-weight:400">(after clocks.setKey, tracks.add, clips.addMidi, clips.addMidi)</span></div>
+<pre>await ms.clips.addEnding({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.addEnding&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;from&quot;: 8,
+  &quot;clips&quot;: [
+    {
+      &quot;track&quot;: &quot;drums&quot;,
+      &quot;part&quot;: &quot;hit&quot;,
+      &quot;clip&quot;: {
+        &quot;id&quot;: &quot;c3&quot;,
+        &quot;type&quot;: &quot;midi&quot;,
+        &quot;name&quot;: &quot;Ending&quot;,
+        &quot;start&quot;: 8,
+        &quot;length&quot;: 4,
+        &quot;notes&quot;: [
+          {
+            &quot;start&quot;: 0,
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 36,
+            &quot;velocity&quot;: 0.8
+          }
+        ]
+      }
+    },
+    {
+      &quot;track&quot;: &quot;t3&quot;,
+      &quot;part&quot;: &quot;chord&quot;,
+      &quot;clip&quot;: {
+        &quot;id&quot;: &quot;c4&quot;,
+        &quot;type&quot;: &quot;midi&quot;,
+        &quot;name&quot;: &quot;Ending&quot;,
+        &quot;start&quot;: 8,
+        &quot;length&quot;: 8,
+        &quot;notes&quot;: [
+          {
+            &quot;start&quot;: 0,
+            &quot;length&quot;: 7.9375,
+            &quot;pitch&quot;: 55,
+            &quot;velocity&quot;: 0.7
+          }
+        ]
+      }
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing to end</div>
+<pre>await ms.clips.addEnding({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.addEnding&quot;,
   &quot;params&quot;: {
     &quot;clock&quot;: &quot;a&quot;
   }
@@ -13152,6 +13230,48 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;markers.insertSection&quot;,
   &quot;params&quot;: {
     &quot;before&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.breakBefore"><h3>markers.breakBefore</h3><p class="sum">Silence the last beat or bar before a marker, so its section lands harder.</p>
+<p class="desc">A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the break leads into. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>length</code></td><td><code>&quot;beat&quot; | &quot;bar&quot;</code></td><td>How much goes silent. Default bar. <span style="color:var(--muted)">(one of &quot;beat&quot;, &quot;bar&quot;)</span></td></tr>
+<tr><td><code>tracks</code></td><td><code>&quot;all&quot; | &quot;drums&quot; | &quot;others&quot;</code></td><td>What stops. Default all. <span style="color:var(--muted)">(one of &quot;all&quot;, &quot;drums&quot;, &quot;others&quot;)</span></td></tr>
+</table>
+<div>Result: <code>{ removed: number; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A bar of silence before the chorus <span style="font-weight:400">(after clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.breakBefore({ id: &quot;m2&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.breakBefore&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m2&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: 1,
+  &quot;marker&quot;: {
+    &quot;id&quot;: &quot;m2&quot;,
+    &quot;seconds&quot;: 4,
+    &quot;name&quot;: &quot;Chorus&quot;,
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.breakBefore({ id: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.breakBefore&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

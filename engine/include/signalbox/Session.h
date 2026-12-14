@@ -876,7 +876,19 @@ public:
     struct ChordPartClip {
         std::string track, clip, part;
     };
-    std::vector<ChordPartClip> partsFromChords(const std::string& clockId, double from, double to, std::string& error);
+    // `beat` names the stock beat for the drum track (StarterBeats.h, any
+    // case; fills are not offered); empty is the Backbeat.
+    std::vector<ChordPartClip> partsFromChords(const std::string& clockId, double from, double to, std::string& error,
+                                               const std::string& beat = {});
+    // An ending: at the bar line after the last MIDI clip on the clock, every
+    // track that plays MIDI clips gets one last clip `bars` (1 to 8) long. The
+    // pitched ones hold the home chord (the tonic chord of the key there, or
+    // without a key the first chord of the chord lane; a part whose notes lie
+    // low holds its root), the drum tracks (as partsFromChords tells them)
+    // play one kick with a crash. `part` in what is
+    // returned is "chord", "bass" or "hit". One undo step; nothing and an
+    // error when the clock has neither key nor chords, or no MIDI clips.
+    std::vector<ChordPartClip> addEnding(const std::string& clockId, int bars, std::string& error);
     // The other way round: reads the chords a MIDI clip plays (as it is heard,
     // loops unrolled; see chordsFromNotes) and writes them along the track's
     // clock over the clip's stretch, in place of the chords that were there.
@@ -966,6 +978,14 @@ public:
     // starts the gap. Returns the new marker's id, empty with `error` when
     // the marker is unknown or the bars are out of range. One undo step.
     std::string insertSection(const std::string& beforeMarkerId, int bars, const std::string& name, std::string& error);
+    // A break: silence in the last beat or bar (of the first clock) before a
+    // marker, so the section after it lands harder. `who` picks what stops:
+    // 0 every track, 1 only the drum tracks (trigger tracks and those with
+    // the Drum Machine), 2 every track but the drums. Clips are cut at the
+    // edges and what lies inside is removed, as clearTime does; automation
+    // stays. Returns how many clips or pieces went, -1 with `error` when the
+    // marker is unknown or at the start, 0 when nothing played there.
+    int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error);
     // Turns one section, a loop with every part playing, into the sketch of
     // a song: five copies follow it and the six sections are named Intro,
     // Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out

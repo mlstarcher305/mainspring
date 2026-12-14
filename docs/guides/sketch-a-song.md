@@ -1,0 +1,113 @@
+# Sketch a song from a chord chart
+
+From nothing to the outline of a whole song in a few minutes: a template with
+sounds on its tracks, four bars of chords, a part on every track, six sections
+with parts coming and going, a break, an ending and a first stereo picture.
+Every step is a menu item in the app and one call over the API, so this page
+works for a person with a mouse and for an agent with a script. Each step is
+one undo step.
+
+It is a sketch. The parts are plain on purpose, and every clip it writes is an
+ordinary clip to open and change afterwards.
+
+## In the app
+
+1. **Start from a template.** File > New from Template > Band (or Electronic,
+   Lo-fi, Ambient, Orchestra sketch). The tracks come with instruments.
+2. **Write four bars of chords.** Double-click the chord lane under the ruler
+   at bar 1 and type a chord, or right-click a chord and pick from
+   **Write a progression from here**. Set a key first (the key button on the
+   clock's strip in the header) and the chord menu offers the chords of that
+   key. See [Chords](../CHORDS.md) and [Keys](../KEYS.md).
+3. **Give every track a part.** Right-click a chord and choose
+   **Write a part on every empty track**. The bass gets roots and fifths, the
+   other pitched tracks get chords, an arpeggio and a melody sketch, and the
+   drum track gets a backbeat. Press Space to hear it.
+4. **Change what you do not like.** Right-click the drum clip and choose
+   **Change the beat to** for another stock beat. Delete a part and write
+   another from the chord's **Write to a clip** submenu (a walking bass,
+   offbeat stabs). **Chord colour** on the chord menu makes the chords
+   sevenths or ninths.
+5. **Turn the section into a song.** Right-click the ruler at bar 1,
+   **Add marker here**, then right-click the marker and choose
+   **Sketch a song from this section**. Six sections follow one another:
+   Intro, Verse, Chorus, Breakdown, Chorus, Outro, with parts sitting out
+   (no drums or bass in the intro, no lead in the verse, and so on).
+6. **Shape it.** Everything on a marker's menu works on its section:
+   **Tracks in this section** brings a part back or sends one out,
+   **Make this section** twice or half as long, **Transpose this section**,
+   **Move**, **Duplicate**, **Delete**. See [Time edits](../TIME-EDITS.md).
+7. **Lead into the sections.** On a marker's menu, **Add a drum fill before
+   this section** (its last item does every section at once) and **A break
+   before this section** for a beat or a bar of silence before a chorus.
+8. **End it.** Right-click an empty part of a lane and choose
+   **End the song on a held chord**. **Fade this section** > Out on the
+   Outro's marker fades the song out instead, or as well.
+9. **A first mix.** Right-click a track header and choose
+   **Pan the tracks apart**. Drums, bass and the lead stay in the middle.
+   Then File > Export Mix with **Normalize** ticked gives a WAV file at a
+   sensible level ([Mixing](../MIXING.md)).
+
+## As a script
+
+The same song over the API. Save as `sketch.mjs` in the repository folder,
+with Signalbox running ([Your first script](first-script.md) covers the
+set-up):
+
+```js
+import { connect } from './sdk/dist/index.js';
+
+const sb = await connect({ client: 'sketch' });
+await sb.project.new({ template: 'band' });
+const clock = 'A';
+
+// Key and chords: four bars, two chords a bar.
+await sb.clocks.setKey({ clock, root: 9, scale: 'minor' });
+await sb.clocks.writeChords({ clock, text: 'Am F | C G | Am F | C E7' });
+await sb.clocks.colourChords({ clock, colour: 'sevenths' });
+
+// A part on every track, with a stock beat of your choice.
+const { clips } = await sb.clips.partsFromChords({ clock, beat: 'Boom bap' });
+console.log(clips.map((c) => `${c.track}: ${c.part}`).join(', '));
+
+// One section becomes six.
+const loop = await sb.markers.add({ seconds: 0, name: 'Loop' });
+const { markers } = await sb.markers.sketchSong({ id: loop.id });
+
+// A beat of silence before each chorus, and an ending.
+for (const m of markers.filter((m) => m.name === 'Chorus')) {
+  await sb.markers.breakBefore({ id: m.id, length: 'beat' });
+}
+await sb.clips.addEnding({ clock, bars: 2 });
+
+// A first stereo picture, then listen.
+await sb.tracks.spreadPans({});
+await sb.transport.play({});
+sb.close();
+```
+
+```
+node sketch.mjs
+```
+
+## For agents
+
+- Read before you write: `clocks.get` shows the chords and key, `tracks.list`
+  the tracks, `markers.list` the sections, `markers.form` the form as text.
+- `clips.partsFromChords` fills only tracks that are empty in the stretch, so
+  it is safe to call again after deleting a part. For one chosen part on one
+  track use `clips.fromChords` (parts: `chords`, `bass`, `arpeggio`, `stabs`,
+  `offbeat`, `bassEighths`, `bassFifths`, `bassWalk`, `melody`).
+- The section tools take a marker's `id`: `markers.muteTrack`,
+  `markers.resizeSection`, `markers.transposeSection`, `markers.moveSection`,
+  `markers.duplicateSection`, `markers.insertSection`, `markers.fadeSection`,
+  `markers.breakBefore`.
+- Chord tools: `clocks.keyChords` lists the chords of the key,
+  `clocks.colourChords`, `clocks.paceChords`, `clocks.repeatChords` and
+  `clocks.stepBass` change the chart. Write the parts after the chart is
+  settled; clips do not follow later chord changes (use `clips.fitToChords`
+  for that).
+- Every call above is one undo step, so `project.undo` takes back exactly
+  one decision. Tell the person what you wrote and where.
+- You cannot hear the result. Say so, and check levels with an export
+  (`export.start` with `normalize`, then `export.get`) when a level matters.

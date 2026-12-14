@@ -979,17 +979,35 @@ signalbox clips from-chords drums --part bass
 Write a part from a clock's chords on every empty track that follows it.
 
 ```
-signalbox clips parts-from-chords [--clock <string>] [--from <number>] [--to <number>]
+signalbox clips parts-from-chords [--clock <string>] [--from <number>] [--to <number>] [--beat <string>]
 ```
 
 - `--clock` (string): The clock whose chords to write. Default: the first clock.
 - `--from` (number): Where the clips start, in quarters of the clock. Default: the first chord.
 - `--to` (number): Where they end. Default: the end of the bar the last chord starts in.
+- `--beat` (string): The stock beat for the drum track, by name in any case: Four on the floor, Backbeat, Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step, Twelve-eight or Ride swing. Default: Backbeat. An unknown name is refused and the error lists the names.
 
 Example, a beat under two bars of chords:
 
 ```sh
 signalbox clips parts-from-chords --clock a
+```
+
+### signalbox clips add-ending
+
+End the song: one last held chord on every track that plays.
+
+```
+signalbox clips add-ending [--clock <string>] [--bars <integer>]
+```
+
+- `--clock` (string): The clock whose tracks get the ending. Default: the first clock.
+- `--bars` (integer): How long the last chord is held. Default 2.
+
+Example, a last kick and a held C chord after two bars:
+
+```sh
+signalbox clips add-ending --clock a
 ```
 
 ### signalbox clips transpose
@@ -3471,6 +3489,24 @@ Example, two bars for a bridge before the chorus:
 
 ```sh
 signalbox markers insert-section m2 --bars 2 --name Bridge
+```
+
+### signalbox markers break-before
+
+Silence the last beat or bar before a marker, so its section lands harder.
+
+```
+signalbox markers break-before <id> [--length <string>] [--tracks <string>]
+```
+
+- `<id>` (string): The marker the break leads into.
+- `--length` ("beat" | "bar"): How much goes silent. Default bar.
+- `--tracks` ("all" | "drums" | "others"): What stops. Default all.
+
+Example, a bar of silence before the chorus:
+
+```sh
+signalbox markers break-before m2
 ```
 
 ### signalbox markers sketch-song

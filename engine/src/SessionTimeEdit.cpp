@@ -353,6 +353,40 @@ std::string Session::insertSection(const std::string& beforeMarkerId, int bars, 
     return addMarker(at, name.empty() ? "Section" : name);
 }
 
+int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error) {
+    const MarkerInfo* marker = nullptr;
+    for (const auto& m : markers_)
+        if (m.id == markerId) marker = &m;
+    if (!marker) {
+        error = "No marker '" + markerId + "'";
+        return -1;
+    }
+    const double at = marker->seconds;
+    const auto clocks = state().clocks;
+    double from = -1.0;
+    if (!clocks.empty()) {
+        const auto& info = clocks.front();
+        const double q = quarterAt(info.id, at);
+        const Meter meter = info.map ? info.map->meterAt(std::max(0.0, q - 1e-6)) : Meter{info.numerator, info.denominator};
+        const double span = wholeBar ? meter.quartersPerBar() : 4.0 / std::max(1, meter.denominator);
+        if (q - span > -1e-9) from = secondsAt(info.id, std::max(0.0, q - span));
+    }
+    if (from < 0.0 || !(at > from + 1e-6)) {
+        error = "There is no room for a break before this marker";
+        return -1;
+    }
+    std::vector<std::string> ids;
+    for (const auto& t : tracks_) {
+        const bool drums = t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id));
+        if (who == 0 || (who == 1) == drums) ids.push_back(t.id);
+    }
+    if (ids.empty() || clipsBetween(ids, from, at).empty()) return 0;  // nothing there: no undo step
+    EditScope editScope(*this, "Break before a section");
+    const int removed = clearTime(ids, from, at);
+    if (removed < 0) error = "The break could not be made";
+    return removed;
+}
+
 bool Session::resizeSection(const std::string& markerId, bool longer, std::string& error) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to) || to - from < 1e-6) {

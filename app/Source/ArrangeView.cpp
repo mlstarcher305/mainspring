@@ -1287,6 +1287,28 @@ private:
                 safe->owner_.repaint();
             });
             menu.addSubMenu("Add a drum fill before this section", fills, open && !drums.empty() && marker.seconds > 1e-3);
+        {
+            // The other way to set a section up: everything, or only the drums, stops just before it.
+            juce::PopupMenu breaks;
+            const struct {
+                const char* label;
+                bool bar;
+                int who;
+            } kinds[] = {{"Everything stops for a beat", false, 0},
+                         {"Everything stops for a bar", true, 0},
+                         {"The drums stop for a bar", true, 1},
+                         {"Only the drums play the bar", true, 2}};
+            for (const auto& kind : kinds)
+                breaks.addItem(kind.label, [safe, marker, bar = kind.bar, who = kind.who] {
+                    if (!safe) return;
+                    std::string error;
+                    const int removed = safe->owner_.host_.session().breakBeforeSection(marker.id, bar, who, error);
+                    if (removed < 0) safe->owner_.host_.log(juce::String(error));
+                    else if (removed == 0) safe->owner_.host_.log("Nothing plays there to stop");
+                    safe->owner_.repaint();
+                });
+            menu.addSubMenu("A break before this section", breaks, open && marker.seconds > 1e-3);
+        }
         }
         menu.addItem("Export this section...", open && section, false, [safe, marker, sectionFrom, sectionTo] {
             if (safe) safe->owner_.host_.exportStretch(sectionFrom, sectionTo, juce::String(marker.name));
@@ -2454,6 +2476,18 @@ private:
             m.addItem(23, "Write its chords to the chord lane");
             m.addItem(24, "Set the key from its notes");
             m.addItem(36, "Put each pitch on a track of its own");
+            // On a drum track: another stock beat in this clip's place (ids 1400 and up, in kStarterBeats order).
+            if (!owner_.host_.session().transposesWithSong(info_.id)) {
+                juce::PopupMenu beats;
+                bool fills = false;
+                int id = 1400;
+                for (const auto& beat : kStarterBeats) {
+                    if (beat.fill && !fills) beats.addSeparator();
+                    fills = fills || beat.fill;
+                    beats.addItem(id++, beat.name, true, c.pattern == beat.pattern);
+                }
+                m.addSubMenu("Change the beat to", beats, !owner_.locked_);
+            }
         }
         {
             // Linked clips share their content: notes for MIDI clips, gain and gain envelope for audio clips of one file.
@@ -2607,6 +2641,19 @@ private:
                 std::string error;
                 const double bpm = s.tempoFromClip(t, clip.id, counts[r - 25], error);
                 safe->owner_.host_.log(bpm > 0.0 ? "Tempo " + juce::String(bpm, 2) + " BPM" : "Couldn't set the tempo: " + juce::String(error));
+            }
+            if (r >= 1400 && r < 1400 + static_cast<int>(std::size(kStarterBeats))) {
+                // One cycle is the clip's own, or a bar of the clock where the clip starts.
+                double cycle = clip.patternCycle;
+                if (!(cycle > 0.0)) {
+                    const ClockInfo* clock = findClock(safe->owner_.state_, safe->info_.clock);
+                    cycle = clock && clock->map ? clock->map->nextBarAtOrAfter(clip.start + 1e-6) - clock->map->barStartAtOrBefore(clip.start + 1e-6) : 4.0;
+                }
+                std::string error;
+                s.beginEdit("Change the beat");
+                if (!s.setClipPattern(t, clip.id, kStarterBeats[r - 1400].pattern, cycle, error)) safe->owner_.host_.log("Beat: " + juce::String(error));
+                else s.renameClip(t, clip.id, kStarterBeats[r - 1400].name);
+                s.endEdit();
             }
             if (r == 36) {
                 std::string error;
@@ -4709,6 +4756,15 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
     });
     m.addItem("Type the song's sections...", open, false, [safe, at] {
         if (safe) safe->typeSongForm(at);
+    });
+    // One last held chord after the last clip, on every track that plays.
+    m.addItem("End the song on a held chord", open, false, [safe] {
+        if (!safe) return;
+        std::string error;
+        const auto written = safe->host_.session().addEnding(safe->referenceClock(), 2, error);
+        if (written.empty()) safe->host_.log("Ending: " + juce::String(error));
+        else safe->host_.log("Wrote an ending on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
+        safe->repaint();
     });
     {
         // The form the markers make now, to change and write again from the first marker.

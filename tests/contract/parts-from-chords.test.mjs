@@ -48,6 +48,11 @@ test('every empty track of the clock gets a part that suits its name', () =>
     assert.equal((await s.rpc('clips.partsFromChords', { clock })).error?.code, 1004);
     assert.equal((await ok(s, 'project.history', {})).undo.length, before + 1, 'a refused call leaves no undo step');
     await ok(s, 'project.undo', {});
+    // Another stock beat by name; an unknown one is refused.
+    assert.equal((await s.rpc('clips.partsFromChords', { clock, beat: 'polka' })).error?.code, 1004);
+    const bossa = await ok(s, 'clips.partsFromChords', { clock, beat: 'bossa nova' });
+    assert.equal(bossa.clips.find((c) => c.part === 'beat').clip.name, 'Bossa nova');
+    await ok(s, 'project.undo', {});
     // A track that has a clip there keeps it; the others are filled.
     await ok(s, 'clips.addMidi', { track: pad.id, start: 4, length: 4 });
     const again = await ok(s, 'clips.partsFromChords', { clock, from: 0, to: 8 });
@@ -55,4 +60,31 @@ test('every empty track of the clock gets a part that suits its name', () =>
     assert.equal(again.clips.find((c) => c.track === extra.id)?.part, 'chords');
     assert.ok(again.clips.every((c) => c.clip.length === 8));
     assert.equal((await s.rpc('clips.partsFromChords', { clock: 'nothing' })).error?.code, 1001);
+  }));
+
+test('an ending holds the home chord after the last clip', () =>
+  withServer([], async (s) => {
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys' });
+    const clock = keys.clock;
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 6, notes: [{ start: 0, length: 1, pitch: 64, velocity: 0.8 }] });
+    assert.equal((await s.rpc('clips.addEnding', { clock })).error?.code, 1004, 'no key and no chords');
+    await ok(s, 'clocks.writeChords', { clock, text: 'Dm G' });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+    // Without a key the first chord written is home.
+    const byChord = await ok(s, 'clips.addEnding', { clock, bars: 1 });
+    assert.equal(byChord.from, 8);
+    assert.equal(byChord.clips.length, 1);
+    assert.equal(byChord.clips[0].part, 'chord');
+    assert.equal(byChord.clips[0].clip.length, 4);
+    assert.deepEqual([...new Set(byChord.clips[0].clip.notes.map((n) => n.pitch % 12))].sort((a, b) => a - b), [2, 5, 9]);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before + 1);
+    await ok(s, 'project.undo', {});
+    // With a key its tonic chord is.
+    await ok(s, 'clocks.setKey', { clock, root: 0, scale: 'major' });
+    const byKey = await ok(s, 'clips.addEnding', { clock });
+    assert.equal(byKey.clips[0].clip.name, 'Ending');
+    assert.equal(byKey.clips[0].clip.length, 8);
+    assert.deepEqual([...new Set(byKey.clips[0].clip.notes.map((n) => n.pitch % 12))].sort((a, b) => a - b), [0, 4, 7]);
+    assert.equal((await s.rpc('clips.addEnding', { clock, bars: 20 })).error?.code, -32602);
+    assert.equal((await s.rpc('clips.addEnding', { clock: 'nothing' })).error?.code, 1001);
   }));

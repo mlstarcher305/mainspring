@@ -88,7 +88,7 @@ is a draft to change by hand or with the note tools, in the chord menu as **Melo
 
 ### A part on every empty track
 
-`clips.partsFromChords {clock?, from?, to?}` does the round in one call and one undo step, and so does
+`clips.partsFromChords {clock?, from?, to?, beat?}` does the round in one call and one undo step, and so does
 **Write a part on every empty track** on a chord's menu. Every track that follows the clock, holds MIDI
 clips and has no clip in the stretch gets a part:
 
@@ -96,7 +96,7 @@ clips and has no clip in the stretch gets a part:
 | --- | --- |
 | the first with "bass" in its name | `bassFifths`: roots and fifths |
 | up to three other pitched tracks | `chords`, `arpeggio` and `melody` |
-| the first drum track (a trigger track, one with the Drum Machine, or one named Drums, Kit, Perc or Beat) | `beat`: a stock backbeat as a pattern clip |
+| the first drum track (a trigger track, one with the Drum Machine, or one named Drums, Kit, Perc or Beat) | `beat`: a stock beat as a pattern clip (the Backbeat, or the one `beat` names, such as `"Disco"`; the names are in [DRUMS.md](DRUMS.md)) |
 
 A name picks among the three pitched parts (Pad, Keys, Piano, Organ or Strings for the chords; Arp, Pluck,
 Guitar, Harp or Kalimba for the arpeggio; Lead, Melody, Flute or Voice for the melody) and the rest are
@@ -110,6 +110,18 @@ const { clips } = await sb.clips.partsFromChords({ clock: 'A' });   // one clip 
 
 For agents: a template with instruments on its tracks, `clocks.writeChords` and this call give a sketch to
 play in three steps. To choose the parts yourself, call `clips.fromChords` once per track.
+
+### An ending
+
+A sketch that just stops sounds unfinished. **End the song on a held chord**, on the timeline's right-click
+menu, writes one more clip at the bar line after the last MIDI clip, on every track that plays: pitched
+tracks strike the home chord once and hold it for two bars, a part whose notes lie low holds its root, and
+drum tracks play one kick with a crash. The home chord is the tonic chord of the key there, or without a key the first
+chord on the chord lane. The clips are named Ending; it is one undo step.
+
+```js
+await sb.clips.addEnding({ clock: 'A', bars: 2 });    // returns {clock, from, clips: [{track, part, clip}]}
+```
 
 ## The chords of the key
 
