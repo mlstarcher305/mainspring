@@ -1692,6 +1692,12 @@ SIGNALBOX_UPDATE_REFERENCES=1 ctest --test-dir build -R faust.modules
 
 then listen to the new files before committing them.
 
+The bundled instruments are also kept about as loud as each other, so swapping one for another on a track does
+not jump in level. One held note at velocity 100 (middle C, or the E below the bass clef for a bass) has to
+peak between -18.5 and -8 dBFS with the instrument's own settings, and four notes at once have to stay under
+-1 dBFS. A new instrument in `modules/instruments/` is checked the same way; set its level inside the voice and
+leave `volume` near -6 to -9 dB so the knob has room both ways.
+
 ## Licences
 
 The modules are AGPL-3.0-or-later like the rest of Signalbox. They use these Faust library functions, all

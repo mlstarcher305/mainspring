@@ -52,7 +52,7 @@ top = max(freq, 20) * pow(2, 1 + 5 * brightness + pressure * 1.5 + timbre * 3) :
 swell = en.asr(attack, 1, release, gate);
 
 // Velocity counts only a little: a string machine has no touch.
-process = waves : fi.lowpass(2, top) : *(swell * (0.6 + 0.4 * gain) * (1 + 0.5 * pressure) * 0.3);
+process = waves : fi.lowpass(2, top) : *(swell * (0.6 + 0.4 * gain) * (1 + 0.5 * pressure) * 0.42);
 
 // Runs once after all voices are mixed: the ensemble, then a soft ceiling.
 effect = _ <: side(0), side(1 / 6)

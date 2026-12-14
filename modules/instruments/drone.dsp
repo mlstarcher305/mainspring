@@ -84,7 +84,7 @@ breath = no.noise : fi.resonbp(min(freq * 2, ma.SR * 0.4), 3, 1) * air * 6;
 
 swell = en.asr(attack, 1, release, gate);
 
-process = (tones + breath) * swell * (0.5 + 0.5 * gain) * 0.2;
+process = (tones + breath) * swell * (0.5 + 0.5 * gain) * 0.5;
 
 // Runs once after all voices are mixed: the right side goes through a short
 // delay that swings slowly, which spreads the sound; then a soft ceiling.

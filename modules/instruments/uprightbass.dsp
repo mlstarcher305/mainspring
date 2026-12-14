@@ -92,7 +92,7 @@ string = (+ : de.fdelay4(8192, max(2, swing - 1 - lag)) : board : trip) ~ _;
 // knock at the start of every note, the same whatever the pitch.
 knock = no.noises(2, 1) * en.ar(0.001, 0.03, gate) : fi.lowpass(2, 350 + 900 * hard) : fi.highpass(1, 70) : *(thump * 1.2);
 
-process = (struck : string : *(3.2)), knock :> *(force);
+process = (struck : string : *(3.2)), knock :> *(force * 0.65);
 
 // Runs once after all voices are mixed: the body (the air in it, then two
 // places where the wood rings, and the top rolled off as a big box does),

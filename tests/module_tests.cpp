@@ -4567,6 +4567,32 @@ TEST_SUITE("modules") {
         }
     }
 
+    TEST_CASE("the bundled instruments play about as loud as each other") {
+        // One held note at a firm touch, and four at once. Swapping one instrument for another on a
+        // track should not jump in level, and a chord should never reach the ceiling.
+        for (const auto& entry : fs::directory_iterator(fs::path(SIGNALBOX_MODULES_DIR) / "instruments")) {
+            if (entry.path().extension() != ".dsp") continue;
+            const std::string name = entry.path().stem().string();
+            // Drums play a different drum on each key, and the sampler has no sound until it is given one.
+            if (name == "drums" || name == "sampler") continue;
+            CAPTURE(name);
+            std::ifstream f(entry.path());
+            std::stringstream ss;
+            ss << f.rdbuf();
+            const int key = ss.str().find("declare category \"Bass\"") != std::string::npos ? 40 : 60;
+            const std::string file = "instruments/" + name + ".dsp";
+            const auto one = render(*load(file).processor, 5.0, nullptr, {{0.1, 4.5, key, 100}}).audio;
+            const auto four = render(*load(file).processor, 5.0, nullptr,
+                                     {{0.1, 4.5, key, 100}, {0.1, 4.5, key + 4, 100}, {0.1, 4.5, key + 7, 100}, {0.1, 4.5, key + 12, 100}}).audio;
+            const double note = 20.0 * std::log10(peak(one) + 1e-9), chord = 20.0 * std::log10(peak(four) + 1e-9);
+            CAPTURE(note);
+            CAPTURE(chord);
+            CHECK(note > -18.5);
+            CHECK(note < -8.0);
+            CHECK(chord < -1.0);
+        }
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

@@ -69,7 +69,7 @@ puff = en.ar(0.003, 0.07, gate);
 
 voice = tone * held * (1 + 0.15 * wobble) + air * (breath * (1 + pressure) * held + chiff * 2.5 * puff);
 
-process = voice * (0.35 + 0.65 * gain) * (1 + 0.5 * pressure) * 0.3;
+process = voice * (0.35 + 0.65 * gain) * (1 + 0.5 * pressure) * 0.48;
 
 // Runs once after all voices are mixed: the volume and a soft ceiling so
 // big chords never hard-clip.

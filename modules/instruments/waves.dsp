@@ -59,7 +59,7 @@ share(k) = max(0, 1 - abs(place - k));
 line = os.osc(f) * share(0) + os.triangle(f) * 1.2 * share(1) + os.sawtooth(f) * 0.8 * share(2)
      + os.square(f) * 0.6 * share(3) + (os.pulsetrain(f, 0.12) + 0.76) * 0.7 * share(4);
 
-process = (line + os.osc(f / 2) * sub) * en.adsre(attack, decay, sustain, release, gate) * (0.4 + 0.6 * gain) * 0.35;
+process = (line + os.osc(f / 2) * sub) * en.adsre(attack, decay, sustain, release, gate) * (0.4 + 0.6 * gain) * 0.5;
 
 // Runs once after all voices are mixed: the volume and a soft ceiling so big
 // chords never hard-clip the track.
