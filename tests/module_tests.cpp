@@ -2245,6 +2245,59 @@ TEST_SUITE("modules") {
         checkSpeed("guitar (6 notes)", ref);
     }
 
+    TEST_CASE("sitar: a string that buzzes on its bridge, with strings beside it that ring in sympathy") {
+        auto m = load("instruments/sitar.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        auto pluck = [](std::map<std::string, float> params, int key = 60, double seconds = 3.0, double held = 1.5, int velocity = 100) {
+            return render(*load("instruments/sitar.dsp", std::move(params)).processor, seconds, nullptr, {{0.1, 0.1 + held, key, velocity}});
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        auto plain = pluck({});
+        CHECK(allFinite(plain.audio));
+        CHECK(rms(plain.audio, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain.audio) < 1.0);
+        CHECK(rms(plain.audio, 0.15, 0.4) > 0.01);
+        // In tune, with the buzz and without it.
+        CHECK(pitchOf(pluck({{"strings", 0.f}}).audio, 0.3, 0.8) == doctest::Approx(261.63).epsilon(0.02));
+        CHECK(pitchOf(pluck({{"strings", 0.f}, {"buzz", 0.f}}, 69).audio, 0.3, 0.8) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(pluck({{"strings", 0.f}}, 45).audio, 0.3, 0.9) == doctest::Approx(110.0).epsilon(0.02));
+        // The buzz keeps the top of the sound alive well into the note.
+        auto top = [&](float buzz) {
+            const auto a = part(pluck({{"buzz", buzz}, {"strings", 0.f}}).audio, 0.7, 1.1);
+            return bandAt(a, 2000.0, 5000.0) / partialAt(a, 261.63);
+        };
+        CHECK(top(1.f) > top(0.f) * 3);
+        // After the key comes up the strings beside it carry on.
+        auto with = pluck({{"strings", 1.f}, {"release", 0.05f}}, 60, 3.0, 0.5), without = pluck({{"strings", 0.f}, {"release", 0.05f}}, 60, 3.0, 0.5);
+        CHECK(rms(without.audio, 1.5, 2.0) < 1e-4);
+        CHECK(rms(with.audio, 1.5, 2.0) > 0.002);
+        // They ring for a note they share far more than for one they do not, and a longer ring lasts longer.
+        auto stranger = pluck({{"strings", 1.f}, {"release", 0.05f}}, 61, 3.0, 0.5);
+        CHECK(rms(with.audio, 1.5, 2.0) > rms(stranger.audio, 1.5, 2.0) * 3);
+        auto brief = pluck({{"strings", 1.f}, {"release", 0.05f}, {"ring", 0.5f}}, 60, 3.0, 0.5);
+        CHECK(rms(brief.audio, 1.5, 2.0) < rms(with.audio, 1.5, 2.0) * 0.1);
+        // Tuned to the other note, they ring for that one.
+        auto retuned = pluck({{"strings", 1.f}, {"release", 0.05f}, {"tuning", 1.f}}, 61, 3.0, 0.5);
+        CHECK(rms(retuned.audio, 1.5, 2.0) > rms(stranger.audio, 1.5, 2.0) * 3);
+        // A longer decay rings longer, letting go stops the string, and a soft touch is quieter.
+        CHECK(rms(pluck({{"decay", 10.f}, {"strings", 0.f}}).audio, 1.2, 1.5) > rms(pluck({{"decay", 0.5f}, {"strings", 0.f}}).audio, 1.2, 1.5) * 10);
+        CHECK(rms(pluck({{"strings", 0.f}}, 60, 3.0, 1.5, 30).audio, 0.15, 0.5) < rms(pluck({{"strings", 0.f}}).audio, 0.15, 0.5) * 0.6);
+
+        auto ref = render(*load("instruments/sitar.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.6, 48, 100}, {0.6, 1.0, 55, 90}, {1.0, 1.3, 60, 100}, {1.3, 1.6, 62, 90}, {1.6, 2.6, 64, 110}, {1.6, 2.6, 48, 80}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("sitar", ref.audio);
+        checkSpeed("sitar (6 notes)", ref);
+    }
+
     TEST_CASE("piano: three strings a hair apart, in tune, bright when hit hard, and stopped by the damper") {
         auto m = load("instruments/piano.dsp");
         CHECK(m.voices == 16);
@@ -2665,6 +2718,75 @@ TEST_SUITE("modules") {
         CHECK(peak(d.audio) < 1.0);
         checkReference("fm", d.audio);
         checkSpeed("fm (3 voices)", d);
+    }
+
+    TEST_CASE("synth pluck: a bright start that snaps shut into a dark fading tail, harder when played hard") {
+        auto m = load("instruments/synthpluck.dsp");
+        CHECK(m.voices == 10);
+        CHECK(m.processor->isInstrument());
+        auto note = [](std::map<std::string, float> p, int velocity = 100, int key = 57) {
+            auto r = render(*load("instruments/synthpluck.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.8, key, velocity}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        // How much of the sound is change from sample to sample: more when there is more up high.
+        auto rough = [](const AudioData& x, double from, double to) {
+            double hi = 0.0, all = 0.0;
+            for (size_t i = static_cast<size_t>(from * kRate); i < static_cast<size_t>(to * kRate); ++i) {
+                const double d = double(x.channels[0][i]) - x.channels[0][i - 1];
+                hi += d * d;
+                all += double(x.channels[0][i]) * x.channels[0][i];
+            }
+            return hi / std::max(all, 1e-12);
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(rms(a, 0.1, 0.2) > 0.03);
+        CHECK(pitchOf(note({{"fat", 0.f}, {"sub", 0.f}}), 0.5, 0.9) == doctest::Approx(220.0).epsilon(0.01));
+        // Bright at the start, dark soon after, and fading while the key is held.
+        CHECK(rough(a, 0.1, 0.13) > rough(a, 0.6, 0.9) * 4.0);
+        CHECK(rms(a, 1.4, 1.7) < rms(a, 0.1, 0.2) * 0.3);
+        CHECK(rms(note({{"length", 6.f}}), 1.4, 1.7) > rms(a, 1.4, 1.7) * 2.0);
+        // No pluck: no bright start. A slower snap stays bright for longer.
+        const auto flat = note({{"pluck", 0.f}});
+        CHECK(rough(flat, 0.1, 0.13) < rough(a, 0.1, 0.13) * 0.3);
+        CHECK(rough(note({{"snap", 1.f}}), 0.15, 0.2) > rough(a, 0.15, 0.2) * 2.0);
+        // The cutoff is where it rests.
+        CHECK(rough(note({{"cutoff", 3000.f}}), 0.8, 1.2) > rough(a, 0.8, 1.2) * 3.0);
+        // A hard note opens further than a soft one, and is louder.
+        const auto soft = note({}, 30);
+        CHECK(rough(soft, 0.1, 0.13) < rough(a, 0.1, 0.13) * 0.8);
+        CHECK(rms(soft, 0.1, 0.2) < rms(a, 0.1, 0.2) * 0.8);
+        // A square has no even overtones; a saw has them all.
+        const std::map<std::string, float> bare{{"fat", 0.f}, {"sub", 0.f}, {"cutoff", 8000.f}, {"pluck", 0.f}, {"length", 8.f}};
+        auto with = [&](std::map<std::string, float> more) {
+            auto p = bare;
+            for (const auto& [k, v] : more) p[k] = v;
+            return note(p);
+        };
+        const auto sawn = with({}), square = with({{"shape", 1.f}});
+        CHECK(partialAt(sawn, 440.0) > partialAt(sawn, 220.0) * 0.3);
+        CHECK(partialAt(square, 440.0) < partialAt(square, 220.0) * 0.02);
+        CHECK(partialAt(square, 660.0) > partialAt(square, 220.0) * 0.2);
+        // Sub adds the octave below; fat puts the two waves apart, in tune and between the sides.
+        CHECK(partialAt(with({{"sub", 1.f}}), 110.0) > partialAt(sawn, 110.0) * 20.0 + 0.001);
+        auto apart = [](const AudioData& x) {
+            double d = 0.0;
+            for (size_t i = static_cast<size_t>(0.5 * kRate); i < x.numFrames(); ++i) d = std::max(d, std::abs(double(x.channels[0][i]) - x.channels[1][i]));
+            return d;
+        };
+        CHECK(apart(sawn) < 1e-6);
+        CHECK(apart(with({{"fat", 20.f}})) > 0.01);
+        // The key comes up and the note stops.
+        auto cut = render(*load("instruments/synthpluck.dsp", {{"release", 0.02f}, {"length", 8.f}}).processor, 1.0, nullptr, {{0.1, 0.3, 57, 100}}).audio;
+        CHECK(rms(cut, 0.5, 1.0) < 1e-4);
+
+        auto ref = render(*load("instruments/synthpluck.dsp").processor, 3.0, nullptr, {{0.1, 0.3, 57, 100}, {0.35, 0.55, 60, 80}, {0.6, 0.8, 64, 110}, {0.85, 1.05, 69, 90}, {1.1, 2.4, 45, 120}, {1.1, 2.4, 64, 70}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("synthpluck", ref.audio);
+        checkSpeed("synthpluck", ref);
     }
 
     TEST_CASE("supersaw: seven waves beat against each other, spread between the sides, and the filter closes and sweeps") {

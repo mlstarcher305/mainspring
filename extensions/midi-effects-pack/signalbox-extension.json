@@ -1,9 +1,9 @@
 {
   "id": "org.signalbox.midi-effects-pack",
   "name": "MIDI effects pack",
-  "version": "0.11.0",
-  "description": "Sixteen MIDI effects for the MIDI effects chain: Transpose, Velocity (scale, range and humanize), Note echo, Chord tones (notes move to the chord or key of the clock), Chance (notes play some of the time, at random pitches), Ratchet (each note becomes a quick run of repeats), Strum (the notes of a chord start one after another), Key range (only the notes between two keys and two velocities pass, for keyboard splits and velocity layers), Hold (keys keep sounding after you let go, until the next chord), One note (of the keys held only the lowest, highest or latest sounds, for a bass under left-hand chords), Lay back (every note comes a little late, by a fixed amount or loosely, to sit a part behind the beat), Euclid (held keys play in a Euclidean rhythm on the clock: so many hits spread evenly over so many steps), Accent (notes on the strong steps of the clock play harder and the ones between softer), Swing (the notes on every second eighth or sixteenth come late), In key (every note gets one or two more beside it, so many steps of the key above or below) and Legato (every note is held until the next one starts, so mono synths glide).",
-  "usage": "Open a MIDI track's devices, click + in MIDI effects, and pick Transpose, Velocity, Note echo, Chord tones, Chance, Ratchet, Strum, Key range, Hold, One note, Lay back, Euclid, Accent, Swing, In key or Legato. They run in the track's MIDI effects chain in front of the instrument, on live playing and on clips.",
+  "version": "0.12.0",
+  "description": "Seventeen MIDI effects for the MIDI effects chain: Transpose, Velocity (scale, range and humanize), Note echo, Chord tones (notes move to the chord or key of the clock), Chance (notes play some of the time, at random pitches), Ratchet (each note becomes a quick run of repeats), Strum (the notes of a chord start one after another), Key range (only the notes between two keys and two velocities pass, for keyboard splits and velocity layers), Hold (keys keep sounding after you let go, until the next chord), One note (of the keys held only the lowest, highest or latest sounds, for a bass under left-hand chords), Lay back (every note comes a little late, by a fixed amount or loosely, to sit a part behind the beat), Euclid (held keys play in a Euclidean rhythm on the clock: so many hits spread evenly over so many steps), Accent (notes on the strong steps of the clock play harder and the ones between softer), Swing (the notes on every second eighth or sixteenth come late), In key (every note gets one or two more beside it, so many steps of the key above or below), Legato (every note is held until the next one starts, so mono synths glide) and Pedal (while any key is held, the root of the key or a note you choose sounds underneath).",
+  "usage": "Open a MIDI track's devices, click + in MIDI effects, and pick Transpose, Velocity, Note echo, Chord tones, Chance, Ratchet, Strum, Key range, Hold, One note, Lay back, Euclid, Accent, Swing, In key, Legato or Pedal. They run in the track's MIDI effects chain in front of the instrument, on live playing and on clips.",
   "licence": "MIT",
   "api": "^0.1",
   "modules": [
@@ -22,7 +22,8 @@
     "modules/accent.wasm",
     "modules/swing.wasm",
     "modules/in-key.wasm",
-    "modules/legato.wasm"
+    "modules/legato.wasm",
+    "modules/pedal.wasm"
   ],
   "signature": null
 }

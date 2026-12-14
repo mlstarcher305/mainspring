@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Sitar", "values": {} },
+    { "name": "Tanpura drone", "values": { "buzz": 1, "bright": 0.4, "decay": 10, "strings": 0.7, "ring": 8, "release": 3 } },
+    { "name": "Dry lute", "values": { "buzz": 0, "bright": 0.5, "decay": 2, "strings": 0, "release": 0.2 } },
+    { "name": "All sympathy", "values": { "buzz": 0.4, "strings": 1, "ring": 12 } },
+    { "name": "Hard and bright", "values": { "buzz": 0.85, "bright": 1, "decay": 3, "strings": 0.4 } },
+    { "name": "Soft buzz", "values": { "buzz": 0.25, "bright": 0.3, "decay": 5, "strings": 0.35 } },
+    { "name": "Tuned to D", "values": { "tuning": 2, "strings": 0.7 } },
+    { "name": "Short and dry", "values": { "buzz": 0.7, "decay": 1, "strings": 0.1, "release": 0.1 } }
+  ]
+}

@@ -76,8 +76,9 @@ Anything that loads into a slot can be a MIDI effect once it says so:
   on the strong steps of the clock play harder and the ones between softer, for a pulse on the beat, the
   backbeat or every third step), Swing (the notes on every second eighth or sixteenth of the clock come
   late, from a light lilt to a hard shuffle), In key (every note gets one or two more beside it, so
-  many steps of the clock's key above or below, for thirds and sixths that stay in the key) and Legato
-  (every note is held until the next one starts, so a line with gaps is joined up and a mono synth glides). Its effects appear in
+  many steps of the clock's key above or below, for thirds and sixths that stay in the key), Legato
+  (every note is held until the next one starts, so a line with gaps is joined up and a mono synth glides)
+  and Pedal (while any key is held, the root of the clock's key or a note you choose sounds underneath). Its effects appear in
   `midifx.catalog` and in Settings > Extensions while it is on.
 - **Plugins**: Audio Unit MIDI FX (`aumi`) and VST3 plugins with MIDI in and
   out but no audio out are hosted in the chain (desktop app; they run in

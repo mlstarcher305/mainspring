@@ -108,31 +108,37 @@ test('the surface shows tuners and can undo a looper\'s last dub', () =>
       const looper = s.loopers[0];
       const set = (id, value) => ms.mixer.setParameter({ strip: 'bells', slot: 2, id, value });
       const dub = async () => Math.round((await readReadouts(ms, looper)).dub.value);
+      // The looper takes a change in at its next block, which on a busy machine can be a while: wait
+      // for the readout to say so and do not count on a fixed pause.
+      const dubIs = async (want) => {
+        let got;
+        for (let i = 0; i < 60; ++i) {
+          got = await dub();
+          if (got === want) break;
+          await pause(50);
+        }
+        assert.equal(got, want);
+      };
       await set('sync', 0);
       await set('mode', 1);
       await pause(200);
       await set('mode', 3);
       await pause(500);  // more than once round, so the dub is whole
       await set('mode', 2);
-      await pause(100);
-      assert.equal(await dub(), 1);
+      await dubIs(1);
       await undoLastDub(ms, looper, 1);
-      await pause(100);
-      assert.equal(await dub(), 2);
+      await dubIs(2);
       await undoLastDub(ms, looper, 2);
-      await pause(100);
-      assert.equal(await dub(), 1);
+      await dubIs(1);
       // The control already sits on Undo from an older dub: it still undoes.
       await set('undo', 1);
       await pause(100);
       await set('mode', 3);
       await pause(500);
       await set('mode', 2);
-      await pause(100);
-      assert.equal(await dub(), 1);
+      await dubIs(1);
       await undoLastDub(ms, looper, 1);
-      await pause(100);
-      assert.equal(await dub(), 2);
+      await dubIs(2);
 
       // Reverse and half speed are switches on the looper, read back with the rest.
       assert.deepEqual({ reverse: looper.reverse, half: looper.half }, { reverse: false, half: false });

@@ -1,0 +1,11 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Root underneath", "values": {} },
+    { "name": "Deep root", "values": { "octave": 1, "level": 1 } },
+    { "name": "Soft, an octave up", "values": { "octave": 3, "level": 0.5 } },
+    { "name": "Drone on D", "values": { "note": 3 } },
+    { "name": "Drone on A", "values": { "note": 10, "octave": 1 } },
+    { "name": "High shimmer on the root", "values": { "octave": 5, "level": 0.4 } }
+  ]
+}

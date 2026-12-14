@@ -63,7 +63,9 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Waves | Start, Glass pad, Opening pad, Snarl bass, Hollow lead, Reedy, Pluck, Slow sweep, Pure with a floor |
 | Choir | Ah, Ooh pad, Boys' choir, Monks, Wandering vowels, Breathy and close, Solo voice, Ee lead |
 | Guitar | Steel string, Nylon, By the bridge, Palm mute, Harp, Koto, Banjo, Twelve feet of wire |
+| Sitar | Sitar, Tanpura drone, Dry lute, All sympathy, Hard and bright, Soft buzz, Tuned to D, Short and dry |
 | Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
+| Synth Pluck | Pluck, Trance arp, Soft bell pluck, Tight sequence, Acid tick, Hollow marimba, Wide and long, Deep stab |
 | Steel Pan | Tenor pan, Lead, bright, Double seconds, Bass pans, Rolled, for long notes, Slow roll, Soft sticks, Hammered |
 | Bow | Cello, Violin, Viola, warm, Double bass, bowed, Soft and far, Digging in, Fiddle, No vibrato, early music |
 | Air | Air, Glass rim, Blown bottle, Wind in the wires, Surf, Whisper choir, Thin whistle, Breath hits |
@@ -207,6 +209,7 @@ of your own away. Choosing a preset is one undo step.
 | Swing (pack) | Light swing, Straight, Triplet swing, Hard shuffle, Sixteenths, a touch, Sixteenths, drum machine, Sixteenths, triplet |
 | In key (pack) | A third above, A third below, A sixth below, Thirds and fifths, A tenth above, Octaves, Only the harmony, Fourths, both ways |
 | Legato (pack) | Joined up, Glide every note, End to end, no overlap, Long pedal notes, Short breath |
+| Pedal (pack) | Root underneath, Deep root, Soft, an octave up, Drone on D, Drone on A, High shimmer on the root |
 
 Where they are kept:
 

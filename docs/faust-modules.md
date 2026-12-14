@@ -25,11 +25,13 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Waves | `modules/instruments/waves.dsp` | One oscillator whose wave moves between sine, triangle, sawtooth, square and pulse while a note sounds: glassy pads, snarling basses, 8 voices |
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
+| Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
+| Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
@@ -242,6 +244,27 @@ stands for the body.
 Playing harder picks brighter as well as louder. Sliding a note up (MPE timbre) picks it brighter, and pressing
 on it damps it like a finger laid on the string. Automate `mute` for palm-muted and open passages in one part.
 
+### Sitar
+
+A plucked string that buzzes, with four more strings beside it that nobody plays. The buzz comes from a wide,
+curved bridge: on every swing the string touches the curve and the tip of the swing is knocked flat, which
+keeps putting back the top of the sound as the note dies. The strings beside it are tuned to one note, its
+fifth, its octave and the fifth above that. They ring when the playing lands on a note they share and carry
+on after it stops, so set `tuning` to the home note of the piece.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| buzz | 0 to 1 | 0.6 | How much the bridge buzzes; at 0 it is a dry lute |
+| bright | 0 to 1 | 0.6 | How hard and sharp the pluck is |
+| decay | 0.2 to 12 s | 4 | How long a middle C rings; higher notes ring for less |
+| strings | 0 to 1 | 0.5 | How loud the strings that ring in sympathy are |
+| tuning | C to B | C | The note those strings are tuned to |
+| ring | 0.5 to 12 s | 4 | How long they carry on |
+| release | 0.01 to 3 s | 0.4 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Sliding up on a note (MPE timbre) makes that note buzz more. Kind: Plucked.
+
 ### Lead
 
 A synth for melodies that plays one note at a time. Two oscillators go through a filter that follows the keys.
@@ -265,6 +288,27 @@ moment.
 
 Pressure on a note (MPE or aftertouch) deepens the vibrato and opens the filter, and timbre opens the filter.
 For a bass line use Bass, which is built the same way around a filter that snaps shut.
+
+### Synth Pluck
+
+The short, bright synth note that arpeggios and trance leads are made of. Each note opens its filter wide for an
+instant and snaps it shut, so it starts with a bright tick and settles into a dark, fading tail. Put the
+Arpeggiator in front of it and a delay behind it. Up to 10 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| shape | 0 to 1 | 0 | 0 = sawtooth (bright, buzzy), 1 = square (hollow) |
+| fat | 0 to 40 cents | 8 | How far apart the two waves are tuned, which also spreads them left and right |
+| cutoff | 60 to 8000 Hz | 500 | Where the filter rests once the note has settled |
+| pluck | 0 to 7 oct | 4 | How far above that the filter opens as the note starts; a hard note opens it all the way, a soft one half |
+| snap | 0.02 to 2 s | 0.18 | How long the filter takes to shut again |
+| resonance | 0 to 1 | 0.25 | How much the filter rings where it cuts |
+| length | 0.05 to 8 s | 1.2 | How long a held note takes to fade |
+| sub | 0 to 1 | 0.2 | A sine an octave below, for weight |
+| release | 0.01 to 4 s | 0.2 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) or sliding up (timbre) opens that note's filter.
 
 ### Steel Pan
 
