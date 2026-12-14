@@ -592,6 +592,20 @@ private:
                 if (n != now.root) bass.addItem(501 + n, kNoteNames[static_cast<size_t>(n)], true, now.bass == n);
             m.addSubMenu("Bass note", bass, true, nullptr, now.bass >= 0);
         }
+        std::vector<ChordSwap> swaps;
+        if (!adding) {
+            // Ids 900 and up: chords that can stand in for this one. Id 860: the seventh that leads into the next chord.
+            swaps = chordSwaps(now);
+            juce::PopupMenu swap;
+            for (size_t k = 0; k < swaps.size(); ++k)
+                swap.addItem(900 + static_cast<int>(k), juce::String(chordName(swaps[k].root, swaps[k].type)) + "   " + swaps[k].what);
+            m.addSubMenu("Swap for", swap, !swaps.empty() && !owner_.locked_);
+            auto tried = chords;
+            const int lead = leadIntoNext(tried, static_cast<size_t>(index));
+            m.addItem(860, lead < 0 ? juce::String("Lead into the next chord")
+                                    : "Lead into the next chord with " + juce::String(chordName(tried[static_cast<size_t>(lead)].root, "7")),
+                      lead >= 0 && !owner_.locked_);
+        }
         m.addSeparator();
         m.addItem(4, "Type chords...");
         if (!adding) {
@@ -627,7 +641,7 @@ private:
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
         }
         m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey,
-                             progressionTexts](int r) mutable {
+                             progressionTexts, swaps](int r) mutable {
             if (!safe || r <= 0) return;
             if (r >= 800 && r - 800 < static_cast<int>(progressionTexts.size())) {
                 std::string error;
@@ -665,7 +679,13 @@ private:
                 return;
             }
             const auto i = static_cast<size_t>(index);
-            if (r == 850 || r == 851) scaleChordTimes(chords, chords[i].quarter, r == 850 ? 2.0 : 0.5);
+            if (r == 860) leadIntoNext(chords, i);
+            else if (r >= 900 && r - 900 < static_cast<int>(swaps.size())) {
+                chords[i].root = swaps[static_cast<size_t>(r - 900)].root;
+                chords[i].type = swaps[static_cast<size_t>(r - 900)].type;
+                chords[i].bass = -1;
+            }
+            else if (r == 850 || r == 851) scaleChordTimes(chords, chords[i].quarter, r == 850 ? 2.0 : 0.5);
             else if (r == 1) chords.erase(chords.begin() + index);
             else if (r == 2) chords[i].type = "none";
             else if (r >= 700 && r - 700 < static_cast<int>(inKey.size())) {

@@ -107,6 +107,15 @@ chords that were there. **The chords from here on** then makes each chord from t
 half as long, for a progression that should move every two bars, or twice a bar. The list is `progressions()` in the same header; from the API, build the text from
 `clocks.keyChords` and hand it to `clocks.writeChords`.
 
+**Swap for** on a chord's menu lists chords that can stand in for it, each with a word on what it is: the
+relative minor or major (`C` to `Am`, `Am7` to `Cmaj7`), the other mode on the same root, the suspended
+chord, the chord with a seventh or a ninth added, the plain triad, and for a dominant seventh the chord a
+tritone away (`G7` to `C#7`). **Lead into the next chord** puts the dominant seventh of the next chord half
+way between the two: between `C` and `Am` it adds `E7`. It is greyed when there is no next chord, when the
+two are under a quarter apart, or when the chord is already a dominant on that root. Both are edits of the
+chord list (`chordSwaps` and `leadIntoNext` in `Scales.h`); from the API, write the chords you want with
+`clocks.setChords`.
+
 ## Chords from a clip
 
 The other way round: play or draw the chords, then right-click the clip and choose **Write its chords to

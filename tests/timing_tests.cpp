@@ -491,3 +491,55 @@ TEST_CASE("chords from a place on are spread out or pulled together") {
     CHECK(scaleChordTimes(fast, 0.0, 0.0) == 0);
     CHECK(scaleChordTimes(fast, 100.0, 2.0) == 0);
 }
+
+TEST_CASE("chord swaps and a lead into the next chord") {
+    using namespace signalbox;
+    const auto names = [](const ChordPoint& c) {
+        std::vector<std::string> out;
+        for (const auto& s : chordSwaps(c)) out.push_back(chordName(s.root, s.type));
+        return out;
+    };
+    const auto holds = [](const std::vector<std::string>& all, const std::string& name) {
+        return std::find(all.begin(), all.end(), name) != all.end();
+    };
+    const auto c = names({0.0, 0, "maj", -1});
+    CHECK(c[0] == "Am");  // the relative minor first
+    CHECK(holds(c, "Cm"));
+    CHECK(holds(c, "Csus4"));
+    CHECK(holds(c, "Cmaj7"));
+    CHECK(holds(c, "C7"));
+    CHECK_FALSE(holds(c, "C"));  // never the chord itself
+    const auto am7 = names({0.0, 9, "m7", -1});
+    CHECK(am7[0] == "Cmaj7");
+    CHECK(holds(am7, "Am9"));
+    CHECK(holds(am7, "Am"));
+    const auto g7 = names({0.0, 7, "7", -1});
+    CHECK(g7[0] == "C#7");  // a tritone away
+    CHECK(holds(g7, "G7sus4"));
+    CHECK(holds(g7, "G"));
+    CHECK_FALSE(holds(g7, "Em"));  // a dominant has no relative
+    CHECK(holds(names({0.0, 11, "dim", -1}), "Bm7b5"));
+    CHECK(names({0.0, 0, "none", -1}).empty());
+    for (const auto& def : kChords)  // every swap is a chord that exists, and none repeats
+        for (int root = 0; root < 12; ++root) {
+            const auto all = chordSwaps({0.0, root, def.id, -1});
+            for (size_t i = 0; i < all.size(); ++i) {
+                CHECK(findChord(all[i].type) != nullptr);
+                CHECK_FALSE((all[i].root == root && all[i].type == def.id));
+                for (size_t k = 0; k < i; ++k) CHECK_FALSE((all[k].root == all[i].root && all[k].type == all[i].type));
+            }
+        }
+
+    std::vector<ChordPoint> chords = {{0.0, 0, "maj", -1}, {4.0, 9, "min", -1}, {8.0, 7, "7", -1}, {8.5, 0, "maj", -1}, {12.0, 0, "none", -1}};
+    CHECK(leadIntoNext(chords, 0) == 1);  // E7 half way to Am
+    CHECK(chords.size() == 6);
+    CHECK(chords[1].quarter == doctest::Approx(2.0));
+    CHECK(chordName(chords[1].root, chords[1].type) == "E7");
+    CHECK(leadIntoNext(chords, 3) == -1);  // under a quarter of room
+    CHECK(leadIntoNext(chords, 4) == -1);  // nothing leads into no chord
+    CHECK(leadIntoNext(chords, 5) == -1);  // the last chord
+    std::vector<ChordPoint> already = {{0.0, 7, "7", -1}, {4.0, 0, "maj", -1}};
+    CHECK(leadIntoNext(already, 0) == -1);  // G7 already leads into C
+    already[0].type = "13";
+    CHECK(leadIntoNext(already, 0) == -1);  // and so does G13
+}
