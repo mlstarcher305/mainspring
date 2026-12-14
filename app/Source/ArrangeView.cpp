@@ -839,31 +839,15 @@ public:
             g.fillRoundedRectangle(flag, 3.0f);
             g.setColour(colour);
             g.fillRect(x, 0.0f, 2.0f, static_cast<float>(getHeight()));
-            // What its cue does at its end, when that is not just going on: a
-            // tag on the right of the flag, coloured as in the Cue list.
-            const CueInfo* cue = nullptr;
+            // A skipped cue's marker is dimmed; follow actions show only in the Cue list.
+            bool skipped = false;
             for (const auto& q : owner_.host_.session().cues())
                 if (q.marker == m.id) {
-                    cue = &q;
+                    skipped = q.skip;
                     break;
                 }
             auto label = flag.reduced(6, 0);
-            if (cue && (cue->skip || cue->follow != CueFollow::Next) && label.getWidth() > 60) {
-                const juce::String tag = cue->skip ? "Skip"
-                                         : cue->follow == CueFollow::Stop ? "Stop"
-                                         : cue->follow == CueFollow::Wait ? "Wait"
-                                                                          : "Loop";
-                const auto tagColour = cue->skip ? t.textDim
-                                       : cue->follow == CueFollow::Stop ? t.record
-                                       : cue->follow == CueFollow::Wait ? t.warning
-                                                                        : t.automation;
-                auto box = label.removeFromRight(34.0f).reduced(0.0f, 2.0f);
-                g.setColour(tagColour);
-                g.drawRoundedRectangle(box.reduced(0.5f), 2.0f, 1.0f);
-                g.drawText(tag, box, juce::Justification::centred, false);
-                label.removeFromRight(4.0f);
-            }
-            g.setColour(cue && cue->skip ? t.textDim : t.text);
+            g.setColour(skipped ? t.textDim : t.text);
             if (flag.getWidth() > 14) g.drawText(juce::String(m.name), label, juce::Justification::centredLeft, true);
         }
         owner_.paintPlayhead(g, static_cast<float>(getHeight()));
