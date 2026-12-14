@@ -1659,6 +1659,18 @@ void PianoRoll::showTools() {
         m.addSubMenu("Chord inversion", turn);
     }
     {
+        // Ids 220..225: chords played one note at a time, a note per grid step or per sixteenth.
+        juce::PopupMenu arp;
+        arp.addItem(220, "Up, a note on each grid line");
+        arp.addItem(221, "Down, a note on each grid line");
+        arp.addItem(222, "Up and down, a note on each grid line");
+        arp.addSeparator();
+        arp.addItem(223, "Up in sixteenths");
+        arp.addItem(224, "Down in sixteenths");
+        arp.addItem(225, "Up and down in sixteenths");
+        m.addSubMenu("Arpeggiate chords", arp);
+    }
+    {
         // Ids 70..74: note lengths.
         juce::PopupMenu length;
         length.addItem(70, "Staccato: half as long");
@@ -1678,6 +1690,14 @@ void PianoRoll::showTools() {
     velocity.addItem(53, "Diminuendo: loud to soft");
     velocity.addItem(54, "All the same");
     m.addSubMenu("Velocity", velocity);
+    {
+        // Ids 210..212 (100 and up are the chord menu's): change which notes are chosen; nothing in the clip is edited.
+        juce::PopupMenu select;
+        select.addItem(210, "Every note of the same pitch", !selected_.empty());
+        select.addItem(211, "The same pitch in every octave", !selected_.empty());
+        select.addItem(212, "Invert the selection", !selected_.empty());
+        m.addSubMenu("Select", select, !clip_.notes.empty());
+    }
     m.addSeparator();
     m.addItem(8, "Write as pattern text", true, patternRow());
     m.addSeparator();
@@ -1694,6 +1714,19 @@ void PianoRoll::showTools() {
         auto q = [&](double x) { return std::round(x / step) * step; };
         if (r == 8) {
             self.togglePatternRow();
+            return;
+        }
+        if (r >= 210 && r <= 212) {
+            // Pitches (or pitch classes) of the chosen notes, then every note that shares one; 112 swaps chosen and not.
+            std::set<int> pitches, next;
+            for (int i : self.selected_)
+                if (i < static_cast<int>(notes.size())) pitches.insert(r == 211 ? notes[static_cast<size_t>(i)].pitch % 12 : notes[static_cast<size_t>(i)].pitch);
+            for (size_t i = 0; i < notes.size(); ++i) {
+                const bool chosen = self.selected_.count(static_cast<int>(i)) > 0;
+                if (r == 212 ? !chosen : pitches.count(r == 211 ? notes[i].pitch % 12 : notes[i].pitch) > 0) next.insert(static_cast<int>(i));
+            }
+            self.selected_ = next;
+            self.repaint();
             return;
         }
         if (r == 7 && self.laneExpression() >= 0) {
@@ -1738,6 +1771,15 @@ void PianoRoll::showTools() {
         }
         if (r == 12) {
             self.session_.fitClipToChords(self.trackId_, self.clipId_, std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r >= 220 && r <= 225) {
+            const std::vector<int> which(self.selected_.begin(), self.selected_.end());
+            // The notes' places in the list change, so the selection cannot be kept.
+            self.selected_.clear();
+            const int kind = (r - 220) % 3;
+            self.session_.arpeggiateClip(self.trackId_, self.clipId_, r >= 223 ? 0.25 : step,
+                                         kind == 0 ? ArpOrder::Up : kind == 1 ? ArpOrder::Down : ArpOrder::UpDown, which);
             return;
         }
         if (r >= 77 && r <= 79) {

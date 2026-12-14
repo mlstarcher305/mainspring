@@ -418,6 +418,24 @@ Example, a tune that sits on A, C and E reads as A minor:
 signalbox clocks key-from-clip drums c1
 ```
 
+### signalbox clocks tempo-from-clip
+
+Set a clock's tempo so that an audio clip lasts a number of bars.
+
+```
+signalbox clocks tempo-from-clip <track> <clip> [--bars <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--bars` (integer): How many bars the clip is. Default 1.
+
+Example, a 1.6 second sample as one bar of 7/8:
+
+```sh
+signalbox clocks tempo-from-clip bells c1 --bars 1
+```
+
 ### signalbox clocks set-tempo-changes
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps.
@@ -993,6 +1011,26 @@ Example, c major to its first inversion; the single note stays:
 
 ```sh
 signalbox clips turn-chords drums c1
+```
+
+### signalbox clips arpeggiate
+
+Arpeggiate: play the chords of a MIDI clip one note at a time.
+
+```
+signalbox clips arpeggiate <track> <clip> [--step <number>] [--order <string>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--step` (number): Quarters from one note to the next. Default 0.5, an eighth note.
+- `--order` ("up" | "down" | "upDown"): `up`, `down` or `upDown`. Default `up`.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, c major as eighth notes going up; the single note stays:
+
+```sh
+signalbox clips arpeggiate drums c1
 ```
 
 ### signalbox clips set-note-lengths
@@ -3001,6 +3039,24 @@ Example, mark the chorus:
 signalbox markers add 32 --name Chorus
 ```
 
+### signalbox markers write-form
+
+Lay a song's form out as markers, written as text.
+
+```
+signalbox markers write-form <text> [--clock <string>] [--at <number>]
+```
+
+- `<text>` (string): The sections, for example `Intro 4 | Verse 8 | Chorus 8`.
+- `--clock` (string): The clock whose bars are counted. The first clock when left out.
+- `--at` (number): Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0.
+
+Example, a short song at 120 BPM in 4/4:
+
+```sh
+signalbox markers write-form 'Intro 2 | Verse 4 | Chorus 4 | Verse 4'
+```
+
 ### signalbox markers update
 
 Rename, move or recolour a marker.
@@ -3050,6 +3106,22 @@ Example, the verse twice:
 
 ```sh
 signalbox markers duplicate-section m1
+```
+
+### signalbox markers fill-sections
+
+Copy a section's clips over every other section of the same name.
+
+```
+signalbox markers fill-sections <id>
+```
+
+- `<id>` (string): The marker the section starts at.
+
+Example, every verse like the first:
+
+```sh
+signalbox markers fill-sections m1
 ```
 
 ### signalbox markers remove-section

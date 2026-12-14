@@ -66,8 +66,22 @@ Right-click a marker:
   copies, so they have new ids. Over the API this is
   `markers.moveSection` with `direction` `later` or `earlier`.
 
+- **Copy this section to the others of its name** clears every other section whose marker has the same name
+  and puts copies of this section's clips there: write the verse once, then fill every Verse with it. A
+  shorter section gets as much as fits and a longer one stays empty after the copies. Only clips are copied
+  (with their automation when automation follows clips); markers, chords and tempo stay. Over the API this is
+  `markers.fillSections {id}`, which returns how many sections were filled.
+
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.
+
+To lay a whole song out before anything is recorded, right-click the timeline and choose **Type the song's
+sections...**, then write the form with a number of bars for each part: `Intro 4 | Verse 8 | Chorus 8 |
+Verse 8 | Chorus 8 | Outro 4`. A marker lands on the bar line where each part starts, from the bar at or
+after the place clicked, and one named End closes the last part. Parts with the same name get the same
+colour, a part with no number gets eight bars, and markers that were in the way go. Over the API this is
+`markers.writeForm {text, clock?, at?}`; the reader behind it is `parseSongForm` in
+`engine/include/signalbox/SongForm.h`.
 
 ```js
 const { marker } = await sb.markers.duplicateSection({ id: "m2" });  // the copy's marker

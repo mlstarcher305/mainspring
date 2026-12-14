@@ -661,6 +661,9 @@ public:
     int fitClipToChords(const std::string& trackId, const std::string& clipId, const std::vector<int>& which = {});
     // Chord inversion on a MIDI clip's notes (see turnChords). One undo step; -1 when there is no such MIDI clip.
     int turnClipChords(const std::string& trackId, const std::string& clipId, ChordTurn turn, const std::vector<int>& which = {});
+    // Plays the chords of a MIDI clip one note at a time (see arpeggiateNotes). One undo step; returns how many
+    // chords changed, -1 when there is no such MIDI clip.
+    int arpeggiateClip(const std::string& trackId, const std::string& clipId, double step, ArpOrder order, const std::vector<int>& which = {});
     // Makes a MIDI clip twice as long by writing what it plays a second time
     // after itself, ready to vary: the notes and controller points of its
     // content (its loop when it loops, else the part the clip shows) are
@@ -713,6 +716,13 @@ public:
     // played at sourceBpm, 0 = the tempo at the clip now, so nothing changes
     // until the tempo does), or play at the source's own speed again.
     bool setClipStretch(const std::string& trackId, const std::string& clipId, bool on, double sourceBpm = 0.0);
+    // Sets the tempo of the track's clock so that an audio clip lasts `bars`
+    // bars (of the meter where it starts): the way to start a song from a
+    // loop. A clip that follows the tempo is given that tempo as its source
+    // tempo too, so it plays at its own speed and fills the bars exactly. One
+    // undo step. Returns the tempo, or 0 with `error` (not an audio clip, a
+    // clock with tempo changes, a tempo outside 20 to 400 BPM).
+    double tempoFromClip(const std::string& trackId, const std::string& clipId, int bars, std::string& error);
     // The tempo of a clock at a quarter, in quarters per minute.
     double tempoAt(const std::string& clock, double quarter) const;
     bool renameClip(const std::string& trackId, const std::string& clipId, const std::string& name);
@@ -840,6 +850,13 @@ public:
     // marker with the section's name and colour. Returns that marker's id, ""
     // with `error` when refused. One undo step.
     std::string duplicateSection(const std::string& markerId, std::string& error);
+    // Copies the clips of a marker's section over every other section whose
+    // marker has the same name: each of those is cleared first, the copies
+    // sit as far into it as they sit into this one, and a section shorter
+    // than this one gets as much as fits. Clips that cross this section's
+    // edges are cut there. Markers, chords and tempo stay. One undo step.
+    // Returns how many sections were filled, or -1 with a reason.
+    int fillSameSections(const std::string& markerId, std::string& error);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with
@@ -1018,6 +1035,13 @@ public:
     // Adds one; an empty name picks the next free letter ("A", "B", ...). Returns its id.
     std::string addMarker(double seconds, const std::string& name = {}, int colour = -1);
     bool updateMarker(const MarkerInfo& marker, std::string& error);
+    // Lays a song's form out as markers: one at the start of each section of
+    // `text` (see parseSongForm in SongForm.h), counted in bars of `clock`
+    // from the bar line at or after `atSeconds`, and one named "End" where the
+    // last section ends. Markers that were inside that stretch go. Sections of
+    // the same name share a colour. One undo step. Returns the new markers'
+    // ids in order (the End marker last); empty with `error` when refused.
+    std::vector<std::string> writeSongForm(const std::string& clock, const std::string& text, double atSeconds, std::string& error);
     bool removeMarker(const std::string& id);
     // Bumped by every marker change (to notice them without a listener).
     uint64_t markersGeneration() const { return markersGen_; }

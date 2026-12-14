@@ -1600,6 +1600,80 @@ await ms.clocks.keyFromClip({ track: "drums", clip: "c1" });
 // error 1004
 ```
 
+### clocks.tempoFromClip
+
+Set a clock's tempo so that an audio clip lasts a number of bars. The way to start a song from a loop: say how many bars the audio clip is, and the clock its track follows gets the tempo at which that is true (bars of the meter where the clip starts). A clip that follows the tempo is given the new tempo as its source tempo too, so it plays at its own speed and fills the bars exactly. Refused for a clock with tempo changes or a linked clock, and when the tempo would fall outside 20 to 400 BPM. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `bars` | `number` | no | How many bars the clip is. Default 1. (≥ 1, ≤ 256) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, A 1.6 second sample as one bar of 7/8 (after clips.addAudio):
+
+```ts
+await ms.clocks.tempoFromClip({ track: "bells", clip: "c1", bars: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.tempoFromClip",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "bars": 1
+  }
+}
+```
+
+```json
+{
+  "id": "b",
+  "bpm": 131.25,
+  "meter": {
+    "numerator": 7,
+    "denominator": 8
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1
+}
+```
+
+Example, A MIDI clip has no length of its own to go by (after clips.addMidi):
+
+```ts
+await ms.clocks.tempoFromClip({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.tempoFromClip",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.setTempoChanges
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps. The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.
@@ -4532,6 +4606,111 @@ await ms.clips.turnChords({ track: "drums", clip: "nope" });
   "jsonrpc": "2.0",
   "id": 1,
   "method": "clips.turnChords",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.arpeggiate
+
+Arpeggiate: play the chords of a MIDI clip one note at a time. Each chord (notes that start within an eighth of a quarter of one another, two or more pitches) is replaced by single notes, one every `step` quarters from the chord's start to where its longest note ends, going round the chord's pitches `up`, `down`, or up and back (`upDown`, the top and bottom not repeated). Each note takes the velocity of the chord's note of that pitch; note expression on the chord is dropped. Single notes stay, and so does a chord too short for two steps. The notes that stay come first in the clip's list, then the new ones in time order, so indices into the notes change. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `step` | `number` | no | Quarters from one note to the next. Default 0.5, an eighth note. (> 0, ≤ 64) |
+| `order` | `"up" \| "down" \| "upDown"` | no | `up`, `down` or `upDown`. Default `up`. (one of "up", "down", "upDown") |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many chords were arpeggiated. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, C major as eighth notes going up; the single note stays (after clips.addMidi):
+
+```ts
+await ms.clips.arpeggiate({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.arpeggiate",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "changed": 1,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 62,
+        "velocity": 0.8
+      },
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 0.5,
+        "length": 0.5,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 0.5,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 1.5,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.arpeggiate({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.arpeggiate",
   "params": {
     "track": "drums",
     "clip": "nope"
@@ -12746,6 +12925,100 @@ await ms.markers.add({ seconds: 8 });
 }
 ```
 
+### markers.writeForm
+
+Lay a song's form out as markers, written as text. Takes the sections of a song with their lengths in bars, such as `Intro 4 | Verse 8 | Chorus 8 | Verse 8 | Chorus 8 | Outro 4`, and puts a marker at the start of each, counted in bars of the clock from the bar line at or after `at`, plus one named End where the last section ends. Sections are separated by `|`, commas or line breaks; a section with no number gets eight bars; `Verse x8` and `Verse: 8 bars` read the same as `Verse 8`. Sections of the same name share a colour. Markers that were inside the stretch go. The sections can then be selected, duplicated, moved and deleted by their markers (`markers.duplicateSection` and the others). One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `text` | `string` | yes | The sections, for example `Intro 4 | Verse 8 | Chorus 8`. (1 to 4000 characters) |
+| `clock` | `ClockId` | no | The clock whose bars are counted. The first clock when left out. (1 to 64 characters) |
+| `at` | `number` | no | Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0. (≥ 0) |
+
+Result: `{ clock: ClockId; /** The new markers in order, the End marker last. */ markers: Marker[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`
+
+Example, A short song at 120 BPM in 4/4:
+
+```ts
+await ms.markers.writeForm({ text: "Intro 2 | Verse 4 | Chorus 4 | Verse 4" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.writeForm",
+  "params": {
+    "text": "Intro 2 | Verse 4 | Chorus 4 | Verse 4"
+  }
+}
+```
+
+```json
+{
+  "clock": "a",
+  "markers": [
+    {
+      "id": "m1",
+      "name": "Intro",
+      "seconds": 0,
+      "colour": 0
+    },
+    {
+      "id": "m2",
+      "name": "Verse",
+      "seconds": 4,
+      "colour": 1
+    },
+    {
+      "id": "m3",
+      "name": "Chorus",
+      "seconds": 12,
+      "colour": 2
+    },
+    {
+      "id": "m4",
+      "name": "Verse",
+      "seconds": 20,
+      "colour": 1
+    },
+    {
+      "id": "m5",
+      "name": "End",
+      "seconds": 28,
+      "colour": null
+    }
+  ]
+}
+```
+
+Example, Text with no section in it is refused:
+
+```ts
+await ms.markers.writeForm({ text: " | " });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.writeForm",
+  "params": {
+    "text": " | "
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### markers.update
 
 Rename, move or recolour a marker. Undoable. Only the fields given change.
@@ -12910,6 +13183,72 @@ await ms.markers.duplicateSection({ id: "m9" });
   "jsonrpc": "2.0",
   "id": 1,
   "method": "markers.duplicateSection",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.fillSections
+
+Copy a section's clips over every other section of the same name. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. Every other section whose marker has the same name is cleared and gets copies of this section's clips, each as far into its section as the original is into this one: write the verse once, then fill every Verse with it. A section shorter than this one gets as much as fits, the last clip cut at its end; a longer one is left empty after the copies. Clips that cross this section's edges are cut there first. Markers, chords, tempo and meter stay as they are, and automation is copied with the clips when automation follows clips. One undo step. Refused when the marker has no name or no other section carries it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+
+Result: `{ /** How many other sections were filled. */ sections: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Every verse like the first (after clips.addMidi, clips.addMidi, markers.add, markers.add, markers.add):
+
+```ts
+await ms.markers.fillSections({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.fillSections",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "sections": 1,
+  "marker": {
+    "id": "m1",
+    "name": "Verse",
+    "seconds": 2,
+    "colour": null
+  }
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.fillSections({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.fillSections",
   "params": {
     "id": "m9"
   }

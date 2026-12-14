@@ -838,6 +838,18 @@ private:
             std::string error;
             if (safe && safe->owner_.host_.session().duplicateSection(marker.id, error).empty()) safe->owner_.host_.log(juce::String(error));
         });
+        {
+            // Only when another section carries this one's name.
+            bool twin = false;
+            for (const auto& x : all) {
+                double f = 0.0, t2 = 0.0;
+                if (x.id != marker.id && !marker.name.empty() && x.name == marker.name && owner_.host_.session().sectionRange(x.id, f, t2)) twin = true;
+            }
+            menu.addItem("Copy this section to the others of its name", open && section && twin, false, [safe, marker] {
+                std::string error;
+                if (safe && safe->owner_.host_.session().fillSameSections(marker.id, error) < 0) safe->owner_.host_.log(juce::String(error));
+            });
+        }
         for (const bool later : {false, true}) {
             // Only when there is a section on that side to swap with.
             bool neighbour = false;
@@ -1943,6 +1955,14 @@ private:
     }
 
     // `clickQuarter` is where it was right-clicked (snapped), for "Split here".
+    // The first marker later than a place, in seconds, or 0 when there is none.
+    double nextMarkerAfter(double seconds) {
+        double found = 0.0;
+        for (const auto& m : session().markers())
+            if (m.seconds > seconds + 1e-6 && (found <= 0.0 || m.seconds < found)) found = m.seconds;
+        return found;
+    }
+
     void clipMenu(const Clip& c, int warpMarker = -1, double clickQuarter = -1.0) {
         juce::PopupMenu m;
         const double playQ = session().quarterAt(info_.clock, owner_.state_.transport.positionSeconds);
@@ -1980,6 +2000,8 @@ private:
             const double selEndQ = session().quarterAt(info_.clock, owner_.selEnd_);
             repeat.addItem(95, "To fill the time selection", owner_.hasTimeSelection() && selEndQ > end + 1.0 / 64.0);
             repeat.addItem(96, "To the end of the song");
+            // Id 97: up to the first marker after the clip, which fills the rest of a section.
+            repeat.addItem(97, "To the next marker", nextMarkerAfter(session().secondsAt(info_.clock, end)) > 0.0);
             m.addSubMenu("Repeat", repeat);
         }
         m.addItem(14, "Rename...");
@@ -2010,6 +2032,13 @@ private:
         }
         if (c.type != Clip::Type::Midi) {
             m.addItem(11, "Edit audio...");
+            {
+                // Ids 25..29: the song's tempo from this clip's length.
+                juce::PopupMenu tempo;
+                const int counts[] = {1, 2, 4, 8, 16};
+                for (int i = 0; i < 5; ++i) tempo.addItem(25 + i, juce::String(counts[i]) + (counts[i] == 1 ? " bar" : " bars"));
+                m.addSubMenu("Set the tempo so this clip is", tempo);
+            }
             m.addItem(9, "Follow the track's tempo", true, c.stretch);
             m.addItem(10, "Source tempo...", c.stretch);
             if (c.stretch) m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
@@ -2128,6 +2157,12 @@ private:
                 }
             }
             if (r == 4) safe->owner_.selectedClip_ = s.duplicateClip(t, clip.id, end);
+            if (r >= 25 && r <= 29) {
+                const int counts[] = {1, 2, 4, 8, 16};
+                std::string error;
+                const double bpm = s.tempoFromClip(t, clip.id, counts[r - 25], error);
+                safe->owner_.host_.log(bpm > 0.0 ? "Tempo " + juce::String(bpm, 2) + " BPM" : "Couldn't set the tempo: " + juce::String(error));
+            }
             if (r == 24) {
                 std::string error;
                 if (!s.keyFromClip(t, clip.id, error)) safe->owner_.host_.log("Couldn't tell the key: " + juce::String(error));
@@ -2142,9 +2177,13 @@ private:
                 const int counts[] = {2, 3, 4, 8, 16};
                 s.repeatClip(t, clip.id, counts[r - 90]);
             }
-            if (r == 95 || r == 96) {
+            if (r >= 95 && r <= 97) {
                 std::string error;
-                if (s.repeatClipUntil(t, clip.id, r == 95 ? safe->owner_.selEnd_ : -1.0, error).empty())
+                const double until = r == 95   ? safe->owner_.selEnd_
+                                     : r == 97 ? safe->nextMarkerAfter(s.secondsAt(safe->info_.clock, end))
+                                               : -1.0;
+                if (r == 97 && until <= 0.0) return;
+                if (s.repeatClipUntil(t, clip.id, until, error).empty())
                     safe->owner_.host_.log("Couldn't repeat: " + juce::String(error));
             }
             if (r >= 17 && r <= 19) {
@@ -4139,6 +4178,26 @@ void ArrangeView::addMarkerAtPlayhead() {
     markerLane_->repaint();
 }
 
+// Asks for the song's form ("Intro 4 | Verse 8 | Chorus 8") and lays it out as markers from the bar at `seconds`.
+void ArrangeView::typeSongForm(double seconds) {
+    auto* w = new juce::AlertWindow("Type the song's sections", "A name and a number of bars each:  Intro 4 | Verse 8 | Chorus 8",
+                                    juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor("form", {}, "Sections");
+    w->addButton("Write", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    w->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<ArrangeView>(this), w, seconds](int ok) {
+                           if (!safe || !ok) return;
+                           const auto text = w->getTextEditorContents("form").trim().toStdString();
+                           if (text.empty()) return;
+                           std::string error;
+                           if (safe->host_.session().writeSongForm(safe->referenceClock(), text, seconds, error).empty())
+                               safe->host_.log("Sections: " + juce::String(error));
+                           safe->markerLane_->repaint();
+                       }),
+                       true);
+    if (auto* field = w->getTextEditor("form")) field->grabKeyboardFocus();
+}
+
 void ArrangeView::timelineMenu(double seconds, bool free, const std::string& trackId) {
     const double at = snapSeconds(std::max(0.0, seconds), free);
     const bool open = !locked_;
@@ -4163,6 +4222,9 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
         if (!safe) return;
         safe->host_.session().addMarker(at);
         safe->markerLane_->repaint();
+    });
+    m.addItem("Type the song's sections...", open, false, [safe, at] {
+        if (safe) safe->typeSongForm(at);
     });
     m.addItem("Move the playhead here", [safe, at] {
         if (safe) safe->host_.session().locateSeconds(at);

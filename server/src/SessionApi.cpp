@@ -630,6 +630,21 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
         return clockJson(clock(session_.state(), p["clock"]));
     });
+    api_.on("clocks.tempoFromClip", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        std::string error;
+        const double bpm = session_.tempoFromClip(t, c, p.value("bars", 1), error);
+        if (!(bpm > 0.0)) throw ApiError(errc::InvalidValue, error, json{{"track", t}, {"clip", c}});
+        const SessionState s = session_.state();
+        for (const auto& tr : s.tracks)
+            if (tr.id == t) {
+                json j = clockJson(clock(s, json(tr.clock)));
+                j["bpm"] = bpm;
+                return j;
+            }
+        throw ApiError(errc::NotFound, "No track '" + t + "'");
+    });
     api_.on("clocks.keyChords", [this](const json& p, CallContext&) {
         const ClockInfo c = clock(session_.state(), p["clock"]);
         const auto key = c.keyAt(p.value("at", 0.0));
@@ -1048,6 +1063,15 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         std::vector<int> which;
         if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
         return json{{"changed", std::max(0, session_.turnClipChords(t, c, turn, which))}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.arpeggiate", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        const std::string order = p.value("order", std::string("up"));
+        const ArpOrder arp = order == "down" ? ArpOrder::Down : order == "upDown" ? ArpOrder::UpDown : ArpOrder::Up;
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        return json{{"changed", std::max(0, session_.arpeggiateClip(t, c, p.value("step", 0.5), arp, which))}, {"clip", clipById(t, c)}};
     });
     api_.on("clips.joinNotes", [this, whichNotes](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();

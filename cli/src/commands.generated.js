@@ -889,6 +889,50 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "tempo-from-clip",
+    "method": "clocks.tempoFromClip",
+    "summary": "Set a clock's tempo so that an audio clip lasts a number of bars.",
+    "description": "The way to start a song from a loop: say how many bars the audio clip is, and the clock its track follows gets the tempo at which that is true (bars of the meter where the clip starts). A clip that follows the tempo is given the new tempo as its source tempo too, so it plays at its own speed and fills the bars exactly. Refused for a clock with tempo changes or a linked clock, and when the tempo would fall outside 20 to 400 BPM. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many bars the clip is. Default 1."
+      }
+    ],
+    "example": {
+      "name": "A 1.6 second sample as one bar of 7/8",
+      "argv": [
+        "clocks",
+        "tempo-from-clip",
+        "bells",
+        "c1",
+        "--bars",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tempo-changes",
     "method": "clocks.setTempoChanges",
     "summary": "Set every tempo along a clock: speed-ups, slow-downs and ramps.",
@@ -2394,6 +2438,69 @@ export const commands = [
       "argv": [
         "clips",
         "turn-chords",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
+    "verb": "arpeggiate",
+    "method": "clips.arpeggiate",
+    "summary": "Arpeggiate: play the chords of a MIDI clip one note at a time.",
+    "description": "Each chord (notes that start within an eighth of a quarter of one another, two or more pitches) is replaced by single notes, one every `step` quarters from the chord's start to where its longest note ends, going round the chord's pitches `up`, `down`, or up and back (`upDown`, the top and bottom not repeated). Each note takes the velocity of the chord's note of that pitch; note expression on the chord is dropped. Single notes stay, and so does a chord too short for two steps. The notes that stay come first in the clip's list, then the new ones in time order, so indices into the notes change. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "step",
+        "flag": "step",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Quarters from one note to the next. Default 0.5, an eighth note."
+      },
+      {
+        "name": "order",
+        "flag": "order",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "up",
+          "down",
+          "upDown"
+        ],
+        "description": "`up`, `down` or `upDown`. Default `up`."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "C major as eighth notes going up; the single note stays",
+      "argv": [
+        "clips",
+        "arpeggiate",
         "drums",
         "c1"
       ]
@@ -6726,6 +6833,47 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "write-form",
+    "method": "markers.writeForm",
+    "summary": "Lay a song's form out as markers, written as text.",
+    "description": "Takes the sections of a song with their lengths in bars, such as `Intro 4 | Verse 8 | Chorus 8 | Verse 8 | Chorus 8 | Outro 4`, and puts a marker at the start of each, counted in bars of the clock from the bar line at or after `at`, plus one named End where the last section ends. Sections are separated by `|`, commas or line breaks; a section with no number gets eight bars; `Verse x8` and `Verse: 8 bars` read the same as `Verse 8`. Sections of the same name share a colour. Markers that were inside the stretch go. The sections can then be selected, duplicated, moved and deleted by their markers (`markers.duplicateSection` and the others). One undo step.",
+    "params": [
+      {
+        "name": "text",
+        "flag": "text",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The sections, for example `Intro 4 | Verse 8 | Chorus 8`."
+      },
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The clock whose bars are counted. The first clock when left out."
+      },
+      {
+        "name": "at",
+        "flag": "at",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0."
+      }
+    ],
+    "example": {
+      "name": "A short song at 120 BPM in 4/4",
+      "argv": [
+        "markers",
+        "write-form",
+        "Intro 2 | Verse 4 | Chorus 4 | Verse 4"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "update",
     "method": "markers.update",
     "summary": "Rename, move or recolour a marker.",
@@ -6821,6 +6969,31 @@ export const commands = [
       "argv": [
         "markers",
         "duplicate-section",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "fill-sections",
+    "method": "markers.fillSections",
+    "summary": "Copy a section's clips over every other section of the same name.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. Every other section whose marker has the same name is cleared and gets copies of this section's clips, each as far into its section as the original is into this one: write the verse once, then fill every Verse with it. A section shorter than this one gets as much as fits, the last clip cut at its end; a longer one is left empty after the copies. Clips that cross this section's edges are cut there first. Markers, chords, tempo and meter stay as they are, and automation is copied with the clips when automation follows clips. One undo step. Refused when the marker has no name or no other section carries it.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      }
+    ],
+    "example": {
+      "name": "Every verse like the first",
+      "argv": [
+        "markers",
+        "fill-sections",
         "m1"
       ]
     }

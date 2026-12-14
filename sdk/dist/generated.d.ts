@@ -1828,6 +1828,17 @@ export interface ClocksKeyFromClipParams {
 }
 /** Result of clocks.keyFromClip. */
 export type ClocksKeyFromClipResult = ClockState;
+/** Parameters of clocks.tempoFromClip. */
+export interface ClocksTempoFromClipParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How many bars the clip is. Default 1. */
+    bars?: number;
+}
+/** Result of clocks.tempoFromClip. */
+export type ClocksTempoFromClipResult = ClockState;
 /** Parameters of clocks.setTempoChanges. */
 export interface ClocksSetTempoChangesParams {
     /** The clock's id. */
@@ -2261,6 +2272,25 @@ export interface ClipsTurnChordsParams {
 /** Result of clips.turnChords. */
 export type ClipsTurnChordsResult = {
     /** How many notes moved: one for each chord with `up` and `down`. */
+    changed: number;
+    clip: Clip;
+};
+/** Parameters of clips.arpeggiate. */
+export interface ClipsArpeggiateParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Quarters from one note to the next. Default 0.5, an eighth note. */
+    step?: number;
+    /** `up`, `down` or `upDown`. Default `up`. */
+    order?: "up" | "down" | "upDown";
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.arpeggiate. */
+export type ClipsArpeggiateResult = {
+    /** How many chords were arpeggiated. */
     changed: number;
     clip: Clip;
 };
@@ -3589,6 +3619,21 @@ export interface MarkersAddParams {
 }
 /** Result of markers.add. */
 export type MarkersAddResult = Marker;
+/** Parameters of markers.writeForm. */
+export interface MarkersWriteFormParams {
+    /** The sections, for example `Intro 4 | Verse 8 | Chorus 8`. */
+    text: string;
+    /** The clock whose bars are counted. The first clock when left out. */
+    clock?: ClockId;
+    /** Seconds from the start where the form begins; it starts on the bar line at or after this. Default 0. */
+    at?: number;
+}
+/** Result of markers.writeForm. */
+export type MarkersWriteFormResult = {
+    clock: ClockId;
+    /** The new markers in order, the End marker last. */
+    markers: Marker[];
+};
 /** Parameters of markers.update. */
 export interface MarkersUpdateParams {
     /** The marker. */
@@ -3623,6 +3668,17 @@ export type MarkersDuplicateSectionResult = {
     from: number;
     /** How long the section is, in seconds. */
     length: number;
+};
+/** Parameters of markers.fillSections. */
+export interface MarkersFillSectionsParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+}
+/** Result of markers.fillSections. */
+export type MarkersFillSectionsResult = {
+    /** How many other sections were filled. */
+    sections: number;
+    marker: Marker;
 };
 /** Parameters of markers.removeSection. */
 export interface MarkersRemoveSectionParams {
@@ -4835,6 +4891,10 @@ export interface Methods {
         params: ClocksKeyFromClipParams;
         result: ClocksKeyFromClipResult;
     };
+    "clocks.tempoFromClip": {
+        params: ClocksTempoFromClipParams;
+        result: ClocksTempoFromClipResult;
+    };
     "clocks.setTempoChanges": {
         params: ClocksSetTempoChangesParams;
         result: ClocksSetTempoChangesResult;
@@ -4958,6 +5018,10 @@ export interface Methods {
     "clips.turnChords": {
         params: ClipsTurnChordsParams;
         result: ClipsTurnChordsResult;
+    };
+    "clips.arpeggiate": {
+        params: ClipsArpeggiateParams;
+        result: ClipsArpeggiateResult;
     };
     "clips.setNoteLengths": {
         params: ClipsSetNoteLengthsParams;
@@ -5431,6 +5495,10 @@ export interface Methods {
         params: MarkersAddParams;
         result: MarkersAddResult;
     };
+    "markers.writeForm": {
+        params: MarkersWriteFormParams;
+        result: MarkersWriteFormResult;
+    };
     "markers.update": {
         params: MarkersUpdateParams;
         result: MarkersUpdateResult;
@@ -5442,6 +5510,10 @@ export interface Methods {
     "markers.duplicateSection": {
         params: MarkersDuplicateSectionParams;
         result: MarkersDuplicateSectionResult;
+    };
+    "markers.fillSections": {
+        params: MarkersFillSectionsParams;
+        result: MarkersFillSectionsResult;
     };
     "markers.removeSection": {
         params: MarkersRemoveSectionParams;
@@ -6090,6 +6162,12 @@ export declare class GeneratedApi {
          */
         keyFromClip: (params: ClocksKeyFromClipParams) => Promise<ClocksKeyFromClipResult>;
         /**
+         * Set a clock's tempo so that an audio clip lasts a number of bars.
+         * The way to start a song from a loop: say how many bars the audio clip is, and the clock its track follows gets the tempo at which that is true (bars of the meter where the clip starts). A clip that follows the tempo is given the new tempo as its source tempo too, so it plays at its own speed and fills the bars exactly. Refused for a clock with tempo changes or a linked clock, and when the tempo would fall outside 20 to 400 BPM. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        tempoFromClip: (params: ClocksTempoFromClipParams) => Promise<ClocksTempoFromClipResult>;
+        /**
          * Set every tempo along a clock: speed-ups, slow-downs and ramps.
          * The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -6285,6 +6363,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         turnChords: (params: ClipsTurnChordsParams) => Promise<ClipsTurnChordsResult>;
+        /**
+         * Arpeggiate: play the chords of a MIDI clip one note at a time.
+         * Each chord (notes that start within an eighth of a quarter of one another, two or more pitches) is replaced by single notes, one every `step` quarters from the chord's start to where its longest note ends, going round the chord's pitches `up`, `down`, or up and back (`upDown`, the top and bottom not repeated). Each note takes the velocity of the chord's note of that pitch; note expression on the chord is dropped. Single notes stay, and so does a chord too short for two steps. The notes that stay come first in the clip's list, then the new ones in time order, so indices into the notes change. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        arpeggiate: (params: ClipsArpeggiateParams) => Promise<ClipsArpeggiateResult>;
         /**
          * Make a MIDI clip's notes shorter or longer, or all one length.
          * Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").
@@ -7155,6 +7239,12 @@ export declare class GeneratedApi {
          */
         add: (params: MarkersAddParams) => Promise<MarkersAddResult>;
         /**
+         * Lay a song's form out as markers, written as text.
+         * Takes the sections of a song with their lengths in bars, such as `Intro 4 | Verse 8 | Chorus 8 | Verse 8 | Chorus 8 | Outro 4`, and puts a marker at the start of each, counted in bars of the clock from the bar line at or after `at`, plus one named End where the last section ends. Sections are separated by `|`, commas or line breaks; a section with no number gets eight bars; `Verse x8` and `Verse: 8 bars` read the same as `Verse 8`. Sections of the same name share a colour. Markers that were inside the stretch go. The sections can then be selected, duplicated, moved and deleted by their markers (`markers.duplicateSection` and the others). One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        writeForm: (params: MarkersWriteFormParams) => Promise<MarkersWriteFormResult>;
+        /**
          * Rename, move or recolour a marker.
          * Undoable. Only the fields given change.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -7172,6 +7262,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         duplicateSection: (params: MarkersDuplicateSectionParams) => Promise<MarkersDuplicateSectionResult>;
+        /**
+         * Copy a section's clips over every other section of the same name.
+         * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. Every other section whose marker has the same name is cleared and gets copies of this section's clips, each as far into its section as the original is into this one: write the verse once, then fill every Verse with it. A section shorter than this one gets as much as fits, the last clip cut at its end; a longer one is left empty after the copies. Clips that cross this section's edges are cut there first. Markers, chords, tempo and meter stay as they are, and automation is copied with the clips when automation follows clips. One undo step. Refused when the marker has no name or no other section carries it.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        fillSections: (params: MarkersFillSectionsParams) => Promise<MarkersFillSectionsResult>;
         /**
          * Take a section out: the stretch from a marker to the next one, with the marker.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.

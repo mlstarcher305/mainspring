@@ -3832,3 +3832,98 @@ TEST_CASE("a clip's key becomes the key of its track's clock") {
     CHECK_FALSE(s.keyFromClip(track, "nothing", error));
     CHECK(s.history().undo.size() == before);
 }
+
+TEST_CASE("a song's form becomes markers on the bar lines of a clock") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string clock = s.state().clocks.front().id;
+    // 120 BPM in 4/4: a bar is two seconds. A marker inside the stretch, one far after it.
+    const std::string inside = s.addMarker(5.0, "Old");
+    const std::string after = s.addMarker(500.0, "Far");
+    const size_t steps = s.history().undo.size();
+    std::string error;
+    // From 3 seconds in: the next bar line is at 4 seconds.
+    const auto ids = s.writeSongForm(clock, "Intro 2 | Verse 4 | Chorus 4 | Verse 4", 3.0, error);
+    REQUIRE_MESSAGE(ids.size() == 5, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    auto find = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return m;
+        return MarkerInfo{};
+    };
+    CHECK(find(ids[0]).name == "Intro");
+    CHECK(find(ids[0]).seconds == doctest::Approx(4.0));
+    CHECK(find(ids[1]).seconds == doctest::Approx(8.0));
+    CHECK(find(ids[2]).seconds == doctest::Approx(16.0));
+    CHECK(find(ids[3]).seconds == doctest::Approx(24.0));
+    CHECK(find(ids[3]).name == "Verse");
+    CHECK(find(ids[3]).colour == find(ids[1]).colour);
+    CHECK(find(ids[2]).colour != find(ids[1]).colour);
+    CHECK(find(ids[4]).name == "End");
+    CHECK(find(ids[4]).seconds == doctest::Approx(32.0));
+    CHECK(find(inside).id.empty());
+    CHECK(find(after).seconds == doctest::Approx(500.0));
+    CHECK(s.markers().size() == 6);
+    // The sections are sections: the first Verse runs from its marker to the Chorus.
+    double from = 0.0, to = 0.0;
+    REQUIRE(s.sectionRange(ids[1], from, to));
+    CHECK(to - from == doctest::Approx(8.0));
+
+    REQUIRE(s.undo());
+    CHECK(s.markers().size() == 2);
+    const size_t before = s.history().undo.size();
+    CHECK(s.writeSongForm(clock, " | ", 0.0, error).empty());
+    CHECK(s.writeSongForm("nothing", "Verse 8", 0.0, error).empty());
+    CHECK(s.history().undo.size() == before);
+}
+
+TEST_CASE("a section's clips are copied over the other sections of its name") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    ClipNote n;
+    n.pitch = 60;
+    s.addMidiClip(track, 0.0, 6.0, {n});  // crosses the end of the first verse at quarter 4
+    n.pitch = 72;
+    s.addMidiClip(track, 8.0, 3.0, {n});   // what the second verse held
+    s.addMidiClip(track, 12.0, 4.0, {n});  // after it, so the second verse has an end
+    const std::string verse = s.addMarker(sec(0.0), "Verse");
+    const std::string bridge = s.addMarker(sec(4.0), "Bridge");
+    s.addMarker(sec(8.0), "Verse");
+    const std::string unnamed = s.addMarker(sec(12.0), "");
+    auto starts = [&] {
+        std::vector<std::pair<double, int>> out;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips) out.push_back({c.start, c.notes.empty() ? -1 : c.notes[0].pitch});
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+
+    const size_t steps = s.history().undo.size();
+    std::string error;
+    CHECK(s.fillSameSections(bridge, error) == -1);   // no other Bridge
+    CHECK(s.fillSameSections(unnamed, error) == -1);  // no name to match
+    CHECK(s.fillSameSections("nothing", error) == -1);
+    CHECK(s.history().undo.size() == steps);
+
+    REQUIRE_MESSAGE(s.fillSameSections(verse, error) == 1, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    // The long clip is cut at the verse's end; its first part is copied to quarter 8, where the old clip went.
+    const auto now = starts();
+    REQUIRE(now.size() == 4);
+    CHECK(now[0] == std::pair<double, int>{0.0, 60});
+    CHECK(now[1].first == doctest::Approx(4.0));
+    CHECK(now[2] == std::pair<double, int>{8.0, 60});
+    CHECK(now[3] == std::pair<double, int>{12.0, 72});
+    CHECK(s.markers().size() == 4);
+
+    s.undo();
+    CHECK(starts().size() == 3);
+}

@@ -79,13 +79,27 @@ await sb.tracks.update({ track: "bass", colour: -1 });  // its kind's colour aga
 
 `tracks.get` and `tracks.list` give `colour` only for a track that has one.
 
+## Starting a song from a loop
+
+Right-click an audio clip and choose **Set the tempo so this clip is** 1, 2, 4, 8 or 16 bars. The clock the
+track follows gets the tempo at which that is true, so the grid, the click and every other track line up
+with the loop. A clip that follows the tempo is given the new tempo as its source tempo too, so it keeps
+playing at its own speed. It is refused on a clock with tempo changes, and when the answer would be slower
+than 20 or faster than 400 BPM (choose another number of bars).
+
+```js
+const clock = await sb.clocks.tempoFromClip({ track: "loop", clip: "c1", bars: 4 });
+console.log(clock.bpm);
+```
+
 ## Repeating and renaming a clip
 
 Right-click a clip and choose **Repeat** to put 2, 3, 4, 8 or 16 more of it on the track, one after another
 from its end: a one-bar beat becomes a verse in one step, and one undo takes the copies away. A clip that
 was in the way is pushed along after them. The same menu has **To fill the time selection** and **To the
-end of the song**: as many copies as it takes to get there, the last one cut short to end on the spot. These
-two stop at the next clip on the lane and leave it where it is. **Rename...** asks for the clip's name, the text drawn on it.
+end of the song**: as many copies as it takes to get there, the last one cut short to end on the spot. **To the next
+marker** does the same up to the first marker after the clip, which fills the rest of a section once the song's
+sections are laid out. These three stop at the next clip on the lane and leave it where it is. **Rename...** asks for the clip's name, the text drawn on it.
 
 ```js
 const { clips } = await sb.clips.repeat({ track: "drums", clip: "c1", times: 7 });  // eight bars from one
