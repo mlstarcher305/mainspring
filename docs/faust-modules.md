@@ -84,6 +84,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
+| Test Tone | `modules/effects/testtone.dsp` | A steady tone, pink or white noise or a sweep for checking outputs, speakers, levels and anything that reacts to sound |
 | Widen | `modules/effects/widen.dsp` | Makes a narrow sound wide in a way that vanishes in mono, with the bass left in the middle (amount, size, bass) |
 | Dehum | `modules/effects/dehum.dsp` | Takes 50 or 60 Hz mains hum and the buzz above it out with narrow notches (mains, tune, notches, narrow) |
 | Dehiss | `modules/effects/dehiss.dsp` | Takes tape and amp hiss down by closing a filter over the top whenever there is nothing but hiss up there |
@@ -1669,6 +1670,21 @@ the vibrato, the way players add it. Notes that run into each other without a ga
 
 It compares how fast the level is rising and falling, so it treats quiet and loud hits the same.
 
+### Test Tone
+
+Makes a steady sound to check things with: whether an output is plugged in, which speaker is left, whether a
+light that follows a group reacts, where a room booms. Put it on any audio track or group; it needs nothing
+playing.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| sound | Tone, Pink noise, White noise, Sweep | Tone | Pink noise is even across the octaves, the usual choice for setting levels by ear; the sweep goes from 20 Hz to 20 kHz and starts again |
+| pitch | 20 to 20000 Hz | 1000 | The pitch of the tone |
+| level | -60 to -12 dB | -18 | The peak of the tone and the sweep. The noises are as strong as the tone at the same setting, so changing the sound does not jump; their own peaks are some 10 dB higher, which is why the level stops at -12 |
+| side | Both, Left, Right, Take turns | Both | Which side it comes out of; "Take turns" gives a second on the left, then a second on the right |
+| sweep | 1 to 60 s | 10 | How long one sweep takes |
+| through | Off, On | On | On lets the track's own sound pass as well; Off leaves only the test sound |
+
 ### Utility
 
 | Parameter | Range | Start | What it does |
@@ -1796,7 +1812,7 @@ leave `volume` near -6 to -9 dB so the knob has room both ways.
 
 Effects are held to a similar rule, so adding one to a track does not make the track jump. With the settings an
 effect starts with, a played phrase has to come out within 5 dB of the level it went in at (Vowel, a narrow
-filter, may take away more). A new effect in `modules/effects/` is checked the same way; make up for what a
+filter, may take away more, and Test Tone is left out because it is there to make a sound of its own). A new effect in `modules/effects/` is checked the same way; make up for what a
 drive or a filter does to the level inside the effect and leave its `level` or `mix` knob where it would
 naturally sit.
 

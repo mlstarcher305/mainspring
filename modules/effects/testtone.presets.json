@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "1 kHz at -18", "values": {} },
+    { "name": "Pink noise", "values": { "sound": 1 } },
+    { "name": "Which side is which", "values": { "sound": 1, "side": 3, "level": -24 } },
+    { "name": "Left only", "values": { "side": 1 } },
+    { "name": "Right only", "values": { "side": 2 } },
+    { "name": "Slow sweep", "values": { "sound": 3, "sweep": 30, "level": -24 } },
+    { "name": "Tuning A", "values": { "pitch": 440, "level": -24 } },
+    { "name": "Low rumble check", "values": { "pitch": 50, "level": -20 } },
+    { "name": "White noise, quiet", "values": { "sound": 2, "level": -30 } }
+  ]
+}

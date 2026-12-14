@@ -4680,6 +4680,7 @@ TEST_SUITE("modules") {
         for (const auto& entry : fs::directory_iterator(fs::path(SIGNALBOX_MODULES_DIR) / "effects")) {
             if (entry.path().extension() != ".dsp") continue;
             const std::string name = entry.path().stem().string();
+            if (name == "testtone") continue;  // it is there to make a sound of its own
             CAPTURE(name);
             const auto out = render(*load("effects/" + name + ".dsp").processor, 4.0, &in).audio;
             const double change = 20 * std::log10((rms(out, 0.0, 4.0) + 1e-9) / given);
@@ -4903,6 +4904,59 @@ TEST_SUITE("modules") {
         CHECK(peak(ref.audio) < 0.98);
         checkReference("handdrum", ref.audio);
         checkSpeed("hand drum", ref);
+    }
+
+    TEST_CASE("test tone: a tone, noises as strong as it, a sweep that climbs, on the side asked for, with or without the track's sound") {
+        const auto silence = sine(100.0, 6.0, 0.0);
+        auto made = [&](std::map<std::string, float> p, const AudioData* in = nullptr) {
+            auto a = render(*load("effects/testtone.dsp", std::move(p)).processor, 6.0, in ? in : &silence).audio;
+            CHECK(allFinite(a));
+            CHECK(peak(a) < 1.0);
+            return a;
+        };
+        // The tone is at `pitch` and peaks at `level`: -18 dB is 0.126.
+        const auto tone = made({});
+        CHECK(pitchOf(tone, 1.0, 2.0, 50, 4000) == doctest::Approx(1000.0).epsilon(0.002));
+        CHECK(peak(tone) == doctest::Approx(0.1259).epsilon(0.01));
+        CHECK(rms(tone, 1.0, 5.0, 0) == doctest::Approx(rms(tone, 1.0, 5.0, 1)).epsilon(0.001));
+        CHECK(pitchOf(made({{"pitch", 440.f}}), 1.0, 2.0) == doctest::Approx(440.0).epsilon(0.002));
+        CHECK(peak(made({{"level", -12.f}})) == doctest::Approx(0.2512).epsilon(0.01));
+        // The noises are as strong as the tone, so changing the sound does not jump.
+        const auto pink = made({{"sound", 1.f}}), white = made({{"sound", 2.f}});
+        CHECK(rms(pink, 1.0, 6.0) == doctest::Approx(rms(tone, 1.0, 6.0)).epsilon(0.12));
+        CHECK(rms(white, 1.0, 6.0) == doctest::Approx(rms(tone, 1.0, 6.0)).epsilon(0.03));
+        // White noise has as much in every stretch of pitch, so ten times more from 2 to 20 kHz than
+        // from 200 Hz to 2 kHz; pink has as much in every octave, so about the same in both.
+        CHECK(bandAt(white, 2000.0, 20000.0) > bandAt(white, 200.0, 2000.0) * 2.5);
+        CHECK(bandAt(pink, 2000.0, 20000.0) < bandAt(pink, 200.0, 2000.0) * 1.4);
+        CHECK(bandAt(pink, 2000.0, 20000.0) > bandAt(pink, 200.0, 2000.0) * 0.6);
+        // The sweep climbs ten octaves in `sweep` seconds: with 6 s, 200 Hz after 2 s and 2 kHz after 4.
+        const auto swept = made({{"sound", 3.f}, {"sweep", 6.f}});
+        CHECK(pitchOf(swept, 1.95, 2.05, 100, 400) == doctest::Approx(200.0).epsilon(0.06));
+        CHECK(pitchOf(swept, 3.99, 4.01, 500, 8000) == doctest::Approx(2000.0).epsilon(0.05));
+        CHECK(peak(swept) == doctest::Approx(0.1259).epsilon(0.01));
+        // Sides: left only, right only, and taking turns a second each.
+        const auto left = made({{"side", 1.f}}), right = made({{"side", 2.f}}), turns = made({{"side", 3.f}});
+        CHECK(rms(left, 1.0, 5.0, 0) > 0.08);
+        CHECK(rms(left, 1.0, 5.0, 1) < 1e-4);
+        CHECK(rms(right, 1.0, 5.0, 0) < 1e-4);
+        CHECK(rms(right, 1.0, 5.0, 1) > 0.08);
+        CHECK(rms(turns, 2.2, 2.8, 0) > 0.08);
+        CHECK(rms(turns, 2.2, 2.8, 1) < 1e-3);
+        CHECK(rms(turns, 3.2, 3.8, 0) < 1e-3);
+        CHECK(rms(turns, 3.2, 3.8, 1) > 0.08);
+        // Through: the track's own sound passes as well, or only the test sound is heard.
+        const auto played = sine(220.0, 6.0, 0.3);
+        const auto with = made({}, &played), without = made({{"through", 0.f}}, &played);
+        CHECK(partialAt(with, 220.0) > 0.1);
+        CHECK(partialAt(without, 220.0) < 1e-4);
+        CHECK(partialAt(without, 1000.0) == doctest::Approx(partialAt(with, 1000.0)).epsilon(0.01));
+
+        const auto ph = phrase(3.0);
+        auto ref = render(*load("effects/testtone.dsp", {{"sound", 3.f}, {"sweep", 3.f}}).processor, 3.0, &ph);
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("testtone", ref.audio);
+        checkSpeed("test tone", ref);
     }
 
     TEST_CASE("the bundled modules name their choices") {
