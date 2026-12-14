@@ -14959,7 +14959,7 @@
             },
             {
               "name": "length",
-              "value": 1e-07
+              "value": 1e-7
             }
           ],
           "x-setup": [
@@ -24126,6 +24126,188 @@
           ]
         }
       ]
+    },
+    {
+      "name": "markers.outline",
+      "summary": "Read the song as sections: where each is, its chords and which tracks play in it.",
+      "description": "The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock whose bars and chords to read. Default: the first clock.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clock",
+            "sections",
+            "text"
+          ],
+          "properties": {
+            "clock": {
+              "$ref": "#/components/schemas/ClockId"
+            },
+            "sections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "marker",
+                  "name",
+                  "from",
+                  "to",
+                  "bar",
+                  "bars",
+                  "chords",
+                  "tracks"
+                ],
+                "properties": {
+                  "marker": {
+                    "description": "The marker the section starts at; null for what lies before the first marker.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/MarkerId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The marker's name; empty without a marker."
+                  },
+                  "from": {
+                    "type": "number",
+                    "description": "Where it starts, in seconds."
+                  },
+                  "to": {
+                    "type": "number",
+                    "description": "Where it ends, in seconds."
+                  },
+                  "bar": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Its first bar, counted from 1."
+                  },
+                  "bars": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "How many bars it touches."
+                  },
+                  "chords": {
+                    "type": "string",
+                    "description": "The chords in it, bar by bar."
+                  },
+                  "tracks": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/TrackId"
+                    },
+                    "description": "The tracks that sound in it."
+                  }
+                }
+              }
+            },
+            "text": {
+              "type": "string",
+              "description": "The outline as text, one line a section."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "examples": [
+        {
+          "name": "A verse and a chorus",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "clocks.writeChords",
+              "params": {
+                "clock": "a",
+                "text": "C Am | F G"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 0,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clock": "a",
+              "sections": [
+                {
+                  "bar": 1,
+                  "bars": 2,
+                  "chords": "C Am | F G",
+                  "from": 0,
+                  "marker": "m1",
+                  "name": "Verse",
+                  "to": 4,
+                  "tracks": [
+                    "drums"
+                  ]
+                },
+                {
+                  "bar": 3,
+                  "bars": 2,
+                  "chords": "G | G",
+                  "from": 4,
+                  "marker": "m2",
+                  "name": "Chorus",
+                  "to": 8,
+                  "tracks": [
+                    "drums"
+                  ]
+                }
+              ],
+              "text": "Verse: bars 1 to 2. C Am | F G. drums.\nChorus: bars 3 to 4. G | G. drums."
+            }
+          },
+          "x-check": [
+            "/text"
+          ]
+        }
+      ],
+      "x-osc": null,
+      "x-permission": "clips"
     },
     {
       "name": "markers.update",

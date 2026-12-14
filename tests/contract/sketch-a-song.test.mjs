@@ -45,6 +45,15 @@ test('the sketch-a-song guide runs from a template to a finished outline', () =>
     const spread = await ok(s, 'tracks.spreadPans', {});
     assert.ok(spread.tracks.some((t) => t.pan < 0) && spread.tracks.some((t) => t.pan > 0));
 
+    // Read back: the intro has no drums and no bass, the first chorus has every part.
+    const outline = await ok(s, 'markers.outline', { clock });
+    const named = Object.fromEntries((await ok(s, 'tracks.list', {})).tracks.map((t) => [t.id, t.name]));
+    const playing = (section) => section.tracks.map((id) => named[id]);
+    assert.deepEqual(outline.sections.map((x) => x.name), ['Intro', 'Verse', 'Chorus', 'Breakdown', 'Chorus', 'Outro']);
+    assert.ok(!playing(outline.sections[0]).includes('Drums') && !playing(outline.sections[0]).includes('Bass'));
+    assert.ok(['Drums', 'Bass', 'Guitar', 'Piano', 'Organ'].every((n) => playing(outline.sections[2]).includes(n)));
+    assert.equal(outline.sections[0].chords, 'Am7 Fmaj7 | Cmaj7 G7 | Am7 Fmaj7 | Cmaj7 E7');
+
     // The whole sketch is a handful of undo steps, and the song is six sections and an ending long.
     const { tracks } = await ok(s, 'tracks.list', {});
     const bass = await ok(s, 'tracks.get', { track: tracks.find((t) => t.name === 'Bass').id });

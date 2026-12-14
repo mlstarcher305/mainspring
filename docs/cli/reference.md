@@ -3319,6 +3319,22 @@ Example, two sections and an End marker at 120 BPM in 4/4:
 signalbox markers form
 ```
 
+### signalbox markers outline
+
+Read the song as sections: where each is, its chords and which tracks play in it.
+
+```
+signalbox markers outline [--clock <string>]
+```
+
+- `--clock` (string): The clock whose bars and chords to read. Default: the first clock.
+
+Example, a verse and a chorus:
+
+```sh
+signalbox markers outline
+```
+
 ### signalbox markers update
 
 Rename, move or recolour a marker.

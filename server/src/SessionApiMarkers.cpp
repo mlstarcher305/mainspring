@@ -66,6 +66,36 @@ void SessionApi::bindMarkers() {
         const std::string text = session_.songForm(clockId, at);
         return json{{"clock", clockId}, {"text", text}, {"at", at}};
     });
+    api_.on("markers.outline", [this](const json& p, CallContext&) {
+        const SessionState state = session_.state();
+        if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
+        const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
+        json sections = json::array();
+        std::string text;
+        for (const auto& section : session_.songOutline(clockId)) {
+            json tracks = json::array();
+            std::string names;
+            for (const auto& id : section.tracks) {
+                tracks.push_back(id);
+                for (const auto& t : state.tracks)
+                    if (t.id == id) names += (names.empty() ? "" : ", ") + t.name;
+            }
+            sections.push_back({{"marker", section.marker.empty() ? json(nullptr) : json(section.marker)},
+                                {"name", section.name},
+                                {"from", section.from},
+                                {"to", section.to},
+                                {"bar", section.bar},
+                                {"bars", section.bars},
+                                {"chords", section.chords},
+                                {"tracks", tracks}});
+            // One line a section: "Verse: bars 5 to 12. Am F | C G. Drums, Bass, Keys."
+            text += (text.empty() ? "" : "\n") + (section.name.empty() ? std::string("(no name)") : section.name) + ": " +
+                    (section.bars == 1 ? "bar " + std::to_string(section.bar)
+                                       : "bars " + std::to_string(section.bar) + " to " + std::to_string(section.bar + section.bars - 1)) +
+                    "." + (section.chords.empty() ? "" : " " + section.chords + ".") + (names.empty() ? " Nothing plays." : " " + names + ".");
+        }
+        return json{{"clock", clockId}, {"sections", sections}, {"text", text}};
+    });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {
         MarkerInfo m = find(p["id"].get<std::string>());
         if (p.contains("name")) m.name = p["name"].get<std::string>();

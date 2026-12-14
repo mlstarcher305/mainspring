@@ -3871,6 +3871,35 @@ export type MarkersFormResult = {
     /** Where the first marker is, in seconds; 0 when there are none. */
     at: number;
 };
+/** Parameters of markers.outline. */
+export interface MarkersOutlineParams {
+    /** The clock whose bars and chords to read. Default: the first clock. */
+    clock?: ClockId;
+}
+/** Result of markers.outline. */
+export type MarkersOutlineResult = {
+    clock: ClockId;
+    sections: Array<{
+        /** The marker the section starts at; null for what lies before the first marker. */
+        marker: MarkerId | null;
+        /** The marker's name; empty without a marker. */
+        name: string;
+        /** Where it starts, in seconds. */
+        from: number;
+        /** Where it ends, in seconds. */
+        to: number;
+        /** Its first bar, counted from 1. */
+        bar: number;
+        /** How many bars it touches. */
+        bars: number;
+        /** The chords in it, bar by bar. */
+        chords: string;
+        /** The tracks that sound in it. */
+        tracks: TrackId[];
+    }>;
+    /** The outline as text, one line a section. */
+    text: string;
+};
 /** Parameters of markers.update. */
 export interface MarkersUpdateParams {
     /** The marker. */
@@ -5909,6 +5938,10 @@ export interface Methods {
         params: MarkersFormParams;
         result: MarkersFormResult;
     };
+    "markers.outline": {
+        params: MarkersOutlineParams;
+        result: MarkersOutlineResult;
+    };
     "markers.update": {
         params: MarkersUpdateParams;
         result: MarkersUpdateResult;
@@ -7766,6 +7799,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue.
          */
         form: (params?: MarkersFormParams) => Promise<MarkersFormResult>;
+        /**
+         * Read the song as sections: where each is, its chords and which tracks play in it.
+         * The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing.
+         * Errors: NotFound, InvalidValue.
+         */
+        outline: (params?: MarkersOutlineParams) => Promise<MarkersOutlineResult>;
         /**
          * Rename, move or recolour a marker.
          * Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.

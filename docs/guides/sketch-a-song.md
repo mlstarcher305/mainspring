@@ -94,8 +94,10 @@ node sketch.mjs
 
 ## For agents
 
-- Read before you write: `clocks.get` shows the chords and key, `tracks.list`
-  the tracks, `markers.list` the sections, `markers.form` the form as text.
+- Read before you write: `markers.outline` gives the whole song in one call
+  (each section with its bars, its chords and the tracks that sound in it,
+  and the same as a few lines of text). `clocks.get` shows the chords and
+  key, `tracks.list` the tracks, `markers.form` the form as text.
 - `clips.partsFromChords` fills only tracks that are empty in the stretch, so
   it is safe to call again after deleting a part. For one chosen part on one
   track use `clips.fromChords` (parts: `chords`, `bass`, `arpeggio`, `stabs`,

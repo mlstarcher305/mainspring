@@ -284,6 +284,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.add">markers.add</a>
 <a href="#markers.writeForm">markers.writeForm</a>
 <a href="#markers.form">markers.form</a>
+<a href="#markers.outline">markers.outline</a>
 <a href="#markers.update">markers.update</a>
 <a href="#markers.remove">markers.remove</a>
 <a href="#markers.duplicateSection">markers.duplicateSection</a>
@@ -12942,6 +12943,53 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;clock&quot;: &quot;a&quot;,
   &quot;text&quot;: &quot;Verse 4 | Chorus 8&quot;,
   &quot;at&quot;: 2
+}</pre></div></div>
+</section>
+<section class="m" id="markers.outline"><h3>markers.outline</h3><p class="sum">Read the song as sections: where each is, its chords and which tracks play in it.</p>
+<p class="desc">The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock whose bars and chords to read. Default: the first clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; sections: Array&lt;{ /** The marker the section starts at; null for what lies before the first marker. */ marker: MarkerId | null; /** The marker's name; empty without a marker. */ name: string; /** Where it starts, in seconds. */ from: number; /** Where it ends, in seconds. */ to: number; /** Its first bar, counted from 1. */ bar: number; /** How many bars it touches. */ bars: number; /** The chords in it, bar by bar. */ chords: string; /** The tracks that sound in it. */ tracks: TrackId[]; }&gt;; /** The outline as text, one line a section. */ text: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A verse and a chorus <span style="font-weight:400">(after clocks.writeChords, clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.outline();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.outline&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;sections&quot;: [
+    {
+      &quot;bar&quot;: 1,
+      &quot;bars&quot;: 2,
+      &quot;chords&quot;: &quot;C Am | F G&quot;,
+      &quot;from&quot;: 0,
+      &quot;marker&quot;: &quot;m1&quot;,
+      &quot;name&quot;: &quot;Verse&quot;,
+      &quot;to&quot;: 4,
+      &quot;tracks&quot;: [
+        &quot;drums&quot;
+      ]
+    },
+    {
+      &quot;bar&quot;: 3,
+      &quot;bars&quot;: 2,
+      &quot;chords&quot;: &quot;G | G&quot;,
+      &quot;from&quot;: 4,
+      &quot;marker&quot;: &quot;m2&quot;,
+      &quot;name&quot;: &quot;Chorus&quot;,
+      &quot;to&quot;: 8,
+      &quot;tracks&quot;: [
+        &quot;drums&quot;
+      ]
+    }
+  ],
+  &quot;text&quot;: &quot;Verse: bars 1 to 2. C Am | F G. drums.\nChorus: bars 3 to 4. G | G. drums.&quot;
 }</pre></div></div>
 </section>
 <section class="m" id="markers.update"><h3>markers.update</h3><p class="sum">Rename, move or recolour a marker.</p>

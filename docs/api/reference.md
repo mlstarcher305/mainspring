@@ -14355,6 +14355,68 @@ await ms.markers.form();
 }
 ```
 
+### markers.outline
+
+Read the song as sections: where each is, its chords and which tracks play in it. The whole arrangement in one read, for an agent (or a script) to take in before changing anything. Each marker starts a section that runs to the next marker, to its own end marker, or to the end of the last clip; what lies before the first marker is a section without a marker, and a song without markers is one section. Every section has its place in seconds, its first bar (counted from 1) and its length in bars of the clock, the chords sounding in it written bar by bar (`Am F | C G`, at most 64 bars; a bar without a new chord repeats the one still sounding; empty without chords) and the ids of the tracks that sound in it: those with a clip there that is not muted. `text` says the same in one line a section. Changes nothing.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | no | The clock whose bars and chords to read. Default: the first clock. (1 to 64 characters) |
+
+Result: `{ clock: ClockId; sections: Array<{ /** The marker the section starts at; null for what lies before the first marker. */ marker: MarkerId | null; /** The marker's name; empty without a marker. */ name: string; /** Where it starts, in seconds. */ from: number; /** Where it ends, in seconds. */ to: number; /** Its first bar, counted from 1. */ bar: number; /** How many bars it touches. */ bars: number; /** The chords in it, bar by bar. */ chords: string; /** The tracks that sound in it. */ tracks: TrackId[]; }>; /** The outline as text, one line a section. */ text: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, A verse and a chorus (after clocks.writeChords, clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.outline();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.outline",
+  "params": {}
+}
+```
+
+```json
+{
+  "clock": "a",
+  "sections": [
+    {
+      "bar": 1,
+      "bars": 2,
+      "chords": "C Am | F G",
+      "from": 0,
+      "marker": "m1",
+      "name": "Verse",
+      "to": 4,
+      "tracks": [
+        "drums"
+      ]
+    },
+    {
+      "bar": 3,
+      "bars": 2,
+      "chords": "G | G",
+      "from": 4,
+      "marker": "m2",
+      "name": "Chorus",
+      "to": 8,
+      "tracks": [
+        "drums"
+      ]
+    }
+  ],
+  "text": "Verse: bars 1 to 2. C Am | F G. drums.\nChorus: bars 3 to 4. G | G. drums."
+}
+```
+
 ### markers.update
 
 Rename, move or recolour a marker. Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.

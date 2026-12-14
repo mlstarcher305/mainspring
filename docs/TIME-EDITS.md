@@ -156,6 +156,26 @@ bridge is a matter of changing the text. It is written again from the first mark
 clips stay where they are. Over the API, `markers.form {clock?}` returns `{clock, text, at}` to change and
 hand back to `markers.writeForm` with `replace: true`, which also clears the markers after the new form's end.
 
+### Reading the whole song
+
+`markers.outline {clock?}` returns the arrangement in one read: every section with its marker and name, where
+it is in seconds, its first bar and length in bars, the chords sounding in it bar by bar, and the ids of the
+tracks that sound in it (a clip there that is not muted). What lies before the first marker is a section
+without a marker, and a song with no markers is one section. `text` says the same in a line a section:
+
+```
+Intro: bars 1 to 4. Am F | C G | Am F | C E7. Guitar, Piano.
+Verse: bars 5 to 8. Am F | C G | Am F | C E7. Drums, Bass, Guitar, Piano.
+```
+
+It changes nothing. For agents this is the call to make before editing an arrangement and again afterwards,
+to check that the edit did what was meant: which sections exist, which part sits out where, and which chords
+a new part has to fit.
+
+```sh
+signalbox call markers.outline '{}'
+```
+
 ```js
 const { marker } = await sb.markers.duplicateSection({ id: "m2" });  // the copy's marker
 await sb.markers.removeSection({ id: marker.id });                    // and out again

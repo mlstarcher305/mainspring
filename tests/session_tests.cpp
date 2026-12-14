@@ -4845,3 +4845,45 @@ TEST_CASE("transposing a track moves its notes once per link and leaves drums an
     for (const auto& t : s.state().tracks)
         if (t.id == keys) CHECK(t.clips[0].notes[0].pitch == 60);
 }
+
+TEST_CASE("the song outline reads sections with their bars, chords and sounding tracks") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    CHECK(s.songOutline(clock).empty());
+    CHECK(s.songOutline("nothing").empty());
+    s.addMidiClip(keys, 0.0, 16.0);
+    const std::string beat = s.addMidiClip(kit, 8.0, 8.0);
+    std::string error;
+    double end = 0.0;
+    REQUIRE(s.writeChords(clock, "C | F G | Am", 0.0, end, error));
+    const std::string a = s.addMarker(0.0, "A");
+    const std::string b = s.addMarker(s.secondsAt(clock, 8.0), "B");
+    const size_t steps = s.history().undo.size();
+    const auto outline = s.songOutline(clock);
+    REQUIRE(outline.size() == 2);
+    CHECK(outline[0].marker == a);
+    CHECK(outline[0].name == "A");
+    CHECK(outline[0].bar == 1);
+    CHECK(outline[0].bars == 2);
+    CHECK(outline[0].chords == "C | F G");
+    CHECK(outline[0].tracks == std::vector<std::string>{keys});
+    CHECK(outline[1].marker == b);
+    CHECK(outline[1].bar == 3);
+    CHECK(outline[1].bars == 2);
+    CHECK(outline[1].chords == "Am | Am");
+    CHECK(outline[1].tracks == std::vector<std::string>{keys, kit});
+    CHECK(outline[1].to == doctest::Approx(s.secondsAt(clock, 16.0)));
+    CHECK(s.history().undo.size() == steps);
+    // A chord that starts inside a bar follows the one held into it.
+    REQUIRE(s.writeChords(clock, "C", 0.0, end, error));
+    std::vector<ChordPoint> chords = {{0.0, 0, "maj", -1}, {6.0, 7, "maj", -1}};
+    REQUIRE(s.setChords(clock, chords, error));
+    CHECK(s.songOutline(clock)[0].chords == "C | C G");
+}

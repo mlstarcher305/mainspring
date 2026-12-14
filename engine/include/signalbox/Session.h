@@ -1200,6 +1200,21 @@ public:
     // follows it. `atSeconds` is where the first marker is. Empty when there
     // are no markers or no such clock.
     std::string songForm(const std::string& clock, double& atSeconds) const;
+    // The song read as sections, for a person or an agent to take in at once:
+    // each marker's section (and what lies before the first marker, with no
+    // marker id; the whole song as one section when there are no markers) with
+    // where it is, its first bar (counted from 1) and length in bars of
+    // `clock`, the chords sounding in it written bar by bar ("Am F | C G"),
+    // and the tracks that sound in it (a clip there that is not muted).
+    // Empty when the clock is unknown or nothing is on the timeline.
+    struct SectionOutline {
+        std::string marker, name;
+        double from = 0.0, to = 0.0;
+        int bar = 1, bars = 0;
+        std::string chords;
+        std::vector<std::string> tracks;
+    };
+    std::vector<SectionOutline> songOutline(const std::string& clock) const;
     bool removeMarker(const std::string& id);
     // Bumped by every marker change (to notice them without a listener).
     uint64_t markersGeneration() const { return markersGen_; }
