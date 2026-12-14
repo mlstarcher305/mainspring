@@ -498,6 +498,14 @@ public:
     bool setTrackClock(const std::string& id, const std::string& clock);
     bool setGain(const std::string& id, float gain);
     bool setPan(const std::string& id, float pan);
+    // A first stereo picture: the tracks named (every track when none are)
+    // are panned apart, turn about left and right, the first ones nearest the
+    // middle (an odd one out in it) and the last at `width` (0.1 to 1). Drums, the bass (by name, or
+    // a MIDI track whose notes lie low), kicks, snares, leads and voices go to
+    // the middle. Signal tracks are passed over. One undo step. Returns each
+    // track whose pan changed with its new pan; nothing and an error when
+    // fewer than two tracks are left to put on the sides.
+    std::vector<std::pair<std::string, float>> spreadPans(const std::vector<std::string>& trackIds, double width, std::string& error);
     bool setMuted(const std::string& id, bool muted);
     bool setSolo(const std::string& id, bool solo);
     bool setArmed(const std::string& id, bool armed);

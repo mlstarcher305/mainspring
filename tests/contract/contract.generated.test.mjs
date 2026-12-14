@@ -337,6 +337,13 @@ describe("tracks.update", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.update", { notAParam: 1 }, -32602)));
 });
 
+describe("tracks.spreadPans", () => {
+  test("example: Two keyboards either side of the drums", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Keys"}}], (s) => expectResult(s, "tracks.spreadPans", {"width":0.5}, {"tracks":[{"id":"bells","pan":-0.5},{"id":"t3","pan":0.5}]}, ["/tracks"])));
+  test("emits track.changed", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Keys"}}], (s) => expectEvent(s, "tracks.spreadPans", {"width":0.5}, "track.changed")));
+  test("example: Only the drums and one other track", () => withServer([], (s) => expectError(s, "tracks.spreadPans", {}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.spreadPans", { notAParam: 1 }, -32602)));
+});
+
 describe("tracks.setInput", () => {
   test("example: Record from input 1", () => withServer([], (s) => expectResult(s, "tracks.setInput", {"track":"drums","left":0}, {"id":"drums","name":"drums","kind":"midi","clock":"a","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false,"monitor":"auto","input":{"left":0,"right":-1,"midi":false},"clips":[],"slots":[{"index":0,"kind":"builtin","name":"click","loaded":"click","loading":false,"error":"","bypassedForCpu":false},{"index":1,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":2,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":3,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false},{"index":4,"kind":"","name":"","loaded":"","loading":false,"error":"","bypassedForCpu":false}]}, ["/input"])));
   test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.setInput", {"track":"drums","left":0}, "track.changed")));

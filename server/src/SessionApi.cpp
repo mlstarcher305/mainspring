@@ -892,6 +892,20 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         session_.moveTrack(p["track"].get<std::string>(), p["index"].get<int>());
         return trackList(session_.state());
     });
+    api_.on("tracks.spreadPans", [this](const json& p, CallContext&) {
+        std::vector<std::string> ids;
+        if (p.contains("tracks"))
+            for (const auto& id : p["tracks"]) {
+                track(session_.state(), id);
+                ids.push_back(id.get<std::string>());
+            }
+        std::string error;
+        const auto changed = session_.spreadPans(ids, p.value("width", 0.6), error);
+        if (changed.empty() && !error.empty()) throw ApiError(errc::InvalidValue, error);
+        json out = json::array();
+        for (const auto& [id, pan] : changed) out.push_back({{"id", id}, {"pan", pan}});
+        return json{{"tracks", out}};
+    });
     api_.on("tracks.update", [fullTrack, this](const json& p, CallContext&) {
         const SessionState s = session_.state();
         track(s, p["track"]);

@@ -4566,3 +4566,52 @@ TEST_CASE("a track is doubled an octave away with clips of its own") {
     const std::string voice = s.addTrack(TrackKind::Audio, "Voice");
     CHECK(s.doubleTrack(voice, 12, error).empty());
 }
+
+TEST_CASE("pan the tracks apart: drums and bass in the middle, the rest either side") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    std::string error;
+    CHECK(s.spreadPans({}, 0.6, error).empty());
+    CHECK(!error.empty());  // one track beside the bass is not enough
+    const std::string guitar = s.addTrack(TrackKind::Audio, "Guitar");
+    const std::string pad = s.addTrack(TrackKind::Midi, "Pad");
+    const std::string low = s.addTrack(TrackKind::Midi, "Moog");
+    ClipNote n;
+    n.start = 0.0, n.length = 1.0, n.pitch = 36, n.velocity = 0.8f;
+    s.addMidiClip(low, 0.0, 4.0, {n});
+    s.setPan(bass, 0.3f);
+    const size_t steps = s.history().undo.size();
+    error.clear();
+    const auto moved = s.spreadPans({}, 0.6, error);
+    CHECK(error.empty());
+    CHECK(moved.size() == 3);  // guitar, pad, and the bass back to the middle; keys, the odd one out, stays
+    CHECK(s.history().undo.size() == steps + 1);
+    const auto panOf = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == id) return t.pan;
+        return 99.0f;
+    };
+    CHECK(panOf(keys) == doctest::Approx(0.0f));
+    CHECK(panOf(guitar) == doctest::Approx(-0.6f));
+    CHECK(panOf(pad) == doctest::Approx(0.6f));
+    CHECK(panOf(bass) == doctest::Approx(0.0f));
+    CHECK(panOf(low) == doctest::Approx(0.0f));  // its notes lie low: a bass by what it plays
+    // Again: nothing to change, no undo step.
+    CHECK(s.spreadPans({}, 0.6, error).empty());
+    CHECK(error.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(panOf(guitar) == doctest::Approx(0.0f));
+    CHECK(panOf(bass) == doctest::Approx(0.3f));
+    // Only the tracks named.
+    CHECK(s.spreadPans({keys, pad}, 1.0, error).size() == 2);
+    CHECK(panOf(keys) == doctest::Approx(-1.0f));
+    CHECK(panOf(pad) == doctest::Approx(1.0f));
+    CHECK(panOf(guitar) == doctest::Approx(0.0f));
+    CHECK(s.spreadPans({"nothing"}, 0.6, error).empty());
+    CHECK(s.spreadPans({}, 2.0, error).empty());
+}

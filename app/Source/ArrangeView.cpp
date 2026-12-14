@@ -3826,6 +3826,14 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
                 });
             m.addSubMenu("Double this track", doubles, open);
         }
+        // A first stereo picture for the whole song: drums, bass and lead in the middle, the rest either side.
+        m.addItem("Pan the tracks apart", open, false, [safe] {
+            if (!safe) return;
+            std::string error;
+            const auto moved = safe->host_.session().spreadPans({}, 0.6, error);
+            if (!error.empty()) safe->host_.log("Pan: " + juce::String(error));
+            else safe->host_.log(moved.empty() ? juce::String("The tracks are already panned apart") : "Panned " + juce::String(static_cast<int>(moved.size())) + " tracks");
+        });
         // The track's own colour: one of the theme's six, or its kind's.
         int colour = -1;
         for (const auto& t : state_.tracks)

@@ -1793,6 +1793,40 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "spread-pans",
+    "method": "tracks.spreadPans",
+    "summary": "Pan the tracks apart for a first stereo picture.",
+    "description": "A sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.",
+    "params": [
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The tracks to place. Default: every track."
+      },
+      {
+        "name": "width",
+        "flag": "width",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "How far out the outermost tracks go: 1 is hard left and right. Default 0.6."
+      }
+    ],
+    "example": {
+      "name": "Two keyboards either side of the drums",
+      "argv": [
+        "tracks",
+        "spread-pans",
+        "--width",
+        "0.5"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "set-input",
     "method": "tracks.setInput",
     "summary": "Choose a track's inputs.",

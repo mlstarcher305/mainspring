@@ -784,6 +784,23 @@ Example, mute the bells:
 signalbox tracks update bells --muted
 ```
 
+### signalbox tracks spread-pans
+
+Pan the tracks apart for a first stereo picture.
+
+```
+signalbox tracks spread-pans [--tracks <json>] [--width <number>]
+```
+
+- `--tracks` (json): The tracks to place. Default: every track.
+- `--width` (number): How far out the outermost tracks go: 1 is hard left and right. Default 0.6.
+
+Example, two keyboards either side of the drums:
+
+```sh
+signalbox tracks spread-pans --width 0.5
+```
+
 ### signalbox tracks set-input
 
 Choose a track's inputs.

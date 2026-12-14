@@ -1732,6 +1732,41 @@ export const tools = [
     }
   },
   {
+    "name": "tracks_spreadPans",
+    "method": "tracks.spreadPans",
+    "description": "Pan the tracks apart for a first stereo picture.\n\nA sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Two keyboards either side of the drums): {\"width\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 256,
+          "description": "The tracks to place. Default: every track."
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "default": 0.6,
+          "description": "How far out the outermost tracks go: 1 is hard left and right. Default 0.6."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "tracks_setInput",
     "method": "tracks.setInput",
     "description": "Choose a track's inputs.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Record from input 1): {\"track\":\"drums\",\"left\":0}",

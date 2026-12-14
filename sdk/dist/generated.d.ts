@@ -2075,6 +2075,21 @@ export interface TracksUpdateParams {
 }
 /** Result of tracks.update. */
 export type TracksUpdateResult = Track;
+/** Parameters of tracks.spreadPans. */
+export interface TracksSpreadPansParams {
+    /** The tracks to place. Default: every track. */
+    tracks?: TrackId[];
+    /** How far out the outermost tracks go: 1 is hard left and right. Default 0.6. */
+    width?: number;
+}
+/** Result of tracks.spreadPans. */
+export type TracksSpreadPansResult = {
+    /** The tracks whose pan changed. */
+    tracks: {
+        id: TrackId;
+        pan: number;
+    }[];
+};
 /** Parameters of tracks.setInput. */
 export interface TracksSetInputParams {
     /** The track's id. */
@@ -5236,6 +5251,10 @@ export interface Methods {
         params: TracksUpdateParams;
         result: TracksUpdateResult;
     };
+    "tracks.spreadPans": {
+        params: TracksSpreadPansParams;
+        result: TracksSpreadPansResult;
+    };
     "tracks.setInput": {
         params: TracksSetInputParams;
         result: TracksSetInputResult;
@@ -6611,6 +6630,12 @@ export declare class GeneratedApi {
          * Errors: NotFound.
          */
         update: (params: TracksUpdateParams) => Promise<TracksUpdateResult>;
+        /**
+         * Pan the tracks apart for a first stereo picture.
+         * A sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.
+         * Errors: NotFound, InvalidValue.
+         */
+        spreadPans: (params?: TracksSpreadPansParams) => Promise<TracksSpreadPansResult>;
         /**
          * Choose a track's inputs.
          * Errors: NotFound, ShowLocked.

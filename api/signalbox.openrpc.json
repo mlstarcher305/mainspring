@@ -5454,6 +5454,126 @@
       "x-permission": "tracks"
     },
     {
+      "name": "tracks.spreadPans",
+      "summary": "Pan the tracks apart for a first stereo picture.",
+      "description": "A sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.",
+      "params": [
+        {
+          "name": "tracks",
+          "description": "The tracks to place. Default: every track.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "maxItems": 256
+          }
+        },
+        {
+          "name": "width",
+          "description": "How far out the outermost tracks go: 1 is hard left and right. Default 0.6.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1,
+            "default": 0.6
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tracks"
+          ],
+          "properties": {
+            "tracks": {
+              "type": "array",
+              "description": "The tracks whose pan changed.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "pan"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "pan": {
+                    "type": "number",
+                    "minimum": -1,
+                    "maximum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "tracks",
+      "examples": [
+        {
+          "name": "Two keyboards either side of the drums",
+          "params": [
+            {
+              "name": "width",
+              "value": 0.5
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "midi",
+                "name": "Keys"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "tracks": [
+                {
+                  "id": "bells",
+                  "pan": -0.5
+                },
+                {
+                  "id": "t3",
+                  "pan": 0.5
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/tracks"
+          ]
+        },
+        {
+          "name": "Only the drums and one other track",
+          "params": [],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "tracks.setInput",
       "summary": "Choose a track's inputs.",
       "params": [

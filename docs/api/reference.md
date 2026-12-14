@@ -3487,6 +3487,74 @@ await ms.tracks.update({ track: "bells", colour: 3 });
 }
 ```
 
+### tracks.spreadPans
+
+Pan the tracks apart for a first stereo picture. A sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `tracks` | `TrackId[]` | no | The tracks to place. Default: every track. (each 1 to 64 characters) |
+| `width` | `number` | no | How far out the outermost tracks go: 1 is hard left and right. Default 0.6. (≥ 0.1, ≤ 1) |
+
+Result: `{ /** The tracks whose pan changed. */ tracks: { id: TrackId; pan: number; }[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `track.changed`
+
+Example, Two keyboards either side of the drums (after tracks.add):
+
+```ts
+await ms.tracks.spreadPans({ width: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.spreadPans",
+  "params": {
+    "width": 0.5
+  }
+}
+```
+
+```json
+{
+  "tracks": [
+    {
+      "id": "bells",
+      "pan": -0.5
+    },
+    {
+      "id": "t3",
+      "pan": 0.5
+    }
+  ]
+}
+```
+
+Example, Only the drums and one other track:
+
+```ts
+await ms.tracks.spreadPans();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.spreadPans",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### tracks.setInput
 
 Choose a track's inputs.

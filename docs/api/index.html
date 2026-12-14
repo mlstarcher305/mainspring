@@ -87,6 +87,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.bounceRange">tracks.bounceRange</a>
 <a href="#tracks.unfreeze">tracks.unfreeze</a>
 <a href="#tracks.update">tracks.update</a>
+<a href="#tracks.spreadPans">tracks.spreadPans</a>
 <a href="#tracks.setInput">tracks.setInput</a>
 <a href="#tracks.setMidiOutput">tracks.setMidiOutput</a>
 <a href="#tracks.playNote">tracks.playNote</a>
@@ -3157,6 +3158,47 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/update &quot;bells&quot;</pre>
+</section>
+<section class="m" id="tracks.spreadPans"><h3>tracks.spreadPans</h3><p class="sum">Pan the tracks apart for a first stereo picture.</p>
+<p class="desc">A sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>The tracks to place. Default: every track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+<tr><td><code>width</code></td><td><code>number</code></td><td>How far out the outermost tracks go: 1 is hard left and right. Default 0.6. <span style="color:var(--muted)">(≥ 0.1, ≤ 1)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The tracks whose pan changed. */ tracks: { id: TrackId; pan: number; }[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two keyboards either side of the drums <span style="font-weight:400">(after tracks.add)</span></div>
+<pre>await ms.tracks.spreadPans({ width: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.spreadPans&quot;,
+  &quot;params&quot;: {
+    &quot;width&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;tracks&quot;: [
+    {
+      &quot;id&quot;: &quot;bells&quot;,
+      &quot;pan&quot;: -0.5
+    },
+    {
+      &quot;id&quot;: &quot;t3&quot;,
+      &quot;pan&quot;: 0.5
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Only the drums and one other track</div>
+<pre>await ms.tracks.spreadPans();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.spreadPans&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="tracks.setInput"><h3>tracks.setInput</h3><p class="sum">Choose a track's inputs.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>

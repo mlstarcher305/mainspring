@@ -13,6 +13,9 @@
 
 #include "SessionInternal.h"
 
+#include <cctype>
+#include <cmath>
+
 namespace signalbox {
 
 using nlohmann::json;
@@ -1204,6 +1207,66 @@ int Session::removeTracksAndGroups(const std::vector<std::string>& ids) {
         if (doomedGroups.count(it->id) && removeGroup(it->id)) ++removed;
     endEdit();
     return removed;
+}
+
+std::vector<std::pair<std::string, float>> Session::spreadPans(const std::vector<std::string>& trackIds, double width,
+                                                              std::string& error) {
+    std::vector<std::pair<std::string, float>> changed;
+    if (!std::isfinite(width) || width < 0.1 || width > 1.0) {
+        error = "width is 0.1 to 1";
+        return changed;
+    }
+    for (const auto& id : trackIds)
+        if (!findModel(id)) {
+            error = "no track '" + id + "'";
+            return changed;
+        }
+    const auto named = [](const std::string& name) {
+        std::string lower;
+        for (char ch : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        for (const char* w : {"bass", "sub", "kick", "snare", "drum", "kit", "lead", "vox", "vocal", "voice"})
+            if (lower.find(w) != std::string::npos) return true;
+        return false;
+    };
+    std::vector<std::pair<std::string, float>> wanted;  // id, pan
+    std::vector<std::string> sides;
+    for (const auto& t : state().tracks) {
+        if (!trackIds.empty() && std::find(trackIds.begin(), trackIds.end(), t.id) == trackIds.end()) continue;
+        if (t.holdsSignal) continue;
+        bool middle = t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id)) || named(t.name);
+        if (!middle && t.kind == "midi") {
+            double sum = 0.0;
+            int count = 0;
+            for (const auto& c : t.clips)
+                for (const auto& n : c.notes) sum += n.pitch, ++count;
+            middle = count > 0 && sum / count < 48.0;
+        }
+        if (middle) wanted.emplace_back(t.id, 0.0f);
+        else sides.push_back(t.id);
+    }
+    if (sides.size() < 2) {
+        error = "two tracks or more besides the drums, the bass and the lead are needed to pan apart";
+        return changed;
+    }
+    // Places spread evenly from one side to the other, handed out from the middle outwards, left
+    // first, so an odd track out stays in the middle and the picture balances.
+    std::vector<double> places;
+    for (size_t j = 0; j < sides.size(); ++j) places.push_back(-width + 2.0 * width * static_cast<double>(j) / static_cast<double>(sides.size() - 1));
+    std::stable_sort(places.begin(), places.end(), [](double a, double b) { return std::abs(a) < std::abs(b) - 1e-9; });
+    for (size_t k = 0; k < sides.size(); ++k) wanted.emplace_back(sides[k], static_cast<float>(std::abs(places[k]) < 1e-9 ? 0.0 : places[k]));
+    bool any = false;
+    for (const auto& [id, pan] : wanted)
+        for (const auto& t : state().tracks)
+            if (t.id == id && std::abs(t.pan - pan) > 1e-4f) any = true;
+    if (!any) return changed;
+    EditScope editScope(*this, "Pan the tracks apart");
+    for (const auto& [id, pan] : wanted)
+        for (const auto& t : state().tracks)
+            if (t.id == id && std::abs(t.pan - pan) > 1e-4f) {
+                setPan(id, pan);
+                changed.emplace_back(id, pan);
+            }
+    return changed;
 }
 
 }  // namespace signalbox
