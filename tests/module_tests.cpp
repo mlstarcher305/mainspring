@@ -5725,6 +5725,77 @@ TEST_SUITE("modules") {
         checkSpeed("woodwind (2 notes)", ref);
     }
 
+    TEST_CASE("drumbus: drive for the whole kit, crunch for the top, snap for the start of each hit and a tuned boom") {
+        const std::map<std::string, float> clean{{"drive", 0.f}};
+        auto through = [&](std::map<std::string, float> more, const AudioData& in) {
+            auto p = clean;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto out = render(*load("effects/drumbus.dsp", std::move(p)).processor, double(in.numFrames()) / kRate, &in).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        // With everything at rest the sound is what came in.
+        const auto ph = phrase(2.0);
+        const auto same = through({}, ph);
+        double off = 0.0;
+        for (size_t i = 0; i < same.numFrames(); ++i) off = std::max(off, std::abs(double(same.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+        // Drive bends the sound (a third partial appears) and holds loud sounds back more than quiet ones.
+        const auto loud = sine(200.0, 1.0, 0.8), quiet = sine(200.0, 1.0, 0.05);
+        const auto loudOut = through({{"drive", 0.8f}}, loud), quietOut = through({{"drive", 0.8f}}, quiet);
+        CHECK(partialAt(loudOut, 600.0) > partialAt(loudOut, 200.0) * 0.05);
+        CHECK(partialAt(through({}, loud), 600.0) < 1e-4);
+        CHECK(rms(loudOut, 0.5, 1.0) / rms(loud, 0.5, 1.0) < rms(quietOut, 0.5, 1.0) / rms(quiet, 0.5, 1.0) * 0.6);
+        CHECK(peak(loudOut) < 0.8);
+        // Crunch roughens a high tone and leaves a low one as it was.
+        const auto top = sine(4000.0, 1.0, 0.3), low = sine(100.0, 1.0, 0.3);
+        CHECK(partialAt(through({{"crunch", 1.f}}, top), 12000.0) > partialAt(top, 4000.0) * 0.02);
+        CHECK(partialAt(through({}, top), 12000.0) < 1e-4);
+        CHECK(partialAt(through({{"crunch", 1.f}}, low), 300.0) < partialAt(low, 100.0) * 0.01);
+        CHECK(partialAt(through({{"crunch", 1.f}}, low), 100.0) == doctest::Approx(partialAt(low, 100.0)).epsilon(0.05));
+        // Snap: a hit every half second, a tone that starts at once and lasts 0.2 s.
+        AudioData hits = sine(300.0, 2.0, 0.3);
+        for (auto& ch : hits.channels)
+            for (size_t i = 0; i < ch.size(); ++i)
+                if (std::fmod(double(i) / kRate, 0.5) > 0.2) ch[i] = 0.0f;
+        auto front = [](const AudioData& a) { return rms(a, 1.0, 1.012) / rms(a, 1.1, 1.19); };
+        const double flat = front(through({}, hits));
+        CHECK(flat == doctest::Approx(1.0).epsilon(0.1));
+        CHECK(front(through({{"snap", 1.f}}, hits)) > flat * 1.6);
+        CHECK(front(through({{"snap", -1.f}}, hits)) < flat * 0.65);
+        // Boom: a short low thump leaves a note ringing at the tuned pitch, longer with more decay.
+        AudioData kick = sine(60.0, 1.5, 0.5);
+        for (auto& ch : kick.channels)
+            for (size_t i = static_cast<size_t>(0.05 * kRate); i < ch.size(); ++i) ch[i] = 0.0f;
+        auto tail = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            x.channels.emplace_back(a.channels[0].begin() + static_cast<long>(from * kRate), a.channels[0].begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto none = through({}, kick);
+        const auto rung = through({{"boom", 1.f}, {"tune", 50.f}, {"decay", 0.6f}}, kick);
+        CHECK(rms(none, 0.1, 0.3) < 1e-5);
+        CHECK(rms(rung, 0.1, 0.3) > 0.01);
+        CHECK(partialAt(tail(rung, 0.1, 0.5), 50.0) > partialAt(tail(rung, 0.1, 0.5), 80.0) * 4);
+        const auto higher = through({{"boom", 1.f}, {"tune", 80.f}, {"decay", 0.6f}}, kick);
+        CHECK(partialAt(tail(higher, 0.1, 0.5), 80.0) > partialAt(tail(higher, 0.1, 0.5), 50.0) * 4);
+        CHECK(rms(through({{"boom", 1.f}, {"tune", 50.f}, {"decay", 1.f}}, kick), 0.4, 0.6)
+              > rms(through({{"boom", 1.f}, {"tune", 50.f}, {"decay", 0.2f}}, kick), 0.4, 0.6) * 10);
+        // Damp takes the top off and leaves the low end.
+        const auto high = sine(8000.0, 1.0, 0.3);
+        CHECK(rms(through({{"damp", 2000.f}}, high), 0.5, 1.0) < rms(high, 0.5, 1.0) * 0.3);
+        CHECK(rms(through({{"damp", 2000.f}}, low), 0.5, 1.0) > rms(low, 0.5, 1.0) * 0.95);
+        // The level is the level.
+        CHECK(rms(through({{"level", -6.f}}, low), 0.5, 1.0) == doctest::Approx(rms(low, 0.5, 1.0) * 0.501).epsilon(0.02));
+
+        auto ref = render(*load("effects/drumbus.dsp", {{"drive", 0.4f}, {"crunch", 0.4f}, {"snap", 0.5f}, {"boom", 0.5f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("drumbus", ref.audio);
+        checkSpeed("drumbus", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

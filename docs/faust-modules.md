@@ -104,6 +104,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
 | Wah | `modules/effects/wah.dsp` | A wah pedal you move yourself, with a knob, an expression pedal or automation (pedal, heel, toe, sharp, mix) |
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
+| Drum Bus | `modules/effects/drumbus.dsp` | One effect for a drum group: drive, crunch on the top, snap for the start of each hit and a tuned boom under the kick (drive, crunch, snap, boom, tune, decay, damp, level) |
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
 | Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
 | Rotary | `modules/effects/rotary.dsp` | A cabinet with a turning horn and drum: stop, slow or fast, with the wind-up between them, drive and two microphones |
@@ -1874,6 +1875,24 @@ end stays underneath so a bass keeps its weight. Turn the track down a little if
 | release | 10 to 2000 ms | 150 | How fast it falls back |
 | direction | 0 or 1 | 0 | 0 = opens when louder, 1 = closes when louder |
 | mix | 0 to 1 | 1 | 0 = the original only, 1 = the filtered sound only |
+
+### Drum Bus
+
+Everything a drum group usually wants, in one place. Put the drums in a group and this on the group.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| drive | 0 to 1 | 0.2 | How hard the whole kit is pushed into a soft ceiling. It glues and thickens, and loud hits are held back more than quiet ones. 0 leaves the sound untouched |
+| crunch | 0 to 1 | 0 | Grit on what is above about 1.5 kHz (snare wires, hats); the kick's body stays clean |
+| snap | -1 to 1 | 0 | The start of each hit: up to 9 dB forward (punchier) or back (softer) |
+| boom | 0 to 1 | 0 | How much of a low ring there is under the kick |
+| tune | 30 to 120 Hz | 55 | The pitch of the boom. Set it to the key of the song: 55 Hz is A, 43.7 is F, 49 is G |
+| decay | 0 to 1 | 0.5 | How long the boom rings on after each kick |
+| damp | 2000 to 20000 Hz | 20000 | Takes the very top off, after everything else. Fully open it is left out |
+| level | -24 to 12 dB | 0 | Output level |
+
+The order inside is snap, boom, drive, crunch, damp, so the drive also holds the boom in. For more control over
+any one of these use Transient Shaper, Overdrive or the EQ by themselves.
 
 ### Transient Shaper
 
