@@ -4845,6 +4845,66 @@ TEST_SUITE("modules") {
         checkSpeed("sax", ref);
     }
 
+    TEST_CASE("hand drum: a skin tuned to each key that rings, slaps when hit hard, mutes under a hand and bends") {
+        auto m = load("instruments/handdrum.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        auto hit = [](std::map<std::string, float> params, int velocity = 80, int key = 57) {
+            if (!params.count("bend")) params["bend"] = 0.f;
+            auto r = render(*load("instruments/handdrum.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 1.9, key, velocity}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto a = hit({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(rms(a, 0.1, 0.2) > 0.02);
+        CHECK(pitchOf(a, 0.15, 0.4) == doctest::Approx(220.0).epsilon(0.01));
+        CHECK(pitchOf(hit({{"tone", 0.f}}, 80, 69), 0.12, 0.3) == doctest::Approx(440.0).epsilon(0.01));
+        // It rings and dies away; `ring` says how long, and a bongo is shorter than a conga.
+        CHECK(rms(a, 1.0, 1.3) < rms(a, 0.1, 0.2) * 0.02);
+        CHECK(rms(hit({{"ring", 2.f}}), 0.6, 0.9) > rms(a, 0.6, 0.9) * 5.0);
+        CHECK(rms(hit({{"drum", 1.f}}), 0.3, 0.5) < rms(a, 0.3, 0.5) * 0.5);
+        // A conga's skin has a pitch 1.59 times the note and none at twice it; a tabla's are whole multiples.
+        const auto conga = part(hit({{"tone", 1.f}}), 0.1, 0.3), tabla = part(hit({{"drum", 3.f}, {"tone", 1.f}}), 0.1, 0.3);
+        CHECK(partialAt(conga, 220.0 * 1.59) > partialAt(conga, 220.0) * 0.1);
+        CHECK(partialAt(conga, 440.0) < partialAt(conga, 220.0 * 1.59) * 0.3);
+        CHECK(partialAt(tabla, 440.0) > partialAt(tabla, 220.0) * 0.1);
+        CHECK(partialAt(tabla, 220.0 * 1.59) < partialAt(tabla, 440.0) * 0.3);
+        // The middle of the head is round, the edge has more above the note.
+        const auto middle = part(hit({{"tone", 0.f}}), 0.1, 0.3);
+        CHECK(partialAt(conga, 220.0 * 1.59) / partialAt(conga, 220.0) > partialAt(middle, 220.0 * 1.59) / partialAt(middle, 220.0) * 3.0);
+        // A hard hit slaps: a crack high up as it lands, which a soft hit and `slap` 0 do not have.
+        auto crack = [&](const AudioData& x) { return bandAt(part(x, 0.06, 0.14), 2500.0, 6000.0); };
+        CHECK(crack(hit({{"slap", 1.f}}, 127)) > crack(hit({{"slap", 0.f}}, 127)) * 4.0);
+        CHECK(crack(hit({{"slap", 1.f}}, 60)) < crack(hit({{"slap", 0.f}}, 60)) * 1.5);
+        // A hand on the head cuts the ring short.
+        CHECK(rms(hit({{"mute", 1.f}}), 0.25, 0.4) < rms(a, 0.25, 0.4) * 0.1);
+        // Bend: the pitch starts high and comes down to the note.
+        const auto bent = hit({{"bend", 1.f}, {"ring", 2.f}, {"tone", 0.f}});
+        CHECK(pitchOf(bent, 0.1, 0.16) > 220.0 * 1.04);
+        CHECK(pitchOf(bent, 0.4, 0.8) == doctest::Approx(220.0).epsilon(0.01));
+        // A soft hit is quieter than a hard one.
+        CHECK(rms(hit({}, 30), 0.1, 0.2) < rms(a, 0.1, 0.2) * 0.75);
+        // The key comes up and the note stops; nothing sounds before a key is played.
+        auto cut = render(*load("instruments/handdrum.dsp", {{"release", 0.02f}, {"ring", 3.f}}).processor, 1.0, nullptr, {{0.1, 0.2, 57, 100}}).audio;
+        CHECK(rms(cut, 0.4, 1.0) < 1e-4);
+        CHECK(peak(render(*load("instruments/handdrum.dsp").processor, 0.5, nullptr, {}).audio) < 1e-6);
+
+        auto ref = render(*load("instruments/handdrum.dsp").processor, 2.0, nullptr, {{0.1, 0.3, 57, 90}, {0.35, 0.5, 60, 60}, {0.6, 0.8, 57, 127}, {0.85, 1.0, 62, 100}, {1.1, 1.6, 55, 110}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("handdrum", ref.audio);
+        checkSpeed("hand drum", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

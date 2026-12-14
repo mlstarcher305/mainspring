@@ -37,6 +37,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
 | Kalimba | `modules/instruments/kalimba.dsp` | A thumb piano: round steel notes with a glassy chime, a knock on the box and caps that rattle, 10 voices |
 | Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
+| Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
@@ -396,6 +397,27 @@ its own sine with its own fade; a short thud below the note and a puff of noise 
 
 Real timpani play from about D2 to A3 (keys 38 to 57); outside that it is a drum no orchestra has. Sliding
 up on a note (MPE timbre) makes that stroke harder. Kind: Percussion.
+
+### Hand Drum
+
+Drums played with the hands. Every key is the same drum tuned to that note, so a few keys side by side are a
+set of congas and an octave is a row of tuned tabla. A skin on a shell rings at pitches that are not whole
+multiples of its note (1.59, 2.14 and 2.65 times it for a conga); the paste on a tabla's head pulls them into
+line at 2, 3 and 4 times, which is why a tabla sings. A soft touch gives the open tone and a hard hit slaps. Up
+to 8 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| drum | Conga, Bongo, Djembe, Tabla | Conga | Which drum: the pitches of the skin, how long it rings and where its slap sits |
+| tone | 0 to 1 | 0.5 | Where the hand lands: 0 the middle (round and deep), 1 the edge (bright and ringing) |
+| slap | 0 to 1 | 0.5 | How much a hard hit slaps: a crack as it lands and a shorter ring. Soft hits never slap |
+| bend | 0 to 1 | 0.15 | How far above the note the pitch starts (up to three semitones) before it settles |
+| ring | 0.05 to 4 s | 0.6 | How long a hit rings; high notes ring for less time than low ones |
+| mute | 0 to 1 | 0 | How much of a hand is left resting on the head, which cuts the ring short |
+| release | 0.01 to 3 s | 0.4 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Sliding up on a key (timbre) moves that hit toward the edge.
 
 ### Bow
 
