@@ -439,6 +439,7 @@ public:
         CueFollow follow = CueFollow::Next;
         int next = -1;       // the step after it, -1 at the end of the list
         int64_t wait = 0;    // samples, for Wait
+        int64_t loopStart = -1;  // for Loop: where each pass starts again (-1: start)
     };
     struct CuePlan {
         std::vector<CueStep> steps;

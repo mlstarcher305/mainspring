@@ -7026,7 +7026,7 @@ export const commands = [
     "verb": "add",
     "method": "markers.add",
     "summary": "Add a marker at a time on the timeline.",
-    "description": "Undoable. Without a name it gets the next free letter (A, B, ...).",
+    "description": "Undoable. Without a name it gets the next free letter (A, B, ...). A marker is also a cue: it joins the cue list, after the cue of the marker before it in time.",
     "params": [
       {
         "name": "seconds",
@@ -7051,6 +7051,14 @@ export const commands = [
         "positional": false,
         "type": "json",
         "description": "Index into the theme's clock colours; null or left out for the default."
+      },
+      {
+        "name": "end",
+        "flag": "end",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Its end marker, in seconds, after the marker (its section and cue end there); left out for none."
       }
     ],
     "example": {
@@ -7142,7 +7150,7 @@ export const commands = [
     "verb": "update",
     "method": "markers.update",
     "summary": "Rename, move or recolour a marker.",
-    "description": "Undoable. Only the fields given change.",
+    "description": "Undoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.",
     "params": [
       {
         "name": "id",
@@ -7175,6 +7183,14 @@ export const commands = [
         "positional": false,
         "type": "json",
         "description": "Index into the theme's clock colours; null for the default."
+      },
+      {
+        "name": "end",
+        "flag": "end",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Its end marker, in seconds, after the marker; null removes it. Left out on update, the end moves with the marker."
       }
     ],
     "example": {
@@ -10503,8 +10519,8 @@ export const commands = [
     "namespace": "cues",
     "verb": "add",
     "method": "cues.add",
-    "summary": "Add a cue that starts at a marker.",
-    "description": "Undoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.",
+    "summary": "Add another cue for a marker (to play its section again).",
+    "description": "Undoable. Every marker already has a cue of its own (adding a marker adds it), so this adds a repeat. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.",
     "params": [
       {
         "name": "marker",
@@ -10559,6 +10575,30 @@ export const commands = [
         "positional": false,
         "type": "json",
         "description": "Its own name; null or left out to use the marker's."
+      },
+      {
+        "name": "skip",
+        "flag": "skip",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Skip it: it stays in the list, but Go and follow actions pass over it."
+      },
+      {
+        "name": "loopFrom",
+        "flag": "loop-from",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "For follow loop: the first bar to vamp, counted from 1 (the bar its marker is in) on the first clock. Give loopTo with it; null or 0 with loopTo null or 0 loops the whole cue."
+      },
+      {
+        "name": "loopTo",
+        "flag": "loop-to",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "For follow loop: the last bar to vamp, included; at or after loopFrom."
       }
     ],
     "example": {
@@ -10574,8 +10614,8 @@ export const commands = [
     "namespace": "cues",
     "verb": "update",
     "method": "cues.update",
-    "summary": "Change a cue's marker, end, name, follow action or wait.",
-    "description": "Undoable. Only the fields given change.",
+    "summary": "Change a cue's marker, end, name, follow action, wait or skip.",
+    "description": "Undoable. Only the fields given change. A marker left with no cue gets a fresh one, after the cue of the marker before it in time.",
     "params": [
       {
         "name": "id",
@@ -10630,6 +10670,30 @@ export const commands = [
         "positional": false,
         "type": "json",
         "description": "Its own name; null or left out to use the marker's."
+      },
+      {
+        "name": "skip",
+        "flag": "skip",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Skip it: it stays in the list, but Go and follow actions pass over it."
+      },
+      {
+        "name": "loopFrom",
+        "flag": "loop-from",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "For follow loop: the first bar to vamp, counted from 1 (the bar its marker is in) on the first clock. Give loopTo with it; null or 0 with loopTo null or 0 loops the whole cue."
+      },
+      {
+        "name": "loopTo",
+        "flag": "loop-to",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "For follow loop: the last bar to vamp, included; at or after loopFrom."
       }
     ],
     "example": {
@@ -10650,7 +10714,7 @@ export const commands = [
     "verb": "remove",
     "method": "cues.remove",
     "summary": "Remove a cue (its marker stays).",
-    "description": "Undoable.",
+    "description": "Undoable. Removing a marker's last cue removes the marker too, since a marker and its cue are one thing; use skip to leave a section out without removing it.",
     "params": [
       {
         "name": "id",
@@ -10708,8 +10772,8 @@ export const commands = [
     "namespace": "cues",
     "verb": "from-markers",
     "method": "cues.fromMarkers",
-    "summary": "Replace the cue list with one cue per marker, in time order, each going on to the next.",
-    "description": "Undoable. A quick start: then reorder and change follow actions.",
+    "summary": "Put the cue list in timeline order.",
+    "description": "Undoable. One cue per marker in time order, each keeping the follow action, wait and skip of that marker's first cue; repeats are dropped.",
     "params": [],
     "example": {
       "name": "Cue every marker",

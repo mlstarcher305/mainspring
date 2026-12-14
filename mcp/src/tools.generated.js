@@ -7140,7 +7140,7 @@ export const tools = [
   {
     "name": "markers_add",
     "method": "markers.add",
-    "description": "Add a marker at a time on the timeline.\n\nUndoable. Without a name it gets the next free letter (A, B, ...).\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.\n\nExample (Mark the chorus): {\"seconds\":32,\"name\":\"Chorus\"}",
+    "description": "Add a marker at a time on the timeline.\n\nUndoable. Without a name it gets the next free letter (A, B, ...). A marker is also a cue: it joins the cue list, after the cue of the marker before it in time.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.\n\nExample (Mark the chorus): {\"seconds\":32,\"name\":\"Chorus\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -7163,6 +7163,14 @@ export const tools = [
           "minimum": 0,
           "maximum": 63,
           "description": "Index into the theme's clock colours; null or left out for the default."
+        },
+        "end": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Its end marker, in seconds, after the marker (its section and cue end there); left out for none."
         }
       },
       "required": [
@@ -7242,7 +7250,7 @@ export const tools = [
   {
     "name": "markers_update",
     "method": "markers.update",
-    "description": "Rename, move or recolour a marker.\n\nUndoable. Only the fields given change.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move a marker): {\"id\":\"m1\",\"seconds\":40}",
+    "description": "Rename, move or recolour a marker.\n\nUndoable. Only the fields given change. Moving a marker moves its end marker with it, unless end is given too.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Move a marker): {\"id\":\"m1\",\"seconds\":40}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -7271,6 +7279,14 @@ export const tools = [
           "minimum": 0,
           "maximum": 63,
           "description": "Index into the theme's clock colours; null for the default."
+        },
+        "end": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Its end marker, in seconds, after the marker; null removes it. Left out on update, the end moves with the marker."
         }
       },
       "required": [
@@ -11089,7 +11105,7 @@ export const tools = [
   {
     "name": "cues_add",
     "method": "cues.add",
-    "description": "Add a cue that starts at a marker.\n\nUndoable. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cue the verse): {\"marker\":\"m1\"}",
+    "description": "Add another cue for a marker (to play its section again).\n\nUndoable. Every marker already has a cue of its own (adding a marker adds it), so this adds a repeat. It ends at the next marker in time unless given an end, and goes on to the next cue unless given another follow action.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Cue the verse): {\"marker\":\"m1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -11136,6 +11152,28 @@ export const tools = [
           "minLength": 1,
           "maxLength": 200,
           "description": "Its own name; null or left out to use the marker's."
+        },
+        "skip": {
+          "type": "boolean",
+          "description": "Skip it: it stays in the list, but Go and follow actions pass over it."
+        },
+        "loopFrom": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9999,
+          "description": "For follow loop: the first bar to vamp, counted from 1 (the bar its marker is in) on the first clock. Give loopTo with it; null or 0 with loopTo null or 0 loops the whole cue."
+        },
+        "loopTo": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9999,
+          "description": "For follow loop: the last bar to vamp, included; at or after loopFrom."
         }
       },
       "required": [
@@ -11152,7 +11190,7 @@ export const tools = [
   {
     "name": "cues_update",
     "method": "cues.update",
-    "description": "Change a cue's marker, end, name, follow action or wait.\n\nUndoable. Only the fields given change.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Stop after the verse, wait 4 seconds, then play on): {\"id\":\"q1\",\"follow\":\"wait\",\"wait\":4}",
+    "description": "Change a cue's marker, end, name, follow action, wait or skip.\n\nUndoable. Only the fields given change. A marker left with no cue gets a fresh one, after the cue of the marker before it in time.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Stop after the verse, wait 4 seconds, then play on): {\"id\":\"q1\",\"follow\":\"wait\",\"wait\":4}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -11200,6 +11238,28 @@ export const tools = [
           "minLength": 1,
           "maxLength": 200,
           "description": "Its own name; null or left out to use the marker's."
+        },
+        "skip": {
+          "type": "boolean",
+          "description": "Skip it: it stays in the list, but Go and follow actions pass over it."
+        },
+        "loopFrom": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9999,
+          "description": "For follow loop: the first bar to vamp, counted from 1 (the bar its marker is in) on the first clock. Give loopTo with it; null or 0 with loopTo null or 0 loops the whole cue."
+        },
+        "loopTo": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9999,
+          "description": "For follow loop: the last bar to vamp, included; at or after loopFrom."
         }
       },
       "required": [
@@ -11216,7 +11276,7 @@ export const tools = [
   {
     "name": "cues_remove",
     "method": "cues.remove",
-    "description": "Remove a cue (its marker stays).\n\nUndoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove a cue): {\"id\":\"q1\"}",
+    "description": "Remove a cue (its marker stays).\n\nUndoable. Removing a marker's last cue removes the marker too, since a marker and its cue are one thing; use skip to leave a section out without removing it.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove a cue): {\"id\":\"q1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -11272,7 +11332,7 @@ export const tools = [
   {
     "name": "cues_fromMarkers",
     "method": "cues.fromMarkers",
-    "description": "Replace the cue list with one cue per marker, in time order, each going on to the next.\n\nUndoable. A quick start: then reorder and change follow actions.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.",
+    "description": "Put the cue list in timeline order.\n\nUndoable. One cue per marker in time order, each keeping the follow action, wait and skip of that marker's first cue; repeats are dropped.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1010 Show-safe mode is on.",
     "inputSchema": {
       "type": "object",
       "properties": {},

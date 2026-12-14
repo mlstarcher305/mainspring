@@ -62,8 +62,16 @@ locked:
 ## The cue list
 
 A cue list plays a song (or a whole show on one timeline) as a series of sections, in any order, with a
-decision at the end of each. Every cue starts at a marker and runs to the next marker in time, or to a marker
-you choose. When the playhead reaches a cue's end, its **follow action** decides what happens:
+decision at the end of each. Every cue starts at a marker and runs to the marker's end marker when it has one
+([TIME-EDITS.md](TIME-EDITS.md)), else to the next marker in time, or to a marker you choose. When the playhead reaches a cue's end, its **follow action** decides what happens.
+
+**Markers and cues are one thing.** Adding a marker anywhere (double-click the markers lane, right-click the
+ruler or a lane and choose Add marker here, `markers.add`, a song form) adds its cue to the list, after the cue
+of the marker before it in time. Removing a marker removes its cues, and removing a marker's only cue from the
+list removes the marker. A marker can have more cues than one: those are repeats, to play its section again
+somewhere else in the list. To leave a section out of tonight's show without deleting it, **skip** its cue:
+it stays in the list, dimmed, and Go and follow actions pass over it. Projects saved before this get a cue for
+every marker that had none when they open.
 
 | Follow | At the end of the cue |
 | --- | --- |
@@ -71,6 +79,7 @@ you choose. When the playhead reaches a cue's end, its **follow action** decides
 | **Stop** | Stops, parked at the start of the next cue. **Go** plays it. |
 | **Wait** | Stops like Stop, then plays the next cue by itself after the cue's wait (in seconds). |
 | **Loop** | Plays the cue again, and again, until **Go** (a vamp). Go then lets it finish the pass and go on. |
+| **Loop bars** | Plays the cue up to the end of its bar *to*, then repeats bars *from* to *to* until **Go** (a vamp on its ending). Bars count from 1, the bar the marker is in, on the first clock; the app suggests the cue's last bar. Go lets the pass finish, then goes on. The API calls it `follow: "loop"` with `loopFrom` and `loopTo`. |
 
 The last cue in the list stops at its end (unless nothing comes after it, in which case it plays on). Because
 cues are stretches of the timeline, they drive everything on it: audio, MIDI, and signal tracks for lights and
@@ -94,10 +103,16 @@ after a wait land on the sample whatever the computer is doing. Moving a marker 
 - **GO** (or the G key anywhere, Return in the cue list) and **Stop**; **Cancel** appears while a jump is
   queued or a wait counts down.
 - Above the list: the cue now, the time left in it, a progress bar, and what comes next.
-- **From markers** fills the list with one cue per marker, in time order. **+ Cue** adds one from a marker.
-- Click a cue's follow chip (Next, Stop, Wait 4s, Loop) to change it. Drag a row to reorder.
-  Double-click a cue to jump there and play. Right-click for jumps at the next bar or at the end of the
-  cue, "stand ready here", renaming, where it ends, and removing it.
+- **+ Cue** adds a new cue (a marker) at the playhead, plays a section again (a repeat), or puts the list
+  back in timeline order (one cue per marker; repeats go).
+- Click a cue to make it next: stopped, the playhead goes to its marker and **Go** plays from there;
+  playing, it is queued for the end of the cue playing. Double-click a cue to jump there and play now.
+- Each row shows its number and name, and under them **Then:** with a drop-down for its follow action
+  (Play next, Stop, Wait N seconds, Loop the cue, Loop bars). Drag a row to reorder.
+  Right-click for jumps at the next bar or at the end of the cue, "stand ready here", Skip, Rename (renames
+  the marker), where it ends, and removing it.
+- In the markers lane, a marker whose cue does something other than go on shows a tag (Stop, Wait, Loop,
+  Skip), and its right-click menu has **When this cue ends**.
 - While show-safe is on, the list can't be edited, but Go, Stop and jumps stay live.
 
 **View > Stage View** opens the same state in big type for a second screen or across the room: the cue
@@ -106,7 +121,8 @@ big GO button.
 
 ### From the API, OSC and other devices
 
-`cues.list`, `cues.add`, `cues.update`, `cues.move`, `cues.remove` and `cues.fromMarkers` edit the list
+`cues.list`, `cues.add` (a repeat), `cues.update` (including `skip`), `cues.move`, `cues.remove` and
+`cues.fromMarkers` (back to timeline order) edit the list
 (refused in show-safe mode); `cues.go`, `cues.jump {cue, when, play}`, `cues.cancel` and `cues.get` run it.
 Events: `cues.changed` when the list changes, `cues.state` when the current cue, a queued jump or a wait
 changes. Over OSC (UDP 7401) a foot switch, a MIDI-to-OSC bridge or a console can send:
@@ -118,7 +134,7 @@ changes. Over OSC (UDP 7401) a foot switch, a MIDI-to-OSC bridge or a console ca
 ```
 
 ```js
-await sb.cues.fromMarkers();
+await sb.markers.add({ seconds: 0, name: "Verse" });   // its cue joins the list
 await sb.cues.update({ id: "q2", follow: "loop" });      // vamp the chorus until Go
 await sb.cues.update({ id: "q3", follow: "wait", wait: 4 });
 await sb.cues.go();

@@ -39,6 +39,13 @@ struct Rig {
     Rig() {
         s.prepare(kRate, kBlock, 0, 2);
         for (int i = 1; i <= 5; ++i) m.push_back(s.addMarker(static_cast<double>(i)));
+        // Each marker brought its own cue; skip those so each test builds the
+        // list it plays from cue() alone (the auto cues stay, skipped, first).
+        for (auto q : s.cues()) {
+            q.skip = true;
+            std::string error;
+            REQUIRE_MESSAGE(s.updateCue(q, error), error);
+        }
         run(s, kBlock);
     }
     std::string cue(int marker, CueFollow follow = CueFollow::Next, double wait = 0.0, int endMarker = -1) {
@@ -209,20 +216,22 @@ TEST_SUITE("cues") {
         Session again;
         again.prepare(kRate, kBlock, 0, 2);
         REQUIRE_MESSAGE(again.loadJson(r.s.toJson(), {}, error), error);
-        REQUIRE(again.cues().size() == 2);
+        REQUIRE(again.cues().size() == 7);
+        CHECK(again.cues()[0].id == b);
         CHECK(again.cues()[0].follow == CueFollow::Loop);
-        CHECK(again.cues()[1].follow == CueFollow::Wait);
-        CHECK(again.cues()[1].wait == 2.5);
+        CHECK(again.cues()[1].skip);
+        CHECK(again.cues()[6].follow == CueFollow::Wait);
+        CHECK(again.cues()[6].wait == 2.5);
 
         REQUIRE(r.s.undo());  // the move
-        CHECK(r.s.cues()[0].id == a);
+        CHECK(r.s.cues()[5].id == a);
 
         // Removing a marker takes its cues with it, in one undo step.
         REQUIRE(r.s.removeMarker(r.m[0]));
-        REQUIRE(r.s.cues().size() == 1);
-        CHECK(r.s.cues()[0].id == b);
+        REQUIRE(r.s.cues().size() == 5);
+        CHECK(r.s.cues()[4].id == b);
         REQUIRE(r.s.undo());
-        CHECK(r.s.cues().size() == 2);
+        CHECK(r.s.cues().size() == 7);
 
         CueInfo bad;
         bad.marker = "m99";
@@ -230,6 +239,11 @@ TEST_SUITE("cues") {
 
         r.s.cuesFromMarkers();
         CHECK(r.s.cues().size() == 5);
+        CHECK(r.s.cues()[0].skip);  // each marker keeps its first cue's settings
+        for (auto q : r.s.cues()) {
+            q.skip = false;
+            REQUIRE(r.s.updateCue(q, error));
+        }
         const auto spans = r.s.cueSpans();
         CHECK(spans[0].start == 1.0);
         CHECK(spans[0].end == 2.0);
@@ -329,5 +343,170 @@ TEST_SUITE("cues") {
         again.prepare(kRate, kBlock, 0, 2);
         REQUIRE_MESSAGE(again.loadJson(r.s.toJson(), {}, error), error);
         CHECK(again.launchQuantize() == "4bars");
+    }
+
+    TEST_CASE("markers and cues are one thing") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        // Adding a marker adds its cue, in time order, even out of order.
+        const auto c = s.addMarker(3.0, "C");
+        const auto a = s.addMarker(1.0, "A");
+        const auto b = s.addMarker(2.0, "B");
+        REQUIRE(s.cues().size() == 3);
+        CHECK(s.cues()[0].marker == a);
+        CHECK(s.cues()[1].marker == b);
+        CHECK(s.cues()[2].marker == c);
+        CHECK(s.cueForMarker(b) == s.cues()[1].id);
+        REQUIRE(s.undo());  // one step takes the marker and its cue
+        CHECK(s.markers().size() == 2);
+        CHECK(s.cues().size() == 2);
+        REQUIRE(s.redo());
+        REQUIRE(s.cues().size() == 3);
+
+        // A repeat of A, after C; removing it leaves A's own cue.
+        CueInfo again;
+        again.marker = a;
+        std::string error;
+        const auto repeat = s.addCue(again, -1, error);
+        REQUIRE(s.cues().size() == 4);
+        REQUIRE(s.removeCue(repeat));
+        CHECK(s.markers().size() == 3);
+        // Removing a marker's only cue removes the marker.
+        REQUIRE(s.removeCue(s.cueForMarker(b)));
+        CHECK(s.markers().size() == 2);
+        CHECK(s.cues().size() == 2);
+        REQUIRE(s.undo());
+        CHECK(s.markers().size() == 3);
+        CHECK(s.cues().size() == 3);
+
+        // Pointing a marker's only cue at another marker gives the first one a fresh cue.
+        CueInfo moved = s.cues()[0];  // A's
+        moved.marker = c;
+        REQUIRE(s.updateCue(moved, error));
+        CHECK_FALSE(s.cueForMarker(a).empty());
+        CHECK(s.cues().size() == 4);
+
+        // A project saved with markers and no cues gets one per marker on load.
+        auto j = nlohmann::json::parse(s.toJson());
+        j.erase("cues");
+        Session old;
+        old.prepare(kRate, kBlock, 0, 2);
+        REQUIRE_MESSAGE(old.loadJson(j.dump(), {}, error), error);
+        REQUIRE(old.cues().size() == 3);
+        CHECK(old.cues()[0].marker == a);
+        CHECK(old.cues()[2].marker == c);
+    }
+
+    TEST_CASE("Go plays from a marker's cue and passes over skipped ones") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        s.addMarker(1.0);
+        s.addMarker(2.0);
+        s.addMarker(3.0);
+        run(s, kBlock);
+        CueInfo b = s.cues()[1];
+        b.skip = true;
+        std::string error;
+        REQUIRE(s.updateCue(b, error));
+        CHECK(s.cueSpans()[1].start < 0);
+        CHECK_FALSE(s.cueJump(b.id, "now", false, error));
+        CHECK(error.find("skipped") != std::string::npos);
+
+        // Standing ready at A moves the playhead there; Go plays from A.
+        REQUIRE(s.cueJump(s.cues()[0].id, "now", false, error));
+        run(s, kBlock);
+        CHECK(pos(s) == 1 * kSec);
+        REQUIRE(s.cueGo(error));
+        run(s, kBlock);
+        CHECK(s.engine().isPlaying());
+        // A ends at B (the next marker in time), then C plays: B is skipped.
+        run(s, kSec + kSec / 2);
+        CHECK(s.cueState().current == s.cues()[2].id);
+        CHECK(pos(s) > 3 * kSec);
+    }
+
+    TEST_CASE("Loop bars vamps a few bars of a cue until Go") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        // 120 in 4/4: a bar is 2 seconds, so A is bars 1 to 4.
+        s.addMarker(0.0, "A");
+        s.addMarker(8.0, "B");
+        CueInfo a = s.cues()[0];
+        CHECK(s.cueBars(a.id) == 4);
+        std::string error;
+        a.follow = CueFollow::Loop;
+        a.loopFrom = 4;
+        a.loopTo = 3;
+        CHECK_FALSE(s.updateCue(a, error));
+        a.loopTo = 4;
+        REQUIRE_MESSAGE(s.updateCue(a, error), error);
+        const auto span = s.cueSpans()[0];
+        CHECK(span.loopStart == doctest::Approx(6.0));
+        CHECK(span.loopEnd == doctest::Approx(8.0));
+        CHECK(span.end == 8.0);
+
+        run(s, kBlock);
+        REQUIRE(s.cueJump(a.id, "now", true, error));
+        run(s, kBlock);
+        run(s, 9 * kSec - kBlock);  // 0 to 8, then bar 4 again from 6
+        CHECK(s.engine().isPlaying());
+        CHECK(pos(s) == 7 * kSec);
+        CHECK(s.cueState().current == a.id);
+        // Go lets the pass finish, then B plays.
+        REQUIRE(s.cueGo(error));
+        run(s, kSec + kSec / 2);
+        CHECK(s.cueState().current == s.cues()[1].id);
+        CHECK(pos(s) == 8 * kSec + kSec / 2);
+
+        // Saved and read back.
+        Session again;
+        again.prepare(kRate, kBlock, 0, 2);
+        REQUIRE_MESSAGE(again.loadJson(s.toJson(), {}, error), error);
+        CHECK(again.cues()[0].loopFrom == 4);
+        CHECK(again.cues()[0].loopTo == 4);
+    }
+
+    TEST_CASE("a marker's end marker closes its cue and section") {
+        Session s;
+        s.prepare(kRate, kBlock, 0, 2);
+        const auto a = s.addMarker(1.0, "A");
+        const auto b = s.addMarker(4.0, "B");
+        std::string error;
+        MarkerInfo ma = s.markers()[0];
+        ma.end = 0.5;
+        CHECK_FALSE(s.updateMarker(ma, error, true));  // an end before the marker
+        ma.end = 2.0;
+        REQUIRE_MESSAGE(s.updateMarker(ma, error, true), error);
+        CHECK(s.cueSpans()[0].end == 2.0);  // not B's 4.0
+        double from = 0, to = 0;
+        REQUIRE(s.sectionRange(a, from, to));
+        CHECK(to == 2.0);
+
+        // Moving the marker moves its end; saved and read back.
+        ma = s.markers()[0];
+        ma.seconds = 1.5;
+        REQUIRE(s.updateMarker(ma, error));
+        CHECK(s.markers()[0].end == 2.5);
+        Session again;
+        again.prepare(kRate, kBlock, 0, 2);
+        REQUIRE_MESSAGE(again.loadJson(s.toJson(), {}, error), error);
+        CHECK(again.markers()[0].end == 2.5);
+        CHECK(again.markers()[1].end < 0);
+
+        // A gap: A plays 1.5 to 2.5, then B plays from 4.
+        run(s, kBlock);
+        REQUIRE(s.cueJump(s.cues()[0].id, "now", true, error));
+        run(s, kBlock);
+        run(s, kSec + kSec / 2 - kBlock);
+        CHECK(s.cueState().current == s.cues()[1].id);
+        CHECK(pos(s) == 4 * kSec + kSec / 2);
+
+        // Without its end it is a classic marker again.
+        s.stop();
+        ma = s.markers()[0];
+        ma.end = -1.0;
+        REQUIRE(s.updateMarker(ma, error, true));
+        CHECK(s.cueSpans()[0].end == 4.0);
+        (void)b;
     }
 }
