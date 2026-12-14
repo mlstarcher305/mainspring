@@ -34,6 +34,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
+| Kalimba | `modules/instruments/kalimba.dsp` | A thumb piano: round steel notes with a glassy chime, a knock on the box and caps that rattle, 10 voices |
 | Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
@@ -352,6 +353,25 @@ notes at once.
 | roll | 0 to 16 Hz | 0 | Holding a key hits the note again this many times a second, the players' tremolo for long notes; 0 = one hit |
 | pan | 0 to 1 | 0.3 | Which drum: 0 a lead pan (bright and short), 1 bass pans (round and long) |
 | release | 0.01 to 3 s | 0.3 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) or sliding up (timbre) brightens that note.
+
+### Kalimba
+
+The thumb piano: steel tines on a small wooden box, plucked with the thumbs. A tine is a bar held at one end,
+so above its note it rings at about 6.3 and 17.5 times the pitch, a glassy chime that is gone in a moment and
+leaves a soft, round note. The thumb leaving the tine knocks on the box, and bottle caps on the box rattle
+along while a note is loud, as on an mbira. Up to 10 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| tine | 0 to 1 | 0.5 | How bright the pluck is: how much of the chime above the note |
+| ring | 0.1 to 6 s | 1.4 | How long a note rings; high tines ring for less time than low ones |
+| buzz | 0 to 1 | 0.15 | How much the caps on the box rattle while a note is loud; 0 takes them off |
+| box | 0 to 1 | 0.5 | How much of the wooden box is heard as the thumb lets go |
+| waver | 0 to 10 Hz | 0 | Covering and uncovering the holes in the box this many times a second, which makes the note waver; 0 = left open |
+| release | 0.01 to 3 s | 0.8 | How fast a note stops when the key comes up |
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressing harder on a key (pressure) or sliding up (timbre) brightens that note.

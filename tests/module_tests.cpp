@@ -4613,6 +4613,82 @@ TEST_SUITE("modules") {
         }
     }
 
+    TEST_CASE("kalimba: a round plucked tine with a short glassy chime, a knock on the box, caps that rattle and holes to cover") {
+        auto m = load("instruments/kalimba.dsp");
+        CHECK(m.voices == 10);
+        CHECK(m.processor->isInstrument());
+        auto pluck = [](std::map<std::string, float> params, int velocity = 100, int key = 69) {
+            auto r = render(*load("instruments/kalimba.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 1.9, key, velocity}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto a = pluck({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(rms(a, 0.1, 0.3) > 0.02);
+        CHECK(pitchOf(a, 0.3, 0.8) == doctest::Approx(440.0).epsilon(0.01));
+        CHECK(pitchOf(pluck({}, 100, 57), 0.3, 0.8) == doctest::Approx(220.0).epsilon(0.01));
+        // It dies away, and `ring` says how fast.
+        CHECK(rms(a, 1.5, 1.8) < rms(a, 0.1, 0.3) * 0.05);
+        CHECK(rms(pluck({{"ring", 4.f}}), 1.5, 1.8) > rms(a, 1.5, 1.8) * 10.0);
+        // The chime sits at 6.27 times the note, not at a whole multiple, more of it
+        // with a bright tine, and it is gone long before the note is.
+        const double chime = 440.0 * 6.27;
+        const std::map<std::string, float> bare{{"buzz", 0.f}, {"box", 0.f}};
+        auto with = [&](std::map<std::string, float> more) {
+            auto p = bare;
+            for (const auto& [k, v] : more) p[k] = v;
+            return p;
+        };
+        const auto plain = pluck(bare);
+        const auto early = part(plain, 0.1, 0.16), later = part(plain, 0.5, 0.9);
+        CHECK(partialAt(early, chime) > partialAt(early, 440.0) * 0.02);
+        const auto settled = part(plain, 0.2, 0.6);
+        CHECK(partialAt(settled, 880.0) < partialAt(settled, 440.0) * 0.02);
+        CHECK(partialAt(later, chime) / partialAt(later, 440.0) < partialAt(early, chime) / partialAt(early, 440.0) * 0.05);
+        const auto glassy = part(pluck(with({{"tine", 1.f}})), 0.1, 0.16), dull = part(pluck(with({{"tine", 0.f}})), 0.1, 0.16);
+        CHECK(partialAt(glassy, chime) > partialAt(dull, chime) * 2.5);
+        // The caps rattle high above the note while it is loud and stop as it fades.
+        const auto capped = pluck(with({{"buzz", 1.f}, {"tine", 0.f}})), bareDull = pluck(with({{"tine", 0.f}}));
+        CHECK(bandAt(part(capped, 0.12, 0.3), 3500.0, 8000.0) > bandAt(part(bareDull, 0.12, 0.3), 3500.0, 8000.0) * 5.0 + 1e-5);
+        CHECK(bandAt(part(capped, 1.0, 1.3), 3500.0, 8000.0) < bandAt(part(capped, 0.12, 0.3), 3500.0, 8000.0) * 0.02);
+        // The box: a knock low down as the thumb lets go, heard here under a high tine.
+        const auto boxed = pluck({{"buzz", 0.f}, {"box", 1.f}}, 100, 96), unboxed = pluck({{"buzz", 0.f}, {"box", 0.f}}, 100, 96);
+        CHECK(bandAt(part(boxed, 0.06, 0.14), 250.0, 420.0) > bandAt(part(unboxed, 0.06, 0.14), 250.0, 420.0) * 5.0 + 1e-5);
+        // Covering the holes makes the note waver so many times a second.
+        const auto wavered = pluck(with({{"waver", 5.f}}));
+        double least = 10, most = 0;
+        for (double t = 0.3; t < 0.7; t += 0.02) {
+            const double ratio = rms(wavered, t, t + 0.02) / rms(plain, t, t + 0.02);
+            least = std::min(least, ratio);
+            most = std::max(most, ratio);
+        }
+        INFO("least " << least << ", most " << most);
+        CHECK(least < 0.55);
+        CHECK(most > 0.9);
+        CHECK(most < 1.05);
+        // A soft pluck is quieter than a hard one.
+        CHECK(rms(pluck({}, 30), 0.1, 0.3) < rms(a, 0.1, 0.3) * 0.7);
+        // The key comes up and the note stops.
+        auto cut = render(*load("instruments/kalimba.dsp", {{"release", 0.02f}}).processor, 1.0, nullptr, {{0.1, 0.3, 69, 100}}).audio;
+        CHECK(rms(cut, 0.5, 1.0) < 1e-4);
+        // Nothing sounds when the instrument is loaded and no key has been played.
+        auto idle = render(*load("instruments/kalimba.dsp").processor, 0.5, nullptr, {}).audio;
+        CHECK(peak(idle) < 1e-6);
+
+        auto ref = render(*load("instruments/kalimba.dsp", {{"buzz", 0.4f}}).processor, 2.0, nullptr, {{0.1, 0.8, 60, 100}, {0.5, 1.2, 67, 90}, {0.9, 1.8, 76, 110}});
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("kalimba", ref.audio);
+        checkSpeed("kalimba", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
