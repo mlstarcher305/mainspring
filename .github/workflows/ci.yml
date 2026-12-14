@@ -146,3 +146,39 @@ jobs:
           name: Signalbox-macOS
           path: dist/Signalbox-macOS.zip
           retention-days: 30
+
+  # After every green push to main, replace the "latest-build" pre-release with this build: the Mac app and
+  # one zip per extension. The downloads page (site/) reads that release, so friends always get the newest.
+  publish:
+    name: Publish the latest build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [engine, api, app-linux, app-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: publish-latest-build
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch the Mac build from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --name Signalbox-macOS --dir dist
+      - name: Package extensions
+        run: node tools/package-extensions.mjs dist/extensions > dist/extensions.txt
+      - name: Replace the latest-build release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          short=${GITHUB_SHA::7}
+          day=$(date -u +%Y-%m-%d)
+          files=("dist/Signalbox-macOS.zip#Signalbox for Mac")
+          while IFS= read -r line; do files+=("$line"); done < dist/extensions.txt
+          gh release delete latest-build --cleanup-tag --yes || true
+          gh release create latest-build "${files[@]}" \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Latest build ($day, $short)" \
+            --notes "Built from $short on main. Replaced automatically after every green push to main. Not signed: see docs/RUNNING-ON-MAC.md to open it."
