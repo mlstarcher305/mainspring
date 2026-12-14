@@ -60,6 +60,10 @@ Right-click a marker:
 - **Duplicate this section** plays the stretch from this marker to the next one twice. The copy gets a
   marker with the same name and colour, so a Verse, Chorus arrangement becomes Verse, Verse, Chorus in one
   step.
+- **Add a drum fill before this section** puts one of the stock fills (snare roll, tom run, build-up, last
+  beat) in the bar before the marker, on the selected drum track or, when another kind of track is
+  selected, the first drum track. What that track had in that bar gives way; it is one undo step. The fills
+  are the ones under **Add a beat here** ([DRUMS.md](DRUMS.md)).
 - **Export this section...** asks for a file and renders just that stretch of the mix to it, with the
   section's name in the suggested file name. It is the mix as File > Export Mix writes it, cut at the
   section's ends with no tail, so a section that loops cleanly in the song loops cleanly as a file. Over the
