@@ -14299,6 +14299,159 @@
       "x-show-lock": true
     },
     {
+      "name": "clips.repeat",
+      "summary": "Repeat a clip: copies one after another from its end.",
+      "description": "Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "times",
+          "description": "How many copies. 1 when left out.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "clips"
+          ],
+          "properties": {
+            "clips": {
+              "type": "array",
+              "description": "The copies, in order.",
+              "items": {
+                "$ref": "#/components/schemas/Clip"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "examples": [
+        {
+          "name": "Three more of a one-bar clip",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "times",
+              "value": 3
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "id": "c2",
+                  "type": "midi",
+                  "name": "",
+                  "muted": false,
+                  "lane": 0,
+                  "start": 4,
+                  "length": 4,
+                  "notes": []
+                },
+                {
+                  "id": "c3",
+                  "type": "midi",
+                  "name": "",
+                  "muted": false,
+                  "lane": 0,
+                  "start": 8,
+                  "length": 4,
+                  "notes": []
+                },
+                {
+                  "id": "c4",
+                  "type": "midi",
+                  "name": "",
+                  "muted": false,
+                  "lane": 0,
+                  "start": 12,
+                  "length": 4,
+                  "notes": []
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/clips/0/start",
+            "/clips/2/start",
+            "/clips/2/length"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-show-lock": true
+    },
+    {
       "name": "clips.setLoop",
       "summary": "Loop the start of a clip's content.",
       "description": "Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.",

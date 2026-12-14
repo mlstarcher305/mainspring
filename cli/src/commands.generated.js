@@ -4554,6 +4554,50 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "repeat",
+    "method": "clips.repeat",
+    "summary": "Repeat a clip: copies one after another from its end.",
+    "description": "Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "times",
+        "flag": "times",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many copies. 1 when left out."
+      }
+    ],
+    "example": {
+      "name": "Three more of a one-bar clip",
+      "argv": [
+        "clips",
+        "repeat",
+        "drums",
+        "c1",
+        "--times",
+        "3"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-loop",
     "method": "clips.setLoop",
     "summary": "Loop the start of a clip's content.",

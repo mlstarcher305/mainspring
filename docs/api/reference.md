@@ -8864,6 +8864,102 @@ await ms.clips.duplicate({ track: "bells", clip: "nope", start: 0 });
 // error 1001
 ```
 
+### clips.repeat
+
+Repeat a clip: copies one after another from its end. Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `times` | `number` | no | How many copies. 1 when left out. (≥ 1, ≤ 64) |
+
+Result: `{ /** The copies, in order. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Three more of a one-bar clip (after clips.addMidi):
+
+```ts
+await ms.clips.repeat({ track: "drums", clip: "c1", times: 3 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.repeat",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "times": 3
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c2",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 4,
+      "length": 4,
+      "notes": []
+    },
+    {
+      "id": "c3",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 8,
+      "length": 4,
+      "notes": []
+    },
+    {
+      "id": "c4",
+      "type": "midi",
+      "name": "",
+      "muted": false,
+      "lane": 0,
+      "start": 12,
+      "length": 4,
+      "notes": []
+    }
+  ]
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.repeat({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.repeat",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.setLoop
 
 Loop the start of a clip's content. Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.

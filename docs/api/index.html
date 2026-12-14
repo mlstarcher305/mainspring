@@ -109,6 +109,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.capture">clips.capture</a>
 <a href="#clips.join">clips.join</a>
 <a href="#clips.duplicate">clips.duplicate</a>
+<a href="#clips.repeat">clips.repeat</a>
 <a href="#clips.setLoop">clips.setLoop</a>
 <a href="#clips.setPattern">clips.setPattern</a>
 <a href="#clips.setFades">clips.setFades</a>
@@ -4312,6 +4313,75 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;track&quot;: &quot;bells&quot;,
     &quot;clip&quot;: &quot;nope&quot;,
     &quot;start&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.repeat"><h3>clips.repeat</h3><p class="sum">Repeat a clip: copies one after another from its end.</p>
+<p class="desc">Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>times</code></td><td><code>number</code></td><td>How many copies. 1 when left out. <span style="color:var(--muted)">(≥ 1, ≤ 64)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The copies, in order. */ clips: Clip[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Three more of a one-bar clip <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.repeat({ track: &quot;drums&quot;, clip: &quot;c1&quot;, times: 3 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.repeat&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;times&quot;: 3
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;id&quot;: &quot;c2&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;muted&quot;: false,
+      &quot;lane&quot;: 0,
+      &quot;start&quot;: 4,
+      &quot;length&quot;: 4,
+      &quot;notes&quot;: []
+    },
+    {
+      &quot;id&quot;: &quot;c3&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;muted&quot;: false,
+      &quot;lane&quot;: 0,
+      &quot;start&quot;: 8,
+      &quot;length&quot;: 4,
+      &quot;notes&quot;: []
+    },
+    {
+      &quot;id&quot;: &quot;c4&quot;,
+      &quot;type&quot;: &quot;midi&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;muted&quot;: false,
+      &quot;lane&quot;: 0,
+      &quot;start&quot;: 12,
+      &quot;length&quot;: 4,
+      &quot;notes&quot;: []
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.repeat({ track: &quot;drums&quot;, clip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.repeat&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;nope&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

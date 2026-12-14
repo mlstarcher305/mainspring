@@ -662,6 +662,9 @@ public:
     bool trimClip(const std::string& trackId, const std::string& clipId, double start, double end);
     std::string splitClip(const std::string& trackId, const std::string& clipId, double at);
     std::string duplicateClip(const std::string& trackId, const std::string& clipId, double start);
+    // `times` copies (1..64) one after another from the clip's end, as one undo
+    // step. Returns the copies' ids in order, empty when refused.
+    std::vector<std::string> repeatClip(const std::string& trackId, const std::string& clipId, int times);
     bool setClipLoop(const std::string& trackId, const std::string& clipId, double loopLength);  // MIDI; 0 = off
     // Writes a MIDI clip as a text pattern (PatternText.h): the text becomes
     // its notes and the clip loops over the pattern's cycles. `cycleQuarters`

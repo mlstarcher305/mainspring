@@ -4575,6 +4575,44 @@ export const tools = [
     }
   },
   {
+    "name": "clips_repeat",
+    "method": "clips.repeat",
+    "description": "Repeat a clip: copies one after another from its end.\n\nPuts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Three more of a one-bar clip): {\"track\":\"drums\",\"clip\":\"c1\",\"times\":3}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "times": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "description": "How many copies. 1 when left out."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_setLoop",
     "method": "clips.setLoop",
     "description": "Loop the start of a clip's content.\n\nContent [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Loop the first bar): {\"track\":\"bells\",\"clip\":\"c1\",\"loop\":1}",

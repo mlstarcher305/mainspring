@@ -2084,6 +2084,24 @@ Example, copy a clip to quarter 8:
 signalbox clips duplicate bells c1 8
 ```
 
+### signalbox clips repeat
+
+Repeat a clip: copies one after another from its end.
+
+```
+signalbox clips repeat <track> <clip> [--times <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--times` (integer): How many copies. 1 when left out.
+
+Example, three more of a one-bar clip:
+
+```sh
+signalbox clips repeat drums c1 --times 3
+```
+
 ### signalbox clips set-loop
 
 Loop the start of a clip's content.

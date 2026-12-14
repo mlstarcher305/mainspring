@@ -2936,6 +2936,20 @@ export interface ClipsDuplicateParams {
 }
 /** Result of clips.duplicate. */
 export type ClipsDuplicateResult = Clip;
+/** Parameters of clips.repeat. */
+export interface ClipsRepeatParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How many copies. 1 when left out. */
+    times?: number;
+}
+/** Result of clips.repeat. */
+export type ClipsRepeatResult = {
+    /** The copies, in order. */
+    clips: Clip[];
+};
 /** Parameters of clips.setLoop. */
 export interface ClipsSetLoopParams {
     /** The track's id. */
@@ -4942,6 +4956,10 @@ export interface Methods {
         params: ClipsDuplicateParams;
         result: ClipsDuplicateResult;
     };
+    "clips.repeat": {
+        params: ClipsRepeatParams;
+        result: ClipsRepeatResult;
+    };
     "clips.setLoop": {
         params: ClipsSetLoopParams;
         result: ClipsSetLoopResult;
@@ -5965,6 +5983,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         duplicate: (params: ClipsDuplicateParams) => Promise<ClipsDuplicateResult>;
+        /**
+         * Repeat a clip: copies one after another from its end.
+         * Puts `times` copies of the clip on its track, the first starting where the clip ends and each next one where the last ends, like Duplicate after done several times. A clip already there is pushed along, as with any clip put on top of another. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        repeat: (params: ClipsRepeatParams) => Promise<ClipsRepeatResult>;
         /**
          * Loop the start of a clip's content.
          * Content [0, loop) repeats for as long as the clip lasts. MIDI clips and audio clips that follow the tempo. Undoable.

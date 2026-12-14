@@ -2977,3 +2977,53 @@ TEST_CASE("a clip's own colour is set, undone, kept by its copies and pieces and
     CHECK(colourOf(o, copy) == -1);
     fs::remove_all(dir);
 }
+
+TEST_CASE("repeating a clip puts copies end to end as one undo step") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    ClipNote n;
+    n.start = 0.5;
+    n.length = 1.0;
+    n.pitch = 64;
+    const std::string clip = s.addMidiClip(track, 2.0, 3.0, {n});
+    REQUIRE(s.setClipColour(track, clip, 1));
+    const std::string later = s.addMidiClip(track, 5.0, 2.0, {});
+    auto clips = [&] {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track) return t.clips;
+        return std::vector<Clip>{};
+    };
+    auto find = [&](const std::string& id) {
+        for (const auto& c : clips())
+            if (c.id == id) return c;
+        return Clip{};
+    };
+    const size_t steps = s.history().undo.size();
+    const auto ids = s.repeatClip(track, clip, 3);
+    REQUIRE(ids.size() == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(clips().size() == 5);
+    for (size_t i = 0; i < 3; ++i) {
+        const Clip c = find(ids[i]);
+        CHECK(c.start == doctest::Approx(5.0 + 3.0 * static_cast<double>(i)));
+        CHECK(c.length == doctest::Approx(3.0));
+        REQUIRE(c.notes.size() == 1);
+        CHECK(c.notes[0].pitch == 64);
+        CHECK(c.colour == 1);
+    }
+    // The clip that was where the copies went is after them now, as with any clip put on another.
+    CHECK(find(later).start >= 14.0 - 1e-9);
+    CHECK(find(clip).start == doctest::Approx(2.0));
+
+    REQUIRE(s.undo());
+    CHECK(clips().size() == 2);
+    CHECK(find(later).start == doctest::Approx(5.0));
+
+    CHECK(s.repeatClip(track, clip, 0).empty());
+    CHECK(s.repeatClip(track, clip, 65).empty());
+    CHECK(s.repeatClip(track, "nothing", 2).empty());
+    CHECK(s.repeatClip("nothing", clip, 2).empty());
+    CHECK(s.history().undo.size() == steps);
+}

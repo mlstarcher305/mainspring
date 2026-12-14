@@ -1866,6 +1866,24 @@ private:
     }
 
 
+    // Asks for a clip's name.
+    void askClipName(const Clip& clip) {
+        auto* w = new juce::AlertWindow("Rename clip", {}, juce::MessageBoxIconType::NoIcon);
+        w->addTextEditor("name", juce::String(clip.name));
+        w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        juce::Component::SafePointer<TrackRow> safe(this);
+        const std::string clipId = clip.id;
+        w->enterModalState(true, juce::ModalCallbackFunction::create([safe, w, clipId](int result) {
+            const juce::String name = w->getTextEditorContents("name").trim();
+            if (safe && result == 1) safe->session().renameClip(safe->id_, clipId, name.toStdString());
+        }), true);
+        if (auto* editor = w->getTextEditor("name")) {
+            editor->grabKeyboardFocus();
+            editor->selectAll();
+        }
+    }
+
     // `clickQuarter` is where it was right-clicked (snapped), for "Split here".
     void clipMenu(const Clip& c, int warpMarker = -1, double clickQuarter = -1.0) {
         juce::PopupMenu m;
@@ -1876,6 +1894,14 @@ private:
         m.addItem(3, "Split at playhead", playQ > c.start && playQ < end);
         m.addItem(30, "Join selected clips", owner_.canJoin());
         m.addItem(4, "Duplicate after");
+        {
+            // Ids 90..94: that many copies, one after another.
+            juce::PopupMenu repeat;
+            const int counts[] = {2, 3, 4, 8, 16};
+            for (int i = 0; i < 5; ++i) repeat.addItem(90 + i, juce::String(counts[i]) + " more times");
+            m.addSubMenu("Repeat", repeat);
+        }
+        m.addItem(14, "Rename...");
         if (c.type == Clip::Type::Midi) {
             m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
             m.addItem(6, "Edit notes...");
@@ -2010,6 +2036,11 @@ private:
                 }
             }
             if (r == 4) safe->owner_.selectedClip_ = s.duplicateClip(t, clip.id, end);
+            if (r >= 90 && r <= 94) {
+                const int counts[] = {2, 3, 4, 8, 16};
+                s.repeatClip(t, clip.id, counts[r - 90]);
+            }
+            if (r == 14) safe->askClipName(clip);
             if (r == 60) {
                 s.beginEdit("Duplicate linked");
                 const std::string copy = s.duplicateClip(t, clip.id, end);

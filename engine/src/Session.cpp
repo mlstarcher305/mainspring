@@ -2206,6 +2206,23 @@ std::string Session::duplicateClip(const std::string& trackId, const std::string
     return copy.id;
 }
 
+std::vector<std::string> Session::repeatClip(const std::string& trackId, const std::string& clipId, int times) {
+    const TrackModel* m = findModel(trackId);
+    if (!m || times < 1 || times > 64) return {};
+    if (std::none_of(m->clips.begin(), m->clips.end(), [&](const Clip& c) { return c.id == clipId; })) return {};
+    EditScope editScope(*this, "Repeat clip");
+    std::vector<std::string> ids;
+    std::string last = clipId;
+    for (int i = 0; i < times; ++i) {
+        // Each copy starts where the one before it ends (an audio clip's end follows the tempo there).
+        const std::string id = duplicateClip(trackId, clipId, clipEnd(trackId, last));
+        if (id.empty()) break;
+        ids.push_back(id);
+        last = id;
+    }
+    return ids;
+}
+
 bool Session::setClipLoop(const std::string& trackId, const std::string& clipId, double loopLength) {
     EditScope editScope(*this, "Clip loop");
     TrackModel* m = findModel(trackId);

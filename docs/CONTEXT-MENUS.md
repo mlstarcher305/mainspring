@@ -29,7 +29,7 @@ to use the exact spot.
 ## Other surfaces
 
 - **A clip:** Copy, Split here (at the clicked moment, every selected clip with it), Split at playhead,
-  join, duplicate, links, fades, crossfades, warp, takes and lanes, colour, bounce, convert to MIDI, delete.
+  join, duplicate, repeat, rename, links, fades, crossfades, warp, takes and lanes, colour, bounce, convert to MIDI, delete.
 - **A marker:** jump, rename, colour, loop to the next marker, delete.
 - **A track header or group row:** the track's or group's own menu (duplicate, colour, height, takes, swing,
   automation, freeze and so on).
@@ -72,6 +72,20 @@ await sb.tracks.update({ track: "bass", colour: -1 });  // its kind's colour aga
 ```
 
 `tracks.get` and `tracks.list` give `colour` only for a track that has one.
+
+## Repeating and renaming a clip
+
+Right-click a clip and choose **Repeat** to put 2, 3, 4, 8 or 16 more of it on the track, one after another
+from its end: a one-bar beat becomes a verse in one step, and one undo takes the copies away. A clip that
+was in the way is pushed along after them. **Rename...** asks for the clip's name, the text drawn on it.
+
+```js
+const { clips } = await sb.clips.repeat({ track: "drums", clip: "c1", times: 7 });  // eight bars from one
+await sb.clips.rename({ track: "drums", clip: "c1", name: "Verse beat" });
+```
+
+`clips.repeat` takes 1 to 64 copies (1 when `times` is left out) and gives the copies in order. To have the
+copies share their notes, link them afterwards with `clips.link` (see [LINKED-CLIPS.md](LINKED-CLIPS.md)).
 
 ## A clip's colour
 

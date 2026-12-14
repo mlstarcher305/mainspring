@@ -119,6 +119,15 @@ void SessionApi::bindClips() {
         if (id.empty()) throw ApiError(errc::InvalidValue, "Could not duplicate clip '" + c + "'");
         return clipById(t, id);
     });
+    api_.on("clips.repeat", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        const auto ids = session_.repeatClip(t, c, p.value("times", 1));
+        if (ids.empty()) throw ApiError(errc::InvalidValue, "Could not repeat clip '" + c + "'");
+        json clips = json::array();
+        for (const auto& id : ids) clips.push_back(clipById(t, id));
+        return json{{"clips", clips}};
+    });
     api_.on("clips.setLoop", [this, edit](const json& p, CallContext&) {
         return edit(p, [&](const std::string& t, const std::string& c, std::string& error) {
             error = "Only MIDI clips and audio clips that follow the tempo can loop";
