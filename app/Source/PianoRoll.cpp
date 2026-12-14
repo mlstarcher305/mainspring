@@ -1671,6 +1671,18 @@ void PianoRoll::showTools() {
         m.addSubMenu("Arpeggiate chords", arp);
     }
     {
+        // Ids 230..235: a second voice with each note, in the key (thirds and sixths) or an octave away.
+        juce::PopupMenu harmony;
+        harmony.addItem(230, "A third above, in the key", hasScale);
+        harmony.addItem(231, "A third below, in the key", hasScale);
+        harmony.addItem(232, "A sixth above, in the key", hasScale);
+        harmony.addItem(233, "A sixth below, in the key", hasScale);
+        harmony.addSeparator();
+        harmony.addItem(234, "An octave above");
+        harmony.addItem(235, "An octave below");
+        m.addSubMenu("Add a harmony", harmony);
+    }
+    {
         // Ids 70..74: note lengths.
         juce::PopupMenu length;
         length.addItem(70, "Staccato: half as long");
@@ -1771,6 +1783,12 @@ void PianoRoll::showTools() {
         }
         if (r == 12) {
             self.session_.fitClipToChords(self.trackId_, self.clipId_, std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r >= 230 && r <= 235) {
+            static const int kHarmony[] = {2, -2, 5, -5, 12, -12};
+            const std::vector<int> which(self.selected_.begin(), self.selected_.end());
+            self.session_.harmonizeClip(self.trackId_, self.clipId_, kHarmony[r - 230], r < 234, which);
             return;
         }
         if (r >= 220 && r <= 225) {

@@ -1028,6 +1028,20 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         for (const auto& i : p["notes"]) which.push_back(i.get<int>());
         return !which.empty();
     };
+    api_.on("clips.harmonize", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"added", 0}, {"clip", clipById(t, c)}};
+        const std::string interval = p.value("interval", std::string("thirdAbove"));
+        const bool octave = interval.rfind("octave", 0) == 0;
+        const bool below = interval.size() > 5 && interval.compare(interval.size() - 5, 5, "Below") == 0;
+        const int size = octave ? 12 : interval.rfind("sixth", 0) == 0 ? 5 : 2;
+        const int added = session_.harmonizeClip(t, c, below ? -size : size, !octave, which);
+        if (added < 0)
+            throw ApiError(errc::InvalidValue, "The track's clock has no key where clip '" + c + "' starts: set one with clocks.setKey");
+        return json{{"added", added}, {"clip", clipById(t, c)}};
+    });
     api_.on("clips.mirror", [this, whichNotes](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");

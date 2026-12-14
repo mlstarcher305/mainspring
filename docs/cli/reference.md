@@ -1033,6 +1033,25 @@ Example, c major as eighth notes going up; the single note stays:
 signalbox clips arpeggiate drums c1
 ```
 
+### signalbox clips harmonize
+
+Add a harmony: a second note with each note of a MIDI clip, a third, a sixth or an octave away.
+
+```
+signalbox clips harmonize <track> <clip> [--interval <string>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--interval` ("thirdAbove" | "thirdBelow" | "sixthAbove" | "sixthBelow" | "octaveAbove" | "octaveBelow"): Default thirdAbove.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, a melody doubled an octave above:
+
+```sh
+signalbox clips harmonize drums c1 --interval octaveAbove
+```
+
 ### signalbox clips set-note-lengths
 
 Make a MIDI clip's notes shorter or longer, or all one length.
@@ -3147,11 +3166,12 @@ signalbox markers fill-sections m1
 Move one section up or down by semitones: its notes and its chords.
 
 ```
-signalbox markers transpose-section <id> <semitones>
+signalbox markers transpose-section <id> <semitones> [--key]
 ```
 
 - `<id>` (string): The marker the section starts at.
 - `<semitones>` (integer): How far to move, -24 to 24, not 0.
+- `--key` (boolean): Move the key too over the section, on every clock that has one: a key change at the section's start and one back at its end (the clock's own key when the section starts the song). The app's menu does. Default false.
 
 Example, the second half of a clip up a tone:
 
@@ -3225,6 +3245,23 @@ Example, put the verse after the chorus:
 
 ```sh
 signalbox markers move-section m1
+```
+
+### signalbox markers resize-section
+
+Make a section twice or half as long.
+
+```
+signalbox markers resize-section <id> [--length <string>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--length` ("double" | "half"): `double` (the default) or `half`.
+
+Example, play the verse twice:
+
+```sh
+signalbox markers resize-section m1
 ```
 
 ## mixer

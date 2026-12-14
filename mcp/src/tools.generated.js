@@ -2532,6 +2532,60 @@ export const tools = [
     }
   },
   {
+    "name": "clips_harmonize",
+    "method": "clips.harmonize",
+    "description": "Add a harmony: a second note with each note of a MIDI clip, a third, a sixth or an octave away.\n\nFor each note a new note is added that starts and ends with it, a little softer. Thirds and sixths are counted in the key of the track's clock where the clip starts, so they are major or minor as the key asks and a note outside the key counts from the scale note nearest to it; they are refused when the clock has no key there. Octaves need no key. A note whose harmony would leave the MIDI range, or that already has a note there, gets none. The new notes follow the old ones in the clip's list, so indices of the old notes hold. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A melody doubled an octave above): {\"track\":\"drums\",\"clip\":\"c1\",\"interval\":\"octaveAbove\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "interval": {
+          "type": "string",
+          "enum": [
+            "thirdAbove",
+            "thirdBelow",
+            "sixthAbove",
+            "sixthBelow",
+            "octaveAbove",
+            "octaveBelow"
+          ],
+          "default": "thirdAbove",
+          "description": "Default thirdAbove."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxItems": 100000,
+          "description": "Indices into the clip's notes to work on. Leave out for every note."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_setNoteLengths",
     "method": "clips.setNoteLengths",
     "description": "Make a MIDI clip's notes shorter or longer, or all one length.\n\nGive `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step (\"Note lengths\").\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Staccato): {\"track\":\"drums\",\"clip\":\"c1\",\"scale\":0.5}",
@@ -7165,7 +7219,7 @@ export const tools = [
   {
     "name": "markers_transposeSection",
     "method": "markers.transposeSection",
-    "description": "Move one section up or down by semitones: its notes and its chords.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay; audio clips are not changed. One undo step. Refused when the marker starts no section.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The second half of a clip up a tone): {\"id\":\"m1\",\"semitones\":2}",
+    "description": "Move one section up or down by semitones: its notes and its chords.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay unless `key` is true; audio clips are not changed. One undo step. Refused when the marker starts no section.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The second half of a clip up a tone): {\"id\":\"m1\",\"semitones\":2}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -7180,6 +7234,11 @@ export const tools = [
           "minimum": -24,
           "maximum": 24,
           "description": "How far to move, -24 to 24, not 0."
+        },
+        "key": {
+          "type": "boolean",
+          "default": false,
+          "description": "Move the key too over the section, on every clock that has one: a key change at the section's start and one back at its end (the clock's own key when the section starts the song). The app's menu does. Default false."
         }
       },
       "required": [
@@ -7310,6 +7369,39 @@ export const tools = [
             "earlier"
           ],
           "description": "Which neighbour to swap with. Default `later`."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_resizeSection",
+    "method": "markers.resizeSection",
+    "description": "Make a section twice or half as long.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. `double` repeats everything in the section straight after it, on every track, with its clips, automation, chords and key changes, and the section's marker stays, so the section is twice as long. `half` takes the second half out; the cut sits on the bar line of the first clock nearest the middle. What comes after the section moves later or earlier. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Play the verse twice): {\"id\":\"m1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker the section starts at."
+        },
+        "length": {
+          "type": "string",
+          "enum": [
+            "double",
+            "half"
+          ],
+          "description": "`double` (the default) or `half`."
         }
       },
       "required": [

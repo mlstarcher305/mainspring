@@ -2541,6 +2541,25 @@ export type ClipsArpeggiateResult = {
   clip: Clip;
 };
 
+/** Parameters of clips.harmonize. */
+export interface ClipsHarmonizeParams {
+  /** The track's id. */
+  track: TrackId;
+  /** The clip's id. */
+  clip: ClipId;
+  /** Default thirdAbove. */
+  interval?: "thirdAbove" | "thirdBelow" | "sixthAbove" | "sixthBelow" | "octaveAbove" | "octaveBelow";
+  /** Indices into the clip's notes to work on. Leave out for every note. */
+  notes?: number[];
+}
+
+/** Result of clips.harmonize. */
+export type ClipsHarmonizeResult = {
+  /** How many notes were added. */
+  added: number;
+  clip: Clip;
+};
+
 /** Parameters of clips.setNoteLengths. */
 export interface ClipsSetNoteLengthsParams {
   /** The track's id. */
@@ -4184,6 +4203,8 @@ export interface MarkersTransposeSectionParams {
   id: MarkerId;
   /** How far to move, -24 to 24, not 0. */
   semitones: number;
+  /** Move the key too over the section, on every clock that has one: a key change at the section's start and one back at its end (the clock's own key when the section starts the song). The app's menu does. Default false. */
+  key?: boolean;
 }
 
 /** Result of markers.transposeSection. */
@@ -4252,6 +4273,24 @@ export interface MarkersMoveSectionParams {
 export type MarkersMoveSectionResult = {
   /** The marker, where its section starts now. */
   marker: Marker;
+};
+
+/** Parameters of markers.resizeSection. */
+export interface MarkersResizeSectionParams {
+  /** The marker the section starts at. */
+  id: MarkerId;
+  /** `double` (the default) or `half`. */
+  length?: "double" | "half";
+}
+
+/** Result of markers.resizeSection. */
+export type MarkersResizeSectionResult = {
+  /** The section's marker. */
+  marker: Marker;
+  /** Where the section starts, in seconds. */
+  from: number;
+  /** How long the section is now, in seconds. */
+  length: number;
 };
 
 /** Parameters of mixer.controls. */
@@ -5580,6 +5619,7 @@ export interface Methods {
   "clips.fitToChords": { params: ClipsFitToChordsParams; result: ClipsFitToChordsResult };
   "clips.turnChords": { params: ClipsTurnChordsParams; result: ClipsTurnChordsResult };
   "clips.arpeggiate": { params: ClipsArpeggiateParams; result: ClipsArpeggiateResult };
+  "clips.harmonize": { params: ClipsHarmonizeParams; result: ClipsHarmonizeResult };
   "clips.setNoteLengths": { params: ClipsSetNoteLengthsParams; result: ClipsSetNoteLengthsResult };
   "clips.setVelocities": { params: ClipsSetVelocitiesParams; result: ClipsSetVelocitiesResult };
   "clips.scaleNotes": { params: ClipsScaleNotesParams; result: ClipsScaleNotesResult };
@@ -5709,6 +5749,7 @@ export interface Methods {
   "markers.muteTrack": { params: MarkersMuteTrackParams; result: MarkersMuteTrackResult };
   "markers.removeSection": { params: MarkersRemoveSectionParams; result: MarkersRemoveSectionResult };
   "markers.moveSection": { params: MarkersMoveSectionParams; result: MarkersMoveSectionResult };
+  "markers.resizeSection": { params: MarkersResizeSectionParams; result: MarkersResizeSectionResult };
   "mixer.controls": { params: MixerControlsParams; result: MixerControlsResult };
   "mixer.setControl": { params: MixerSetControlParams; result: MixerSetControlResult };
   "mixer.pinControl": { params: MixerPinControlParams; result: MixerPinControlResult };
@@ -5903,7 +5944,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.keyChords","clocks.setTuning","clocks.tunings","clocks.setKeyChanges","clocks.setChords","clocks.writeChords","clocks.chordsFromClip","clocks.keyFromClip","clocks.tempoFromClip","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.duplicate","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.glide","clips.legato","clips.fromChords","clips.transpose","clips.mirror","clips.divideNotes","clips.joinNotes","clips.keepLine","clips.fitToChords","clips.turnChords","clips.arpeggiate","clips.setNoteLengths","clips.setVelocities","clips.scaleNotes","clips.double","clips.humanize","clips.strum","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.readouts","mixer.setParameter","mixer.resetParameters","mixer.varyParameters","mixer.presets","mixer.applyPreset","mixer.stepPreset","mixer.savePreset","mixer.removePreset","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.insertTime","project.deleteTime","project.duplicateTime","project.transpose","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.grant","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.arrange","clips.splitAt","clips.crop","clips.clear","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.repeat","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setColour","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.fromLooper","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.writeForm","markers.form","markers.update","markers.remove","markers.duplicateSection","markers.fillSections","markers.transposeSection","markers.fadeSection","markers.muteTrack","markers.removeSection","markers.moveSection","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.duplicateGroup","mixer.removeGroup","mixer.learn","mixer.oscControl","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.sources","samples.addRemote","samples.removeRemote","samples.fetch","samples.arrived","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.presets","midifx.applyPreset","midifx.savePreset","midifx.removePreset","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.keyChords","clocks.setTuning","clocks.tunings","clocks.setKeyChanges","clocks.setChords","clocks.writeChords","clocks.chordsFromClip","clocks.keyFromClip","clocks.tempoFromClip","clocks.setTempoChanges","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.duplicate","tracks.remove","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.glide","clips.legato","clips.fromChords","clips.transpose","clips.mirror","clips.divideNotes","clips.joinNotes","clips.keepLine","clips.fitToChords","clips.turnChords","clips.arpeggiate","clips.harmonize","clips.setNoteLengths","clips.setVelocities","clips.scaleNotes","clips.double","clips.humanize","clips.strum","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.readouts","mixer.setParameter","mixer.resetParameters","mixer.varyParameters","mixer.presets","mixer.applyPreset","mixer.stepPreset","mixer.savePreset","mixer.removePreset","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.insertTime","project.deleteTime","project.duplicateTime","project.transpose","project.get","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.grant","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.arrange","clips.splitAt","clips.crop","clips.clear","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.repeat","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setColour","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.fromLooper","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.writeForm","markers.form","markers.update","markers.remove","markers.duplicateSection","markers.fillSections","markers.transposeSection","markers.fadeSection","markers.muteTrack","markers.removeSection","markers.moveSection","markers.resizeSection","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.duplicateGroup","mixer.removeGroup","mixer.learn","mixer.oscControl","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.sources","samples.addRemote","samples.removeRemote","samples.fetch","samples.arrived","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.presets","midifx.applyPreset","midifx.savePreset","midifx.removePreset","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","samples.fetchRequested","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
@@ -6260,6 +6301,12 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     arpeggiate: (params: ClipsArpeggiateParams): Promise<ClipsArpeggiateResult> => this.caller.call("clips.arpeggiate", params ?? {}),
+    /**
+     * Add a harmony: a second note with each note of a MIDI clip, a third, a sixth or an octave away.
+     * For each note a new note is added that starts and ends with it, a little softer. Thirds and sixths are counted in the key of the track's clock where the clip starts, so they are major or minor as the key asks and a note outside the key counts from the scale note nearest to it; they are refused when the clock has no key there. Octaves need no key. A note whose harmony would leave the MIDI range, or that already has a note there, gets none. The new notes follow the old ones in the clip's list, so indices of the old notes hold. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    harmonize: (params: ClipsHarmonizeParams): Promise<ClipsHarmonizeResult> => this.caller.call("clips.harmonize", params ?? {}),
     /**
      * Make a MIDI clip's notes shorter or longer, or all one length.
      * Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").
@@ -7167,7 +7214,7 @@ export class GeneratedApi {
     fillSections: (params: MarkersFillSectionsParams): Promise<MarkersFillSectionsResult> => this.caller.call("markers.fillSections", params ?? {}),
     /**
      * Move one section up or down by semitones: its notes and its chords.
-     * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay; audio clips are not changed. One undo step. Refused when the marker starts no section.
+     * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay unless `key` is true; audio clips are not changed. One undo step. Refused when the marker starts no section.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     transposeSection: (params: MarkersTransposeSectionParams): Promise<MarkersTransposeSectionResult> => this.caller.call("markers.transposeSection", params ?? {}),
@@ -7195,6 +7242,12 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     moveSection: (params: MarkersMoveSectionParams): Promise<MarkersMoveSectionResult> => this.caller.call("markers.moveSection", params ?? {}),
+    /**
+     * Make a section twice or half as long.
+     * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. `double` repeats everything in the section straight after it, on every track, with its clips, automation, chords and key changes, and the section's marker stays, so the section is twice as long. `half` takes the second half out; the cut sits on the bar line of the first clock nearest the middle. What comes after the section moves later or earlier. One undo step.
+     * Errors: NotFound, InvalidValue, ShowLocked.
+     */
+    resizeSection: (params: MarkersResizeSectionParams): Promise<MarkersResizeSectionResult> => this.caller.call("markers.resizeSection", params ?? {}),
   };
   readonly kinds = {
     /**

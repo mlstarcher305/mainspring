@@ -50,6 +50,11 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   chord's start to its end, going round its pitches up, down, or up and back. Held chords turn into a moving
   part in one step; undo brings the chords back. From the API: `clips.arpeggiate {track, clip, step?, order?,
   notes?}` with `step` in quarters (default 0.5) and `order` `up`, `down` or `upDown`.
+- **Add a harmony.** Each note gets a second note that starts and ends with it, a little softer: a third or a
+  sixth above or below, counted in the clock's key so it is major or minor as the key asks, or an octave
+  above or below. The thirds and sixths are greyed until the clock has a key. With notes selected only those
+  get a harmony. From the API: `clips.harmonize {track, clip, interval?, notes?}`, which returns how many
+  notes were added; the new notes follow the old ones in the clip's list.
 - **Select.** With one or more notes selected: every note of the same pitch (all the snare hits from one of
   them), the same pitch in every octave (every C), or the notes that were not selected. It changes only which
   notes are selected, so the tools above then work on them. It is in the app only; from the API, pass the

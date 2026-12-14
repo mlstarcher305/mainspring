@@ -625,6 +625,11 @@ public:
     // track's clock is in where the clip starts. Returns how many notes
     // changed, or -1 when there is no such MIDI clip, or `inKey` is asked for
     // and the clock has no key there.
+    // Adds a harmony to a MIDI clip's notes (harmonizeNotes): `steps` in the
+    // key at the clip's start when `inKey`, in semitones otherwise. Returns
+    // how many notes were added, or -1 (no such MIDI clip, or no key).
+    int harmonizeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey = true,
+                      const std::vector<int>& which = {});
     int transposeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey = false,
                       const std::vector<int>& which = {});
     // Plays a MIDI clip's notes backwards or turns them upside down (see
@@ -864,7 +869,11 @@ public:
     // the chord lane gets a chord at each edge where one is needed so the
     // chords outside read as before. Keys stay. One undo step. Returns how
     // many clips moved, or -1 with a reason.
-    int transposeSection(const std::string& markerId, int semitones, std::string& error);
+    // With `withKey` the key moves too over the section, on every clock that
+    // has one: a key change at its start and one back at its end (the clock's
+    // own key when the section starts the song), so what follows the key
+    // (the Scale effect, in-key tools, the piano roll's tint) follows the move.
+    int transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey = false);
     // Silences (or brings back) one track over a section: its clips are cut
     // at the section's edges and those inside are muted or unmuted. Returns
     // how many clips changed (0 when they were already so), or -1 with
@@ -885,6 +894,11 @@ public:
     // everything in them. Both markers keep their ids. False with `error`
     // when there is no section on that side. One undo step.
     bool moveSection(const std::string& markerId, bool later, std::string& error);
+    // Makes a section twice as long by repeating what is in it (`longer`), or
+    // half as long by taking its second half out; the cut sits on the bar
+    // line of the first clock nearest the middle. The marker stays, what
+    // comes after moves. One undo step.
+    bool resizeSection(const std::string& markerId, bool longer, std::string& error);
     // Moves the whole song to another key: every clock's key, key changes and
     // chords, and the notes of every MIDI clip on `trackIds`, by `semitones`
     // (-24 to 24, not 0). With no tracks named, every track that

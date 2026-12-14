@@ -71,6 +71,15 @@ int strumNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {},
 int transposeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, int steps = 12, int root = 0,
                    uint16_t mask = 0);
 
+// Harmony: adds, for each note, a second note `steps` away that starts and
+// ends with it, a little softer. Steps count as in transposeNotes: semitones
+// with `mask` 0, notes of the scale otherwise, so 2 in a key is a third above
+// and -5 a sixth below. A note whose harmony would leave the 128 MIDI notes,
+// or already has a note there at its start, gets none. The new notes follow
+// the old ones in the list. Returns how many were added.
+int harmonizeNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, int steps = 2, int root = 0,
+                   uint16_t mask = 0);
+
 // Makes notes last `factor` times as long and sit `factor` times as far
 // apart: 2 is half speed, 0.5 double speed. Every note (`which` empty) is
 // measured from the clip's start; chosen notes from the earliest of them, so

@@ -1936,6 +1936,31 @@ int Session::transposeClip(const std::string& trackId, const std::string& clipId
                          [&](std::vector<ClipNote>& notes) { return transposeNotes(notes, which, steps, root, mask); });
 }
 
+int Session::harmonizeClip(const std::string& trackId, const std::string& clipId, int steps, bool inKey, const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    const Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi) return -1;
+    int root = 0;
+    uint16_t mask = 0;
+    if (inKey) {
+        const ClockModel* clock = findClockModel(m->clock);
+        if (!clock) return -1;
+        int keyRoot = clock->keyRoot;
+        const std::string* scale = &clock->keyScale;
+        for (const auto& k : clock->keyChanges)
+            if (k.quarter <= c->start + 1e-9) {
+                keyRoot = k.root;
+                scale = &k.scale;
+            }
+        const ScaleDef* def = scale->empty() ? nullptr : findScale(*scale);
+        if (!def) return -1;
+        root = keyRoot;
+        mask = def->mask;
+    }
+    return editClipNotes(trackId, clipId, "Add harmony",
+                         [&](std::vector<ClipNote>& notes) { return harmonizeNotes(notes, which, steps, root, mask); });
+}
+
 int Session::mirrorClip(const std::string& trackId, const std::string& clipId, NoteMirror axis, const std::vector<int>& which) {
     return editClipNotes(trackId, clipId, axis == NoteMirror::Pitch ? "Invert" : "Reverse",
                          [&](std::vector<ClipNote>& notes) { return mirrorNotes(notes, which, axis); });

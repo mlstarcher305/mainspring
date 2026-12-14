@@ -953,6 +953,16 @@ private:
             });
         }
         {
+            // Twice round the verse, or only half of it.
+            juce::PopupMenu length;
+            for (const bool longer : {true, false})
+                length.addItem(longer ? "Twice as long" : "Half as long", [safe, marker, longer] {
+                    std::string error;
+                    if (safe && !safe->owner_.host_.session().resizeSection(marker.id, longer, error)) safe->owner_.host_.log(juce::String(error));
+                });
+            menu.addSubMenu("Make this section", length, open && section);
+        }
+        {
             // The section's notes and chords in another key: the last chorus a tone up.
             juce::PopupMenu transpose;
             const std::pair<const char*, int> steps[] = {{"Up a semitone", 1},   {"Up a whole tone", 2},   {"Up an octave", 12},
@@ -961,7 +971,7 @@ private:
                 if (by == -1) transpose.addSeparator();
                 transpose.addItem(label, [safe, marker, by] {
                     std::string error;
-                    if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error) < 0) safe->owner_.host_.log(juce::String(error));
+                    if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error, true) < 0) safe->owner_.host_.log(juce::String(error));
                 });
             }
             menu.addSubMenu("Transpose this section", transpose, open && section);

@@ -2513,6 +2513,66 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "harmonize",
+    "method": "clips.harmonize",
+    "summary": "Add a harmony: a second note with each note of a MIDI clip, a third, a sixth or an octave away.",
+    "description": "For each note a new note is added that starts and ends with it, a little softer. Thirds and sixths are counted in the key of the track's clock where the clip starts, so they are major or minor as the key asks and a note outside the key counts from the scale note nearest to it; they are refused when the clock has no key there. Octaves need no key. A note whose harmony would leave the MIDI range, or that already has a note there, gets none. The new notes follow the old ones in the clip's list, so indices of the old notes hold. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "interval",
+        "flag": "interval",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "thirdAbove",
+          "thirdBelow",
+          "sixthAbove",
+          "sixthBelow",
+          "octaveAbove",
+          "octaveBelow"
+        ],
+        "description": "Default thirdAbove."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "A melody doubled an octave above",
+      "argv": [
+        "clips",
+        "harmonize",
+        "drums",
+        "c1",
+        "--interval",
+        "octaveAbove"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-note-lengths",
     "method": "clips.setNoteLengths",
     "summary": "Make a MIDI clip's notes shorter or longer, or all one length.",
@@ -7048,7 +7108,7 @@ export const commands = [
     "verb": "transpose-section",
     "method": "markers.transposeSection",
     "summary": "Move one section up or down by semitones: its notes and its chords.",
-    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay; audio clips are not changed. One undo step. Refused when the marker starts no section.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay unless `key` is true; audio clips are not changed. One undo step. Refused when the marker starts no section.",
     "params": [
       {
         "name": "id",
@@ -7065,6 +7125,14 @@ export const commands = [
         "positional": true,
         "type": "integer",
         "description": "How far to move, -24 to 24, not 0."
+      },
+      {
+        "name": "key",
+        "flag": "key",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Move the key too over the section, on every clock that has one: a key change at the section's start and one back at its end (the clock's own key when the section starts the song). The app's menu does. Default false."
       }
     ],
     "example": {
@@ -7214,6 +7282,43 @@ export const commands = [
       "argv": [
         "markers",
         "move-section",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "resize-section",
+    "method": "markers.resizeSection",
+    "summary": "Make a section twice or half as long.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. `double` repeats everything in the section straight after it, on every track, with its clips, automation, chords and key changes, and the section's marker stays, so the section is twice as long. `half` takes the second half out; the cut sits on the bar line of the first clock nearest the middle. What comes after the section moves later or earlier. One undo step.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "length",
+        "flag": "length",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "double",
+          "half"
+        ],
+        "description": "`double` (the default) or `half`."
+      }
+    ],
+    "example": {
+      "name": "Play the verse twice",
+      "argv": [
+        "markers",
+        "resize-section",
         "m1"
       ]
     }
