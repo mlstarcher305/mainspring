@@ -62,6 +62,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
 | Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
 | Shimmer | `modules/effects/shimmer.dsp` | Reverb whose tail climbs: what rings comes back an octave or a fifth higher, or an octave lower, again and again |
+| Crystals | `modules/effects/crystals.dsp` | An echo that climbs: every repeat is moved in pitch before it goes round again (sync, division, time, pitch, feedback, wide, tone, mix) |
 | Grains | `modules/effects/grains.dsp` | Granular delay: the sound comes back as overlapping grains taken from different moments, pitched, reversed and spread |
 | Amp | `modules/effects/amp.dsp` | Guitar amplifier and speaker cabinet: clean to a roar, with bass, middle and treble and a choice of cabinet |
 | Stutter | `modules/effects/stutter.dsp` | Beat repeat: while switched on, the last slice of sound repeats on the track's clock |
@@ -1684,6 +1685,25 @@ For a smooth tail use Plate or Reverb.
 | size | 0 to 1 | 0.5 | How long the springs are: the gap before the first splash and between one and the next |
 | tone | 1000 to 8000 Hz | 4000 | How bright the springs are; a real tank has little above 4 kHz |
 | mix | 0 to 1 | 0.25 | 0 is the sound as it came, 1 only the springs (for use on a group fed by sends) |
+
+### Crystals
+
+An echo that climbs. Every repeat is moved in pitch before it goes round again, so one note answers itself an
+octave up, then two, then three; set `pitch` below 0 and the echoes sink. With 7 the repeats walk up by fifths,
+with 1 or 2 they creep. The sound you play always passes as it is.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| sync | Off, On | On | Whether the echo time follows the clock or `time` |
+| division | Quarter, Dotted eighth, Eighth, Eighth triplet, Sixteenth, Half | Quarter | The note length of one echo when synced |
+| time | 80 to 2000 ms | 400 | The echo time when not synced |
+| pitch | -12 to 12 st | 12 | How far each repeat is moved; the second repeat is moved twice, and so on |
+| feedback | 0 to 0.9 | 0.5 | How many repeats. 0 is one answer |
+| wide | 0 to 1 | 0.5 | 0 echoes both sides together; at 1 the right side takes half as long again, so the repeats cross |
+| tone | 500 to 18000 Hz | 6000 | Each repeat gets darker above this, which keeps a long climb from turning shrill |
+| mix | 0 to 1 | 0.35 | How loud the echoes are against the sound |
+
+It works best on single notes and short phrases with space after them. Shimmer does the same to a reverb's tail.
 
 ### Shimmer
 

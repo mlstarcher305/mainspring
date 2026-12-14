@@ -6020,6 +6020,70 @@ TEST_SUITE("modules") {
         checkSpeed("pizzicato (3 notes)", ref);
     }
 
+    TEST_CASE("crystals: an echo whose every repeat is moved in pitch before it goes round again") {
+        // A 440 Hz note from 0.1 to 0.2 s, then silence.
+        AudioData in = sine(440.0, 2.0, 0.3);
+        for (auto& ch : in.channels)
+            for (size_t i = 0; i < ch.size(); ++i)
+                if (i < static_cast<size_t>(0.1 * kRate) || i >= static_cast<size_t>(0.2 * kRate)) ch[i] = 0.0f;
+        const std::map<std::string, float> base{{"sync", 0.f}, {"time", 400.f}, {"wide", 0.f}, {"mix", 1.f}, {"tone", 18000.f}};
+        auto through = [&](std::map<std::string, float> more, double bpm = 120.0) {
+            auto p = base;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto out = render(*load("effects/crystals.dsp", std::move(p)).processor, 2.0, &in, {}, bpm).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        // How strong one pitch is in a stretch of one side.
+        auto at = [](const AudioData& a, double from, double to, double hz, int ch = 0) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            x.channels.emplace_back(a.channels[ch].begin() + static_cast<long>(from * kRate), a.channels[ch].begin() + static_cast<long>(to * kRate));
+            return partialAt(x, hz);
+        };
+        const double said = at(in, 0.1, 0.2, 440.0);
+        // The note passes as it is; the first echo is an octave up, the second two octaves.
+        const auto up = through({});
+        CHECK(at(up, 0.1, 0.2, 440.0) == doctest::Approx(said).epsilon(0.02));
+        CHECK(rms(up, 0.25, 0.45) < 1e-4);
+        CHECK(at(up, 0.5, 0.62, 880.0) > said * 0.2);
+        CHECK(at(up, 0.5, 0.62, 440.0) < at(up, 0.5, 0.62, 880.0) * 0.2);
+        CHECK(at(up, 0.9, 1.02, 1760.0) > said * 0.08);
+        CHECK(at(up, 0.9, 1.02, 880.0) < at(up, 0.9, 1.02, 1760.0) * 0.3);
+        // Downwards the echoes sink, and a fifth walks up by fifths.
+        const auto down = through({{"pitch", -12.f}});
+        CHECK(at(down, 0.5, 0.62, 220.0) > said * 0.4);
+        CHECK(at(down, 0.9, 1.02, 110.0) > said * 0.08);
+        const auto fifth = through({{"pitch", 7.f}});
+        CHECK(at(fifth, 0.5, 0.62, 659.26) > said * 0.4);
+        CHECK(at(fifth, 0.9, 1.02, 987.77) > said * 0.08);
+        // No feedback, one answer.
+        const auto once = through({{"feedback", 0.f}});
+        CHECK(at(once, 0.5, 0.62, 880.0) > said * 0.2);
+        CHECK(rms(once, 0.85, 1.1) < 1e-4);
+        // Wide: the right side takes half as long again.
+        const auto spread = through({{"wide", 1.f}, {"feedback", 0.f}});
+        CHECK(at(spread, 0.5, 0.62, 880.0, 0) > said * 0.2);
+        CHECK(rms(spread, 0.5, 0.62, 1) < 1e-4);
+        CHECK(at(spread, 0.7, 0.82, 880.0, 1) > said * 0.2);
+        // Synced, the echo is a note length of the clock: an eighth at 150 is 200 ms.
+        const auto synced = through({{"sync", 1.f}, {"division", 2.f}, {"feedback", 0.f}}, 150.0);
+        CHECK(at(synced, 0.3, 0.42, 880.0) > said * 0.2);
+        CHECK(rms(synced, 0.5, 0.7) < 1e-4);
+        // Mix 0 is the sound that came in.
+        const auto ph = phrase(2.0);
+        const auto dry = render(*load("effects/crystals.dsp", {{"mix", 0.f}}).processor, 2.0, &ph).audio;
+        double off = 0.0;
+        for (size_t i = 0; i < dry.numFrames(); ++i) off = std::max(off, std::abs(double(dry.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+
+        auto ref = render(*load("effects/crystals.dsp", {{"division", 4.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("crystals", ref.audio);
+        checkSpeed("crystals", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

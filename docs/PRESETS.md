@@ -136,6 +136,7 @@ The bundled effects have them too:
 | Pitch Shifter | Fifth above, Octave up, Octave down, Two octaves down, Doubler, Climbing octaves, Sinking fifths, Chipmunk |
 | Resonator | Major chord on drums, Minor, long, Open fifths, Deep octaves, Glass, Short and tuned, Seventh, strings only, Dark drone |
 | Shimmer | Halo, Cathedral organ, Open fifths, Floor underneath, Just a glint, Dark and slow, Plain reverb, All wet, for a send |
+| Crystals | Octaves up, Fifths up, Sinking, Fast sparkle, Slow staircase, Semitone creep, Falling by steps, Wide and bright, One answer, an octave up |
 | Spring | Amp tank, Surf, Dub snare, Short and dark, Tight slap, Long drip, All wet, for a send |
 | Pump | Four on the floor, Deep house pad, Just a nudge, Offbeat bass, Eighth note throb, Slow breath, every bar, Sixteenth flutter |
 | Reverb | Small room, Hall, Plate, Cathedral, Dark and long, Drum room, All wet, for a send |
