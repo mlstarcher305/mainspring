@@ -1420,6 +1420,58 @@ bool Session::moveTrack(const std::string& id, int newIndex) {
     return true;
 }
 
+std::string Session::duplicateTrack(const std::string& id, bool withClips) {
+    const TrackModel* from = findModel(id);
+    if (!from) return {};
+    EditScope editScope(*this, "Duplicate track");
+    // The copy is written into the project as it stands and the project
+    // applied, the way undo puts a removed track back: sounds, their
+    // settings, MIDI effects, the mix strip and its automation all come
+    // along without each needing its own copying code.
+    json j = json::parse(toJson());
+    json& tracks = j["tracks"];
+    size_t at = 0;
+    while (at < tracks.size() && tracks[at].value("id", "") != id) ++at;
+    if (at >= tracks.size()) return {};
+    json copy = tracks[at];
+    const std::string fresh = newId("t", trackCounter_, [this](const std::string& s) { return findModel(s) != nullptr; });
+    copy["id"] = fresh;
+    // "Bass" becomes "Bass 2", and "Bass 2" becomes "Bass 3".
+    std::string base = from->name;
+    if (const auto space = base.find_last_of(' '); space != std::string::npos && space + 1 < base.size() &&
+                                                    std::all_of(base.begin() + static_cast<long>(space) + 1, base.end(),
+                                                                [](unsigned char c) { return std::isdigit(c) != 0; }))
+        base.erase(space);
+    auto taken = [&](const std::string& name) {
+        return std::any_of(tracks_.begin(), tracks_.end(), [&](const TrackModel& t) { return t.name == name; });
+    };
+    int n = 2;
+    while (taken(base + " " + std::to_string(n))) ++n;
+    copy["name"] = base + " " + std::to_string(n);
+    // A frozen track's copy starts unfrozen, playing its own clips.
+    copy.erase("frozen");
+    if (!withClips) {
+        copy["clips"] = json::array();
+    } else if (copy.contains("clips") && copy["clips"].is_array()) {
+        std::vector<std::string> given;
+        for (auto& c : copy["clips"]) {
+            std::string cid;
+            do cid = newClipId();
+            while (std::find(given.begin(), given.end(), cid) != given.end());
+            given.push_back(cid);
+            c["id"] = cid;
+        }
+    }
+    tracks.insert(tracks.begin() + static_cast<long>(at) + 1, copy);
+    // Armed is not part of a project, so the copy is not armed.
+    if (j.contains("mixer") && j["mixer"].contains("tracks") && j["mixer"]["tracks"].contains(id)) {
+        const json strip = j["mixer"]["tracks"][id];
+        j["mixer"]["tracks"][fresh] = strip;
+    }
+    applyProjectJson(j.dump());
+    return findModel(fresh) ? fresh : std::string();
+}
+
 bool Session::renameTrack(const std::string& id, const std::string& name) {
     EditScope editScope(*this, "Rename track");
     TrackModel* m = findModel(id);

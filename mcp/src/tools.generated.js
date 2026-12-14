@@ -1062,6 +1062,35 @@ export const tools = [
     }
   },
   {
+    "name": "tracks_duplicate",
+    "method": "tracks.duplicate",
+    "description": "Copy a track, with its sounds, settings and clips, right below it.\n\nThe copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (A second bells track): {\"track\":\"bells\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track to copy."
+        },
+        "clips": {
+          "type": "boolean",
+          "description": "False to copy the track without its clips. Default true."
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "tracks_remove",
     "method": "tracks.remove",
     "description": "Remove a track and its clips.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove the bells): {\"track\":\"bells\"}",

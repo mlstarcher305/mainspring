@@ -1007,6 +1007,39 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "duplicate",
+    "method": "tracks.duplicate",
+    "summary": "Copy a track, with its sounds, settings and clips, right below it.",
+    "description": "The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track to copy."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "False to copy the track without its clips. Default true."
+      }
+    ],
+    "example": {
+      "name": "A second bells track",
+      "argv": [
+        "tracks",
+        "duplicate",
+        "bells"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "remove",
     "method": "tracks.remove",
     "summary": "Remove a track and its clips.",

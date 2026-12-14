@@ -2338,6 +2338,93 @@ TEST_CASE("fuzzy matching: letters in order, word starts and runs score higher")
     CHECK(fuzzyScore("metro", "Metronome") > fuzzyScore("metro", "Meter Options"));
 }
 
+TEST_CASE("duplicating a track copies its sounds, settings, strip and clips under a new name, as one undo step") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : s.state().tracks) s.removeTrack(t.id);  // a session starts with tracks of its own
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string drums = s.addTrack(TrackKind::Audio, "Drums 2");
+    s.addMidiClip(keys, 0.0, 4.0, {{0.0, 0.5, 60, 0.8f}, {1.0, 0.5, 64, 0.7f}});
+    s.addMidiClip(keys, 8.0, 2.0, {{0.0, 1.0, 67, 0.6f}});
+    s.setGain(keys, 0.5f);
+    s.setPan(keys, -0.25f);
+    s.setSlot(keys, 1, {"builtin", "gain"});
+    std::string groupError;
+    const std::string bus = s.addGroup("Echoes", "sum", {}, groupError);
+    REQUIRE_MESSAGE(!bus.empty(), groupError);
+    REQUIRE(s.setSend(keys, 0, bus, 0.3f, false));
+    const size_t steps = s.history().undo.size();
+
+    const std::string copy = s.duplicateTrack(keys);
+    REQUIRE_FALSE(copy.empty());
+    CHECK(copy != keys);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Duplicate track");
+    SessionState st = s.state();
+    REQUIRE(st.tracks.size() == 3);
+    // Right below the track it came from.
+    CHECK(st.tracks[0].id == keys);
+    CHECK(st.tracks[1].id == copy);
+    CHECK(st.tracks[2].id == drums);
+    const TrackInfo& a = st.tracks[0];
+    const TrackInfo& b = st.tracks[1];
+    CHECK(b.name == "Keys 2");
+    CHECK(b.kind == a.kind);
+    CHECK(b.clock == a.clock);
+    CHECK(b.gain == doctest::Approx(0.5f));
+    CHECK(b.pan == doctest::Approx(-0.25f));
+    CHECK_FALSE(b.armed);
+    REQUIRE(b.slots.size() == a.slots.size());
+    CHECK(b.slots[0].spec.kind == a.slots[0].spec.kind);
+    CHECK(b.slots[0].spec.name == a.slots[0].spec.name);
+    CHECK(b.slots[1].spec.name == "gain");
+    // The clips, with ids of their own.
+    REQUIRE(b.clips.size() == 2);
+    CHECK(b.clips[0].start == doctest::Approx(0.0));
+    CHECK(b.clips[1].start == doctest::Approx(8.0));
+    CHECK(b.clips[0].notes.size() == 2);
+    for (const auto& c : b.clips)
+        for (const auto& o : a.clips) CHECK(c.id != o.id);
+    CHECK(b.clips[0].id != b.clips[1].id);
+    // The strip: the same send.
+    StripInfo strip;
+    REQUIRE(s.stripInfo(copy, strip));
+    CHECK(strip.sends[0].bus == bus);
+    CHECK(strip.sends[0].level == doctest::Approx(0.3f));
+    // Editing the copy leaves the first alone.
+    REQUIRE(s.removeClip(copy, b.clips[1].id));
+    CHECK(s.state().tracks[0].clips.size() == 2);
+
+    // Without clips; a name that ends in a number counts on from it.
+    const std::string bare = s.duplicateTrack(drums, false);
+    st = s.state();
+    REQUIRE(st.tracks.size() == 4);
+    CHECK(st.tracks[3].id == bare);
+    CHECK(st.tracks[3].name == "Drums 3");
+    CHECK(st.tracks[3].clips.empty());
+    // Again from the first: "Keys 2" is taken.
+    const std::string third = s.duplicateTrack(keys);
+    CHECK(s.state().tracks[1].name == "Keys 3");
+    CHECK(s.state().tracks[1].id == third);
+
+    // One undo each.
+    REQUIRE(s.undo());
+    CHECK(s.state().tracks.size() == 4);
+    REQUIRE(s.undo());
+    REQUIRE(s.undo());  // the removed clip
+    REQUIRE(s.undo());
+    st = s.state();
+    REQUIRE(st.tracks.size() == 2);
+    CHECK(st.tracks[0].id == keys);
+    CHECK(st.tracks[0].clips.size() == 2);
+    REQUIRE(s.redo());
+    CHECK(s.state().tracks.size() == 3);
+    CHECK(s.state().tracks[1].name == "Keys 2");
+
+    CHECK(s.duplicateTrack("nothing").empty());
+}
+
 TEST_CASE("templates: built-in and saved templates start a new unsaved project, saving one leaves the project as it was") {
     using namespace signalbox;
     const auto dir = tempDir("templates");

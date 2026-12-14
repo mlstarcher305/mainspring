@@ -3219,6 +3219,20 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
     juce::PopupMenu m;
     const bool open = !locked_;
     auto safe = juce::Component::SafePointer<ArrangeView>(this);
+    // A copy right below: the sounds, their settings, the mix strip and (unless asked not to) the clips.
+    if (std::any_of(state_.tracks.begin(), state_.tracks.end(), [&](const TrackInfo& t) { return t.id == trackId; })) {
+        auto duplicate = [safe, trackId](bool clips) {
+            if (!safe) return;
+            Session* s = &safe->host_.session();
+            // Later: the menu that asked is still on the stack, and the rows are rebuilt by this.
+            juce::MessageManager::callAsync([safe, s, trackId, clips] {
+                if (safe) s->duplicateTrack(trackId, clips);
+            });
+        };
+        m.addItem("Duplicate track", open, false, [duplicate] { duplicate(true); });
+        m.addItem("Duplicate without clips", open, false, [duplicate] { duplicate(false); });
+        m.addSeparator();
+    }
     // Heights, Pro Tools style: a few sizes, for this track or all of them.
     static const std::pair<const char*, int> kSizes[] = {{"Small", 36}, {"Medium", 72}, {"Large", 120}, {"Extra large", 200}};
     const int now = rowHeightOf(trackId);

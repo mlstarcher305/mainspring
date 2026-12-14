@@ -2726,6 +2726,282 @@
       "x-show-lock": true
     },
     {
+      "name": "tracks.duplicate",
+      "summary": "Copy a track, with its sounds, settings and clips, right below it.",
+      "description": "The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track to copy.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clips",
+          "description": "False to copy the track without its clips. Default true.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Track"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "track"
+        ]
+      },
+      "x-emits": [
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "A second bells track",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "armed": false,
+              "clips": [],
+              "clock": "b",
+              "gain": 0.8,
+              "id": "t3",
+              "input": {
+                "left": -1,
+                "midi": false,
+                "right": -1
+              },
+              "kind": "midi",
+              "look": {
+                "colour": "",
+                "editor": "piano-roll",
+                "holds": [
+                  "midi"
+                ],
+                "kindName": "MIDI",
+                "lane": "notes"
+              },
+              "midiEffects": [],
+              "monitor": "auto",
+              "muted": false,
+              "name": "bells 2",
+              "pan": 0,
+              "player": "stretch",
+              "slots": [
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 0,
+                  "kind": "builtin",
+                  "loaded": "Basic synth",
+                  "loading": false,
+                  "name": "synth",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 1,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 2,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 3,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 4,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                }
+              ],
+              "solo": false
+            }
+          },
+          "x-check": [
+            "/name",
+            "/kind",
+            "/clock"
+          ]
+        },
+        {
+          "name": "Without its clips",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clips",
+              "value": false
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "armed": false,
+              "clips": [],
+              "clock": "a",
+              "gain": 0.8,
+              "id": "t3",
+              "input": {
+                "left": -1,
+                "midi": false,
+                "right": -1
+              },
+              "kind": "midi",
+              "look": {
+                "colour": "",
+                "editor": "piano-roll",
+                "holds": [
+                  "midi"
+                ],
+                "kindName": "MIDI",
+                "lane": "notes"
+              },
+              "midiEffects": [],
+              "monitor": "auto",
+              "muted": false,
+              "name": "drums 2",
+              "pan": 0,
+              "player": "stretch",
+              "slots": [
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 0,
+                  "kind": "builtin",
+                  "loaded": "Basic synth",
+                  "loading": false,
+                  "name": "synth",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 1,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 2,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 3,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                },
+                {
+                  "bypassedForCpu": false,
+                  "error": "",
+                  "index": 4,
+                  "kind": "",
+                  "loaded": "",
+                  "loading": false,
+                  "name": "",
+                  "sandbox": false
+                }
+              ],
+              "solo": false
+            }
+          },
+          "x-check": [
+            "/name",
+            "/clips"
+          ]
+        },
+        {
+          "name": "No such track",
+          "params": [
+            {
+              "name": "track",
+              "value": "nothing"
+            }
+          ],
+          "x-error": 1001
+        },
+        {
+          "name": "Refused in show-safe mode",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            }
+          ],
+          "x-error": 1010,
+          "x-setup": [
+            {
+              "method": "show.set",
+              "params": {
+                "safe": true
+              }
+            }
+          ]
+        }
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true
+    },
+    {
       "name": "tracks.remove",
       "summary": "Remove a track and its clips.",
       "params": [

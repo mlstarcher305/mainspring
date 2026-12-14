@@ -485,6 +485,23 @@ Example, add a MIDI track on clock b:
 signalbox tracks add midi --name Lead --clock b
 ```
 
+### signalbox tracks duplicate
+
+Copy a track, with its sounds, settings and clips, right below it.
+
+```
+signalbox tracks duplicate <track> [--clips]
+```
+
+- `<track>` (string): The track to copy.
+- `--clips` (boolean): False to copy the track without its clips. Default true.
+
+Example, a second bells track:
+
+```sh
+signalbox tracks duplicate bells
+```
+
 ### signalbox tracks remove
 
 Remove a track and its clips.

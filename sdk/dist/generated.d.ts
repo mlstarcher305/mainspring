@@ -1837,6 +1837,15 @@ export interface TracksAddParams {
 }
 /** Result of tracks.add. */
 export type TracksAddResult = Track;
+/** Parameters of tracks.duplicate. */
+export interface TracksDuplicateParams {
+    /** The track to copy. */
+    track: TrackId;
+    /** False to copy the track without its clips. Default true. */
+    clips?: boolean;
+}
+/** Result of tracks.duplicate. */
+export type TracksDuplicateResult = Track;
 /** Parameters of tracks.remove. */
 export interface TracksRemoveParams {
     /** The track's id. */
@@ -4407,6 +4416,10 @@ export interface Methods {
         params: TracksAddParams;
         result: TracksAddResult;
     };
+    "tracks.duplicate": {
+        params: TracksDuplicateParams;
+        result: TracksDuplicateResult;
+    };
     "tracks.remove": {
         params: TracksRemoveParams;
         result: TracksRemoveResult;
@@ -5552,6 +5565,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         add: (params: TracksAddParams) => Promise<TracksAddResult>;
+        /**
+         * Copy a track, with its sounds, settings and clips, right below it.
+         * The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.
+         * Errors: NotFound, ShowLocked.
+         */
+        duplicate: (params: TracksDuplicateParams) => Promise<TracksDuplicateResult>;
         /**
          * Remove a track and its clips.
          * Errors: NotFound, ShowLocked.

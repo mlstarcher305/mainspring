@@ -205,6 +205,18 @@ describe("tracks.add", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.add", { notAParam: 1 }, -32602)));
 });
 
+describe("tracks.duplicate", () => {
+  test("example: A second bells track", () => withServer([], (s) => expectResult(s, "tracks.duplicate", {"track":"bells"}, {"armed":false,"clips":[],"clock":"b","gain":0.8,"id":"t3","input":{"left":-1,"midi":false,"right":-1},"kind":"midi","look":{"colour":"","editor":"piano-roll","holds":["midi"],"kindName":"MIDI","lane":"notes"},"midiEffects":[],"monitor":"auto","muted":false,"name":"bells 2","pan":0,"player":"stretch","slots":[{"bypassedForCpu":false,"error":"","index":0,"kind":"builtin","loaded":"Basic synth","loading":false,"name":"synth","sandbox":false},{"bypassedForCpu":false,"error":"","index":1,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":2,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":3,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":4,"kind":"","loaded":"","loading":false,"name":"","sandbox":false}],"solo":false}, ["/name","/kind","/clock"])));
+  test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "tracks.duplicate", {"track":"bells"}, "tracks.changed")));
+  test("over OSC: A second bells track", () => withServer([], (s) => expectOscAccepted(s, "tracks.duplicate", ["bells"])));
+  test("example: Without its clips", () => withServer([], (s) => expectResult(s, "tracks.duplicate", {"track":"drums","clips":false}, {"armed":false,"clips":[],"clock":"a","gain":0.8,"id":"t3","input":{"left":-1,"midi":false,"right":-1},"kind":"midi","look":{"colour":"","editor":"piano-roll","holds":["midi"],"kindName":"MIDI","lane":"notes"},"midiEffects":[],"monitor":"auto","muted":false,"name":"drums 2","pan":0,"player":"stretch","slots":[{"bypassedForCpu":false,"error":"","index":0,"kind":"builtin","loaded":"Basic synth","loading":false,"name":"synth","sandbox":false},{"bypassedForCpu":false,"error":"","index":1,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":2,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":3,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":4,"kind":"","loaded":"","loading":false,"name":"","sandbox":false}],"solo":false}, ["/name","/clips"])));
+  test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "tracks.duplicate", {"track":"drums","clips":false}, "tracks.changed")));
+  test("example: No such track", () => withServer([], (s) => expectError(s, "tracks.duplicate", {"track":"nothing"}, 1001)));
+  test("example: Refused in show-safe mode", () => withServer([{"method":"show.set","params":{"safe":true}}], (s) => expectError(s, "tracks.duplicate", {"track":"bells"}, 1010)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.duplicate", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.duplicate", { notAParam: 1 }, -32602)));
+});
+
 describe("tracks.remove", () => {
   test("example: Remove the bells", () => withServer([], (s) => expectResult(s, "tracks.remove", {"track":"bells"}, {"removed":"bells"}, ["/removed"])));
   test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "tracks.remove", {"track":"bells"}, "tracks.changed")));

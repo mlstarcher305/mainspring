@@ -708,6 +708,13 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const SessionState s = session_.state();
         return fullTrack(s, track(s, json(id)));
     });
+    api_.on("tracks.duplicate", [fullTrack, this](const json& p, CallContext&) {
+        track(session_.state(), p["track"]);
+        const std::string id = session_.duplicateTrack(p["track"].get<std::string>(), p.value("clips", true));
+        if (id.empty()) throw ApiError(errc::Limit, "The track could not be duplicated");
+        const SessionState s = session_.state();
+        return fullTrack(s, track(s, json(id)));
+    });
     api_.on("tracks.remove", [this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);
         session_.removeTrack(p["track"].get<std::string>());

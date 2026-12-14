@@ -477,6 +477,14 @@ public:
     std::string addClickTrack(const std::string& clock = {});
     bool removeTrack(const std::string& id);
     bool moveTrack(const std::string& id, int newIndex);
+    // A copy of a track right below it: the same kind, clock, sounds and
+    // their settings, MIDI effects, mix strip (level, pan, output, sends,
+    // automation, modulators) and, unless `withClips` is false, its clips
+    // (linked clips stay linked to the ones they were copied from). The copy
+    // is named after the track with the next free number, is not armed and
+    // not frozen. One undo step. Returns the new id, or empty when there is
+    // no such track.
+    std::string duplicateTrack(const std::string& id, bool withClips = true);
     bool renameTrack(const std::string& id, const std::string& name);
     bool setTrackClock(const std::string& id, const std::string& clock);
     bool setGain(const std::string& id, float gain);
