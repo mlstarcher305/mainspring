@@ -46,6 +46,10 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
 - **Join touching notes of the same pitch.** Notes of one pitch that touch or overlap become a single note.
   It undoes Divide, and clears the doubled notes left by recording over a part. From the API:
   `clips.joinNotes {track, clip, notes?}`.
+- **Arpeggiate chords.** Each chord becomes single notes, one on each grid line (or each sixteenth) from the
+  chord's start to its end, going round its pitches up, down, or up and back. Held chords turn into a moving
+  part in one step; undo brings the chords back. From the API: `clips.arpeggiate {track, clip, step?, order?,
+  notes?}` with `step` in quarters (default 0.5) and `order` `up`, `down` or `upDown`.
 - **Select.** With one or more notes selected: every note of the same pitch (all the snare hits from one of
   them), the same pitch in every octave (every C), or the notes that were not selected. It changes only which
   notes are selected, so the tools above then work on them. It is in the app only; from the API, pass the

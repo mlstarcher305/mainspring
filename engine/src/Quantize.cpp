@@ -144,6 +144,53 @@ std::vector<size_t> chosenNotes(const std::vector<ClipNote>& notes, const std::v
 }
 }  // namespace
 
+int arpeggiateNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double step, ArpOrder order) {
+    if (!(step > 0.0) || !std::isfinite(step)) return 0;
+    auto chosen = chosenNotes(notes, which);
+    std::sort(chosen.begin(), chosen.end(), [&](size_t x, size_t y) { return notes[x].start != notes[y].start ? notes[x].start < notes[y].start : x < y; });
+    chosen.erase(std::unique(chosen.begin(), chosen.end()), chosen.end());
+    std::vector<bool> gone(notes.size(), false);
+    std::vector<ClipNote> made;
+    int changed = 0;
+    for (size_t g = 0; g < chosen.size();) {
+        size_t end = g + 1;
+        while (end < chosen.size() && notes[chosen[end]].start - notes[chosen[g]].start <= 0.125) ++end;
+        // One note for each pitch, lowest first, and where the chord stops sounding.
+        std::vector<ClipNote> tones;
+        double stop = 0.0;
+        for (size_t k = g; k < end; ++k) {
+            const auto& n = notes[chosen[k]];
+            stop = std::max(stop, n.start + n.length);
+            if (std::none_of(tones.begin(), tones.end(), [&](const ClipNote& t) { return t.pitch == n.pitch; })) tones.push_back(n);
+        }
+        std::sort(tones.begin(), tones.end(), [](const ClipNote& x, const ClipNote& y) { return x.pitch < y.pitch; });
+        const double start = notes[chosen[g]].start;
+        if (tones.size() >= 2 && stop - start > step + 1e-9 && made.size() < 100000) {
+            std::vector<size_t> round;
+            for (size_t k = 0; k < tones.size(); ++k) round.push_back(order == ArpOrder::Down ? tones.size() - 1 - k : k);
+            if (order == ArpOrder::UpDown)
+                for (size_t k = tones.size() - 1; k-- > 1;) round.push_back(k);
+            for (size_t k = 0; start + static_cast<double>(k) * step < stop - 1e-9 && made.size() < 100000; ++k) {
+                ClipNote n = tones[round[k % round.size()]];
+                n.start = start + static_cast<double>(k) * step;
+                n.length = std::min(step, stop - n.start);
+                n.expression.clear();
+                made.push_back(std::move(n));
+            }
+            for (size_t k = g; k < end; ++k) gone[chosen[k]] = true;
+            ++changed;
+        }
+        g = end;
+    }
+    if (changed == 0) return 0;
+    std::vector<ClipNote> out;
+    for (size_t i = 0; i < notes.size(); ++i)
+        if (!gone[i]) out.push_back(std::move(notes[i]));
+    out.insert(out.end(), made.begin(), made.end());
+    notes = std::move(out);
+    return changed;
+}
+
 int legatoNotes(std::vector<ClipNote>& notes, const std::vector<int>& which) {
     const auto chosen = chosenNotes(notes, which);
     std::vector<double> starts;

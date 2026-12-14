@@ -103,6 +103,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.keepLine">clips.keepLine</a>
 <a href="#clips.fitToChords">clips.fitToChords</a>
 <a href="#clips.turnChords">clips.turnChords</a>
+<a href="#clips.arpeggiate">clips.arpeggiate</a>
 <a href="#clips.setNoteLengths">clips.setNoteLengths</a>
 <a href="#clips.setVelocities">clips.setVelocities</a>
 <a href="#clips.scaleNotes">clips.scaleNotes</a>
@@ -4080,6 +4081,84 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;clips.turnChords&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;nope&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="clips.arpeggiate"><h3>clips.arpeggiate</h3><p class="sum">Arpeggiate: play the chords of a MIDI clip one note at a time.</p>
+<p class="desc">Each chord (notes that start within an eighth of a quarter of one another, two or more pitches) is replaced by single notes, one every `step` quarters from the chord's start to where its longest note ends, going round the chord's pitches `up`, `down`, or up and back (`upDown`, the top and bottom not repeated). Each note takes the velocity of the chord's note of that pitch; note expression on the chord is dropped. Single notes stay, and so does a chord too short for two steps. The notes that stay come first in the clip's list, then the new ones in time order, so indices into the notes change. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>step</code></td><td><code>number</code></td><td>Quarters from one note to the next. Default 0.5, an eighth note. <span style="color:var(--muted)">(&gt; 0, ≤ 64)</span></td></tr>
+<tr><td><code>order</code></td><td><code>&quot;up&quot; | &quot;down&quot; | &quot;upDown&quot;</code></td><td>`up`, `down` or `upDown`. Default `up`. <span style="color:var(--muted)">(one of &quot;up&quot;, &quot;down&quot;, &quot;upDown&quot;)</span></td></tr>
+<tr><td><code>notes</code></td><td><code>number[]</code></td><td>Indices into the clip's notes to work on. Leave out for every note. <span style="color:var(--muted)">(each ≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many chords were arpeggiated. */ changed: number; clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">C major as eighth notes going up; the single note stays <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.arpeggiate({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.arpeggiate&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;changed&quot;: 1,
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c1&quot;,
+    &quot;type&quot;: &quot;midi&quot;,
+    &quot;name&quot;: &quot;drums&quot;,
+    &quot;start&quot;: 0,
+    &quot;length&quot;: 4,
+    &quot;notes&quot;: [
+      {
+        &quot;start&quot;: 2,
+        &quot;length&quot;: 2,
+        &quot;pitch&quot;: 62,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 0,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 0.5,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 64,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 1,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 67,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;start&quot;: 1.5,
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 60,
+        &quot;velocity&quot;: 0.8
+      }
+    ]
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown clip is not found</div>
+<pre>await ms.clips.arpeggiate({ track: &quot;drums&quot;, clip: &quot;nope&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.arpeggiate&quot;,
   &quot;params&quot;: {
     &quot;track&quot;: &quot;drums&quot;,
     &quot;clip&quot;: &quot;nope&quot;

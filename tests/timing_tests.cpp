@@ -398,3 +398,56 @@ TEST_CASE("a song's form is read from text") {
     CHECK_FALSE(parseSongForm(std::string(61, 'a') + " 4", sections, error));
     CHECK_FALSE(error.empty());
 }
+
+TEST_CASE("arpeggiate plays each chord one note at a time and leaves single notes alone") {
+    using namespace signalbox;
+    auto note = [](double start, double length, int pitch, float velocity = 0.8f) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        n.velocity = velocity;
+        return n;
+    };
+    // C major held for two quarters (the E a little late and louder), then a single D.
+    std::vector<ClipNote> notes = {note(0.0, 2.0, 67), note(0.0, 2.0, 60), note(0.05, 1.95, 64, 0.5f), note(2.0, 1.0, 62)};
+    auto up = notes;
+    REQUIRE(arpeggiateNotes(up, {}, 0.5, ArpOrder::Up) == 1);
+    REQUIRE(up.size() == 5);
+    CHECK(up[0].pitch == 62);  // what stays comes first
+    const int goingUp[] = {60, 64, 67, 60};
+    for (int k = 0; k < 4; ++k) {
+        CHECK(up[static_cast<size_t>(k + 1)].pitch == goingUp[k]);
+        CHECK(up[static_cast<size_t>(k + 1)].start == doctest::Approx(0.5 * k));
+        CHECK(up[static_cast<size_t>(k + 1)].length == doctest::Approx(0.5));
+    }
+    CHECK(up[2].velocity == doctest::Approx(0.5f));  // each note keeps its own loudness
+
+    auto down = notes;
+    REQUIRE(arpeggiateNotes(down, {}, 0.5, ArpOrder::Down) == 1);
+    CHECK(down[1].pitch == 67);
+    CHECK(down[2].pitch == 64);
+
+    // Up and back does not repeat the top or the bottom; the last note is cut where the chord ends.
+    auto both = notes;
+    REQUIRE(arpeggiateNotes(both, {}, 0.375, ArpOrder::UpDown) == 1);
+    REQUIRE(both.size() == 7);
+    const int round[] = {60, 64, 67, 64, 60, 64};
+    for (int k = 0; k < 6; ++k) CHECK(both[static_cast<size_t>(k + 1)].pitch == round[k]);
+    CHECK(both[6].length == doctest::Approx(2.0 - 5 * 0.375));
+
+    // Only chosen notes count: two of the chord's notes make a two-note figure and the third stays.
+    auto some = notes;
+    REQUIRE(arpeggiateNotes(some, {1, 2}, 1.0, ArpOrder::Up) == 1);
+    REQUIRE(some.size() == 4);
+    CHECK(some[0].pitch == 67);
+    CHECK(some[2].pitch == 60);
+    CHECK(some[3].pitch == 64);
+
+    // Nothing to do: a step as long as the chord, a single note, a step of nothing.
+    auto same = notes;
+    CHECK(arpeggiateNotes(same, {}, 2.0, ArpOrder::Up) == 0);
+    CHECK(arpeggiateNotes(same, {3}, 0.5, ArpOrder::Up) == 0);
+    CHECK(arpeggiateNotes(same, {}, 0.0, ArpOrder::Up) == 0);
+    CHECK(same.size() == 4);
+}

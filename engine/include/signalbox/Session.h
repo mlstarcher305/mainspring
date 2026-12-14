@@ -661,6 +661,9 @@ public:
     int fitClipToChords(const std::string& trackId, const std::string& clipId, const std::vector<int>& which = {});
     // Chord inversion on a MIDI clip's notes (see turnChords). One undo step; -1 when there is no such MIDI clip.
     int turnClipChords(const std::string& trackId, const std::string& clipId, ChordTurn turn, const std::vector<int>& which = {});
+    // Plays the chords of a MIDI clip one note at a time (see arpeggiateNotes). One undo step; returns how many
+    // chords changed, -1 when there is no such MIDI clip.
+    int arpeggiateClip(const std::string& trackId, const std::string& clipId, double step, ArpOrder order, const std::vector<int>& which = {});
     // Makes a MIDI clip twice as long by writing what it plays a second time
     // after itself, ready to vary: the notes and controller points of its
     // content (its loop when it loops, else the part the clip shows) are

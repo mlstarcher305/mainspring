@@ -4617,6 +4617,111 @@ await ms.clips.turnChords({ track: "drums", clip: "nope" });
 // error 1001
 ```
 
+### clips.arpeggiate
+
+Arpeggiate: play the chords of a MIDI clip one note at a time. Each chord (notes that start within an eighth of a quarter of one another, two or more pitches) is replaced by single notes, one every `step` quarters from the chord's start to where its longest note ends, going round the chord's pitches `up`, `down`, or up and back (`upDown`, the top and bottom not repeated). Each note takes the velocity of the chord's note of that pitch; note expression on the chord is dropped. Single notes stay, and so does a chord too short for two steps. The notes that stay come first in the clip's list, then the new ones in time order, so indices into the notes change. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `step` | `number` | no | Quarters from one note to the next. Default 0.5, an eighth note. (> 0, ≤ 64) |
+| `order` | `"up" \| "down" \| "upDown"` | no | `up`, `down` or `upDown`. Default `up`. (one of "up", "down", "upDown") |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many chords were arpeggiated. */ changed: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, C major as eighth notes going up; the single note stays (after clips.addMidi):
+
+```ts
+await ms.clips.arpeggiate({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.arpeggiate",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "changed": 1,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 2,
+        "length": 2,
+        "pitch": 62,
+        "velocity": 0.8
+      },
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 0.5,
+        "length": 0.5,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 1,
+        "length": 0.5,
+        "pitch": 67,
+        "velocity": 0.8
+      },
+      {
+        "start": 1.5,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.arpeggiate({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.arpeggiate",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.setNoteLengths
 
 Make a MIDI clip's notes shorter or longer, or all one length. Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").

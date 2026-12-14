@@ -7723,6 +7723,219 @@
       ]
     },
     {
+      "name": "clips.arpeggiate",
+      "summary": "Arpeggiate: play the chords of a MIDI clip one note at a time.",
+      "description": "Each chord (notes that start within an eighth of a quarter of one another, two or more pitches) is replaced by single notes, one every `step` quarters from the chord's start to where its longest note ends, going round the chord's pitches `up`, `down`, or up and back (`upDown`, the top and bottom not repeated). Each note takes the velocity of the chord's note of that pitch; note expression on the chord is dropped. Single notes stay, and so does a chord too short for two steps. The notes that stay come first in the clip's list, then the new ones in time order, so indices into the notes change. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "step",
+          "description": "Quarters from one note to the next. Default 0.5, an eighth note.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 64
+          }
+        },
+        {
+          "name": "order",
+          "description": "`up`, `down` or `upDown`. Default `up`.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "upDown"
+            ]
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "changed",
+            "clip"
+          ],
+          "properties": {
+            "changed": {
+              "type": "integer",
+              "description": "How many chords were arpeggiated."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "C major as eighth notes going up; the single note stays",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 62,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "changed": 1,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 2,
+                    "length": 2,
+                    "pitch": 62,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0.5,
+                    "length": 0.5,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/changed",
+            "/clip/notes/0/pitch",
+            "/clip/notes/2/pitch",
+            "/clip/notes/2/start",
+            "/clip/notes/4/pitch",
+            "/clip/notes/4/length"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "clips.setNoteLengths",
       "summary": "Make a MIDI clip's notes shorter or longer, or all one length.",
       "description": "Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step (\"Note lengths\").",

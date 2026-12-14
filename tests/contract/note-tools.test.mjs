@@ -184,3 +184,21 @@ test('notes are fitted to the chords of the clock, counted from where the clip s
     assert.deepEqual(one.clip.notes.map((x) => x.pitch), [62, 64, 64, 65]);
     assert.ok((await s.rpc('clips.fitToChords', { track: track.id, clip: 'nope' })).error);
   }));
+
+test('arpeggiate turns a held chord into single notes in one undo step', () =>
+  withServer([], async (s) => {
+    const note = (start, length, pitch) => ({ start, length, pitch, velocity: 0.8 });
+    const made = await ok(s, 'clips.addMidi', {
+      track: 'bells', start: 0, length: 4,
+      notes: [note(0, 2, 60), note(0, 2, 64), note(0, 2, 67), note(2, 2, 62)],
+    });
+    const r = await ok(s, 'clips.arpeggiate', { track: 'bells', clip: made.id, step: 0.5, order: 'upDown' });
+    assert.equal(r.changed, 1);
+    assert.deepEqual(r.clip.notes.map((n) => [n.start, n.pitch]), [[2, 62], [0, 60], [0.5, 64], [1, 67], [1.5, 64]]);
+    // A single note has no chord to play through, and an empty list of notes does nothing.
+    assert.equal((await ok(s, 'clips.arpeggiate', { track: 'bells', clip: made.id, notes: [0] })).changed, 0);
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'tracks.get', { track: 'bells' })).clips[0].notes.length, 4);
+    const bad = await s.rpc('clips.arpeggiate', { track: 'bells', clip: made.id, step: 0 });
+    assert.equal(bad.error.code, -32602);
+  }));

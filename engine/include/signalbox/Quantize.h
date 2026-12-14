@@ -146,6 +146,17 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
 enum class ChordTurn { Up, Down, Smooth };
 int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, ChordTurn turn = ChordTurn::Up);
 
+// Arpeggiate: each chord (as for chord inversion: chosen notes that start
+// within an eighth of a quarter of one another, two or more pitches) is
+// played one note at a time instead, a note every `step` quarters from the
+// chord's start to where its longest note ends, going round its pitches Up,
+// Down, or up and back (UpDown, the ends not repeated). Each note takes the
+// velocity of the chord's note of that pitch; note expression is dropped. A
+// chord too short for two steps stays. The notes kept come first in the list,
+// then the new ones in time order. Returns how many chords were changed.
+enum class ArpOrder { Up, Down, UpDown };
+int arpeggiateNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, double step = 0.5, ArpOrder order = ArpOrder::Up);
+
 // The other way round: names the chords a part plays. A chord is read at each
 // place where notes start (starts within an eighth of a quarter of one another
 // count as one place, so a strummed chord is one chord) and three or more

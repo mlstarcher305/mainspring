@@ -2275,6 +2275,25 @@ export type ClipsTurnChordsResult = {
     changed: number;
     clip: Clip;
 };
+/** Parameters of clips.arpeggiate. */
+export interface ClipsArpeggiateParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Quarters from one note to the next. Default 0.5, an eighth note. */
+    step?: number;
+    /** `up`, `down` or `upDown`. Default `up`. */
+    order?: "up" | "down" | "upDown";
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.arpeggiate. */
+export type ClipsArpeggiateResult = {
+    /** How many chords were arpeggiated. */
+    changed: number;
+    clip: Clip;
+};
 /** Parameters of clips.setNoteLengths. */
 export interface ClipsSetNoteLengthsParams {
     /** The track's id. */
@@ -5000,6 +5019,10 @@ export interface Methods {
         params: ClipsTurnChordsParams;
         result: ClipsTurnChordsResult;
     };
+    "clips.arpeggiate": {
+        params: ClipsArpeggiateParams;
+        result: ClipsArpeggiateResult;
+    };
     "clips.setNoteLengths": {
         params: ClipsSetNoteLengthsParams;
         result: ClipsSetNoteLengthsResult;
@@ -6340,6 +6363,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         turnChords: (params: ClipsTurnChordsParams) => Promise<ClipsTurnChordsResult>;
+        /**
+         * Arpeggiate: play the chords of a MIDI clip one note at a time.
+         * Each chord (notes that start within an eighth of a quarter of one another, two or more pitches) is replaced by single notes, one every `step` quarters from the chord's start to where its longest note ends, going round the chord's pitches `up`, `down`, or up and back (`upDown`, the top and bottom not repeated). Each note takes the velocity of the chord's note of that pitch; note expression on the chord is dropped. Single notes stay, and so does a chord too short for two steps. The notes that stay come first in the clip's list, then the new ones in time order, so indices into the notes change. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        arpeggiate: (params: ClipsArpeggiateParams) => Promise<ClipsArpeggiateResult>;
         /**
          * Make a MIDI clip's notes shorter or longer, or all one length.
          * Give `scale` to multiply each note's length (0.5 is staccato, 2 twice as long) or `length` to give every note that many quarters; exactly one of them. Starts stay where they are. Lengths are kept from 1/64 of a quarter up. One undo step ("Note lengths").

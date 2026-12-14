@@ -1064,6 +1064,15 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
         return json{{"changed", std::max(0, session_.turnClipChords(t, c, turn, which))}, {"clip", clipById(t, c)}};
     });
+    api_.on("clips.arpeggiate", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        const std::string order = p.value("order", std::string("up"));
+        const ArpOrder arp = order == "down" ? ArpOrder::Down : order == "upDown" ? ArpOrder::UpDown : ArpOrder::Up;
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"changed", 0}, {"clip", clipById(t, c)}};
+        return json{{"changed", std::max(0, session_.arpeggiateClip(t, c, p.value("step", 0.5), arp, which))}, {"clip", clipById(t, c)}};
+    });
     api_.on("clips.joinNotes", [this, whichNotes](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");

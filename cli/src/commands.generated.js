@@ -2445,6 +2445,69 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "arpeggiate",
+    "method": "clips.arpeggiate",
+    "summary": "Arpeggiate: play the chords of a MIDI clip one note at a time.",
+    "description": "Each chord (notes that start within an eighth of a quarter of one another, two or more pitches) is replaced by single notes, one every `step` quarters from the chord's start to where its longest note ends, going round the chord's pitches `up`, `down`, or up and back (`upDown`, the top and bottom not repeated). Each note takes the velocity of the chord's note of that pitch; note expression on the chord is dropped. Single notes stay, and so does a chord too short for two steps. The notes that stay come first in the clip's list, then the new ones in time order, so indices into the notes change. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "step",
+        "flag": "step",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Quarters from one note to the next. Default 0.5, an eighth note."
+      },
+      {
+        "name": "order",
+        "flag": "order",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "up",
+          "down",
+          "upDown"
+        ],
+        "description": "`up`, `down` or `upDown`. Default `up`."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "C major as eighth notes going up; the single note stays",
+      "argv": [
+        "clips",
+        "arpeggiate",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-note-lengths",
     "method": "clips.setNoteLengths",
     "summary": "Make a MIDI clip's notes shorter or longer, or all one length.",

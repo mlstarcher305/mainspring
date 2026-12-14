@@ -1979,6 +1979,10 @@ int Session::turnClipChords(const std::string& trackId, const std::string& clipI
     return editClipNotes(trackId, clipId, "Chord inversion", [&](std::vector<ClipNote>& notes) { return turnChords(notes, which, turn); });
 }
 
+int Session::arpeggiateClip(const std::string& trackId, const std::string& clipId, double step, ArpOrder order, const std::vector<int>& which) {
+    return editClipNotes(trackId, clipId, "Arpeggiate", [&](std::vector<ClipNote>& notes) { return arpeggiateNotes(notes, which, step, order); });
+}
+
 int Session::changeClipVelocities(const std::string& trackId, const std::string& clipId, const VelocityChange& change,
                                   const std::vector<int>& which) {
     return editClipNotes(trackId, clipId, "Velocity",

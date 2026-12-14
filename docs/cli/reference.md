@@ -1013,6 +1013,26 @@ Example, c major to its first inversion; the single note stays:
 signalbox clips turn-chords drums c1
 ```
 
+### signalbox clips arpeggiate
+
+Arpeggiate: play the chords of a MIDI clip one note at a time.
+
+```
+signalbox clips arpeggiate <track> <clip> [--step <number>] [--order <string>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--step` (number): Quarters from one note to the next. Default 0.5, an eighth note.
+- `--order` ("up" | "down" | "upDown"): `up`, `down` or `upDown`. Default `up`.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, c major as eighth notes going up; the single note stays:
+
+```sh
+signalbox clips arpeggiate drums c1
+```
+
 ### signalbox clips set-note-lengths
 
 Make a MIDI clip's notes shorter or longer, or all one length.
