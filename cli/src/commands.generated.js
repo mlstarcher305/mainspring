@@ -2353,6 +2353,60 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "thin",
+    "method": "clips.thin",
+    "summary": "Thin a MIDI clip's notes out: every other one, or only those on the beat.",
+    "description": "`everyOther` takes the notes (or `notes`) place by place, where notes starting within 1/64 of a quarter of each other are one place so a chord stays whole, and removes every second place; the first stays. `onBeats` removes every note that does not start within 1/32 of a whole quarter of the track's clock. Use it for a sparser copy of a busy part: a breakdown, a half-time hat. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "keep",
+        "flag": "keep",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "everyOther",
+          "onBeats"
+        ],
+        "description": "What stays. Default `everyOther`."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "Eighths become quarters",
+      "argv": [
+        "clips",
+        "thin",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "fit-to-chords",
     "method": "clips.fitToChords",
     "summary": "Fit a MIDI clip's notes to the chords along its track's clock.",

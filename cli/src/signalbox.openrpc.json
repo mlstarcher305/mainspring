@@ -7344,6 +7344,186 @@
       ]
     },
     {
+      "name": "clips.thin",
+      "summary": "Thin a MIDI clip's notes out: every other one, or only those on the beat.",
+      "description": "`everyOther` takes the notes (or `notes`) place by place, where notes starting within 1/64 of a quarter of each other are one place so a chord stays whole, and removes every second place; the first stays. `onBeats` removes every note that does not start within 1/32 of a whole quarter of the track's clock. Use it for a sparser copy of a busy part: a breakdown, a half-time hat. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "keep",
+          "description": "What stays. Default `everyOther`.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "everyOther",
+              "onBeats"
+            ]
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed",
+            "clip"
+          ],
+          "properties": {
+            "removed": {
+              "type": "integer",
+              "description": "How many notes went away."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Eighths become quarters",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 42,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0.5,
+                    "length": 0.5,
+                    "pitch": 42,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 42,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1.5,
+                    "length": 0.5,
+                    "pitch": 42,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": 2,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 42,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 42,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/removed",
+            "/clip/notes"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "clips.fitToChords",
       "summary": "Fit a MIDI clip's notes to the chords along its track's clock.",
       "description": "Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.",

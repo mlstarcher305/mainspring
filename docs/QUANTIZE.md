@@ -69,6 +69,11 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   goes when another sounds with it and is higher, or lower. Notes sounding alone stay. Duplicate the clip to
   another track first to give the line its own instrument. From the API: `clips.keepLine {track, clip,
   line?, notes?}` with `line` `top` or `bottom`.
+  The same submenu thins a busy part out. **Every other note** removes every second place in time and keeps
+  the first, so eighths become quarters; notes that start together count as one place and a chord stays
+  whole. **The notes on the beat** removes everything that does not start on a quarter of the clock. Both
+  work on the selected notes when there are any. From the API: `clips.thin {track, clip, keep?, notes?}`
+  with `keep` `everyOther` or `onBeats`.
 - **Chord inversion.** Up puts the lowest note of each chord on top, an octave or more higher; Down puts
   the highest note underneath. The chord keeps its name and takes its next shape, which is how one chord is
   led smoothly into the next. Choose it again for the inversion after that. Smooth does the leading for a whole progression: each chord's

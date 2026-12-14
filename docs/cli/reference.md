@@ -976,6 +976,25 @@ Example, the melody over two chords:
 signalbox clips keep-line drums c1
 ```
 
+### signalbox clips thin
+
+Thin a MIDI clip's notes out: every other one, or only those on the beat.
+
+```
+signalbox clips thin <track> <clip> [--keep <string>] [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--keep` ("everyOther" | "onBeats"): What stays. Default `everyOther`.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, eighths become quarters:
+
+```sh
+signalbox clips thin drums c1
+```
+
 ### signalbox clips fit-to-chords
 
 Fit a MIDI clip's notes to the chords along its track's clock.

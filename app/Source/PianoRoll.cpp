@@ -1648,6 +1648,10 @@ void PianoRoll::showTools() {
         juce::PopupMenu keep;
         keep.addItem(75, "The top line (the melody)");
         keep.addItem(76, "The bottom line (the bass)");
+        // Ids 244, 245: a sparser part.
+        keep.addSeparator();
+        keep.addItem(244, "Every other note");
+        keep.addItem(245, "The notes on the beat");
         m.addSubMenu("Keep only", keep);
     }
     {
@@ -1819,6 +1823,13 @@ void PianoRoll::showTools() {
             self.session_.turnClipChords(self.trackId_, self.clipId_,
                                          r == 77 ? ChordTurn::Up : r == 78 ? ChordTurn::Down : ChordTurn::Smooth,
                                          std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r == 244 || r == 245) {
+            const std::vector<int> which(self.selected_.begin(), self.selected_.end());
+            // The notes' places in the list change, so the selection cannot be kept.
+            if (self.session_.thinClipNotes(self.trackId_, self.clipId_, r == 244 ? NoteThin::EveryOther : NoteThin::OnBeats, which) > 0)
+                self.selected_.clear();
             return;
         }
         if (r == 75 || r == 76) {

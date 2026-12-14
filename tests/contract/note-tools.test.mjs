@@ -249,3 +249,22 @@ test('echo repeats notes softer each time and stops at the end of the clip', () 
     assert.equal((await ok(s, 'clips.echo', { ...args, notes: [] })).added, 0);
     assert.equal((await s.rpc('clips.echo', { ...args, repeats: 0 })).error?.code, -32602);
   }));
+
+test('thin keeps every other note, or only the notes on the beat', () =>
+  withServer([], async (s) => {
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Hats' });
+    const hit = (start) => ({ start, length: 0.25, pitch: 42, velocity: 0.8 });
+    const clip = await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 4, notes: [0, 0.5, 1, 1.5, 2, 2.75, 3].map(hit) });
+    const args = { track: keys.id, clip: clip.id };
+    const beats = await ok(s, 'clips.thin', { ...args, keep: 'onBeats' });
+    assert.equal(beats.removed, 3);
+    assert.deepEqual(beats.clip.notes.map((n) => n.start), [0, 1, 2, 3]);
+    const half = await ok(s, 'clips.thin', args);
+    assert.equal(half.removed, 2);
+    assert.deepEqual(half.clip.notes.map((n) => n.start), [0, 2]);
+    await ok(s, 'project.undo', {});
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'tracks.get', { track: keys.id })).clips[0].notes.length, 7);
+    assert.equal((await ok(s, 'clips.thin', { ...args, notes: [] })).removed, 0);
+    assert.equal((await s.rpc('clips.thin', { ...args, keep: 'most' })).error?.code, -32602);
+  }));

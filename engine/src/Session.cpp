@@ -1997,6 +1997,15 @@ int Session::keepClipNoteLine(const std::string& trackId, const std::string& cli
                          [&](std::vector<ClipNote>& notes) { return keepNoteLine(notes, which, line); });
 }
 
+int Session::thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which) {
+    const TrackModel* m = findModel(trackId);
+    double offset = 0.0;
+    if (m)
+        for (const auto& c : m->clips)
+            if (c.id == clipId) offset = c.start - c.offset;
+    return editClipNotes(trackId, clipId, "Thin out", [&](std::vector<ClipNote>& notes) { return thinNotes(notes, which, keep, offset); });
+}
+
 int Session::fitClipToChords(const std::string& trackId, const std::string& clipId, const std::vector<int>& which) {
     const TrackModel* m = findModel(trackId);
     const ClockModel* clock = m ? findClockModel(m->clock) : nullptr;

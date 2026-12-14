@@ -665,6 +665,10 @@ public:
     // Keeps the top or the bottom line of a MIDI clip's notes (keepNoteLine).
     // Returns how many notes went away, -1 when it is not a MIDI clip.
     int keepClipNoteLine(const std::string& trackId, const std::string& clipId, NoteLine line, const std::vector<int>& which = {});
+    // Thins a MIDI clip's notes out (thinNotes): every other place, or only
+    // the notes on the clock's beats. Returns how many notes went away, -1
+    // when it is not a MIDI clip.
+    int thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which = {});
     // Fit to the chords: moves a MIDI clip's notes onto the chords along its
     // track's clock (see fitNotesToChords). One undo step. Returns how many
     // moved; -1 when there is no such MIDI clip or the clock has no chords.

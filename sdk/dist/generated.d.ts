@@ -2245,6 +2245,23 @@ export type ClipsKeepLineResult = {
     removed: number;
     clip: Clip;
 };
+/** Parameters of clips.thin. */
+export interface ClipsThinParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** What stays. Default `everyOther`. */
+    keep?: "everyOther" | "onBeats";
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.thin. */
+export type ClipsThinResult = {
+    /** How many notes went away. */
+    removed: number;
+    clip: Clip;
+};
 /** Parameters of clips.fitToChords. */
 export interface ClipsFitToChordsParams {
     /** The track's id. */
@@ -5139,6 +5156,10 @@ export interface Methods {
         params: ClipsKeepLineParams;
         result: ClipsKeepLineResult;
     };
+    "clips.thin": {
+        params: ClipsThinParams;
+        result: ClipsThinResult;
+    };
     "clips.fitToChords": {
         params: ClipsFitToChordsParams;
         result: ClipsFitToChordsResult;
@@ -6511,6 +6532,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         keepLine: (params: ClipsKeepLineParams) => Promise<ClipsKeepLineResult>;
+        /**
+         * Thin a MIDI clip's notes out: every other one, or only those on the beat.
+         * `everyOther` takes the notes (or `notes`) place by place, where notes starting within 1/64 of a quarter of each other are one place so a chord stays whole, and removes every second place; the first stays. `onBeats` removes every note that does not start within 1/32 of a whole quarter of the track's clock. Use it for a sparser copy of a busy part: a breakdown, a half-time hat. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        thin: (params: ClipsThinParams) => Promise<ClipsThinResult>;
         /**
          * Fit a MIDI clip's notes to the chords along its track's clock.
          * Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.

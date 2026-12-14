@@ -121,6 +121,16 @@ int joinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {});
 enum class NoteLine { Top, Bottom };
 int keepNoteLine(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteLine line = NoteLine::Top);
 
+// Thin a part out. EveryOther: the notes worked on are taken place by place
+// (notes starting within 1/64 of a quarter of each other are one place, so
+// a chord stays whole) and every second place goes, the first stays.
+// OnBeats: a note goes unless it starts within 1/32 of a whole quarter of
+// the clock; `offset` is where the notes' zero lies on the clock (the clip's
+// start less its offset). Returns how many notes went away.
+enum class NoteThin { EveryOther, OnBeats };
+int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteThin keep = NoteThin::EveryOther,
+              double offset = 0.0);
+
 // Mirror. Time: the notes play backwards within the stretch they cover (from
 // the first start to the last end), each keeping its length, and a note's own
 // expression runs backwards with it. Pitch: the line turns upside down around

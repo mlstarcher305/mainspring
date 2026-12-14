@@ -616,3 +616,33 @@ TEST_CASE("echo: each note comes again softer, stops at the end and skips a take
     CHECK(echoNotes(one, {}, 0.0, 2, 0.6) == 0);
     CHECK(echoNotes(one, {}, 1.0, 0, 0.6) == 0);
 }
+
+TEST_CASE("thin: every other place goes with its chord, or only the notes on the beat stay") {
+    using namespace signalbox;
+    auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 0.25;
+        n.pitch = pitch;
+        return n;
+    };
+    // Eighths, the second one a chord played a hair apart, out of order in the list.
+    std::vector<ClipNote> notes = {note(1.0, 60), note(0.0, 60), note(0.5, 64), note(0.505, 67), note(1.5, 62)};
+    CHECK(thinNotes(notes, {}, NoteThin::EveryOther) == 3);
+    REQUIRE(notes.size() == 2);
+    CHECK(notes[0].start == doctest::Approx(1.0));
+    CHECK(notes[1].start == doctest::Approx(0.0));
+
+    // On the beat: the clip's notes start half a quarter into the clock, so 0.5 and 1.5 are the beats.
+    std::vector<ClipNote> hats = {note(0.0, 42), note(0.5, 42), note(1.0, 42), note(1.52, 42), note(2.25, 42)};
+    CHECK(thinNotes(hats, {}, NoteThin::OnBeats, 0.5) == 3);
+    REQUIRE(hats.size() == 2);
+    CHECK(hats[0].start == doctest::Approx(0.5));
+    CHECK(hats[1].start == doctest::Approx(1.52));
+    // Only the chosen notes are counted and thinned.
+    std::vector<ClipNote> some = {note(0.0, 60), note(1.0, 60), note(2.0, 60), note(3.0, 60)};
+    CHECK(thinNotes(some, {1, 2, 3}, NoteThin::EveryOther) == 1);
+    REQUIRE(some.size() == 3);
+    CHECK(some[2].start == doctest::Approx(3.0));
+    CHECK(thinNotes(some, {0}, NoteThin::EveryOther) == 0);
+}

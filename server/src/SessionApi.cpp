@@ -1126,6 +1126,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const NoteLine line = p.value("line", std::string("top")) == "bottom" ? NoteLine::Bottom : NoteLine::Top;
         return json{{"removed", std::max(0, session_.keepClipNoteLine(t, c, line, which))}, {"clip", clipById(t, c)}};
     });
+    api_.on("clips.thin", [this, whichNotes](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        std::vector<int> which;
+        if (!whichNotes(p, which)) return json{{"removed", 0}, {"clip", clipById(t, c)}};
+        const NoteThin keep = p.value("keep", std::string("everyOther")) == "onBeats" ? NoteThin::OnBeats : NoteThin::EveryOther;
+        return json{{"removed", std::max(0, session_.thinClipNotes(t, c, keep, which))}, {"clip", clipById(t, c)}};
+    });
     api_.on("clips.setVelocities", [this, whichNotes](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
