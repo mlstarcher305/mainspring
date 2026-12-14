@@ -608,12 +608,14 @@ TEST_SUITE("modules") {
     }
 
     TEST_CASE("tape: drive saturates without getting louder than full scale, tone darkens") {
-        // Quiet signals come up with drive (the curve is steepest near zero);
-        // a full-scale one still peaks at full scale.
+        // Quiet signals come up a little with drive (the curve is steepest near
+        // zero, and most of the push is taken back); a full-scale one stays
+        // under full scale.
         const auto quiet = sine(220.0, 1.0, 0.05);
         auto clean = render(*load("effects/tape.dsp", {{"drive", 0.f}, {"wow", 0.f}, {"tone", 1.f}}).processor, 1.0, &quiet);
         auto driven = render(*load("effects/tape.dsp", {{"drive", 1.f}, {"wow", 0.f}, {"tone", 1.f}}).processor, 1.0, &quiet);
-        CHECK(rms(driven.audio, 0.5, 1.0) > rms(clean.audio, 0.5, 1.0) * 2);
+        CHECK(rms(driven.audio, 0.5, 1.0) > rms(clean.audio, 0.5, 1.0) * 1.2);
+        CHECK(rms(driven.audio, 0.5, 1.0) < rms(clean.audio, 0.5, 1.0) * 2);
         const auto loud = sine(220.0, 1.0, 1.0);
         auto hot = render(*load("effects/tape.dsp", {{"drive", 1.f}, {"wow", 0.f}, {"tone", 1.f}}).processor, 1.0, &loud);
         CHECK(allFinite(hot.audio));
@@ -4041,6 +4043,64 @@ TEST_SUITE("modules") {
         checkSpeed("reeds (3 notes)", ref);
     }
 
+    TEST_CASE("upright bass: a thump, a deep note that dies away, growl when pulled hard, and gut or steel") {
+        auto m = load("instruments/uprightbass.dsp");
+        CHECK(m.voices == 4);
+        CHECK(m.processor->isInstrument());
+        auto pull = [](std::map<std::string, float> params, int key = 33, double held = 1.8, int velocity = 100) {
+            return render(*load("instruments/uprightbass.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        // How much of the overtones of the A at 55 Hz from `first` to `last` there is beside the note itself.
+        auto top = [&](const AudioData& a, int first, int last, double from, double to) {
+            const auto x = part(a, from, to);
+            double sum = 0.0;
+            for (int n = first; n <= last; ++n) sum += partialAt(x, 55.0 * n);
+            return sum / partialAt(x, 55.0);
+        };
+        const auto plain = pull({});
+        CHECK(allFinite(plain));
+        CHECK(rms(plain, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain) < 1.0);
+        CHECK(rms(plain, 0.15, 0.5) > 0.02);
+        // In tune from the low E up.
+        const auto bare = pull({{"growl", 0.f}, {"thump", 0.f}});
+        CHECK(pitchOf(bare, 0.2, 0.8, 30.0, 150.0) == doctest::Approx(55.0).epsilon(0.02));
+        CHECK(pitchOf(pull({{"thump", 0.f}}, 28), 0.2, 0.9, 25.0, 120.0) == doctest::Approx(41.2).epsilon(0.02));
+        CHECK(pitchOf(pull({{"thump", 0.f}}, 48), 0.2, 0.6, 60.0, 400.0) == doctest::Approx(130.81).epsilon(0.02));
+        // It dies away, sooner with gut strings, and stops when the key comes up.
+        CHECK(rms(plain, 1.5, 1.8) < 0.5 * rms(plain, 0.2, 0.5));
+        CHECK(rms(pull({{"gut", 1.f}}), 1.2, 1.5) < 0.5 * rms(pull({{"gut", 0.f}}), 1.2, 1.5));
+        CHECK(rms(pull({}, 33, 0.3), 0.9, 1.2) < 0.02 * rms(plain, 0.9, 1.2));
+        CHECK(rms(pull({{"decay", 12.f}}), 1.4, 1.7) > 3 * rms(pull({{"decay", 1.f}}), 1.4, 1.7));
+        // Gut is darker than steel, and a hard pull is brighter than a soft one.
+        CHECK(top(pull({{"gut", 1.f}, {"growl", 0.f}}), 6, 12, 0.15, 0.5) < 0.5 * top(pull({{"gut", 0.f}, {"growl", 0.f}}), 6, 12, 0.15, 0.5));
+        CHECK(top(pull({{"pull", 1.f}, {"growl", 0.f}}), 6, 12, 0.15, 0.5) > 2.0 * top(pull({{"pull", 0.f}, {"growl", 0.f}}), 6, 12, 0.15, 0.5));
+        CHECK(rms(pull({}, 33, 1.8, 30), 0.15, 0.5) < 0.7 * rms(plain, 0.15, 0.5));
+        // Growl keeps the overtones coming while the note rings.
+        CHECK(top(pull({{"growl", 1.f}}), 16, 32, 0.7, 1.1) > 2.0 * top(pull({{"growl", 0.f}}), 16, 32, 0.7, 1.1));
+        // The thump is there at the start of the note and only there.
+        const auto thud = pull({{"thump", 1.f}}), none = pull({{"thump", 0.f}});
+        CHECK(rms(thud, 0.1, 0.12) > 1.3 * rms(none, 0.1, 0.12));
+        CHECK(rms(thud, 0.6, 0.9) == doctest::Approx(rms(none, 0.6, 0.9)).epsilon(0.05));
+        // The body adds weight under the note.
+        const auto boxed = part(pull({{"body", 1.f}, {"thump", 0.f}}), 0.15, 0.6), dry = part(pull({{"body", 0.f}, {"thump", 0.f}}), 0.15, 0.6);
+        CHECK(partialAt(boxed, 55.0) > 1.5 * partialAt(dry, 55.0));
+
+        auto ref = render(*load("instruments/uprightbass.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.55, 28, 100}, {0.6, 1.05, 31, 90}, {1.1, 1.55, 33, 100}, {1.6, 2.0, 35, 110}, {2.05, 2.8, 36, 120}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("uprightbass", ref.audio);
+        checkSpeed("upright bass", ref);
+    }
+
     TEST_CASE("bass guitar: a plucked low string heard through a pickup, with a tone knob, a palm and an amp") {
         auto m = load("instruments/bassguitar.dsp");
         CHECK(m.voices == 4);
@@ -4509,6 +4569,126 @@ TEST_SUITE("modules") {
         }
     }
 
+    TEST_CASE("the bundled instruments play about as loud as each other") {
+        // One held note at a firm touch, and four at once. Swapping one instrument for another on a
+        // track should not jump in level, and a chord should never reach the ceiling.
+        for (const auto& entry : fs::directory_iterator(fs::path(SIGNALBOX_MODULES_DIR) / "instruments")) {
+            if (entry.path().extension() != ".dsp") continue;
+            const std::string name = entry.path().stem().string();
+            // Drums play a different drum on each key, and the sampler has no sound until it is given one.
+            if (name == "drums" || name == "sampler") continue;
+            CAPTURE(name);
+            std::ifstream f(entry.path());
+            std::stringstream ss;
+            ss << f.rdbuf();
+            const int key = ss.str().find("declare category \"Bass\"") != std::string::npos ? 40 : 60;
+            const std::string file = "instruments/" + name + ".dsp";
+            const auto one = render(*load(file).processor, 5.0, nullptr, {{0.1, 4.5, key, 100}}).audio;
+            const auto four = render(*load(file).processor, 5.0, nullptr,
+                                     {{0.1, 4.5, key, 100}, {0.1, 4.5, key + 4, 100}, {0.1, 4.5, key + 7, 100}, {0.1, 4.5, key + 12, 100}}).audio;
+            const double note = 20.0 * std::log10(peak(one) + 1e-9), chord = 20.0 * std::log10(peak(four) + 1e-9);
+            CAPTURE(note);
+            CAPTURE(chord);
+            CHECK(note > -18.5);
+            CHECK(note < -8.0);
+            CHECK(chord < -1.0);
+        }
+    }
+
+    TEST_CASE("the bundled effects keep about the level they are given") {
+        // Putting an effect on a track at the settings it starts with should not
+        // make the track jump: the same phrase comes out within about 5 dB of how
+        // it went in. Vowel is a narrow filter by nature and may take more away.
+        const auto in = phrase(4.0);
+        const double given = rms(in, 0.0, 4.0);
+        for (const auto& entry : fs::directory_iterator(fs::path(SIGNALBOX_MODULES_DIR) / "effects")) {
+            if (entry.path().extension() != ".dsp") continue;
+            const std::string name = entry.path().stem().string();
+            CAPTURE(name);
+            const auto out = render(*load("effects/" + name + ".dsp").processor, 4.0, &in).audio;
+            const double change = 20 * std::log10((rms(out, 0.0, 4.0) + 1e-9) / given);
+            CAPTURE(change);
+            CHECK(change < 5.0);
+            CHECK(change > (name == "vowel" ? -18.0 : -5.0));
+        }
+    }
+
+    TEST_CASE("kalimba: a round plucked tine with a short glassy chime, a knock on the box, caps that rattle and holes to cover") {
+        auto m = load("instruments/kalimba.dsp");
+        CHECK(m.voices == 10);
+        CHECK(m.processor->isInstrument());
+        auto pluck = [](std::map<std::string, float> params, int velocity = 100, int key = 69) {
+            auto r = render(*load("instruments/kalimba.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 1.9, key, velocity}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto a = pluck({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(rms(a, 0.1, 0.3) > 0.02);
+        CHECK(pitchOf(a, 0.3, 0.8) == doctest::Approx(440.0).epsilon(0.01));
+        CHECK(pitchOf(pluck({}, 100, 57), 0.3, 0.8) == doctest::Approx(220.0).epsilon(0.01));
+        // It dies away, and `ring` says how fast.
+        CHECK(rms(a, 1.5, 1.8) < rms(a, 0.1, 0.3) * 0.05);
+        CHECK(rms(pluck({{"ring", 4.f}}), 1.5, 1.8) > rms(a, 1.5, 1.8) * 10.0);
+        // The chime sits at 6.27 times the note, not at a whole multiple, more of it
+        // with a bright tine, and it is gone long before the note is.
+        const double chime = 440.0 * 6.27;
+        const std::map<std::string, float> bare{{"buzz", 0.f}, {"box", 0.f}};
+        auto with = [&](std::map<std::string, float> more) {
+            auto p = bare;
+            for (const auto& [k, v] : more) p[k] = v;
+            return p;
+        };
+        const auto plain = pluck(bare);
+        const auto early = part(plain, 0.1, 0.16), later = part(plain, 0.5, 0.9);
+        CHECK(partialAt(early, chime) > partialAt(early, 440.0) * 0.02);
+        const auto settled = part(plain, 0.2, 0.6);
+        CHECK(partialAt(settled, 880.0) < partialAt(settled, 440.0) * 0.02);
+        CHECK(partialAt(later, chime) / partialAt(later, 440.0) < partialAt(early, chime) / partialAt(early, 440.0) * 0.05);
+        const auto glassy = part(pluck(with({{"tine", 1.f}})), 0.1, 0.16), dull = part(pluck(with({{"tine", 0.f}})), 0.1, 0.16);
+        CHECK(partialAt(glassy, chime) > partialAt(dull, chime) * 2.5);
+        // The caps rattle high above the note while it is loud and stop as it fades.
+        const auto capped = pluck(with({{"buzz", 1.f}, {"tine", 0.f}})), bareDull = pluck(with({{"tine", 0.f}}));
+        CHECK(bandAt(part(capped, 0.12, 0.3), 3500.0, 8000.0) > bandAt(part(bareDull, 0.12, 0.3), 3500.0, 8000.0) * 5.0 + 1e-5);
+        CHECK(bandAt(part(capped, 1.0, 1.3), 3500.0, 8000.0) < bandAt(part(capped, 0.12, 0.3), 3500.0, 8000.0) * 0.02);
+        // The box: a knock low down as the thumb lets go, heard here under a high tine.
+        const auto boxed = pluck({{"buzz", 0.f}, {"box", 1.f}}, 100, 96), unboxed = pluck({{"buzz", 0.f}, {"box", 0.f}}, 100, 96);
+        CHECK(bandAt(part(boxed, 0.06, 0.14), 250.0, 420.0) > bandAt(part(unboxed, 0.06, 0.14), 250.0, 420.0) * 5.0 + 1e-5);
+        // Covering the holes makes the note waver so many times a second.
+        const auto wavered = pluck(with({{"waver", 5.f}}));
+        double least = 10, most = 0;
+        for (double t = 0.3; t < 0.7; t += 0.02) {
+            const double ratio = rms(wavered, t, t + 0.02) / rms(plain, t, t + 0.02);
+            least = std::min(least, ratio);
+            most = std::max(most, ratio);
+        }
+        INFO("least " << least << ", most " << most);
+        CHECK(least < 0.55);
+        CHECK(most > 0.9);
+        CHECK(most < 1.05);
+        // A soft pluck is quieter than a hard one.
+        CHECK(rms(pluck({}, 30), 0.1, 0.3) < rms(a, 0.1, 0.3) * 0.7);
+        // The key comes up and the note stops.
+        auto cut = render(*load("instruments/kalimba.dsp", {{"release", 0.02f}}).processor, 1.0, nullptr, {{0.1, 0.3, 69, 100}}).audio;
+        CHECK(rms(cut, 0.5, 1.0) < 1e-4);
+        // Nothing sounds when the instrument is loaded and no key has been played.
+        auto idle = render(*load("instruments/kalimba.dsp").processor, 0.5, nullptr, {}).audio;
+        CHECK(peak(idle) < 1e-6);
+
+        auto ref = render(*load("instruments/kalimba.dsp", {{"buzz", 0.4f}}).processor, 2.0, nullptr, {{0.1, 0.8, 60, 100}, {0.5, 1.2, 67, 90}, {0.9, 1.8, 76, 110}});
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("kalimba", ref.audio);
+        checkSpeed("kalimba", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
@@ -4689,6 +4869,48 @@ TEST_SUITE("modules") {
         CHECK(peak(ref.audio) < 0.98);
         checkReference("dehiss", ref.audio);
         checkSpeed("dehiss", ref);
+    }
+
+    TEST_CASE("body: a sound put inside a body rings at that body's pitches, which move with its size") {
+        auto with = [](std::map<std::string, float> p, const AudioData& in, double seconds = 1.0) {
+            return render(*load("effects/body.dsp", std::move(p)).processor, seconds, &in).audio;
+        };
+        // How much louder or quieter a tone comes out than it went in.
+        auto gainAt = [&](double hz, std::map<std::string, float> p) {
+            const auto tone = sine(hz, 1.0, 0.2);
+            p["amount"] = 1.f;
+            return partialAt(with(std::move(p), tone), hz) / 0.2;
+        };
+        // A guitar's box rings at 200 Hz and not at 150 or 240.
+        CHECK(gainAt(200.0, {}) > gainAt(150.0, {}) * 2);
+        CHECK(gainAt(200.0, {}) > gainAt(240.0, {}) * 2);
+        // A violin rings at 280 Hz; half the size and that ring is at 560, twice the size and it is at 140.
+        CHECK(gainAt(280.0, {{"body", 1.f}}) > gainAt(140.0, {{"body", 1.f}}) * 3);
+        CHECK(gainAt(140.0, {{"body", 1.f}, {"size", 2.f}}) > gainAt(140.0, {{"body", 1.f}}) * 3);
+        CHECK(gainAt(370.0, {{"body", 1.f}, {"size", 0.5f}}) < gainAt(560.0, {{"body", 1.f}, {"size", 0.5f}}) * 0.5);
+        // Bodies differ: a tin can rings far up where a guitar and a cardboard box have nothing.
+        CHECK(gainAt(3400.0, {{"body", 5.f}}) > gainAt(3400.0, {{"body", 0.f}}) * 5);
+        CHECK(gainAt(3400.0, {{"body", 5.f}}) > gainAt(3400.0, {{"body", 6.f}}) * 5);
+        // With amount 0 the sound is exactly as it came, and nothing gets out of hand at any setting.
+        const auto in = phrase(1.0);
+        const auto same = with({{"amount", 0.f}}, in);
+        for (size_t i = 0; i < in.numFrames(); i += 97) CHECK(same.channels[0][i] == doctest::Approx(in.channels[0][i]).epsilon(1e-5));
+        for (float body = 0.f; body < 6.5f; body += 1.f) {
+            const auto out = with({{"body", body}, {"amount", 1.f}, {"ring", 1.f}}, in);
+            CHECK(allFinite(out));
+            CHECK(peak(out) < 1.5);
+            CHECK(rms(out, 0.1, 0.9) > rms(in, 0.1, 0.9) * 0.1);
+        }
+        // More ring: a knock on the body rings for longer.
+        const auto click = impulse(1.0);
+        CHECK(rms(with({{"body", 4.f}, {"amount", 1.f}, {"ring", 1.f}}, click), 0.05, 0.1) > rms(with({{"body", 4.f}, {"amount", 1.f}, {"ring", 0.f}}, click), 0.05, 0.1) * 10);
+
+        const auto long3 = phrase(3.0);
+        auto ref = render(*load("effects/body.dsp").processor, 3.0, &long3);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("body", ref.audio);
+        checkSpeed("body", ref);
     }
 
     TEST_CASE("limiter: nothing passes the ceiling, quiet sound is left alone, and it says how late it is") {

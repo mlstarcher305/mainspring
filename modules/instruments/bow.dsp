@@ -82,7 +82,7 @@ with {
 
 voice = (string * (1 + rosin * 3) + rosin) * held : wood;
 
-process = voice * (0.35 + 0.65 * gain) * (1 + 0.4 * pressure) * 0.22;
+process = voice * (0.35 + 0.65 * gain) * (1 + 0.4 * pressure) * 0.6;
 
 // Runs once after all voices are mixed: the volume and a soft ceiling.
 effect = *(volume) : ma.tanh <: _, _;

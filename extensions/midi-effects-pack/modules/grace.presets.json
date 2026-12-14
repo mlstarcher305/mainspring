@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "From below", "values": {} },
+    { "name": "From above", "values": { "from": 1 } },
+    { "name": "Scoop into the phrase", "values": { "on": 1, "length": 90, "level": 0.6 } },
+    { "name": "Piper's cut", "values": { "from": 2, "length": 25, "level": 1 } },
+    { "name": "Quick flick", "values": { "length": 30, "level": 0.5 } },
+    { "name": "Slow lean", "values": { "from": 1, "length": 160, "level": 0.9 } },
+    { "name": "From a third below", "values": { "from": -2, "length": 70 } }
+  ]
+}

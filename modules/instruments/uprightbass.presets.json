@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Walking bass", "values": {} },
+    { "name": "Gut strings, old record", "values": { "gut": 1, "thump": 0.8, "growl": 0.15, "decay": 2.5 } },
+    { "name": "Steel, long notes", "values": { "gut": 0, "decay": 8, "growl": 0.2, "release": 0.4 } },
+    { "name": "Growling", "values": { "pull": 0.9, "growl": 1, "gut": 0.1, "decay": 5 } },
+    { "name": "Soft ballad", "values": { "pull": 0.2, "growl": 0, "thump": 0.3, "decay": 5 } },
+    { "name": "Rockabilly slap", "values": { "pull": 1, "thump": 1, "growl": 0.6, "gut": 0.8, "decay": 1.5, "release": 0.08 } },
+    { "name": "All body", "values": { "body": 1, "pull": 0.4, "growl": 0.1 } },
+    { "name": "Dry, close microphone", "values": { "body": 0.2, "thump": 0.7, "growl": 0.5 } }
+  ]
+}

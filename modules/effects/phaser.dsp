@@ -47,7 +47,7 @@ shifted(offset) = (+ : seq(i, 6, stage(offset))) ~ *(feedback);
 side(offset) = _ <: _, shifted(offset) : mixed
 with {
     // Equal parts original and shifted give the deepest notches.
-    mixed(dry, wet) = dry * (1 - mix * 0.5) + wet * mix * 0.5;
+    mixed(dry, wet) = (dry * (1 - mix * 0.5) + wet * mix * 0.5) * (1 + 0.45 * mix);
 };
 
 process = side(0), side(0.25 * spread);

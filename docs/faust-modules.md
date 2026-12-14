@@ -17,6 +17,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | 808 Bass | `modules/instruments/bass808.dsp` | The long booming bass of hip-hop: a sine that drops onto its note like a kick and rings for seconds, with drive for small speakers and slides between notes |
 | Bass Guitar | `modules/instruments/bassguitar.dsp` | Electric bass: fingered or picked, neck or bridge pickup, a tone knob, palm mutes and an amp that growls, 4 voices |
+| Upright Bass | `modules/instruments/uprightbass.dsp` | A double bass played with the fingers: thump, a deep woody note, growl when pulled hard, steel or gut strings, 4 voices |
 | Strings | `modules/instruments/strings.dsp` | String machine pad: slow swell, long release and an ensemble that turns plain waves into a section, 12 voices |
 | Drone | `modules/instruments/drone.dsp` | Long, slowly moving pure tones for beds and swells: each tone wanders in pitch and level, attacks up to 20 seconds, 8 voices |
 | Bells | `modules/instruments/bells.dsp` | Struck metal that rings on: church bell, tubular chimes, handbells and a singing bowl, each pitch slowly warbling, 8 voices |
@@ -33,6 +34,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
+| Kalimba | `modules/instruments/kalimba.dsp` | A thumb piano: round steel notes with a glassy chime, a knock on the box and caps that rattle, 10 voices |
 | Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
@@ -91,6 +93,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Rotary | `modules/effects/rotary.dsp` | A cabinet with a turning horn and drum: stop, slow or fast, with the wind-up between them, drive and two microphones |
 | Exciter | `modules/effects/exciter.dsp` | Adds overtones above the top of the sound, for air and presence an EQ cannot give: frequency, drive, amount, listen |
 | Bass Enhancer | `modules/effects/bassenhancer.dsp` | Adds overtones above the bass so it is heard on small speakers that cannot play the bottom itself |
+| Body | `modules/effects/body.dsp` | Puts a sound inside a guitar, violin, cello, piano, drum shell, tin can or cardboard box by ringing at the pitches that body has |
 | Ring Mod | `modules/effects/ringmod.dsp` | Ring modulator and frequency shifter: bells, robots, shimmer and metal (mode, frequency, spread, mix) |
 | Resonator | `modules/effects/resonator.dsp` | Four tuned strings that ring a chord when sound passes through (note, chord, decay, tone, spread, mix) |
 | Pitch Shifter | `modules/effects/pitch.dsp` | Moves the sound up or down in pitch without changing its length (pitch, fine, grain, feedback, mix) |
@@ -350,6 +353,25 @@ notes at once.
 | roll | 0 to 16 Hz | 0 | Holding a key hits the note again this many times a second, the players' tremolo for long notes; 0 = one hit |
 | pan | 0 to 1 | 0.3 | Which drum: 0 a lead pan (bright and short), 1 bass pans (round and long) |
 | release | 0.01 to 3 s | 0.3 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) or sliding up (timbre) brightens that note.
+
+### Kalimba
+
+The thumb piano: steel tines on a small wooden box, plucked with the thumbs. A tine is a bar held at one end,
+so above its note it rings at about 6.3 and 17.5 times the pitch, a glassy chime that is gone in a moment and
+leaves a soft, round note. The thumb leaving the tine knocks on the box, and bottle caps on the box rattle
+along while a note is loud, as on an mbira. Up to 10 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| tine | 0 to 1 | 0.5 | How bright the pluck is: how much of the chime above the note |
+| ring | 0.1 to 6 s | 1.4 | How long a note rings; high tines ring for less time than low ones |
+| buzz | 0 to 1 | 0.15 | How much the caps on the box rattle while a note is loud; 0 takes them off |
+| box | 0 to 1 | 0.5 | How much of the wooden box is heard as the thumb lets go |
+| waver | 0 to 10 Hz | 0 | Covering and uncovering the holes in the box this many times a second, which makes the note waver; 0 = left open |
+| release | 0.01 to 3 s | 0.8 | How fast a note stops when the key comes up |
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressing harder on a key (pressure) or sliding up (timbre) brightens that note.
@@ -639,6 +661,26 @@ An electric bass: a heavy string, plucked with a finger or a pick and heard thro
 
 A harder key is louder and brighter. With note expression, pressing on a held note damps it like a finger laid
 on the string. Up to 4 notes at once, so a note can ring on under the next as it does across two strings.
+
+### Upright Bass
+
+A double bass played with the fingers, as in jazz, folk and old soul records. There is the thump of the
+finger and the string landing on the fingerboard, then a deep note that dies away sooner than a bass guitar's
+would. Pulled hard, the string rattles against the fingerboard as it rings, which players call growl: the tip
+of each swing is knocked flat, and that keeps the overtones coming while the note lasts.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pull | 0 to 1 | 0.5 | How far the string is pulled: soft and round to hard and woody |
+| growl | 0 to 1 | 0.3 | How much the string rattles against the fingerboard |
+| thump | 0 to 1 | 0.5 | How loud the finger and the fingerboard are at the start of a note |
+| decay | 0.3 to 15 s | 4 | How long an open A string rings; higher notes ring for less |
+| gut | 0 to 1 | 0.3 | 0 steel strings (long, clear), 1 gut strings (short, dark, thuddy) |
+| body | 0 to 1 | 0.6 | How much of the hollow body is heard |
+| release | 0.01 to 3 s | 0.15 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Sliding up on a note (MPE timbre) pulls that note harder, and pressing on it damps it. Kind: Bass.
 
 ### 808 Bass
 
@@ -1279,6 +1321,23 @@ under the ceiling passes exactly as it came. Pushed hard it is a distortion.
 Turn `listen` on and bring `gain` up until you hear short ticks on the hits and nothing between them, then turn
 it off. If what you hear with `listen` on has pitch or words in it, it is cutting too much.
 
+### Body
+
+Puts a sound inside something. Every hollow thing rings at a handful of pitches of its own, and those are
+what make a string sound like an instrument and not like a wire. Each body here is five such rings, a little
+of the sound itself and a roof over the top. A plain synth or the Electric Guitar gets wood around it; a drum
+loop through the tin can is a different thing altogether.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| body | Guitar, Violin, Cello, Piano, Drum shell, Tin can, Cardboard box | Guitar | What the sound is put inside |
+| size | 0.5 to 2 | 1 | How big it is: at 2 every ring is an octave lower, at 0.5 an octave higher |
+| ring | 0 to 1 | 0.5 | How long its pitches ring on |
+| amount | 0 to 1 | 0.6 | 0 the sound exactly as it came, 1 only what comes out of the body |
+
+The rings are fixed pitches and do not follow the notes played, as on a real instrument, so some notes come
+out stronger than others. If one note booms, change `size` a little.
+
 ### Plate
 
 A plate reverb: no room and no early echoes, just a dense tail that starts at once and fades evenly. Use it on
@@ -1652,6 +1711,18 @@ SIGNALBOX_UPDATE_REFERENCES=1 ctest --test-dir build -R faust.modules
 ```
 
 then listen to the new files before committing them.
+
+The bundled instruments are also kept about as loud as each other, so swapping one for another on a track does
+not jump in level. One held note at velocity 100 (middle C, or the E below the bass clef for a bass) has to
+peak between -18.5 and -8 dBFS with the instrument's own settings, and four notes at once have to stay under
+-1 dBFS. A new instrument in `modules/instruments/` is checked the same way; set its level inside the voice and
+leave `volume` near -6 to -9 dB so the knob has room both ways.
+
+Effects are held to a similar rule, so adding one to a track does not make the track jump. With the settings an
+effect starts with, a played phrase has to come out within 5 dB of the level it went in at (Vowel, a narrow
+filter, may take away more). A new effect in `modules/effects/` is checked the same way; make up for what a
+drive or a filter does to the level inside the effect and leave its `level` or `mix` knob where it would
+naturally sit.
 
 ## Licences
 

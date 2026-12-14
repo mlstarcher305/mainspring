@@ -54,6 +54,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Bass | Acid, Square acid, Sub, Round, Pluck, Growl, Long slide |
 | 808 Bass | Long 808, Clean sub, Distorted, Short and punchy, Kick drum, Sliding, Very long, Tom |
 | Bass Guitar | Fingers, Picked, Motown thump, Bridge pickup growl, Deep and round, Palm muted pick, Rock, driven, Reggae, Long notes |
+| Upright Bass | Walking bass, Gut strings, old record, Steel, long notes, Growling, Soft ballad, Rockabilly slap, All body, Dry, close microphone |
 | Strings | Section, Slow pad, Bright ensemble, Solo line, Dark cellos, Glass |
 | Simple Synth | Start, Soft pad, Pluck, Hollow lead, Brass, Fat bass, Squelch |
 | Drone | Slow bed, Pure, Deep hum, Glass organ, Breath, Unsteady, Twenty second swell |
@@ -69,6 +70,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
 | Synth Pluck | Pluck, Trance arp, Soft bell pluck, Tight sequence, Acid tick, Hollow marimba, Wide and long, Deep stab |
 | Steel Pan | Tenor pan, Lead, bright, Double seconds, Bass pans, Rolled, for long notes, Slow roll, Soft sticks, Hammered |
+| Kalimba | Thumb piano, Mbira with caps, Clean and round, Glassy, Hand on the holes, Slow waver, Short and woody, Long tines |
 | Timpani | Felt mallets, Wooden sticks, Soft and far away, Roll for held keys, Slow funeral roll, Middle of the head, Damped by hand, Long hall notes |
 | Bow | Cello, Violin, Viola, warm, Double bass, bowed, Soft and far, Digging in, Fiddle, No vibrato, early music |
 | Air | Air, Glass rim, Blown bottle, Wind in the wires, Surf, Whisper choir, Thin whistle, Breath hits |
@@ -92,6 +94,7 @@ The bundled effects have them too:
 | Rotary | Slow, Fast, Brake, Overdriven, Guitar swirl, Gentle keys, Mono cabinet |
 | Exciter | Air, Presence, Open a dull voice, Wake an old sample, Crisp drums, Just a touch |
 | Bass Enhancer | Heard on a phone, Small speakers only, Follow the bass line, 808 that carries, Kick with a knock, Headroom back, Just a touch |
+| Body | Guitar box, Violin, Cello, Piano soundboard, Inside a drum, Tin can telephone, Cardboard box, Double bass, big, Ukulele, small |
 | Clipper | Shave the peaks, Drum group, louder, Snare crack, Soft knee on a mix, Hard and flat, 808 into the red, Square it off |
 | Plate | Vocal plate, Snare plate, Short splash, Long and dark, Bright shimmer, Drum room stand-in, Wash |
 | Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
@@ -218,6 +221,8 @@ of your own away. Choosing a preset is one undo step.
 | Pedal (pack) | Root underneath, Deep root, Soft, an octave up, Drone on D, Drone on A, High shimmer on the root |
 | Mirror (pack) | Upside down around D, Upside down, in the key, With the notes played, Both, in the key, Around middle C, Around a low D |
 | Bounce (pack) | Dropped ball, Ping pong ball, Heavy ball, Coin spinning down, One late knock, Flam |
+| Trill (pack) | Trill, Fast trill, From the note above, Mordent below, Tremolo in thirds, Octave shake, Slow rocking fifth |
+| Grace (pack) | From below, From above, Scoop into the phrase, Piper's cut, Quick flick, Slow lean, From a third below |
 
 Where they are kept:
 

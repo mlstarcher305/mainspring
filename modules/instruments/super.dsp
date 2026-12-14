@@ -74,7 +74,7 @@ fc = cutoff * pow(2, open) : max(20) : min(ma.SR * 0.42);
 q = 0.7 + resonance * resonance * 12;
 shape = fi.resonlp(fc, q, 1);
 
-loud = en.adsre(attack, decay, sustain, release, gate) * (0.4 + 0.6 * gain) * 0.3 / (1 + blend * 1.6);
+loud = en.adsre(attack, decay, sustain, release, gate) * (0.4 + 0.6 * gain) * 0.38 / (1 + blend * 1.6);
 process = waves : shape, shape : *(loud), *(loud);
 
 // Runs once after all voices are mixed: the volume and a soft ceiling so big

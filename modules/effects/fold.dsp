@@ -32,7 +32,7 @@ push = 1 + 11 * amount * amount;
 lean = symmetry * ma.PI / 4;
 // Off centre the wave reaches further one way; `room` keeps it inside full
 // scale, with a little over for what the filters add at the edges.
-room = 0.8 / (1 + abs(sin(lean)));
+room = 0.32 / (1 + abs(sin(lean)));
 folded(x) = (sin(x * push * ma.PI / 2 + lean) - sin(lean)) * room : fi.dcblocker : fi.lowpass(2, min(tone, ma.SR * 0.45));
 
 one(x) = x * (1 - mix) + folded(x) * mix * level;

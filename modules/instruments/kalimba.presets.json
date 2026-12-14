@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Thumb piano", "values": {} },
+    { "name": "Mbira with caps", "values": { "buzz": 0.7, "tine": 0.6, "box": 0.7 } },
+    { "name": "Clean and round", "values": { "buzz": 0, "tine": 0.2, "ring": 1.8 } },
+    { "name": "Glassy", "values": { "tine": 1, "buzz": 0, "box": 0.2, "ring": 2.2 } },
+    { "name": "Hand on the holes", "values": { "waver": 5, "buzz": 0, "ring": 2 } },
+    { "name": "Slow waver", "values": { "waver": 2, "ring": 2.6, "tine": 0.3 } },
+    { "name": "Short and woody", "values": { "ring": 0.5, "box": 1, "tine": 0.3, "release": 0.2 } },
+    { "name": "Long tines", "values": { "ring": 4, "tine": 0.4, "buzz": 0.05, "release": 2 } }
+  ]
+}
