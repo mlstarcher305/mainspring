@@ -212,6 +212,7 @@ of your own away. Choosing a preset is one undo step.
 | Legato (pack) | Joined up, Glide every note, End to end, no overlap, Long pedal notes, Short breath |
 | Pedal (pack) | Root underneath, Deep root, Soft, an octave up, Drone on D, Drone on A, High shimmer on the root |
 | Mirror (pack) | Upside down around D, Upside down, in the key, With the notes played, Both, in the key, Around middle C, Around a low D |
+| Bounce (pack) | Dropped ball, Ping pong ball, Heavy ball, Coin spinning down, One late knock, Flam |
 
 Where they are kept:
 

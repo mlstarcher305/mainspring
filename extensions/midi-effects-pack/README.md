@@ -1,6 +1,6 @@
 # MIDI effects pack
 
-An extension that brings sound modules instead of a program: eighteen WebAssembly
+An extension that brings sound modules instead of a program: nineteen WebAssembly
 MIDI effects that show up in every MIDI track's MIDI effects menu while the
 extension is on.
 
@@ -24,6 +24,7 @@ extension is on.
 | Legato | Every note is held until the next one starts, so a line drawn or played with gaps comes out joined up. With "Overlap" the old note is still down for a moment when the new one begins, which makes a mono synth such as Bass or Lead glide from one to the other. A note with nothing after it ends by itself after "Longest wait". Notes of a chord that are down together all stay until the next note. |
 | Pedal | While any key is held, one low note sounds under the playing, as an organist holds a pedal or a piper a drone. "Note" is the root of the clock's key, so the pedal follows key changes in the arrangement, or a note you choose; "Octave" says how low and "Level" how hard it plays next to your first key. It starts with the first key and ends when the last one comes up. Where the clock has no key its root counts as C. |
 | Mirror | Turns the keyboard upside down around "Middle note": a key so far above it plays the note as far below, so a rising tune falls and a major chord comes out as its minor reflection. "Keep to the key" moves the mirrored notes onto the nearest note of the clock's key, and "Plays" can sound the note you played as well. |
+| Bounce | Every note is played again and again like a dropped ball: each repeat comes sooner after the last and a little softer, until it comes to rest. "First bounce" is the time to the first repeat in milliseconds, "Springy" how much of each gap the next one keeps, and "Fade" how much of its loudness. Note echo repeats on the clock at even steps; Bounce keeps its own time. |
 
 Several of them come with presets, in a `NAME.presets.json` beside the
 `.wasm` file: see the Presets submenu of an effect's card, or
