@@ -189,6 +189,53 @@ int Session::chordsFromClip(const std::string& trackId, const std::string& clipI
     return setChords(clockId, std::move(all), error) ? written : 0;
 }
 
+double Session::tempoFromClip(const std::string& trackId, const std::string& clipId, int bars, std::string& error) {
+    const TrackModel* m = findModel(trackId);
+    const Clip* clip = nullptr;
+    if (m)
+        for (const auto& c : m->clips)
+            if (c.id == clipId) clip = &c;
+    if (!clip || clip->type != Clip::Type::Audio || !clip->audio || clip->sourceFrames <= 0) {
+        error = "No audio clip '" + clipId + "' on track '" + trackId + "'";
+        return 0.0;
+    }
+    if (bars < 1 || bars > 256) {
+        error = "bars runs from 1 to 256";
+        return 0.0;
+    }
+    const std::string clockId = m->clock;
+    double qpb = 4.0;
+    bool steady = false, linked = false;
+    for (const auto& info : state().clocks)
+        if (info.id == clockId) {
+            steady = !info.map || info.map->constantTempo();
+            linked = !info.linkedTo.empty();
+            qpb = (info.map ? info.map->meterAt(clip->start) : Meter{info.numerator, info.denominator}).quartersPerBar();
+        }
+    if (!steady) {
+        error = "The clock has tempo changes: take them out first, or set the tempo by hand";
+        return 0.0;
+    }
+    if (linked) {
+        error = "The clock is linked and takes its tempo from another: unlink it first";
+        return 0.0;
+    }
+    const double seconds = static_cast<double>(clip->sourceFrames) / clip->audio->sampleRate;
+    const double bpm = std::round(bars * qpb * 60.0 / seconds * 1000.0) / 1000.0;
+    if (!(bpm >= 20.0 && bpm <= 400.0)) {
+        error = "That would be " + std::to_string(static_cast<int>(std::lround(bpm))) + " BPM: choose a number of bars that gives 20 to 400";
+        return 0.0;
+    }
+    const bool follows = clip->stretch;
+    EditScope editScope(*this, "Tempo from clip");
+    if (!setTempo(clockId, bpm)) {
+        error = "The tempo could not be set";
+        return 0.0;
+    }
+    if (follows) setClipStretch(trackId, clipId, true, bpm);
+    return bpm;
+}
+
 bool Session::keyFromClip(const std::string& trackId, const std::string& clipId, std::string& error) {
     const TrackModel* m = findModel(trackId);
     const Clip* clip = nullptr;

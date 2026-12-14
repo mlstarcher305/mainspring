@@ -2010,6 +2010,13 @@ private:
         }
         if (c.type != Clip::Type::Midi) {
             m.addItem(11, "Edit audio...");
+            {
+                // Ids 25..29: the song's tempo from this clip's length.
+                juce::PopupMenu tempo;
+                const int counts[] = {1, 2, 4, 8, 16};
+                for (int i = 0; i < 5; ++i) tempo.addItem(25 + i, juce::String(counts[i]) + (counts[i] == 1 ? " bar" : " bars"));
+                m.addSubMenu("Set the tempo so this clip is", tempo);
+            }
             m.addItem(9, "Follow the track's tempo", true, c.stretch);
             m.addItem(10, "Source tempo...", c.stretch);
             if (c.stretch) m.addItem(5, c.loopLength > 0 ? "Stop looping" : "Loop its first bar");
@@ -2128,6 +2135,12 @@ private:
                 }
             }
             if (r == 4) safe->owner_.selectedClip_ = s.duplicateClip(t, clip.id, end);
+            if (r >= 25 && r <= 29) {
+                const int counts[] = {1, 2, 4, 8, 16};
+                std::string error;
+                const double bpm = s.tempoFromClip(t, clip.id, counts[r - 25], error);
+                safe->owner_.host_.log(bpm > 0.0 ? "Tempo " + juce::String(bpm, 2) + " BPM" : "Couldn't set the tempo: " + juce::String(error));
+            }
             if (r == 24) {
                 std::string error;
                 if (!s.keyFromClip(t, clip.id, error)) safe->owner_.host_.log("Couldn't tell the key: " + juce::String(error));

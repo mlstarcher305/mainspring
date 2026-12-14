@@ -1828,6 +1828,17 @@ export interface ClocksKeyFromClipParams {
 }
 /** Result of clocks.keyFromClip. */
 export type ClocksKeyFromClipResult = ClockState;
+/** Parameters of clocks.tempoFromClip. */
+export interface ClocksTempoFromClipParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How many bars the clip is. Default 1. */
+    bars?: number;
+}
+/** Result of clocks.tempoFromClip. */
+export type ClocksTempoFromClipResult = ClockState;
 /** Parameters of clocks.setTempoChanges. */
 export interface ClocksSetTempoChangesParams {
     /** The clock's id. */
@@ -4850,6 +4861,10 @@ export interface Methods {
         params: ClocksKeyFromClipParams;
         result: ClocksKeyFromClipResult;
     };
+    "clocks.tempoFromClip": {
+        params: ClocksTempoFromClipParams;
+        result: ClocksTempoFromClipResult;
+    };
     "clocks.setTempoChanges": {
         params: ClocksSetTempoChangesParams;
         result: ClocksSetTempoChangesResult;
@@ -6108,6 +6123,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         keyFromClip: (params: ClocksKeyFromClipParams) => Promise<ClocksKeyFromClipResult>;
+        /**
+         * Set a clock's tempo so that an audio clip lasts a number of bars.
+         * The way to start a song from a loop: say how many bars the audio clip is, and the clock its track follows gets the tempo at which that is true (bars of the meter where the clip starts). A clip that follows the tempo is given the new tempo as its source tempo too, so it plays at its own speed and fills the bars exactly. Refused for a clock with tempo changes or a linked clock, and when the tempo would fall outside 20 to 400 BPM. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        tempoFromClip: (params: ClocksTempoFromClipParams) => Promise<ClocksTempoFromClipResult>;
         /**
          * Set every tempo along a clock: speed-ups, slow-downs and ramps.
          * The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.

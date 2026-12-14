@@ -1600,6 +1600,80 @@ await ms.clocks.keyFromClip({ track: "drums", clip: "c1" });
 // error 1004
 ```
 
+### clocks.tempoFromClip
+
+Set a clock's tempo so that an audio clip lasts a number of bars. The way to start a song from a loop: say how many bars the audio clip is, and the clock its track follows gets the tempo at which that is true (bars of the meter where the clip starts). A clip that follows the tempo is given the new tempo as its source tempo too, so it plays at its own speed and fills the bars exactly. Refused for a clock with tempo changes or a linked clock, and when the tempo would fall outside 20 to 400 BPM. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `bars` | `number` | no | How many bars the clip is. Default 1. (≥ 1, ≤ 256) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, A 1.6 second sample as one bar of 7/8 (after clips.addAudio):
+
+```ts
+await ms.clocks.tempoFromClip({ track: "bells", clip: "c1", bars: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.tempoFromClip",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "bars": 1
+  }
+}
+```
+
+```json
+{
+  "id": "b",
+  "bpm": 131.25,
+  "meter": {
+    "numerator": 7,
+    "denominator": 8
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1
+}
+```
+
+Example, A MIDI clip has no length of its own to go by (after clips.addMidi):
+
+```ts
+await ms.clocks.tempoFromClip({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.tempoFromClip",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.setTempoChanges
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps. The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.

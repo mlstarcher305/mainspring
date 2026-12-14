@@ -895,6 +895,44 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_tempoFromClip",
+    "method": "clocks.tempoFromClip",
+    "description": "Set a clock's tempo so that an audio clip lasts a number of bars.\n\nThe way to start a song from a loop: say how many bars the audio clip is, and the clock its track follows gets the tempo at which that is true (bars of the meter where the clip starts). A clip that follows the tempo is given the new tempo as its source tempo too, so it plays at its own speed and fills the bars exactly. Refused for a clock with tempo changes or a linked clock, and when the tempo would fall outside 20 to 400 BPM. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A 1.6 second sample as one bar of 7/8): {\"track\":\"bells\",\"clip\":\"c1\",\"bars\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "bars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256,
+          "description": "How many bars the clip is. Default 1."
+        }
+      },
+      "required": [
+        "track",
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_setTempoChanges",
     "method": "clocks.setTempoChanges",
     "description": "Set every tempo along a clock: speed-ups, slow-downs and ramps.\n\nThe list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Ramp clock a from 120 to 140 over eight bars): {\"clock\":\"a\",\"tempos\":[{\"at\":0,\"bpm\":120,\"ramp\":true},{\"at\":32,\"bpm\":140}]}",

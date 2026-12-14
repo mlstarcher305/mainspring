@@ -178,6 +178,14 @@ describe("clocks.keyFromClip", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.keyFromClip", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.tempoFromClip", () => {
+  test("example: A 1.6 second sample as one bar of 7/8", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectResult(s, "clocks.tempoFromClip", {"track":"bells","clip":"c1","bars":1}, {"id":"b","bpm":131.25,"meter":{"numerator":7,"denominator":8},"link":null,"quarter":0,"bar":1,"beat":1}, ["/id","/bpm"])));
+  test("emits clocks.changed", () => withServer([{"method":"clips.addAudio","params":{"track":"bells","file":"{repo}/modules/samples/bell-c4.wav","start":0}}], (s) => expectEvent(s, "clocks.tempoFromClip", {"track":"bells","clip":"c1","bars":1}, "clocks.changed")));
+  test("example: A MIDI clip has no length of its own to go by", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectError(s, "clocks.tempoFromClip", {"track":"drums","clip":"c1"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.tempoFromClip", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.tempoFromClip", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.setTempoChanges", () => {
   test("example: Ramp clock a from 120 to 140 over eight bars", () => withServer([], (s) => expectResult(s, "clocks.setTempoChanges", {"clock":"a","tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140,"ramp":false}]}, ["/id","/tempos"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTempoChanges", {"clock":"a","tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]}, "clocks.changed")));

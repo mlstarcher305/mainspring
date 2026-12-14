@@ -79,6 +79,19 @@ await sb.tracks.update({ track: "bass", colour: -1 });  // its kind's colour aga
 
 `tracks.get` and `tracks.list` give `colour` only for a track that has one.
 
+## Starting a song from a loop
+
+Right-click an audio clip and choose **Set the tempo so this clip is** 1, 2, 4, 8 or 16 bars. The clock the
+track follows gets the tempo at which that is true, so the grid, the click and every other track line up
+with the loop. A clip that follows the tempo is given the new tempo as its source tempo too, so it keeps
+playing at its own speed. It is refused on a clock with tempo changes, and when the answer would be slower
+than 20 or faster than 400 BPM (choose another number of bars).
+
+```js
+const clock = await sb.clocks.tempoFromClip({ track: "loop", clip: "c1", bars: 4 });
+console.log(clock.bpm);
+```
+
 ## Repeating and renaming a clip
 
 Right-click a clip and choose **Repeat** to put 2, 3, 4, 8 or 16 more of it on the track, one after another

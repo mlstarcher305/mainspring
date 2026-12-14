@@ -66,6 +66,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.writeChords">clocks.writeChords</a>
 <a href="#clocks.chordsFromClip">clocks.chordsFromClip</a>
 <a href="#clocks.keyFromClip">clocks.keyFromClip</a>
+<a href="#clocks.tempoFromClip">clocks.tempoFromClip</a>
 <a href="#clocks.setTempoChanges">clocks.setTempoChanges</a>
 <a href="#clocks.setMeterChanges">clocks.setMeterChanges</a>
 <a href="#clocks.link">clocks.link</a>
@@ -1655,6 +1656,53 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;clocks.keyFromClip&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clocks.tempoFromClip"><h3>clocks.tempoFromClip</h3><p class="sum">Set a clock's tempo so that an audio clip lasts a number of bars.</p>
+<p class="desc">The way to start a song from a loop: say how many bars the audio clip is, and the clock its track follows gets the tempo at which that is true (bars of the meter where the clip starts). A clip that follows the tempo is given the new tempo as its source tempo too, so it plays at its own speed and fills the bars exactly. Refused for a clock with tempo changes or a linked clock, and when the tempo would fall outside 20 to 400 BPM. One undo step.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bars</code></td><td><code>number</code></td><td>How many bars the clip is. Default 1. <span style="color:var(--muted)">(≥ 1, ≤ 256)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A 1.6 second sample as one bar of 7/8 <span style="font-weight:400">(after clips.addAudio)</span></div>
+<pre>await ms.clocks.tempoFromClip({ track: &quot;bells&quot;, clip: &quot;c1&quot;, bars: 1 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.tempoFromClip&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;bars&quot;: 1
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;b&quot;,
+  &quot;bpm&quot;: 131.25,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 7,
+    &quot;denominator&quot;: 8
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A MIDI clip has no length of its own to go by <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clocks.tempoFromClip({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.tempoFromClip&quot;,
   &quot;params&quot;: {
     &quot;track&quot;: &quot;drums&quot;,
     &quot;clip&quot;: &quot;c1&quot;

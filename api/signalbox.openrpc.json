@@ -2504,6 +2504,133 @@
       "x-permission": "clocks"
     },
     {
+      "name": "clocks.tempoFromClip",
+      "summary": "Set a clock's tempo so that an audio clip lasts a number of bars.",
+      "description": "The way to start a song from a loop: say how many bars the audio clip is, and the clock its track follows gets the tempo at which that is true (bars of the meter where the clip starts). A clip that follows the tempo is given the new tempo as its source tempo too, so it plays at its own speed and fills the bars exactly. Refused for a clock with tempo changes or a linked clock, and when the tempo would fall outside 20 to 400 BPM. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "bars",
+          "description": "How many bars the clip is. Default 1.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256
+          }
+        }
+      ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "examples": [
+        {
+          "name": "A 1.6 second sample as one bar of 7/8",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "bars",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addAudio",
+              "params": {
+                "track": "bells",
+                "file": "{repo}/modules/samples/bell-c4.wav",
+                "start": 0
+              }
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "id": "b",
+              "bpm": 131.25,
+              "meter": {
+                "numerator": 7,
+                "denominator": 8
+              },
+              "link": null,
+              "quarter": 0,
+              "bar": 1,
+              "beat": 1
+            }
+          },
+          "x-check": [
+            "/id",
+            "/bpm"
+          ]
+        },
+        {
+          "name": "A MIDI clip has no length of its own to go by",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
       "name": "clocks.setTempoChanges",
       "summary": "Set every tempo along a clock: speed-ups, slow-downs and ramps.",
       "description": "The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.",

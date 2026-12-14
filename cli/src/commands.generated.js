@@ -889,6 +889,50 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "tempo-from-clip",
+    "method": "clocks.tempoFromClip",
+    "summary": "Set a clock's tempo so that an audio clip lasts a number of bars.",
+    "description": "The way to start a song from a loop: say how many bars the audio clip is, and the clock its track follows gets the tempo at which that is true (bars of the meter where the clip starts). A clip that follows the tempo is given the new tempo as its source tempo too, so it plays at its own speed and fills the bars exactly. Refused for a clock with tempo changes or a linked clock, and when the tempo would fall outside 20 to 400 BPM. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many bars the clip is. Default 1."
+      }
+    ],
+    "example": {
+      "name": "A 1.6 second sample as one bar of 7/8",
+      "argv": [
+        "clocks",
+        "tempo-from-clip",
+        "bells",
+        "c1",
+        "--bars",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tempo-changes",
     "method": "clocks.setTempoChanges",
     "summary": "Set every tempo along a clock: speed-ups, slow-downs and ramps.",

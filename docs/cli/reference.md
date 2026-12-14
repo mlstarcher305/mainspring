@@ -418,6 +418,24 @@ Example, a tune that sits on A, C and E reads as A minor:
 signalbox clocks key-from-clip drums c1
 ```
 
+### signalbox clocks tempo-from-clip
+
+Set a clock's tempo so that an audio clip lasts a number of bars.
+
+```
+signalbox clocks tempo-from-clip <track> <clip> [--bars <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--bars` (integer): How many bars the clip is. Default 1.
+
+Example, a 1.6 second sample as one bar of 7/8:
+
+```sh
+signalbox clocks tempo-from-clip bells c1 --bars 1
+```
+
 ### signalbox clocks set-tempo-changes
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps.

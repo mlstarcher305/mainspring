@@ -713,6 +713,13 @@ public:
     // played at sourceBpm, 0 = the tempo at the clip now, so nothing changes
     // until the tempo does), or play at the source's own speed again.
     bool setClipStretch(const std::string& trackId, const std::string& clipId, bool on, double sourceBpm = 0.0);
+    // Sets the tempo of the track's clock so that an audio clip lasts `bars`
+    // bars (of the meter where it starts): the way to start a song from a
+    // loop. A clip that follows the tempo is given that tempo as its source
+    // tempo too, so it plays at its own speed and fills the bars exactly. One
+    // undo step. Returns the tempo, or 0 with `error` (not an audio clip, a
+    // clock with tempo changes, a tempo outside 20 to 400 BPM).
+    double tempoFromClip(const std::string& trackId, const std::string& clipId, int bars, std::string& error);
     // The tempo of a clock at a quarter, in quarters per minute.
     double tempoAt(const std::string& clock, double quarter) const;
     bool renameClip(const std::string& trackId, const std::string& clipId, const std::string& name);
