@@ -251,6 +251,49 @@ inline int colourChords(std::vector<ChordPoint>& chords, double from, double to,
     return changed;
 }
 
+// A bass line that moves by step: among the chords that start in [from, to),
+// one whose root leaps from the bass note before it gets its third or its
+// fifth in the bass when that note lies a step (one or two semitones) from
+// the bass note before and from the bass note after, as C G Am becomes
+// C G/B Am. Chords that already connect, and those no inversion helps, are
+// left alone. With `roots` every bass note in the stretch is taken away
+// instead. Returns how many chords changed.
+inline int stepBass(std::vector<ChordPoint>& chords, double from, double to, bool roots = false) {
+    const auto apart = [](int a, int b) {
+        const int d = (((a - b) % 12) + 12) % 12;
+        return d < 12 - d ? d : 12 - d;
+    };
+    const auto sounds = [](const ChordPoint& c) {
+        const ChordDef* def = findChord(c.type);
+        return def && def->mask != 0;
+    };
+    const auto bassOf = [](const ChordPoint& c) { return (((c.bass >= 0 ? c.bass : c.root) % 12) + 12) % 12; };
+    int changed = 0;
+    for (size_t i = 0; i < chords.size(); ++i) {
+        ChordPoint& c = chords[i];
+        if (c.quarter < from - 1e-9 || c.quarter >= to - 1e-9 || !sounds(c)) continue;
+        if (roots) {
+            if (c.bass >= 0) c.bass = -1, ++changed;
+            continue;
+        }
+        if (i == 0 || i + 1 >= chords.size() || !sounds(chords[i - 1]) || !sounds(chords[i + 1]) || c.bass >= 0) continue;
+        const int before = bassOf(chords[i - 1]), after = bassOf(chords[i + 1]);
+        if (apart(before, c.root) <= 2) continue;
+        const ChordDef* def = findChord(c.type);
+        for (int tone : {4, 3, 7, 6, 8}) {
+            if (!((def->mask >> tone) & 1)) continue;
+            const int note = (c.root + tone) % 12;
+            const int toBefore = apart(before, note), toAfter = apart(note, after);
+            if (toBefore >= 1 && toBefore <= 2 && toAfter >= 1 && toAfter <= 2) {
+                c.bass = note;
+                ++changed;
+                break;
+            }
+        }
+    }
+    return changed;
+}
+
 // Chords that can stand in for one: its relative, the same root in the other
 // mode, a suspension, a seventh, the plain triad, the chord a tritone away for
 // a dominant. `what` says which, for a menu. The bass note is dropped.

@@ -614,7 +614,13 @@ private:
             juce::PopupMenu pace;
             pace.addItem(850, "Twice as long each", later);
             pace.addItem(851, "Half as long each", later);
-            m.addSubMenu("The chords from here on", pace, later && !owner_.locked_);
+            // Ids 852, 853: thirds and fifths in the bass where the bass line then moves by step, or the roots back.
+            auto stepped = chords;
+            auto rooted = chords;
+            pace.addSeparator();
+            pace.addItem(852, "With the bass moving by step", stepBass(stepped, now.quarter, 1e18) > 0);
+            pace.addItem(853, "With the roots in the bass", stepBass(rooted, now.quarter, 1e18, true) > 0);
+            m.addSubMenu("The chords from here on", pace, !owner_.locked_);
         }
         // Ids 870, 871: the chords of the time selection (without one, every chord up to the end of the bar the
         // last one starts in) again and again, to the end of the song or to the next marker.
@@ -757,6 +763,7 @@ private:
             }
             else if (r >= 880 && r <= 882) colourChords(chords, colourFrom, colourTo, r - 880, colourRoot, colourMask);
             else if (r == 850 || r == 851) scaleChordTimes(chords, chords[i].quarter, r == 850 ? 2.0 : 0.5);
+            else if (r == 852 || r == 853) stepBass(chords, chords[i].quarter, 1e18, r == 853);
             else if (r == 1) chords.erase(chords.begin() + index);
             else if (r == 2) chords[i].type = "none";
             else if (r >= 700 && r - 700 < static_cast<int>(inKey.size())) {
@@ -3967,6 +3974,29 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
         };
         m.addItem("Duplicate track", open, false, [duplicate] { duplicate(true); });
         m.addItem("Duplicate without clips", open, false, [duplicate] { duplicate(false); });
+        // A double of a part that plays notes: the same clips an octave (or a fifth) away.
+        if (host_.session().transposesWithSong(trackId)) {
+            juce::PopupMenu doubles;
+            const std::pair<const char*, int> places[] = {{"An octave up", 12}, {"An octave down", -12}, {"A fifth up", 7}, {"Two octaves up", 24}};
+            for (const auto& [label, semitones] : places)
+                doubles.addItem(label, [safe, trackId, semitones = semitones] {
+                    if (!safe) return;
+                    Session* s = &safe->host_.session();
+                    juce::MessageManager::callAsync([safe, s, trackId, semitones] {
+                        std::string error;
+                        if (safe && s->doubleTrack(trackId, semitones, error).empty()) safe->host_.log("Double: " + juce::String(error));
+                    });
+                });
+            m.addSubMenu("Double this track", doubles, open);
+        }
+        // A first stereo picture for the whole song: drums, bass and lead in the middle, the rest either side.
+        m.addItem("Pan the tracks apart", open, false, [safe] {
+            if (!safe) return;
+            std::string error;
+            const auto moved = safe->host_.session().spreadPans({}, 0.6, error);
+            if (!error.empty()) safe->host_.log("Pan: " + juce::String(error));
+            else safe->host_.log(moved.empty() ? juce::String("The tracks are already panned apart") : "Panned " + juce::String(static_cast<int>(moved.size())) + " tracks");
+        });
         // The track's own colour: one of the theme's six, or its kind's.
         int colour = -1;
         for (const auto& t : state_.tracks)

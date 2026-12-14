@@ -840,6 +840,47 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_stepBass",
+    "method": "clocks.stepBass",
+    "description": "Put thirds and fifths in the bass where that makes the bass line move by step.\n\nAmong the chords that start in the stretch, one whose root leaps from the bass note before it gets its third or its fifth in the bass when that note lies a step (one or two semitones) from the bass note before and from the bass note after: C G Am becomes C G/B Am. Chords that already connect by step, chords that have a bass note of their own, and those no inversion helps are left alone, as are the first and last chord of the lane. With `roots` every bass note in the stretch is taken away instead, so the roots are back in the bass. The parts written from the chords (`clips.fromChords` with a bass part) and the Scale effect follow the bass notes. One undo step; nothing changes and no step is taken when no chord qualifies.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (C G Am F with the bass walking down): {\"clock\":\"a\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "roots": {
+          "type": "boolean",
+          "description": "True to take the bass notes away instead. Default false."
+        },
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "The quarter the change starts at. Default 0."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "The quarter it stops before. Default: the end."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_paceChords",
     "method": "clocks.paceChords",
     "description": "Spread a clock's chords out or pull them together.\n\nEvery chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A chord every two bars): {\"clock\":\"a\",\"factor\":2}",
@@ -1330,7 +1371,7 @@ export const tools = [
   {
     "name": "tracks_duplicate",
     "method": "tracks.duplicate",
-    "description": "Copy a track, with its sounds, settings and clips, right below it.\n\nThe copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (A second bells track): {\"track\":\"bells\"}",
+    "description": "Copy a track, with its sounds, settings and clips, right below it.\n\nThe copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied. With `transpose`, the copy is a double of a part: every note in its clips is moved by that many semitones (12 for an octave up), the copied clips are unlinked from the ones they came from so the two tracks can differ, and the track is named for the move (\"Lead +12\"). Only a track that plays notes can be doubled this way, not a drum track or an audio track.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on; 1004 Invalid value.\n\nExample (A second bells track): {\"track\":\"bells\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1343,6 +1384,12 @@ export const tools = [
         "clips": {
           "type": "boolean",
           "description": "False to copy the track without its clips. Default true."
+        },
+        "transpose": {
+          "type": "integer",
+          "minimum": -48,
+          "maximum": 48,
+          "description": "Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips."
         }
       },
       "required": [
@@ -1676,6 +1723,41 @@ export const tools = [
       "required": [
         "track"
       ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tracks_spreadPans",
+    "method": "tracks.spreadPans",
+    "description": "Pan the tracks apart for a first stereo picture.\n\nA sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (Two keyboards either side of the drums): {\"width\":0.5}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 256,
+          "description": "The tracks to place. Default: every track."
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "default": 0.6,
+          "description": "How far out the outermost tracks go: 1 is hard left and right. Default 0.6."
+        }
+      },
+      "required": [],
       "additionalProperties": false
     },
     "annotations": {

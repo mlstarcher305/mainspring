@@ -64,6 +64,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setKeyChanges">clocks.setKeyChanges</a>
 <a href="#clocks.setChords">clocks.setChords</a>
 <a href="#clocks.colourChords">clocks.colourChords</a>
+<a href="#clocks.stepBass">clocks.stepBass</a>
 <a href="#clocks.paceChords">clocks.paceChords</a>
 <a href="#clocks.repeatChords">clocks.repeatChords</a>
 <a href="#clocks.writeChords">clocks.writeChords</a>
@@ -86,6 +87,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.bounceRange">tracks.bounceRange</a>
 <a href="#tracks.unfreeze">tracks.unfreeze</a>
 <a href="#tracks.update">tracks.update</a>
+<a href="#tracks.spreadPans">tracks.spreadPans</a>
 <a href="#tracks.setInput">tracks.setInput</a>
 <a href="#tracks.setMidiOutput">tracks.setMidiOutput</a>
 <a href="#tracks.playNote">tracks.playNote</a>
@@ -1576,6 +1578,67 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div></div>
 </section>
+<section class="m" id="clocks.stepBass"><h3>clocks.stepBass</h3><p class="sum">Put thirds and fifths in the bass where that makes the bass line move by step.</p>
+<p class="desc">Among the chords that start in the stretch, one whose root leaps from the bass note before it gets its third or its fifth in the bass when that note lies a step (one or two semitones) from the bass note before and from the bass note after: C G Am becomes C G/B Am. Chords that already connect by step, chords that have a bass note of their own, and those no inversion helps are left alone, as are the first and last chord of the lane. With `roots` every bass note in the stretch is taken away instead, so the roots are back in the bass. The parts written from the chords (`clips.fromChords` with a bass part) and the Scale effect follow the bass notes. One undo step; nothing changes and no step is taken when no chord qualifies.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>roots</code></td><td><code>boolean</code></td><td>True to take the bass notes away instead. Default false.</td></tr>
+<tr><td><code>from</code></td><td><code>number</code></td><td>The quarter the change starts at. Default 0. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>The quarter it stops before. Default: the end. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">C G Am F with the bass walking down <span style="font-weight:400">(after clocks.setChords)</span></div>
+<pre>await ms.clocks.stepBass({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.stepBass&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;C&quot;
+    },
+    {
+      &quot;at&quot;: 4,
+      &quot;root&quot;: 7,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;bass&quot;: 11,
+      &quot;name&quot;: &quot;G/B&quot;
+    },
+    {
+      &quot;at&quot;: 8,
+      &quot;root&quot;: 9,
+      &quot;type&quot;: &quot;min&quot;,
+      &quot;name&quot;: &quot;Am&quot;
+    },
+    {
+      &quot;at&quot;: 12,
+      &quot;root&quot;: 5,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;F&quot;
+    }
+  ]
+}</pre></div></div>
+</section>
 <section class="m" id="clocks.paceChords"><h3>clocks.paceChords</h3><p class="sum">Spread a clock's chords out or pull them together.</p>
 <p class="desc">Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.</p>
 <div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
@@ -2332,14 +2395,15 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/tracks/add &quot;midi&quot;</pre>
 </section>
 <section class="m" id="tracks.duplicate"><h3>tracks.duplicate</h3><p class="sum">Copy a track, with its sounds, settings and clips, right below it.</p>
-<p class="desc">The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (&quot;Bass&quot; gives &quot;Bass 2&quot;), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.</p>
+<p class="desc">The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (&quot;Bass&quot; gives &quot;Bass 2&quot;), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied. With `transpose`, the copy is a double of a part: every note in its clips is moved by that many semitones (12 for an octave up), the copied clips are unlinked from the ones they came from so the two tracks can differ, and the track is named for the move (&quot;Lead +12&quot;). Only a track that plays notes can be doubled this way, not a drum track or an audio track.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/duplicate track</span><span class="tag">sends tracks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track to copy. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>clips</code></td><td><code>boolean</code></td><td>False to copy the track without its clips. Default true.</td></tr>
+<tr><td><code>transpose</code></td><td><code>number</code></td><td>Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips. <span style="color:var(--muted)">(≥ -48, ≤ 48)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Track">Track</a></code></div>
-<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on</div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1010</code> Show-safe mode is on, <code>1004</code> Invalid value</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A second bells track</div>
 <pre>await ms.tracks.duplicate({ track: &quot;bells&quot; });</pre>
 <div class="ex"><div><div class="lbl">Request</div>
@@ -2548,6 +2612,99 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;track&quot;: &quot;bells&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1010 (ShowLocked)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/duplicate &quot;bells&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">The bells again, an octave up</div>
+<pre>await ms.tracks.duplicate({ track: &quot;bells&quot;, transpose: 12 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.duplicate&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;transpose&quot;: 12
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;armed&quot;: false,
+  &quot;clips&quot;: [],
+  &quot;clock&quot;: &quot;b&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;id&quot;: &quot;t3&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: -1,
+    &quot;midi&quot;: false,
+    &quot;right&quot;: -1
+  },
+  &quot;kind&quot;: &quot;midi&quot;,
+  &quot;look&quot;: {
+    &quot;colour&quot;: &quot;&quot;,
+    &quot;editor&quot;: &quot;piano-roll&quot;,
+    &quot;holds&quot;: [
+      &quot;midi&quot;
+    ],
+    &quot;kindName&quot;: &quot;MIDI&quot;,
+    &quot;lane&quot;: &quot;notes&quot;
+  },
+  &quot;midiEffects&quot;: [],
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;muted&quot;: false,
+  &quot;name&quot;: &quot;bells +12&quot;,
+  &quot;pan&quot;: 0,
+  &quot;player&quot;: &quot;stretch&quot;,
+  &quot;slots&quot;: [
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;loaded&quot;: &quot;Basic synth&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;synth&quot;,
+      &quot;sandbox&quot;: false
+    },
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;sandbox&quot;: false
+    },
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;sandbox&quot;: false
+    },
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;sandbox&quot;: false
+    },
+    {
+      &quot;bypassedForCpu&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;sandbox&quot;: false
+    }
+  ],
+  &quot;solo&quot;: false
+}</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/duplicate &quot;bells&quot;</pre>
 </section>
 <section class="m" id="tracks.remove"><h3>tracks.remove</h3><p class="sum">Remove a track and its clips.</p>
@@ -3001,6 +3158,47 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/update &quot;bells&quot;</pre>
+</section>
+<section class="m" id="tracks.spreadPans"><h3>tracks.spreadPans</h3><p class="sum">Pan the tracks apart for a first stereo picture.</p>
+<p class="desc">A sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>The tracks to place. Default: every track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+<tr><td><code>width</code></td><td><code>number</code></td><td>How far out the outermost tracks go: 1 is hard left and right. Default 0.6. <span style="color:var(--muted)">(≥ 0.1, ≤ 1)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The tracks whose pan changed. */ tracks: { id: TrackId; pan: number; }[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two keyboards either side of the drums <span style="font-weight:400">(after tracks.add)</span></div>
+<pre>await ms.tracks.spreadPans({ width: 0.5 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.spreadPans&quot;,
+  &quot;params&quot;: {
+    &quot;width&quot;: 0.5
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;tracks&quot;: [
+    {
+      &quot;id&quot;: &quot;bells&quot;,
+      &quot;pan&quot;: -0.5
+    },
+    {
+      &quot;id&quot;: &quot;t3&quot;,
+      &quot;pan&quot;: 0.5
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Only the drums and one other track</div>
+<pre>await ms.tracks.spreadPans();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.spreadPans&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="tracks.setInput"><h3>tracks.setInput</h3><p class="sum">Choose a track's inputs.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>

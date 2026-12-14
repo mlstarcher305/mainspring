@@ -1473,6 +1473,39 @@ std::string Session::duplicateTrack(const std::string& id, bool withClips) {
     return findModel(fresh) ? fresh : std::string();
 }
 
+std::string Session::doubleTrack(const std::string& id, int semitones, std::string& error) {
+    const TrackModel* from = findModel(id);
+    if (!from) {
+        error = "no track '" + id + "'";
+        return {};
+    }
+    if (semitones == 0 || semitones < -48 || semitones > 48) {
+        error = "a double sits 1 to 48 semitones above or below";
+        return {};
+    }
+    if (!transposesWithSong(id)) {
+        error = "only a track that plays notes can be doubled at another pitch";
+        return {};
+    }
+    const std::string name = from->name + (semitones > 0 ? " +" : " ") + std::to_string(semitones);
+    EditScope editScope(*this, "Double track");
+    const std::string fresh = duplicateTrack(id, true);
+    if (fresh.empty()) {
+        error = "the track could not be duplicated";
+        return {};
+    }
+    renameTrack(fresh, name);
+    std::vector<std::pair<std::string, bool>> clips;  // id, linked
+    if (const TrackModel* m = findModel(fresh))
+        for (const auto& c : m->clips)
+            if (c.type == Clip::Type::Midi) clips.emplace_back(c.id, !c.link.empty());
+    for (const auto& [clip, linked] : clips) {
+        if (linked) unlinkClips({ClipRef{fresh, clip}});
+        transposeClip(fresh, clip, semitones);
+    }
+    return fresh;
+}
+
 bool Session::renameTrack(const std::string& id, const std::string& name) {
     EditScope editScope(*this, "Rename track");
     TrackModel* m = findModel(id);

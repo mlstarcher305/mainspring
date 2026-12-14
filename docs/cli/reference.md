@@ -385,6 +385,25 @@ Example, c G Am F with the sevenths of C major:
 signalbox clocks colour-chords a
 ```
 
+### signalbox clocks step-bass
+
+Put thirds and fifths in the bass where that makes the bass line move by step.
+
+```
+signalbox clocks step-bass <clock> [--roots] [--from <number>] [--to <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--roots` (boolean): True to take the bass notes away instead. Default false.
+- `--from` (number): The quarter the change starts at. Default 0.
+- `--to` (number): The quarter it stops before. Default: the end.
+
+Example, c G Am F with the bass walking down:
+
+```sh
+signalbox clocks step-bass a
+```
+
 ### signalbox clocks pace-chords
 
 Spread a clock's chords out or pull them together.
@@ -616,11 +635,12 @@ signalbox tracks add midi --name Lead --clock b
 Copy a track, with its sounds, settings and clips, right below it.
 
 ```
-signalbox tracks duplicate <track> [--clips]
+signalbox tracks duplicate <track> [--clips] [--transpose <integer>]
 ```
 
 - `<track>` (string): The track to copy.
 - `--clips` (boolean): False to copy the track without its clips. Default true.
+- `--transpose` (integer): Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips.
 
 Example, a second bells track:
 
@@ -762,6 +782,23 @@ Example, mute the bells:
 
 ```sh
 signalbox tracks update bells --muted
+```
+
+### signalbox tracks spread-pans
+
+Pan the tracks apart for a first stereo picture.
+
+```
+signalbox tracks spread-pans [--tracks <json>] [--width <number>]
+```
+
+- `--tracks` (json): The tracks to place. Default: every track.
+- `--width` (number): How far out the outermost tracks go: 1 is hard left and right. Default 0.6.
+
+Example, two keyboards either side of the drums:
+
+```sh
+signalbox tracks spread-pans --width 0.5
 ```
 
 ### signalbox tracks set-input

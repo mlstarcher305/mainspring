@@ -500,10 +500,24 @@ public:
     // not frozen. One undo step. Returns the new id, or empty when there is
     // no such track.
     std::string duplicateTrack(const std::string& id, bool withClips = true);
+    // A double: a copy of a track that plays notes (see transposesWithSong),
+    // with its clips, every note moved by `semitones` (1 to 48 either way; 12
+    // is an octave up). The copies are unlinked from the clips they came from
+    // and the track is named for the move ("Lead +12"). One undo step.
+    // Returns the new track's id, or nothing and an error.
+    std::string doubleTrack(const std::string& id, int semitones, std::string& error);
     bool renameTrack(const std::string& id, const std::string& name);
     bool setTrackClock(const std::string& id, const std::string& clock);
     bool setGain(const std::string& id, float gain);
     bool setPan(const std::string& id, float pan);
+    // A first stereo picture: the tracks named (every track when none are)
+    // are panned apart, turn about left and right, the first ones nearest the
+    // middle (an odd one out in it) and the last at `width` (0.1 to 1). Drums, the bass (by name, or
+    // a MIDI track whose notes lie low), kicks, snares, leads and voices go to
+    // the middle. Signal tracks are passed over. One undo step. Returns each
+    // track whose pan changed with its new pan; nothing and an error when
+    // fewer than two tracks are left to put on the sides.
+    std::vector<std::pair<std::string, float>> spreadPans(const std::vector<std::string>& trackIds, double width, std::string& error);
     bool setMuted(const std::string& id, bool muted);
     bool setSolo(const std::string& id, bool solo);
     bool setArmed(const std::string& id, bool armed);

@@ -1442,6 +1442,84 @@ await ms.clocks.colourChords({ clock: "a" });
 }
 ```
 
+### clocks.stepBass
+
+Put thirds and fifths in the bass where that makes the bass line move by step. Among the chords that start in the stretch, one whose root leaps from the bass note before it gets its third or its fifth in the bass when that note lies a step (one or two semitones) from the bass note before and from the bass note after: C G Am becomes C G/B Am. Chords that already connect by step, chords that have a bass note of their own, and those no inversion helps are left alone, as are the first and last chord of the lane. With `roots` every bass note in the stretch is taken away instead, so the roots are back in the bass. The parts written from the chords (`clips.fromChords` with a bass part) and the Scale effect follow the bass notes. One undo step; nothing changes and no step is taken when no chord qualifies.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `roots` | `boolean` | no | True to take the bass notes away instead. Default false. |
+| `from` | `number` | no | The quarter the change starts at. Default 0. (≥ 0, ≤ 1000000) |
+| `to` | `number` | no | The quarter it stops before. Default: the end. (≥ 0, ≤ 1000000) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, C G Am F with the bass walking down (after clocks.setChords):
+
+```ts
+await ms.clocks.stepBass({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.stepBass",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 4,
+      "root": 7,
+      "type": "maj",
+      "bass": 11,
+      "name": "G/B"
+    },
+    {
+      "at": 8,
+      "root": 9,
+      "type": "min",
+      "name": "Am"
+    },
+    {
+      "at": 12,
+      "root": 5,
+      "type": "maj",
+      "name": "F"
+    }
+  ]
+}
+```
+
 ### clocks.paceChords
 
 Spread a clock's chords out or pull them together. Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.
@@ -2453,16 +2531,17 @@ await ms.tracks.add({ kind: "midi" });
 
 ### tracks.duplicate
 
-Copy a track, with its sounds, settings and clips, right below it. The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.
+Copy a track, with its sounds, settings and clips, right below it. The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number ("Bass" gives "Bass 2"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied. With `transpose`, the copy is a double of a part: every note in its clips is moved by that many semitones (12 for an octave up), the copied clips are unlinked from the ones they came from so the two tracks can differ, and the track is named for the move ("Lead +12"). Only a track that plays notes can be doubled this way, not a drum track or an audio track.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | The track to copy. (1 to 64 characters) |
 | `clips` | `boolean` | no | False to copy the track without its clips. Default true. |
+| `transpose` | `number` | no | Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips. (≥ -48, ≤ 48) |
 
 Result: `Track`
 
-Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
 
 OSC: `/signalbox/tracks/duplicate` with arguments `track`
 
@@ -2711,6 +2790,108 @@ await ms.tracks.duplicate({ track: "bells" });
 
 ```json
 // error 1010
+```
+
+Example, The bells again, an octave up:
+
+```ts
+await ms.tracks.duplicate({ track: "bells", transpose: 12 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.duplicate",
+  "params": {
+    "track": "bells",
+    "transpose": 12
+  }
+}
+```
+
+```json
+{
+  "armed": false,
+  "clips": [],
+  "clock": "b",
+  "gain": 0.8,
+  "id": "t3",
+  "input": {
+    "left": -1,
+    "midi": false,
+    "right": -1
+  },
+  "kind": "midi",
+  "look": {
+    "colour": "",
+    "editor": "piano-roll",
+    "holds": [
+      "midi"
+    ],
+    "kindName": "MIDI",
+    "lane": "notes"
+  },
+  "midiEffects": [],
+  "monitor": "auto",
+  "muted": false,
+  "name": "bells +12",
+  "pan": 0,
+  "player": "stretch",
+  "slots": [
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 0,
+      "kind": "builtin",
+      "loaded": "Basic synth",
+      "loading": false,
+      "name": "synth",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 1,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 2,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 3,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    },
+    {
+      "bypassedForCpu": false,
+      "error": "",
+      "index": 4,
+      "kind": "",
+      "loaded": "",
+      "loading": false,
+      "name": "",
+      "sandbox": false
+    }
+  ],
+  "solo": false
+}
 ```
 
 ### tracks.remove
@@ -3304,6 +3485,74 @@ await ms.tracks.update({ track: "bells", colour: 3 });
     }
   ]
 }
+```
+
+### tracks.spreadPans
+
+Pan the tracks apart for a first stereo picture. A sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `tracks` | `TrackId[]` | no | The tracks to place. Default: every track. (each 1 to 64 characters) |
+| `width` | `number` | no | How far out the outermost tracks go: 1 is hard left and right. Default 0.6. (≥ 0.1, ≤ 1) |
+
+Result: `{ /** The tracks whose pan changed. */ tracks: { id: TrackId; pan: number; }[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `track.changed`
+
+Example, Two keyboards either side of the drums (after tracks.add):
+
+```ts
+await ms.tracks.spreadPans({ width: 0.5 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.spreadPans",
+  "params": {
+    "width": 0.5
+  }
+}
+```
+
+```json
+{
+  "tracks": [
+    {
+      "id": "bells",
+      "pan": -0.5
+    },
+    {
+      "id": "t3",
+      "pan": 0.5
+    }
+  ]
+}
+```
+
+Example, Only the drums and one other track:
+
+```ts
+await ms.tracks.spreadPans();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.spreadPans",
+  "params": {}
+}
+```
+
+```json
+// error 1004
 ```
 
 ### tracks.setInput

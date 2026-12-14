@@ -492,6 +492,33 @@ TEST_CASE("chords from a place on are spread out or pulled together") {
     CHECK(scaleChordTimes(fast, 100.0, 2.0) == 0);
 }
 
+TEST_CASE("step bass: inversions where the bass line then moves by step") {
+    using namespace signalbox;
+    std::vector<ChordPoint> chords = {{0.0, 0, "maj", -1}, {4.0, 7, "maj", -1}, {8.0, 9, "min", -1}, {12.0, 5, "maj", -1}, {16.0, 0, "maj", -1}};
+    auto walked = chords;
+    CHECK(stepBass(walked, 0.0, 1e18) == 1);
+    CHECK(walked[1].bass == 11);  // G/B between C and Am
+    CHECK(walked[2].bass == -1);
+    CHECK(walked[3].bass == -1);  // F to C: no inversion of F lies a step from both A and C
+    CHECK(stepBass(walked, 0.0, 1e18) == 0);  // nothing more to do
+    // Only inside the stretch.
+    auto later = chords;
+    CHECK(stepBass(later, 8.0, 1e18) == 0);
+    // C Em F: the fifth of Em, B, is a step from C but not from F, so it stays.
+    std::vector<ChordPoint> other = {{0.0, 0, "maj", -1}, {4.0, 4, "min", -1}, {8.0, 5, "maj", -1}};
+    CHECK(stepBass(other, 0.0, 1e18) == 0);
+    // F C Dm: C/E joins F and D.
+    std::vector<ChordPoint> third = {{0.0, 5, "maj", -1}, {4.0, 0, "maj", -1}, {8.0, 2, "min", -1}};
+    CHECK(stepBass(third, 0.0, 1e18) == 1);
+    CHECK(third[1].bass == 4);
+    // The roots back, and a chord with a bass note of its own is not touched by the walk.
+    CHECK(stepBass(walked, 0.0, 1e18, true) == 1);
+    CHECK(walked[1].bass == -1);
+    std::vector<ChordPoint> own = {{0.0, 0, "maj", -1}, {4.0, 7, "maj", 2}, {8.0, 9, "min", -1}};
+    CHECK(stepBass(own, 0.0, 1e18) == 0);
+    CHECK(own[1].bass == 2);
+}
+
 TEST_CASE("repeat chords: a stretch of the chord lane again and again") {
     using namespace signalbox;
     // C and G in the first two bars, an old F in bar four, an Am that starts the next section at bar five.

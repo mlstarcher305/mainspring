@@ -636,6 +636,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
         return clockJson(clock(session_.state(), p["clock"]));
     });
+    api_.on("clocks.stepBass", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        std::vector<ChordPoint> chords = c.chords;
+        std::string error;
+        if (stepBass(chords, p.value("from", 0.0), p.value("to", 1e18), p.value("roots", false)) > 0 && !session_.setChords(c.id, std::move(chords), error))
+            throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
+        return clockJson(clock(session_.state(), p["clock"]));
+    });
     api_.on("clocks.paceChords", [this](const json& p, CallContext&) {
         const ClockInfo c = clock(session_.state(), p["clock"]);
         std::vector<ChordPoint> chords = c.chords;
@@ -791,7 +799,12 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
     });
     api_.on("tracks.duplicate", [fullTrack, this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);
-        const std::string id = session_.duplicateTrack(p["track"].get<std::string>(), p.value("clips", true));
+        const int transpose = p.value("transpose", 0);
+        std::string error;
+        if (transpose != 0 && !p.value("clips", true)) throw ApiError(errc::InvalidValue, "transpose moves the copied clips, so it needs them: leave clips out");
+        const std::string id = transpose != 0 ? session_.doubleTrack(p["track"].get<std::string>(), transpose, error)
+                                              : session_.duplicateTrack(p["track"].get<std::string>(), p.value("clips", true));
+        if (id.empty() && transpose != 0) throw ApiError(errc::InvalidValue, error);
         if (id.empty()) throw ApiError(errc::Limit, "The track could not be duplicated");
         const SessionState s = session_.state();
         return fullTrack(s, track(s, json(id)));
@@ -878,6 +891,20 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         track(session_.state(), p["track"]);
         session_.moveTrack(p["track"].get<std::string>(), p["index"].get<int>());
         return trackList(session_.state());
+    });
+    api_.on("tracks.spreadPans", [this](const json& p, CallContext&) {
+        std::vector<std::string> ids;
+        if (p.contains("tracks"))
+            for (const auto& id : p["tracks"]) {
+                track(session_.state(), id);
+                ids.push_back(id.get<std::string>());
+            }
+        std::string error;
+        const auto changed = session_.spreadPans(ids, p.value("width", 0.6), error);
+        if (changed.empty() && !error.empty()) throw ApiError(errc::InvalidValue, error);
+        json out = json::array();
+        for (const auto& [id, pan] : changed) out.push_back({{"id", id}, {"pan", pan}});
+        return json{{"tracks", out}};
     });
     api_.on("tracks.update", [fullTrack, this](const json& p, CallContext&) {
         const SessionState s = session_.state();

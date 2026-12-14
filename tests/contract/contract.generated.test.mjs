@@ -162,6 +162,13 @@ describe("clocks.colourChords", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.colourChords", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.stepBass", () => {
+  test("example: C G Am F with the bass walking down", () => withServer([{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":7,"type":"maj"},{"at":8,"root":9,"type":"min"},{"at":12,"root":5,"type":"maj"}]}}], (s) => expectResult(s, "clocks.stepBass", {"clock":"a"}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"chords":[{"at":0,"root":0,"type":"maj","name":"C"},{"at":4,"root":7,"type":"maj","bass":11,"name":"G/B"},{"at":8,"root":9,"type":"min","name":"Am"},{"at":12,"root":5,"type":"maj","name":"F"}]}, ["/chords"])));
+  test("emits clocks.changed", () => withServer([{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":7,"type":"maj"},{"at":8,"root":9,"type":"min"},{"at":12,"root":5,"type":"maj"}]}}], (s) => expectEvent(s, "clocks.stepBass", {"clock":"a"}, "clocks.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.stepBass", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.stepBass", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.paceChords", () => {
   test("example: A chord every two bars", () => withServer([{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":7,"type":"maj"},{"at":8,"root":9,"type":"min"},{"at":12,"root":5,"type":"maj"}]}}], (s) => expectResult(s, "clocks.paceChords", {"clock":"a","factor":2}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"chords":[{"at":0,"root":0,"type":"maj","name":"C"},{"at":8,"root":7,"type":"maj","name":"G"},{"at":16,"root":9,"type":"min","name":"Am"},{"at":24,"root":5,"type":"maj","name":"F"}]}, ["/chords"])));
   test("emits clocks.changed", () => withServer([{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":7,"type":"maj"},{"at":8,"root":9,"type":"min"},{"at":12,"root":5,"type":"maj"}]}}], (s) => expectEvent(s, "clocks.paceChords", {"clock":"a","factor":2}, "clocks.changed")));
@@ -265,6 +272,8 @@ describe("tracks.duplicate", () => {
   test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "tracks.duplicate", {"track":"drums","clips":false}, "tracks.changed")));
   test("example: No such track", () => withServer([], (s) => expectError(s, "tracks.duplicate", {"track":"nothing"}, 1001)));
   test("example: Refused in show-safe mode", () => withServer([{"method":"show.set","params":{"safe":true}}], (s) => expectError(s, "tracks.duplicate", {"track":"bells"}, 1010)));
+  test("example: The bells again, an octave up", () => withServer([], (s) => expectResult(s, "tracks.duplicate", {"track":"bells","transpose":12}, {"armed":false,"clips":[],"clock":"b","gain":0.8,"id":"t3","input":{"left":-1,"midi":false,"right":-1},"kind":"midi","look":{"colour":"","editor":"piano-roll","holds":["midi"],"kindName":"MIDI","lane":"notes"},"midiEffects":[],"monitor":"auto","muted":false,"name":"bells +12","pan":0,"player":"stretch","slots":[{"bypassedForCpu":false,"error":"","index":0,"kind":"builtin","loaded":"Basic synth","loading":false,"name":"synth","sandbox":false},{"bypassedForCpu":false,"error":"","index":1,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":2,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":3,"kind":"","loaded":"","loading":false,"name":"","sandbox":false},{"bypassedForCpu":false,"error":"","index":4,"kind":"","loaded":"","loading":false,"name":"","sandbox":false}],"solo":false}, ["/name","/clock","/kind"])));
+  test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "tracks.duplicate", {"track":"bells","transpose":12}, "tracks.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.duplicate", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.duplicate", { notAParam: 1 }, -32602)));
 });
@@ -326,6 +335,13 @@ describe("tracks.update", () => {
   test("emits track.changed", () => withServer([], (s) => expectEvent(s, "tracks.update", {"track":"bells","colour":3}, "track.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "tracks.update", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.update", { notAParam: 1 }, -32602)));
+});
+
+describe("tracks.spreadPans", () => {
+  test("example: Two keyboards either side of the drums", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Keys"}}], (s) => expectResult(s, "tracks.spreadPans", {"width":0.5}, {"tracks":[{"id":"bells","pan":-0.5},{"id":"t3","pan":0.5}]}, ["/tracks"])));
+  test("emits track.changed", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Keys"}}], (s) => expectEvent(s, "tracks.spreadPans", {"width":0.5}, "track.changed")));
+  test("example: Only the drums and one other track", () => withServer([], (s) => expectError(s, "tracks.spreadPans", {}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.spreadPans", { notAParam: 1 }, -32602)));
 });
 
 describe("tracks.setInput", () => {

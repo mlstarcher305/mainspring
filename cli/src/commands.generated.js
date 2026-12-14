@@ -833,6 +833,55 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "step-bass",
+    "method": "clocks.stepBass",
+    "summary": "Put thirds and fifths in the bass where that makes the bass line move by step.",
+    "description": "Among the chords that start in the stretch, one whose root leaps from the bass note before it gets its third or its fifth in the bass when that note lies a step (one or two semitones) from the bass note before and from the bass note after: C G Am becomes C G/B Am. Chords that already connect by step, chords that have a bass note of their own, and those no inversion helps are left alone, as are the first and last chord of the lane. With `roots` every bass note in the stretch is taken away instead, so the roots are back in the bass. The parts written from the chords (`clips.fromChords` with a bass part) and the Scale effect follow the bass notes. One undo step; nothing changes and no step is taken when no chord qualifies.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "roots",
+        "flag": "roots",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "True to take the bass notes away instead. Default false."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter the change starts at. Default 0."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter it stops before. Default: the end."
+      }
+    ],
+    "example": {
+      "name": "C G Am F with the bass walking down",
+      "argv": [
+        "clocks",
+        "step-bass",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "pace-chords",
     "method": "clocks.paceChords",
     "summary": "Spread a clock's chords out or pull them together.",
@@ -1311,7 +1360,7 @@ export const commands = [
     "verb": "duplicate",
     "method": "tracks.duplicate",
     "summary": "Copy a track, with its sounds, settings and clips, right below it.",
-    "description": "The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied.",
+    "description": "The copy has the same kind, clock, instrument, effects and MIDI effects with their settings, the same level, pan, output, sends, automation and modulators, and (unless clips is false) copies of the clips, with ids of their own. Linked clips stay linked to the ones they were copied from. It is named after the track with the next free number (\"Bass\" gives \"Bass 2\"), is not armed and not frozen, and takes one undo step. Its sounds load in the background like any slot: watch slots[].loading. MIDI learn and OSC learn mappings are not copied. With `transpose`, the copy is a double of a part: every note in its clips is moved by that many semitones (12 for an octave up), the copied clips are unlinked from the ones they came from so the two tracks can differ, and the track is named for the move (\"Lead +12\"). Only a track that plays notes can be doubled this way, not a drum track or an audio track.",
     "params": [
       {
         "name": "track",
@@ -1328,6 +1377,14 @@ export const commands = [
         "positional": false,
         "type": "boolean",
         "description": "False to copy the track without its clips. Default true."
+      },
+      {
+        "name": "transpose",
+        "flag": "transpose",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "Semitones to move every note of the copy by, to double a part an octave or another interval away. Needs the clips."
       }
     ],
     "example": {
@@ -1731,6 +1788,40 @@ export const commands = [
         "update",
         "bells",
         "--muted"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
+    "verb": "spread-pans",
+    "method": "tracks.spreadPans",
+    "summary": "Pan the tracks apart for a first stereo picture.",
+    "description": "A sketch with every part in the middle sounds crowded. This puts the tracks named (every track when `tracks` is left out) left and right turn about, the first ones nearest the middle (with an odd number the first stays in it) and the last at `width`, and brings the parts that belong in the middle back to it: drum tracks, the bass (a track named for one, or a MIDI track whose notes lie low), and tracks named Kick, Snare, Lead, Vox, Vocal or Voice. Signal tracks are passed over. It sets each track's `pan`, as `tracks.update` does, in one undo step, and returns the tracks whose pan changed; an empty list means they were already there. It is a starting point to adjust by ear, not a mix.",
+    "params": [
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The tracks to place. Default: every track."
+      },
+      {
+        "name": "width",
+        "flag": "width",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "How far out the outermost tracks go: 1 is hard left and right. Default 0.6."
+      }
+    ],
+    "example": {
+      "name": "Two keyboards either side of the drums",
+      "argv": [
+        "tracks",
+        "spread-pans",
+        "--width",
+        "0.5"
       ]
     }
   },
