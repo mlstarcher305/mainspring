@@ -5314,6 +5314,71 @@ TEST_SUITE("modules") {
         checkSpeed("riser", ref);
     }
 
+    TEST_CASE("tanpura: four buzzing strings plucked in turn around the note played, for as long as the key is held") {
+        auto m = load("instruments/tanpura.dsp");
+        CHECK(m.voices == 2);
+        CHECK(m.processor->isInstrument());
+        auto drone = [&](std::map<std::string, float> p, double keyUp = 4.0) {
+            if (!p.count("pace")) p["pace"] = 0.5f;
+            auto r = render(*load("instruments/tanpura.dsp", std::move(p)).processor, 5.0, nullptr, {{0.1, keyUp, 69, 100}});
+            CHECK(allFinite(r.audio));
+            CHECK(peak(r.audio) < 1.0);
+            return r.audio;
+        };
+        // How strong one pitch is in a stretch of the left side.
+        auto partial = [](const AudioData& a, double hz, double from, double to) {
+            double re = 0.0, im = 0.0;
+            const auto first = static_cast<size_t>(from * kRate), last = static_cast<size_t>(to * kRate);
+            for (size_t i = first; i < last; ++i) {
+                const double w = 2 * std::numbers::pi * hz * double(i) / kRate;
+                re += a.channels[0][i] * std::cos(w);
+                im += a.channels[0][i] * std::sin(w);
+            }
+            return 2.0 * std::sqrt(re * re + im * im) / double(last - first);
+        };
+        // The key is A (440). With half a second between plucks: the fifth below (330) at 0.1 s, the
+        // home note at 0.6 and again at 1.1, and the octave below (220) at 1.6.
+        const auto a = drone({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(partial(a, 330.0, 0.15, 0.55) > 0.003);
+        CHECK(partial(a, 440.0, 0.15, 0.55) < partial(a, 330.0, 0.15, 0.55) * 0.1);
+        CHECK(partial(a, 440.0, 0.65, 1.05) > partial(a, 440.0, 0.15, 0.55) * 10.0);
+        CHECK(partial(a, 220.0, 0.65, 1.55) < partial(a, 220.0, 1.65, 2.05) * 0.1);
+        CHECK(partial(a, 220.0, 1.65, 2.05) > 0.0004);
+        // Then round again: the first string is plucked afresh two seconds after its first pluck.
+        CHECK(partial(a, 330.0, 2.15, 2.5) > partial(a, 330.0, 1.7, 2.05) * 1.5);
+        // The two home strings are a hair apart, so together they slowly come and go; and a slower
+        // pace waits longer for the second string.
+        CHECK(partial(drone({{"pace", 1.f}}), 440.0, 0.65, 1.05) < partial(a, 440.0, 0.65, 1.05) * 0.1);
+        // The first string can be the fourth (293.3) or the seventh (412.5) instead.
+        CHECK(partial(drone({{"first", 1.f}}), 440.0 * 2 / 3, 0.15, 0.55) > 0.003);
+        CHECK(partial(drone({{"first", 1.f}}), 330.0, 0.15, 0.55) < 0.0005);
+        CHECK(partial(drone({{"first", 2.f}}), 412.5, 0.15, 0.55) > 0.003);
+        // The bridge makes the strings buzz: far more high up than a plain string keeps.
+        auto bloom = [&](const AudioData& x) {
+            AudioData cut;
+            cut.sampleRate = x.sampleRate;
+            for (const auto& ch : x.channels) cut.channels.emplace_back(ch.begin() + static_cast<long>(1.2 * kRate), ch.begin() + static_cast<long>(2.9 * kRate));
+            return bandAt(cut, 2500.0, 8000.0) / bandAt(cut, 150.0, 600.0);
+        };
+        // (One string alone, well after its pluck: with three seconds between plucks the second has not come yet.)
+        CHECK(bloom(drone({{"buzz", 1.f}, {"pace", 3.f}})) > bloom(drone({{"buzz", 0.f}, {"pace", 3.f}})) * 3.0);
+        // The key comes up: no more plucks, and the strings die away over `release`.
+        const auto let = drone({{"release", 0.2f}}, 2.0);
+        CHECK(rms(let, 3.0, 5.0) < 1e-4);
+        const auto ringing = drone({{"release", 6.f}, {"buzz", 0.f}}, 2.0);
+        CHECK(rms(ringing, 2.5, 3.0) > rms(let, 2.5, 3.0) * 20.0);
+        CHECK(rms(ringing, 4.5, 5.0) < rms(ringing, 2.5, 3.0));
+        // Nothing sounds before a key is played.
+        CHECK(peak(render(*load("instruments/tanpura.dsp").processor, 0.5, nullptr, {}).audio) < 1e-6);
+
+        auto ref = render(*load("instruments/tanpura.dsp", {{"pace", 0.4f}}).processor, 4.0, nullptr, {{0.1, 3.0, 55, 100}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("tanpura", ref.audio);
+        checkSpeed("tanpura", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

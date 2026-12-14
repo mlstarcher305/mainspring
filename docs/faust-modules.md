@@ -29,6 +29,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
+| Tanpura | `modules/instruments/tanpura.dsp` | The drone of Indian classical music: four buzzing strings plucked in turn for as long as a key is held, tuned around the note played, 2 voices |
 | Electric Guitar | `modules/instruments/electricguitar.dsp` | A solid electric guitar plugged straight in: neck or bridge pickup, a tone knob, palm mutes and a little crunch, ready for the Amp, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
@@ -282,6 +283,24 @@ on after it stops, so set `tuning` to the home note of the piece.
 | volume | -60 to 6 dB | -6 | Output level |
 
 Sliding up on a note (MPE timbre) makes that note buzz more. Kind: Plucked.
+
+### Tanpura
+
+The drone behind Indian classical music. Hold a key and four long strings are plucked one after another, over
+and over. The key played is the home note (Sa): the first string is the fifth below it, the next two are the
+home note itself, a hair apart so that they shimmer, and the last is an octave below. A curved bridge makes the
+strings buzz, and the place they touch it wanders, so the overtones rise and fall. It plays well under Sitar
+and the tabla of Hand Drum. Up to 2 at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| first | Fifth (Pa), Fourth (Ma), Seventh (Ni) | Fifth | What the first string is tuned to, for ragas without a fifth |
+| pace | 0.25 to 3 s | 0.9 | How long between one pluck and the next |
+| buzz | 0 to 1 | 0.8 | How much the bridge makes the strings buzz and bloom |
+| bright | 0 to 1 | 0.5 | How hard the strings are plucked: soft and round to clear |
+| ring | 1 to 15 s | 7 | How long a string rings |
+| release | 0.05 to 8 s | 2 | How long the strings take to die away when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
 
 ### Electric Guitar
 
