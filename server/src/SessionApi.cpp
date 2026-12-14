@@ -696,6 +696,19 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             chords.push_back({{"step", static_cast<int>(ch.quarter)}, {"root", ch.root}, {"type", ch.type}, {"name", chordName(ch.root, ch.type)}});
         return json{{"clock", c.id}, {"key", {{"root", key.first}, {"scale", key.second}}}, {"chords", chords}};
     });
+    api_.on("clocks.progressions", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        const auto key = c.keyAt(p.value("at", 0.0));
+        const ScaleDef* scale = findScale(key.second);
+        if (!scale) throw ApiError(errc::InvalidValue, "Clock " + c.id + " has no key there: set one with clocks.setKey", json{{"clock", c.id}});
+        json list = json::array();
+        for (const auto& progression : progressions()) {
+            const std::string text = progressionText(progression, key.first, scale->mask);
+            if (text.empty()) continue;
+            list.push_back({{"name", progression.name}, {"steps", progression.steps}, {"text", text}, {"bars", progression.steps.size()}});
+        }
+        return json{{"clock", c.id}, {"key", {{"root", key.first}, {"scale", key.second}}}, {"progressions", list}};
+    });
     api_.on("clocks.keyFromClip", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);

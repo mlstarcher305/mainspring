@@ -127,6 +127,13 @@ describe("clocks.keyChords", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.keyChords", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.progressions", () => {
+  test("example: In A minor", () => withServer([{"method":"clocks.setKey","params":{"clock":"a","root":9,"scale":"minor"}}], (s) => expectResult(s, "clocks.progressions", {"clock":"a"}, {"clock":"a","key":{"root":9,"scale":"minor"},"progressions":[{"bars":4,"name":"","steps":[1,5,6,4],"text":"Am | Em | F | Dm"},{"bars":4,"name":"","steps":[1,6,4,5],"text":"Am | F | Dm | Em"},{"bars":4,"name":"","steps":[6,4,1,5],"text":"F | Dm | Am | Em"},{"bars":4,"name":"","steps":[1,4,5,4],"text":"Am | Dm | Em | Dm"},{"bars":4,"name":"","steps":[1,7,6,5],"text":"Am | G | F | Em"},{"bars":4,"name":"","steps":[2,5,1,6],"text":"Bm7b5 | Em7 | Am7 | Fmaj7"},{"bars":4,"name":"","steps":[1,6,2,5],"text":"Am7 | Fmaj7 | Bm7b5 | Em7"},{"bars":4,"name":"","steps":[1,4,6,5],"text":"Am | Dm | F | Em"},{"bars":4,"name":"","steps":[6,5,4,5],"text":"F | Em | Dm | Em"},{"bars":4,"name":"","steps":[4,1,5,6],"text":"Dm | Am | Em | F"},{"bars":4,"name":"","steps":[6,2,5,1],"text":"Fmaj7 | Bm7b5 | Em7 | Am7"},{"bars":4,"name":"","steps":[4,5,3,6],"text":"Dm7 | Em7 | Cmaj7 | Fmaj7"},{"bars":8,"name":"Canon","steps":[1,5,6,3,4,1,4,5],"text":"Am | Em | F | C | Dm | Am | Dm | Em"},{"bars":12,"name":"Twelve-bar blues","steps":[1,1,1,1,4,4,1,1,5,4,1,5],"text":"Am | Am | Am | Am | Dm | Dm | Am | Am | Em | Dm | Am | Em"}]}, ["/key","/progressions/0/text"])));
+  test("example: A clock with no key has none", () => withServer([], (s) => expectError(s, "clocks.progressions", {"clock":"a"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.progressions", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.progressions", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.setTuning", () => {
   test("example: Put clock a in quarter tones around A 440", () => withServer([], (s) => expectResult(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tuning":{"id":"24equal","name":"24 equal steps (quarter tones)","root":69,"cents":[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200],"a4":440}}, ["/tuning"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, "clocks.changed")));

@@ -1017,6 +1017,237 @@ await ms.clocks.keyChords({ clock: "a" });
 // error 1004
 ```
 
+### clocks.progressions
+
+List stock chord progressions spelled in a clock's key. The progressions the chord menu's Write a progression from here offers, in the key of the clock: each as the steps of the scale its chords stand on and as chord text, a bar a chord, ready for `clocks.writeChords` (`C | G | Am | F`). Some have a name (Canon, Twelve-bar blues); the others are known by their chords. A scale without seven notes offers no chords and so no progressions. To make each chord last two bars or half a bar afterwards, use `clocks.paceChords`. Changes nothing.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `at` | `number` | no | The quarter of the clock whose key is meant, for a clock with key changes. Default 0. (≥ 0) |
+
+Result: `{ clock: ClockId; key: { root: number; scale: string; }; progressions: { /** Its name, or empty for one known by its chords. */ name: string; /** The steps of the scale, one a bar. */ steps: number[]; /** The chords in this key, as `clocks.writeChords` reads them. */ text: string; bars: number; }[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, In A minor (after clocks.setKey):
+
+```ts
+await ms.clocks.progressions({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.progressions",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "clock": "a",
+  "key": {
+    "root": 9,
+    "scale": "minor"
+  },
+  "progressions": [
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        1,
+        5,
+        6,
+        4
+      ],
+      "text": "Am | Em | F | Dm"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        1,
+        6,
+        4,
+        5
+      ],
+      "text": "Am | F | Dm | Em"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        6,
+        4,
+        1,
+        5
+      ],
+      "text": "F | Dm | Am | Em"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        1,
+        4,
+        5,
+        4
+      ],
+      "text": "Am | Dm | Em | Dm"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        1,
+        7,
+        6,
+        5
+      ],
+      "text": "Am | G | F | Em"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        2,
+        5,
+        1,
+        6
+      ],
+      "text": "Bm7b5 | Em7 | Am7 | Fmaj7"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        1,
+        6,
+        2,
+        5
+      ],
+      "text": "Am7 | Fmaj7 | Bm7b5 | Em7"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        1,
+        4,
+        6,
+        5
+      ],
+      "text": "Am | Dm | F | Em"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        6,
+        5,
+        4,
+        5
+      ],
+      "text": "F | Em | Dm | Em"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        4,
+        1,
+        5,
+        6
+      ],
+      "text": "Dm | Am | Em | F"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        6,
+        2,
+        5,
+        1
+      ],
+      "text": "Fmaj7 | Bm7b5 | Em7 | Am7"
+    },
+    {
+      "bars": 4,
+      "name": "",
+      "steps": [
+        4,
+        5,
+        3,
+        6
+      ],
+      "text": "Dm7 | Em7 | Cmaj7 | Fmaj7"
+    },
+    {
+      "bars": 8,
+      "name": "Canon",
+      "steps": [
+        1,
+        5,
+        6,
+        3,
+        4,
+        1,
+        4,
+        5
+      ],
+      "text": "Am | Em | F | C | Dm | Am | Dm | Em"
+    },
+    {
+      "bars": 12,
+      "name": "Twelve-bar blues",
+      "steps": [
+        1,
+        1,
+        1,
+        1,
+        4,
+        4,
+        1,
+        1,
+        5,
+        4,
+        1,
+        5
+      ],
+      "text": "Am | Am | Am | Am | Dm | Dm | Am | Am | Em | Dm | Am | Em"
+    }
+  ]
+}
+```
+
+Example, A clock with no key has none:
+
+```ts
+await ms.clocks.progressions({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.progressions",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.setTuning
 
 Set or clear the tuning of a clock. A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.

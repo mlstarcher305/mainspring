@@ -1754,6 +1754,30 @@ export type ClocksKeyChordsResult = {
         name: string;
     }[];
 };
+/** Parameters of clocks.progressions. */
+export interface ClocksProgressionsParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** The quarter of the clock whose key is meant, for a clock with key changes. Default 0. */
+    at?: number;
+}
+/** Result of clocks.progressions. */
+export type ClocksProgressionsResult = {
+    clock: ClockId;
+    key: {
+        root: number;
+        scale: string;
+    };
+    progressions: {
+        /** Its name, or empty for one known by its chords. */
+        name: string;
+        /** The steps of the scale, one a bar. */
+        steps: number[];
+        /** The chords in this key, as `clocks.writeChords` reads them. */
+        text: string;
+        bars: number;
+    }[];
+};
 /** Parameters of clocks.setTuning. */
 export interface ClocksSetTuningParams {
     /** The clock's id. */
@@ -5251,6 +5275,10 @@ export interface Methods {
         params: ClocksKeyChordsParams;
         result: ClocksKeyChordsResult;
     };
+    "clocks.progressions": {
+        params: ClocksProgressionsParams;
+        result: ClocksProgressionsResult;
+    };
     "clocks.setTuning": {
         params: ClocksSetTuningParams;
         result: ClocksSetTuningResult;
@@ -6600,6 +6628,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue.
          */
         keyChords: (params: ClocksKeyChordsParams) => Promise<ClocksKeyChordsResult>;
+        /**
+         * List stock chord progressions spelled in a clock's key.
+         * The progressions the chord menu's Write a progression from here offers, in the key of the clock: each as the steps of the scale its chords stand on and as chord text, a bar a chord, ready for `clocks.writeChords` (`C | G | Am | F`). Some have a name (Canon, Twelve-bar blues); the others are known by their chords. A scale without seven notes offers no chords and so no progressions. To make each chord last two bars or half a bar afterwards, use `clocks.paceChords`. Changes nothing.
+         * Errors: NotFound, InvalidValue.
+         */
+        progressions: (params: ClocksProgressionsParams) => Promise<ClocksProgressionsResult>;
         /**
          * Set or clear the tuning of a clock.
          * A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.

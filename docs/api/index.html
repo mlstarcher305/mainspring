@@ -59,6 +59,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setMeter">clocks.setMeter</a>
 <a href="#clocks.setKey">clocks.setKey</a>
 <a href="#clocks.keyChords">clocks.keyChords</a>
+<a href="#clocks.progressions">clocks.progressions</a>
 <a href="#clocks.setTuning">clocks.setTuning</a>
 <a href="#clocks.tunings">clocks.tunings</a>
 <a href="#clocks.setKeyChanges">clocks.setKeyChanges</a>
@@ -1246,6 +1247,212 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;clocks.keyChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clocks.progressions"><h3>clocks.progressions</h3><p class="sum">List stock chord progressions spelled in a clock's key.</p>
+<p class="desc">The progressions the chord menu's Write a progression from here offers, in the key of the clock: each as the steps of the scale its chords stand on and as chord text, a bar a chord, ready for `clocks.writeChords` (`C | G | Am | F`). Some have a name (Canon, Twelve-bar blues); the others are known by their chords. A scale without seven notes offers no chords and so no progressions. To make each chord last two bars or half a bar afterwards, use `clocks.paceChords`. Changes nothing.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>at</code></td><td><code>number</code></td><td>The quarter of the clock whose key is meant, for a clock with key changes. Default 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; key: { root: number; scale: string; }; progressions: { /** Its name, or empty for one known by its chords. */ name: string; /** The steps of the scale, one a bar. */ steps: number[]; /** The chords in this key, as `clocks.writeChords` reads them. */ text: string; bars: number; }[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">In A minor <span style="font-weight:400">(after clocks.setKey)</span></div>
+<pre>await ms.clocks.progressions({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.progressions&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;key&quot;: {
+    &quot;root&quot;: 9,
+    &quot;scale&quot;: &quot;minor&quot;
+  },
+  &quot;progressions&quot;: [
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        1,
+        5,
+        6,
+        4
+      ],
+      &quot;text&quot;: &quot;Am | Em | F | Dm&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        1,
+        6,
+        4,
+        5
+      ],
+      &quot;text&quot;: &quot;Am | F | Dm | Em&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        6,
+        4,
+        1,
+        5
+      ],
+      &quot;text&quot;: &quot;F | Dm | Am | Em&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        1,
+        4,
+        5,
+        4
+      ],
+      &quot;text&quot;: &quot;Am | Dm | Em | Dm&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        1,
+        7,
+        6,
+        5
+      ],
+      &quot;text&quot;: &quot;Am | G | F | Em&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        2,
+        5,
+        1,
+        6
+      ],
+      &quot;text&quot;: &quot;Bm7b5 | Em7 | Am7 | Fmaj7&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        1,
+        6,
+        2,
+        5
+      ],
+      &quot;text&quot;: &quot;Am7 | Fmaj7 | Bm7b5 | Em7&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        1,
+        4,
+        6,
+        5
+      ],
+      &quot;text&quot;: &quot;Am | Dm | F | Em&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        6,
+        5,
+        4,
+        5
+      ],
+      &quot;text&quot;: &quot;F | Em | Dm | Em&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        4,
+        1,
+        5,
+        6
+      ],
+      &quot;text&quot;: &quot;Dm | Am | Em | F&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        6,
+        2,
+        5,
+        1
+      ],
+      &quot;text&quot;: &quot;Fmaj7 | Bm7b5 | Em7 | Am7&quot;
+    },
+    {
+      &quot;bars&quot;: 4,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;steps&quot;: [
+        4,
+        5,
+        3,
+        6
+      ],
+      &quot;text&quot;: &quot;Dm7 | Em7 | Cmaj7 | Fmaj7&quot;
+    },
+    {
+      &quot;bars&quot;: 8,
+      &quot;name&quot;: &quot;Canon&quot;,
+      &quot;steps&quot;: [
+        1,
+        5,
+        6,
+        3,
+        4,
+        1,
+        4,
+        5
+      ],
+      &quot;text&quot;: &quot;Am | Em | F | C | Dm | Am | Dm | Em&quot;
+    },
+    {
+      &quot;bars&quot;: 12,
+      &quot;name&quot;: &quot;Twelve-bar blues&quot;,
+      &quot;steps&quot;: [
+        1,
+        1,
+        1,
+        1,
+        4,
+        4,
+        1,
+        1,
+        5,
+        4,
+        1,
+        5
+      ],
+      &quot;text&quot;: &quot;Am | Am | Am | Am | Dm | Dm | Am | Am | Em | Dm | Am | Em&quot;
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A clock with no key has none</div>
+<pre>await ms.clocks.progressions({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.progressions&quot;,
   &quot;params&quot;: {
     &quot;clock&quot;: &quot;a&quot;
   }

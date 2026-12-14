@@ -291,6 +291,23 @@ Example, the chords of D minor:
 signalbox clocks key-chords a
 ```
 
+### signalbox clocks progressions
+
+List stock chord progressions spelled in a clock's key.
+
+```
+signalbox clocks progressions <clock> [--at <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--at` (number): The quarter of the clock whose key is meant, for a clock with key changes. Default 0.
+
+Example, in A minor:
+
+```sh
+signalbox clocks progressions a
+```
+
 ### signalbox clocks set-tuning
 
 Set or clear the tuning of a clock.

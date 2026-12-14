@@ -55,3 +55,21 @@ test('the bass walks by step under a progression, and the roots come back', () =
     assert.deepEqual(names(await ok(s, 'clocks.stepBass', { clock, from: 8 })), ['0:C', '4:G', '8:Am', '12:F']);
     assert.equal((await s.rpc('clocks.stepBass', { clock: 'nothing' })).error?.code, 1001);
   }));
+
+test('stock progressions are listed in the key and write as they read', () =>
+  withServer([], async (s) => {
+    const clock = (await ok(s, 'clocks.add', { bpm: 100 })).id;
+    assert.equal((await s.rpc('clocks.progressions', { clock })).error?.code, 1004, 'no key yet');
+    await ok(s, 'clocks.setKey', { clock, root: 7, scale: 'major' });
+    const { key, progressions } = await ok(s, 'clocks.progressions', { clock });
+    assert.deepEqual(key, { root: 7, scale: 'major' });
+    assert.ok(progressions.length >= 14);
+    assert.deepEqual(progressions[0], { name: '', steps: [1, 5, 6, 4], text: 'G | D | Em | C', bars: 4 });
+    assert.ok(progressions.some((p) => p.name === 'Twelve-bar blues' && p.bars === 12));
+    assert.equal(new Set(progressions.map((p) => p.text)).size, progressions.length, 'no two are the same');
+    // Each one writes as a bar a chord.
+    for (const p of progressions) {
+      const written = await ok(s, 'clocks.writeChords', { clock, text: p.text });
+      assert.equal(written.chords.at(-1).quarter ?? written.chords.at(-1).at, (p.bars - 1) * 4, p.text);
+    }
+  }));

@@ -579,6 +579,39 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "progressions",
+    "method": "clocks.progressions",
+    "summary": "List stock chord progressions spelled in a clock's key.",
+    "description": "The progressions the chord menu's Write a progression from here offers, in the key of the clock: each as the steps of the scale its chords stand on and as chord text, a bar a chord, ready for `clocks.writeChords` (`C | G | Am | F`). Some have a name (Canon, Twelve-bar blues); the others are known by their chords. A scale without seven notes offers no chords and so no progressions. To make each chord last two bars or half a bar afterwards, use `clocks.paceChords`. Changes nothing.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "at",
+        "flag": "at",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter of the clock whose key is meant, for a clock with key changes. Default 0."
+      }
+    ],
+    "example": {
+      "name": "In A minor",
+      "argv": [
+        "clocks",
+        "progressions",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tuning",
     "method": "clocks.setTuning",
     "summary": "Set or clear the tuning of a clock.",
