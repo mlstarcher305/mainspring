@@ -67,6 +67,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Sync | Sync lead, Tearing, Talking, Rising, Hard pluck, Glass organ, Slow growl, Plain sine |
 | Phase | Digital brass, Glass keys, Hollow lead, Snap bass, Opening pad, Thin reed, Bell tone, Pure tone |
 | West Coast | Wooden pluck, Bongo, Metal bar, Growling drone, Hollow organ, Folded bass, Glass drops, Pure sine |
+| Pulse | Warm pad, String machine, Round bass, Hollow lead, Thin reed, Brass stab, Slow sweep, Plucked keys |
 | Choir | Ah, Ooh pad, Boys' choir, Monks, Wandering vowels, Breathy and close, Solo voice, Ee lead |
 | Guitar | Steel string, Nylon, By the bridge, Palm mute, Harp, Koto, Banjo, Twelve feet of wire |
 | Sitar | Sitar, Tanpura drone, Dry lute, All sympathy, Hard and bright, Soft buzz, Tuned to D, Short and dry |

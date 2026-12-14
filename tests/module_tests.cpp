@@ -6888,6 +6888,95 @@ TEST_SUITE("modules") {
         checkSpeed("westcoast", ref);
     }
 
+    TEST_CASE("pulse: a pulse wave whose width keeps moving, a square below, a filter each note opens and a chorus across both sides") {
+        auto m = load("instruments/pulse.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        // One held A at 220 Hz, steady: no sweep, no sub, no chorus and the filter wide open, unless asked for.
+        auto hold = [](std::map<std::string, float> p, int velocity = 100) {
+            for (const auto& [k, v] : std::map<std::string, float>{{"sweep", 0.f}, {"sub", 0.f}, {"chorus", 0.f}, {"cutoff", 18000.f}, {"envelope", 0.f}, {"resonance", 0.f}, {"sustain", 1.f}})
+                if (!p.count(k)) p[k] = v;
+            auto r = render(*load("instruments/pulse.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.9, 57, velocity}}).audio;
+            CHECK(allFinite(r));
+            CHECK(peak(r) < 1.0);
+            return r;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const double f = 220.0;
+        auto steady = [&](std::map<std::string, float> p) { return part(hold(std::move(p)), 0.5, 1.5); };
+        // Half wide it is a square: the odd harmonics, a third and a fifth as strong, and no even ones.
+        const auto whole = hold({});
+        const auto square = part(whole, 0.5, 1.5);
+        CHECK(rms(whole, 0.0, 0.09) < 1e-6);
+        CHECK(pitchOf(whole, 0.5, 1.0) == doctest::Approx(f).epsilon(0.01));
+        CHECK(partialAt(square, 3 * f) == doctest::Approx(partialAt(square, f) / 3).epsilon(0.1));
+        CHECK(partialAt(square, 5 * f) == doctest::Approx(partialAt(square, f) / 5).epsilon(0.1));
+        CHECK(partialAt(square, 2 * f) < partialAt(square, f) * 0.03);
+        CHECK(partialAt(square, 4 * f) < partialAt(square, f) * 0.03);
+        // The edges are eased, so nothing sounds between the harmonics.
+        CHECK(partialAt(square, 2.5 * f) < partialAt(square, f) * 0.01);
+        CHECK(partialAt(square, 30.4 * f) < partialAt(square, f) * 0.003);
+        // With no chorus both sides are the same.
+        CHECK(rms(whole, 0.5, 1.0, 1) == doctest::Approx(rms(whole, 0.5, 1.0, 0)).epsilon(0.001));
+        // A quarter wide, every fourth harmonic is missing and the second is strong.
+        const auto quarter = steady({{"width", 0.25f}});
+        CHECK(partialAt(quarter, 2 * f) > partialAt(quarter, f) * 0.5);
+        CHECK(partialAt(quarter, 4 * f) < partialAt(quarter, f) * 0.03);
+        // The sweep moves the width, so the second harmonic comes and goes at the wobble's pace.
+        auto swing = [&](const AudioData& a) {
+            double least = 1e9, most = 0;
+            for (double t = 0.5; t < 1.5; t += 0.025) {
+                const double v = partialAt(part(a, t, t + 0.05), 2 * f);
+                least = std::min(least, v);
+                most = std::max(most, v);
+            }
+            return most / (least + 1e-6);
+        };
+        CHECK(swing(hold({{"sweep", 1.f}, {"rate", 2.f}})) > 3.0);
+        CHECK(swing(hold({{"width", 0.3f}})) < 1.5);
+        // The sub is a square an octave below.
+        const auto subbed = steady({{"sub", 1.f}});
+        CHECK(partialAt(subbed, f / 2) > partialAt(subbed, f) * 0.5);
+        CHECK(partialAt(square, f / 2) < partialAt(square, f) * 0.01);
+        // The filter takes the top off, rings where it is set, and each note opens it.
+        const auto closed = steady({{"cutoff", 600.f}});
+        CHECK(partialAt(closed, 9 * f) < partialAt(square, 9 * f) * 0.2);
+        CHECK(partialAt(closed, f) == doctest::Approx(partialAt(square, f)).epsilon(0.1));
+        const auto ringing = steady({{"cutoff", 660.f}, {"resonance", 1.f}});
+        CHECK(partialAt(ringing, 3 * f) > partialAt(closed, 3 * f) * 3.0);
+        const auto opened = hold({{"cutoff", 300.f}, {"envelope", 5.f}, {"decay", 0.8f}, {"sustain", 0.2f}});
+        CHECK(bandAt(part(opened, 0.12, 0.2), 5 * f, 20 * f) / rms(opened, 0.16, 0.2) > bandAt(part(opened, 1.4, 1.8), 5 * f, 20 * f) / rms(opened, 1.6, 1.8) * 3.0);
+        // The chorus makes the two sides differ, II more than I, and leaves the note where it was.
+        auto apart = [&](const AudioData& a) {
+            double sum = 0;
+            for (size_t i = static_cast<size_t>(0.5 * kRate); i < static_cast<size_t>(1.5 * kRate); ++i) sum += std::pow(double(a.channels[0][i]) - a.channels[1][i], 2);
+            return std::sqrt(sum / kRate) / rms(a, 0.5, 1.5);
+        };
+        const auto one = hold({{"chorus", 1.f}}), two = hold({{"chorus", 2.f}});
+        CHECK(apart(whole) < 1e-4);
+        CHECK(apart(one) > 0.1);
+        CHECK(apart(two) > 0.1);
+        CHECK(partialAt(part(one, 0.5, 1.5), f) > partialAt(square, f) * 0.5);
+        CHECK(partialAt(part(one, 0.5, 1.5), 2.5 * f) < partialAt(square, f) * 0.02);
+        // A soft note is quieter, a note stops when its key comes up, and nothing sounds before a key is played.
+        CHECK(rms(hold({}, 30), 0.5, 1.0) < rms(whole, 0.5, 1.0) * 0.7);
+        auto cut = render(*load("instruments/pulse.dsp", {{"release", 0.02f}, {"chorus", 0.f}}).processor, 1.0, nullptr, {{0.1, 0.3, 57, 100}}).audio;
+        CHECK(rms(cut, 0.5, 1.0) < 1e-4);
+        auto idle = render(*load("instruments/pulse.dsp").processor, 0.5, nullptr, {}).audio;
+        CHECK(peak(idle) < 1e-6);
+
+        auto ref = render(*load("instruments/pulse.dsp").processor, 2.0, nullptr, {{0.1, 0.9, 57, 100}, {0.5, 1.4, 64, 90}, {1.0, 1.8, 69, 110}});
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("pulse", ref.audio);
+        checkSpeed("pulse", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

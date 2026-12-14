@@ -29,6 +29,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Sync | `modules/instruments/sync.dsp` | Oscillator sync: a tearing, vocal lead whose colour sweeps while the pitch stays put, 6 voices |
 | Phase | `modules/instruments/phase.dsp` | Phase distortion: a pure tone bent toward a sawtooth, a square or a pulse with no filter, the glassy digital sound of the eighties, 8 voices |
 | West Coast | `modules/instruments/westcoast.dsp` | A sine pushed by a second sine, folded back on itself and let through a gate that closes darker as it gets quieter: woody, hollow plucks and growling drones, 6 voices |
+| Pulse | `modules/instruments/pulse.dsp` | A warm polysynth of the early eighties: a pulse wave whose width keeps moving, a square below, one filter and a chorus, for soft pads, string machines and round basses, 8 voices |
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
@@ -311,6 +312,29 @@ at once.
 
 With fold and push at 0 it is a sine. Pressing harder on a key, or sliding up it, folds that note further on a
 controller that sends those. For folding any sound, there is the [Fold](#fold) effect.
+
+### Pulse
+
+The warm polysynth of the early eighties. A pulse wave whose width a slow wobble keeps moving sounds like
+several oscillators drifting past each other. Under it is a square an octave below, after it one low-pass
+filter, and around everything a chorus that spreads it across both sides. Soft pads, string machines, round
+basses and hollow leads. Up to 8 notes at once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| width | 0.05 to 0.95 | 0.5 | How wide the pulse is: 0.5 is a square (hollow), narrow is thin and reedy |
+| sweep | 0 to 1 | 0.5 | How far the wobble moves the width |
+| rate | 0.02 to 12 Hz | 0.7 | How fast the wobble is |
+| sub | 0 to 1 | 0.3 | The square an octave below |
+| cutoff | 40 to 18000 Hz | 2500 | Where the filter starts to take the top off |
+| resonance | 0 to 1 | 0.15 | How much the filter rings at that point |
+| envelope | 0 to 6 oct | 1.5 | How far each note opens the filter |
+| attack, decay, sustain, release | | 0.02 s, 0.8 s, 0.7, 0.5 s | The envelope, for loudness and the filter both |
+| chorus | Off, I, II | I | I is slow and wide, II faster and deeper |
+| volume | -60 to 6 dB | -9 | Output level |
+
+The wobble is the same for every note, as one slow dial would be, so a chord moves together. Pressing harder
+on a key, or sliding up it, opens that note's filter on a controller that sends those.
 
 ### Choir
 
