@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Pedal in the middle", "values": {} },
+    { "name": "Heel down", "values": { "pedal": 0 } },
+    { "name": "Toe down", "values": { "pedal": 1 } },
+    { "name": "Parked for a solo", "values": { "pedal": 0.62, "sharp": 3.5 } },
+    { "name": "Narrow and vocal", "values": { "sharp": 9, "heel": 450, "toe": 2000 } },
+    { "name": "Wide and gentle", "values": { "sharp": 2.2, "mix": 0.8 } },
+    { "name": "Bass wah", "values": { "heel": 180, "toe": 1100, "sharp": 4, "mix": 0.7 } },
+    { "name": "Clav funk", "values": { "heel": 500, "toe": 3200, "sharp": 6 } },
+    { "name": "Half under the sound", "values": { "mix": 0.5 } }
+  ]
+}

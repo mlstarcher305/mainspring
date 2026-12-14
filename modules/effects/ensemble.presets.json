@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "String machine", "values": {} },
+    { "name": "Slow and deep", "values": { "drift": 1, "shimmer": 0.2, "speed": 0.6 } },
+    { "name": "All shimmer", "values": { "drift": 0.15, "shimmer": 1 } },
+    { "name": "Gentle, under the sound", "values": { "drift": 0.4, "shimmer": 0.3, "mix": 0.4 } },
+    { "name": "Electric piano", "values": { "drift": 0.5, "shimmer": 0.35, "mix": 0.5, "speed": 0.8 } },
+    { "name": "Organ swirl", "values": { "drift": 0.5, "shimmer": 0.9, "speed": 1.6 } },
+    { "name": "Seasick", "values": { "drift": 1, "shimmer": 1, "speed": 3 } },
+    { "name": "Thick and mono", "values": { "width": 0 } }
+  ]
+}

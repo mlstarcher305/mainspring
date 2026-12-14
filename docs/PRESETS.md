@@ -75,12 +75,14 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Steel Pan | Tenor pan, Lead, bright, Double seconds, Bass pans, Rolled, for long notes, Slow roll, Soft sticks, Hammered |
 | Kalimba | Thumb piano, Mbira with caps, Clean and round, Glassy, Hand on the holes, Slow waver, Short and woody, Long tines |
 | Timpani | Felt mallets, Wooden sticks, Soft and far away, Roll for held keys, Slow funeral roll, Middle of the head, Damped by hand, Long hall notes |
+| Gong | Gong, Tam-tam, Soft boom, Opera gong, falling, Opera gong, rising, Singing bowl, Hard and clangy, Slow swell, Stopped by hand |
 | Hand Drum | Congas, Bongos, Djembe, Tabla, singing, Tabla bass, bending, Muted congas, All slaps, Deep and round |
 | Bow | Cello, Violin, Viola, warm, Double bass, bowed, Soft and far, Digging in, Fiddle, No vibrato, early music |
 | Air | Air, Glass rim, Blown bottle, Wind in the wires, Surf, Whisper choir, Thin whistle, Breath hits |
 | Glass | Wine glasses, Glass harmonica, Singing bowl, struck, Bowl, rubbed, Pure and still, Slow drift, Tapped glasses, Fast flutter |
 | Flute | Flute, Recorder, Pan pipes, Ocarina, Tin whistle, Bamboo, slow breath, Breath pad, Plain and steady |
 | Sax | Alto, Smoky tenor, Rock and roll tenor, Soprano, clear, Baritone honk, Section, no vibrato, Ballad alto, Soft and breathy |
+| Woodwinds | Clarinet, Clarinet, soft and low, Bass clarinet, Oboe, English horn, Bassoon, Folk shawm, Klezmer clarinet, Chalumeau, breathy |
 | Brass | Horn section, Trumpet, French horn, Trombones, Stabs, Slow swell, Muted trumpet, Growling, Synth brass |
 | Reeds | Accordion, Musette, Bandoneon, Harmonica, Blues harp, Melodica, Harmonium, Reed organ, full, Bellows shake |
 
@@ -89,9 +91,11 @@ The bundled effects have them too:
 | Effect | Presets |
 | --- | --- |
 | Auto Wah | Funk guitar, Quack, Slow and vocal, Bass bubble, Closes when loud |
+| Wah | Pedal in the middle, Heel down, Toe down, Parked for a solo, Narrow and vocal, Wide and gentle, Bass wah, Clav funk, Half under the sound |
 | Doubler | Double tracked, Tight double, Loose second take, Thicker, not wider, Wide guitars, Soft behind, Slap either side |
 | Vibrato | Gentle, Singer, on long notes, Violin, Wide and slow, Nervous, Warped tape, Wide stereo, Seasick |
 | Chorus | Classic, Subtle width, Thick, Fast shimmer, Mono wobble |
+| Ensemble | String machine, Slow and deep, All shimmer, Gentle, under the sound, Electric piano, Organ swirl, Seasick, Thick and mono |
 | Leveler | Hand on the fader, Voice, steady, Slow and gentle, Bass, even, Quiet takes up, Only a nudge, Quick catch |
 | Compressor | Gentle glue, Vocal, Bass hold, Drum punch, Smash, mixed in, Catch the peaks |
 | Crush | Old sampler, Eight bit, Game console, Ringing, Buzz, A little dirt |

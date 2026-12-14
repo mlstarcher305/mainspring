@@ -34,12 +34,14 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | Sax | `modules/instruments/sax.dsp` | A saxophone, soprano to baritone: an edgy reed tone that scoops into notes, growls when blown hard and takes a vibrato on long ones, 4 voices |
+| Woodwinds | `modules/instruments/woodwind.dsp` | Reed instruments: clarinet, oboe, English horn and bassoon, hollow or nasal, small or big, 4 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
 | Glass | `modules/instruments/glass.dsp` | Singing glass and bowls: pure notes that swell in, waver between the sides and ring on, with a finger on the rim or a tap to start, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
 | Kalimba | `modules/instruments/kalimba.dsp` | A thumb piano: round steel notes with a glassy chime, a knock on the box and caps that rattle, 10 voices |
 | Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
+| Gong | `modules/instruments/gong.dsp` | A big sheet of metal hit with a mallet: gongs, tam-tams and singing bowls, with a boom first, a bloom after it and a bend as it settles, 4 voices |
 | Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
 | Riser | `modules/instruments/riser.dsp` | The sweep into a drop: noise and a tone that climb for a set number of beats, louder, brighter and faster, or fall away after it, 4 voices |
@@ -65,6 +67,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Vinyl | `modules/effects/vinyl.dsp` | An old record: crackle and pops, hiss, a worn, narrow sound and the slow pitch sway of a warped disc, for lo-fi |
 | Radio | `modules/effects/radio.dsp` | A small speaker: telephone, transistor radio, megaphone or intercom, with a narrow band, a honk, drive and static |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
+| Ensemble | `modules/effects/ensemble.dsp` | The three-voice chorus of a 1970s string machine: a slow drift and a fast shimmer, thick and wide (drift, shimmer, speed, width, mix) |
 | Vibrato | `modules/effects/vibrato.dsp` | The pitch rises and falls like a singer's or a violinist's, and can wait for long notes (depth, rate, onset, spread) |
 | Doubler | `modules/effects/doubler.dsp` | Double tracking: two copies follow a few hundredths of a second behind, one to each side, wandering in time and pitch like second takes |
 | Phaser | `modules/effects/phaser.dsp` | Six all-pass stages whose notches sweep up and down (rate, depth, centre, feedback, spread, mix) |
@@ -99,6 +102,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Flanger | `modules/effects/flanger.dsp` | The jet-plane sweep: a short, moving delay added to the original (rate, depth, delay, feedback, spread, mix) |
 | Crush | `modules/effects/crush.dsp` | Fewer bits and fewer samples a second, like an old sampler (bits, rate, mix) |
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
+| Wah | `modules/effects/wah.dsp` | A wah pedal you move yourself, with a knob, an expression pedal or automation (pedal, heel, toe, sharp, mix) |
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
 | Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
@@ -445,6 +449,25 @@ its own sine with its own fade; a short thud below the note and a puff of noise 
 Real timpani play from about D2 to A3 (keys 38 to 57); outside that it is a drum no orchestra has. Sliding
 up on a note (MPE timbre) makes that stroke harder. Kind: Percussion.
 
+### Gong
+
+A big sheet of metal hit with a mallet. The note you play is the lowest thing it sings; above it sit eight
+partials that are not in tune with it or with each other, which is what makes metal sound like metal. Play it
+low for a gong or a tam-tam and high for a singing bowl or a small opera gong.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| mallet | 0 to 1 | 0.35 | Soft felt (mostly boom) to hard wood (bright and clangy). Harder notes and sliding up on a pad do the same |
+| bloom | 0 to 1 | 0.5 | How much the upper partials swell in after the stroke, as a real gong answers late |
+| wash | 0 to 1 | 0.3 | How much of a tam-tam's hissing shimmer there is; it comes in after the boom |
+| shimmer | 0 to 1 | 0.4 | How much the partials slowly waver, each at its own speed |
+| bend | -1 to 1 | 0 | The pitch starts up to 3 semitones below (negative) or above (positive) and settles in about half a second; harder strokes bend further |
+| ring | 0.3 to 20 s | 6 | How long it rings. High notes ring for less time than low ones |
+| release | 0.02 to 10 s | 2.5 | How fast a hand stops it when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Hold the key for as long as the gong should ring: letting go is the hand on the metal.
+
 ### Hand Drum
 
 Drums played with the hands. Every key is the same drum tuned to that note, so a few keys side by side are a
@@ -544,6 +567,29 @@ air hissing at the pitch of the note, and a puff as each note starts.
 
 Harder notes are louder and brighter. Pressure on a note (MPE or aftertouch) blows harder: louder, more air and
 a deeper vibrato. Timbre brightens the note.
+
+### Woodwinds
+
+The reed instruments of the orchestra. A clarinet's straight tube lets through only the odd partials, which is
+its hollow, woody sound. An oboe's or a bassoon's cone lets through all of them and adds a nasal ring of its own
+that stays put whatever note is played: high for the small oboe, low for the big bassoon. The presets are the
+instruments; the knobs take you between them.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| hollow | 0 to 1 | 1 | 0 is every partial (oboe, bassoon); 1 is only the odd ones (clarinet) |
+| bright | 0 to 1 | 0.4 | How much there is high above the note. Harder notes, pressure and sliding up add more |
+| nasal | 0 to 1 | 0.15 | How strong the ring of the tube is: the honk of an oboe |
+| size | 0 to 1 | 0.5 | How big the instrument is. The ring sits near 2200 Hz at 0, 1100 Hz at 0.5 and 550 Hz at 1 |
+| breath | 0 to 1 | 0.15 | How much air is heard along with the note |
+| vibrato | 0 to 1 | 0.15 | How deep the vibrato on a held note is |
+| wait | 0 to 2 s | 0.4 | How long a note is held before the vibrato comes in |
+| attack | 0.005 to 1 s | 0.04 | How fast a note starts |
+| release | 0.01 to 3 s | 0.12 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Play a clarinet from about E3 up, an oboe from B♭3, a bassoon from B♭1: the sound is right at any pitch, but the
+instrument is recognised by its range as much as its tone.
 
 ### Sax
 
@@ -1730,6 +1776,25 @@ shapes itself.
 Learn `freeze` to a controller button or draw it in an automation lane. The held sound goes round in two
 overlapping grains, so there is no seam; play over it, or set `live` to 0 to stop on the moment.
 
+### Ensemble
+
+The chorus of a 1970s string machine, the thing that turns one plain sawtooth into a string section. Three
+copies of the sound go through short delays that move a third of a cycle apart, and each is moved by two cycles
+at once: a slow one that drifts and a fast one that shimmers. Because the three are spread evenly, the wobble of
+any one is covered by the other two, so it sounds thick where one deep chorus would sound seasick. Put it after
+Strings, Supersaw, Organ or Electric Piano.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| drift | 0 to 1 | 0.6 | How far the slow cycle (0.63 Hz) moves the copies |
+| shimmer | 0 to 1 | 0.5 | How far the fast cycle (6.1 Hz) moves them |
+| speed | 0.25 to 4 | 1 | How fast both cycles go; 1 is the classic setting |
+| width | 0 to 1 | 1 | 0 is the same on both sides; 1 deals the copies out left and right |
+| mix | 0 to 1 | 1 | 0 is the original only; 1 is the copies only, as on a string machine |
+
+The copies are made from both sides together, so a wide sound comes out as wide as `width` says and no wider.
+The Chorus keeps each side to itself and has one cycle; use that for a lighter touch.
+
 ### Doubler
 
 Makes one take sound like it was sung or played twice more. Two copies follow the original, one to each side,
@@ -1778,6 +1843,24 @@ the vibrato, the way players add it. Notes that run into each other without a ga
 | bits | 1 to 16 | 8 | How many bits each sample keeps: 16 is clean, 8 is gritty, 2 is a buzz |
 | rate | 200 to 48000 Hz | 12000 | Samples a second; lower gives the ringing tones of an old sampler |
 | mix | 0 to 1 | 1 | 0 = the original only, 1 = the crushed sound only |
+
+### Wah
+
+A wah pedal you move yourself. One narrow band of the sound is let through, and `pedal` says where it sits:
+heel down is a dull "oo", toe down a sharp "ee". Give `pedal` to a knob or an expression pedal with MIDI learn,
+draw it as automation, or put a modulator on it. Left in one place it is the "parked wah" lead sound. For a wah
+that follows how hard you play, use the Auto Wah below.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| pedal | 0 to 1 | 0.5 | Where the pedal is, from heel to toe. Equal steps are equal musical steps |
+| heel | 150 to 1000 Hz | 380 | The pitch of the band with the heel down |
+| toe | 1000 to 5000 Hz | 2300 | The pitch of the band with the toe down |
+| sharp | 1.5 to 12 | 4 | How narrow the band is |
+| mix | 0 to 1 | 1 | How much of the wah against the sound that came in |
+
+The middle of the band comes out about 18 dB up however narrow it is, as on a real pedal, and some of the low
+end stays underneath so a bass keeps its weight. Turn the track down a little if a parked wah is too loud.
 
 ### Auto Wah
 

@@ -5477,6 +5477,254 @@ TEST_SUITE("modules") {
         checkSpeed("freqshift", ref);
     }
 
+    TEST_CASE("wah: one narrow band that the pedal moves from the heel's pitch to the toe's") {
+        // How many dB louder one pitch comes out than it went in.
+        auto change = [](double hz, std::map<std::string, float> p) {
+            const auto in = sine(hz, 1.0, 0.1);
+            auto out = render(*load("effects/wah.dsp", std::move(p)).processor, 1.0, &in).audio;
+            CHECK(allFinite(out));
+            return 20.0 * std::log10(rms(out, 0.5, 1.0) / rms(in, 0.5, 1.0));
+        };
+        // Heel down the band is at the heel's pitch, toe down at the toe's, and about 18 dB up there.
+        CHECK(change(380.0, {{"pedal", 0.f}}) == doctest::Approx(18.0).epsilon(0.1));
+        CHECK(change(2300.0, {{"pedal", 1.f}}) == doctest::Approx(18.0).epsilon(0.1));
+        CHECK(change(2300.0, {{"pedal", 0.f}}) < -6.0);
+        CHECK(change(380.0, {{"pedal", 1.f}}) < -6.0);
+        // In the middle it is halfway by pitch: the square root of heel times toe.
+        const double mid = std::sqrt(380.0 * 2300.0);
+        CHECK(change(mid, {}) == doctest::Approx(18.0).epsilon(0.1));
+        CHECK(change(mid, {}) > change(mid * 1.5, {}) + 3.0);
+        CHECK(change(mid, {}) > change(mid / 1.5, {}) + 3.0);
+        // The band goes up with the pedal all the way.
+        double before = 0.0;
+        for (float at : {0.f, 0.25f, 0.5f, 0.75f, 1.f}) {
+            double best = 0.0, top = -100.0;
+            for (double hz = 300.0; hz < 3000.0; hz *= 1.06) {
+                const double now = change(hz, {{"pedal", at}});
+                if (now > top) { top = now; best = hz; }
+            }
+            CHECK(best > before);
+            before = best;
+        }
+        // Heel and toe can be set.
+        CHECK(change(200.0, {{"pedal", 0.f}, {"heel", 200.f}}) == doctest::Approx(18.0).epsilon(0.12));
+        CHECK(change(4000.0, {{"pedal", 1.f}, {"toe", 4000.f}}) == doctest::Approx(18.0).epsilon(0.12));
+        // Sharper is narrower: the same distance from the middle is further down.
+        CHECK(change(mid * 1.4, {{"sharp", 10.f}}) < change(mid * 1.4, {{"sharp", 2.f}}) - 4.0);
+        CHECK(change(mid, {{"sharp", 10.f}}) == doctest::Approx(18.0).epsilon(0.1));
+        // Mix 0 is the sound that came in.
+        const auto ph = phrase(2.0);
+        const auto dry = render(*load("effects/wah.dsp", {{"mix", 0.f}}).processor, 2.0, &ph).audio;
+        double off = 0.0;
+        for (size_t i = 0; i < dry.numFrames(); ++i) off = std::max(off, std::abs(double(dry.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+
+        auto ref = render(*load("effects/wah.dsp", {{"pedal", 0.3f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("wah", ref.audio);
+        checkSpeed("wah", ref);
+    }
+
+    TEST_CASE("gong: struck metal with partials out of tune, a bloom after the boom, a wash and a bend") {
+        auto m = load("instruments/gong.dsp");
+        CHECK(m.voices == 4);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> still{{"shimmer", 0.f}, {"wash", 0.f}};
+        auto hit = [&](std::map<std::string, float> more, int key = 45, double held = 1.8, int velocity = 100) {
+            auto p = still;
+            for (const auto& [k, v] : more) p[k] = v;
+            return render(*load("instruments/gong.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto plain = hit({});
+        CHECK(allFinite(plain));
+        CHECK(rms(plain, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain) < 1.0);
+        CHECK(rms(plain, 0.15, 0.5) > 0.02);
+        // The note is the lowest thing in it, and what is above is not in tune with it.
+        const auto body = part(plain, 0.3, 1.5);
+        CHECK(partialAt(body, 110.0) > 0.02);
+        CHECK(partialAt(body, 162.8) > partialAt(body, 110.0) * 0.1);
+        CHECK(partialAt(body, 216.7) > partialAt(body, 110.0) * 0.05);
+        CHECK(partialAt(body, 220.0) < partialAt(body, 216.7) * 0.5);
+        CHECK(partialAt(body, 137.0) < partialAt(body, 110.0) * 0.05);
+        CHECK(partialAt(body, 55.0) < partialAt(body, 110.0) * 0.05);
+        // Another key, another pitch.
+        const auto high = part(hit({}, 57), 0.3, 1.5);
+        CHECK(partialAt(high, 220.0) > partialAt(high, 110.0) * 5);
+        // Wood is brighter than felt.
+        const auto felt = part(hit({{"mallet", 0.f}}), 0.3, 1.5), wood = part(hit({{"mallet", 1.f}}), 0.3, 1.5);
+        CHECK(partialAt(wood, 320.1) / partialAt(wood, 110.0) > partialAt(felt, 320.1) / partialAt(felt, 110.0) * 4);
+        // Bloom: the upper partials are still coming in after the boom has started.
+        auto upper = [&](const AudioData& a, double from, double to) {
+            const auto x = part(a, from, to);
+            return partialAt(x, 267.3) + partialAt(x, 320.1) + partialAt(x, 381.7);
+        };
+        const auto bloomed = hit({{"bloom", 1.f}, {"ring", 15.f}}), flat = hit({{"bloom", 0.f}, {"ring", 15.f}});
+        CHECK(upper(bloomed, 0.5, 0.9) > upper(bloomed, 0.1, 0.3) * 1.3);
+        CHECK(upper(flat, 0.5, 0.9) < upper(flat, 0.1, 0.3));
+        // The wash is hiss high up that is not there without it.
+        // Taken apart from the same stroke without it, it is there under the note and comes in after the stroke.
+        auto washed = hit({{"wash", 1.f}});
+        for (size_t i = 0; i < washed.channels[0].size(); ++i) washed.channels[0][i] -= plain.channels[0][i];
+        CHECK(rms(washed, 0.5, 1.2) > rms(plain, 0.5, 1.2) * 0.08);
+        CHECK(rms(washed, 0.5, 1.2) < rms(plain, 0.5, 1.2) * 0.6);
+        CHECK(rms(washed, 0.1, 0.13) < rms(washed, 0.5, 1.2) * 0.5);
+        // Shimmer makes the level above the note go up and down slowly.
+        auto swing = [&](const AudioData& a) {
+            double lo = 1e9, hi = 0.0;
+            for (double t = 0.5; t < 1.7; t += 0.1) {
+                const double now = upper(a, t, t + 0.2) / std::max(partialAt(part(a, t, t + 0.2), 110.0), 1e-9);
+                lo = std::min(lo, now);
+                hi = std::max(hi, now);
+            }
+            return hi / lo;
+        };
+        CHECK(swing(hit({{"shimmer", 1.f}, {"bloom", 0.f}, {"ring", 20.f}})) > swing(hit({{"bloom", 0.f}, {"ring", 20.f}})) * 1.3);
+        // The bend: the pitch starts off the note and settles on it.
+        const auto falls = hit({{"bend", -1.f}}), rises = hit({{"bend", 1.f}});
+        CHECK(partialAt(part(falls, 0.1, 0.25), 110.0) < partialAt(part(plain, 0.1, 0.25), 110.0) * 0.7);
+        CHECK(partialAt(part(rises, 0.1, 0.25), 110.0) < partialAt(part(plain, 0.1, 0.25), 110.0) * 0.7);
+        CHECK(partialAt(part(falls, 1.2, 1.8), 110.0) == doctest::Approx(partialAt(part(plain, 1.2, 1.8), 110.0)).epsilon(0.2));
+        // A longer ring rings longer, a hand stops it when the key comes up, and a soft stroke is quieter.
+        CHECK(rms(hit({{"ring", 15.f}}), 1.4, 1.7) > rms(hit({{"ring", 0.5f}}), 1.4, 1.7) * 10);
+        CHECK(rms(hit({{"release", 0.05f}}, 45, 0.3), 0.9, 1.2) < rms(plain, 0.9, 1.2) * 0.02);
+        CHECK(rms(hit({}, 45, 1.8, 30), 0.15, 0.5) < rms(plain, 0.15, 0.5) * 0.6);
+
+        auto ref = render(*load("instruments/gong.dsp").processor, 3.0, nullptr,
+                          {{0.1, 1.4, 45, 100}, {0.8, 1.6, 52, 80}, {1.5, 2.8, 38, 120}, {1.9, 2.8, 57, 60}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("gong", ref.audio);
+        checkSpeed("gong (4 voices)", ref);
+    }
+
+    TEST_CASE("ensemble: three copies a third of a cycle apart, moved by a slow drift and a fast shimmer") {
+        const auto in = sine(1000.0, 2.0, 0.25);
+        auto through = [&](std::map<std::string, float> p) {
+            auto out = render(*load("effects/ensemble.dsp", std::move(p)).processor, 2.0, &in).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        // With nothing moving the copies are the sound 9 ms late, all in step.
+        const auto still = through({{"drift", 0.f}, {"shimmer", 0.f}});
+        double off = 0.0;
+        for (size_t i = 24000; i < still.numFrames(); ++i)
+            off = std::max(off, std::abs(double(still.channels[0][i]) - 1.394 * in.channels[0][i - 432]));
+        CHECK(off < 2e-3);
+        // The shimmer bends the pitch about six times a second: the tone gains neighbours 6.1 Hz away.
+        const auto fast = through({{"drift", 0.f}, {"shimmer", 0.2f}});
+        CHECK(partialAt(fast, 1006.1) > 0.01);
+        CHECK(partialAt(fast, 1006.1) > partialAt(still, 1006.1) * 4);
+        CHECK(partialAt(fast, 1012.2) < partialAt(fast, 1006.1));
+        // Twice the speed, twice as far away.
+        const auto faster = through({{"drift", 0.f}, {"shimmer", 0.2f}, {"speed", 2.f}});
+        CHECK(partialAt(faster, 1012.2) > partialAt(fast, 1012.2) * 3);
+        // The drift is slow and deep: it takes far more out of the plain tone than the shimmer does.
+        const auto slow = through({{"drift", 1.f}, {"shimmer", 0.f}});
+        CHECK(partialAt(slow, 1000.0) < partialAt(still, 1000.0) * 0.6);
+        CHECK(partialAt(fast, 1000.0) > partialAt(slow, 1000.0));
+        // The three copies cover for each other: the level stays near what came in.
+        const auto full = through({});
+        CHECK(rms(full, 0.5, 2.0) > rms(in, 0.5, 2.0) * 0.6);
+        CHECK(rms(full, 0.5, 2.0) < rms(in, 0.5, 2.0) * 1.5);
+        // Width spreads the copies; at 0 both sides are the same.
+        auto sidesApart = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = a.numFrames() / 2; i < a.numFrames(); ++i) d = std::max(d, std::abs(double(a.channels[0][i]) - a.channels[1][i]));
+            return d;
+        };
+        CHECK(sidesApart(full) > 0.05);
+        CHECK(sidesApart(through({{"width", 0.f}})) < 1e-5);
+        // Mix 0 is the sound that came in.
+        const auto ph = phrase(2.0);
+        const auto dry = render(*load("effects/ensemble.dsp", {{"mix", 0.f}}).processor, 2.0, &ph).audio;
+        off = 0.0;
+        for (size_t i = 0; i < dry.numFrames(); ++i) off = std::max(off, std::abs(double(dry.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+
+        auto ref = render(*load("effects/ensemble.dsp").processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("ensemble", ref.audio);
+        checkSpeed("ensemble", ref);
+    }
+
+    TEST_CASE("woodwind: a reed in a tube, hollow like a clarinet or nasal like an oboe, small or big") {
+        auto m = load("instruments/woodwind.dsp");
+        CHECK(m.voices == 4);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> plain{{"vibrato", 0.f}, {"breath", 0.f}, {"nasal", 0.f}};
+        auto note = [&](std::map<std::string, float> more, int key = 57, int velocity = 100) {
+            auto p = plain;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/woodwind.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.7, key, velocity}});
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.5, 1.5) > 0.02);
+        CHECK(pitchOf(a, 0.5, 0.9) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(pitchOf(note({}, 69), 0.5, 0.9) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(rms(a, 1.95, 2.0) < rms(a, 0.5, 1.5) * 0.05);
+        // Hollow, a clarinet: the odd partials are there and the even ones are not.
+        CHECK(partialAt(a, 660.0) > partialAt(a, 220.0) * 0.1);
+        CHECK(partialAt(a, 440.0) < partialAt(a, 660.0) * 0.05);
+        CHECK(partialAt(a, 880.0) < partialAt(a, 660.0) * 0.05);
+        // Not hollow, an oboe or a bassoon: all of them.
+        const auto cone = note({{"hollow", 0.f}});
+        CHECK(partialAt(cone, 440.0) > partialAt(cone, 220.0) * 0.2);
+        CHECK(partialAt(cone, 880.0) > partialAt(cone, 220.0) * 0.05);
+        // Blown harder it is brighter, by the setting and by the key.
+        auto edge = [](const AudioData& x) { return partialAt(x, 1540.0) / partialAt(x, 220.0); };
+        CHECK(edge(note({{"bright", 1.f}})) > edge(note({{"bright", 0.f}})) * 3);
+        CHECK(edge(note({}, 57, 120)) > edge(note({}, 57, 40)) * 1.3);
+        // The tube's ring stays where it is: with a small tube it lifts what is near 1100 Hz, with a
+        // big one what is near 550, whatever the note.
+        const auto small = note({{"hollow", 0.f}, {"nasal", 1.f}, {"size", 0.5f}});
+        const auto big = note({{"hollow", 0.f}, {"nasal", 1.f}, {"size", 1.f}});
+        CHECK(partialAt(small, 1100.0) / partialAt(small, 220.0) > partialAt(cone, 1100.0) / partialAt(cone, 220.0) * 2.5);
+        CHECK(partialAt(big, 660.0) / partialAt(big, 220.0) > partialAt(cone, 660.0) / partialAt(cone, 220.0) * 1.8);
+        CHECK(partialAt(big, 1100.0) / partialAt(big, 660.0) < partialAt(small, 1100.0) / partialAt(small, 660.0) * 0.6);
+        const auto smallHigh = note({{"hollow", 0.f}, {"nasal", 1.f}, {"size", 0.5f}}, 45), coneHigh = note({{"hollow", 0.f}}, 45);
+        CHECK(partialAt(smallHigh, 1100.0) / partialAt(smallHigh, 110.0) > partialAt(coneHigh, 1100.0) / partialAt(coneHigh, 110.0) * 2.5);
+        // Breath is air that is there for as long as the note.
+        auto airy = note({{"breath", 1.f}});
+        for (size_t i = 0; i < airy.channels[0].size(); ++i) airy.channels[0][i] -= a.channels[0][i];
+        CHECK(rms(airy, 0.6, 1.5) > rms(a, 0.6, 1.5) * 0.03);
+        CHECK(rms(airy, 1.95, 2.0) < rms(airy, 0.6, 1.5) * 0.1);
+        // Vibrato: none while the note is young; later the pitch moves and takes some of the steady note with it.
+        const auto v = note({{"vibrato", 1.f}, {"wait", 0.8f}, {"bright", 0.f}});
+        const auto steady = note({{"bright", 0.f}});
+        auto part = [](const AudioData& x, double from, double to) {
+            AudioData y;
+            y.sampleRate = x.sampleRate;
+            y.channels.emplace_back(x.channels[0].begin() + static_cast<long>(from * kRate), x.channels[0].begin() + static_cast<long>(to * kRate));
+            return y;
+        };
+        CHECK(partialAt(part(v, 0.2, 0.4), 220.0) == doctest::Approx(partialAt(part(steady, 0.2, 0.4), 220.0)).epsilon(0.05));
+        CHECK(partialAt(part(v, 1.0, 1.6), 220.0) < partialAt(part(steady, 1.0, 1.6), 220.0) * 0.95);
+        CHECK(partialAt(part(v, 1.0, 1.6), 220.0) > partialAt(part(steady, 1.0, 1.6), 220.0) * 0.4);
+        // A soft note is quieter than a hard one.
+        CHECK(rms(note({}, 57, 30), 0.6, 1.5) < rms(a, 0.6, 1.5) * 0.7);
+
+        auto ref = render(*load("instruments/woodwind.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.6, 60, 100}, {0.6, 1.0, 62, 90}, {1.0, 1.4, 64, 110}, {1.5, 2.7, 67, 100}, {1.5, 2.7, 52, 80}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("woodwind", ref.audio);
+        checkSpeed("woodwind (2 notes)", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
