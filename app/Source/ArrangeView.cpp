@@ -1297,8 +1297,9 @@ public:
                 }
             } faded{g, c.muted};
             if (c.muted) g.beginTransparencyLayer(fade);
-            // The track's own colour when it has one, else the theme's for what the clip holds.
-            g.setColour((info_.colourIndex >= 0 ? T().clockColour(info_.colourIndex)
+            // The clip's own colour, then the track's when it has one, else the theme's for what the clip holds.
+            g.setColour((c.colour >= 0 ? T().clockColour(c.colour)
+                         : info_.colourIndex >= 0 ? T().clockColour(info_.colourIndex)
                                                 : c.type == Clip::Type::Midi ? T().clipMidi : T().clipAudio)
                             .withAlpha(0.85f));
             g.fillRoundedRectangle(r, 3.0f);
@@ -1934,6 +1935,14 @@ private:
             lanes.addItem(100 + l, "Lane " + juce::String(l + 1), l != c.lane, l == c.lane);
         m.addSubMenu("Move to lane", lanes);
         m.addItem(22, "Show takes on lanes", true, owner_.takesShown_.count(id_) > 0);
+        {
+            // The clip's own colour (ids 80 the track's, 81..86 the theme's six); goes to every selected clip when this one is selected.
+            juce::PopupMenu colours;
+            colours.addItem(80, "The track's", true, c.colour < 0);
+            for (int k = 0; k < 6; ++k)
+                colours.addItem(juce::PopupMenu::Item("Colour " + juce::String(k + 1)).setID(81 + k).setColour(T().clockColour(k)).setTicked(c.colour == k));
+            m.addSubMenu("Colour", colours);
+        }
         m.addSeparator();
         m.addItem(31, "Bounce to a new track");
         m.addItem(32, "Bounce in place on this track");
@@ -1968,6 +1977,15 @@ private:
             }
             if (r >= 50 && r <= 54) safe->owner_.warpAction(t, clip.id, r - 50, warpMarker, playQ);
             if (r == 20) s.setClipMuted(t, clip.id, !clip.muted);
+            if (r >= 80 && r <= 86) {
+                const auto refs = safe->owner_.selectedClipRefs();
+                if (safe->owner_.isSelected(clip.id) && refs.size() > 1) {
+                    s.beginEdit("Colour clips");
+                    for (const auto& ref : refs) s.setClipColour(ref.track, ref.clip, r - 81);
+                    s.endEdit();
+                } else
+                    s.setClipColour(t, clip.id, r - 81);
+            }
             if (r == 21) {
                 std::string error;
                 const auto heard = compRange ? s.compClip(t, clip.id, compA, compB, error) : s.compClip(t, clip.id, 0, 0, error);

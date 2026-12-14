@@ -15659,6 +15659,108 @@
       ]
     },
     {
+      "name": "clips.setColour",
+      "summary": "Give a clip a colour of its own.",
+      "description": "A clip is drawn in its track's colour until it has one of its own: one of the theme's six, 0 to 5, the ones clocks, groups and markers use. -1 takes it away. Handy for marking sections or takes. Copies and pieces split from the clip keep it. Undoable.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "colour",
+          "description": "0 to 5 for one of the theme's six colours, -1 for the track's colour again.",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 5
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Clip"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Colour a clip",
+          "params": [
+            {
+              "name": "track",
+              "value": "bells"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "colour",
+              "value": 2
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "c1",
+              "type": "midi",
+              "name": "",
+              "muted": false,
+              "lane": 0,
+              "colour": 2,
+              "start": 0,
+              "length": 4,
+              "notes": []
+            }
+          },
+          "x-check": [
+            "/colour"
+          ]
+        }
+      ]
+    },
+    {
       "name": "clips.setLane",
       "summary": "Move a clip to another lane.",
       "description": "Lanes are rows within one track, so takes can sit above each other. Muting decides what is heard. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.",
@@ -31083,6 +31185,12 @@
             "minimum": 0,
             "maximum": 63,
             "description": "The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own."
+          },
+          "colour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "description": "The clip's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the clip is drawn in its track's colour."
           },
           "start": {
             "type": "number",

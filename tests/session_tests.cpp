@@ -2922,3 +2922,58 @@ TEST_CASE("templates: built-in and saved templates start a new unsaved project, 
     CHECK_FALSE(o.newFromTemplate("../Song", error));
     fs::remove_all(dir);
 }
+
+TEST_CASE("a clip's own colour is set, undone, kept by its copies and pieces and saved with the project") {
+    using namespace signalbox;
+    const auto dir = tempDir("clip-colour");
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string clip = s.addMidiClip(track, 0.0, 8.0, {});
+    REQUIRE_FALSE(clip.empty());
+    auto colourOf = [&](Session& from, const std::string& id) {
+        for (const auto& t : from.state().tracks)
+            for (const auto& c : t.clips)
+                if (t.id == track && c.id == id) return c.colour;
+        return -99;
+    };
+    CHECK(colourOf(s, clip) == -1);  // its track's colour
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.setClipColour(track, clip, 3));
+    CHECK(colourOf(s, clip) == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    // The same colour again is not another step; out of range and unknown clips are refused.
+    CHECK(s.setClipColour(track, clip, 3));
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK_FALSE(s.setClipColour(track, clip, 6));
+    CHECK_FALSE(s.setClipColour(track, clip, -2));
+    CHECK_FALSE(s.setClipColour(track, "nothing", 1));
+    CHECK(colourOf(s, clip) == 3);
+
+    REQUIRE(s.undo());
+    CHECK(colourOf(s, clip) == -1);
+    REQUIRE(s.redo());
+    CHECK(colourOf(s, clip) == 3);
+
+    // The piece split off and a copy have it; taking it from one leaves the others.
+    const std::string piece = s.splitClip(track, clip, 4.0);
+    REQUIRE_FALSE(piece.empty());
+    CHECK(colourOf(s, piece) == 3);
+    const std::string copy = s.duplicateClip(track, piece, 8.0);
+    REQUIRE_FALSE(copy.empty());
+    CHECK(colourOf(s, copy) == 3);
+    REQUIRE(s.setClipColour(track, copy, -1));
+    CHECK(colourOf(s, copy) == -1);
+    CHECK(colourOf(s, piece) == 3);
+
+    // Saved and read back; a clip without one stays without.
+    std::string error;
+    REQUIRE_MESSAGE(s.save((dir / "Song.signalbox").string(), error), error);
+    Session o;
+    o.prepare(kRate, kBlock, 0, 2);
+    REQUIRE_MESSAGE(o.open((dir / "Song.signalbox").string(), error), error);
+    CHECK(colourOf(o, clip) == 3);
+    CHECK(colourOf(o, piece) == 3);
+    CHECK(colourOf(o, copy) == -1);
+    fs::remove_all(dir);
+}

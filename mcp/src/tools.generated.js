@@ -5007,6 +5007,45 @@ export const tools = [
     }
   },
   {
+    "name": "clips_setColour",
+    "method": "clips.setColour",
+    "description": "Give a clip a colour of its own.\n\nA clip is drawn in its track's colour until it has one of its own: one of the theme's six, 0 to 5, the ones clocks, groups and markers use. -1 takes it away. Handy for marking sections or takes. Copies and pieces split from the clip keep it. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Colour a clip): {\"track\":\"bells\",\"clip\":\"c1\",\"colour\":2}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "colour": {
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 5,
+          "description": "0 to 5 for one of the theme's six colours, -1 for the track's colour again."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "colour"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_setLane",
     "method": "clips.setLane",
     "description": "Move a clip to another lane.\n\nLanes are rows within one track, so takes can sit above each other. Muting decides what is heard. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Put a clip on the second lane): {\"track\":\"bells\",\"clip\":\"c1\",\"lane\":1}",

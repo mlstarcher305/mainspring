@@ -682,6 +682,8 @@ public:
 
     // ---- takes and comping (SessionTakes.cpp). Each is one undo step.
     bool setClipMuted(const std::string& trackId, const std::string& clipId, bool muted);
+    // A clip's own colour, 0..5 (the theme's six), or -1 for its track's. Undoable.
+    bool setClipColour(const std::string& trackId, const std::string& clipId, int colour);
     bool setClipLane(const std::string& trackId, const std::string& clipId, int lane);  // 0..63
     // Comping: makes `clipId` the one heard over [start, end) (quarters;
     // end <= start means the whole clip). Clips of the same type that

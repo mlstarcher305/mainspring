@@ -29,7 +29,7 @@ to use the exact spot.
 ## Other surfaces
 
 - **A clip:** Copy, Split here (at the clicked moment, every selected clip with it), Split at playhead,
-  join, duplicate, links, fades, crossfades, warp, takes and lanes, bounce, convert to MIDI, delete.
+  join, duplicate, links, fades, crossfades, warp, takes and lanes, colour, bounce, convert to MIDI, delete.
 - **A marker:** jump, rename, colour, loop to the next marker, delete.
 - **A track header or group row:** the track's or group's own menu (duplicate, colour, height, takes, swing,
   automation, freeze and so on).
@@ -72,6 +72,21 @@ await sb.tracks.update({ track: "bass", colour: -1 });  // its kind's colour aga
 ```
 
 `tracks.get` and `tracks.list` give `colour` only for a track that has one.
+
+## A clip's colour
+
+A clip is drawn in its track's colour until you give it one of its own: right-click the clip, **Colour**,
+and pick one of the same six. It is a quick way to mark a chorus, a take worth keeping or a part still to
+fix. When the clip is one of several selected, they all take the colour, as one step to undo. **The
+track's** takes it away again. Pieces split from the clip and copies of it keep the colour, and it is saved
+with the project.
+
+```js
+await sb.clips.setColour({ track: "bass", clip: "c4", colour: 2 });   // 0 to 5
+await sb.clips.setColour({ track: "bass", clip: "c4", colour: -1 });  // its track's colour again
+```
+
+A clip has `colour` only when it has one of its own.
 
 ## For agents
 

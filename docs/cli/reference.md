@@ -2263,6 +2263,24 @@ Example, mute a clip:
 signalbox clips set-muted bells c1 true
 ```
 
+### signalbox clips set-colour
+
+Give a clip a colour of its own.
+
+```
+signalbox clips set-colour <track> <clip> <colour>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<colour>` (integer): 0 to 5 for one of the theme's six colours, -1 for the track's colour again.
+
+Example, colour a clip:
+
+```sh
+signalbox clips set-colour bells c1 2
+```
+
 ### signalbox clips set-lane
 
 Move a clip to another lane.

@@ -1003,6 +1003,13 @@ describe("clips.setMuted", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setMuted", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.setColour", () => {
+  test("example: Colour a clip", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.setColour", {"track":"bells","clip":"c1","colour":2}, {"id":"c1","type":"midi","name":"","muted":false,"lane":0,"colour":2,"start":0,"length":4,"notes":[]}, ["/colour"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.setColour", {"track":"bells","clip":"c1","colour":2}, "clips.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.setColour", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.setColour", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.setLane", () => {
   test("example: Put a clip on the second lane", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectResult(s, "clips.setLane", {"track":"bells","clip":"c1","lane":1}, {"id":"c1","type":"midi","name":"","muted":false,"lane":1,"start":0,"length":4,"notes":[]}, ["/lane"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4}}], (s) => expectEvent(s, "clips.setLane", {"track":"bells","clip":"c1","lane":1}, "clips.changed")));

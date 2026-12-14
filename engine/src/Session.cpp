@@ -3055,6 +3055,7 @@ nlohmann::json Session::clipJson(const Clip& c) const {
     }
     if (c.muted) cj["muted"] = true;
     if (c.lane != 0) cj["lane"] = c.lane;
+    if (c.colour >= 0) cj["colour"] = c.colour;
     return cj;
 }
 
@@ -3457,6 +3458,7 @@ std::vector<Clip> Session::clipsFromJson(const json& t, const std::string& track
         clip.start = c.value("start", 0.0);
         clip.muted = c.value("muted", false);
         clip.lane = std::clamp(c.value("lane", 0), 0, kMaxLanes - 1);
+        if (c.contains("colour") && c["colour"].is_number_integer()) clip.colour = std::clamp(c["colour"].get<int>(), -1, 5);
         if (c.value("type", std::string("midi")) == "audio") {
             clip.type = Clip::Type::Audio;
             fs::path f = c.at("file").get<std::string>();

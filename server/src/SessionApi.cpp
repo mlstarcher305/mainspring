@@ -173,6 +173,7 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
               {"start", std::max(0.0, c.start)},
               {"length", std::max(0.0, length)},
               {"notes", notes}};
+    if (c.colour >= 0) j["colour"] = c.colour;
     if (!c.file.empty()) j["file"] = c.file;
     if (c.inQuarters() && c.offset != 0.0) j["offset"] = c.offset;
     if (c.inQuarters() && c.loopLength > 0.0) j["loop"] = c.loopLength;

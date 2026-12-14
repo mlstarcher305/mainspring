@@ -5022,6 +5022,49 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "set-colour",
+    "method": "clips.setColour",
+    "summary": "Give a clip a colour of its own.",
+    "description": "A clip is drawn in its track's colour until it has one of its own: one of the theme's six, 0 to 5, the ones clocks, groups and markers use. -1 takes it away. Handy for marking sections or takes. Copies and pieces split from the clip keep it. Undoable.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "colour",
+        "flag": "colour",
+        "required": true,
+        "positional": true,
+        "type": "integer",
+        "description": "0 to 5 for one of the theme's six colours, -1 for the track's colour again."
+      }
+    ],
+    "example": {
+      "name": "Colour a clip",
+      "argv": [
+        "clips",
+        "set-colour",
+        "bells",
+        "c1",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "set-lane",
     "method": "clips.setLane",
     "summary": "Move a clip to another lane.",

@@ -119,6 +119,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.setFollowTempo">clips.setFollowTempo</a>
 <a href="#clips.rename">clips.rename</a>
 <a href="#clips.setMuted">clips.setMuted</a>
+<a href="#clips.setColour">clips.setColour</a>
 <a href="#clips.setLane">clips.setLane</a>
 <a href="#clips.comp">clips.comp</a>
 <a href="#clips.setEnvelope">clips.setEnvelope</a>
@@ -4827,6 +4828,40 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;name&quot;: &quot;&quot;,
   &quot;muted&quot;: true,
   &quot;lane&quot;: 0,
+  &quot;start&quot;: 0,
+  &quot;length&quot;: 4,
+  &quot;notes&quot;: []
+}</pre></div></div>
+</section>
+<section class="m" id="clips.setColour"><h3>clips.setColour</h3><p class="sum">Give a clip a colour of its own.</p>
+<p class="desc">A clip is drawn in its track's colour until it has one of its own: one of the theme's six, 0 to 5, the ones clocks, groups and markers use. -1 takes it away. Handy for marking sections or takes. Copies and pieces split from the clip keep it. Undoable.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>colour</code> <span class="req">required</span></td><td><code>number</code></td><td>0 to 5 for one of the theme's six colours, -1 for the track's colour again. <span style="color:var(--muted)">(≥ -1, ≤ 5)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-Clip">Clip</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Colour a clip <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.setColour({ track: &quot;bells&quot;, clip: &quot;c1&quot;, colour: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.setColour&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;,
+    &quot;colour&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;c1&quot;,
+  &quot;type&quot;: &quot;midi&quot;,
+  &quot;name&quot;: &quot;&quot;,
+  &quot;muted&quot;: false,
+  &quot;lane&quot;: 0,
+  &quot;colour&quot;: 2,
   &quot;start&quot;: 0,
   &quot;length&quot;: 4,
   &quot;notes&quot;: []
@@ -14210,6 +14245,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   muted?: boolean;
   /** The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own. */
   lane?: number;
+  /** The clip's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the clip is drawn in its track's colour. */
+  colour?: number;
   /** Quarters on the track's clock. */
   start: number;
   /** Quarters. For audio clips, the length at the clock's current tempo. */

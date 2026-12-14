@@ -184,6 +184,11 @@ void SessionApi::bindClips() {
             return session_.setClipMuted(t, c, p["muted"].get<bool>());
         });
     });
+    api_.on("clips.setColour", [this, edit](const json& p, CallContext&) {
+        return edit(p, [&](const std::string& t, const std::string& c, std::string&) {
+            return session_.setClipColour(t, c, p["colour"].get<int>());
+        });
+    });
     api_.on("clips.setLane", [this, edit](const json& p, CallContext&) {
         return edit(p, [&](const std::string& t, const std::string& c, std::string&) {
             return session_.setClipLane(t, c, p["lane"].get<int>());

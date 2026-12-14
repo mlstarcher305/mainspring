@@ -9662,6 +9662,57 @@ await ms.clips.setMuted({ track: "bells", clip: "c1", muted: true });
 }
 ```
 
+### clips.setColour
+
+Give a clip a colour of its own. A clip is drawn in its track's colour until it has one of its own: one of the theme's six, 0 to 5, the ones clocks, groups and markers use. -1 takes it away. Handy for marking sections or takes. Copies and pieces split from the clip keep it. Undoable.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `colour` | `number` | yes | 0 to 5 for one of the theme's six colours, -1 for the track's colour again. (≥ -1, ≤ 5) |
+
+Result: `Clip`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Colour a clip (after clips.addMidi):
+
+```ts
+await ms.clips.setColour({ track: "bells", clip: "c1", colour: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.setColour",
+  "params": {
+    "track": "bells",
+    "clip": "c1",
+    "colour": 2
+  }
+}
+```
+
+```json
+{
+  "id": "c1",
+  "type": "midi",
+  "name": "",
+  "muted": false,
+  "lane": 0,
+  "colour": 2,
+  "start": 0,
+  "length": 4,
+  "notes": []
+}
+```
+
 ### clips.setLane
 
 Move a clip to another lane. Lanes are rows within one track, so takes can sit above each other. Muting decides what is heard. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.
@@ -19361,6 +19412,8 @@ type Clip = {
   muted?: boolean;
   /** The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own. */
   lane?: number;
+  /** The clip's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the clip is drawn in its track's colour. */
+  colour?: number;
   /** Quarters on the track's clock. */
   start: number;
   /** Quarters. For audio clips, the length at the clock's current tempo. */

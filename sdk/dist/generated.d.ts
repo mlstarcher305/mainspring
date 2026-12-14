@@ -223,6 +223,8 @@ export interface Clip {
     muted?: boolean;
     /** The row front ends draw it in, 0 the first. Clips on different lanes may overlap; recording over a clip puts the new take on a lane of its own. */
     lane?: number;
+    /** The clip's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the clip is drawn in its track's colour. */
+    colour?: number;
     /** Quarters on the track's clock. */
     start: number;
     /** Quarters. For audio clips, the length at the clock's current tempo. */
@@ -3058,6 +3060,17 @@ export interface ClipsSetMutedParams {
 }
 /** Result of clips.setMuted. */
 export type ClipsSetMutedResult = Clip;
+/** Parameters of clips.setColour. */
+export interface ClipsSetColourParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** 0 to 5 for one of the theme's six colours, -1 for the track's colour again. */
+    colour: number;
+}
+/** Result of clips.setColour. */
+export type ClipsSetColourResult = Clip;
 /** Parameters of clips.setLane. */
 export interface ClipsSetLaneParams {
     /** The track's id. */
@@ -4969,6 +4982,10 @@ export interface Methods {
         params: ClipsSetMutedParams;
         result: ClipsSetMutedResult;
     };
+    "clips.setColour": {
+        params: ClipsSetColourParams;
+        result: ClipsSetColourResult;
+    };
     "clips.setLane": {
         params: ClipsSetLaneParams;
         result: ClipsSetLaneResult;
@@ -6008,6 +6025,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setMuted: (params: ClipsSetMutedParams) => Promise<ClipsSetMutedResult>;
+        /**
+         * Give a clip a colour of its own.
+         * A clip is drawn in its track's colour until it has one of its own: one of the theme's six, 0 to 5, the ones clocks, groups and markers use. -1 takes it away. Handy for marking sections or takes. Copies and pieces split from the clip keep it. Undoable.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        setColour: (params: ClipsSetColourParams) => Promise<ClipsSetColourResult>;
         /**
          * Move a clip to another lane.
          * Lanes are rows within one track, so takes can sit above each other. Muting decides what is heard. Clips on one lane never overlap: if the edit would make them, the clip that starts later moves later and the ones after it ripple along, in the same undo step. Undoable.
