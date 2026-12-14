@@ -1801,6 +1801,43 @@ export interface ClocksSetChordsParams {
 }
 /** Result of clocks.setChords. */
 export type ClocksSetChordsResult = ClockState;
+/** Parameters of clocks.colourChords. */
+export interface ClocksColourChordsParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** `triads`, `sevenths` (the default) or `ninths`. */
+    colour?: "triads" | "sevenths" | "ninths";
+    /** The quarter the change starts at. Default 0. */
+    from?: number;
+    /** The quarter it stops before. Default: the end. */
+    to?: number;
+}
+/** Result of clocks.colourChords. */
+export type ClocksColourChordsResult = ClockState;
+/** Parameters of clocks.paceChords. */
+export interface ClocksPaceChordsParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** The quarter the chords are spread from. Default 0. */
+    from?: number;
+    /** How many times as long each chord lasts. */
+    factor: number;
+}
+/** Result of clocks.paceChords. */
+export type ClocksPaceChordsResult = ClockState;
+/** Parameters of clocks.repeatChords. */
+export interface ClocksRepeatChordsParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** Where the stretch to repeat starts, in quarters. */
+    from: number;
+    /** Where it ends and the copies start. */
+    to: number;
+    /** Where the copies stop. */
+    until: number;
+}
+/** Result of clocks.repeatChords. */
+export type ClocksRepeatChordsResult = ClockState;
 /** Parameters of clocks.writeChords. */
 export interface ClocksWriteChordsParams {
     /** The clock's id. */
@@ -5073,6 +5110,18 @@ export interface Methods {
         params: ClocksSetChordsParams;
         result: ClocksSetChordsResult;
     };
+    "clocks.colourChords": {
+        params: ClocksColourChordsParams;
+        result: ClocksColourChordsResult;
+    };
+    "clocks.paceChords": {
+        params: ClocksPaceChordsParams;
+        result: ClocksPaceChordsResult;
+    };
+    "clocks.repeatChords": {
+        params: ClocksRepeatChordsParams;
+        result: ClocksRepeatChordsResult;
+    };
     "clocks.writeChords": {
         params: ClocksWriteChordsParams;
         result: ClocksWriteChordsResult;
@@ -6385,6 +6434,24 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         setChords: (params: ClocksSetChordsParams) => Promise<ClocksSetChordsResult>;
+        /**
+         * Make a clock's chords plainer or richer: triads, sevenths or ninths.
+         * The chords that start from `from` up to `to` (all of them when both are left out) become their plain triads, or gain a seventh or a ninth. When the clock has a key at `from` the sevenths and ninths are the key's own: in C major C becomes Cmaj7, G becomes G7, and E minor stays a seventh when ninths are asked for, its ninth lying outside the key. Without a key a major chord gets a major seventh and a minor chord a minor seventh, and a chord that already has a seventh keeps its kind. Suspended and augmented chords and `none` are left alone; a bass note stays. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        colourChords: (params: ClocksColourChordsParams) => Promise<ClocksColourChordsResult>;
+        /**
+         * Spread a clock's chords out or pull them together.
+         * Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        paceChords: (params: ClocksPaceChordsParams) => Promise<ClocksPaceChordsResult>;
+        /**
+         * Write a stretch of a clock's chords again and again after it.
+         * The chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        repeatChords: (params: ClocksRepeatChordsParams) => Promise<ClocksRepeatChordsResult>;
         /**
          * Write chords along a clock by name.
          * Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.

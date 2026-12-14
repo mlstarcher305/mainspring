@@ -779,6 +779,154 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "colour-chords",
+    "method": "clocks.colourChords",
+    "summary": "Make a clock's chords plainer or richer: triads, sevenths or ninths.",
+    "description": "The chords that start from `from` up to `to` (all of them when both are left out) become their plain triads, or gain a seventh or a ninth. When the clock has a key at `from` the sevenths and ninths are the key's own: in C major C becomes Cmaj7, G becomes G7, and E minor stays a seventh when ninths are asked for, its ninth lying outside the key. Without a key a major chord gets a major seventh and a minor chord a minor seventh, and a chord that already has a seventh keeps its kind. Suspended and augmented chords and `none` are left alone; a bass note stays. One undo step.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "colour",
+        "flag": "colour",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "triads",
+          "sevenths",
+          "ninths"
+        ],
+        "description": "`triads`, `sevenths` (the default) or `ninths`."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter the change starts at. Default 0."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter it stops before. Default: the end."
+      }
+    ],
+    "example": {
+      "name": "C G Am F with the sevenths of C major",
+      "argv": [
+        "clocks",
+        "colour-chords",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
+    "verb": "pace-chords",
+    "method": "clocks.paceChords",
+    "summary": "Spread a clock's chords out or pull them together.",
+    "description": "Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter the chords are spread from. Default 0."
+      },
+      {
+        "name": "factor",
+        "flag": "factor",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "How many times as long each chord lasts."
+      }
+    ],
+    "example": {
+      "name": "A chord every two bars",
+      "argv": [
+        "clocks",
+        "pace-chords",
+        "a",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
+    "verb": "repeat-chords",
+    "method": "clocks.repeatChords",
+    "summary": "Write a stretch of a clock's chords again and again after it.",
+    "description": "The chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the stretch to repeat starts, in quarters."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where it ends and the copies start."
+      },
+      {
+        "name": "until",
+        "flag": "until",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Where the copies stop."
+      }
+    ],
+    "example": {
+      "name": "Two bars of C and G fill eight",
+      "argv": [
+        "clocks",
+        "repeat-chords",
+        "a",
+        "0",
+        "8",
+        "16"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "write-chords",
     "method": "clocks.writeChords",
     "summary": "Write chords along a clock by name.",

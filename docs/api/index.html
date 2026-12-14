@@ -63,6 +63,9 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.tunings">clocks.tunings</a>
 <a href="#clocks.setKeyChanges">clocks.setKeyChanges</a>
 <a href="#clocks.setChords">clocks.setChords</a>
+<a href="#clocks.colourChords">clocks.colourChords</a>
+<a href="#clocks.paceChords">clocks.paceChords</a>
+<a href="#clocks.repeatChords">clocks.repeatChords</a>
 <a href="#clocks.writeChords">clocks.writeChords</a>
 <a href="#clocks.chordsFromClip">clocks.chordsFromClip</a>
 <a href="#clocks.keyFromClip">clocks.keyFromClip</a>
@@ -1503,6 +1506,194 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;root&quot;: 7,
       &quot;type&quot;: &quot;7&quot;,
       &quot;name&quot;: &quot;G7&quot;
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.colourChords"><h3>clocks.colourChords</h3><p class="sum">Make a clock's chords plainer or richer: triads, sevenths or ninths.</p>
+<p class="desc">The chords that start from `from` up to `to` (all of them when both are left out) become their plain triads, or gain a seventh or a ninth. When the clock has a key at `from` the sevenths and ninths are the key's own: in C major C becomes Cmaj7, G becomes G7, and E minor stays a seventh when ninths are asked for, its ninth lying outside the key. Without a key a major chord gets a major seventh and a minor chord a minor seventh, and a chord that already has a seventh keeps its kind. Suspended and augmented chords and `none` are left alone; a bass note stays. One undo step.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>colour</code></td><td><code>&quot;triads&quot; | &quot;sevenths&quot; | &quot;ninths&quot;</code></td><td>`triads`, `sevenths` (the default) or `ninths`. <span style="color:var(--muted)">(one of &quot;triads&quot;, &quot;sevenths&quot;, &quot;ninths&quot;)</span></td></tr>
+<tr><td><code>from</code></td><td><code>number</code></td><td>The quarter the change starts at. Default 0. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>The quarter it stops before. Default: the end. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">C G Am F with the sevenths of C major <span style="font-weight:400">(after clocks.setKey, clocks.setChords)</span></div>
+<pre>await ms.clocks.colourChords({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.colourChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj7&quot;,
+      &quot;name&quot;: &quot;Cmaj7&quot;
+    },
+    {
+      &quot;at&quot;: 4,
+      &quot;root&quot;: 7,
+      &quot;type&quot;: &quot;7&quot;,
+      &quot;name&quot;: &quot;G7&quot;
+    },
+    {
+      &quot;at&quot;: 8,
+      &quot;root&quot;: 9,
+      &quot;type&quot;: &quot;m7&quot;,
+      &quot;name&quot;: &quot;Am7&quot;
+    },
+    {
+      &quot;at&quot;: 12,
+      &quot;root&quot;: 5,
+      &quot;type&quot;: &quot;maj7&quot;,
+      &quot;name&quot;: &quot;Fmaj7&quot;
+    }
+  ],
+  &quot;key&quot;: {
+    &quot;root&quot;: 0,
+    &quot;scale&quot;: &quot;major&quot;,
+    &quot;name&quot;: &quot;C Major&quot;
+  }
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.paceChords"><h3>clocks.paceChords</h3><p class="sum">Spread a clock's chords out or pull them together.</p>
+<p class="desc">Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>from</code></td><td><code>number</code></td><td>The quarter the chords are spread from. Default 0. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>factor</code> <span class="req">required</span></td><td><code>number</code></td><td>How many times as long each chord lasts. <span style="color:var(--muted)">(≥ 0.0625, ≤ 16)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A chord every two bars <span style="font-weight:400">(after clocks.setChords)</span></div>
+<pre>await ms.clocks.paceChords({ clock: &quot;a&quot;, factor: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.paceChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;factor&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;C&quot;
+    },
+    {
+      &quot;at&quot;: 8,
+      &quot;root&quot;: 7,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;G&quot;
+    },
+    {
+      &quot;at&quot;: 16,
+      &quot;root&quot;: 9,
+      &quot;type&quot;: &quot;min&quot;,
+      &quot;name&quot;: &quot;Am&quot;
+    },
+    {
+      &quot;at&quot;: 24,
+      &quot;root&quot;: 5,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;F&quot;
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.repeatChords"><h3>clocks.repeatChords</h3><p class="sum">Write a stretch of a clock's chords again and again after it.</p>
+<p class="desc">The chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>from</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the stretch to repeat starts, in quarters. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code> <span class="req">required</span></td><td><code>number</code></td><td>Where it ends and the copies start. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>until</code> <span class="req">required</span></td><td><code>number</code></td><td>Where the copies stop. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two bars of C and G fill eight <span style="font-weight:400">(after clocks.setChords)</span></div>
+<pre>await ms.clocks.repeatChords({ clock: &quot;a&quot;, from: 0, to: 8, until: 16 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.repeatChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;from&quot;: 0,
+    &quot;to&quot;: 8,
+    &quot;until&quot;: 16
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;C&quot;
+    },
+    {
+      &quot;at&quot;: 4,
+      &quot;root&quot;: 7,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;G&quot;
+    },
+    {
+      &quot;at&quot;: 8,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;C&quot;
+    },
+    {
+      &quot;at&quot;: 12,
+      &quot;root&quot;: 7,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;G&quot;
     }
   ]
 }</pre></div></div>

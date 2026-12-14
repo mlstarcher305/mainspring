@@ -366,6 +366,62 @@ Example, four bars: C, A minor, F major seventh, G seventh:
 signalbox clocks set-chords a '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,"type":"min"},{"at":8,"root":5,"type":"maj7"},{"at":12,"root":7,"type":"7"}]'
 ```
 
+### signalbox clocks colour-chords
+
+Make a clock's chords plainer or richer: triads, sevenths or ninths.
+
+```
+signalbox clocks colour-chords <clock> [--colour <string>] [--from <number>] [--to <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--colour` ("triads" | "sevenths" | "ninths"): `triads`, `sevenths` (the default) or `ninths`.
+- `--from` (number): The quarter the change starts at. Default 0.
+- `--to` (number): The quarter it stops before. Default: the end.
+
+Example, c G Am F with the sevenths of C major:
+
+```sh
+signalbox clocks colour-chords a
+```
+
+### signalbox clocks pace-chords
+
+Spread a clock's chords out or pull them together.
+
+```
+signalbox clocks pace-chords <clock> <factor> [--from <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--from` (number): The quarter the chords are spread from. Default 0.
+- `<factor>` (number): How many times as long each chord lasts.
+
+Example, a chord every two bars:
+
+```sh
+signalbox clocks pace-chords a 2
+```
+
+### signalbox clocks repeat-chords
+
+Write a stretch of a clock's chords again and again after it.
+
+```
+signalbox clocks repeat-chords <clock> <from> <to> <until>
+```
+
+- `<clock>` (string): The clock's id.
+- `<from>` (number): Where the stretch to repeat starts, in quarters.
+- `<to>` (number): Where it ends and the copies start.
+- `<until>` (number): Where the copies stop.
+
+Example, two bars of C and G fill eight:
+
+```sh
+signalbox clocks repeat-chords a 0 8 16
+```
+
 ### signalbox clocks write-chords
 
 Write chords along a clock by name.

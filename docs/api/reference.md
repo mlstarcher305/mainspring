@@ -1360,6 +1360,245 @@ await ms.clocks.setChords({ clock: "a", chords: [{at: 0, root: 0, type: "maj"}, 
 }
 ```
 
+### clocks.colourChords
+
+Make a clock's chords plainer or richer: triads, sevenths or ninths. The chords that start from `from` up to `to` (all of them when both are left out) become their plain triads, or gain a seventh or a ninth. When the clock has a key at `from` the sevenths and ninths are the key's own: in C major C becomes Cmaj7, G becomes G7, and E minor stays a seventh when ninths are asked for, its ninth lying outside the key. Without a key a major chord gets a major seventh and a minor chord a minor seventh, and a chord that already has a seventh keeps its kind. Suspended and augmented chords and `none` are left alone; a bass note stays. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `colour` | `"triads" \| "sevenths" \| "ninths"` | no | `triads`, `sevenths` (the default) or `ninths`. (one of "triads", "sevenths", "ninths") |
+| `from` | `number` | no | The quarter the change starts at. Default 0. (≥ 0, ≤ 1000000) |
+| `to` | `number` | no | The quarter it stops before. Default: the end. (≥ 0, ≤ 1000000) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, C G Am F with the sevenths of C major (after clocks.setKey, clocks.setChords):
+
+```ts
+await ms.clocks.colourChords({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.colourChords",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj7",
+      "name": "Cmaj7"
+    },
+    {
+      "at": 4,
+      "root": 7,
+      "type": "7",
+      "name": "G7"
+    },
+    {
+      "at": 8,
+      "root": 9,
+      "type": "m7",
+      "name": "Am7"
+    },
+    {
+      "at": 12,
+      "root": 5,
+      "type": "maj7",
+      "name": "Fmaj7"
+    }
+  ],
+  "key": {
+    "root": 0,
+    "scale": "major",
+    "name": "C Major"
+  }
+}
+```
+
+### clocks.paceChords
+
+Spread a clock's chords out or pull them together. Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `from` | `number` | no | The quarter the chords are spread from. Default 0. (≥ 0, ≤ 1000000) |
+| `factor` | `number` | yes | How many times as long each chord lasts. (≥ 0.0625, ≤ 16) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, A chord every two bars (after clocks.setChords):
+
+```ts
+await ms.clocks.paceChords({ clock: "a", factor: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.paceChords",
+  "params": {
+    "clock": "a",
+    "factor": 2
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 8,
+      "root": 7,
+      "type": "maj",
+      "name": "G"
+    },
+    {
+      "at": 16,
+      "root": 9,
+      "type": "min",
+      "name": "Am"
+    },
+    {
+      "at": 24,
+      "root": 5,
+      "type": "maj",
+      "name": "F"
+    }
+  ]
+}
+```
+
+### clocks.repeatChords
+
+Write a stretch of a clock's chords again and again after it. The chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `from` | `number` | yes | Where the stretch to repeat starts, in quarters. (≥ 0, ≤ 1000000) |
+| `to` | `number` | yes | Where it ends and the copies start. (≥ 0, ≤ 1000000) |
+| `until` | `number` | yes | Where the copies stop. (≥ 0, ≤ 1000000) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Two bars of C and G fill eight (after clocks.setChords):
+
+```ts
+await ms.clocks.repeatChords({ clock: "a", from: 0, to: 8, until: 16 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.repeatChords",
+  "params": {
+    "clock": "a",
+    "from": 0,
+    "to": 8,
+    "until": 16
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 4,
+      "root": 7,
+      "type": "maj",
+      "name": "G"
+    },
+    {
+      "at": 8,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 12,
+      "root": 7,
+      "type": "maj",
+      "name": "G"
+    }
+  ]
+}
+```
+
 ### clocks.writeChords
 
 Write chords along a clock by name. Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.

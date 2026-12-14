@@ -622,6 +622,39 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (!session_.setChords(id, std::move(chords), error)) throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
         return clockJson(clock(session_.state(), p["clock"]));
     });
+    // The chord lane's tools over the API: richer or plainer, another pace, a progression repeated.
+    api_.on("clocks.colourChords", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        std::vector<ChordPoint> chords = c.chords;
+        const std::string colour = p.value("colour", std::string("sevenths"));
+        const int level = colour == "triads" ? 0 : colour == "ninths" ? 2 : 1;
+        const double from = p.value("from", 0.0), to = p.value("to", 1e18);
+        const auto key = c.keyAt(from);
+        const ScaleDef* scale = findScale(key.second);
+        std::string error;
+        if (colourChords(chords, from, to, level, key.first, scale ? scale->mask : 0) > 0 && !session_.setChords(c.id, std::move(chords), error))
+            throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
+        return clockJson(clock(session_.state(), p["clock"]));
+    });
+    api_.on("clocks.paceChords", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        std::vector<ChordPoint> chords = c.chords;
+        std::string error;
+        if (scaleChordTimes(chords, p.value("from", 0.0), p["factor"].get<double>()) > 0 && !session_.setChords(c.id, std::move(chords), error))
+            throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
+        return clockJson(clock(session_.state(), p["clock"]));
+    });
+    api_.on("clocks.repeatChords", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        std::vector<ChordPoint> chords = c.chords;
+        const double from = p["from"].get<double>(), to = p["to"].get<double>(), until = p["until"].get<double>();
+        if (!(to > from) || !(until > to)) throw ApiError(errc::InvalidValue, "from, to and until are quarters in that order", json{{"clock", c.id}});
+        std::string error;
+        if (repeatChords(chords, from, to, until) <= 0)
+            throw ApiError(errc::InvalidValue, "No chord sounds between " + std::to_string(from) + " and " + std::to_string(to), json{{"clock", c.id}});
+        if (!session_.setChords(c.id, std::move(chords), error)) throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
+        return clockJson(clock(session_.state(), p["clock"]));
+    });
     api_.on("clocks.writeChords", [this](const json& p, CallContext&) {
         const std::string id = clock(session_.state(), p["clock"]).id;
         std::string error;

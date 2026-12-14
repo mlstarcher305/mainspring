@@ -114,8 +114,17 @@ chords**. When the clock has a key the sevenths and ninths are the key's own, so
 becomes `Cmaj7 G7 Am7 Fmaj7`, and a chord whose ninth lies outside the key (E minor in C major) stays a
 seventh. Without a key a major chord gets a major seventh and a minor chord a minor seventh. Suspended and
 augmented chords are left as they are and a bass note stays. It is `colourChords()` in
-`engine/include/signalbox/Scales.h`; from the API, read the chords, change their `type` and write them back
-with `clocks.setChords`.
+`engine/include/signalbox/Scales.h`.
+
+These chord tools are API methods too, so a script or an agent can shape a progression the same way:
+
+```js
+await sb.clocks.colourChords({ clock: 'a', colour: 'sevenths' });          // triads | sevenths | ninths, from?, to?
+await sb.clocks.paceChords({ clock: 'a', factor: 2 });                     // each chord twice as long, from?
+await sb.clocks.repeatChords({ clock: 'a', from: 0, to: 16, until: 64 });  // four bars fill sixteen
+```
+
+Each returns the clock with its chords and is one undo step.
 
 **Repeat the chords** fills the song with a progression written once. With a time selection it is **Repeat
 the selected chords**, and the chords of that stretch are written again and again after it; without one the
