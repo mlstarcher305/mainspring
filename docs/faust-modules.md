@@ -12,6 +12,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Piano | `modules/instruments/piano.dsp` | A piano made of strings: a felt hammer on three strings a hair apart, from a soft felted upright to a bright grand or a bar-room piano, 16 voices |
 | Electric Piano | `modules/instruments/keys.dsp` | FM electric piano: round when played softly, barking when played hard, with a bell at the start of each note and a sway between the sides, 12 voices |
 | Clav | `modules/instruments/clav.dsp` | Electric clavichord for funk: short struck strings through two pickups that pull together or against each other, stopped dead on key up, 10 voices |
+| Harpsichord | `modules/instruments/harpsichord.dsp` | Quill-plucked strings from a keyboard, with an octave set, a lute stop and the knock of the dampers, 12 voices |
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | 808 Bass | `modules/instruments/bass808.dsp` | The long booming bass of hip-hop: a sine that drops onto its note like a kick and rings for seconds, with drive for small speakers and slides between notes |
@@ -522,6 +523,26 @@ stopped dead by a strip of yarn when the key comes up.
 
 Play it short and rhythmic. Auto Wah after it is the classic pairing, and Phaser the other one. Sliding up on
 a note hits it harder and pressing on it damps it.
+
+### Harpsichord
+
+Strings plucked by quills from a keyboard. Every key plucks up to two strings: one at the pitch of the key
+(the eight foot set) and one an octave above it (the four foot set), which a player pulls in and out with
+stops. A key plucks as hard however it is pressed, as on the real thing, unless `touch` is turned up. When a
+key comes up its damper stops the strings and falls back with a small knock.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| eight | 0 to 1 | 1 | How loud the strings at the pitch of the key are |
+| four | 0 to 1 | 0.5 | How loud the strings an octave above are |
+| lute | 0 to 1 | 0 | Felt on the strings: shorter and duller, the lute stop |
+| bright | 0 to 1 | 0.7 | How sharp the quills are |
+| decay | 0.2 to 10 s | 3 | How long a middle C rings; higher notes ring for less |
+| touch | 0 to 1 | 0 | How much a harder press plays louder: 0 not at all, as on a harpsichord |
+| knock | 0 to 1 | 0.3 | How loud the damper is when a key comes up |
+| volume | -60 to 6 dB | -8 | Output level |
+
+Kind: Keys.
 
 ### Organ
 

@@ -47,6 +47,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Module | Presets |
 | --- | --- |
 | Clav | Funk clav, Nasal, Round neck, Sharp bridge, Muted, Driven, Soft and held, Harpsichord |
+| Harpsichord | Eight and four, Single eight, Four foot alone, Lute stop, Full and bright, Soft quills, With touch, Old and clattery |
 | Organ | Jazz, Gospel, Rock, Ballad, Whistle, Reggae bubble, Church, Bass pedals |
 | Piano | Grand, Bright grand, Soft upright, Felt piano, Bar-room, Ballad, Short and dry, One string |
 | Electric Piano | Classic, Mellow, Bark, Bell ballad, Dry, Wide sway, Short clav-like |

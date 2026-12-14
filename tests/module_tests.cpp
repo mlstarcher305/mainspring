@@ -2344,6 +2344,62 @@ TEST_SUITE("modules") {
         checkSpeed("sitar (6 notes)", ref);
     }
 
+    TEST_CASE("harpsichord: quill-plucked strings with an octave set, a lute stop, no touch unless asked, and a damper's knock") {
+        auto m = load("instruments/harpsichord.dsp");
+        CHECK(m.voices == 12);
+        CHECK(m.processor->isInstrument());
+        auto play = [](std::map<std::string, float> params, int key = 69, double held = 1.4, int velocity = 100) {
+            return render(*load("instruments/harpsichord.dsp", std::move(params)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}}).audio;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto plain = play({});
+        CHECK(allFinite(plain));
+        CHECK(rms(plain, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain) < 1.0);
+        CHECK(rms(plain, 0.15, 0.4) > 0.01);
+        // The eight foot set is at the pitch of the key and the four foot set an octave above.
+        const auto eight = play({{"four", 0.f}, {"knock", 0.f}}), four = play({{"eight", 0.f}, {"four", 1.f}, {"knock", 0.f}});
+        CHECK(pitchOf(eight, 0.2, 0.6) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(four, 0.2, 0.6) == doctest::Approx(880.0).epsilon(0.02));
+        CHECK(pitchOf(play({{"four", 0.f}}, 40), 0.2, 0.7) == doctest::Approx(82.41).epsilon(0.02));
+        // Pulling the four foot set in beside the eight adds to the sound.
+        CHECK(rms(play({{"four", 1.f}, {"knock", 0.f}}), 0.15, 0.5) > rms(eight, 0.15, 0.5) * 1.1);
+        // A harpsichord plays as loud however the key is pressed; with touch it answers.
+        CHECK(rms(play({}, 69, 1.4, 30), 0.15, 0.5) == doctest::Approx(rms(plain, 0.15, 0.5)).epsilon(0.02));
+        CHECK(rms(play({{"touch", 1.f}}, 69, 1.4, 30), 0.15, 0.5) < rms(play({{"touch", 1.f}}, 69, 1.4, 120), 0.15, 0.5) * 0.5);
+        // The lute stop is shorter and duller.
+        const auto felt = play({{"four", 0.f}, {"lute", 1.f}});
+        CHECK(rms(felt, 0.8, 1.1) < rms(eight, 0.8, 1.1) * 0.2);
+        const auto feltEarly = part(felt, 0.11, 0.25), openEarly = part(eight, 0.11, 0.25);
+        CHECK(partialAt(feltEarly, 3080.0) / partialAt(feltEarly, 440.0) < partialAt(openEarly, 3080.0) / partialAt(openEarly, 440.0) * 0.5);
+        // Sharper quills are brighter, and a longer decay rings longer.
+        const auto dull = part(play({{"four", 0.f}, {"bright", 0.f}}), 0.11, 0.3), sharp = part(play({{"four", 0.f}, {"bright", 1.f}}), 0.11, 0.3);
+        CHECK(partialAt(sharp, 3960.0) / partialAt(sharp, 440.0) > partialAt(dull, 3960.0) / partialAt(dull, 440.0) * 2);
+        CHECK(rms(play({{"decay", 8.f}}), 1.1, 1.4) > rms(play({{"decay", 0.5f}}), 1.1, 1.4) * 10);
+        // Letting go stops the strings, and the damper knocks as it falls: only then, and only if asked.
+        const auto let = play({{"knock", 0.f}}, 69, 0.4), knocked = play({{"knock", 1.f}}, 69, 0.4);
+        CHECK(rms(let, 0.8, 1.1) < rms(plain, 0.8, 1.1) * 0.02);
+        CHECK(rms(knocked, 0.8, 1.1) < rms(plain, 0.8, 1.1) * 0.02);
+        const auto quietKnock = play({{"knock", 0.f}, {"eight", 0.f}, {"four", 0.f}}, 69, 0.4), loudKnock = play({{"knock", 1.f}, {"eight", 0.f}, {"four", 0.f}}, 69, 0.4);
+        CHECK(peak(quietKnock) < 1e-6);
+        CHECK(rms(loudKnock, 0.0, 0.49) < 1e-6);
+        CHECK(rms(loudKnock, 0.5, 0.52) > 0.003);
+        CHECK(rms(loudKnock, 0.6, 1.0) < 1e-5);
+
+        auto ref = render(*load("instruments/harpsichord.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.5, 50, 100}, {0.3, 0.6, 62, 90}, {0.5, 0.8, 66, 90}, {0.7, 1.0, 69, 80}, {1.0, 2.6, 50, 100}, {1.0, 2.6, 57, 100}, {1.0, 2.6, 66, 100}, {1.4, 2.6, 74, 110}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("harpsichord", ref.audio);
+        checkSpeed("harpsichord (8 notes)", ref);
+    }
+
     TEST_CASE("piano: three strings a hair apart, in tune, bright when hit hard, and stopped by the damper") {
         auto m = load("instruments/piano.dsp");
         CHECK(m.voices == 16);
