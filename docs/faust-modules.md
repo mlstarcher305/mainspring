@@ -72,6 +72,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Vowel | `modules/effects/vowel.dsp` | Filter shaped like a mouth: the sound says ah, eh, ee, oh or oo, and talks when the vowel moves with the clock or the playing |
 | Tune | `modules/effects/tune.dsp` | Pitch correction: pulls a voice or any one-note sound onto the notes of the clock's key or chord, gently or as a hard robot step |
 | Harmony | `modules/effects/harmony.dsp` | Adds one or two voices that sing along a third, a fifth or any number of notes away, staying in the clock's key |
+| Frequency Shifter | `modules/effects/freqshift.dsp` | Moves every pitch up or down by the same number of Hz, for beating, hollow or bell-like sounds (shift, fine, feedback, spread, mix) |
 | Sub | `modules/effects/sub.dsp` | Octaver: adds a round tone one and two octaves below the note being played, for weight under a bass, a guitar or a kick |
 | Gated Room | `modules/effects/gatedroom.dsp` | Gated reverb: every hit opens a big room that is cut off a moment later, the 1980s drum sound |
 | Reverse | `modules/effects/reverse.dsp` | Backwards echo: plays each beat of what just went by the wrong way round, so plucks swell up to their attack |
@@ -1160,6 +1161,25 @@ key even when the singer is a little off. A clock with no key makes a voice move
 
 In a seven-note key, 2 is a third, 4 a fifth and 7 an octave. Like Tune it follows one note at a time. Put Tune
 before it to tidy the lead as well.
+
+### Frequency Shifter
+
+Moves every pitch in the sound up or down by the same number of Hz. That is different from transposing with
+Pitch: a note and its overtones stop being whole multiples of each other, so a small shift makes a slow, hollow
+beating and a large one turns a chord into a bell or a clang.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| shift | -1000 to 1000 Hz | 0 | How far everything moves; negative is down |
+| fine | -10 to 10 Hz | 0 | A small extra shift, for slow beating against the sound that came in |
+| feedback | 0 to 0.9 | 0 | How much of the shifted sound goes round and is shifted again, so it climbs or falls in steps |
+| spread | 0 to 1 | 0 | 0 moves both sides the same way; 1 sends the right side the other way |
+| mix | 0 to 1 | 1 | How much of the shifted sound against the sound that came in |
+
+The sound goes through two chains of all-pass filters whose outputs are a quarter turn apart from about 20 Hz
+up, and that pair is turned by a steady angle. Nothing is left where the sound was: the test checks that a tone
+moved 100 Hz is under a fiftieth of its level at the old pitch and at the mirror pitch. A sound moved down past
+0 Hz comes back up, as on any frequency shifter.
 
 ### Sub
 

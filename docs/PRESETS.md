@@ -141,6 +141,7 @@ The bundled effects have them too:
 | Vowel | Ah, Talk box, Wow on the bar, Yoy yoy, every quarter, Small radio voice, Giant, Gentle colour, Slow drift, free |
 | Tune | In key, gently, Robot, Just a helping hand, Follow the chords, Every semitone, Harmony a third up, Octave below, in tune |
 | Harmony | A third above, Third and fifth, A third below, A sixth below, Fifth and octave, Octave below, Robot choir, Only the harmony |
+| Frequency Shifter | Nothing moved, Slow beating, Wide and drifting, Hollow, Barber pole up, Barber pole down, Bell from a chord, Clang, Sinking, Robot radio |
 | Sub | Octave below, Weight under a bass, Bass player for a guitar, Floor under a kick, Two octaves down, Organ pedal, Buzzing octaver, Only the sub |
 | Chop | Trance pad, Gallop, Offbeat pump, Tresillo, Fast stutter, Ping-pong chop, Roll into the next bar, Half down, broken |
 | DJ Filter | Off, ready to sweep, Under water, Next room, Thin, before the drop, Telephone hiss, Whistling sweep, Smooth, no ring |

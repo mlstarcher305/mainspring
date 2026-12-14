@@ -5416,6 +5416,67 @@ TEST_SUITE("modules") {
         checkSpeed("graphiceq", ref);
     }
 
+    TEST_CASE("freqshift: every pitch moves by the same number of Hz, up or down, and the old pitch is gone") {
+        const auto in = sine(1000.0, 2.0, 0.25);
+        auto through = [&](std::map<std::string, float> p) {
+            auto out = render(*load("effects/freqshift.dsp", std::move(p)).processor, 2.0, &in).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        const double was = partialAt(in, 1000.0);
+        // Up 100 Hz: the tone is at 1100, as loud, and neither where it was nor 100 below.
+        const auto up = through({{"shift", 100.f}});
+        CHECK(partialAt(up, 1100.0) == doctest::Approx(was).epsilon(0.03));
+        CHECK(partialAt(up, 1000.0) < was * 0.02);
+        CHECK(partialAt(up, 900.0) < was * 0.02);
+        // Down 250 Hz, with the fine shift taking the last 2.
+        const auto down = through({{"shift", -248.f}, {"fine", -2.f}});
+        CHECK(partialAt(down, 750.0) == doctest::Approx(was).epsilon(0.03));
+        CHECK(partialAt(down, 1250.0) < was * 0.02);
+        // It is a shift and not a transposition: 300 and 600 Hz, an octave, come out 100 Hz higher
+        // each and are an octave no more.
+        auto two = sine(300.0, 2.0, 0.2);
+        const auto top = sine(600.0, 2.0, 0.2);
+        for (size_t c = 0; c < two.channels.size(); ++c)
+            for (size_t i = 0; i < two.numFrames(); ++i) two.channels[c][i] += top.channels[c][i];
+        const auto chord = render(*load("effects/freqshift.dsp", {{"shift", 100.f}}).processor, 2.0, &two).audio;
+        CHECK(partialAt(chord, 400.0) > partialAt(two, 300.0) * 0.9);
+        CHECK(partialAt(chord, 700.0) > partialAt(two, 600.0) * 0.9);
+        CHECK(partialAt(chord, 600.0) < partialAt(two, 600.0) * 0.03);
+        // Low notes move as cleanly.
+        const auto low = sine(60.0, 2.0, 0.25);
+        const auto lowUp = render(*load("effects/freqshift.dsp", {{"shift", 40.f}}).processor, 2.0, &low).audio;
+        CHECK(partialAt(lowUp, 100.0) > partialAt(low, 60.0) * 0.95);
+        CHECK(partialAt(lowUp, 20.0) < partialAt(low, 60.0) * 0.03);
+        // Feedback shifts what was shifted: more steps of 100 Hz above the first.
+        const auto round = through({{"shift", 100.f}, {"feedback", 0.6f}});
+        CHECK(partialAt(round, 1200.0) > was * 0.3);
+        CHECK(partialAt(round, 1300.0) > was * 0.15);
+        CHECK(partialAt(up, 1200.0) < was * 0.02);
+        // Spread sends the right side the other way.
+        auto sides = [&](float spread) {
+            const auto out = through({{"shift", 100.f}, {"spread", spread}});
+            auto right = out;
+            right.channels = {out.channels[1]};
+            return std::pair<double, double>{partialAt(right, 1100.0), partialAt(right, 900.0)};
+        };
+        CHECK(sides(0.f).first > was * 0.9);
+        CHECK(sides(1.f).second > was * 0.9);
+        CHECK(sides(1.f).first < was * 0.02);
+        // Mix 0 is the sound that came in.
+        const auto dry = through({{"shift", 100.f}, {"mix", 0.f}});
+        double off = 0.0;
+        for (size_t i = 0; i < dry.numFrames(); ++i) off = std::max(off, std::abs(double(dry.channels[0][i]) - in.channels[0][i]));
+        CHECK(off < 1e-5);
+
+        const auto ph = phrase(2.0);
+        auto ref = render(*load("effects/freqshift.dsp", {{"shift", 35.f}, {"feedback", 0.3f}, {"spread", 1.f}, {"mix", 0.7f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("freqshift", ref.audio);
+        checkSpeed("freqshift", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
