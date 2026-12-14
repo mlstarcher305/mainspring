@@ -1,0 +1,15 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Violins", "values": {} },
+    { "name": "Violas", "values": { "body": 1 } },
+    { "name": "Cellos", "values": { "body": 2, "ring": 1 } },
+    { "name": "Basses", "values": { "body": 3, "ring": 1.4, "bright": 0.35 } },
+    { "name": "One violin", "values": { "section": 0, "ring": 0.5 } },
+    { "name": "Jazz bass, plucked", "values": { "body": 3, "section": 0, "ring": 2.2, "bright": 0.55 } },
+    { "name": "Big loose section", "values": { "section": 1, "apart": 14, "loose": 25 } },
+    { "name": "Tight and dry", "values": { "ring": 0.3, "loose": 4, "apart": 4, "release": 0.05 } },
+    { "name": "Snap pizzicato", "values": { "body": 2, "snap": 1, "bright": 0.8, "ring": 0.9 } },
+    { "name": "Soft and dark", "values": { "bright": 0.15, "ring": 0.9 } }
+  ]
+}

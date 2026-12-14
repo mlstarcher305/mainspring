@@ -5725,6 +5725,365 @@ TEST_SUITE("modules") {
         checkSpeed("woodwind (2 notes)", ref);
     }
 
+    TEST_CASE("drumbus: drive for the whole kit, crunch for the top, snap for the start of each hit and a tuned boom") {
+        const std::map<std::string, float> clean{{"drive", 0.f}};
+        auto through = [&](std::map<std::string, float> more, const AudioData& in) {
+            auto p = clean;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto out = render(*load("effects/drumbus.dsp", std::move(p)).processor, double(in.numFrames()) / kRate, &in).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        // With everything at rest the sound is what came in.
+        const auto ph = phrase(2.0);
+        const auto same = through({}, ph);
+        double off = 0.0;
+        for (size_t i = 0; i < same.numFrames(); ++i) off = std::max(off, std::abs(double(same.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+        // Drive bends the sound (a third partial appears) and holds loud sounds back more than quiet ones.
+        const auto loud = sine(200.0, 1.0, 0.8), quiet = sine(200.0, 1.0, 0.05);
+        const auto loudOut = through({{"drive", 0.8f}}, loud), quietOut = through({{"drive", 0.8f}}, quiet);
+        CHECK(partialAt(loudOut, 600.0) > partialAt(loudOut, 200.0) * 0.05);
+        CHECK(partialAt(through({}, loud), 600.0) < 1e-4);
+        CHECK(rms(loudOut, 0.5, 1.0) / rms(loud, 0.5, 1.0) < rms(quietOut, 0.5, 1.0) / rms(quiet, 0.5, 1.0) * 0.6);
+        CHECK(peak(loudOut) < 0.8);
+        // Crunch roughens a high tone and leaves a low one as it was.
+        const auto top = sine(4000.0, 1.0, 0.3), low = sine(100.0, 1.0, 0.3);
+        CHECK(partialAt(through({{"crunch", 1.f}}, top), 12000.0) > partialAt(top, 4000.0) * 0.02);
+        CHECK(partialAt(through({}, top), 12000.0) < 1e-4);
+        CHECK(partialAt(through({{"crunch", 1.f}}, low), 300.0) < partialAt(low, 100.0) * 0.01);
+        CHECK(partialAt(through({{"crunch", 1.f}}, low), 100.0) == doctest::Approx(partialAt(low, 100.0)).epsilon(0.05));
+        // Snap: a hit every half second, a tone that starts at once and lasts 0.2 s.
+        AudioData hits = sine(300.0, 2.0, 0.3);
+        for (auto& ch : hits.channels)
+            for (size_t i = 0; i < ch.size(); ++i)
+                if (std::fmod(double(i) / kRate, 0.5) > 0.2) ch[i] = 0.0f;
+        auto front = [](const AudioData& a) { return rms(a, 1.0, 1.012) / rms(a, 1.1, 1.19); };
+        const double flat = front(through({}, hits));
+        CHECK(flat == doctest::Approx(1.0).epsilon(0.1));
+        CHECK(front(through({{"snap", 1.f}}, hits)) > flat * 1.6);
+        CHECK(front(through({{"snap", -1.f}}, hits)) < flat * 0.65);
+        // Boom: a short low thump leaves a note ringing at the tuned pitch, longer with more decay.
+        AudioData kick = sine(60.0, 1.5, 0.5);
+        for (auto& ch : kick.channels)
+            for (size_t i = static_cast<size_t>(0.05 * kRate); i < ch.size(); ++i) ch[i] = 0.0f;
+        auto tail = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            x.channels.emplace_back(a.channels[0].begin() + static_cast<long>(from * kRate), a.channels[0].begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const auto none = through({}, kick);
+        const auto rung = through({{"boom", 1.f}, {"tune", 50.f}, {"decay", 0.6f}}, kick);
+        CHECK(rms(none, 0.1, 0.3) < 1e-5);
+        CHECK(rms(rung, 0.1, 0.3) > 0.01);
+        CHECK(partialAt(tail(rung, 0.1, 0.5), 50.0) > partialAt(tail(rung, 0.1, 0.5), 80.0) * 4);
+        const auto higher = through({{"boom", 1.f}, {"tune", 80.f}, {"decay", 0.6f}}, kick);
+        CHECK(partialAt(tail(higher, 0.1, 0.5), 80.0) > partialAt(tail(higher, 0.1, 0.5), 50.0) * 4);
+        CHECK(rms(through({{"boom", 1.f}, {"tune", 50.f}, {"decay", 1.f}}, kick), 0.4, 0.6)
+              > rms(through({{"boom", 1.f}, {"tune", 50.f}, {"decay", 0.2f}}, kick), 0.4, 0.6) * 10);
+        // Damp takes the top off and leaves the low end.
+        const auto high = sine(8000.0, 1.0, 0.3);
+        CHECK(rms(through({{"damp", 2000.f}}, high), 0.5, 1.0) < rms(high, 0.5, 1.0) * 0.3);
+        CHECK(rms(through({{"damp", 2000.f}}, low), 0.5, 1.0) > rms(low, 0.5, 1.0) * 0.95);
+        // The level is the level.
+        CHECK(rms(through({{"level", -6.f}}, low), 0.5, 1.0) == doctest::Approx(rms(low, 0.5, 1.0) * 0.501).epsilon(0.02));
+
+        auto ref = render(*load("effects/drumbus.dsp", {{"drive", 0.4f}, {"crunch", 0.4f}, {"snap", 0.5f}, {"boom", 0.5f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("drumbus", ref.audio);
+        checkSpeed("drumbus", ref);
+    }
+
+    TEST_CASE("erode: a short delay shaken by noise or a tone puts a halo of grit around the sound, made out of the sound") {
+        const auto in = sine(1000.0, 2.0, 0.25);
+        auto through = [](std::map<std::string, float> p, const AudioData& x) {
+            auto out = render(*load("effects/erode.dsp", std::move(p)).processor, double(x.numFrames()) / kRate, &x).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        // What is left when the tone itself is taken out: everything but 1000 Hz.
+        auto hash = [](const AudioData& a) {
+            const double all = rms(a, 1.0, 2.0), tone = partialAt(a, 1000.0) / std::sqrt(2.0);
+            return std::sqrt(std::max(0.0, all * all - tone * tone));
+        };
+        // At amount 0 the sound is what came in.
+        const auto ph = phrase(2.0);
+        const auto same = through({{"amount", 0.f}}, ph);
+        double off = 0.0;
+        for (size_t i = 0; i < same.numFrames(); ++i) off = std::max(off, std::abs(double(same.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+        // Noise puts hash around the tone, more with more amount, and the level stays about the same.
+        const auto some = through({}, in), lots = through({{"amount", 1.f}}, in);
+        CHECK(hash(in) < 0.002);
+        CHECK(hash(some) > 0.004);
+        CHECK(hash(lots) > hash(some) * 3);
+        CHECK(rms(lots, 1.0, 2.0) == doctest::Approx(rms(in, 1.0, 2.0)).epsilon(0.1));
+        // The hash sits where the noise is: `pitch` away from the tone on both sides.
+        const auto near = through({{"amount", 0.6f}, {"pitch", 2000.f}, {"focus", 1.f}}, in);
+        const auto far = through({{"amount", 0.6f}, {"pitch", 8000.f}, {"focus", 1.f}}, in);
+        CHECK(bandAt(near, 2700.0, 3300.0) > bandAt(far, 2700.0, 3300.0) * 4);
+        CHECK(bandAt(far, 8500.0, 9500.0) > bandAt(near, 8500.0, 9500.0) * 4);
+        // A tone shakes it into exact neighbours: 1000 Hz with a 3000 Hz tone gives 2000 and 4000.
+        const auto buzz = through({{"amount", 0.7f}, {"shake", 2.f}, {"pitch", 3000.f}}, in);
+        CHECK(partialAt(buzz, 4000.0) > 0.005);
+        CHECK(partialAt(buzz, 2000.0) > 0.005);
+        CHECK(partialAt(buzz, 3000.0) < partialAt(buzz, 4000.0) * 0.1);
+        CHECK(partialAt(buzz, 2500.0) < partialAt(buzz, 4000.0) * 0.1);
+        // Noise is the same on both sides, wide noise is not.
+        auto sidesApart = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = a.numFrames() / 2; i < a.numFrames(); ++i) d = std::max(d, std::abs(double(a.channels[0][i]) - a.channels[1][i]));
+            return d;
+        };
+        CHECK(sidesApart(lots) < 1e-6);
+        CHECK(sidesApart(through({{"amount", 1.f}, {"shake", 1.f}}, in)) > 0.01);
+        // It is made out of the sound: silence stays silent.
+        AudioData nothing = in;
+        for (auto& ch : nothing.channels) std::fill(ch.begin(), ch.end(), 0.0f);
+        CHECK(peak(through({{"amount", 1.f}}, nothing)) < 1e-9);
+        // Mix 0 is the sound that came in.
+        const auto dry = through({{"amount", 1.f}, {"mix", 0.f}}, ph);
+        off = 0.0;
+        for (size_t i = 0; i < dry.numFrames(); ++i) off = std::max(off, std::abs(double(dry.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+
+        auto ref = render(*load("effects/erode.dsp", {{"amount", 0.6f}, {"shake", 1.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("erode", ref.audio);
+        checkSpeed("erode", ref);
+    }
+
+    TEST_CASE("chip: raw squares, a stepped triangle and pitched noise, volume in steps, fast-run chords and swoops") {
+        auto m = load("instruments/chip.dsp");
+        CHECK(m.voices == 6);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> plain{{"vibrato", 0.f}, {"hold", 1.f}};
+        auto note = [&](std::map<std::string, float> more, int key = 57, int velocity = 100) {
+            auto p = plain;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/chip.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.7, key, velocity}});
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        auto part = [](const AudioData& x, double from, double to) {
+            AudioData y;
+            y.sampleRate = x.sampleRate;
+            y.channels.emplace_back(x.channels[0].begin() + static_cast<long>(from * kRate), x.channels[0].begin() + static_cast<long>(to * kRate));
+            return y;
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.5, 1.5) > 0.02);
+        CHECK(pitchOf(a, 0.5, 0.9) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(pitchOf(note({}, 69), 0.5, 0.9) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(rms(a, 1.95, 2.0) < 1e-6);
+        // A square: the odd partials at a third and a fifth, and no even ones.
+        CHECK(partialAt(a, 660.0) == doctest::Approx(partialAt(a, 220.0) / 3).epsilon(0.05));
+        CHECK(partialAt(a, 1100.0) == doctest::Approx(partialAt(a, 220.0) / 5).epsilon(0.05));
+        CHECK(partialAt(a, 440.0) < partialAt(a, 220.0) * 0.02);
+        // A quarter pulse has the second partial and not the fourth; an eighth has the fourth and not the eighth.
+        const auto quarter = note({{"wave", 1.f}}), eighth = note({{"wave", 2.f}});
+        CHECK(partialAt(quarter, 440.0) > partialAt(quarter, 220.0) * 0.5);
+        CHECK(partialAt(quarter, 880.0) < partialAt(quarter, 220.0) * 0.03);
+        CHECK(partialAt(eighth, 880.0) > partialAt(eighth, 220.0) * 0.5);
+        CHECK(partialAt(eighth, 1760.0) < partialAt(eighth, 220.0) * 0.05);
+        // The triangle: odd partials that fall away fast, and sixteen levels and no more.
+        const auto tri = note({{"wave", 3.f}});
+        CHECK(partialAt(tri, 660.0) == doctest::Approx(partialAt(tri, 220.0) / 9).epsilon(0.25));
+        CHECK(partialAt(tri, 440.0) < partialAt(tri, 220.0) * 0.03);
+        std::set<int> levels;
+        for (size_t i = static_cast<size_t>(0.5 * kRate); i < static_cast<size_t>(1.0 * kRate); ++i)
+            levels.insert(static_cast<int>(std::lround(tri.channels[0][i] * 1e5)));
+        CHECK(levels.size() == 16);
+        // Noise has no note in it, and a high key hisses where a low one rumbles.
+        const auto lowNoise = note({{"wave", 4.f}}, 45), highNoise = note({{"wave", 4.f}}, 81);
+        CHECK(rms(lowNoise, 0.5, 1.5) > 0.02);
+        CHECK(partialAt(lowNoise, 110.0) < rms(lowNoise, 0.5, 1.5) * 0.3);
+        CHECK(bandAt(highNoise, 3000.0, 3500.0) > bandAt(lowNoise, 3000.0, 3500.0) * 2.5);
+        CHECK(bandAt(highNoise, 10000.0, 10500.0) > bandAt(lowNoise, 10000.0, 10500.0) * 2.5);
+        CHECK(bandAt(lowNoise, 100.0, 600.0) > bandAt(highNoise, 100.0, 600.0) * 2);
+        // A chord as a fast run: the key, then the third, then the fifth, and round again.
+        const auto major = note({{"chord", 2.f}, {"speed", 10.f}}), minor = note({{"chord", 3.f}, {"speed", 10.f}});
+        const double third = 220.0 * std::pow(2.0, 4.0 / 12.0), flat = 220.0 * std::pow(2.0, 3.0 / 12.0), fifth = 220.0 * std::pow(2.0, 7.0 / 12.0);
+        CHECK(pitchOf(major, 0.11, 0.19) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(pitchOf(major, 0.21, 0.29) == doctest::Approx(third).epsilon(0.02));
+        CHECK(pitchOf(major, 0.31, 0.39) == doctest::Approx(fifth).epsilon(0.02));
+        CHECK(pitchOf(minor, 0.21, 0.29) == doctest::Approx(flat).epsilon(0.02));
+        // At the classic speed the three blur into one chord: none of them is left standing as a note.
+        CHECK(partialAt(note({{"chord", 2.f}}), 220.0) < partialAt(a, 220.0) * 0.3);
+        // The run starts on the key and goes at `speed` notes a second.
+        const auto slow = note({{"chord", 1.f}, {"speed", 10.f}});
+        CHECK(pitchOf(slow, 0.11, 0.19) == doctest::Approx(220.0).epsilon(0.02));
+        CHECK(pitchOf(slow, 0.21, 0.29) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(slow, 0.31, 0.39) == doctest::Approx(880.0).epsilon(0.02));
+        CHECK(pitchOf(slow, 0.41, 0.49) == doctest::Approx(220.0).epsilon(0.02));
+        // The swoop: off the note at first and on it within a moment.
+        const auto up = note({{"swoop", -12.f}});
+        auto cycles = [](const AudioData& x, double from, double to) {
+            int n = 0;
+            const auto& c = x.channels[0];
+            for (size_t i = static_cast<size_t>(from * kRate) + 1; i < static_cast<size_t>(to * kRate); ++i) n += c[i - 1] <= 0.0f && c[i] > 0.0f;
+            return n;
+        };
+        CHECK(cycles(up, 0.1, 0.14) <= cycles(a, 0.1, 0.14) - 2);
+        CHECK(cycles(note({{"swoop", 12.f}}), 0.1, 0.14) >= cycles(a, 0.1, 0.14) + 2);
+        CHECK(pitchOf(up, 0.4, 0.8) == doctest::Approx(220.0).epsilon(0.01));
+        // The volume steps down to `hold`, and with hold at 0 the note is a blip.
+        const auto held = note({{"hold", 0.4f}, {"decay", 0.2f}});
+        CHECK(rms(held, 1.0, 1.5) == doctest::Approx(rms(a, 1.0, 1.5) * 0.4).epsilon(0.05));
+        CHECK(rms(note({{"hold", 0.f}, {"decay", 0.1f}}), 0.6, 1.5) < 1e-6);
+        // The vibrato waits a quarter of a second, then spreads the note.
+        const auto v = note({{"vibrato", 1.f}});
+        CHECK(partialAt(part(v, 0.12, 0.32), 220.0) == doctest::Approx(partialAt(part(a, 0.12, 0.32), 220.0)).epsilon(0.05));
+        CHECK(partialAt(part(v, 0.8, 1.6), 220.0) < partialAt(part(a, 0.8, 1.6), 220.0) * 0.9);
+        // The wobble moves the width of the square: the even partials come and go.
+        CHECK(partialAt(note({{"wobble", 1.f}}), 440.0) > partialAt(a, 220.0) * 0.05);
+        // A soft note is quieter than a hard one.
+        CHECK(rms(note({}, 57, 30), 0.6, 1.5) < rms(a, 0.6, 1.5) * 0.8);
+
+        auto ref = render(*load("instruments/chip.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.4, 60, 100}, {0.4, 0.7, 64, 90}, {0.7, 1.0, 67, 110}, {1.0, 1.4, 72, 100}, {1.5, 2.7, 60, 100}, {1.5, 2.7, 48, 80}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("chip", ref.audio);
+        checkSpeed("chip (2 notes)", ref);
+    }
+
+    TEST_CASE("pizzicato: short plucked strings on the body of a violin or a bass, with a second player late and out of tune") {
+        auto m = load("instruments/pizzicato.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        const std::map<std::string, float> solo{{"section", 0.f}};
+        auto note = [&](std::map<std::string, float> more, int key = 69, int velocity = 100, double held = 1.6) {
+            auto p = solo;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto r = render(*load("instruments/pizzicato.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 0.1 + held, key, velocity}});
+            CHECK(allFinite(r.audio));
+            return r.audio;
+        };
+        auto apartFrom = [](AudioData x, const AudioData& y) {
+            for (size_t i = 0; i < x.channels[0].size(); ++i) x.channels[0][i] -= y.channels[0][i];
+            return x;
+        };
+        const auto a = note({});
+        CHECK(rms(a, 0.0, 0.09) < 1e-6);
+        CHECK(peak(a) < 1.0);
+        CHECK(rms(a, 0.1, 0.3) > 0.02);
+        CHECK(pitchOf(a, 0.12, 0.3) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(note({}, 57), 0.12, 0.35) == doctest::Approx(220.0).epsilon(0.02));
+        // Pizzicato is short, and `ring` says how short.
+        CHECK(rms(a, 1.0, 1.2) < rms(a, 0.12, 0.3) * 0.05);
+        CHECK(rms(note({{"ring", 4.f}}), 1.0, 1.2) > rms(a, 1.0, 1.2) * 8);
+        // A finger stops the string when the key comes up.
+        CHECK(rms(note({{"ring", 4.f}, {"release", 0.03f}}, 69, 100, 0.2), 0.6, 0.8) < rms(note({{"ring", 4.f}}), 0.6, 0.8) * 0.02);
+        // Brighter has more high up, and so does a harder note.
+        auto edge = [](const AudioData& x) {
+            AudioData y;
+            y.sampleRate = x.sampleRate;
+            y.channels.emplace_back(x.channels[0].begin() + static_cast<long>(0.1 * kRate), x.channels[0].begin() + static_cast<long>(0.4 * kRate));
+            return (partialAt(y, 1760.0) + partialAt(y, 2200.0) + partialAt(y, 2640.0)) / partialAt(y, 440.0);
+        };
+        CHECK(edge(note({{"bright", 1.f}})) > edge(note({{"bright", 0.f}})) * 2);
+        CHECK(edge(note({}, 69, 120)) > edge(note({}, 69, 40)) * 1.2);
+        // The body is the same rings on every note, lower for the bigger instruments: the basses lift
+        // a low note that the violins leave thin.
+        auto lows = [&](float body) {
+            const auto x = note({{"body", body}, {"ring", 2.f}}, 36);
+            return partialAt(x, 65.41) / partialAt(x, 65.41 * 4);
+        };
+        CHECK(lows(3.f) > lows(0.f) * 3);
+        // The second player is the same note a moment behind and a little out of tune.
+        const auto two = apartFrom(note({{"section", 1.f}, {"loose", 30.f}, {"apart", 20.f}}), a);
+        CHECK(rms(two, 0.1, 0.128) < 1e-6);
+        CHECK(rms(two, 0.135, 0.3) > rms(a, 0.135, 0.3) * 0.4);
+        CHECK(pitchOf(two, 0.14, 0.35) == doctest::Approx(440.0 * std::pow(2.0, 20.0 / 1200.0)).epsilon(0.004));
+        const auto tight = apartFrom(note({{"section", 1.f}, {"loose", 0.f}, {"apart", 0.f}}), a);
+        CHECK(rms(tight, 0.1, 0.11) > rms(a, 0.1, 0.11) * 0.3);
+        CHECK(pitchOf(tight, 0.12, 0.3) == doctest::Approx(440.0).epsilon(0.004));
+        // The snap is a slap at the very start of hard notes only.
+        const auto slap = apartFrom(note({{"snap", 1.f}}, 69, 120), note({}, 69, 120));
+        CHECK(rms(slap, 0.1, 0.106) > 0.005);
+        CHECK(rms(slap, 0.2, 1.0) < rms(slap, 0.1, 0.106) * 0.01);
+        CHECK(rms(apartFrom(note({{"snap", 1.f}}, 69, 50), note({}, 69, 50)), 0.1, 0.106) < 1e-6);
+        // A soft note is quieter than a hard one.
+        CHECK(rms(note({}, 69, 30), 0.1, 0.3) < rms(a, 0.1, 0.3) * 0.6);
+
+        auto ref = render(*load("instruments/pizzicato.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.3, 67, 100}, {0.4, 0.6, 71, 90}, {0.7, 0.9, 74, 110}, {1.0, 1.2, 79, 100}, {1.5, 2.2, 55, 100}, {1.5, 2.2, 62, 90}, {1.5, 2.2, 71, 80}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("pizzicato", ref.audio);
+        checkSpeed("pizzicato (3 notes)", ref);
+    }
+
+    TEST_CASE("crystals: an echo whose every repeat is moved in pitch before it goes round again") {
+        // A 440 Hz note from 0.1 to 0.2 s, then silence.
+        AudioData in = sine(440.0, 2.0, 0.3);
+        for (auto& ch : in.channels)
+            for (size_t i = 0; i < ch.size(); ++i)
+                if (i < static_cast<size_t>(0.1 * kRate) || i >= static_cast<size_t>(0.2 * kRate)) ch[i] = 0.0f;
+        const std::map<std::string, float> base{{"sync", 0.f}, {"time", 400.f}, {"wide", 0.f}, {"mix", 1.f}, {"tone", 18000.f}};
+        auto through = [&](std::map<std::string, float> more, double bpm = 120.0) {
+            auto p = base;
+            for (const auto& [k, v] : more) p[k] = v;
+            auto out = render(*load("effects/crystals.dsp", std::move(p)).processor, 2.0, &in, {}, bpm).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        // How strong one pitch is in a stretch of one side.
+        auto at = [](const AudioData& a, double from, double to, double hz, int ch = 0) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            x.channels.emplace_back(a.channels[ch].begin() + static_cast<long>(from * kRate), a.channels[ch].begin() + static_cast<long>(to * kRate));
+            return partialAt(x, hz);
+        };
+        const double said = at(in, 0.1, 0.2, 440.0);
+        // The note passes as it is; the first echo is an octave up, the second two octaves.
+        const auto up = through({});
+        CHECK(at(up, 0.1, 0.2, 440.0) == doctest::Approx(said).epsilon(0.02));
+        CHECK(rms(up, 0.25, 0.45) < 1e-4);
+        CHECK(at(up, 0.5, 0.62, 880.0) > said * 0.2);
+        CHECK(at(up, 0.5, 0.62, 440.0) < at(up, 0.5, 0.62, 880.0) * 0.2);
+        CHECK(at(up, 0.9, 1.02, 1760.0) > said * 0.08);
+        CHECK(at(up, 0.9, 1.02, 880.0) < at(up, 0.9, 1.02, 1760.0) * 0.3);
+        // Downwards the echoes sink, and a fifth walks up by fifths.
+        const auto down = through({{"pitch", -12.f}});
+        CHECK(at(down, 0.5, 0.62, 220.0) > said * 0.4);
+        CHECK(at(down, 0.9, 1.02, 110.0) > said * 0.08);
+        const auto fifth = through({{"pitch", 7.f}});
+        CHECK(at(fifth, 0.5, 0.62, 659.26) > said * 0.4);
+        CHECK(at(fifth, 0.9, 1.02, 987.77) > said * 0.08);
+        // No feedback, one answer.
+        const auto once = through({{"feedback", 0.f}});
+        CHECK(at(once, 0.5, 0.62, 880.0) > said * 0.2);
+        CHECK(rms(once, 0.85, 1.1) < 1e-4);
+        // Wide: the right side takes half as long again.
+        const auto spread = through({{"wide", 1.f}, {"feedback", 0.f}});
+        CHECK(at(spread, 0.5, 0.62, 880.0, 0) > said * 0.2);
+        CHECK(rms(spread, 0.5, 0.62, 1) < 1e-4);
+        CHECK(at(spread, 0.7, 0.82, 880.0, 1) > said * 0.2);
+        // Synced, the echo is a note length of the clock: an eighth at 150 is 200 ms.
+        const auto synced = through({{"sync", 1.f}, {"division", 2.f}, {"feedback", 0.f}}, 150.0);
+        CHECK(at(synced, 0.3, 0.42, 880.0) > said * 0.2);
+        CHECK(rms(synced, 0.5, 0.7) < 1e-4);
+        // Mix 0 is the sound that came in.
+        const auto ph = phrase(2.0);
+        const auto dry = render(*load("effects/crystals.dsp", {{"mix", 0.f}}).processor, 2.0, &ph).audio;
+        double off = 0.0;
+        for (size_t i = 0; i < dry.numFrames(); ++i) off = std::max(off, std::abs(double(dry.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+
+        auto ref = render(*load("effects/crystals.dsp", {{"division", 4.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("crystals", ref.audio);
+        checkSpeed("crystals", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

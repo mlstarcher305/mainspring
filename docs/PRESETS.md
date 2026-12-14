@@ -68,9 +68,11 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Guitar | Steel string, Nylon, By the bridge, Palm mute, Harp, Koto, Banjo, Twelve feet of wire |
 | Sitar | Sitar, Tanpura drone, Dry lute, All sympathy, Hard and bright, Soft buzz, Tuned to D, Short and dry |
 | Tanpura | Pa tuning, Ma tuning, Ni tuning, Slow and deep, Quick and bright, Soft, little buzz, Full bloom |
+| Pizzicato | Violins, Violas, Cellos, Basses, One violin, Jazz bass, plucked, Big loose section, Tight and dry, Snap pizzicato, Soft and dark |
 | Electric Guitar | Clean, both pickups, Neck, warm, Bridge, bright, Palm muted chug, Crunch chords, Jazz box, Funk scratch, Long singing lead |
 | Lead | Singing saw, Hollow square, Fifths, Octave whistle, Slow slide, Soft flute-like, Fat and wide apart, No vibrato, no glide |
 | Synth Pluck | Pluck, Trance arp, Soft bell pluck, Tight sequence, Acid tick, Hollow marimba, Wide and long, Deep stab |
+| Chip | Square lead, Thin lead, Nasal lead, Triangle bass, Major chord run, Minor chord run, Octave run, slow, Blip, Jump, Laser, Phasing pad, Noise hat, Noise snare, Explosion |
 | Riser | Four bars up, Eight bars, slow build, One bar whoosh, Fall after the drop, Siren tone, Whistling wind, Two beats in, Throbbing build |
 | Steel Pan | Tenor pan, Lead, bright, Double seconds, Bass pans, Rolled, for long notes, Slow roll, Soft sticks, Hammered |
 | Kalimba | Thumb piano, Mbira with caps, Clean and round, Glassy, Hand on the holes, Slow waver, Short and woody, Long tines |
@@ -134,6 +136,7 @@ The bundled effects have them too:
 | Pitch Shifter | Fifth above, Octave up, Octave down, Two octaves down, Doubler, Climbing octaves, Sinking fifths, Chipmunk |
 | Resonator | Major chord on drums, Minor, long, Open fifths, Deep octaves, Glass, Short and tuned, Seventh, strings only, Dark drone |
 | Shimmer | Halo, Cathedral organ, Open fifths, Floor underneath, Just a glint, Dark and slow, Plain reverb, All wet, for a send |
+| Crystals | Octaves up, Fifths up, Sinking, Fast sparkle, Slow staircase, Semitone creep, Falling by steps, Wide and bright, One answer, an octave up |
 | Spring | Amp tank, Surf, Dub snare, Short and dark, Tight slap, Long drip, All wet, for a send |
 | Pump | Four on the floor, Deep house pad, Just a nudge, Offbeat bass, Eighth note throb, Slow breath, every bar, Sixteenth flutter |
 | Reverb | Small room, Hall, Plate, Cathedral, Dark and long, Drum room, All wet, for a send |
@@ -141,6 +144,7 @@ The bundled effects have them too:
 | Stutter | Sixteenths, Eighths, Buzz, Triplets, fading, Chopped, Backward eighths, Echo out, Under the band |
 | Tape | Light, Warm, Worn cassette, Hot, Wobble only |
 | Transient | Punch, Tight, Punch and tight, Soften, Bring up the room |
+| Drum Bus | A little glue, Punchy kit, Fat and low, 808 under the kick, Crunchy top, Smashed room, Soft and round, Tight and dry, Clean |
 | Tremolo | Eighths, Slow swell, Chopper, Triplet throb, Auto-pan, Fast pan, Amp tremolo |
 | Vowel | Ah, Talk box, Wow on the bar, Yoy yoy, every quarter, Small radio voice, Giant, Gentle colour, Slow drift, free |
 | Tune | In key, gently, Robot, Just a helping hand, Follow the chords, Every semitone, Harmony a third up, Octave below, in tune |
@@ -154,6 +158,7 @@ The bundled effects have them too:
 | Reverse | A beat backwards, Only backwards, Swells, Backwards eighths, Round and round, Wide, Whole bar, Ghost behind |
 | Brake | Tape stop, Record brought to a halt, Quick drop, Long wind down, Hiccup, Slow start |
 | Vinyl | Played a few times, Lo-fi beat, Found in the attic, Clean pressing, Warped, Crackle only, Seven inch single |
+| Erode | A little dirt, Dusty hats, Worn tape edge, Bad connection, Metal buzz, Fizz on top, Whistling band, Torn |
 | Radio | Telephone, Transistor radio, Megaphone, Intercom, Far station, Laptop speaker, Next room, Half and half |
 | Vocoder | Robot, Clear words, Smooth choir, Small and bright, Giant, Whisper, Under the track |
 

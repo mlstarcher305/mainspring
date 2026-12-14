@@ -30,6 +30,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
 | Tanpura | `modules/instruments/tanpura.dsp` | The drone of Indian classical music: four buzzing strings plucked in turn for as long as a key is held, tuned around the note played, 2 voices |
+| Pizzicato | `modules/instruments/pizzicato.dsp` | Orchestral strings plucked with the finger, on the body of violins, violas, cellos or basses, with a second player a touch late and out of tune, 8 voices |
 | Electric Guitar | `modules/instruments/electricguitar.dsp` | A solid electric guitar plugged straight in: neck or bridge pickup, a tone knob, palm mutes and a little crunch, ready for the Amp, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
@@ -44,6 +45,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Gong | `modules/instruments/gong.dsp` | A big sheet of metal hit with a mallet: gongs, tam-tams and singing bowls, with a boom first, a bloom after it and a bend as it settles, 4 voices |
 | Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
+| Chip | `modules/instruments/chip.dsp` | An 8-bit sound chip: raw squares, a stepped triangle and pitched noise, volume in sixteen steps, fast-run chords, swoops and late vibrato, 6 voices |
 | Riser | `modules/instruments/riser.dsp` | The sweep into a drop: noise and a tone that climb for a set number of beats, louder, brighter and faster, or fall away after it, 4 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
@@ -60,11 +62,13 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Plate | `modules/effects/plate.dsp` | Plate reverb: a dense, bright tail with no room in it, for voices and snares |
 | Spring | `modules/effects/spring.dsp` | Spring reverb: the short, splashy, dripping tail of a guitar amplifier's tank |
 | Shimmer | `modules/effects/shimmer.dsp` | Reverb whose tail climbs: what rings comes back an octave or a fifth higher, or an octave lower, again and again |
+| Crystals | `modules/effects/crystals.dsp` | An echo that climbs: every repeat is moved in pitch before it goes round again (sync, division, time, pitch, feedback, wide, tone, mix) |
 | Grains | `modules/effects/grains.dsp` | Granular delay: the sound comes back as overlapping grains taken from different moments, pitched, reversed and spread |
 | Amp | `modules/effects/amp.dsp` | Guitar amplifier and speaker cabinet: clean to a roar, with bass, middle and treble and a choice of cabinet |
 | Stutter | `modules/effects/stutter.dsp` | Beat repeat: while switched on, the last slice of sound repeats on the track's clock |
 | Tape | `modules/effects/tape.dsp` | Saturation, a slow wow in pitch and a softer top end (drive, wow, tone) |
 | Vinyl | `modules/effects/vinyl.dsp` | An old record: crackle and pops, hiss, a worn, narrow sound and the slow pitch sway of a warped disc, for lo-fi |
+| Erode | `modules/effects/erode.dsp` | Wears a sound away: a very short delay shaken by noise or a tone, so every hit grows a halo of grit made out of itself (amount, shake, pitch, focus, mix) |
 | Radio | `modules/effects/radio.dsp` | A small speaker: telephone, transistor radio, megaphone or intercom, with a narrow band, a honk, drive and static |
 | Chorus | `modules/effects/chorus.dsp` | Two drifting copies a side that thicken a sound (rate, depth, spread, mix) |
 | Ensemble | `modules/effects/ensemble.dsp` | The three-voice chorus of a 1970s string machine: a slow drift and a fast shimmer, thick and wide (drift, shimmer, speed, width, mix) |
@@ -104,6 +108,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Auto Wah | `modules/effects/autowah.dsp` | A resonant filter that opens when you play harder (sensitivity, low, range, resonance, attack, release, direction, mix) |
 | Wah | `modules/effects/wah.dsp` | A wah pedal you move yourself, with a knob, an expression pedal or automation (pedal, heel, toe, sharp, mix) |
 | Transient Shaper | `modules/effects/transient.dsp` | Turns the start and the tail of each hit up or down separately, with no threshold (attack, sustain, gain) |
+| Drum Bus | `modules/effects/drumbus.dsp` | One effect for a drum group: drive, crunch on the top, snap for the start of each hit and a tuned boom under the kick (drive, crunch, snap, boom, tune, decay, damp, level) |
 | De-esser | `modules/effects/deesser.dsp` | Turns down sharp "s" sounds and cymbal fizz, and nothing else: frequency, threshold, range, release, listen |
 | Multiband | `modules/effects/multiband.dsp` | Three compressors, one each for the lows, the middle and the top, with a meter per part |
 | Rotary | `modules/effects/rotary.dsp` | A cabinet with a turning horn and drum: stop, slow or fast, with the wind-up between them, drive and two microphones |
@@ -290,6 +295,26 @@ on after it stops, so set `tuning` to the home note of the piece.
 
 Sliding up on a note (MPE timbre) makes that note buzz more. Kind: Plucked.
 
+### Pizzicato
+
+Orchestral strings plucked with the finger: the short, round "plink" of violins and the "pom" of cellos and
+basses. Each key is a string on the body you choose, and a second player can pluck along, a touch late and a
+touch out of tune, which is what makes a section sound like a section.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| body | Violins, Violas, Cellos, Basses | Violins | Whose body the strings sit on. The body rings at the same pitches on every note, lower for the bigger instruments |
+| ring | 0.1 to 5 s | 0.7 | How long a note rings. High notes ring for less time than low ones |
+| bright | 0 to 1 | 0.45 | How bright the pluck is. Harder notes and sliding up are brighter |
+| section | 0 to 1 | 0.7 | How much of a second player there is; 0 is one player alone |
+| apart | 0 to 30 cents | 7 | How far out of tune the second player is |
+| loose | 0 to 40 ms | 12 | How late the second player is |
+| snap | 0 to 1 | 0 | How much hard notes slap the fingerboard (a snap or Bartók pizzicato). Soft notes never do |
+| release | 0.01 to 3 s | 0.12 | How fast a finger stops the string when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+For the same players with a bow, use Bow or Strings; for a plucked string with a pick, Guitar.
+
 ### Tanpura
 
 The drone behind Indian classical music. Hold a key and four long strings are plucked one after another, over
@@ -351,6 +376,28 @@ moment.
 
 Pressure on a note (MPE or aftertouch) deepens the vibrato and opens the filter, and timbre opens the filter.
 For a bass line use Bass, which is built the same way around a filter that snaps shut.
+
+### Chip
+
+The sound chip of an 8-bit games console or home computer. It has the few raw waves those chips had and the
+tricks composers used to get more out of three voices.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| wave | Square, Pulse 25%, Pulse 12.5%, Triangle, Noise | Square | The narrower pulses are thinner and more nasal. The triangle goes up and down in sixteen steps, which gives it a faint buzz. Noise takes a new random level sixteen times in each cycle of the note, so low keys rumble and high keys hiss |
+| chord | Off, Octaves, Major, Minor, Fifth | Off | Plays each key as a very fast run of three notes, which the ear hears as a chord from one voice |
+| speed | 8 to 120 Hz | 50 | How many notes of that run a second. 50 and 60 are the classic ones; slow it down and it is an arpeggio |
+| swoop | -24 to 24 st | 0 | How far off the pitch starts. It is on the note in about 70 ms: jumps, lasers and drum hits |
+| wobble | 0 to 1 | 0 | How much the width of the square moves, for a phasing sound |
+| vibrato | 0 to 1 | 0.3 | How deep the vibrato is. It waits a quarter of a second, so short notes have none |
+| decay | 0.01 to 4 s | 0.3 | How fast the volume steps down to `hold` |
+| hold | 0 to 1 | 0.6 | The volume a held note settles at. 0 makes every note a blip |
+| release | 0.005 to 3 s | 0.08 | How fast a note steps away when the key comes up |
+| volume | -60 to 6 dB | -12 | Output level |
+
+The volume always moves in sixteen steps, as it did on the chips, and the waves are left raw: the roughness high
+up is part of the sound. For drums use the noise presets on their own track. The chord run starts again on every
+key, so it does not follow the clock; for a run in time use the Arpeggiator in front of it.
 
 ### Synth Pluck
 
@@ -1398,6 +1445,24 @@ The sound of a small speaker: a telephone, a transistor radio, a megaphone, a vo
 The static is made by the effect, so it is there when the track is silent too. Automate `mix` from 1 to 0 for
 the moment a song opens up from a radio into the full band.
 
+### Erode
+
+Wears a sound away. The sound goes through a very short delay whose length is shaken by noise or by a tone,
+thousands of times a second, so every pitch in it is smeared into a halo of hash around itself. It is made out
+of the sound, so silence stays silent and the grit follows every hit, which is how it differs from the noise
+that Vinyl lays over the top.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| amount | 0 to 1 | 0.3 | How far the delay is shaken. 0 leaves the sound as it came |
+| shake | Noise, Wide noise, Tone | Noise | What shakes it. Noise is the same on both sides; wide noise gives each side its own, which spreads the grit; a tone gives exact, metallic neighbours |
+| pitch | 200 to 16000 Hz | 5000 | Where the noise is centred, or the pitch of the tone. The grit lands this far above and below each pitch in the sound |
+| focus | 0 to 1 | 0.3 | How narrow the band of noise is: low is a broad hiss, high whistles |
+| mix | 0 to 1 | 1 | How much of the worn sound against the sound that came in |
+
+A little on hats and snares adds dirt that sits inside the sound. With a tone and a lot of amount it is the buzz
+of a bad digital connection.
+
 ### Vinyl
 
 Makes a track sound as if it is playing from a record. The crackle and hiss are there whether or not anything
@@ -1620,6 +1685,25 @@ For a smooth tail use Plate or Reverb.
 | size | 0 to 1 | 0.5 | How long the springs are: the gap before the first splash and between one and the next |
 | tone | 1000 to 8000 Hz | 4000 | How bright the springs are; a real tank has little above 4 kHz |
 | mix | 0 to 1 | 0.25 | 0 is the sound as it came, 1 only the springs (for use on a group fed by sends) |
+
+### Crystals
+
+An echo that climbs. Every repeat is moved in pitch before it goes round again, so one note answers itself an
+octave up, then two, then three; set `pitch` below 0 and the echoes sink. With 7 the repeats walk up by fifths,
+with 1 or 2 they creep. The sound you play always passes as it is.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| sync | Off, On | On | Whether the echo time follows the clock or `time` |
+| division | Quarter, Dotted eighth, Eighth, Eighth triplet, Sixteenth, Half | Quarter | The note length of one echo when synced |
+| time | 80 to 2000 ms | 400 | The echo time when not synced |
+| pitch | -12 to 12 st | 12 | How far each repeat is moved; the second repeat is moved twice, and so on |
+| feedback | 0 to 0.9 | 0.5 | How many repeats. 0 is one answer |
+| wide | 0 to 1 | 0.5 | 0 echoes both sides together; at 1 the right side takes half as long again, so the repeats cross |
+| tone | 500 to 18000 Hz | 6000 | Each repeat gets darker above this, which keeps a long climb from turning shrill |
+| mix | 0 to 1 | 0.35 | How loud the echoes are against the sound |
+
+It works best on single notes and short phrases with space after them. Shimmer does the same to a reverb's tail.
 
 ### Shimmer
 
@@ -1874,6 +1958,24 @@ end stays underneath so a bass keeps its weight. Turn the track down a little if
 | release | 10 to 2000 ms | 150 | How fast it falls back |
 | direction | 0 or 1 | 0 | 0 = opens when louder, 1 = closes when louder |
 | mix | 0 to 1 | 1 | 0 = the original only, 1 = the filtered sound only |
+
+### Drum Bus
+
+Everything a drum group usually wants, in one place. Put the drums in a group and this on the group.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| drive | 0 to 1 | 0.2 | How hard the whole kit is pushed into a soft ceiling. It glues and thickens, and loud hits are held back more than quiet ones. 0 leaves the sound untouched |
+| crunch | 0 to 1 | 0 | Grit on what is above about 1.5 kHz (snare wires, hats); the kick's body stays clean |
+| snap | -1 to 1 | 0 | The start of each hit: up to 9 dB forward (punchier) or back (softer) |
+| boom | 0 to 1 | 0 | How much of a low ring there is under the kick |
+| tune | 30 to 120 Hz | 55 | The pitch of the boom. Set it to the key of the song: 55 Hz is A, 43.7 is F, 49 is G |
+| decay | 0 to 1 | 0.5 | How long the boom rings on after each kick |
+| damp | 2000 to 20000 Hz | 20000 | Takes the very top off, after everything else. Fully open it is left out |
+| level | -24 to 12 dB | 0 | Output level |
+
+The order inside is snap, boom, drive, crunch, damp, so the drive also holds the boom in. For more control over
+any one of these use Transient Shaper, Overdrive or the EQ by themselves.
 
 ### Transient Shaper
 

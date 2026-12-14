@@ -1,0 +1,19 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Square lead", "values": {} },
+    { "name": "Thin lead", "values": { "wave": 1, "vibrato": 0.5 } },
+    { "name": "Nasal lead", "values": { "wave": 2, "vibrato": 0.4, "hold": 0.7 } },
+    { "name": "Triangle bass", "values": { "wave": 3, "vibrato": 0, "hold": 1, "release": 0.03 } },
+    { "name": "Major chord run", "values": { "chord": 2, "vibrato": 0, "hold": 0.5 } },
+    { "name": "Minor chord run", "values": { "chord": 3, "vibrato": 0, "hold": 0.5 } },
+    { "name": "Octave run, slow", "values": { "chord": 1, "speed": 16, "wave": 1, "vibrato": 0 } },
+    { "name": "Blip", "values": { "hold": 0, "decay": 0.08, "vibrato": 0 } },
+    { "name": "Jump", "values": { "swoop": -12, "hold": 0, "decay": 0.25, "vibrato": 0 } },
+    { "name": "Laser", "values": { "swoop": 24, "wave": 1, "hold": 0, "decay": 0.2, "vibrato": 0 } },
+    { "name": "Phasing pad", "values": { "wobble": 1, "vibrato": 0.2, "hold": 0.8, "decay": 1, "release": 0.4 } },
+    { "name": "Noise hat", "values": { "wave": 4, "hold": 0, "decay": 0.05, "vibrato": 0 } },
+    { "name": "Noise snare", "values": { "wave": 4, "hold": 0, "decay": 0.18, "swoop": 12, "vibrato": 0 } },
+    { "name": "Explosion", "values": { "wave": 4, "hold": 0, "decay": 1.2, "swoop": 18, "vibrato": 0 } }
+  ]
+}

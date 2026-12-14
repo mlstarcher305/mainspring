@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Octaves up", "values": {} },
+    { "name": "Fifths up", "values": { "pitch": 7, "feedback": 0.6 } },
+    { "name": "Sinking", "values": { "pitch": -12, "feedback": 0.6, "tone": 3000 } },
+    { "name": "Fast sparkle", "values": { "division": 4, "feedback": 0.7, "mix": 0.3 } },
+    { "name": "Slow staircase", "values": { "division": 5, "pitch": 5, "feedback": 0.7 } },
+    { "name": "Semitone creep", "values": { "pitch": 1, "feedback": 0.8, "division": 2 } },
+    { "name": "Falling by steps", "values": { "pitch": -2, "feedback": 0.75, "division": 2 } },
+    { "name": "Wide and bright", "values": { "wide": 1, "tone": 12000, "feedback": 0.55 } },
+    { "name": "One answer, an octave up", "values": { "feedback": 0, "mix": 0.5, "wide": 0 } }
+  ]
+}

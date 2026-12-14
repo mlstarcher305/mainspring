@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "A little glue", "values": {} },
+    { "name": "Punchy kit", "values": { "drive": 0.3, "snap": 0.5 } },
+    { "name": "Fat and low", "values": { "drive": 0.35, "boom": 0.5, "tune": 50, "decay": 0.5, "level": -2 } },
+    { "name": "808 under the kick", "values": { "drive": 0.15, "boom": 0.9, "tune": 43.7, "decay": 0.9, "level": -3 } },
+    { "name": "Crunchy top", "values": { "drive": 0.3, "crunch": 0.6 } },
+    { "name": "Smashed room", "values": { "drive": 0.9, "crunch": 0.4, "snap": -0.4, "damp": 9000, "level": -2 } },
+    { "name": "Soft and round", "values": { "drive": 0.25, "snap": -0.7, "damp": 6000 } },
+    { "name": "Tight and dry", "values": { "drive": 0.1, "snap": 0.8, "boom": 0.2, "decay": 0.1, "tune": 70 } },
+    { "name": "Clean", "values": { "drive": 0 } }
+  ]
+}
