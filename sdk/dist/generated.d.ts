@@ -2205,6 +2205,21 @@ export type ClipsKeepLineResult = {
     removed: number;
     clip: Clip;
 };
+/** Parameters of clips.fitToChords. */
+export interface ClipsFitToChordsParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.fitToChords. */
+export type ClipsFitToChordsResult = {
+    /** How many notes moved. */
+    changed: number;
+    clip: Clip;
+};
 /** Parameters of clips.turnChords. */
 export interface ClipsTurnChordsParams {
     /** The track's id. */
@@ -4905,6 +4920,10 @@ export interface Methods {
         params: ClipsKeepLineParams;
         result: ClipsKeepLineResult;
     };
+    "clips.fitToChords": {
+        params: ClipsFitToChordsParams;
+        result: ClipsFitToChordsResult;
+    };
     "clips.turnChords": {
         params: ClipsTurnChordsParams;
         result: ClipsTurnChordsResult;
@@ -6217,6 +6236,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         keepLine: (params: ClipsKeepLineParams) => Promise<ClipsKeepLineResult>;
+        /**
+         * Fit a MIDI clip's notes to the chords along its track's clock.
+         * Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        fitToChords: (params: ClipsFitToChordsParams) => Promise<ClipsFitToChordsResult>;
         /**
          * Chord inversion: turn the chords of a MIDI clip into their next shape up or down.
          * In each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. `smooth` leads one chord into the next: each note of a chord goes to the octave nearest the middle of the chord before it (the first chord stays), so the chords sit close together. Single notes stay, and so does a note that would leave the MIDI range. One undo step.

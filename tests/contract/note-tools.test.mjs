@@ -164,3 +164,23 @@ test('chord inversion turns each chord to its next shape and leaves single notes
     assert.ok((await s.rpc('clips.turnChords', { track: track.id, clip: clip.id, direction: 'sideways' })).error);
     assert.ok((await s.rpc('clips.turnChords', { track: track.id, clip: 'nope' })).error);
   }));
+
+test('notes are fitted to the chords of the clock, counted from where the clip sits', () =>
+  withServer([], async (s) => {
+    const track = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead' });
+    const clockId = (await ok(s, 'tracks.get', { track: track.id })).clock;
+    const n = (start, pitch) => ({ start, length: 1, pitch, velocity: 0.8 });
+    const clip = await ok(s, 'clips.addMidi', { track: track.id, start: 4, length: 8, notes: [n(0, 62), n(1, 64), n(4, 64), n(5, 67)] });
+
+    // No chords yet: refused.
+    assert.match((await s.rpc('clips.fitToChords', { track: track.id, clip: clip.id })).error.message, /no chords/);
+    // Am for the first bar, then C from the clip's start and F a bar later.
+    await ok(s, 'clocks.writeChords', { clock: clockId, text: 'Am C F' });
+    const done = await ok(s, 'clips.fitToChords', { track: track.id, clip: clip.id });
+    assert.equal(done.changed, 3);
+    assert.deepEqual(done.clip.notes.map((x) => x.pitch), [60, 64, 65, 65]);
+    await ok(s, 'project.undo', {});
+    const one = await ok(s, 'clips.fitToChords', { track: track.id, clip: clip.id, notes: [3] });
+    assert.deepEqual(one.clip.notes.map((x) => x.pitch), [62, 64, 64, 65]);
+    assert.ok((await s.rpc('clips.fitToChords', { track: track.id, clip: 'nope' })).error);
+  }));

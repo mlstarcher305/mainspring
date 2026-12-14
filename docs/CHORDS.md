@@ -101,6 +101,19 @@ console.log(clock.chords.map((c) => c.name).join(' '));
 The call is refused when the clip holds no chords. The function behind it is `chordsFromNotes` in
 `engine/include/signalbox/Quantize.h`.
 
+## Fitting notes to the chords
+
+In the piano roll, **Tools > Fit to the chords** moves each note (or each selected note) to the nearest
+tone of the chord in force where the note starts, so a melody or bass line written over one progression
+fits another. Ties go down, a slash chord's bass note counts as a tone, and notes before the first chord
+or under N.C. stay. The Scale effect does this to notes as they are played; this writes it into the clip.
+
+```js
+const { changed } = await sb.clips.fitToChords({ track: 'lead', clip: 'c7' });
+```
+
+The function behind it is `fitNotesToChords` in `engine/include/signalbox/Quantize.h`.
+
 ## By name
 
 `clocks.writeChords` takes chords the way they are written on a chart:

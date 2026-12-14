@@ -530,6 +530,26 @@ std::vector<ChordPoint> chordsFromNotes(const std::vector<ClipNote>& notes) {
     return out;
 }
 
+int fitNotesToChords(std::vector<ClipNote>& notes, const std::vector<int>& which, const std::vector<ChordPoint>& chords,
+                     double offset) {
+    int moved = 0;
+    for (size_t i : chosenNotes(notes, which)) {
+        const double at = offset + notes[i].start;
+        const ChordPoint* chord = nullptr;
+        for (const auto& c : chords)
+            if (c.quarter <= at + 1e-9 && (!chord || c.quarter >= chord->quarter)) chord = &c;
+        const ChordDef* def = chord ? findChord(chord->type) : nullptr;
+        if (!def || def->mask == 0) continue;
+        auto mask = def->mask;
+        if (chord->bass >= 0) mask = static_cast<uint16_t>(mask | (1u << (((chord->bass - chord->root) % 12 + 12) % 12)));
+        const int pitch = toScale(notes[i].pitch, chord->root, mask);
+        if (pitch == notes[i].pitch) continue;
+        notes[i].pitch = pitch;
+        ++moved;
+    }
+    return moved;
+}
+
 bool keyFromNotes(const std::vector<ClipNote>& notes, int& root, bool& minor) {
     static constexpr double kMajor[12] = {6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88};
     static constexpr double kMinor[12] = {6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17};

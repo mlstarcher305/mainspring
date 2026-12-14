@@ -331,3 +331,30 @@ TEST_CASE("the key is guessed from how long each note name sounds") {
     CHECK_FALSE(keyFromNotes({note(0, 1, 60), note(1, 1, 67), note(2, 1, 72)}, root, minor));
     CHECK_FALSE(keyFromNotes({}, root, minor));
 }
+
+TEST_CASE("notes are fitted to the chord in force where each starts") {
+    using namespace signalbox;
+    auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 1.0;
+        n.pitch = pitch;
+        return n;
+    };
+    // On the clock: C from quarter 4, F over A from 8, no chord from 12.
+    const std::vector<ChordPoint> chords = {{4.0, 0, "maj", -1}, {8.0, 5, "maj", 9}, {12.0, 0, "none", -1}};
+    // The clip starts at quarter 2, so its notes are two quarters later on the clock.
+    std::vector<ClipNote> notes = {note(0, 61), note(2, 62), note(3, 64), note(6, 64), note(7, 67), note(10, 61)};
+    CHECK(fitNotesToChords(notes, {}, chords, 2.0) == 3);
+    std::vector<int> pitches;
+    for (const auto& n : notes) pitches.push_back(n.pitch);
+    // Before the first chord: stays. D over C goes down to C; E is a tone. E and G over F go to F. Under no chord: stays.
+    CHECK(pitches == std::vector<int>{61, 60, 64, 65, 65, 61});
+    // Only the notes named, and nothing more to do the second time.
+    std::vector<ClipNote> two = {note(2, 62), note(2, 66)};
+    CHECK(fitNotesToChords(two, {1}, chords, 2.0) == 1);
+    CHECK(two[0].pitch == 62);
+    CHECK(two[1].pitch == 67);
+    CHECK(fitNotesToChords(notes, {}, chords, 2.0) == 0);
+    CHECK(fitNotesToChords(notes, {}, {}, 0.0) == 0);
+}

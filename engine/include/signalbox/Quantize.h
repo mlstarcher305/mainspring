@@ -158,6 +158,14 @@ int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which = {},
 // a chord that repeats the one before it is left out.
 std::vector<ChordPoint> chordsFromNotes(const std::vector<ClipNote>& notes);
 
+// Fit to the chords: each note moves to the nearest tone of the chord in
+// force where it starts (ties go down; a slash chord's bass note counts as a
+// tone). `chords` are sorted by quarter on the clock; a note starts on the
+// clock at `offset` + its own start. Notes before the first chord, and under
+// "no chord", stay. Returns how many notes moved.
+int fitNotesToChords(std::vector<ClipNote>& notes, const std::vector<int>& which, const std::vector<ChordPoint>& chords,
+                     double offset = 0.0);
+
 // Guesses the key a part is in: the major or minor key whose usual weight of
 // notes (the Krumhansl-Kessler profiles) fits best how long each note name
 // sounds. Needs notes of at least three different names; returns false

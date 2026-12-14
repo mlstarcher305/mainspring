@@ -1963,6 +1963,18 @@ int Session::keepClipNoteLine(const std::string& trackId, const std::string& cli
                          [&](std::vector<ClipNote>& notes) { return keepNoteLine(notes, which, line); });
 }
 
+int Session::fitClipToChords(const std::string& trackId, const std::string& clipId, const std::vector<int>& which) {
+    const TrackModel* m = findModel(trackId);
+    const ClockModel* clock = m ? findClockModel(m->clock) : nullptr;
+    if (!clock || clock->chords.empty()) return -1;
+    double offset = 0.0;
+    for (const auto& c : m->clips)
+        if (c.id == clipId) offset = c.start - c.offset;
+    const std::vector<ChordPoint> chords = clock->chords;
+    return editClipNotes(trackId, clipId, "Fit to the chords",
+                         [&](std::vector<ClipNote>& notes) { return fitNotesToChords(notes, which, chords, offset); });
+}
+
 int Session::turnClipChords(const std::string& trackId, const std::string& clipId, ChordTurn turn, const std::vector<int>& which) {
     return editClipNotes(trackId, clipId, "Chord inversion", [&](std::vector<ClipNote>& notes) { return turnChords(notes, which, turn); });
 }

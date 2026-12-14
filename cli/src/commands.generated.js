@@ -2263,6 +2263,48 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "fit-to-chords",
+    "method": "clips.fitToChords",
+    "summary": "Fit a MIDI clip's notes to the chords along its track's clock.",
+    "description": "Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "A line over C then F",
+      "argv": [
+        "clips",
+        "fit-to-chords",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "turn-chords",
     "method": "clips.turnChords",
     "summary": "Chord inversion: turn the chords of a MIDI clip into their next shape up or down.",
