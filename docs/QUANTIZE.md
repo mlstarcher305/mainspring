@@ -35,6 +35,10 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   where they are. With notes selected only they move, measured from the earliest of them, and the clip
   grows if they pass its end. From the API: `clips.scaleNotes {track, clip, factor, notes?}`, where
   `factor` is how many times as long (2 is half speed, 0.5 double speed, anything from 1/16 to 16).
+- **Double the clip.** Writes what the clip plays a second time after itself and makes it twice as long, so
+  it sounds as before, twice, and the second half is yours to vary: a one-bar beat becomes two bars with a
+  different ending. A looping clip gets a loop twice as long. A clip after it on the lane is pushed along.
+  Pattern clips are left alone (double the text instead). From the API: `clips.double {track, clip}`.
 - **Reverse** and **Invert.** Reverse plays the notes backwards within the stretch they cover, from the
   first start to the last end; each keeps its length. Invert turns the line upside down around the middle of
   its lowest and highest notes, so it stays in the same range (C E G becomes G D# C). From the API:

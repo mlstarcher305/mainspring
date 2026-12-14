@@ -3166,3 +3166,72 @@ TEST_CASE("a section runs from its marker to the next and can be played twice or
     CHECK_FALSE(s.deleteSection("nothing", error));
     CHECK(s.history().undo.size() == before);
 }
+
+TEST_CASE("doubling a MIDI clip writes what it plays a second time") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    auto find = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                if (t.id == track && c.id == id) return c;
+        return Clip{};
+    };
+    ClipNote a, b;
+    a.start = 0.0;
+    a.length = 1.0;
+    a.pitch = 60;
+    b.start = 3.5;
+    b.length = 2.0;  // rings past the clip's end
+    b.pitch = 67;
+    const std::string clip = s.addMidiClip(track, 4.0, 4.0, {a, b});
+    ClipControl k;
+    k.quarter = 2.0;
+    k.cc = 1;
+    k.value = 0.5f;
+    REQUIRE(s.setClipControls(track, clip, {k}));
+    const std::string after = s.addMidiClip(track, 8.0, 4.0, {});
+
+    const size_t steps = s.history().undo.size();
+    CHECK(s.doubleClip(track, clip) == 2);
+    CHECK(s.history().undo.size() == steps + 1);
+    Clip c = find(clip);
+    CHECK(c.start == doctest::Approx(4.0));
+    CHECK(c.length == doctest::Approx(8.0));
+    REQUIRE(c.notes.size() == 4);
+    CHECK(c.notes[2].start == doctest::Approx(4.0));
+    CHECK(c.notes[2].pitch == 60);
+    CHECK(c.notes[3].start == doctest::Approx(7.5));
+    CHECK(c.notes[3].pitch == 67);
+    // The copy of the note the clip's end cut lasts only as long as it sounded.
+    CHECK(c.notes[3].length == doctest::Approx(0.5));
+    REQUIRE(c.controls.size() == 2);
+    CHECK(c.controls[1].quarter == doctest::Approx(6.0));
+    // The clip that was next is pushed along.
+    CHECK(find(after).start >= 12.0 - 1e-9);
+
+    REQUIRE(s.undo());
+    CHECK(find(clip).length == doctest::Approx(4.0));
+    CHECK(find(clip).notes.size() == 2);
+    CHECK(find(after).start == doctest::Approx(8.0));
+
+    // A looping clip: the loop doubles; the clip keeps its length unless it showed one pass.
+    const std::string looped = s.addMidiClip(track, 40.0, 8.0, {a});
+    REQUIRE(s.setClipLoop(track, looped, 2.0));
+    CHECK(s.doubleClip(track, looped) == 1);
+    c = find(looped);
+    CHECK(c.loopLength == doctest::Approx(4.0));
+    CHECK(c.length == doctest::Approx(8.0));
+    REQUIRE(c.notes.size() == 2);
+    CHECK(c.notes[1].start == doctest::Approx(2.0));
+
+    // Not for a pattern clip, an unknown clip or a clip that would be too long.
+    const std::string pattern = s.addMidiClip(track, 60.0, 4.0, {});
+    std::string error;
+    REQUIRE(s.setClipPattern(track, pattern, "c e g", 4.0, error));
+    CHECK(s.doubleClip(track, pattern) == -1);
+    CHECK(s.doubleClip(track, "nothing") == -1);
+    const std::string huge = s.addMidiClip(track, 100.0, 3000.0, {});
+    CHECK(s.doubleClip(track, huge) == -1);
+}

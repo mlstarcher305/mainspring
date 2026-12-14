@@ -891,6 +891,23 @@ Example, half speed:
 signalbox clips scale-notes drums c1 2
 ```
 
+### signalbox clips double
+
+Make a MIDI clip twice as long by writing what it plays a second time.
+
+```
+signalbox clips double <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, one bar becomes two:
+
+```sh
+signalbox clips double drums c1
+```
+
 ### signalbox clips humanize
 
 Loosen the timing and velocity of a MIDI clip's notes.

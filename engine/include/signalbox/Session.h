@@ -642,6 +642,14 @@ public:
     // many notes changed, or -1 when there is no such MIDI clip or the
     // factor is not from 1/16 to 16.
     int scaleClipNotes(const std::string& trackId, const std::string& clipId, double factor, const std::vector<int>& which = {});
+    // Makes a MIDI clip twice as long by writing what it plays a second time
+    // after itself, ready to vary: the notes and controller points of its
+    // content (its loop when it loops, else the part the clip shows) are
+    // copied one content length later, and the loop or the clip doubles.
+    // Returns how many notes were added, or -1 when there is no such MIDI
+    // clip, it is a pattern clip (its text writes the notes), or the result
+    // would pass 4096 quarters. Undoable, "Double clip".
+    int doubleClip(const std::string& trackId, const std::string& clipId);
     // Strums the chords of a MIDI clip (see strumNotes; undoable, "Strum").
     // Returns how many notes changed, or -1 when there is no such MIDI clip
     // or the step is not above 0.

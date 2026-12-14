@@ -1625,6 +1625,7 @@ void PianoRoll::showTools() {
     m.addSubMenu("Transpose", transpose);
     m.addItem(30, "Half speed: twice as long");
     m.addItem(31, "Double speed: half as long");
+    m.addItem(32, "Double the clip: the same again, to vary");
     m.addItem(40, "Reverse: play the notes backwards");
     m.addItem(41, "Invert: turn the notes upside down");
     juce::PopupMenu velocity;
@@ -1693,6 +1694,10 @@ void PianoRoll::showTools() {
             else change.rampFrom = change.rampTo = 0.8;
             self.session_.changeClipVelocities(self.trackId_, self.clipId_, change,
                                                std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r == 32) {
+            self.session_.doubleClip(self.trackId_, self.clipId_);
             return;
         }
         if (r == 30 || r == 31) {

@@ -4127,6 +4127,102 @@ await ms.clips.scaleNotes({ track: "drums", clip: "c1", factor: 2, notes: [1, 2]
 }
 ```
 
+### clips.double
+
+Make a MIDI clip twice as long by writing what it plays a second time. Copies the clip's notes and controller points one content length later and doubles the clip, so it sounds the same as before, twice, and the second half is there to vary: a one-bar beat becomes a two-bar beat with a different ending. The content is the clip's loop when it loops (the loop doubles; the clip grows only when it showed exactly one pass), else the part the clip shows (the clip doubles). A clip after it on the lane is pushed along. A pattern clip is refused: double its text instead. One undo step ("Double clip").
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+
+Result: `{ /** How many notes were added. */ added: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, One bar becomes two (after clips.addMidi):
+
+```ts
+await ms.clips.double({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.double",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "added": 2,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 8,
+    "notes": [
+      {
+        "start": 0,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 3,
+        "length": 1,
+        "pitch": 64,
+        "velocity": 0.8
+      },
+      {
+        "start": 4,
+        "length": 1,
+        "pitch": 60,
+        "velocity": 0.8
+      },
+      {
+        "start": 7,
+        "length": 1,
+        "pitch": 64,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.double({ track: "drums", clip: "nope" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.double",
+  "params": {
+    "track": "drums",
+    "clip": "nope"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.humanize
 
 Loosen the timing and velocity of a MIDI clip's notes. Moves each note's start a little earlier or later and its velocity a little up or down, by chance, so a line drawn on the grid sounds played. Starts never go below 0 and velocities stay from 0.05 to 1. Give `seed` to get the same result every time; without it every call differs. One undo step ("Humanize").

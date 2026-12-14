@@ -1007,6 +1007,13 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (changed < 0) throw ApiError(errc::InvalidValue, "factor must be from 1/16 to 16");
         return json{{"changed", changed}, {"clip", clipById(t, c)}};
     });
+    api_.on("clips.double", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        if (clipById(t, c).value("type", "") != "midi") throw ApiError(errc::InvalidValue, "Clip '" + c + "' is not a MIDI clip");
+        const int added = session_.doubleClip(t, c);
+        if (added < 0) throw ApiError(errc::InvalidValue, "Clip '" + c + "' is a pattern clip (double its text instead) or would be too long");
+        return json{{"added", added}, {"clip", clipById(t, c)}};
+    });
     api_.on("clips.humanize", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);  // throws NotFound

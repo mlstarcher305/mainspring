@@ -34,6 +34,7 @@
 #include "PluginCatalog.h"
 #include "PluginScanner.h"
 #include "signalbox/Session.h"
+#include "signalbox/TapTempo.h"
 #include "signalbox/api/ApiHost.h"
 
 namespace signalbox::app {
@@ -126,6 +127,7 @@ public:
         cmdExportMix, cmdCopy, cmdPaste, cmdAddDrums, cmdSnap,
         cmdFindMissing, cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade, cmdCommandPalette,
         cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks, cmdCaptureMidi,
+        cmdTapTempo,
     };
     juce::ApplicationCommandManager& commands() { return commands_; }
 
@@ -264,6 +266,7 @@ private:
     std::unique_ptr<SyncDevices> sync_;  // MIDI clock out and Ableton Link
     std::unique_ptr<TrackMidiOut> trackMidiOut_;  // MIDI tracks play into outputs
     juce::ApplicationCommandManager commands_;
+    TapTempo tapTempo_;
     juce::String lastCommandStatus_;
     // The toolbar. Icons with tooltips; rarely used things live in the menus
     // and the Settings window.

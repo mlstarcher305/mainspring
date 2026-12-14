@@ -3264,7 +3264,7 @@ void MainComponent::getAllCommands(juce::Array<juce::CommandID>& ids) {
                   cmdCopy, cmdPaste, cmdSnap, cmdDuplicate, cmdDelete, cmdFoldGroups, cmdUnfoldGroups, cmdShortcuts,
                   cmdAddMarker, cmdPrevMarker, cmdNextMarker, cmdViewBrowser, cmdImport, cmdCueGo, cmdViewCues, cmdViewLoudness,
                   cmdViewStage, cmdFindMissing, cmdJoin, cmdBounceNew, cmdBounceSame, cmdSplitTool, cmdGroupTracks,
-                  cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade, cmdCommandPalette, cmdCaptureMidi});
+                  cmdMetronome, cmdPunch, cmdQuantize, cmdCrossfade, cmdCommandPalette, cmdCaptureMidi, cmdTapTempo});
 }
 
 void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) {
@@ -3355,6 +3355,11 @@ void MainComponent::getCommandInfo(juce::CommandID id, juce::ApplicationCommandI
             info.setInfo("Metronome", "A click on every beat of the first clock while playing (never exported)", "Transport", 0);
             info.addDefaultKeypress('k', shift);
             info.setTicked(state_.transport.metronome);
+            break;
+        case cmdTapTempo:
+            info.setInfo("Tap Tempo", "Press it in time, twice or more: the first clock takes the tempo of the taps", "Transport", 0);
+            info.addDefaultKeypress('t', shift);
+            info.setActive(editable && !state_.clocks.empty());
             break;
         case cmdPunch:
             info.setInfo("Punch In/Out", "Record only inside a range: the range dragged across the lanes, or the loop", "Transport", 0);
@@ -3603,6 +3608,13 @@ bool MainComponent::perform(const InvocationInfo& info) {
         case cmdLoop: toggleLoop(); break;
         case cmdMetronome: session_->setMetronome(!state_.transport.metronome); break;
         case cmdPunch: togglePunch(); break;
+        case cmdTapTempo: {
+            // The tempo follows the taps as they come; taps less than a second apart are one undo step.
+            if (state_.clocks.empty()) break;
+            const double bpm = tapTempo_.tap(juce::Time::getMillisecondCounterHiRes() / 1000.0);
+            if (bpm > 0.0) s.setTempo(state_.clocks.front().id, bpm);
+            break;
+        }
         case cmdCaptureMidi: {
             std::string error;
             const auto made = s.captureMidi({}, error);
@@ -3794,6 +3806,7 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
         m.addCommandItem(c, cmdLoop);
         m.addSeparator();
         m.addCommandItem(c, cmdMetronome);
+        m.addCommandItem(c, cmdTapTempo);
         {
             juce::PopupMenu count;
             const int bars = state_.transport.countInBars;

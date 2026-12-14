@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "signalbox/Scene.h"
+#include "signalbox/TapTempo.h"
 
 using namespace signalbox;
 
@@ -134,4 +135,29 @@ TEST_SUITE("timing") {
             }
         }
     }
+}
+
+TEST_CASE("tap tempo takes the tempo from the last taps and starts over after a pause") {
+    signalbox::TapTempo t;
+    CHECK(t.tap(10.0) == 0.0);  // one tap is not a tempo
+    CHECK(t.tap(10.5) == doctest::Approx(120.0));
+    CHECK(t.tap(11.0) == doctest::Approx(120.0));
+    // Uneven taps average out: three beats in 1.6 s.
+    CHECK(t.tap(11.6) == doctest::Approx(112.5));
+    // A pause of more than two seconds starts over.
+    CHECK(t.tap(14.0) == 0.0);
+    CHECK(t.taps() == 1);
+    CHECK(t.tap(15.0) == doctest::Approx(60.0));
+    // Only the last eight taps count, so the tempo follows a change.
+    t.reset();
+    double now = 0.0;
+    for (int i = 0; i < 8; ++i) t.tap(now += 1.0);
+    double bpm = 0.0;
+    for (int i = 0; i < 7; ++i) bpm = t.tap(now += 0.5);
+    CHECK(bpm == doctest::Approx(120.0));
+    // Out of range taps are held to 20..400, and a tap that goes back in time starts over.
+    t.reset();
+    t.tap(0.0);
+    CHECK(t.tap(0.01) == doctest::Approx(400.0));
+    CHECK(t.tap(0.005) == 0.0);
 }

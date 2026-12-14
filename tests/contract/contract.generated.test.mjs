@@ -389,6 +389,14 @@ describe("clips.scaleNotes", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.scaleNotes", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.double", () => {
+  test("example: One bar becomes two", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":3,"length":1,"pitch":64,"velocity":0.8}]}}], (s) => expectResult(s, "clips.double", {"track":"drums","clip":"c1"}, {"added":2,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":3,"length":1,"pitch":64,"velocity":0.8},{"start":4,"length":1,"pitch":60,"velocity":0.8},{"start":7,"length":1,"pitch":64,"velocity":0.8}]}}, ["/added","/clip/notes","/clip/length"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":3,"length":1,"pitch":64,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.double", {"track":"drums","clip":"c1"}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.double", {"track":"drums","clip":"nope"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.double", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.double", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.humanize", () => {
   test("example: Loosen two hits", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36,"velocity":0.9},{"start":1,"length":0.5,"pitch":38,"velocity":0.8}]}}], (s) => expectResult(s, "clips.humanize", {"track":"drums","clip":"c1","seed":7}, {"changed":2,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":4,"notes":[{"start":0.01,"length":0.5,"pitch":36,"velocity":0.85},{"start":1.01,"length":0.5,"pitch":38,"velocity":0.82}]}}, ["/changed"])));
   test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36,"velocity":0.9},{"start":1,"length":0.5,"pitch":38,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.humanize", {"track":"drums","clip":"c1","seed":7}, "clips.changed")));

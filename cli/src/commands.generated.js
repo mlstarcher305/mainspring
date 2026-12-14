@@ -2172,6 +2172,40 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "double",
+    "method": "clips.double",
+    "summary": "Make a MIDI clip twice as long by writing what it plays a second time.",
+    "description": "Copies the clip's notes and controller points one content length later and doubles the clip, so it sounds the same as before, twice, and the second half is there to vary: a one-bar beat becomes a two-bar beat with a different ending. The content is the clip's loop when it loops (the loop doubles; the clip grows only when it showed exactly one pass), else the part the clip shows (the clip doubles). A clip after it on the lane is pushed along. A pattern clip is refused: double its text instead. One undo step (\"Double clip\").",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      }
+    ],
+    "example": {
+      "name": "One bar becomes two",
+      "argv": [
+        "clips",
+        "double",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "humanize",
     "method": "clips.humanize",
     "summary": "Loosen the timing and velocity of a MIDI clip's notes.",

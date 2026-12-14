@@ -2178,6 +2178,19 @@ export type ClipsScaleNotesResult = {
     changed: number;
     clip: Clip;
 };
+/** Parameters of clips.double. */
+export interface ClipsDoubleParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+}
+/** Result of clips.double. */
+export type ClipsDoubleResult = {
+    /** How many notes were added. */
+    added: number;
+    clip: Clip;
+};
 /** Parameters of clips.humanize. */
 export interface ClipsHumanizeParams {
     /** The track's id. */
@@ -4709,6 +4722,10 @@ export interface Methods {
         params: ClipsScaleNotesParams;
         result: ClipsScaleNotesResult;
     };
+    "clips.double": {
+        params: ClipsDoubleParams;
+        result: ClipsDoubleResult;
+    };
     "clips.humanize": {
         params: ClipsHumanizeParams;
         result: ClipsHumanizeResult;
@@ -5963,6 +5980,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         scaleNotes: (params: ClipsScaleNotesParams) => Promise<ClipsScaleNotesResult>;
+        /**
+         * Make a MIDI clip twice as long by writing what it plays a second time.
+         * Copies the clip's notes and controller points one content length later and doubles the clip, so it sounds the same as before, twice, and the second half is there to vary: a one-bar beat becomes a two-bar beat with a different ending. The content is the clip's loop when it loops (the loop doubles; the clip grows only when it showed exactly one pass), else the part the clip shows (the clip doubles). A clip after it on the lane is pushed along. A pattern clip is refused: double its text instead. One undo step ("Double clip").
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        double: (params: ClipsDoubleParams) => Promise<ClipsDoubleResult>;
         /**
          * Loosen the timing and velocity of a MIDI clip's notes.
          * Moves each note's start a little earlier or later and its velocity a little up or down, by chance, so a line drawn on the grid sounds played. Starts never go below 0 and velocities stay from 0.05 to 1. Give `seed` to get the same result every time; without it every call differs. One undo step ("Humanize").
