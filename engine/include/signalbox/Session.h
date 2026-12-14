@@ -717,6 +717,14 @@ public:
     // track's clock (see fitNotesToChords). One undo step. Returns how many
     // moved; -1 when there is no such MIDI clip or the clock has no chords.
     int fitClipToChords(const std::string& trackId, const std::string& clipId, const std::vector<int>& which = {});
+    // The same for every part at once, after the chords changed: each MIDI
+    // clip on the clock's tracks that play notes (not drums) and overlaps
+    // [from, to) quarters (every clip when `to` is not after `from`) has its
+    // notes moved onto the chords. Linked clips are done once. One undo step,
+    // "Fit the parts to the chords"; none when nothing has to move. `clips`
+    // and `notes` count what moved; false with an error when the clock is
+    // unknown or has no chords.
+    bool fitPartsToChords(const std::string& clockId, double from, double to, int& clips, int& notes, std::string& error);
     // Chord inversion on a MIDI clip's notes (see turnChords). One undo step; -1 when there is no such MIDI clip.
     int turnClipChords(const std::string& trackId, const std::string& clipId, ChordTurn turn, const std::vector<int>& which = {});
     // Plays the chords of a MIDI clip one note at a time (see arpeggiateNotes). One undo step; returns how many

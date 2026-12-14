@@ -911,6 +911,43 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_fitParts",
+    "method": "clocks.fitParts",
+    "description": "Fit every part to the clock's chords, after the chords changed.\n\nClips do not follow the chord lane by themselves: change a chord and the parts written earlier still play the old one. This moves the notes of every MIDI clip on the clock's tracks that play notes (drum tracks are left alone) onto the chords as they are now, the way `clips.fitToChords` does for one clip: each note goes to the nearest tone of the chord in force where it starts. With `from` and `to` only clips that overlap that stretch are done. Linked clips are done once. Notes that step between chord tones land on chord tones too, so a melody comes out plainer; a clip that loops is fitted to the chords under its first pass. One undo step, and none when every note already fits.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The bells follow a new chord): {\"clock\":\"b\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock whose chords and tracks are meant."
+        },
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Only clips that overlap the stretch from here, in quarters of the clock. Default: every clip."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "The end of that stretch."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_paceChords",
     "method": "clocks.paceChords",
     "description": "Spread a clock's chords out or pull them together.\n\nEvery chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A chord every two bars): {\"clock\":\"a\",\"factor\":2}",

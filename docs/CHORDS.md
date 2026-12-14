@@ -115,6 +115,21 @@ const { clips } = await sb.clips.partsFromChords({ clock: 'A' });   // one clip 
 For agents: a template with instruments on its tracks, `clocks.writeChords` and this call give a sketch to
 play in three steps. To choose the parts yourself, call `clips.fromChords` once per track.
 
+### When the chords change afterwards
+
+Clips do not follow the chord lane by themselves: change a chord and the parts written earlier still play the
+old one. **Fit every part to the chords**, on a chord's menu, moves the notes of every MIDI clip on the
+clock's pitched tracks onto the chords as they are now, each note to the nearest tone of the chord in force
+where it starts (drum tracks are left alone; with a time selection, only the clips that overlap it). It is
+one undo step, and nothing happens when every note already fits. Notes that step between chord tones land on
+chord tones too, so a melody comes out plainer: for a tune, **Another melody sketch** is often the better
+answer. A clip that loops is fitted to the chords under its first pass. From the API:
+
+```js
+await sb.clocks.writeChords({ clock: 'A', text: 'Am F | C E7' });   // a new last chord
+const { clips, notes } = await sb.clocks.fitParts({ clock: 'A' });  // every part follows
+```
+
 ### An ending
 
 A sketch that just stops sounds unfinished. **End the song on a held chord**, on the timeline's right-click

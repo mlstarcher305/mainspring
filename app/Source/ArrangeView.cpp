@@ -700,6 +700,7 @@ private:
             m.addSeparator();
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
             m.addItem(610, "Write a part on every empty track", !owner_.locked_);
+            m.addItem(611, "Fit every part to the chords", !owner_.locked_);
         }
         m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey,
                              progressionTexts, swaps, repeatFrom, repeatTo, repeatEnd, repeatMarker, colourFrom, colourTo, colourRoot,
@@ -711,6 +712,21 @@ private:
                 if (!safe->owner_.host_.session().writeChords(clockId, progressionTexts[static_cast<size_t>(r - 800)],
                                                                chords[static_cast<size_t>(index)].quarter, end, error))
                     safe->owner_.host_.log("Chords: " + juce::String(error));
+                return;
+            }
+            if (r == 611) {
+                // After a chord changed: the notes of every pitched part move onto the chords as they are now.
+                auto& owner = safe->owner_;
+                double from = 0.0, to = 0.0;
+                if (owner.hasTimeSelection()) {
+                    from = owner.host_.session().quarterAt(clockId, owner.selStart_);
+                    to = owner.host_.session().quarterAt(clockId, owner.selEnd_);
+                }
+                int clips = 0, notes = 0;
+                std::string error;
+                if (!owner.host_.session().fitPartsToChords(clockId, from, to, clips, notes, error)) owner.host_.log("Fit to the chords: " + juce::String(error));
+                else owner.host_.log(notes == 0 ? juce::String("Every part already fits the chords")
+                                                : "Moved " + juce::String(notes) + (notes == 1 ? " note in " : " notes in ") + juce::String(clips) + (clips == 1 ? " clip" : " clips"));
                 return;
             }
             if (r == 610) {

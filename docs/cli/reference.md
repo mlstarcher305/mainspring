@@ -421,6 +421,24 @@ Example, c G Am F with the bass walking down:
 signalbox clocks step-bass a
 ```
 
+### signalbox clocks fit-parts
+
+Fit every part to the clock's chords, after the chords changed.
+
+```
+signalbox clocks fit-parts <clock> [--from <number>] [--to <number>]
+```
+
+- `<clock>` (string): The clock whose chords and tracks are meant.
+- `--from` (number): Only clips that overlap the stretch from here, in quarters of the clock. Default: every clip.
+- `--to` (number): The end of that stretch.
+
+Example, the bells follow a new chord:
+
+```sh
+signalbox clocks fit-parts b
+```
+
 ### signalbox clocks pace-chords
 
 Spread a clock's chords out or pull them together.

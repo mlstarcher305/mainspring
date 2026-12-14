@@ -4937,3 +4937,64 @@ TEST_CASE("removing the empty tracks keeps the ones with clips and is one undo s
     s.undo();
     CHECK(s.state().tracks.size() == 3);
 }
+
+TEST_CASE("fitting the parts to the chords moves every pitched part and leaves the drums") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    const auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 1.0;
+        n.pitch = pitch;
+        n.velocity = 0.8f;
+        return n;
+    };
+    const std::string chord = s.addMidiClip(keys, 0.0, 8.0, {note(0.0, 60), note(0.0, 64), note(4.0, 60), note(4.0, 64)});
+    const std::string low = s.addMidiClip(bass, 4.0, 4.0, {note(0.0, 36)});
+    const std::string beat = s.addMidiClip(kit, 0.0, 8.0, {note(0.0, 36), note(4.0, 37)});
+    int clips = 0, notes = 0;
+    std::string error;
+    CHECK(!s.fitPartsToChords(clock, 0.0, 0.0, clips, notes, error));  // no chords yet
+    CHECK(!s.fitPartsToChords("nothing", 0.0, 0.0, clips, notes, error));
+    double end = 0.0;
+    REQUIRE(s.writeChords(clock, "C | C", 0.0, end, error));
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.fitPartsToChords(clock, 0.0, 0.0, clips, notes, error));
+    CHECK(notes == 0);  // everything fits already
+    CHECK(s.history().undo.size() == steps);
+
+    // The second bar becomes D minor: the notes there move, the drums and the first bar stay.
+    REQUIRE(s.writeChords(clock, "C | Dm", 0.0, end, error));
+    const size_t after = s.history().undo.size();
+    REQUIRE(s.fitPartsToChords(clock, 0.0, 0.0, clips, notes, error));
+    CHECK(clips == 2);
+    CHECK(notes == 3);
+    CHECK(s.history().undo.size() == after + 1);
+    const uint16_t dm = (1u << 2) | (1u << 5) | (1u << 9);
+    for (const auto& t : s.state().tracks)
+        for (const auto& c : t.clips) {
+            if (c.id == chord) {
+                CHECK(c.notes[0].pitch == 60);
+                CHECK(c.notes[1].pitch == 64);
+                CHECK((dm & (1u << (c.notes[2].pitch % 12))) != 0);
+                CHECK((dm & (1u << (c.notes[3].pitch % 12))) != 0);
+            }
+            if (c.id == low) CHECK((dm & (1u << (c.notes[0].pitch % 12))) != 0);
+            if (c.id == beat) CHECK(c.notes[1].pitch == 37);
+        }
+    s.undo();
+    // Only the clips in a stretch: the bass alone.
+    REQUIRE(s.fitPartsToChords(clock, 4.0, 8.0, clips, notes, error));
+    CHECK(clips == 2);  // the keys clip overlaps the stretch too
+    s.undo();
+    REQUIRE(s.fitPartsToChords(clock, 8.0, 12.0, clips, notes, error));
+    CHECK(clips == 0);
+}

@@ -2122,6 +2122,43 @@ int Session::fitClipToChords(const std::string& trackId, const std::string& clip
                          [&](std::vector<ClipNote>& notes) { return fitNotesToChords(notes, which, chords, offset); });
 }
 
+bool Session::fitPartsToChords(const std::string& clockId, double from, double to, int& clips, int& notes, std::string& error) {
+    clips = notes = 0;
+    const ClockModel* clock = findClockModel(clockId);
+    if (!clock) {
+        error = "no clock '" + clockId + "'";
+        return false;
+    }
+    if (clock->chords.empty()) {
+        error = "the clock has no chords: write some on the chord lane or with clocks.writeChords";
+        return false;
+    }
+    const bool all = !(to > from);
+    const std::vector<ChordPoint> chords = clock->chords;
+    // The clips whose notes would move, one per link.
+    std::vector<std::pair<std::string, std::string>> todo;  // track, clip
+    std::vector<std::string> links;
+    for (const auto& t : tracks_) {
+        if (t.clock != clockId || !transposesWithSong(t.id)) continue;
+        for (const auto& c : t.clips) {
+            if (c.type != Clip::Type::Midi || c.notes.empty()) continue;
+            if (!all && (c.start >= to - 1e-9 || c.start + c.length <= from + 1e-9)) continue;
+            if (!c.link.empty() && std::find(links.begin(), links.end(), c.link) != links.end()) continue;
+            std::vector<ClipNote> trial = c.notes;
+            if (fitNotesToChords(trial, {}, chords, c.start - c.offset) <= 0) continue;
+            if (!c.link.empty()) links.push_back(c.link);
+            todo.emplace_back(t.id, c.id);
+        }
+    }
+    if (todo.empty()) return true;
+    EditScope editScope(*this, "Fit the parts to the chords");
+    for (const auto& [track, clip] : todo) {
+        const int moved = fitClipToChords(track, clip);
+        if (moved > 0) ++clips, notes += moved;
+    }
+    return true;
+}
+
 int Session::turnClipChords(const std::string& trackId, const std::string& clipId, ChordTurn turn, const std::vector<int>& which) {
     return editClipNotes(trackId, clipId, "Chord inversion", [&](std::vector<ClipNote>& notes) { return turnChords(notes, which, turn); });
 }

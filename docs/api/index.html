@@ -66,6 +66,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setChords">clocks.setChords</a>
 <a href="#clocks.colourChords">clocks.colourChords</a>
 <a href="#clocks.stepBass">clocks.stepBass</a>
+<a href="#clocks.fitParts">clocks.fitParts</a>
 <a href="#clocks.paceChords">clocks.paceChords</a>
 <a href="#clocks.repeatChords">clocks.repeatChords</a>
 <a href="#clocks.writeChords">clocks.writeChords</a>
@@ -1850,6 +1851,43 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
+</section>
+<section class="m" id="clocks.fitParts"><h3>clocks.fitParts</h3><p class="sum">Fit every part to the clock's chords, after the chords changed.</p>
+<p class="desc">Clips do not follow the chord lane by themselves: change a chord and the parts written earlier still play the old one. This moves the notes of every MIDI clip on the clock's tracks that play notes (drum tracks are left alone) onto the chords as they are now, the way `clips.fitToChords` does for one clip: each note goes to the nearest tone of the chord in force where it starts. With `from` and `to` only clips that overlap that stretch are done. Linked clips are done once. Notes that step between chord tones land on chord tones too, so a melody comes out plainer; a clip that loops is fitted to the chords under its first pass. One undo step, and none when every note already fits.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock whose chords and tracks are meant. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>from</code></td><td><code>number</code></td><td>Only clips that overlap the stretch from here, in quarters of the clock. Default: every clip. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>The end of that stretch. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; /** How many clips had notes moved. */ clips: number; /** How many notes moved. */ notes: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The bells follow a new chord <span style="font-weight:400">(after clips.addMidi, clocks.writeChords)</span></div>
+<pre>await ms.clocks.fitParts({ clock: &quot;b&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.fitParts&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;b&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: &quot;b&quot;,
+  &quot;clips&quot;: 1,
+  &quot;notes&quot;: 2
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A clock without chords</div>
+<pre>await ms.clocks.fitParts({ clock: &quot;b&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.fitParts&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;b&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="clocks.paceChords"><h3>clocks.paceChords</h3><p class="sum">Spread a clock's chords out or pull them together.</p>
 <p class="desc">Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.</p>

@@ -1751,6 +1751,70 @@ await ms.clocks.stepBass({ clock: "a" });
 }
 ```
 
+### clocks.fitParts
+
+Fit every part to the clock's chords, after the chords changed. Clips do not follow the chord lane by themselves: change a chord and the parts written earlier still play the old one. This moves the notes of every MIDI clip on the clock's tracks that play notes (drum tracks are left alone) onto the chords as they are now, the way `clips.fitToChords` does for one clip: each note goes to the nearest tone of the chord in force where it starts. With `from` and `to` only clips that overlap that stretch are done. Linked clips are done once. Notes that step between chord tones land on chord tones too, so a melody comes out plainer; a clip that loops is fitted to the chords under its first pass. One undo step, and none when every note already fits.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock whose chords and tracks are meant. (1 to 64 characters) |
+| `from` | `number` | no | Only clips that overlap the stretch from here, in quarters of the clock. Default: every clip. (≥ 0, ≤ 1000000) |
+| `to` | `number` | no | The end of that stretch. (≥ 0, ≤ 1000000) |
+
+Result: `{ clock: ClockId; /** How many clips had notes moved. */ clips: number; /** How many notes moved. */ notes: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The bells follow a new chord (after clips.addMidi, clocks.writeChords):
+
+```ts
+await ms.clocks.fitParts({ clock: "b" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.fitParts",
+  "params": {
+    "clock": "b"
+  }
+}
+```
+
+```json
+{
+  "clock": "b",
+  "clips": 1,
+  "notes": 2
+}
+```
+
+Example, A clock without chords:
+
+```ts
+await ms.clocks.fitParts({ clock: "b" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.fitParts",
+  "params": {
+    "clock": "b"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.paceChords
 
 Spread a clock's chords out or pull them together. Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.

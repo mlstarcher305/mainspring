@@ -1859,6 +1859,23 @@ export interface ClocksStepBassParams {
 }
 /** Result of clocks.stepBass. */
 export type ClocksStepBassResult = ClockState;
+/** Parameters of clocks.fitParts. */
+export interface ClocksFitPartsParams {
+    /** The clock whose chords and tracks are meant. */
+    clock: ClockId;
+    /** Only clips that overlap the stretch from here, in quarters of the clock. Default: every clip. */
+    from?: number;
+    /** The end of that stretch. */
+    to?: number;
+}
+/** Result of clocks.fitParts. */
+export type ClocksFitPartsResult = {
+    clock: ClockId;
+    /** How many clips had notes moved. */
+    clips: number;
+    /** How many notes moved. */
+    notes: number;
+};
 /** Parameters of clocks.paceChords. */
 export interface ClocksPaceChordsParams {
     /** The clock's id. */
@@ -5305,6 +5322,10 @@ export interface Methods {
         params: ClocksStepBassParams;
         result: ClocksStepBassResult;
     };
+    "clocks.fitParts": {
+        params: ClocksFitPartsParams;
+        result: ClocksFitPartsResult;
+    };
     "clocks.paceChords": {
         params: ClocksPaceChordsParams;
         result: ClocksPaceChordsResult;
@@ -6671,6 +6692,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         stepBass: (params: ClocksStepBassParams) => Promise<ClocksStepBassResult>;
+        /**
+         * Fit every part to the clock's chords, after the chords changed.
+         * Clips do not follow the chord lane by themselves: change a chord and the parts written earlier still play the old one. This moves the notes of every MIDI clip on the clock's tracks that play notes (drum tracks are left alone) onto the chords as they are now, the way `clips.fitToChords` does for one clip: each note goes to the nearest tone of the chord in force where it starts. With `from` and `to` only clips that overlap that stretch are done. Linked clips are done once. Notes that step between chord tones land on chord tones too, so a melody comes out plainer; a clip that loops is fitted to the chords under its first pass. One undo step, and none when every note already fits.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        fitParts: (params: ClocksFitPartsParams) => Promise<ClocksFitPartsResult>;
         /**
          * Spread a clock's chords out or pull them together.
          * Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.

@@ -73,3 +73,30 @@ test('stock progressions are listed in the key and write as they read', () =>
       assert.equal(written.chords.at(-1).quarter ?? written.chords.at(-1).at, (p.bars - 1) * 4, p.text);
     }
   }));
+
+test('every part follows the chords after they change, in one undo step', () =>
+  withServer([], async (s) => {
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys' });
+    const clock = keys.clock;
+    const bass = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass' });
+    assert.equal((await s.rpc('clocks.fitParts', { clock })).error?.code, 1004, 'no chords yet');
+    await ok(s, 'clocks.writeChords', { clock, text: 'C | F' });
+    await ok(s, 'clips.fromChords', { track: keys.id, part: 'chords' });
+    await ok(s, 'clips.fromChords', { track: bass.id, part: 'bass' });
+    assert.deepEqual(await ok(s, 'clocks.fitParts', { clock }), { clock, clips: 0, notes: 0 });
+
+    await ok(s, 'clocks.writeChords', { clock, text: 'C | G' });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+    const fitted = await ok(s, 'clocks.fitParts', { clock });
+    assert.equal(fitted.clips, 2);
+    assert.ok(fitted.notes >= 2);
+    const g = new Set([7, 11, 2]);
+    for (const track of [keys.id, bass.id]) {
+      const clip = (await ok(s, 'tracks.get', { track })).clips[0];
+      const second = clip.notes.filter((n) => n.start >= 4);
+      assert.ok(second.length > 0 && second.every((n) => g.has(n.pitch % 12)), `${track} plays G in the second bar`);
+    }
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, before + 1);
+    assert.equal(history.at(-1), 'Fit the parts to the chords');
+  }));

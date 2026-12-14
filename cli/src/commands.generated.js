@@ -915,6 +915,47 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "fit-parts",
+    "method": "clocks.fitParts",
+    "summary": "Fit every part to the clock's chords, after the chords changed.",
+    "description": "Clips do not follow the chord lane by themselves: change a chord and the parts written earlier still play the old one. This moves the notes of every MIDI clip on the clock's tracks that play notes (drum tracks are left alone) onto the chords as they are now, the way `clips.fitToChords` does for one clip: each note goes to the nearest tone of the chord in force where it starts. With `from` and `to` only clips that overlap that stretch are done. Linked clips are done once. Notes that step between chord tones land on chord tones too, so a melody comes out plainer; a clip that loops is fitted to the chords under its first pass. One undo step, and none when every note already fits.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock whose chords and tracks are meant."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Only clips that overlap the stretch from here, in quarters of the clock. Default: every clip."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The end of that stretch."
+      }
+    ],
+    "example": {
+      "name": "The bells follow a new chord",
+      "argv": [
+        "clocks",
+        "fit-parts",
+        "b"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "pace-chords",
     "method": "clocks.paceChords",
     "summary": "Spread a clock's chords out or pull them together.",

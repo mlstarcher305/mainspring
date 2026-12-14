@@ -709,6 +709,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         }
         return json{{"clock", c.id}, {"key", {{"root", key.first}, {"scale", key.second}}}, {"progressions", list}};
     });
+    api_.on("clocks.fitParts", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        int clips = 0, notes = 0;
+        std::string error;
+        if (!session_.fitPartsToChords(c.id, p.value("from", 0.0), p.value("to", 0.0), clips, notes, error))
+            throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
+        return json{{"clock", c.id}, {"clips", clips}, {"notes", notes}};
+    });
     api_.on("clocks.keyFromClip", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);
