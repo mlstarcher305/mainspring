@@ -6671,6 +6671,223 @@ TEST_SUITE("modules") {
         checkSpeed("dynamiceq", ref);
     }
 
+    TEST_CASE("sync: a second oscillator thrown back by the note's cycle colours the sound and leaves the pitch alone") {
+        auto m = load("instruments/sync.dsp");
+        CHECK(m.voices == 6);
+        CHECK(m.processor->isInstrument());
+        // One held A at 220 Hz with a steady level and, unless asked for, a colour that stays put.
+        auto hold = [](std::map<std::string, float> p, int velocity = 100) {
+            p["sustain"] = 1.f;
+            if (!p.count("motion")) p["motion"] = 0.f;
+            auto r = render(*load("instruments/sync.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.9, 57, velocity}}).audio;
+            CHECK(allFinite(r));
+            CHECK(peak(r) < 1.0);
+            return r;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const double f = 220.0;
+        // With the second oscillator at the note's own speed and a sine, it is a sine.
+        const auto pure = hold({{"pitch", 0.f}, {"edge", 0.f}, {"smooth", 0.f}});
+        CHECK(rms(pure, 0.0, 0.09) < 1e-6);
+        CHECK(pitchOf(pure, 0.5, 1.0) == doctest::Approx(f).epsilon(0.01));
+        CHECK(partialAt(part(pure, 0.5, 1.5), 2 * f) < partialAt(part(pure, 0.5, 1.5), f) * 0.01);
+        CHECK(rms(pure, 0.5, 1.0, 1) == doctest::Approx(rms(pure, 0.5, 1.0, 0)).epsilon(0.001));
+        // Faster, the sound is still on the note's own harmonics, with a peak where the second oscillator is.
+        auto around = [&](const AudioData& a, int k) { return partialAt(a, k * f) + partialAt(a, (k + 1) * f); };
+        const auto low = part(hold({{"pitch", 1.32f}, {"edge", 0.f}, {"smooth", 1.f}}), 0.5, 1.5);   // 2.5 times
+        const auto high = part(hold({{"pitch", 2.17f}, {"edge", 0.f}, {"smooth", 1.f}}), 0.5, 1.5);  // 4.5 times
+        CHECK(around(low, 2) > around(low, 4) * 2.0);
+        CHECK(around(high, 4) > around(high, 2) * 2.0);
+        CHECK(partialAt(low, 1.5 * f) < around(low, 2) * 0.02);
+        CHECK(partialAt(high, 3.5 * f) < around(high, 4) * 0.02);
+        CHECK(partialAt(high, f) > around(high, 4) * 0.01);
+        // Each note starts above where it settles.
+        const auto swept = hold({{"pitch", 1.f}, {"motion", 2.f}, {"settle", 0.4f}, {"edge", 0.f}});
+        const double earlyTop = bandAt(part(swept, 0.1, 0.2), 8 * f, 20 * f) / rms(swept, 0.15, 0.2);
+        const double lateTop = bandAt(part(swept, 1.0, 1.5), 8 * f, 20 * f) / rms(swept, 1.25, 1.5);
+        CHECK(earlyTop > lateTop * 3.0);
+        // A sawtooth rasps where a sine is round, and smoothing takes the jump out of each cycle.
+        const auto round = part(hold({{"edge", 0.f}, {"smooth", 0.5f}}), 0.5, 1.5), rasp = part(hold({{"edge", 1.f}, {"smooth", 0.5f}}), 0.5, 1.5);
+        CHECK(bandAt(rasp, 10 * f, 30 * f) > bandAt(round, 10 * f, 30 * f) * 3.0);
+        const auto raw = part(hold({{"pitch", 1.32f}, {"edge", 0.f}, {"smooth", 0.f}}), 0.5, 1.5);
+        CHECK(bandAt(low, 15 * f, 40 * f) < bandAt(raw, 15 * f, 40 * f) * 0.5);
+        // The wobble sways the colour so many times a second.
+        auto swing = [&](const AudioData& a) {
+            double least = 1e9, most = 0;
+            for (double t = 0.5; t < 1.0; t += 0.025) {
+                const double v = partialAt(part(a, t, t + 0.05), 3 * f);
+                least = std::min(least, v);
+                most = std::max(most, v);
+            }
+            return most / (least + 1e-9);
+        };
+        CHECK(swing(hold({{"pitch", 1.32f}, {"edge", 0.f}, {"wobble", 1.f}, {"rate", 4.f}})) > 2.0);
+        CHECK(swing(hold({{"pitch", 1.32f}, {"edge", 0.f}})) < 1.2);
+        // A soft note is quieter, and a note stops when its key comes up.
+        const auto a = hold({});
+        CHECK(rms(hold({}, 30), 0.5, 1.0) < rms(a, 0.5, 1.0) * 0.7);
+        auto cut = render(*load("instruments/sync.dsp", {{"release", 0.02f}}).processor, 1.0, nullptr, {{0.1, 0.3, 57, 100}}).audio;
+        CHECK(rms(cut, 0.5, 1.0) < 1e-4);
+        auto idle = render(*load("instruments/sync.dsp").processor, 0.5, nullptr, {}).audio;
+        CHECK(peak(idle) < 1e-6);
+
+        auto ref = render(*load("instruments/sync.dsp", {{"edge", 0.5f}}).processor, 2.0, nullptr, {{0.1, 0.9, 57, 100}, {0.5, 1.4, 64, 90}, {1.0, 1.8, 69, 110}});
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("sync", ref.audio);
+        checkSpeed("sync", ref);
+    }
+
+    TEST_CASE("phase: a pure tone bent toward a sawtooth, a square or a pulse, further at the start of a note and when played hard") {
+        auto m = load("instruments/phase.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        // One held A at 220 Hz with a steady level, one line and a bend that stays put unless asked for.
+        auto hold = [](std::map<std::string, float> p, int velocity = 100) {
+            p["sustain"] = 1.f;
+            for (const char* k : {"bite", "touch", "detune"})
+                if (!p.count(k)) p[k] = 0.f;
+            auto r = render(*load("instruments/phase.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.9, 57, velocity}}).audio;
+            CHECK(allFinite(r));
+            CHECK(peak(r) < 1.0);
+            return r;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const double f = 220.0;
+        auto steady = [&](std::map<std::string, float> p) { return part(hold(std::move(p)), 0.5, 1.5); };
+        // Read evenly, every wave is the same pure tone.
+        for (float w : {0.f, 1.f, 2.f}) {
+            const auto pure = steady({{"wave", w}, {"depth", 0.f}});
+            CHECK(partialAt(pure, 2 * f) < partialAt(pure, f) * 0.01);
+            CHECK(partialAt(pure, 3 * f) < partialAt(pure, f) * 0.01);
+        }
+        const auto whole = hold({{"depth", 0.f}});
+        CHECK(rms(whole, 0.0, 0.09) < 1e-6);
+        CHECK(rms(whole, 0.5, 1.0, 1) == doctest::Approx(rms(whole, 0.5, 1.0, 0)).epsilon(0.001));
+        // Bent, a sawtooth has every harmonic, more of them the further it is bent, and the pitch is the note.
+        const auto saw = steady({{"wave", 0.f}, {"depth", 0.8f}}), lessSaw = steady({{"wave", 0.f}, {"depth", 0.4f}});
+        CHECK(partialAt(saw, 2 * f) > partialAt(saw, f) * 0.2);
+        CHECK(partialAt(saw, 3 * f) > partialAt(saw, f) * 0.1);
+        CHECK(partialAt(saw, 5 * f) > partialAt(lessSaw, 5 * f) * 2.0);
+        CHECK(pitchOf(hold({{"wave", 0.f}, {"depth", 0.8f}}), 0.5, 1.0) == doctest::Approx(f).epsilon(0.01));
+        // A square has only the odd ones.
+        const auto square = steady({{"wave", 1.f}, {"depth", 0.8f}});
+        CHECK(partialAt(square, 3 * f) > partialAt(square, f) * 0.15);
+        CHECK(partialAt(square, 5 * f) > partialAt(square, f) * 0.08);
+        CHECK(partialAt(square, 2 * f) < partialAt(square, f) * 0.02);
+        CHECK(partialAt(square, 4 * f) < partialAt(square, f) * 0.02);
+        // A narrow pulse has them all at nearly the same strength.
+        const auto pulse = steady({{"wave", 2.f}, {"depth", 0.8f}});
+        CHECK(partialAt(pulse, 2 * f) > partialAt(pulse, f) * 0.6);
+        CHECK(partialAt(pulse, 4 * f) > partialAt(pulse, f) * 0.4);
+        // Each note starts further bent and settles, as if a filter closed.
+        const auto bitten = hold({{"depth", 0.2f}, {"bite", 0.7f}, {"settle", 0.4f}});
+        const double earlyTop = bandAt(part(bitten, 0.1, 0.2), 6 * f, 20 * f) / rms(bitten, 0.15, 0.2);
+        const double lateTop = bandAt(part(bitten, 1.0, 1.5), 6 * f, 20 * f) / rms(bitten, 1.25, 1.5);
+        CHECK(earlyTop > lateTop * 3.0);
+        // Playing harder bends it further.
+        const auto hard = hold({{"depth", 0.4f}, {"touch", 1.f}}, 125), soft = hold({{"depth", 0.4f}, {"touch", 1.f}}, 40);
+        CHECK(bandAt(part(hard, 0.5, 1.5), 6 * f, 20 * f) / rms(hard, 1.0, 1.5) > bandAt(part(soft, 0.5, 1.5), 6 * f, 20 * f) / rms(soft, 1.0, 1.5) * 1.5);
+        CHECK(rms(soft, 0.5, 1.0) < rms(hard, 0.5, 1.0) * 0.7);
+        // Two lines 20 cents apart beat about two and a half times a second: gone after 0.196 s, back after 0.391.
+        const auto beating = hold({{"depth", 0.f}, {"detune", 20.f}});
+        CHECK(rms(beating, 0.286, 0.306) < rms(whole, 0.286, 0.306) * 0.25);
+        CHECK(rms(beating, 0.481, 0.501) == doctest::Approx(rms(whole, 0.481, 0.501)).epsilon(0.08));
+        // A note stops when its key comes up, and nothing sounds before a key is played.
+        auto cut = render(*load("instruments/phase.dsp", {{"release", 0.02f}}).processor, 1.0, nullptr, {{0.1, 0.3, 57, 100}}).audio;
+        CHECK(rms(cut, 0.5, 1.0) < 1e-4);
+        auto idle = render(*load("instruments/phase.dsp").processor, 0.5, nullptr, {}).audio;
+        CHECK(peak(idle) < 1e-6);
+
+        auto ref = render(*load("instruments/phase.dsp", {{"wave", 1.f}}).processor, 2.0, nullptr, {{0.1, 0.9, 57, 100}, {0.5, 1.4, 64, 90}, {1.0, 1.8, 69, 110}});
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("phase", ref.audio);
+        checkSpeed("phase", ref);
+    }
+
+    TEST_CASE("westcoast: a sine pushed, folded and let through a gate that closes darker as it gets quieter") {
+        auto m = load("instruments/westcoast.dsp");
+        CHECK(m.voices == 6);
+        CHECK(m.processor->isInstrument());
+        // One held A at 220 Hz with the gate held wide open and nothing added, unless asked for.
+        auto hold = [](std::map<std::string, float> p, int velocity = 100) {
+            for (const auto& [k, v] : std::map<std::string, float>{{"fold", 0.f}, {"push", 0.f}, {"hold", 1.f}, {"tone", 1.f}})
+                if (!p.count(k)) p[k] = v;
+            auto r = render(*load("instruments/westcoast.dsp", std::move(p)).processor, 2.0, nullptr, {{0.1, 1.9, 57, velocity}}).audio;
+            CHECK(allFinite(r));
+            CHECK(peak(r) < 1.0);
+            return r;
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        const double f = 220.0;
+        auto steady = [&](std::map<std::string, float> p) { return part(hold(std::move(p)), 0.5, 1.5); };
+        // With nothing added it is a sine, held as long as the key.
+        const auto whole = hold({});
+        const auto pure = part(whole, 0.5, 1.5);
+        CHECK(rms(whole, 0.0, 0.09) < 1e-6);
+        CHECK(pitchOf(whole, 0.5, 1.0) == doctest::Approx(f).epsilon(0.01));
+        CHECK(partialAt(pure, 2 * f) < partialAt(pure, f) * 0.01);
+        CHECK(partialAt(pure, 3 * f) < partialAt(pure, f) * 0.01);
+        CHECK(rms(whole, 1.0, 1.5) == doctest::Approx(rms(whole, 0.3, 0.5)).epsilon(0.05));
+        CHECK(rms(whole, 0.5, 1.0, 1) == doctest::Approx(rms(whole, 0.5, 1.0, 0)).epsilon(0.001));
+        // Folding grows odd harmonics, more and higher the further it folds.
+        const auto folded = steady({{"fold", 0.6f}}), more = steady({{"fold", 1.f}}), less = steady({{"fold", 0.3f}});
+        CHECK(partialAt(folded, 3 * f) > partialAt(folded, f) * 0.1);
+        CHECK(partialAt(folded, 2 * f) < partialAt(folded, f) * 0.03);
+        CHECK(bandAt(more, 7 * f, 25 * f) > bandAt(less, 7 * f, 25 * f) * 2.0);
+        // The second sine pushes: at three times the note it adds the even harmonics, and off a whole multiple the sound is no longer in tune with itself.
+        const auto pushed = steady({{"push", 0.5f}, {"ratio", 3.f}});
+        CHECK(partialAt(pushed, 2 * f) > partialAt(pushed, f) * 0.1);
+        CHECK(partialAt(pushed, 4 * f) > partialAt(pushed, f) * 0.1);
+        CHECK(partialAt(pushed, 2.5 * f) < partialAt(pushed, f) * 0.01);
+        const auto clang = steady({{"push", 0.5f}, {"ratio", 1.5f}});
+        CHECK(partialAt(clang, 2.5 * f) > partialAt(clang, f) * 0.05);
+        // The gate: with no hold the note dies away while the key is down, as fast as `ring` says, and gets darker as it does.
+        const auto plucked = hold({{"hold", 0.f}, {"ring", 0.3f}, {"fold", 0.6f}});
+        CHECK(rms(plucked, 1.0, 1.5) < rms(plucked, 0.1, 0.2) * 0.02);
+        CHECK(rms(hold({{"hold", 0.f}, {"ring", 3.f}, {"fold", 0.6f}}), 1.0, 1.5) > rms(plucked, 1.0, 1.5) * 10.0);
+        const double earlyTop = bandAt(part(plucked, 0.1, 0.16), 5 * f, 20 * f) / rms(plucked, 0.13, 0.16);
+        const double lateTop = bandAt(part(plucked, 0.3, 0.4), 5 * f, 20 * f) / rms(plucked, 0.35, 0.4);
+        CHECK(earlyTop > lateTop * 3.0);
+        // Part of the way open it stays there.
+        const auto half = hold({{"hold", 0.5f}, {"ring", 0.2f}});
+        CHECK(rms(half, 1.0, 1.5) == doctest::Approx(rms(half, 1.5, 1.8)).epsilon(0.05));
+        CHECK(rms(half, 1.0, 1.5) < rms(whole, 1.0, 1.5) * 0.6);
+        // A dull gate takes the top off even wide open.
+        CHECK(bandAt(steady({{"fold", 0.6f}, {"tone", 0.f}}), 7 * f, 25 * f) < bandAt(folded, 7 * f, 25 * f) * 0.5);
+        // A soft note is quieter and less folded.
+        const auto softNote = hold({{"fold", 0.6f}}, 30), hardNote = hold({{"fold", 0.6f}}, 120);
+        CHECK(rms(softNote, 0.5, 1.0) < rms(hardNote, 0.5, 1.0) * 0.7);
+        CHECK(bandAt(part(softNote, 0.5, 1.5), 7 * f, 25 * f) / rms(softNote, 1.0, 1.5) < bandAt(part(hardNote, 0.5, 1.5), 7 * f, 25 * f) / rms(hardNote, 1.0, 1.5));
+        // A note stops when its key comes up, and nothing sounds before a key is played.
+        auto cut = render(*load("instruments/westcoast.dsp", {{"release", 0.02f}, {"hold", 1.f}}).processor, 1.0, nullptr, {{0.1, 0.3, 57, 100}}).audio;
+        CHECK(rms(cut, 0.5, 1.0) < 1e-4);
+        auto idle = render(*load("instruments/westcoast.dsp").processor, 0.5, nullptr, {}).audio;
+        CHECK(peak(idle) < 1e-6);
+
+        auto ref = render(*load("instruments/westcoast.dsp", {{"ring", 0.8f}}).processor, 2.0, nullptr, {{0.1, 0.9, 57, 100}, {0.5, 1.4, 64, 90}, {1.0, 1.8, 69, 110}});
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("westcoast", ref.audio);
+        checkSpeed("westcoast", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);

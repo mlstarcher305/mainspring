@@ -26,6 +26,9 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | FM | `modules/instruments/fm.dsp` | Two-sine FM synth: glassy bells, basses, clavs and brass, brighter the harder it is played, 8 voices |
 | Supersaw | `modules/instruments/super.dsp` | Seven sawtooth waves a note, apart in pitch and spread left to right, through a filter that can pluck or swell: trance leads and big chords, 8 voices |
 | Waves | `modules/instruments/waves.dsp` | One oscillator whose wave moves between sine, triangle, sawtooth, square and pulse while a note sounds: glassy pads, snarling basses, 8 voices |
+| Sync | `modules/instruments/sync.dsp` | Oscillator sync: a tearing, vocal lead whose colour sweeps while the pitch stays put, 6 voices |
+| Phase | `modules/instruments/phase.dsp` | Phase distortion: a pure tone bent toward a sawtooth, a square or a pulse with no filter, the glassy digital sound of the eighties, 8 voices |
+| West Coast | `modules/instruments/westcoast.dsp` | A sine pushed by a second sine, folded back on itself and let through a gate that closes darker as it gets quieter: woody, hollow plucks and growling drones, 6 voices |
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
@@ -243,6 +246,71 @@ down) the line at its start and lets it settle; `wobble` sways it slowly for as 
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressure and timbre on a note (MPE) move that note along the line.
+
+### Sync
+
+The tearing, vocal lead of oscillator sync. A second oscillator runs faster than the note and is thrown back
+to its start every time the note's own cycle comes round. The pitch you hear stays the note, and the second
+oscillator's speed only changes the colour: sweep it and a peak moves up and down through the sound like a
+mouth opening. Up to 6 notes at once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pitch | 0 to 4 oct | 1.3 | How much faster the second oscillator runs, in octaves above the note |
+| motion | -3 to 3 oct | 1.2 | How far each note starts above (or below) that |
+| settle | 0.01 to 8 s | 0.6 | How long the sweep takes to arrive |
+| edge | 0 to 1 | 0.3 | The second oscillator's wave: 0 = sine (round), 1 = sawtooth (rasping) |
+| smooth | 0 to 1 | 0.7 | Fades the second oscillator toward the end of each cycle so the throw back is not a jump |
+| wobble | 0 to 1 | 0 | How far a slow wobble sways the second oscillator, in octaves |
+| rate | 0.02 to 12 Hz | 0.5 | How fast the wobble is |
+| attack, decay, sustain, release | | 0.005 s, 0.8 s, 0.8, 0.2 s | The loudness envelope |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key, or sliding up it, pushes that note's second oscillator higher on a controller that
+sends those. Automate `pitch` for the classic sweep by hand.
+
+### Phase
+
+Phase distortion, the way some digital synths of the eighties made bright sounds with no filter. A cosine is
+read out at an uneven speed. Read evenly it is a pure tone; hurry through the first part of each cycle and
+dawdle through the rest and it bends toward a sawtooth, a square or a narrow pulse. How uneven the reading is
+has its own envelope, so a note can start bright and settle as if a filter were closing. Up to 8 notes at once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| wave | Sawtooth, Square, Pulse | Sawtooth | What the tone bends toward |
+| depth | 0 to 1 | 0.5 | How far it is bent; 0 is a pure tone with any wave |
+| bite | -1 to 1 | 0.4 | How much further each note starts (under 0, how much less far, so the note opens up) |
+| settle | 0.01 to 8 s | 0.5 | How long that takes to pass |
+| touch | 0 to 1 | 0.5 | How much playing harder bends it further |
+| detune | 0 to 50 cents | 6 | How far apart the two lines of each note are tuned |
+| attack, decay, sustain, release | | 0.003 s, 1 s, 0.7, 0.3 s | The loudness envelope |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key, or sliding up it, bends that note further on a controller that sends those.
+
+### West Coast
+
+The other way to build a synth, from the American west coast of the sixties. Instead of a bright wave with
+the top filtered off, it starts with a sine and adds to it. A second sine pushes the first one's timing for a
+metallic edge, a wavefolder turns the peaks of the wave back on themselves so it grows harmonics, and a
+low-pass gate lets the sound through the way a struck thing sounds: it opens bright and loud and closes darker
+as it gets quieter. The plucks are woody, hollow and bongo-like; held open it drones and growls. Up to 6 notes
+at once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| fold | 0 to 1 | 0.4 | How far the peaks of the wave are folded back; it folds further while the gate is wide and for hard notes |
+| ratio | 0.25 to 8 | 2 | The second sine's pitch as a multiple of the note; whole numbers stay in tune, others clang |
+| push | 0 to 1 | 0.2 | How hard the second sine pushes the first |
+| ring | 0.02 to 8 s | 0.5 | How long the gate takes to close after each note starts |
+| hold | 0 to 1 | 0 | How far open the gate stays while a key is held: 0 is a pluck, 1 stays wide open |
+| tone | 0 to 1 | 0.7 | How bright the gate is when it is wide open |
+| release | 0.01 to 8 s | 0.3 | How fast the gate closes when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+With fold and push at 0 it is a sine. Pressing harder on a key, or sliding up it, folds that note further on a
+controller that sends those. For folding any sound, there is the [Fold](#fold) effect.
 
 ### Choir
 

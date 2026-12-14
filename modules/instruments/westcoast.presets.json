@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Wooden pluck", "values": {} },
+    { "name": "Bongo", "values": { "fold": 0.15, "push": 0, "ring": 0.12, "tone": 0.5, "release": 0.1 } },
+    { "name": "Metal bar", "values": { "fold": 0.2, "ratio": 3.52, "push": 0.6, "ring": 1.4, "tone": 0.9, "release": 1 } },
+    { "name": "Growling drone", "values": { "fold": 0.8, "ratio": 0.5, "push": 0.3, "ring": 2, "hold": 0.8, "tone": 0.8, "release": 1.2 } },
+    { "name": "Hollow organ", "values": { "fold": 0.35, "push": 0, "ring": 0.3, "hold": 1, "tone": 0.6, "release": 0.15 } },
+    { "name": "Folded bass", "values": { "fold": 0.6, "ratio": 1, "push": 0.15, "ring": 0.35, "hold": 0.3, "tone": 0.55, "release": 0.12 } },
+    { "name": "Glass drops", "values": { "fold": 0.05, "ratio": 5, "push": 0.35, "ring": 0.25, "tone": 1, "release": 0.4 } },
+    { "name": "Pure sine", "values": { "fold": 0, "push": 0, "hold": 1, "tone": 1 } }
+  ]
+}
