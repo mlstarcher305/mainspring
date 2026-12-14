@@ -32,6 +32,18 @@ Projects saved with the earlier drum tracks (a MIDI track playing the
 starter Faust drums) open as trigger tracks with the Drum Machine; the
 same General MIDI notes play the same drums.
 
+## Starting from a stock beat
+
+Right-click an empty part of a drum track's lane and choose **Add a beat here**: Four on the floor, Backbeat,
+Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova or One drop. A one-bar clip with that beat lands on
+the bar clicked, or fills the time selection when there is one, looping the bar. Under the beats are four one-bar fills (a snare roll, a tom run, a
+build-up, and a beat with a fill on its last beat) for the bar before a new section. The beat is a
+[pattern clip](PATTERNS.md): open it and Tools > Write as pattern text shows it as a line of text
+(`bd ~ [bd bd] ~, ~ sn ~ sn, hh*8`) to change, or edit the hits in the lanes like any clip. The beats use the
+General MIDI drum notes, so they play on every kit. The menu is on trigger tracks and on MIDI tracks that hold
+the Drum Machine. The list is `engine/include/signalbox/StarterBeats.h`; from the API, `clips.addMidi` and
+then `clips.setPattern` with a text of your own do the same.
+
 ## The Drum Machine window
 
 - **Pads** (left): a 4 by 4 grid, pad 1 at the bottom left like most

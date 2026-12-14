@@ -98,6 +98,13 @@ await sb.clocks.setChords({ clock: 'A', chords: [1, 6, 4, 5].map((s, i) => ({ at
 `sevenths: true` gives four-note chords, and `at` picks the key in force at a quarter on a clock with key
 changes. The function behind it is `chordsOfKey` in `engine/include/signalbox/Scales.h`.
 
+Under it, **Write a progression from here** lists stock progressions spelled in that key, a bar a chord: in
+C major `C G Am F`, `C Am F G`, `Am F C G`, `C F G F`, `C Bdim Am G`, `Dm7 G7 Cmaj7 Am7`, `Cmaj7 Am7 Dm7 G7`,
+the Canon's eight bars and a twelve-bar blues. Picking one writes it from the chord clicked on, over the
+chords that were there. **The chords from here on** then makes each chord from that one on twice as long or
+half as long, for a progression that should move every two bars, or twice a bar. The list is `progressions()` in the same header; from the API, build the text from
+`clocks.keyChords` and hand it to `clocks.writeChords`.
+
 ## Chords from a clip
 
 The other way round: play or draw the chords, then right-click the clip and choose **Write its chords to

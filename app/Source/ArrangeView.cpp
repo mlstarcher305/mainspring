@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArrangeView.h"
+
+#include "signalbox/StarterBeats.h"
 #include "signalbox/Scales.h"
 #include "ArrangeAutomation.h"
 #include "Snap.h"
@@ -540,6 +542,7 @@ private:
         juce::PopupMenu m, more;
         // The chords of the key in force there first (ids 700..713), when the clock has a key.
         std::vector<ChordPoint> inKey;
+        std::vector<std::string> progressionTexts;
         {
             const auto key = clock->keyAt(now.quarter);
             if (const ScaleDef* scale = findScale(key.second)) {
@@ -558,6 +561,17 @@ private:
                         inKey.push_back(c);
                     }
                     m.addSubMenu("In " + juce::String(kNoteNames[static_cast<size_t>(key.first)]) + " " + scale->name, keyMenu);
+                    // Stock progressions in that key, a bar a chord from this chord on (ids 800 and up).
+                    juce::PopupMenu stock;
+                    for (const auto& progression : progressions()) {
+                        const std::string text = progressionText(progression, key.first, scale->mask);
+                        if (text.empty()) continue;
+                        const juce::String shown = juce::String(text).replace(" | ", "   ");
+                        stock.addItem(800 + static_cast<int>(progressionTexts.size()),
+                                      progression.name[0] ? juce::String(progression.name) + ":   " + shown : shown, !owner_.locked_);
+                        progressionTexts.push_back(text);
+                    }
+                    if (!progressionTexts.empty()) m.addSubMenu("Write a progression from here", stock);
                     m.addSeparator();
                 }
             }
@@ -580,6 +594,14 @@ private:
         }
         m.addSeparator();
         m.addItem(4, "Type chords...");
+        if (!adding) {
+            // Ids 850, 851: the chords from this one on at another pace.
+            const bool later = std::any_of(chords.begin(), chords.end(), [&](const ChordPoint& c) { return c.quarter > now.quarter + 1e-9; });
+            juce::PopupMenu pace;
+            pace.addItem(850, "Twice as long each", later);
+            pace.addItem(851, "Half as long each", later);
+            m.addSubMenu("The chords from here on", pace, later && !owner_.locked_);
+        }
         m.addItem(2, "No chord", true, !adding && now.type == "none");
         if (!adding) m.addItem(1, "Delete");
         if (!adding && newAt >= 0.0 && std::fabs(newAt - now.quarter) > 1e-6) {
@@ -599,8 +621,17 @@ private:
             m.addSeparator();
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
         }
-        m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey](int r) mutable {
+        m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey,
+                             progressionTexts](int r) mutable {
             if (!safe || r <= 0) return;
+            if (r >= 800 && r - 800 < static_cast<int>(progressionTexts.size())) {
+                std::string error;
+                double end = 0.0;
+                if (!safe->owner_.host_.session().writeChords(clockId, progressionTexts[static_cast<size_t>(r - 800)],
+                                                               chords[static_cast<size_t>(index)].quarter, end, error))
+                    safe->owner_.host_.log("Chords: " + juce::String(error));
+                return;
+            }
             if (r >= 600 && r <= 602) {
                 auto& owner = safe->owner_;
                 // A time selection picks the stretch; without one, every chord.
@@ -627,7 +658,8 @@ private:
                 return;
             }
             const auto i = static_cast<size_t>(index);
-            if (r == 1) chords.erase(chords.begin() + index);
+            if (r == 850 || r == 851) scaleChordTimes(chords, chords[i].quarter, r == 850 ? 2.0 : 0.5);
+            else if (r == 1) chords.erase(chords.begin() + index);
             else if (r == 2) chords[i].type = "none";
             else if (r >= 700 && r - 700 < static_cast<int>(inKey.size())) {
                 chords[i].root = inKey[static_cast<size_t>(r - 700)].root;
@@ -4283,6 +4315,34 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                 safe->selectedClip_ = s.addMidiClip(id, start, c->map->nextBarAtOrAfter(start + 1e-6) - start);
                 safe->repaint();
             });
+            // A drum track: a bar of a stock beat as a pattern clip, over the time selection when there is one.
+            // (A trigger track, or a MIDI track with the Drum Machine: the tracks that do not transpose with the song.)
+            if (!host_.session().transposesWithSong(track->id)) {
+                juce::PopupMenu beats;
+                bool fills = false;
+                for (const auto& beat : kStarterBeats) {
+                    if (beat.fill && !fills) beats.addSeparator();
+                    fills = fills || beat.fill;
+                    beats.addItem(beat.name, [safe, seconds, id = track->id, clock = track->clock, text = std::string(beat.pattern)] {
+                        if (!safe) return;
+                        auto& s = safe->host_.session();
+                        const ClockInfo* c = findClock(safe->state_, clock);
+                        if (!c || !c->map) return;
+                        const bool selection = safe->hasTimeSelection();
+                        const double start = std::max(0.0, c->map->barStartAtOrBefore(s.quarterAt(clock, selection ? safe->selStart_ : seconds)));
+                        const double bar = c->map->nextBarAtOrAfter(start + 1e-6) - start;
+                        const double end = selection ? std::max(start + bar, s.quarterAt(clock, safe->selEnd_)) : start + bar;
+                        s.beginEdit("Add a beat");
+                        const std::string clip = s.addMidiClip(id, start, end - start);
+                        std::string error;
+                        if (!clip.empty() && !s.setClipPattern(id, clip, text, bar, error)) safe->host_.log("Beat: " + juce::String(error));
+                        s.endEdit();
+                        safe->selectedClip_ = clip;
+                        safe->repaint();
+                    });
+                }
+                m.addSubMenu("Add a beat here", beats, open);
+            }
         }
     }
     m.addSeparator();

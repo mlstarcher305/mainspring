@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "signalbox/PatternText.h"
+#include "signalbox/StarterBeats.h"
 #include "signalbox/Session.h"
 
 using namespace signalbox;
@@ -506,3 +507,23 @@ TEST_CASE("a pattern in steps is read in the key where its clip starts") {
 }
 
 }  // TEST_SUITE
+
+TEST_CASE("every stock beat reads as one bar of drum notes with a kick or a rim in it") {
+    using namespace signalbox;
+    for (const auto& beat : kStarterBeats) {
+        CAPTURE(beat.name);
+        const auto read = patternNotes(beat.pattern, 4.0);
+        REQUIRE_MESSAGE(read.ok, read.error);
+        CHECK(read.cycles == 1);
+        CHECK(read.notes.size() >= 4);
+        bool low = false;
+        for (const auto& n : read.notes) {
+            CHECK(n.start >= 0.0);
+            CHECK(n.start < 4.0);
+            CHECK(n.pitch >= 35);
+            CHECK(n.pitch <= 70);
+            if (n.pitch == 36) low = true;
+        }
+        CHECK(low);
+    }
+}
