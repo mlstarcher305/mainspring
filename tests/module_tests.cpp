@@ -2245,6 +2245,59 @@ TEST_SUITE("modules") {
         checkSpeed("guitar (6 notes)", ref);
     }
 
+    TEST_CASE("sitar: a string that buzzes on its bridge, with strings beside it that ring in sympathy") {
+        auto m = load("instruments/sitar.dsp");
+        CHECK(m.voices == 8);
+        CHECK(m.processor->isInstrument());
+        auto pluck = [](std::map<std::string, float> params, int key = 60, double seconds = 3.0, double held = 1.5, int velocity = 100) {
+            return render(*load("instruments/sitar.dsp", std::move(params)).processor, seconds, nullptr, {{0.1, 0.1 + held, key, velocity}});
+        };
+        auto part = [](const AudioData& a, double from, double to) {
+            AudioData x;
+            x.sampleRate = a.sampleRate;
+            for (const auto& ch : a.channels)
+                x.channels.emplace_back(ch.begin() + static_cast<long>(from * kRate), ch.begin() + static_cast<long>(to * kRate));
+            return x;
+        };
+        auto plain = pluck({});
+        CHECK(allFinite(plain.audio));
+        CHECK(rms(plain.audio, 0.0, 0.09) < 1e-6);
+        CHECK(peak(plain.audio) < 1.0);
+        CHECK(rms(plain.audio, 0.15, 0.4) > 0.01);
+        // In tune, with the buzz and without it.
+        CHECK(pitchOf(pluck({{"strings", 0.f}}).audio, 0.3, 0.8) == doctest::Approx(261.63).epsilon(0.02));
+        CHECK(pitchOf(pluck({{"strings", 0.f}, {"buzz", 0.f}}, 69).audio, 0.3, 0.8) == doctest::Approx(440.0).epsilon(0.02));
+        CHECK(pitchOf(pluck({{"strings", 0.f}}, 45).audio, 0.3, 0.9) == doctest::Approx(110.0).epsilon(0.02));
+        // The buzz keeps the top of the sound alive well into the note.
+        auto top = [&](float buzz) {
+            const auto a = part(pluck({{"buzz", buzz}, {"strings", 0.f}}).audio, 0.7, 1.1);
+            return bandAt(a, 2000.0, 5000.0) / partialAt(a, 261.63);
+        };
+        CHECK(top(1.f) > top(0.f) * 3);
+        // After the key comes up the strings beside it carry on.
+        auto with = pluck({{"strings", 1.f}, {"release", 0.05f}}, 60, 3.0, 0.5), without = pluck({{"strings", 0.f}, {"release", 0.05f}}, 60, 3.0, 0.5);
+        CHECK(rms(without.audio, 1.5, 2.0) < 1e-4);
+        CHECK(rms(with.audio, 1.5, 2.0) > 0.002);
+        // They ring for a note they share far more than for one they do not, and a longer ring lasts longer.
+        auto stranger = pluck({{"strings", 1.f}, {"release", 0.05f}}, 61, 3.0, 0.5);
+        CHECK(rms(with.audio, 1.5, 2.0) > rms(stranger.audio, 1.5, 2.0) * 3);
+        auto brief = pluck({{"strings", 1.f}, {"release", 0.05f}, {"ring", 0.5f}}, 60, 3.0, 0.5);
+        CHECK(rms(brief.audio, 1.5, 2.0) < rms(with.audio, 1.5, 2.0) * 0.1);
+        // Tuned to the other note, they ring for that one.
+        auto retuned = pluck({{"strings", 1.f}, {"release", 0.05f}, {"tuning", 1.f}}, 61, 3.0, 0.5);
+        CHECK(rms(retuned.audio, 1.5, 2.0) > rms(stranger.audio, 1.5, 2.0) * 3);
+        // A longer decay rings longer, letting go stops the string, and a soft touch is quieter.
+        CHECK(rms(pluck({{"decay", 10.f}, {"strings", 0.f}}).audio, 1.2, 1.5) > rms(pluck({{"decay", 0.5f}, {"strings", 0.f}}).audio, 1.2, 1.5) * 10);
+        CHECK(rms(pluck({{"strings", 0.f}}, 60, 3.0, 1.5, 30).audio, 0.15, 0.5) < rms(pluck({{"strings", 0.f}}).audio, 0.15, 0.5) * 0.6);
+
+        auto ref = render(*load("instruments/sitar.dsp").processor, 3.0, nullptr,
+                          {{0.1, 0.6, 48, 100}, {0.6, 1.0, 55, 90}, {1.0, 1.3, 60, 100}, {1.3, 1.6, 62, 90}, {1.6, 2.6, 64, 110}, {1.6, 2.6, 48, 80}});
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("sitar", ref.audio);
+        checkSpeed("sitar (6 notes)", ref);
+    }
+
     TEST_CASE("piano: three strings a hair apart, in tune, bright when hit hard, and stopped by the damper") {
         auto m = load("instruments/piano.dsp");
         CHECK(m.voices == 16);

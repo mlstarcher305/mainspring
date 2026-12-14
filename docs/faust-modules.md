@@ -25,6 +25,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Waves | `modules/instruments/waves.dsp` | One oscillator whose wave moves between sine, triangle, sawtooth, square and pulse while a note sounds: glassy pads, snarling basses, 8 voices |
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
+| Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
@@ -242,6 +243,27 @@ stands for the body.
 
 Playing harder picks brighter as well as louder. Sliding a note up (MPE timbre) picks it brighter, and pressing
 on it damps it like a finger laid on the string. Automate `mute` for palm-muted and open passages in one part.
+
+### Sitar
+
+A plucked string that buzzes, with four more strings beside it that nobody plays. The buzz comes from a wide,
+curved bridge: on every swing the string touches the curve and the tip of the swing is knocked flat, which
+keeps putting back the top of the sound as the note dies. The strings beside it are tuned to one note, its
+fifth, its octave and the fifth above that. They ring when the playing lands on a note they share and carry
+on after it stops, so set `tuning` to the home note of the piece.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| buzz | 0 to 1 | 0.6 | How much the bridge buzzes; at 0 it is a dry lute |
+| bright | 0 to 1 | 0.6 | How hard and sharp the pluck is |
+| decay | 0.2 to 12 s | 4 | How long a middle C rings; higher notes ring for less |
+| strings | 0 to 1 | 0.5 | How loud the strings that ring in sympathy are |
+| tuning | C to B | C | The note those strings are tuned to |
+| ring | 0.5 to 12 s | 4 | How long they carry on |
+| release | 0.01 to 3 s | 0.4 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Sliding up on a note (MPE timbre) makes that note buzz more. Kind: Plucked.
 
 ### Lead
 
