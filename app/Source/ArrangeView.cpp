@@ -961,7 +961,7 @@ private:
                 if (by == -1) transpose.addSeparator();
                 transpose.addItem(label, [safe, marker, by] {
                     std::string error;
-                    if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error) < 0) safe->owner_.host_.log(juce::String(error));
+                    if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error, true) < 0) safe->owner_.host_.log(juce::String(error));
                 });
             }
             menu.addSubMenu("Transpose this section", transpose, open && section);

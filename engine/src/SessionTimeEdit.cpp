@@ -299,7 +299,7 @@ int Session::fillSameSections(const std::string& markerId, std::string& error) {
     return static_cast<int>(targets.size());
 }
 
-int Session::transposeSection(const std::string& markerId, int semitones, std::string& error) {
+int Session::transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey) {
     double a = 0.0, b = 0.0;
     if (!sectionRange(markerId, a, b)) {
         error = "No section starts at marker '" + markerId + "'";
@@ -347,6 +347,45 @@ int Session::transposeSection(const std::string& markerId, int semitones, std::s
             }
         std::sort(chords.begin(), chords.end(), [](const ChordPoint& x, const ChordPoint& y) { return x.quarter < y.quarter; });
         if (any && !setChords(id, std::move(chords), error)) return -1;
+    }
+
+    // The key over the section, where a clock has one.
+    for (const auto& id : withKey ? clockIds : std::vector<std::string>{}) {
+        const ClockModel* c = findClockModel(id);
+        if (!c || (c->keyScale.empty() && c->keyChanges.empty())) continue;
+        const double qa = quarterAt(id, a), qb = quarterAt(id, b);
+        const int baseRoot = c->keyRoot;
+        const std::string baseScale = c->keyScale;
+        const auto old = c->keyChanges;
+        auto keyAt = [&](double q) {
+            KeyChange k{q, baseRoot, baseScale};
+            for (const auto& x : old)
+                if (x.quarter <= q + 1e-6) {
+                    k.root = x.root;
+                    k.scale = x.scale;
+                }
+            return k;
+        };
+        const KeyChange atStart = keyAt(qa), atEnd = keyAt(qb);
+        std::vector<KeyChange> changes;
+        for (const auto& x : old)
+            if (x.quarter < qa - 1e-6) changes.push_back(x);
+        if (qa > 1e-6) {
+            if (!atStart.scale.empty()) changes.push_back({qa, wrap12(atStart.root + semitones), atStart.scale});
+        } else if (!baseScale.empty()) {
+            // The section starts the song: the clock's own key moves, and comes back at the section's end.
+            if (!setClockKey(id, wrap12(baseRoot + semitones), baseScale, error)) return -1;
+        }
+        for (const auto& x : old)
+            if (x.quarter > qa + 1e-6 && x.quarter < qb - 1e-6) {
+                KeyChange moved = x;
+                if (!moved.scale.empty()) moved.root = wrap12(moved.root + semitones);
+                changes.push_back(moved);
+            }
+        if (!atEnd.scale.empty()) changes.push_back({qb, atEnd.root, atEnd.scale});
+        for (const auto& x : old)
+            if (x.quarter > qb + 1e-6) changes.push_back(x);
+        if (!setKeyChanges(id, std::move(changes), error)) return -1;
     }
 
     // The notes of what lies inside.

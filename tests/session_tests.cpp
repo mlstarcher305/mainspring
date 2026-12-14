@@ -4043,6 +4043,54 @@ TEST_CASE("a section is transposed: its notes and its chords, with the rest left
         if (c.id == clock) CHECK(c.chords.size() == 2);
 }
 
+TEST_CASE("a transposed section can take the key with it") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    s.addMidiClip(track, 0.0, 12.0, {{0.0, 1.0, 60, 0.8f}, {4.0, 1.0, 60, 0.8f}, {8.0, 1.0, 60, 0.8f}});
+    std::string error;
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    const std::string verse = s.addMarker(sec(0.0), "Verse");
+    const std::string chorus = s.addMarker(sec(4.0), "Chorus");
+    s.addMarker(sec(8.0), "Outro");
+    auto keys = [&] {
+        for (const auto& c : s.state().clocks)
+            if (c.id == clock) return std::pair<int, std::vector<KeyChange>>{c.keyRoot, c.keyChanges};
+        return std::pair<int, std::vector<KeyChange>>{};
+    };
+
+    // Without the key (the default) the key stays.
+    REQUIRE(s.transposeSection(chorus, 2, error) == 1);
+    CHECK(keys().second.empty());
+    s.undo();
+
+    // With it: D major over the chorus, C major again from the outro. One undo step.
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.transposeSection(chorus, 2, error, true) == 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    auto now = keys();
+    CHECK(now.first == 0);
+    REQUIRE(now.second.size() == 2);
+    CHECK(now.second[0] == KeyChange{4.0, 2, "major"});
+    CHECK(now.second[1] == KeyChange{8.0, 0, "major"});
+
+    // The section that starts the song: the clock's own key moves and comes back at its end.
+    REQUIRE(s.transposeSection(verse, -1, error, true) == 1);
+    now = keys();
+    CHECK(now.first == 11);
+    REQUIRE(now.second.size() == 2);
+    CHECK(now.second[0] == KeyChange{4.0, 2, "major"});  // the chorus's change is already there, and stays
+    s.undo();
+    s.undo();
+    CHECK(keys().first == 0);
+    CHECK(keys().second.empty());
+}
+
 TEST_CASE("a track is silenced over one section and brought back") {
     using namespace signalbox;
     Session s;

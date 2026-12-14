@@ -93,8 +93,10 @@ Right-click a marker:
 
 - **Transpose this section** moves the notes of the MIDI clips in the section, and the chords over it, up or
   down a semitone, a whole tone or an octave: the last chorus a tone higher. Drum tracks and audio clips are
-  left alone, the key stays, and clips that cross the section's edges are cut there. Over the API this is
-  `markers.transposeSection {id, semitones}`.
+  left alone, and clips that cross the section's edges are cut there. When the clock has a key, the key moves
+  over the section too: a key change at its start and one back at its end, so the Scale effect, the in-key
+  note tools and the piano roll's tint follow the new key there. Over the API this is
+  `markers.transposeSection {id, semitones, key?}`; there the key stays unless `key` is true.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.

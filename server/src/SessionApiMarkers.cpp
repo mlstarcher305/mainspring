@@ -84,7 +84,7 @@ void SessionApi::bindMarkers() {
         const std::string id = p["id"].get<std::string>();
         find(id);
         std::string error;
-        const int clips = session_.transposeSection(id, p["semitones"].get<int>(), error);
+        const int clips = session_.transposeSection(id, p["semitones"].get<int>(), error, p.value("key", false));
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(id))}};
     });

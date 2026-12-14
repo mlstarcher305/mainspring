@@ -111,4 +111,12 @@ test('a section is transposed with its chords, drums stay, and one undo puts it 
     await ok(s, 'project.undo', {});
     assert.deepEqual(await pitches(keys.id), [60, 60]);
     assert.equal((await s.rpc('markers.transposeSection', { id: chorus.id, semitones: 0 })).error.code, 1004);
+
+    // With `key` the key moves over the section too: D major at the chorus, C major again where it ends.
+    await ok(s, 'clocks.setKey', { clock: clock.id, root: 0, scale: 'major' });
+    await ok(s, 'markers.transposeSection', { id: chorus.id, semitones: 2, key: true });
+    const state = await ok(s, 'clocks.get', { clock: clock.id });
+    assert.deepEqual(state.keyChanges.map((k) => [k.quarter ?? k.at, k.root]), [[8, 2], [16, 0]]);
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'clocks.get', { clock: clock.id })).keyChanges?.length ?? 0, 0);
   }));

@@ -869,7 +869,11 @@ public:
     // the chord lane gets a chord at each edge where one is needed so the
     // chords outside read as before. Keys stay. One undo step. Returns how
     // many clips moved, or -1 with a reason.
-    int transposeSection(const std::string& markerId, int semitones, std::string& error);
+    // With `withKey` the key moves too over the section, on every clock that
+    // has one: a key change at its start and one back at its end (the clock's
+    // own key when the section starts the song), so what follows the key
+    // (the Scale effect, in-key tools, the piano roll's tint) follows the move.
+    int transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey = false);
     // Silences (or brings back) one track over a section: its clips are cut
     // at the section's edges and those inside are muted or unmuted. Returns
     // how many clips changed (0 when they were already so), or -1 with
