@@ -231,6 +231,42 @@ std::string Session::duplicateSection(const std::string& markerId, std::string& 
     return addMarker(to, marker.name, marker.colour);
 }
 
+bool Session::resizeSection(const std::string& markerId, bool longer, std::string& error) {
+    double from = 0.0, to = 0.0;
+    if (!sectionRange(markerId, from, to) || to - from < 1e-6) {
+        error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
+        return false;
+    }
+    if (longer) {
+        // The section's marker stays where it is, so the copy belongs to the same section.
+        EditScope editScope(*this, "Double section");
+        return duplicateTime(from, to, error);
+    }
+    // The second half goes. The cut sits on the bar line of the first clock nearest the middle.
+    double cut = from + (to - from) / 2.0;
+    const auto clocks = state().clocks;
+    if (!clocks.empty()) {
+        const auto& info = clocks.front();
+        const double bar = Meter{info.numerator, info.denominator}.quartersPerBar();
+        const double q = quarterAt(info.id, cut);
+        double best = cut, bestGap = 1e18;
+        if (info.map) {
+            const int b = info.map->barAt(info.map->nextBarAtOrAfter(q - 1e-6));
+            for (const int candidate : {b - 1, b}) {
+                if (candidate < 0) continue;
+                const double at = secondsAt(info.id, info.map->barQuarter(candidate));
+                if (at > from + 1e-6 && at < to - 1e-6 && std::abs(at - cut) < bestGap) best = at, bestGap = std::abs(at - cut);
+            }
+        } else if (bar > 0.0) {
+            const double at = secondsAt(info.id, std::round(q / bar) * bar);
+            if (at > from + 1e-6 && at < to - 1e-6) best = at;
+        }
+        cut = best;
+    }
+    EditScope editScope(*this, "Halve section");
+    return deleteTime(cut, to, error);
+}
+
 int Session::fillSameSections(const std::string& markerId, std::string& error) {
     double a = 0.0, b = 0.0;
     if (!sectionRange(markerId, a, b)) {

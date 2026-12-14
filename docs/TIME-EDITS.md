@@ -84,6 +84,11 @@ Right-click a marker:
   it, with everything in both. The markers travel with their sections and keep their ids; the clips of the section that ends up later are
   copies, so they have new ids. Over the API this is
   `markers.moveSection` with `direction` `later` or `earlier`.
+- **Make this section** has **Twice as long** and **Half as long**. Twice as long repeats everything in
+  the section straight after it and leaves the marker where it is, so the verse simply goes round again.
+  Half as long takes the second half out; the cut sits on the bar line nearest the middle (by the first
+  clock). What comes after the section moves with it. Over the API this is `markers.resizeSection` with
+  `length` `double` or `half`.
 
 - **Copy this section to the others of its name** clears every other section whose marker has the same name
   and puts copies of this section's clips there: write the verse once, then fill every Verse with it. A

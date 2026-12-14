@@ -3784,6 +3784,22 @@ export type MarkersMoveSectionResult = {
     /** The marker, where its section starts now. */
     marker: Marker;
 };
+/** Parameters of markers.resizeSection. */
+export interface MarkersResizeSectionParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** `double` (the default) or `half`. */
+    length?: "double" | "half";
+}
+/** Result of markers.resizeSection. */
+export type MarkersResizeSectionResult = {
+    /** The section's marker. */
+    marker: Marker;
+    /** Where the section starts, in seconds. */
+    from: number;
+    /** How long the section is now, in seconds. */
+    length: number;
+};
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
     /** The strip. */
@@ -5622,6 +5638,10 @@ export interface Methods {
         params: MarkersMoveSectionParams;
         result: MarkersMoveSectionResult;
     };
+    "markers.resizeSection": {
+        params: MarkersResizeSectionParams;
+        result: MarkersResizeSectionResult;
+    };
     "mixer.controls": {
         params: MixerControlsParams;
         result: MixerControlsResult;
@@ -7409,6 +7429,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         moveSection: (params: MarkersMoveSectionParams) => Promise<MarkersMoveSectionResult>;
+        /**
+         * Make a section twice or half as long.
+         * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. `double` repeats everything in the section straight after it, on every track, with its clips, automation, chords and key changes, and the section's marker stays, so the section is twice as long. `half` takes the second half out; the cut sits on the bar line of the first clock nearest the middle. What comes after the section moves later or earlier. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        resizeSection: (params: MarkersResizeSectionParams) => Promise<MarkersResizeSectionResult>;
     };
     readonly kinds: {
         /**

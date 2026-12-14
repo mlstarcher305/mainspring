@@ -7383,6 +7383,39 @@ export const tools = [
     }
   },
   {
+    "name": "markers_resizeSection",
+    "method": "markers.resizeSection",
+    "description": "Make a section twice or half as long.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. `double` repeats everything in the section straight after it, on every track, with its clips, automation, chords and key changes, and the section's marker stays, so the section is twice as long. `half` takes the second half out; the cut sits on the bar line of the first clock nearest the middle. What comes after the section moves later or earlier. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Play the verse twice): {\"id\":\"m1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker the section starts at."
+        },
+        "length": {
+          "type": "string",
+          "enum": [
+            "double",
+            "half"
+          ],
+          "description": "`double` (the default) or `half`."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "mixer_controls",
     "method": "mixer.controls",
     "description": "List a strip's controls: its faders, knobs and toggles, with their units and values.\n\nAudio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.\n\nCan fail with: 1001 Not found.\n\nExample (A synth track's controls): {\"strip\":\"bells\"}",

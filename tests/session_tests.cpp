@@ -4207,3 +4207,59 @@ TEST_CASE("a section fades out or in as volume automation on what reaches the mi
     s.undo();
     CHECK(lane().empty());
 }
+
+TEST_CASE("a section is made twice as long by repeating it and half as long by cutting its second half") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double q) { return s.secondsAt(clock, q); };
+    ClipNote n;
+    n.start = 0.0;
+    n.length = 1.0;
+    n.pitch = 60;
+    s.addMidiClip(track, 0.0, 8.0, {n});
+    n.pitch = 72;
+    s.addMidiClip(track, 8.0, 8.0, {n});
+    const std::string verse = s.addMarker(sec(0.0), "Verse");
+    const std::string chorus = s.addMarker(sec(8.0), "Chorus");
+    auto markerAt = [&](const std::string& id) {
+        for (const auto& m : s.markers())
+            if (m.id == id) return m.seconds;
+        return -1.0;
+    };
+    auto starts = [&](int pitch) {
+        std::vector<double> out;
+        for (const auto& t : s.state().tracks)
+            for (const auto& c : t.clips)
+                if (!c.notes.empty() && c.notes.front().pitch == pitch) out.push_back(c.start);
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.resizeSection(verse, true, error));
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.markers().size() == 2);
+    CHECK(markerAt(verse) == doctest::Approx(sec(0.0)));
+    CHECK(markerAt(chorus) == doctest::Approx(sec(16.0)));
+    CHECK(starts(60) == std::vector<double>{0.0, 8.0});
+    CHECK(starts(72) == std::vector<double>{16.0});
+
+    REQUIRE(s.resizeSection(verse, false, error));
+    CHECK(markerAt(chorus) == doctest::Approx(sec(8.0)));
+    CHECK(starts(60) == std::vector<double>{0.0});
+    CHECK(starts(72) == std::vector<double>{8.0});
+
+    // Six bars halve to three: the cut is on a bar line.
+    s.undo();
+    s.undo();
+    CHECK(markerAt(chorus) == doctest::Approx(sec(8.0)));
+    const std::string tag = s.addMarker(sec(20.0), "Tag");
+    REQUIRE(s.resizeSection(chorus, false, error));
+    CHECK(markerAt(tag) == doctest::Approx(sec(12.0)));
+    CHECK_FALSE(s.resizeSection("nothing", true, error));
+}

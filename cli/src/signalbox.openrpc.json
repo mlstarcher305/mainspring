@@ -22996,6 +22996,141 @@
       ]
     },
     {
+      "name": "markers.resizeSection",
+      "summary": "Make a section twice or half as long.",
+      "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. `double` repeats everything in the section straight after it, on every track, with its clips, automation, chords and key changes, and the section's marker stays, so the section is twice as long. `half` takes the second half out; the cut sits on the bar line of the first clock nearest the middle. What comes after the section moves later or earlier. One undo step.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the section starts at.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "length",
+          "description": "`double` (the default) or `half`.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "double",
+              "half"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "marker",
+            "from",
+            "length"
+          ],
+          "properties": {
+            "marker": {
+              "$ref": "#/components/schemas/Marker",
+              "description": "The section's marker."
+            },
+            "from": {
+              "type": "number",
+              "description": "Where the section starts, in seconds."
+            },
+            "length": {
+              "type": "number",
+              "description": "How long the section is now, in seconds."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "markers.changed",
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "Play the verse twice",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 2,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "marker": {
+                "id": "m1",
+                "seconds": 2,
+                "name": "Verse",
+                "colour": null
+              },
+              "from": 2,
+              "length": 4
+            }
+          },
+          "x-check": [
+            "/marker/id",
+            "/marker/seconds",
+            "/from",
+            "/length"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "mixer.controls",
       "summary": "List a strip's controls: its faders, knobs and toggles, with their units and values.",
       "params": [

@@ -1421,6 +1421,15 @@ describe("markers.moveSection", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.moveSection", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.resizeSection", () => {
+  test("example: Play the verse twice", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectResult(s, "markers.resizeSection", {"id":"m1"}, {"marker":{"id":"m1","seconds":2,"name":"Verse","colour":null},"from":2,"length":4}, ["/marker/id","/marker/seconds","/from","/length"])));
+  test("emits markers.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectEvent(s, "markers.resizeSection", {"id":"m1"}, "markers.changed")));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectEvent(s, "markers.resizeSection", {"id":"m1"}, "clips.changed")));
+  test("example: An unknown marker is not found", () => withServer([], (s) => expectError(s, "markers.resizeSection", {"id":"m9"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "markers.resizeSection", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.resizeSection", { notAParam: 1 }, -32602)));
+});
+
 describe("mixer.controls", () => {
   test("example: A synth track's controls", () => withServer([], (s) => expectResult(s, "mixer.controls", {"strip":"bells"}, {"strip":"bells","controls":[{"id":"gain","label":"Volume","kind":"fader","unit":"dB","min":0,"max":4,"default":0.8,"target":"gain","main":true,"value":0.8,"automated":false,"source":"built-in","learned":"","mid":1},{"id":"pan","label":"Pan","kind":"knob","unit":"","min":-1,"max":1,"default":0,"target":"pan","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"mute","label":"Mute","kind":"toggle","unit":"","min":0,"max":1,"default":0,"target":"mute","main":false,"value":0,"automated":false,"source":"built-in","learned":""},{"id":"solo","label":"Solo","kind":"toggle","unit":"","min":0,"max":1,"default":0,"target":"solo","main":false,"value":0,"automated":false,"source":"built-in","learned":""}]}, ["/controls/0/id","/controls/0/unit","/controls/0/main","/controls/3/id"])));
   test("over OSC: A synth track's controls", () => withServer([], (s) => expectOscAccepted(s, "mixer.controls", ["bells"])));

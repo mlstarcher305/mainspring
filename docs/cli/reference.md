@@ -3247,6 +3247,23 @@ Example, put the verse after the chorus:
 signalbox markers move-section m1
 ```
 
+### signalbox markers resize-section
+
+Make a section twice or half as long.
+
+```
+signalbox markers resize-section <id> [--length <string>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--length` ("double" | "half"): `double` (the default) or `half`.
+
+Example, play the verse twice:
+
+```sh
+signalbox markers resize-section m1
+```
+
 ## mixer
 
 ### signalbox mixer controls

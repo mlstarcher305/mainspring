@@ -7287,6 +7287,43 @@ export const commands = [
     }
   },
   {
+    "namespace": "markers",
+    "verb": "resize-section",
+    "method": "markers.resizeSection",
+    "summary": "Make a section twice or half as long.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. `double` repeats everything in the section straight after it, on every track, with its clips, automation, chords and key changes, and the section's marker stays, so the section is twice as long. `half` takes the second half out; the cut sits on the bar line of the first clock nearest the middle. What comes after the section moves later or earlier. One undo step.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "length",
+        "flag": "length",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "double",
+          "half"
+        ],
+        "description": "`double` (the default) or `half`."
+      }
+    ],
+    "example": {
+      "name": "Play the verse twice",
+      "argv": [
+        "markers",
+        "resize-section",
+        "m1"
+      ]
+    }
+  },
+  {
     "namespace": "mixer",
     "verb": "controls",
     "method": "mixer.controls",

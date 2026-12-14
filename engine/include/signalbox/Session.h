@@ -894,6 +894,11 @@ public:
     // everything in them. Both markers keep their ids. False with `error`
     // when there is no section on that side. One undo step.
     bool moveSection(const std::string& markerId, bool later, std::string& error);
+    // Makes a section twice as long by repeating what is in it (`longer`), or
+    // half as long by taking its second half out; the cut sits on the bar
+    // line of the first clock nearest the middle. The marker stays, what
+    // comes after moves. One undo step.
+    bool resizeSection(const std::string& markerId, bool longer, std::string& error);
     // Moves the whole song to another key: every clock's key, key changes and
     // chords, and the notes of every MIDI clip on `trackIds`, by `semitones`
     // (-24 to 24, not 0). With no tracks named, every track that
