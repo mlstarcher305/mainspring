@@ -21243,6 +21243,116 @@
       "description": "Members not listed move out to where the group goes; listed ones move in."
     },
     {
+      "name": "mixer.duplicateGroup",
+      "summary": "Make a second copy of a group with everything inside it.",
+      "params": [
+        {
+          "name": "group",
+          "description": "The group.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/GroupId"
+          }
+        },
+        {
+          "name": "clips",
+          "description": "False for the same tracks with no clips. Default true.",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Group"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Limit"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": {
+        "args": [
+          "group"
+        ]
+      },
+      "x-emits": [
+        "mixer.changed"
+      ],
+      "examples": [
+        {
+          "name": "A second drum group",
+          "params": [
+            {
+              "name": "group",
+              "value": "g1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "mixer.addGroup",
+              "params": {
+                "name": "Drums",
+                "members": [
+                  "drums"
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "id": "g2",
+              "name": "Drums 2",
+              "kind": "sum",
+              "link": false,
+              "members": [
+                "t3"
+              ],
+              "output": "main",
+              "port": "",
+              "gain": 1,
+              "pan": 0,
+              "muted": false,
+              "intensity": 1,
+              "colour": 0,
+              "holdsAudio": true,
+              "holdsSignal": false,
+              "clock": "a"
+            }
+          },
+          "x-check": [
+            "/id",
+            "/name",
+            "/kind",
+            "/output"
+          ]
+        },
+        {
+          "name": "An unknown group is not found",
+          "params": [
+            {
+              "name": "group",
+              "value": "g9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ],
+      "x-permission": "mixer",
+      "x-show-lock": true,
+      "description": "The copy holds a copy of every track in the group, with its clips, sounds, settings, sends and automation, and of every group nested in it. It goes where the original goes. Names get the next free number (`Drums 2`), and the copied tracks sit after the group's last track. Clips are copies with ids of their own. One undo step. Use it to try another arrangement of a whole section of the band, or to layer a second set of the same parts."
+    },
+    {
       "name": "mixer.removeGroup",
       "summary": "Remove a group: its children move to where it went; sends to it turn off.",
       "params": [

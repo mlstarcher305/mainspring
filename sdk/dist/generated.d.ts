@@ -3610,6 +3610,15 @@ export interface MixerUpdateGroupParams {
 }
 /** Result of mixer.updateGroup. */
 export type MixerUpdateGroupResult = Group;
+/** Parameters of mixer.duplicateGroup. */
+export interface MixerDuplicateGroupParams {
+    /** The group. */
+    group: GroupId;
+    /** False for the same tracks with no clips. Default true. */
+    clips?: boolean;
+}
+/** Result of mixer.duplicateGroup. */
+export type MixerDuplicateGroupResult = Group;
 /** Parameters of mixer.removeGroup. */
 export interface MixerRemoveGroupParams {
     /** The group. */
@@ -5314,6 +5323,10 @@ export interface Methods {
         params: MixerUpdateGroupParams;
         result: MixerUpdateGroupResult;
     };
+    "mixer.duplicateGroup": {
+        params: MixerDuplicateGroupParams;
+        result: MixerDuplicateGroupResult;
+    };
     "mixer.removeGroup": {
         params: MixerRemoveGroupParams;
         result: MixerRemoveGroupResult;
@@ -6482,6 +6495,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         updateGroup: (params: MixerUpdateGroupParams) => Promise<MixerUpdateGroupResult>;
+        /**
+         * Make a second copy of a group with everything inside it.
+         * The copy holds a copy of every track in the group, with its clips, sounds, settings, sends and automation, and of every group nested in it. It goes where the original goes. Names get the next free number (`Drums 2`), and the copied tracks sit after the group's last track. Clips are copies with ids of their own. One undo step. Use it to try another arrangement of a whole section of the band, or to layer a second set of the same parts.
+         * Errors: NotFound, Limit, ShowLocked.
+         */
+        duplicateGroup: (params: MixerDuplicateGroupParams) => Promise<MixerDuplicateGroupResult>;
         /**
          * Remove a group: its children move to where it went; sends to it turn off.
          * Errors: NotFound, ShowLocked.

@@ -3487,3 +3487,70 @@ TEST_CASE("transposing the song moves keys, chords and notes once each") {
     CHECK(s.transposeSong(30, {}, error) == -1);
     CHECK(s.transposeSong(1, {"nothing"}, error) == -1);
 }
+
+TEST_CASE("duplicating a group copies its tracks, clips and nested groups") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string kick = s.addTrack(TrackKind::Midi, "Kick");
+    const std::string snare = s.addTrack(TrackKind::Midi, "Snare");
+    const std::string other = s.addTrack(TrackKind::Midi, "Bass");
+    ClipNote n;
+    s.addMidiClip(kick, 0.0, 4.0, {n});
+    s.addMidiClip(snare, 4.0, 4.0, {n});
+    std::string error;
+    const std::string inner = s.addGroup("Shells", "sum", {snare}, error);
+    REQUIRE_FALSE(inner.empty());
+    const std::string drums = s.addGroup("Drums", "sum", {kick, inner}, error);
+    REQUIRE_FALSE(drums.empty());
+    const size_t tracksWere = s.state().tracks.size();
+    const size_t groupsWere = s.groups().size();
+
+    const std::string copy = s.duplicateGroup(drums, true, error);
+    REQUIRE_FALSE(copy.empty());
+    CHECK(copy != drums);
+    CHECK(s.state().tracks.size() == tracksWere + 2);
+    CHECK(s.groups().size() == groupsWere + 2);
+    GroupInfo was, made;
+    REQUIRE(s.group(drums, was));
+    REQUIRE(s.group(copy, made));
+    CHECK(made.name == "Drums 2");
+    CHECK(made.output == was.output);
+    // Inside the copy: one track and one group, and that group holds one track.
+    auto find = [&](const std::string& name) {
+        for (const auto& t : s.state().tracks)
+            if (t.name == name) return t;
+        return TrackInfo{};
+    };
+    const TrackInfo kick2 = find("Kick 2"), snare2 = find("Snare 2");
+    REQUIRE_FALSE(kick2.id.empty());
+    REQUIRE_FALSE(snare2.id.empty());
+    CHECK(kick2.clips.size() == 1);
+    CHECK(snare2.clips.size() == 1);
+    CHECK(snare2.clips.front().start == doctest::Approx(4.0));
+    CHECK(kick2.clips.front().id != find("Kick").clips.front().id);
+    std::string innerCopy;
+    for (const auto& g : s.groups())
+        if (g.name == "Shells 2") innerCopy = g.id;
+    REQUIRE_FALSE(innerCopy.empty());
+    GroupInfo shells2;
+    REQUIRE(s.group(innerCopy, shells2));
+    CHECK(shells2.output == copy);
+    CHECK(std::find(made.members.begin(), made.members.end(), kick2.id) != made.members.end());
+    CHECK(std::find(made.members.begin(), made.members.end(), innerCopy) != made.members.end());
+    CHECK(std::find(shells2.members.begin(), shells2.members.end(), snare2.id) != shells2.members.end());
+    // The originals are as they were.
+    CHECK(was.members.size() == 2);
+    CHECK(find("Bass").id == other);
+
+    // One step to undo.
+    s.undo();
+    CHECK(s.state().tracks.size() == tracksWere);
+    CHECK(s.groups().size() == groupsWere);
+
+    // Without clips: the same tracks, empty.
+    const std::string bare = s.duplicateGroup(drums, false, error);
+    REQUIRE_FALSE(bare.empty());
+    CHECK(find("Kick 2").clips.empty());
+    CHECK(s.duplicateGroup("nothing", true, error).empty());
+}

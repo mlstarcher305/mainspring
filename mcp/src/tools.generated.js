@@ -7114,6 +7114,35 @@ export const tools = [
     }
   },
   {
+    "name": "mixer_duplicateGroup",
+    "method": "mixer.duplicateGroup",
+    "description": "Make a second copy of a group with everything inside it.\n\nThe copy holds a copy of every track in the group, with its clips, sounds, settings, sends and automation, and of every group nested in it. It goes where the original goes. Names get the next free number (`Drums 2`), and the copied tracks sit after the group's last track. Clips are copies with ids of their own. One undo step. Use it to try another arrangement of a whole section of the band, or to layer a second set of the same parts.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1005 Limit reached; 1010 Show-safe mode is on.\n\nExample (A second drum group): {\"group\":\"g1\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The group."
+        },
+        "clips": {
+          "type": "boolean",
+          "description": "False for the same tracks with no clips. Default true."
+        }
+      },
+      "required": [
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "mixer_removeGroup",
     "method": "mixer.removeGroup",
     "description": "Remove a group: its children move to where it went; sends to it turn off.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove a group): {\"group\":\"g1\"}",

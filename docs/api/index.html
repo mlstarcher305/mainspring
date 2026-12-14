@@ -167,6 +167,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#mixer.groups">mixer.groups</a>
 <a href="#mixer.addGroup">mixer.addGroup</a>
 <a href="#mixer.updateGroup">mixer.updateGroup</a>
+<a href="#mixer.duplicateGroup">mixer.duplicateGroup</a>
 <a href="#mixer.removeGroup">mixer.removeGroup</a>
 <a href="#mixer.learn">mixer.learn</a>
 <a href="#mixer.oscControl">mixer.oscControl</a>
@@ -7761,6 +7762,58 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;output&quot;: &quot;main&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="mixer.duplicateGroup"><h3>mixer.duplicateGroup</h3><p class="sum">Make a second copy of a group with everything inside it.</p>
+<p class="desc">The copy holds a copy of every track in the group, with its clips, sounds, settings, sends and automation, and of every group nested in it. It goes where the original goes. Names get the next free number (`Drums 2`), and the copied tracks sit after the group's last track. Clips are copies with ids of their own. One undo step. Use it to try another arrangement of a whole section of the band, or to layer a second set of the same parts.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/duplicateGroup group</span><span class="tag">sends mixer.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>group</code> <span class="req">required</span></td><td><code>GroupId</code></td><td>The group. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clips</code></td><td><code>boolean</code></td><td>False for the same tracks with no clips. Default true.</td></tr>
+</table>
+<div>Result: <code><a href="#type-Group">Group</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1005</code> Limit reached, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A second drum group <span style="font-weight:400">(after mixer.addGroup)</span></div>
+<pre>await ms.mixer.duplicateGroup({ group: &quot;g1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.duplicateGroup&quot;,
+  &quot;params&quot;: {
+    &quot;group&quot;: &quot;g1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;g2&quot;,
+  &quot;name&quot;: &quot;Drums 2&quot;,
+  &quot;kind&quot;: &quot;sum&quot;,
+  &quot;link&quot;: false,
+  &quot;members&quot;: [
+    &quot;t3&quot;
+  ],
+  &quot;output&quot;: &quot;main&quot;,
+  &quot;port&quot;: &quot;&quot;,
+  &quot;gain&quot;: 1,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;intensity&quot;: 1,
+  &quot;colour&quot;: 0,
+  &quot;holdsAudio&quot;: true,
+  &quot;holdsSignal&quot;: false,
+  &quot;clock&quot;: &quot;a&quot;
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/duplicateGroup &quot;g1&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown group is not found</div>
+<pre>await ms.mixer.duplicateGroup({ group: &quot;g9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;mixer.duplicateGroup&quot;,
+  &quot;params&quot;: {
+    &quot;group&quot;: &quot;g9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/mixer/duplicateGroup &quot;g9&quot;</pre>
 </section>
 <section class="m" id="mixer.removeGroup"><h3>mixer.removeGroup</h3><p class="sum">Remove a group: its children move to where it went; sends to it turn off.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/mixer/removeGroup group</span><span class="tag">sends mixer.changed</span></div>

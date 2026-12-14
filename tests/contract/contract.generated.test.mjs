@@ -1348,6 +1348,15 @@ describe("mixer.updateGroup", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.updateGroup", { notAParam: 1 }, -32602)));
 });
 
+describe("mixer.duplicateGroup", () => {
+  test("example: A second drum group", () => withServer([{"method":"mixer.addGroup","params":{"name":"Drums","members":["drums"]}}], (s) => expectResult(s, "mixer.duplicateGroup", {"group":"g1"}, {"id":"g2","name":"Drums 2","kind":"sum","link":false,"members":["t3"],"output":"main","port":"","gain":1,"pan":0,"muted":false,"intensity":1,"colour":0,"holdsAudio":true,"holdsSignal":false,"clock":"a"}, ["/id","/name","/kind","/output"])));
+  test("emits mixer.changed", () => withServer([{"method":"mixer.addGroup","params":{"name":"Drums","members":["drums"]}}], (s) => expectEvent(s, "mixer.duplicateGroup", {"group":"g1"}, "mixer.changed")));
+  test("over OSC: A second drum group", () => withServer([{"method":"mixer.addGroup","params":{"name":"Drums","members":["drums"]}}], (s) => expectOscAccepted(s, "mixer.duplicateGroup", ["g1"])));
+  test("example: An unknown group is not found", () => withServer([], (s) => expectError(s, "mixer.duplicateGroup", {"group":"g9"}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "mixer.duplicateGroup", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "mixer.duplicateGroup", { notAParam: 1 }, -32602)));
+});
+
 describe("mixer.removeGroup", () => {
   test("example: Remove a group", () => withServer([{"method":"mixer.addGroup","params":{}}], (s) => expectResult(s, "mixer.removeGroup", {"group":"g1"}, {"removed":true}, ["/removed"])));
   test("emits mixer.changed", () => withServer([{"method":"mixer.addGroup","params":{}}], (s) => expectEvent(s, "mixer.removeGroup", {"group":"g1"}, "mixer.changed")));

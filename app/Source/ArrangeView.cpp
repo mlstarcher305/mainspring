@@ -2583,6 +2583,18 @@ private:
         m.addItem("Group with the selection", open && owner_.canGroupSelection(), false, [safe] {
             if (safe) safe->owner_.groupSelection();
         });
+        for (const bool clips : {true, false})
+            m.addItem(clips ? "Duplicate group" : "Duplicate group without clips", open, false, [safe, clips] {
+                if (!safe) return;
+                auto* s = &safe->session();
+                auto* host = &safe->owner_.host_;
+                const std::string id = safe->id_;
+                // Later, because the rows are rebuilt while this menu's row is still in use.
+                juce::MessageManager::callAsync([s, host, id, clips] {
+                    std::string error;
+                    if (s->duplicateGroup(id, clips, error).empty()) host->log("Couldn't duplicate the group: " + juce::String(error));
+                });
+            });
         m.addItem("Ungroup (the tracks inside stay)", open, false, [safe] {
             if (!safe) return;
             auto* s = &safe->session();

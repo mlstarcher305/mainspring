@@ -6867,6 +6867,39 @@ export const commands = [
   },
   {
     "namespace": "mixer",
+    "verb": "duplicate-group",
+    "method": "mixer.duplicateGroup",
+    "summary": "Make a second copy of a group with everything inside it.",
+    "description": "The copy holds a copy of every track in the group, with its clips, sounds, settings, sends and automation, and of every group nested in it. It goes where the original goes. Names get the next free number (`Drums 2`), and the copied tracks sit after the group's last track. Clips are copies with ids of their own. One undo step. Use it to try another arrangement of a whole section of the band, or to layer a second set of the same parts.",
+    "params": [
+      {
+        "name": "group",
+        "flag": "group",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The group."
+      },
+      {
+        "name": "clips",
+        "flag": "clips",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "False for the same tracks with no clips. Default true."
+      }
+    ],
+    "example": {
+      "name": "A second drum group",
+      "argv": [
+        "mixer",
+        "duplicate-group",
+        "g1"
+      ]
+    }
+  },
+  {
+    "namespace": "mixer",
     "verb": "remove-group",
     "method": "mixer.removeGroup",
     "summary": "Remove a group: its children move to where it went; sends to it turn off.",

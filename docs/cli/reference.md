@@ -3084,6 +3084,23 @@ Example, pull a group down:
 signalbox mixer update-group g1 --gain 0.5
 ```
 
+### signalbox mixer duplicate-group
+
+Make a second copy of a group with everything inside it.
+
+```
+signalbox mixer duplicate-group <group> [--clips]
+```
+
+- `<group>` (string): The group.
+- `--clips` (boolean): False for the same tracks with no clips. Default true.
+
+Example, a second drum group:
+
+```sh
+signalbox mixer duplicate-group g1
+```
+
 ### signalbox mixer remove-group
 
 Remove a group: its children move to where it went; sends to it turn off.

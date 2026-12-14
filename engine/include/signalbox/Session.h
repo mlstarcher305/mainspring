@@ -1243,6 +1243,12 @@ public:
     // they move into it. kind: "sum", "vca" or "link" (a vca group with link on).
     std::string addGroup(const std::string& name, const std::string& kind, const std::vector<std::string>& members,
                          std::string& error);
+    // A second copy of a group with everything inside it: its tracks (with
+    // their clips unless `withClips` is false), the groups nested in it, and
+    // each one's sounds, settings, sends and automation. The copy goes where
+    // the original goes; names get the next free number ("Drums 2"). Returns
+    // the new group's id, "" with `error` when refused. One undo step.
+    std::string duplicateGroup(const std::string& id, bool withClips, std::string& error);
     // Ungroups: the children move to where the group went; sends to it stop.
     bool removeGroup(const std::string& id);
     // Deletes tracks and groups; a group goes with everything inside it.

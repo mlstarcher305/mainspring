@@ -13064,6 +13064,83 @@ await ms.mixer.updateGroup({ group: "main", output: "main" });
 // error 1004
 ```
 
+### mixer.duplicateGroup
+
+Make a second copy of a group with everything inside it. The copy holds a copy of every track in the group, with its clips, sounds, settings, sends and automation, and of every group nested in it. It goes where the original goes. Names get the next free number (`Drums 2`), and the copied tracks sit after the group's last track. Clips are copies with ids of their own. One undo step. Use it to try another arrangement of a whole section of the band, or to layer a second set of the same parts.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `group` | `GroupId` | yes | The group. (1 to 64 characters) |
+| `clips` | `boolean` | no | False for the same tracks with no clips. Default true. |
+
+Result: `Group`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1005 Limit reached (Too many clocks or tracks.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: `/signalbox/mixer/duplicateGroup` with arguments `group`
+
+Sends: `mixer.changed`
+
+Example, A second drum group (after mixer.addGroup):
+
+```ts
+await ms.mixer.duplicateGroup({ group: "g1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.duplicateGroup",
+  "params": {
+    "group": "g1"
+  }
+}
+```
+
+```json
+{
+  "id": "g2",
+  "name": "Drums 2",
+  "kind": "sum",
+  "link": false,
+  "members": [
+    "t3"
+  ],
+  "output": "main",
+  "port": "",
+  "gain": 1,
+  "pan": 0,
+  "muted": false,
+  "intensity": 1,
+  "colour": 0,
+  "holdsAudio": true,
+  "holdsSignal": false,
+  "clock": "a"
+}
+```
+
+Example, An unknown group is not found:
+
+```ts
+await ms.mixer.duplicateGroup({ group: "g9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "mixer.duplicateGroup",
+  "params": {
+    "group": "g9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### mixer.removeGroup
 
 Remove a group: its children move to where it went; sends to it turn off.
