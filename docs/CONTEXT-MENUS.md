@@ -27,7 +27,7 @@ to use the exact spot.
 - **A clip:** Copy, Split here (at the clicked moment, every selected clip with it), Split at playhead,
   join, duplicate, links, fades, crossfades, warp, takes and lanes, bounce, convert to MIDI, delete.
 - **A marker:** jump, rename, colour, loop to the next marker, delete.
-- **A track header or group row:** the track's or group's own menu (duplicate, height, takes, swing,
+- **A track header or group row:** the track's or group's own menu (duplicate, colour, height, takes, swing,
   automation, freeze and so on).
 - **A chord or key change in the chord lane, a device card, a mixer strip, the cue list, the piano roll
   and the audio editor** each have their own menus.
@@ -53,6 +53,21 @@ const empty = await sb.tracks.duplicate({ track: "bass", clips: false });
 ```sh
 signalbox tracks duplicate bass
 ```
+
+## A track's colour
+
+A track is drawn in its kind's colour until you give it one of its own: right-click its header, **Colour**,
+and pick one of the six. They are the theme's six colours, the ones clocks, groups and markers use, so a
+track's colour changes with the theme and still tells it apart. The bar on the track's edge and its clips
+take the colour. **Default** goes back to the kind's colour. The colour is saved with the project and a
+duplicated track keeps it.
+
+```js
+await sb.tracks.update({ track: "bass", colour: 3 });   // 0 to 5
+await sb.tracks.update({ track: "bass", colour: -1 });  // its kind's colour again
+```
+
+`tracks.get` and `tracks.list` give `colour` only for a track that has one.
 
 ## For agents
 

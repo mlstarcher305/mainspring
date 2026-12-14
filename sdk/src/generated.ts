@@ -161,6 +161,8 @@ export interface TrackSummary {
   muted: boolean;
   solo: boolean;
   armed: boolean;
+  /** The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour. */
+  colour?: number;
 }
 
 export interface Track {
@@ -173,6 +175,8 @@ export interface Track {
   muted: boolean;
   solo: boolean;
   armed: boolean;
+  /** The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour. */
+  colour?: number;
   monitor: MonitorMode;
   player?: ClipPlayer;
   input: {
@@ -2155,6 +2159,8 @@ export interface TracksUpdateParams {
   swingGrid?: 0.5 | 0.25;
   /** MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts. */
   mpeBendRange?: number;
+  /** The track's own colour: 0 to 5, one of the theme's six, or -1 to go back to its kind's colour. Tints the track's bar and its clips. */
+  colour?: number;
 }
 
 /** Result of tracks.update. */

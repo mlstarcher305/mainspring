@@ -210,9 +210,11 @@ json SessionApi::clipJson(const Clip& c, double sampleRate, double bpm) {
 }
 
 json SessionApi::trackSummaryJson(const TrackInfo& t) {
-    return {{"id", t.id},     {"name", t.name},         {"kind", t.kind},
-            {"clock", t.clock}, {"gain", round6(t.gain)}, {"pan", round6(t.pan)},
-            {"muted", t.muted}, {"solo", t.solo},         {"armed", t.armed}};
+    json j = {{"id", t.id},     {"name", t.name},         {"kind", t.kind},
+              {"clock", t.clock}, {"gain", round6(t.gain)}, {"pan", round6(t.pan)},
+              {"muted", t.muted}, {"solo", t.solo},         {"armed", t.armed}};
+    if (t.colourIndex >= 0) j["colour"] = t.colourIndex;
+    return j;
 }
 
 json SessionApi::trackJson(const TrackInfo& t) {
@@ -815,6 +817,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             session_.setSwing(id, p.value("swing", now.swing), p.value("swingGrid", now.grid));
         }
         if (p.contains("mpeBendRange")) session_.setMpeBendRange(id, p["mpeBendRange"].get<int>());
+        if (p.contains("colour")) session_.setTrackColour(id, p["colour"].get<int>());
         const SessionState after = session_.state();
         return fullTrack(after, track(after, p["track"]));
     });

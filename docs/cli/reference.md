@@ -614,7 +614,7 @@ signalbox tracks unfreeze bells
 Change a track's settings.
 
 ```
-signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>] [--player <string>] [--swing <number>] [--swing-grid <number>] [--mpe-bend-range <integer>]
+signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <number>] [--pan <number>] [--muted] [--solo] [--armed] [--monitor <string>] [--player <string>] [--swing <number>] [--swing-grid <number>] [--mpe-bend-range <integer>] [--colour <integer>]
 ```
 
 - `<track>` (string): The track's id.
@@ -630,6 +630,7 @@ signalbox tracks update <track> [--name <string>] [--clock <string>] [--gain <nu
 - `--swing` (number): Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most.
 - `--swing-grid` (0.5 | 0.25): The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths).
 - `--mpe-bend-range` (integer): MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts.
+- `--colour` (integer): The track's own colour: 0 to 5, one of the theme's six, or -1 to go back to its kind's colour. Tints the track's bar and its clips.
 
 Example, mute the bells:
 

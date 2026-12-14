@@ -2287,6 +2287,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>swing</code></td><td><code>number</code></td><td>Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. <span style="color:var(--muted)">(≥ 0, ≤ 0.75)</span></td></tr>
 <tr><td><code>swingGrid</code></td><td><code>0.5 | 0.25</code></td><td>The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). <span style="color:var(--muted)">(one of 0.5, 0.25)</span></td></tr>
 <tr><td><code>mpeBendRange</code></td><td><code>number</code></td><td>MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts. <span style="color:var(--muted)">(≥ 1, ≤ 96)</span></td></tr>
+<tr><td><code>colour</code></td><td><code>number</code></td><td>The track's own colour: 0 to 5, one of the theme's six, or -1 to go back to its kind's colour. Tints the track's bar and its clips. <span style="color:var(--muted)">(≥ -1, ≤ 5)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Track">Track</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found</div>
@@ -2445,6 +2446,84 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ],
   &quot;swing&quot;: 0.333,
   &quot;swingGrid&quot;: 0.25
+}</pre></div></div>
+<div class="lbl">OSC</div><pre>/signalbox/tracks/update &quot;bells&quot;</pre>
+<div class="lbl" style="margin-top:14px;font-weight:600">Give the bells a colour of their own</div>
+<pre>await ms.tracks.update({ track: &quot;bells&quot;, colour: 3 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.update&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;bells&quot;,
+    &quot;colour&quot;: 3
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;bells&quot;,
+  &quot;name&quot;: &quot;bells&quot;,
+  &quot;kind&quot;: &quot;midi&quot;,
+  &quot;clock&quot;: &quot;b&quot;,
+  &quot;gain&quot;: 0.8,
+  &quot;pan&quot;: 0,
+  &quot;muted&quot;: false,
+  &quot;solo&quot;: false,
+  &quot;armed&quot;: false,
+  &quot;colour&quot;: 3,
+  &quot;monitor&quot;: &quot;auto&quot;,
+  &quot;input&quot;: {
+    &quot;left&quot;: -1,
+    &quot;right&quot;: -1,
+    &quot;midi&quot;: false
+  },
+  &quot;clips&quot;: [],
+  &quot;slots&quot;: [
+    {
+      &quot;index&quot;: 0,
+      &quot;kind&quot;: &quot;builtin&quot;,
+      &quot;name&quot;: &quot;synth&quot;,
+      &quot;loaded&quot;: &quot;synth&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 1,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 2,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 3,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    },
+    {
+      &quot;index&quot;: 4,
+      &quot;kind&quot;: &quot;&quot;,
+      &quot;name&quot;: &quot;&quot;,
+      &quot;loaded&quot;: &quot;&quot;,
+      &quot;loading&quot;: false,
+      &quot;error&quot;: &quot;&quot;,
+      &quot;bypassedForCpu&quot;: false
+    }
+  ]
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/update &quot;bells&quot;</pre>
 </section>
@@ -13353,6 +13432,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   muted: boolean;
   solo: boolean;
   armed: boolean;
+  /** The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour. */
+  colour?: number;
 };</pre></section>
 <section class="m" id="type-Track"><h3>Track</h3>
 <pre>type Track = {
@@ -13365,6 +13446,8 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   muted: boolean;
   solo: boolean;
   armed: boolean;
+  /** The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour. */
+  colour?: number;
   monitor: MonitorMode;
   player?: ClipPlayer;
   input: {

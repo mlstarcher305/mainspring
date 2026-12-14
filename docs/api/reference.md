@@ -2450,6 +2450,7 @@ Change a track's settings. Only the settings you pass change.
 | `swing` | `number` | no | Swing on the track's MIDI clips: every second step of swingGrid plays late. 0 is straight, 0.333 puts the late step on the triplet, 0.75 is the most. (≥ 0, ≤ 0.75) |
 | `swingGrid` | `0.5 \| 0.25` | no | The step swing works on, in quarters: 0.5 (eighths, the default) or 0.25 (sixteenths). (one of 0.5, 0.25) |
 | `mpeBendRange` | `number` | no | MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts. (≥ 1, ≤ 96) |
+| `colour` | `number` | no | The track's own colour: 0 to 5, one of the theme's six, or -1 to go back to its kind's colour. Tints the track's bar and its clips. (≥ -1, ≤ 5) |
 
 Result: `Track`
 
@@ -2631,6 +2632,93 @@ await ms.tracks.update({ track: "bells", swing: 0.333, swingGrid: 0.25 });
   ],
   "swing": 0.333,
   "swingGrid": 0.25
+}
+```
+
+Example, Give the bells a colour of their own:
+
+```ts
+await ms.tracks.update({ track: "bells", colour: 3 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.update",
+  "params": {
+    "track": "bells",
+    "colour": 3
+  }
+}
+```
+
+```json
+{
+  "id": "bells",
+  "name": "bells",
+  "kind": "midi",
+  "clock": "b",
+  "gain": 0.8,
+  "pan": 0,
+  "muted": false,
+  "solo": false,
+  "armed": false,
+  "colour": 3,
+  "monitor": "auto",
+  "input": {
+    "left": -1,
+    "right": -1,
+    "midi": false
+  },
+  "clips": [],
+  "slots": [
+    {
+      "index": 0,
+      "kind": "builtin",
+      "name": "synth",
+      "loaded": "synth",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 1,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 2,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 3,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    },
+    {
+      "index": 4,
+      "kind": "",
+      "name": "",
+      "loaded": "",
+      "loading": false,
+      "error": "",
+      "bypassedForCpu": false
+    }
+  ]
 }
 ```
 
@@ -18231,6 +18319,8 @@ type TrackSummary = {
   muted: boolean;
   solo: boolean;
   armed: boolean;
+  /** The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour. */
+  colour?: number;
 };
 ```
 
@@ -18247,6 +18337,8 @@ type Track = {
   muted: boolean;
   solo: boolean;
   armed: boolean;
+  /** The track's own colour, one of the theme's six (the ones clocks, groups and markers use). Left out when the track has its kind's colour. */
+  colour?: number;
   monitor: MonitorMode;
   player?: ClipPlayer;
   input: {

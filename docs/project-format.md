@@ -126,6 +126,9 @@ clips and slots the render was made from, so a front end can tell when they have
 0.25 sixteenths) late on the track's MIDI clips. `swing` 0 is straight, 1/3 puts the late step on the
 triplet, 0.75 is the most. Steps count from quarter 0 of the track's clock. Written only when swing is on.
 
+**Colour.** `"colour": 3` on a track gives it one of the theme's six colours (0 to 5) in place of its
+kind's. Written only for a track that has one.
+
 **MIDI output.** A track can also have `"midiOut": {"device": "IAC Driver Bus 1", "channel": 2}`: the MIDI it
 plays (from its clips and its inputs) is sent to that MIDI output device as well as to its instrument.
 `channel` 1-16 rewrites every message to that channel; 0 or missing keeps the channels as they are. The

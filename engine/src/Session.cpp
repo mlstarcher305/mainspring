@@ -1001,6 +1001,7 @@ SessionState Session::state() const {
         ti.player = static_cast<ClipPlayer>(tr.player.load());
         ti.groove = m.groove;
         ti.mpeBendRange = m.mpeBendRange;
+        ti.colourIndex = m.colourIndex;
         ti.midiOutput = m.midiOut;
         ti.midiOutputChannel = m.midiOutChannel;
         ti.peak = tr.peak.load();
@@ -1527,6 +1528,17 @@ bool Session::setSwing(const std::string& id, double swing, double grid) {
     EditScope editScope(*this, "Swing");
     m->groove = {swing, grid};
     pushClips(*m);
+    notify(SessionEvent::Kind::Track, id);
+    markDirty();
+    return true;
+}
+
+bool Session::setTrackColour(const std::string& id, int colour) {
+    TrackModel* m = findModel(id);
+    if (!m || colour < -1 || colour > 5) return false;
+    if (m->colourIndex == colour) return true;
+    EditScope editScope(*this, "Track colour");
+    m->colourIndex = colour;
     notify(SessionEvent::Kind::Track, id);
     markDirty();
     return true;
@@ -2823,6 +2835,7 @@ void Session::applyProjectJson(const std::string& text) {
             m->clips = parsed.clips;
             m->groove = parsed.groove;
             m->mpeBendRange = parsed.mpeBendRange;
+            m->colourIndex = parsed.colourIndex;
             m->signal = parsed.signal;
             m->frozen = parsed.frozen;
             m->frozenSource = parsed.frozenSource;
@@ -3072,6 +3085,7 @@ std::string Session::toJson() const {
             tj["player"] = clipPlayerName(static_cast<ClipPlayer>(t.player.load()));
         if (m.groove.active()) tj["groove"] = {{"swing", m.groove.swing}, {"grid", m.groove.grid}};
         if (m.mpeBendRange != 48) tj["mpeBendRange"] = m.mpeBendRange;
+        if (m.colourIndex >= 0) tj["colour"] = m.colourIndex;
         if (!m.midiOut.empty()) tj["midiOut"] = {{"device", m.midiOut}, {"channel", m.midiOutChannel}};
         if (m.hasPattern) tj["pattern"] = patternToJson(m.pattern);
         if (m.holdsSignal) tj["signal"] = signalTrackToJson(m.signal);
@@ -3308,6 +3322,7 @@ Session::TrackModel Session::parseTrackJson(const json& t, const std::vector<Clo
         m.groove.swing = std::clamp(t["groove"].value("swing", 0.0), 0.0, Groove::kMaxSwing);
         m.groove.grid = t["groove"].value("grid", 0.5) == 0.25 ? 0.25 : 0.5;
     }
+    if (t.contains("colour") && t["colour"].is_number_integer()) m.colourIndex = std::clamp(t["colour"].get<int>(), -1, 5);
     if (t.contains("mpeBendRange") && t["mpeBendRange"].is_number_integer())
         m.mpeBendRange = std::clamp(t["mpeBendRange"].get<int>(), 1, 96);
     if (t.contains("midiOut") && t["midiOut"].is_object()) {

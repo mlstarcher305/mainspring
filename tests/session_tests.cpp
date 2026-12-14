@@ -2425,6 +2425,53 @@ TEST_CASE("duplicating a track copies its sounds, settings, strip and clips unde
     CHECK(s.duplicateTrack("nothing").empty());
 }
 
+TEST_CASE("a track's own colour is set, undone, saved with the project and copied with the track") {
+    using namespace signalbox;
+    const auto dir = tempDir("track-colour");
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string id = s.addTrack(TrackKind::Midi, "Keys");
+    auto colourOf = [&](Session& from, const std::string& track) {
+        for (const auto& t : from.state().tracks)
+            if (t.id == track) return t.colourIndex;
+        return -99;
+    };
+    CHECK(colourOf(s, id) == -1);  // its kind's colour
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.setTrackColour(id, 4));
+    CHECK(colourOf(s, id) == 4);
+    CHECK(s.history().undo.size() == steps + 1);
+    // The same colour again is not another step; out of range is refused.
+    CHECK(s.setTrackColour(id, 4));
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK_FALSE(s.setTrackColour(id, 6));
+    CHECK_FALSE(s.setTrackColour(id, -2));
+    CHECK_FALSE(s.setTrackColour("nothing", 1));
+    CHECK(colourOf(s, id) == 4);
+
+    REQUIRE(s.undo());
+    CHECK(colourOf(s, id) == -1);
+    REQUIRE(s.redo());
+    CHECK(colourOf(s, id) == 4);
+
+    // A copy of the track has it too.
+    const std::string copy = s.duplicateTrack(id);
+    CHECK(colourOf(s, copy) == 4);
+    REQUIRE(s.setTrackColour(copy, -1));
+    CHECK(colourOf(s, copy) == -1);
+    CHECK(colourOf(s, id) == 4);
+
+    // Saved and read back; a track without one stays without.
+    std::string error;
+    REQUIRE_MESSAGE(s.save((dir / "Song.signalbox").string(), error), error);
+    Session o;
+    o.prepare(kRate, kBlock, 0, 2);
+    REQUIRE_MESSAGE(o.open((dir / "Song.signalbox").string(), error), error);
+    CHECK(colourOf(o, id) == 4);
+    CHECK(colourOf(o, copy) == -1);
+    fs::remove_all(dir);
+}
+
 TEST_CASE("templates: built-in and saved templates start a new unsaved project, saving one leaves the project as it was") {
     using namespace signalbox;
     const auto dir = tempDir("templates");

@@ -139,6 +139,9 @@ struct TrackInfo {
     ClipPlayer player = ClipPlayer::Stretch;  // how tempo-following audio clips play
     Groove groove;  // swing on the track's MIDI
     int mpeBendRange = 48;  // semitones of a full bend for notes with their own expression
+    // The track's own colour: 0 to 5, one of the theme's six (the ones clocks,
+    // groups and markers use), or -1 for its kind's colour.
+    int colourIndex = -1;
     std::string midiOutput;     // MIDI output the track also plays into ("" for none)
     int midiOutputChannel = 0;  // 1-16 forces a channel, 0 keeps each message's own
     float peak = 0.0f;
@@ -503,6 +506,9 @@ public:
     // MPE default), on the channels of notes with their own expression. Set
     // it to what the instrument or controller uses. Undoable.
     bool setMpeBendRange(const std::string& id, int semitones);
+    // The track's own colour: 0 to 5 (one of the theme's six), or -1 to go
+    // back to its kind's colour. Saved with the project. Undoable.
+    bool setTrackColour(const std::string& id, int colour);
     bool setSwing(const std::string& id, double swing, double grid);
     // Sends the track's MIDI (clip notes and controllers, monitored live
     // input) to a named MIDI output as well as its instrument; "" for none.
@@ -1310,6 +1316,7 @@ private:
         bool hasPattern = false;
         Groove groove;
         int mpeBendRange = 48;
+        int colourIndex = -1;
         std::string midiOut;          // MIDI output device name, "" for none
         int midiOutChannel = 0;
         struct MidiFx {

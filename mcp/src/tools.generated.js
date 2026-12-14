@@ -1399,6 +1399,12 @@ export const tools = [
           "minimum": 1,
           "maximum": 96,
           "description": "MPE: how many semitones a full pitch bend is on the channels of notes with their own expression (2 to 16). 48 is the MPE default; set it to what the instrument or controller uses. The track tells the instrument (RPN 0 on those channels) when it changes and when play starts."
+        },
+        "colour": {
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 5,
+          "description": "The track's own colour: 0 to 5, one of the theme's six, or -1 to go back to its kind's colour. Tints the track's bar and its clips."
         }
       },
       "required": [
