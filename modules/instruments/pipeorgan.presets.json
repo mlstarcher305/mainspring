@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Principal chorus", "values": {} },
+    { "name": "Full organ", "values": { "sub 16": 0.8, "principal 8": 1, "flute 8": 0.6, "octave 4": 0.9, "fifteenth 2": 0.7, "mixture": 0.9, "trumpet 8": 0.8, "space": 0.7 } },
+    { "name": "Soft flute", "values": { "principal 8": 0, "flute 8": 1, "octave 4": 0, "fifteenth 2": 0, "chiff": 0.6 } },
+    { "name": "Flutes 8 and 4, tremulant", "values": { "principal 8": 0, "flute 8": 1, "octave 4": 0.35, "fifteenth 2": 0, "tremulant": 0.7 } },
+    { "name": "Trumpet tune", "values": { "principal 8": 0.3, "flute 8": 0.4, "octave 4": 0.2, "fifteenth 2": 0, "trumpet 8": 1 } },
+    { "name": "Pedal bass", "values": { "sub 16": 1, "principal 8": 0.6, "flute 8": 0.6, "octave 4": 0, "fifteenth 2": 0, "chiff": 0.2 } },
+    { "name": "Bright and clear", "values": { "principal 8": 0.5, "flute 8": 0.6, "octave 4": 0.7, "fifteenth 2": 0.8, "mixture": 0.4, "space": 0.3 } },
+    { "name": "Small chapel, dry", "values": { "octave 4": 0.4, "fifteenth 2": 0.1, "space": 0.1, "chiff": 0.7 } },
+    { "name": "Cathedral", "values": { "sub 16": 0.5, "octave 4": 0.7, "fifteenth 2": 0.4, "mixture": 0.3, "space": 1 } }
+  ]
+}

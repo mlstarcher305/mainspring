@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Four voices", "values": {} },
+    { "name": "Six voices", "values": { "voices": 6 } },
+    { "name": "Eight voices", "values": { "voices": 8 } },
+    { "name": "Two voices, keep the bass", "values": { "voices": 2, "gives": 2 } },
+    { "name": "Three voices, keep the top", "values": { "voices": 3, "gives": 1 } },
+    { "name": "First four keys only", "values": { "gives": 3 } },
+    { "name": "Sixteen, to spare the computer", "values": { "voices": 16 } }
+  ]
+}

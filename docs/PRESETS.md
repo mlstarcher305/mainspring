@@ -49,6 +49,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Clav | Funk clav, Nasal, Round neck, Sharp bridge, Muted, Driven, Soft and held, Harpsichord |
 | Harpsichord | Eight and four, Single eight, Four foot alone, Lute stop, Full and bright, Soft quills, With touch, Old and clattery |
 | Organ | Jazz, Gospel, Rock, Ballad, Whistle, Reggae bubble, Church, Bass pedals |
+| Pipe Organ | Principal chorus, Full organ, Soft flute, Flutes 8 and 4, tremulant, Trumpet tune, Pedal bass, Bright and clear, Small chapel, dry, Cathedral |
 | Piano | Grand, Bright grand, Soft upright, Felt piano, Bar-room, Ballad, Short and dry, One string |
 | Electric Piano | Classic, Mellow, Bark, Bell ballad, Dry, Wide sway, Short clav-like |
 | Bass | Acid, Square acid, Sub, Round, Pluck, Growl, Long slide |
@@ -72,9 +73,12 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Steel Pan | Tenor pan, Lead, bright, Double seconds, Bass pans, Rolled, for long notes, Slow roll, Soft sticks, Hammered |
 | Kalimba | Thumb piano, Mbira with caps, Clean and round, Glassy, Hand on the holes, Slow waver, Short and woody, Long tines |
 | Timpani | Felt mallets, Wooden sticks, Soft and far away, Roll for held keys, Slow funeral roll, Middle of the head, Damped by hand, Long hall notes |
+| Hand Drum | Congas, Bongos, Djembe, Tabla, singing, Tabla bass, bending, Muted congas, All slaps, Deep and round |
 | Bow | Cello, Violin, Viola, warm, Double bass, bowed, Soft and far, Digging in, Fiddle, No vibrato, early music |
 | Air | Air, Glass rim, Blown bottle, Wind in the wires, Surf, Whisper choir, Thin whistle, Breath hits |
+| Glass | Wine glasses, Glass harmonica, Singing bowl, struck, Bowl, rubbed, Pure and still, Slow drift, Tapped glasses, Fast flutter |
 | Flute | Flute, Recorder, Pan pipes, Ocarina, Tin whistle, Bamboo, slow breath, Breath pad, Plain and steady |
+| Sax | Alto, Smoky tenor, Rock and roll tenor, Soprano, clear, Baritone honk, Section, no vibrato, Ballad alto, Soft and breathy |
 | Brass | Horn section, Trumpet, French horn, Trombones, Stabs, Slow swell, Muted trumpet, Growling, Synth brass |
 | Reeds | Accordion, Musette, Bandoneon, Harmonica, Blues harp, Melodica, Harmonium, Reed organ, full, Bellows shake |
 
@@ -99,6 +103,7 @@ The bundled effects have them too:
 | Plate | Vocal plate, Snare plate, Short splash, Long and dark, Bright shimmer, Drum room stand-in, Wash |
 | Delay | Eighth ping pong, Dotted eighth, Quarter note, Slapback, Dub, Triplet shimmer, Doubler |
 | Dehum | 50 Hz hum, 60 Hz hum, 50 Hz, hum only, 60 Hz, hum only, 50 Hz, buzz too, 60 Hz, buzz too, Wide and safe |
+| Test Tone | 1 kHz at -18, Pink noise, Which side is which, Left only, Right only, Slow sweep, Tuning A, Low rumble check, White noise, quiet |
 | Dehiss | Tape hiss, Guitar amp between notes, Gentle, Noisy preamp on a voice, Old cassette, Only the very top |
 | Widen | Wider, Just a little, Mono synth, wide, Tight, for guitar, Roomy, Top only, All of it, bass too |
 | Harmonic Tremolo | Brown amp, Slow throb, Fast shimmer, On the quarter, Eighths, wide, Barely there, Low split, for bass, Side to side |
@@ -134,6 +139,7 @@ The bundled effects have them too:
 | Harmony | A third above, Third and fifth, A third below, A sixth below, Fifth and octave, Octave below, Robot choir, Only the harmony |
 | Sub | Octave below, Weight under a bass, Bass player for a guitar, Floor under a kick, Two octaves down, Organ pedal, Buzzing octaver, Only the sub |
 | Chop | Trance pad, Gallop, Offbeat pump, Tresillo, Fast stutter, Ping-pong chop, Roll into the next bar, Half down, broken |
+| Step Filter | Zigzag, Bubbling chord, Opening over the bar, High and low, Tresillo on a loop, Acid steps, Fast ripple, Falling, half mixed |
 | Gated Room | Big snare, Stadium toms, Short crack, Dark thud, Only the hard hits, Slow close, Room only |
 | Reverse | A beat backwards, Only backwards, Swells, Backwards eighths, Round and round, Wide, Whole bar, Ghost behind |
 | Brake | Tape stop, Record brought to a halt, Quick drop, Long wind down, Hiccup, Slow start |
@@ -223,6 +229,7 @@ of your own away. Choosing a preset is one undo step.
 | Bounce (pack) | Dropped ball, Ping pong ball, Heavy ball, Coin spinning down, One late knock, Flam |
 | Trill (pack) | Trill, Fast trill, From the note above, Mordent below, Tremolo in thirds, Octave shake, Slow rocking fifth |
 | Grace (pack) | From below, From above, Scoop into the phrase, Piper's cut, Quick flick, Slow lean, From a third below |
+| Voices (pack) | Four voices, Six voices, Eight voices, Two voices, keep the bass, Three voices, keep the top, First four keys only, Sixteen, to spare the computer |
 
 Where they are kept:
 

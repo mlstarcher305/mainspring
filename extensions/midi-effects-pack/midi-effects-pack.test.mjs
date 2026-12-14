@@ -7,12 +7,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withExtension, waitFor } from '../../tests/harness/extension.mjs';
 
-test('its twenty-one MIDI effects show up and load into a MIDI track', async () => {
+test('its twenty-two MIDI effects show up and load into a MIDI track', async () => {
   await withExtension('midi-effects-pack', {}, async ({ ms, ext }) => {
     assert.equal(ext.state, 'stopped', 'nothing to run');
     const { effects } = await ms.midifx.catalog();
     const fromPack = effects.filter((e) => e.from === 'org.signalbox.midi-effects-pack');
-    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Bounce', 'Chance', 'Chord tones', 'Euclid', 'Grace', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Mirror', 'Note echo', 'One note', 'Pedal', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Trill', 'Velocity']);
+    assert.deepEqual(fromPack.map((e) => e.name).sort(), ['Accent', 'Bounce', 'Chance', 'Chord tones', 'Euclid', 'Grace', 'Hold', 'In key', 'Key range', 'Lay back', 'Legato', 'Mirror', 'Note echo', 'One note', 'Pedal', 'Ratchet', 'Strum', 'Swing', 'Transpose', 'Trill', 'Velocity', 'Voices']);
     assert.ok(effects.some((e) => e.kind === 'builtin' && e.name === 'arpeggiator'));
 
     const track = await ms.tracks.add({ kind: 'midi' });
@@ -723,4 +723,38 @@ test('Grace: a quick note of the key leads into each note, which comes as late a
   fx.set('from', -1);
   assert.deepEqual(fx.block([[0x90, 62, 90, 0], [0xe0, 0, 64, 3], [0xb0, 123, 0, 9]], 2048), [[0x90, 61, 90, 0], [0xe0, 0, 64, 3], [0xb0, 123, 0, 9], [0x80, 61, 0, 960]]);
   assert.deepEqual(fx.block([[0x80, 62, 0, 0]], 2048), [[0x80, 62, 0, 0]]);
+});
+
+test('Voices: no more than so many notes sound at once, and one that is sounding gives way to a new one', async () => {
+  const fx = await load('voices');
+  assert.deepEqual(fx.params.map((p) => p.id), ['voices', 'gives']);
+  fx.set('voices', 2);
+  // Two notes sound; the third ends the oldest first.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x90, 64, 90, 1]]), [[0x90, 60, 100, 0], [0x90, 64, 90, 1]]);
+  assert.deepEqual(fx.block([[0x90, 67, 80, 5]]), [[0x80, 60, 0, 5], [0x90, 67, 80, 5]]);
+  // The key of the note that gave way comes up: nothing more to end. The others end as usual.
+  assert.deepEqual(fx.block([[0x80, 60, 0, 0], [0x80, 64, 0, 1], [0x80, 67, 0, 2]]), [[0x80, 64, 0, 1], [0x80, 67, 0, 2]]);
+  // A key struck again while it sounds is still one note, and becomes the newest.
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x90, 64, 100, 1], [0x90, 60, 100, 2], [0x90, 67, 100, 3]]), [
+    [0x90, 60, 100, 0], [0x90, 64, 100, 1], [0x90, 60, 100, 2], [0x80, 64, 0, 3], [0x90, 67, 100, 3],
+  ]);
+  assert.deepEqual(fx.block([[0x80, 60, 0, 0], [0x80, 67, 0, 0], [0x80, 64, 0, 0]]), [[0x80, 60, 0, 0], [0x80, 67, 0, 0]]);
+  // The lowest gives way, so the top of a chord is kept.
+  fx.set('gives', 1);
+  assert.deepEqual(fx.block([[0x90, 64, 100, 0], [0x90, 60, 100, 1], [0x90, 67, 100, 2]]), [[0x90, 64, 100, 0], [0x90, 60, 100, 1], [0x80, 60, 0, 2], [0x90, 67, 100, 2]]);
+  assert.deepEqual(fx.block([[0x80, 64, 0, 0], [0x80, 60, 0, 0], [0x80, 67, 0, 0]]), [[0x80, 64, 0, 0], [0x80, 67, 0, 0]]);
+  // The highest gives way, so the bass is kept.
+  fx.set('gives', 2);
+  assert.deepEqual(fx.block([[0x90, 48, 100, 0], [0x90, 72, 100, 1], [0x90, 60, 100, 2]]), [[0x90, 48, 100, 0], [0x90, 72, 100, 1], [0x80, 72, 0, 2], [0x90, 60, 100, 2]]);
+  assert.deepEqual(fx.block([[0x80, 48, 0, 0], [0x80, 72, 0, 0], [0x80, 60, 0, 0]]), [[0x80, 48, 0, 0], [0x80, 60, 0, 0]]);
+  // The new note is left out, and so is its note-off; once a key is up there is room again.
+  fx.set('gives', 3);
+  assert.deepEqual(fx.block([[0x90, 60, 100, 0], [0x90, 64, 100, 1], [0x90, 67, 100, 2], [0x80, 67, 0, 3]]), [[0x90, 60, 100, 0], [0x90, 64, 100, 1]]);
+  assert.deepEqual(fx.block([[0x80, 60, 0, 0], [0x90, 67, 100, 1]]), [[0x80, 60, 0, 0], [0x90, 67, 100, 1]]);
+  // Turned down to one voice while two sound: the next note ends both. The same key on another channel is another note.
+  fx.set('gives', 0);
+  fx.set('voices', 1);
+  assert.deepEqual(fx.block([[0x91, 67, 100, 4]]), [[0x80, 64, 0, 4], [0x80, 67, 0, 4], [0x91, 67, 100, 4]]);
+  // Other messages pass, and after all notes off nothing is counted as sounding.
+  assert.deepEqual(fx.block([[0xe1, 0, 64, 0], [0xb1, 123, 0, 1], [0x91, 72, 100, 2]]), [[0xe1, 0, 64, 0], [0xb1, 123, 0, 1], [0x91, 72, 100, 2]]);
 });

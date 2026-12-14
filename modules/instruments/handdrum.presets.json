@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Congas", "values": {} },
+    { "name": "Bongos", "values": { "drum": 1, "tone": 0.7, "ring": 0.4, "bend": 0.05 } },
+    { "name": "Djembe", "values": { "drum": 2, "tone": 0.6, "slap": 0.8, "ring": 0.5 } },
+    { "name": "Tabla, singing", "values": { "drum": 3, "tone": 0.6, "slap": 0.2, "ring": 1, "bend": 0 } },
+    { "name": "Tabla bass, bending", "values": { "drum": 3, "tone": 0.1, "slap": 0, "bend": 0.9, "ring": 1.2 } },
+    { "name": "Muted congas", "values": { "mute": 0.8, "tone": 0.3, "slap": 0.3 } },
+    { "name": "All slaps", "values": { "slap": 1, "tone": 0.8, "ring": 0.3 } },
+    { "name": "Deep and round", "values": { "tone": 0, "slap": 0, "ring": 0.9, "bend": 0.3 } }
+  ]
+}

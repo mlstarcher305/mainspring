@@ -14,6 +14,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Clav | `modules/instruments/clav.dsp` | Electric clavichord for funk: short struck strings through two pickups that pull together or against each other, stopped dead on key up, 10 voices |
 | Harpsichord | `modules/instruments/harpsichord.dsp` | Quill-plucked strings from a keyboard, with an octave set, a lute stop and the knock of the dampers, 12 voices |
 | Organ | `modules/instruments/organ.dsp` | Drawbar organ: nine drawbars, percussion, key click, vibrato and chorus, a turning speaker and drive, 16 voices |
+| Pipe Organ | `modules/instruments/pipeorgan.dsp` | A church organ: seven stops from a soft flute to the full organ with mixture and trumpet, a tremulant, and the church it stands in, 12 voices |
 | Bass | `modules/instruments/bass.dsp` | One note at a time with a slide between held notes, a filter that snaps shut and accents: acid lines and sub basses |
 | 808 Bass | `modules/instruments/bass808.dsp` | The long booming bass of hip-hop: a sine that drops onto its note like a kick and rings for seconds, with drive for small speakers and slides between notes |
 | Bass Guitar | `modules/instruments/bassguitar.dsp` | Electric bass: fingered or picked, neck or bridge pickup, a tone knob, palm mutes and an amp that growls, 4 voices |
@@ -31,11 +32,14 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Electric Guitar | `modules/instruments/electricguitar.dsp` | A solid electric guitar plugged straight in: neck or bridge pickup, a tone knob, palm mutes and a little crunch, ready for the Amp, 8 voices |
 | Lead | `modules/instruments/lead.dsp` | Mono lead synth for melodies: two oscillators, glide between held notes and a vibrato that comes in on long notes |
 | Flute | `modules/instruments/flute.dsp` | Blown pipes: flute, recorder, pan pipes, ocarina and whistle, with breath, a puff at the start of each note and a vibrato on long ones, 6 voices |
+| Sax | `modules/instruments/sax.dsp` | A saxophone, soprano to baritone: an edgy reed tone that scoops into notes, growls when blown hard and takes a vibrato on long ones, 4 voices |
 | Air | `modules/instruments/air.dsp` | A pad made of air: noise that rings at the note you play, from a wide rush of wind to a thin glassy whistle, 8 voices |
+| Glass | `modules/instruments/glass.dsp` | Singing glass and bowls: pure notes that swell in, waver between the sides and ring on, with a finger on the rim or a tap to start, 8 voices |
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
 | Kalimba | `modules/instruments/kalimba.dsp` | A thumb piano: round steel notes with a glassy chime, a knock on the box and caps that rattle, 10 voices |
 | Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
+| Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
 | Synth Pluck | `modules/instruments/synthpluck.dsp` | The short, bright synth note of arpeggios and trance leads: a filter that opens wide for an instant and snaps shut, 10 voices |
 | Brass | `modules/instruments/brass.dsp` | Horns that get brighter as they get louder: trumpet, trombone, french horn and sections, with scoop, growl, mute and vibrato, 8 voices |
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
@@ -69,6 +73,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Gated Room | `modules/effects/gatedroom.dsp` | Gated reverb: every hit opens a big room that is cut off a moment later, the 1980s drum sound |
 | Reverse | `modules/effects/reverse.dsp` | Backwards echo: plays each beat of what just went by the wrong way round, so plucks swell up to their attack |
 | Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
+| Step Filter | `modules/effects/stepfilter.dsp` | A low-pass filter that jumps through sixteen-step patterns in time with the track's clock, for bubbling chords and loops that open and shut |
 | Brake | `modules/effects/brake.dsp` | Tape stop: the sound slows down and falls in pitch to a standstill, then spins back up, like a record brought to a halt |
 | Limiter | `modules/effects/limiter.dsp` | Look-ahead limiter for the end of a group: gain, ceiling, release. Nothing passes the ceiling |
 | Clipper | `modules/effects/clipper.dsp` | Cuts the tops off peaks so drums and whole mixes can go louder with no pumping and no delay |
@@ -81,6 +86,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
+| Test Tone | `modules/effects/testtone.dsp` | A steady tone, pink or white noise or a sweep for checking outputs, speakers, levels and anything that reacts to sound |
 | Widen | `modules/effects/widen.dsp` | Makes a narrow sound wide in a way that vanishes in mono, with the bass left in the middle (amount, size, bass) |
 | Dehum | `modules/effects/dehum.dsp` | Takes 50 or 60 Hz mains hum and the buzz above it out with narrow notches (mains, tune, notches, narrow) |
 | Dehiss | `modules/effects/dehiss.dsp` | Takes tape and amp hiss down by closing a filter over the top whenever there is nothing but hiss up there |
@@ -395,6 +401,27 @@ its own sine with its own fade; a short thud below the note and a puff of noise 
 Real timpani play from about D2 to A3 (keys 38 to 57); outside that it is a drum no orchestra has. Sliding
 up on a note (MPE timbre) makes that stroke harder. Kind: Percussion.
 
+### Hand Drum
+
+Drums played with the hands. Every key is the same drum tuned to that note, so a few keys side by side are a
+set of congas and an octave is a row of tuned tabla. A skin on a shell rings at pitches that are not whole
+multiples of its note (1.59, 2.14 and 2.65 times it for a conga); the paste on a tabla's head pulls them into
+line at 2, 3 and 4 times, which is why a tabla sings. A soft touch gives the open tone and a hard hit slaps. Up
+to 8 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| drum | Conga, Bongo, Djembe, Tabla | Conga | Which drum: the pitches of the skin, how long it rings and where its slap sits |
+| tone | 0 to 1 | 0.5 | Where the hand lands: 0 the middle (round and deep), 1 the edge (bright and ringing) |
+| slap | 0 to 1 | 0.5 | How much a hard hit slaps: a crack as it lands and a shorter ring. Soft hits never slap |
+| bend | 0 to 1 | 0.15 | How far above the note the pitch starts (up to three semitones) before it settles |
+| ring | 0.05 to 4 s | 0.6 | How long a hit rings; high notes ring for less time than low ones |
+| mute | 0 to 1 | 0 | How much of a hand is left resting on the head, which cuts the ring short |
+| release | 0.01 to 3 s | 0.4 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -6 | Output level |
+
+Sliding up on a key (timbre) moves that hit toward the edge.
+
 ### Bow
 
 A single bowed string: violin, viola, cello or double bass. The bow drags the string into a buzzing wave, and
@@ -435,6 +462,25 @@ notes at once.
 
 Pressing harder on a key (pressure) blows harder, and sliding up (timbre) focuses the note.
 
+### Glass
+
+Glass and metal made to sing: a wet finger round the rim of a wine glass, a glass harmonica, a singing bowl.
+The note is nearly pure, with a little at 2.32 and 4.25 times its pitch, the places a glass rings. The left and
+right sides are a hair apart in pitch, so the note wavers between them. Up to 8 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| swell | 0.02 to 4 s | 0.5 | How long the note takes to come in under the finger |
+| ring | 0.05 to 12 s | 3 | How long it rings on after the key comes up |
+| shimmer | 0 to 1 | 0.4 | How fast the note wavers between the two sides: up to four times a second; 0 = still |
+| rub | 0 to 1 | 0.3 | How much of the finger on the rim is heard: a hiss around the note that comes and goes |
+| strike | 0 to 1 | 0.15 | How hard the glass is tapped as the note starts, as a singing bowl is struck before it is rubbed |
+| bright | 0 to 1 | 0.3 | How much of the glass's higher pitches there is |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) rubs harder: louder, with more of the finger. Sliding up (timbre) brings out
+the higher pitches.
+
 ### Flute
 
 Blown pipes. A pipe gives a nearly pure tone with a few partials above it, and with it the sound of the breath:
@@ -454,6 +500,28 @@ air hissing at the pitch of the note, and a puff as each note starts.
 
 Harder notes are louder and brighter. Pressure on a note (MPE or aftertouch) blows harder: louder, more air and
 a deeper vibrato. Timbre brightens the note.
+
+### Sax
+
+A saxophone: a reed buzzing into a brass cone. The reed gives an edgy tone with every partial in it, and the
+horn's body puts its own stamp on that, lower for a big horn and higher for a small one. Notes scoop up from
+under their pitch, long ones take a vibrato, and hard ones growl. Up to 4 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| horn | Soprano, Alto, Tenor, Baritone | Alto | Which sax: where the body of the horn rings |
+| bright | 0 to 1 | 0.5 | How hard the reed is driven: mellow to edgy. Hard notes are edgier than soft ones |
+| breath | 0 to 1 | 0.25 | How much air is heard along with the note, most of it as the note starts |
+| growl | 0 to 1 | 0.15 | A rough flutter in the tone, as when the player hums into the horn; stronger on hard notes |
+| scoop | 0 to 1 | 0.3 | How far under the pitch each note starts (up to a semitone) before it slides up |
+| vibrato | 0 to 1 | 0.35 | How deep the vibrato on a held note is |
+| wait | 0 to 2 s | 0.3 | How long a note is held before the vibrato comes in |
+| attack | 0.005 to 1 s | 0.035 | How fast a note starts |
+| release | 0.01 to 3 s | 0.12 | How fast a note stops when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key (pressure) blows harder: louder, rougher and with more vibrato. Sliding up (timbre)
+brightens the note.
 
 ### Reeds
 
@@ -624,6 +692,29 @@ Kind: Keys.
 
 An organ note holds its level for as long as the key is down, and velocity only sets how loud the click and
 the percussion are. Automate `rotary` between 1 and 2 for the classic speed change.
+
+### Pipe Organ
+
+A church organ. Each stop is a rank of pipes with its own voice, named by the length of its longest pipe: an 8
+sounds the note played, a 16 an octave below, a 4 an octave above and a 2 two octaves above. A pipe does not
+care how hard the key is pressed and sounds until the key is let go. For the drawbar organ of jazz and rock use
+Organ. Up to 12 notes at once.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| sub 16 | 0 to 1 | 0 | A stopped wooden pipe an octave below: soft and hollow |
+| principal 8 | 0 to 1 | 1 | The organ's own voice: full and singing |
+| flute 8 | 0 to 1 | 0.5 | A wide pipe: round and nearly pure |
+| octave 4 | 0 to 1 | 0.6 | A principal an octave above |
+| fifteenth 2 | 0 to 1 | 0.3 | A principal two octaves above |
+| mixture | 0 to 1 | 0 | Three ranks high above (a twelfth over the octave, two octaves, and a fifth over that) that make the full organ blaze |
+| trumpet 8 | 0 to 1 | 0 | A reed pipe: bright and brassy |
+| chiff | 0 to 1 | 0.4 | How strong the puff of wind is as each pipe speaks |
+| tremulant | 0 to 1 | 0 | Shakes the wind, so the sound wavers |
+| space | 0 to 1 | 0.5 | How large the church is; 0 = no room at all |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Each stop's slider is how far it is drawn. More stops are louder, but not in proportion, as on a real organ.
 
 ### Bass
 
@@ -1063,6 +1154,36 @@ beats wherever playback starts.
 
 The backwards sound of a piece is heard during the next one, so it is always between one and two pieces late.
 For repeats that play backwards at a chosen pitch use Grains, and for a caught moment played again use Stutter.
+
+### Step Filter
+
+A low-pass filter that jumps from one setting to the next in a rhythm. Sixteen steps go by in time with the
+track's own clock, and each step puts the filter at one of eight heights between `low` and `range` octaves
+above it. The steps sit on the clock's grid wherever playback starts. For a filter that sweeps smoothly use
+Filter, and for steps that open and shut the sound itself use Chop.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pattern | see below | Zigzag | The height of the filter on each of the sixteen steps |
+| step | Eighth, Sixteenth, Thirty-second | Sixteenth | How long a step is |
+| low | 40 to 2000 Hz | 250 | Where the filter is on the lowest step |
+| range | 0 to 6 octaves | 4 | How far above `low` the highest step is; 0 holds the filter still |
+| resonance | 0 to 1 | 0.5 | How much the filter rings at the place it is |
+| glide | 1 to 200 ms | 8 | How long the filter takes to get to each new step |
+| mix | 0 to 1 | 1 | 1 = only the filtered sound |
+
+The patterns, with each step's height from 0 (at `low`) to 7 (at the top of the range):
+
+| Pattern | Steps |
+| --- | --- |
+| Up | `0123 4567 0123 4567` |
+| Down | `7654 3210 7654 3210` |
+| Up and down | `0246 7642 0246 7642` |
+| High and low | `0707 0707 0707 0707` |
+| Zigzag | `0415 2637 0415 2637` |
+| Tresillo | `7005 0070 7005 0070` |
+| Wander | `3526 1472 5063 1742` |
+| Long climb | `0011 2233 4455 6677` |
 
 ### Chop
 
@@ -1593,6 +1714,21 @@ the vibrato, the way players add it. Notes that run into each other without a ga
 
 It compares how fast the level is rising and falling, so it treats quiet and loud hits the same.
 
+### Test Tone
+
+Makes a steady sound to check things with: whether an output is plugged in, which speaker is left, whether a
+light that follows a group reacts, where a room booms. Put it on any audio track or group; it needs nothing
+playing.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| sound | Tone, Pink noise, White noise, Sweep | Tone | Pink noise is even across the octaves, the usual choice for setting levels by ear; the sweep goes from 20 Hz to 20 kHz and starts again |
+| pitch | 20 to 20000 Hz | 1000 | The pitch of the tone |
+| level | -60 to -12 dB | -18 | The peak of the tone and the sweep. The noises are as strong as the tone at the same setting, so changing the sound does not jump; their own peaks are some 10 dB higher, which is why the level stops at -12 |
+| side | Both, Left, Right, Take turns | Both | Which side it comes out of; "Take turns" gives a second on the left, then a second on the right |
+| sweep | 1 to 60 s | 10 | How long one sweep takes |
+| through | Off, On | On | On lets the track's own sound pass as well; Off leaves only the test sound |
+
 ### Utility
 
 | Parameter | Range | Start | What it does |
@@ -1720,7 +1856,7 @@ leave `volume` near -6 to -9 dB so the knob has room both ways.
 
 Effects are held to a similar rule, so adding one to a track does not make the track jump. With the settings an
 effect starts with, a played phrase has to come out within 5 dB of the level it went in at (Vowel, a narrow
-filter, may take away more). A new effect in `modules/effects/` is checked the same way; make up for what a
+filter, may take away more, and Test Tone is left out because it is there to make a sound of its own). A new effect in `modules/effects/` is checked the same way; make up for what a
 drive or a filter does to the level inside the effect and leave its `level` or `mix` knob where it would
 naturally sit.
 

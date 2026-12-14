@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Zigzag", "values": {} },
+    { "name": "Bubbling chord", "values": { "pattern": 6, "resonance": 0.75, "low": 300, "range": 3.5 } },
+    { "name": "Opening over the bar", "values": { "pattern": 7, "glide": 60, "range": 5, "low": 150 } },
+    { "name": "High and low", "values": { "pattern": 3, "step": 0, "resonance": 0.3, "glide": 20 } },
+    { "name": "Tresillo on a loop", "values": { "pattern": 5, "low": 400, "range": 4.5, "resonance": 0.4 } },
+    { "name": "Acid steps", "values": { "pattern": 4, "resonance": 0.95, "low": 180, "range": 4, "glide": 25 } },
+    { "name": "Fast ripple", "values": { "pattern": 2, "step": 2, "glide": 15, "resonance": 0.6 } },
+    { "name": "Falling, half mixed", "values": { "pattern": 1, "mix": 0.5, "resonance": 0.6 } }
+  ]
+}
