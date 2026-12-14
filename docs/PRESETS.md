@@ -111,6 +111,7 @@ The bundled effects have them too:
 | Widen | Wider, Just a little, Mono synth, wide, Tight, for guitar, Roomy, Top only, All of it, bass too |
 | Harmonic Tremolo | Brown amp, Slow throb, Fast shimmer, On the quarter, Eighths, wide, Barely there, Low split, for bass, Side to side |
 | Tilt | Flat, A little brighter, A little darker, Open up, Warm and round, Thin, for behind a voice, Dark and far away, Telephone bright |
+| Graphic EQ | Flat, Smile, Less boom, Less mud, Voice forward, Small speaker, Soft top, Air, Big low end |
 | Duck Delay | Out of the way, Vocal throw, Lead trail, Quick answer, Long tail after, Slap, tucked under, Half ducked, Plain echo |
 | Dub Echo | Dotted eighth dub, Snare throw, Runaway, Worn tape slap, Thin and far, Clean and steady, Triplet skank, All wet, for a send |
 | Taps | Tresillo, Gallop behind the beat, Off beat skank, Swung pairs, Building up, Two slow answers, Scattered wide, Rain, Middle only |

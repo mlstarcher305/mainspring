@@ -47,6 +47,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Reeds | `modules/instruments/reeds.dsp` | Free reeds: accordion with a beating musette, harmonica with bends, melodica and harmonium, 8 voices |
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Tilt | `modules/effects/tilt.dsp` | One knob for brighter or darker: tips the sound around a pivot (tilt, pivot) |
+| Graphic EQ | `modules/effects/graphiceq.dsp` | Ten bands an octave apart, each up or down by itself (31 Hz to 16 kHz, level) |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Leveler | `modules/effects/leveler.dsp` | Rides the volume slowly toward one level, like a hand on a fader, and waits through silence (target, speed, range, wait) |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -1016,6 +1017,20 @@ EQ when a sound is right but sits too dull or too thin.
 
 The slope is gentle (6 dB an octave at its steepest, around the pivot), and the full amount is reached about
 three octaves either side.
+
+### Graphic EQ
+
+Ten bands an octave apart, each with its own amount up or down, like the row of sliders on a hi-fi or a stage
+rack. The bands sit at fixed pitches, so there is nothing to tune: pull down the one that booms and push up the
+one that is missing. For a band you can move, use the EQ.
+
+| Parameter | Range | Start | What it does |
+| --- | --- | --- | --- |
+| 31 Hz, 63 Hz, 125 Hz, 250 Hz, 500 Hz, 1 kHz, 2 kHz, 4 kHz, 8 kHz, 16 kHz | -12 to 12 dB | 0 | How far that band goes up or down |
+| level | -12 to 12 dB | 0 | The level after the bands, to make up for what they did |
+
+Each band is a bell about an octave wide, so two neighbours pushed the same way join into one smooth rise. With
+every band at 0 the sound is what came in.
 
 ### Duck Delay
 

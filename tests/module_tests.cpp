@@ -5379,6 +5379,43 @@ TEST_SUITE("modules") {
         checkSpeed("tanpura", ref);
     }
 
+    TEST_CASE("graphiceq: ten bands an octave apart, each up or down by itself, and flat when they are all at 0") {
+        // How many dB louder one pitch comes out than it went in.
+        auto change = [](double hz, std::map<std::string, float> p) {
+            const auto in = sine(hz, 1.0, 0.1);
+            auto out = render(*load("effects/graphiceq.dsp", std::move(p)).processor, 1.0, &in).audio;
+            CHECK(allFinite(out));
+            return 20.0 * std::log10(rms(out, 0.5, 1.0) / rms(in, 0.5, 1.0));
+        };
+        const std::vector<std::pair<std::string, double>> bands = {
+            {"31 Hz", 31.25}, {"63 Hz", 62.5}, {"125 Hz", 125.0}, {"250 Hz", 250.0}, {"500 Hz", 500.0},
+            {"1 kHz", 1000.0}, {"2 kHz", 2000.0}, {"4 kHz", 4000.0}, {"8 kHz", 8000.0}, {"16 kHz", 16000.0}};
+        // Each band moves its own pitch by what it says, and leaves the pitch three bands away alone.
+        for (size_t i = 0; i < bands.size(); ++i) {
+            CHECK(change(bands[i].second, {{bands[i].first, 9.f}}) == doctest::Approx(9.0).epsilon(0.05));
+            CHECK(change(bands[i].second, {{bands[i].first, -9.f}}) == doctest::Approx(-9.0).epsilon(0.05));
+            const size_t far = i >= 3 ? i - 3 : i + 3;
+            CHECK(std::abs(change(bands[far].second, {{bands[i].first, 9.f}})) < 0.6);
+        }
+        // Two neighbours pushed the same way join: halfway between them is up too, with no dip.
+        CHECK(change(707.0, {{"500 Hz", 6.f}, {"1 kHz", 6.f}}) > 5.0);
+        CHECK(change(707.0, {{"500 Hz", 6.f}, {"1 kHz", 6.f}}) < 10.0);
+        // The level is the level.
+        CHECK(change(1000.0, {{"level", -6.f}}) == doctest::Approx(-6.0).epsilon(0.02));
+        // With every band at 0 the sound is what came in.
+        const auto ph = phrase(2.0);
+        const auto flat = render(*load("effects/graphiceq.dsp").processor, 2.0, &ph).audio;
+        double off = 0.0;
+        for (size_t i = 0; i < flat.numFrames(); ++i) off = std::max(off, std::abs(double(flat.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-4);
+
+        auto ref = render(*load("effects/graphiceq.dsp", {{"63 Hz", 3.f}, {"250 Hz", -4.f}, {"4 kHz", 3.f}, {"level", -2.f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("graphiceq", ref.audio);
+        checkSpeed("graphiceq", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
