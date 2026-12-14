@@ -1,9 +1,7 @@
 // tracks.duplicate over the API: the copy has the first track's sounds where they were set, its strip and its clips.
 // SPDX-License-Identifier: MIT
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
 import { test } from 'node:test';
-import { repoRoot } from '../../tools/apigen/lib.mjs';
 import { withServer } from './harness.mjs';
 
 const ok = async (s, name, params) => {
@@ -24,13 +22,14 @@ const parameters = async (s, strip, slot) => {
 test('a duplicated track has the same sounds set the same way, the same strip and copies of the clips', () =>
   withServer([], async (s) => {
     const first = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys' });
-    await ok(s, 'slots.set', { track: first.id, slot: 0, kind: 'faust', path: join(repoRoot, 'modules/instruments/piano.dsp') });
-    await ok(s, 'slots.set', { track: first.id, slot: 1, kind: 'faust', path: join(repoRoot, 'modules/effects/room.dsp') });
-    const room = await parameters(s, first.id, 1);
-    const mix = room.find((p) => p.id === 'mix');
-    assert.ok(mix, 'Room has a mix');
+    // Built-in sounds, so this runs on a server built without Faust too; tests/module_tests.cpp and
+    // tests/session_tests.cpp cover copies of other sounds.
+    await ok(s, 'slots.set', { track: first.id, slot: 1, kind: 'builtin', name: 'looper' });
+    const looper = await parameters(s, first.id, 1);
+    const mix = looper.find((p) => p.id === 'feedback');
+    assert.ok(mix, 'the Looper has a feedback');
     const wanted = mix.min + (mix.max - mix.min) * 0.8;
-    await ok(s, 'mixer.setParameter', { strip: first.id, slot: 1, id: 'mix', value: wanted });
+    await ok(s, 'mixer.setParameter', { strip: first.id, slot: 1, id: 'feedback', value: wanted });
     await ok(s, 'tracks.update', { track: first.id, gain: 0.4, pan: 0.5 });
     await ok(s, 'clips.addMidi', { track: first.id, start: 0, length: 4, notes: [{ start: 0, length: 1, pitch: 60, velocity: 0.8 }] });
     const before = (await ok(s, 'project.history', {})).undo.length;
@@ -44,8 +43,9 @@ test('a duplicated track has the same sounds set the same way, the same strip an
     assert.equal(copy.clips.length, 1);
     const original = await ok(s, 'tracks.get', { track: first.id });
     assert.notEqual(copy.clips[0].id, original.clips[0].id);
-    assert.equal(copy.slots[0].kind, 'faust');
-    assert.equal(copy.slots[1].kind, 'faust');
+    assert.equal(copy.slots[0].kind, 'builtin');
+    assert.equal(copy.slots[1].kind, 'builtin');
+    assert.equal(copy.slots[1].name, 'looper');
 
     // Right below the first, and one step in the history.
     const ids = (await ok(s, 'tracks.list', {})).tracks.map((t) => t.id);
@@ -55,14 +55,14 @@ test('a duplicated track has the same sounds set the same way, the same strip an
     assert.equal(history.at(-1), 'Duplicate track');
 
     // The effect loads in the background and lands where the first one's knob is.
-    const copied = (await parameters(s, copy.id, 1)).find((p) => p.id === 'mix');
-    assert.ok(Math.abs(copied.value - wanted) < 1e-4, `mix is ${copied.value}, wanted ${wanted}`);
+    const copied = (await parameters(s, copy.id, 1)).find((p) => p.id === 'feedback');
+    assert.ok(Math.abs(copied.value - wanted) < 1e-4, `feedback is ${copied.value}, wanted ${wanted}`);
     const loaded = await ok(s, 'tracks.get', { track: copy.id });
     assert.equal(loaded.slots[0].loaded, original.slots[0].loaded);
     assert.equal(loaded.slots[1].error, '');
     // Turning the copy's knob leaves the first alone.
-    await ok(s, 'mixer.setParameter', { strip: copy.id, slot: 1, id: 'mix', value: mix.min });
-    const still = (await parameters(s, first.id, 1)).find((p) => p.id === 'mix');
+    await ok(s, 'mixer.setParameter', { strip: copy.id, slot: 1, id: 'feedback', value: mix.min });
+    const still = (await parameters(s, first.id, 1)).find((p) => p.id === 'feedback');
     assert.ok(Math.abs(still.value - wanted) < 1e-4);
 
     // Without clips.

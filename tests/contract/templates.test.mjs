@@ -50,7 +50,7 @@ for (const file of files) {
       assert.equal(project.path, '');
       assert.equal(project.dirty, false);
 
-      // Tracks as written, every slot loaded without an error.
+      // Tracks as written, once loading has settled.
       let tracks = [];
       for (let i = 0; i < 300; ++i) {
         tracks = [];
@@ -65,36 +65,21 @@ for (const file of files) {
         for (const slot of t.slots ?? []) {
           const now = got.slots[slot.slot];
           assert.equal(now.kind, slot.kind, `${t.name} slot ${slot.slot}`);
-          assert.equal(now.error, '', `${t.name} slot ${slot.slot}`);
-          assert.ok(now.loaded, `${t.name} slot ${slot.slot} loaded`);
         }
-        // A MIDI or trigger track has something to play.
-        if (t.kind !== 'audio') assert.ok(got.slots[0].loaded, `${t.name} has an instrument`);
+        // A MIDI or trigger track is given something to play.
+        if (t.kind !== 'audio') assert.ok(got.slots[0].kind, `${t.name} has an instrument`);
       }
 
-      // Every parameter a template sets is one the sound has, in range, and is where the template put it.
+      // Every parameter a template sets is for a slot the template fills. That the sounds load, have those
+      // parameters and take those values is checked where Faust is built in: tests/module_tests.cpp,
+      // "the sounds a built-in template names load and take the values it sets".
       const strips = { ...(doc.mixer?.tracks ?? {}) };
       for (const g of doc.mixer?.groups ?? []) strips[g.id] = g;
-      for (const [strip, m] of Object.entries(strips)) {
-        const bySlot = {};
-        for (const [key, value] of Object.entries(m.parameters ?? {})) {
-          const at = key.indexOf(':');
-          (bySlot[key.slice(0, at)] ??= {})[key.slice(at + 1)] = value;
+      for (const [strip, m] of Object.entries(strips))
+        for (const key of Object.keys(m.parameters ?? {})) {
+          const slot = Number(key.slice(0, key.indexOf(':')));
+          assert.ok(wanted.some((w) => w.strip === strip && w.slot === slot), `${strip} sets ${key} on a slot it fills`);
         }
-        for (const [slot, values] of Object.entries(bySlot)) {
-          let params = [];
-          for (let i = 0; i < 100 && !params.length; ++i) {
-            params = (await ok(s, 'mixer.parameters', { strip, slot: Number(slot) })).parameters;
-            if (!params.length) await pause(100);
-          }
-          for (const [name, value] of Object.entries(values)) {
-            const p = params.find((x) => x.id === name);
-            assert.ok(p, `${strip} slot ${slot} has a parameter '${name}'`);
-            assert.ok(value >= p.min - 1e-6 && value <= p.max + 1e-6, `${strip} ${slot}:${name} = ${value} is in range`);
-            assert.ok(Math.abs(p.value - value) < 1e-4 * Math.max(1, Math.abs(value)), `${strip} ${slot}:${name} is ${p.value}, wanted ${value}`);
-          }
-        }
-      }
 
       // Groups and sends as written.
       if (doc.mixer) {
@@ -104,11 +89,7 @@ for (const file of files) {
           assert.ok(got, `group ${g.id}`);
           assert.equal(got.name, g.name);
           assert.equal(got.output, g.output);
-          (g.slots ?? []).forEach((slot, i) => {
-            if (!slot.path) return;
-            assert.equal(got.slots[i].error, '', `${g.name} slot ${i}`);
-            assert.ok(got.slots[i].loaded, `${g.name} slot ${i} loaded`);
-          });
+          (g.slots ?? []).forEach((slot, i) => assert.equal(got.slots[i].kind, slot.kind ?? '', `${g.name} slot ${i}`));
         }
         for (const [track, m] of Object.entries(doc.mixer.tracks)) {
           const strip = await ok(s, 'mixer.strip', { strip: track });
