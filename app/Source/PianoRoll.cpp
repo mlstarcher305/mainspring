@@ -1678,6 +1678,14 @@ void PianoRoll::showTools() {
     velocity.addItem(53, "Diminuendo: loud to soft");
     velocity.addItem(54, "All the same");
     m.addSubMenu("Velocity", velocity);
+    {
+        // Ids 110..112: change which notes are chosen; nothing in the clip is edited.
+        juce::PopupMenu select;
+        select.addItem(110, "Every note of the same pitch", !selected_.empty());
+        select.addItem(111, "The same pitch in every octave", !selected_.empty());
+        select.addItem(112, "Invert the selection", !selected_.empty());
+        m.addSubMenu("Select", select, !clip_.notes.empty());
+    }
     m.addSeparator();
     m.addItem(8, "Write as pattern text", true, patternRow());
     m.addSeparator();
@@ -1694,6 +1702,19 @@ void PianoRoll::showTools() {
         auto q = [&](double x) { return std::round(x / step) * step; };
         if (r == 8) {
             self.togglePatternRow();
+            return;
+        }
+        if (r >= 110 && r <= 112) {
+            // Pitches (or pitch classes) of the chosen notes, then every note that shares one; 112 swaps chosen and not.
+            std::set<int> pitches, next;
+            for (int i : self.selected_)
+                if (i < static_cast<int>(notes.size())) pitches.insert(r == 111 ? notes[static_cast<size_t>(i)].pitch % 12 : notes[static_cast<size_t>(i)].pitch);
+            for (size_t i = 0; i < notes.size(); ++i) {
+                const bool chosen = self.selected_.count(static_cast<int>(i)) > 0;
+                if (r == 112 ? !chosen : pitches.count(r == 111 ? notes[i].pitch % 12 : notes[i].pitch) > 0) next.insert(static_cast<int>(i));
+            }
+            self.selected_ = next;
+            self.repaint();
             return;
         }
         if (r == 7 && self.laneExpression() >= 0) {

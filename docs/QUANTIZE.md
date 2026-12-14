@@ -46,6 +46,10 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
 - **Join touching notes of the same pitch.** Notes of one pitch that touch or overlap become a single note.
   It undoes Divide, and clears the doubled notes left by recording over a part. From the API:
   `clips.joinNotes {track, clip, notes?}`.
+- **Select.** With one or more notes selected: every note of the same pitch (all the snare hits from one of
+  them), the same pitch in every octave (every C), or the notes that were not selected. It changes only which
+  notes are selected, so the tools above then work on them. It is in the app only; from the API, pass the
+  note indices you want as `notes`.
 - **Keep only.** The top line (the melody) or the bottom line (the bass) of a part played in chords: a note
   goes when another sounds with it and is higher, or lower. Notes sounding alone stay. Duplicate the clip to
   another track first to give the line its own instrument. From the API: `clips.keepLine {track, clip,
