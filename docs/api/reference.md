@@ -3107,6 +3107,62 @@ await ms.tracks.remove({ track: "bells" });
 }
 ```
 
+### tracks.removeEmpty
+
+Remove every track that has no clip. Tidies up after a template or a sketch: every track with no clip and no recorded take is removed, with its sounds and its mixer strip, in one undo step. Refused when no track is empty, and when every track is (then nothing is on the timeline yet and the tracks are what the project has). Tracks kept empty on purpose, such as a live input or an instrument played by hand, go too, so read `tracks.list` first when in doubt; `project.undo` brings them all back.
+
+No parameters.
+
+Result: `{ /** The tracks that were removed. */ removed: TrackId[]; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `tracks.changed`
+
+Example, Only the drums have a clip (after clips.addMidi):
+
+```ts
+await ms.tracks.removeEmpty();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.removeEmpty",
+  "params": {}
+}
+```
+
+```json
+{
+  "removed": [
+    "bells"
+  ]
+}
+```
+
+Example, Nothing on the timeline yet:
+
+```ts
+await ms.tracks.removeEmpty();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.removeEmpty",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### tracks.move
 
 Move a track to a new position in the list.

@@ -1992,6 +1992,11 @@ export interface TracksRemoveParams {
 export type TracksRemoveResult = {
     removed: TrackId;
 };
+/** Result of tracks.removeEmpty. */
+export type TracksRemoveEmptyResult = {
+    /** The tracks that were removed. */
+    removed: TrackId[];
+};
 /** Parameters of tracks.move. */
 export interface TracksMoveParams {
     /** The track's id. */
@@ -5334,6 +5339,10 @@ export interface Methods {
         params: TracksRemoveParams;
         result: TracksRemoveResult;
     };
+    "tracks.removeEmpty": {
+        params: Record<string, never>;
+        result: TracksRemoveEmptyResult;
+    };
     "tracks.move": {
         params: TracksMoveParams;
         result: TracksMoveResult;
@@ -6720,6 +6729,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, ShowLocked.
          */
         remove: (params: TracksRemoveParams) => Promise<TracksRemoveResult>;
+        /**
+         * Remove every track that has no clip.
+         * Tidies up after a template or a sketch: every track with no clip and no recorded take is removed, with its sounds and its mixer strip, in one undo step. Refused when no track is empty, and when every track is (then nothing is on the timeline yet and the tracks are what the project has). Tracks kept empty on purpose, such as a live input or an instrument played by hand, go too, so read `tracks.list` first when in doubt; `project.undo` brings them all back.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        removeEmpty: () => Promise<TracksRemoveEmptyResult>;
         /**
          * Move a track to a new position in the list.
          * Errors: NotFound, ShowLocked.

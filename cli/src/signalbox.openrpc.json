@@ -4707,6 +4707,77 @@
       "x-show-lock": true
     },
     {
+      "name": "tracks.removeEmpty",
+      "summary": "Remove every track that has no clip.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "removed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "removed": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TrackId"
+              },
+              "description": "The tracks that were removed."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "tracks.changed"
+      ],
+      "examples": [
+        {
+          "name": "Only the drums have a clip",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "removed": [
+                "bells"
+              ]
+            }
+          },
+          "x-check": [
+            "/removed"
+          ]
+        },
+        {
+          "name": "Nothing on the timeline yet",
+          "params": [],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true,
+      "description": "Tidies up after a template or a sketch: every track with no clip and no recorded take is removed, with its sounds and its mixer strip, in one undo step. Refused when no track is empty, and when every track is (then nothing is on the timeline yet and the tracks are what the project has). Tracks kept empty on purpose, such as a live input or an instrument played by hand, go too, so read `tracks.list` first when in doubt; `project.undo` brings them all back."
+    },
+    {
       "name": "tracks.move",
       "summary": "Move a track to a new position in the list.",
       "params": [
@@ -14959,7 +15030,7 @@
             },
             {
               "name": "length",
-              "value": 1e-7
+              "value": 1e-07
             }
           ],
           "x-setup": [

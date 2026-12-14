@@ -1456,6 +1456,21 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "remove-empty",
+    "method": "tracks.removeEmpty",
+    "summary": "Remove every track that has no clip.",
+    "description": "Tidies up after a template or a sketch: every track with no clip and no recorded take is removed, with its sounds and its mixer strip, in one undo step. Refused when no track is empty, and when every track is (then nothing is on the timeline yet and the tracks are what the project has). Tracks kept empty on purpose, such as a live input or an instrument played by hand, go too, so read `tracks.list` first when in doubt; `project.undo` brings them all back.",
+    "params": [],
+    "example": {
+      "name": "Only the drums have a clip",
+      "argv": [
+        "tracks",
+        "remove-empty"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "move",
     "method": "tracks.move",
     "summary": "Move a track to a new position in the list.",

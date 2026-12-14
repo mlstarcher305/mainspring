@@ -513,6 +513,11 @@ public:
     // moved, or -1 and an error (no such track, a drum or audio track, no
     // notes). One undo step, "Transpose track".
     int transposeTrack(const std::string& id, int semitones, std::string& error);
+    // Tidies up after a template or a sketch: removes every track that has no
+    // clip and no take, in one undo step ("Remove empty tracks"). Refuses,
+    // with an error, when no track is empty or when every track is (a project
+    // keeps what it has until something is on the timeline). Returns the ids.
+    std::vector<std::string> removeEmptyTracks(std::string& error);
     bool renameTrack(const std::string& id, const std::string& name);
     bool setTrackClock(const std::string& id, const std::string& clock);
     bool setGain(const std::string& id, float gain);

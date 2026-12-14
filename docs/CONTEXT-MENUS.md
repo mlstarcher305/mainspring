@@ -77,6 +77,17 @@ Drum tracks and audio tracks have no such item.
 await sb.tracks.duplicate({ track: "lead", transpose: 12 });    // the same part an octave up
 ```
 
+### Tidying up
+
+When some tracks have clips and some have none, the header menu has **Remove the N tracks without clips** (or **Remove the track without clips**).
+It is for the end of a sketch that started from a template: the tracks nothing was written on go, with
+their sounds and strips, in one undo step. A track kept empty on purpose (a live input, an instrument played
+by hand) goes too, so undo if that was not meant. The item is not there while the whole project is empty.
+
+```js
+const { removed } = await sb.tracks.removeEmpty({});   // the ids that went
+```
+
 ### A part in another register
 
 **Move this track's notes**, on the same menu, moves the part itself: up or down an octave, or a semitone.

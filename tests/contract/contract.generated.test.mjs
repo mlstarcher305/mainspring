@@ -294,6 +294,13 @@ describe("tracks.remove", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.remove", { notAParam: 1 }, -32602)));
 });
 
+describe("tracks.removeEmpty", () => {
+  test("example: Only the drums have a clip", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectResult(s, "tracks.removeEmpty", {}, {"removed":["bells"]}, ["/removed"])));
+  test("emits tracks.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4}}], (s) => expectEvent(s, "tracks.removeEmpty", {}, "tracks.changed")));
+  test("example: Nothing on the timeline yet", () => withServer([], (s) => expectError(s, "tracks.removeEmpty", {}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.removeEmpty", { notAParam: 1 }, -32602)));
+});
+
 describe("tracks.move", () => {
   test("example: Put the bells first", () => withServer([], (s) => expectResult(s, "tracks.move", {"track":"bells","index":0}, {"tracks":[{"id":"bells","name":"bells","kind":"midi","clock":"b","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false},{"id":"drums","name":"drums","kind":"midi","clock":"a","gain":0.8,"pan":0,"muted":false,"solo":false,"armed":false}]}, ["/tracks/0/id"])));
   test("emits tracks.changed", () => withServer([], (s) => expectEvent(s, "tracks.move", {"track":"bells","index":0}, "tracks.changed")));

@@ -4887,3 +4887,27 @@ TEST_CASE("the song outline reads sections with their bars, chords and sounding 
     REQUIRE(s.setChords(clock, chords, error));
     CHECK(s.songOutline(clock)[0].chords == "C | C G");
 }
+
+TEST_CASE("removing the empty tracks keeps the ones with clips and is one undo step") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string pad = s.addTrack(TrackKind::Midi, "Pad");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string error;
+    CHECK(s.removeEmptyTracks(error).empty());  // all empty: nothing would be left
+    CHECK(s.state().tracks.size() == 3);
+    s.addMidiClip(keys, 0.0, 4.0);
+    const size_t steps = s.history().undo.size();
+    const auto removed = s.removeEmptyTracks(error);
+    CHECK(removed == std::vector<std::string>{pad, kit});
+    REQUIRE(s.state().tracks.size() == 1);
+    CHECK(s.state().tracks[0].id == keys);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.removeEmptyTracks(error).empty());  // none is empty now
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(s.state().tracks.size() == 3);
+}

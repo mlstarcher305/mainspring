@@ -681,6 +681,20 @@ Example, remove the bells:
 signalbox tracks remove bells
 ```
 
+### signalbox tracks remove-empty
+
+Remove every track that has no clip.
+
+```
+signalbox tracks remove-empty
+```
+
+Example, only the drums have a clip:
+
+```sh
+signalbox tracks remove-empty
+```
+
 ### signalbox tracks move
 
 Move a track to a new position in the list.

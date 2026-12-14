@@ -4090,6 +4090,20 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
                 });
             m.addSubMenu("Move this track's notes", moves, open);
         }
+        // Tidying up: the tracks nothing was written on (not offered while the whole project is empty).
+        {
+            int empty = 0;
+            for (const auto& t : state_.tracks) empty += t.clips.empty() ? 1 : 0;
+            if (empty > 0 && empty < static_cast<int>(state_.tracks.size()))
+                m.addItem(empty == 1 ? juce::String("Remove the track without clips") : "Remove the " + juce::String(empty) + " tracks without clips", open, false, [safe] {
+                    if (!safe) return;
+                    Session* s = &safe->host_.session();
+                    juce::MessageManager::callAsync([safe, s] {
+                        std::string error;
+                        if (safe && s->removeEmptyTracks(error).empty()) safe->host_.log("Tidy up: " + juce::String(error));
+                    });
+                });
+        }
         // A first stereo picture for the whole song: drums, bass and lead in the middle, the rest either side.
         m.addItem("Pan the tracks apart", open, false, [safe] {
             if (!safe) return;

@@ -82,6 +82,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.duplicate">tracks.duplicate</a>
 <a href="#tracks.transpose">tracks.transpose</a>
 <a href="#tracks.remove">tracks.remove</a>
+<a href="#tracks.removeEmpty">tracks.removeEmpty</a>
 <a href="#tracks.move">tracks.move</a>
 <a href="#tracks.freeze">tracks.freeze</a>
 <a href="#tracks.bounce">tracks.bounce</a>
@@ -2879,6 +2880,34 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;removed&quot;: &quot;bells&quot;
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/tracks/remove &quot;bells&quot;</pre>
+</section>
+<section class="m" id="tracks.removeEmpty"><h3>tracks.removeEmpty</h3><p class="sum">Remove every track that has no clip.</p>
+<p class="desc">Tidies up after a template or a sketch: every track with no clip and no recorded take is removed, with its sounds and its mixer strip, in one undo step. Refused when no track is empty, and when every track is (then nothing is on the timeline yet and the tracks are what the project has). Tracks kept empty on purpose, such as a live input or an instrument played by hand, go too, so read `tracks.list` first when in doubt; `project.undo` brings them all back.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span></div>
+<div>Result: <code>{ /** The tracks that were removed. */ removed: TrackId[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Only the drums have a clip <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.tracks.removeEmpty();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.removeEmpty&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;removed&quot;: [
+    &quot;bells&quot;
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing on the timeline yet</div>
+<pre>await ms.tracks.removeEmpty();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.removeEmpty&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="tracks.move"><h3>tracks.move</h3><p class="sum">Move a track to a new position in the list.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">OSC /signalbox/tracks/move track index</span><span class="tag">sends tracks.changed</span></div>

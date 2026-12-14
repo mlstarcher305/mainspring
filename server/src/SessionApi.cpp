@@ -831,6 +831,12 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         session_.removeTrack(p["track"].get<std::string>());
         return json{{"removed", p["track"]}};
     });
+    api_.on("tracks.removeEmpty", [this](const json&, CallContext&) {
+        std::string error;
+        const auto removed = session_.removeEmptyTracks(error);
+        if (removed.empty()) throw ApiError(errc::InvalidValue, error);
+        return json{{"removed", removed}};
+    });
     // Freeze and bounce in place: renders run in the background; the track's
     // "freeze" object shows progress and the result.
     auto startRender = [this](const json& p, bool bounce) {

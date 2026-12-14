@@ -1550,6 +1550,25 @@ int Session::transposeTrack(const std::string& id, int semitones, std::string& e
     return moved;
 }
 
+std::vector<std::string> Session::removeEmptyTracks(std::string& error) {
+    std::vector<std::string> empty;
+    for (const auto& t : tracks_) {
+        const bool takes = std::any_of(takes_.begin(), takes_.end(), [&](const Take& take) { return take.trackId == t.id; });
+        if (t.clips.empty() && !takes) empty.push_back(t.id);
+    }
+    if (empty.empty()) {
+        error = "every track has a clip";
+        return {};
+    }
+    if (empty.size() == tracks_.size()) {
+        error = "every track is empty: nothing would be left";
+        return {};
+    }
+    EditScope editScope(*this, "Remove empty tracks");
+    for (const auto& id : empty) removeTrack(id);
+    return empty;
+}
+
 bool Session::renameTrack(const std::string& id, const std::string& name) {
     EditScope editScope(*this, "Rename track");
     TrackModel* m = findModel(id);
