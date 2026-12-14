@@ -7195,6 +7195,43 @@ export const tools = [
     }
   },
   {
+    "name": "markers_muteTrack",
+    "method": "markers.muteTrack",
+    "description": "Silence one track over a section, or bring it back: drop the drums in the intro.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (No drums in the chorus): {\"id\":\"m1\",\"track\":\"drums\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker the section starts at."
+        },
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track to silence in the section."
+        },
+        "muted": {
+          "type": "boolean",
+          "default": true,
+          "description": "false brings the track back in the section. Default true."
+        }
+      },
+      "required": [
+        "id",
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "markers_removeSection",
     "method": "markers.removeSection",
     "description": "Take a section out: the stretch from a marker to the next one, with the marker.\n\nA section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Take the verse out): {\"id\":\"m1\"}",

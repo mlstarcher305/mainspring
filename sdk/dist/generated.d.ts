@@ -3712,6 +3712,21 @@ export type MarkersTransposeSectionResult = {
     clips: number;
     marker: Marker;
 };
+/** Parameters of markers.muteTrack. */
+export interface MarkersMuteTrackParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** The track to silence in the section. */
+    track: TrackId;
+    /** false brings the track back in the section. Default true. */
+    muted?: boolean;
+}
+/** Result of markers.muteTrack. */
+export type MarkersMuteTrackResult = {
+    /** How many clips were muted or unmuted. */
+    clips: number;
+    marker: Marker;
+};
 /** Parameters of markers.removeSection. */
 export interface MarkersRemoveSectionParams {
     /** The marker the section starts at. */
@@ -5555,6 +5570,10 @@ export interface Methods {
         params: MarkersTransposeSectionParams;
         result: MarkersTransposeSectionResult;
     };
+    "markers.muteTrack": {
+        params: MarkersMuteTrackParams;
+        result: MarkersMuteTrackResult;
+    };
     "markers.removeSection": {
         params: MarkersRemoveSectionParams;
         result: MarkersRemoveSectionResult;
@@ -7320,6 +7339,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         transposeSection: (params: MarkersTransposeSectionParams) => Promise<MarkersTransposeSectionResult>;
+        /**
+         * Silence one track over a section, or bring it back: drop the drums in the intro.
+         * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        muteTrack: (params: MarkersMuteTrackParams) => Promise<MarkersMuteTrackResult>;
         /**
          * Take a section out: the stretch from a marker to the next one, with the marker.
          * A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.

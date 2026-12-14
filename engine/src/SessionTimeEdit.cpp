@@ -369,6 +369,42 @@ int Session::transposeSection(const std::string& markerId, int semitones, std::s
     return clips;
 }
 
+int Session::muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error) {
+    double a = 0.0, b = 0.0;
+    if (!sectionRange(markerId, a, b)) {
+        error = "No section starts at marker '" + markerId + "'";
+        return -1;
+    }
+    if (!findModel(trackId)) {
+        error = "No track '" + trackId + "'";
+        return -1;
+    }
+    // Which clips would change, before anything is cut: none means no undo step.
+    auto inside = [&](bool onlyWrong) {
+        std::vector<ClipRef> out;
+        const TrackModel* m = findModel(trackId);
+        for (const auto& r : clipsBetween({trackId}, a, b))
+            for (const auto& c : m->clips)
+                if (c.id == r.clip && (!onlyWrong || c.muted != muted)) out.push_back(r);
+        return out;
+    };
+    if (inside(true).empty()) return 0;
+    EditScope editScope(*this, muted ? "Mute track in section" : "Unmute track in section");
+    splitClipsAt(inside(true), {a, b});
+    int changed = 0;
+    for (const auto& r : inside(true)) {
+        const TrackModel* m = findModel(trackId);
+        const Clip* c = nullptr;
+        for (const auto& x : m->clips)
+            if (x.id == r.clip) c = &x;
+        if (!c) continue;
+        // Only the pieces that lie in the section.
+        if (secondsAt(m->clock, c->start) < a - 1e-4 || secondsAt(m->clock, clipEndQuarter(*m, *c)) > b + 1e-4) continue;
+        if (setClipMuted(trackId, r.clip, muted)) ++changed;
+    }
+    return changed;
+}
+
 bool Session::deleteSection(const std::string& markerId, std::string& error) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to)) {

@@ -4023,3 +4023,52 @@ TEST_CASE("a section is transposed: its notes and its chords, with the rest left
     for (const auto& c : s.state().clocks)
         if (c.id == clock) CHECK(c.chords.size() == 2);
 }
+
+TEST_CASE("a track is silenced over one section and brought back") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string drums = s.addTrack(TrackKind::Midi, "Drums");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == drums) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    s.addMidiClip(drums, 0.0, 12.0, {});  // one clip over intro, verse and what follows
+    s.addMidiClip(keys, 0.0, 12.0, {});
+    s.addMarker(sec(0.0), "Intro");
+    const std::string verse = s.addMarker(sec(4.0), "Verse");
+    s.addMarker(sec(8.0), "Chorus");
+    auto clips = [&](const std::string& track) {
+        std::vector<std::tuple<double, double, bool>> out;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips) out.emplace_back(c.start, c.length, c.muted);
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    CHECK(s.muteSectionTrack("nothing", drums, true, error) == -1);
+    CHECK(s.muteSectionTrack(verse, "nothing", true, error) == -1);
+    CHECK(s.muteSectionTrack(verse, drums, false, error) == 0);  // already playing
+    CHECK(s.history().undo.size() == steps);
+
+    REQUIRE_MESSAGE(s.muteSectionTrack(verse, drums, true, error) == 1, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    auto now = clips(drums);
+    REQUIRE(now.size() == 3);  // cut at the verse's edges, the middle piece muted
+    CHECK(now[0] == std::tuple<double, double, bool>{0.0, 4.0, false});
+    CHECK(now[1] == std::tuple<double, double, bool>{4.0, 4.0, true});
+    CHECK(now[2] == std::tuple<double, double, bool>{8.0, 4.0, false});
+    CHECK(clips(keys).size() == 1);  // the other track is not touched
+    CHECK(s.muteSectionTrack(verse, drums, true, error) == 0);  // nothing more to do
+    CHECK(s.history().undo.size() == steps + 1);
+
+    REQUIRE(s.muteSectionTrack(verse, drums, false, error) == 1);
+    CHECK(std::get<2>(clips(drums)[1]) == false);
+    s.undo();
+    s.undo();
+    CHECK(clips(drums).size() == 1);
+}

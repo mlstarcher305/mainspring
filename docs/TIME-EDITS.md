@@ -60,6 +60,11 @@ Right-click a marker:
 - **Duplicate this section** plays the stretch from this marker to the next one twice. The copy gets a
   marker with the same name and colour, so a Verse, Chorus arrangement becomes Verse, Verse, Chorus in one
   step.
+- **Tracks in this section** lists the tracks with a tick on each one that plays in the section. Untick a
+  track to drop it there (no drums in the intro, no bass in the breakdown): its clips are cut at the
+  section's edges and the pieces inside are muted, so they stay in place, greyed, and ticking the track
+  brings them back. Tracks with nothing in the section are greyed in the list. Over the API:
+  `markers.muteTrack {id, track, muted?}`, which returns how many clips changed.
 - **Add a drum fill before this section** puts one of the stock fills (snare roll, tom run, build-up, last
   beat) in the bar before the marker, on the selected drum track or, when another kind of track is
   selected, the first drum track. What that track had in that bar gives way; it is one undo step. The fills

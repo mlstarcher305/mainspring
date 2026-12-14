@@ -7079,6 +7079,48 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "mute-track",
+    "method": "markers.muteTrack",
+    "summary": "Silence one track over a section, or bring it back: drop the drums in the intro.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track to silence in the section."
+      },
+      {
+        "name": "muted",
+        "flag": "muted",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "false brings the track back in the section. Default true."
+      }
+    ],
+    "example": {
+      "name": "No drums in the chorus",
+      "argv": [
+        "markers",
+        "mute-track",
+        "m1",
+        "drums"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "remove-section",
     "method": "markers.removeSection",
     "summary": "Take a section out: the stretch from a marker to the next one, with the marker.",

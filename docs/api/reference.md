@@ -13370,6 +13370,76 @@ await ms.markers.transposeSection({ id: "m9", semitones: 2 });
 // error 1001
 ```
 
+### markers.muteTrack
+
+Silence one track over a section, or bring it back: drop the drums in the intro. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `track` | `TrackId` | yes | The track to silence in the section. (1 to 64 characters) |
+| `muted` | `boolean` | no | false brings the track back in the section. Default true. |
+
+Result: `{ /** How many clips were muted or unmuted. */ clips: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, No drums in the chorus (after clips.addMidi, markers.add):
+
+```ts
+await ms.markers.muteTrack({ id: "m1", track: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.muteTrack",
+  "params": {
+    "id": "m1",
+    "track": "drums"
+  }
+}
+```
+
+```json
+{
+  "clips": 1,
+  "marker": {
+    "id": "m1",
+    "name": "Chorus",
+    "seconds": 2,
+    "colour": null
+  }
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.muteTrack({ id: "m9", track: "drums" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.muteTrack",
+  "params": {
+    "id": "m9",
+    "track": "drums"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### markers.removeSection
 
 Take a section out: the stretch from a marker to the next one, with the marker. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The stretch is taken out on every track and what came after moves earlier, as `project.deleteTime` does over that stretch (see it for what moves). The section's marker goes with it. One undo step. Refused when nothing comes after the marker.

@@ -967,6 +967,26 @@ private:
             menu.addSubMenu("Transpose this section", transpose, open && section);
         }
         {
+            // Which tracks play in this section: a tick on each that has a clip sounding here. Unticking mutes
+            // the track's clips inside the section (cut at its edges); ticking brings them back.
+            juce::PopupMenu playing;
+            bool any = false;
+            for (const auto& t : owner_.state_.tracks) {
+                const auto here = owner_.host_.session().clipsBetween({t.id}, sectionFrom, sectionTo);
+                bool sounding = false;
+                for (const auto& r : here)
+                    for (const auto& c : t.clips)
+                        if (c.id == r.clip && !c.muted) sounding = true;
+                any = any || !here.empty();
+                playing.addItem(juce::String(t.name.empty() ? t.id : t.name), section && !here.empty(), sounding, [safe, marker, id = t.id, sounding] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().muteSectionTrack(marker.id, id, sounding, error) < 0)
+                        safe->owner_.host_.log(juce::String(error));
+                });
+            }
+            menu.addSubMenu("Tracks in this section", playing, open && section && any);
+        }
+        {
             // A drum fill in the bar before this marker, on the selected drum track or the first one
             // (the tracks that do not transpose with the song). What was in that bar of the track goes.
             std::string drums, drumClock;

@@ -3159,6 +3159,24 @@ Example, the second half of a clip up a tone:
 signalbox markers transpose-section m1 2
 ```
 
+### signalbox markers mute-track
+
+Silence one track over a section, or bring it back: drop the drums in the intro.
+
+```
+signalbox markers mute-track <id> <track> [--muted]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `<track>` (string): The track to silence in the section.
+- `--muted` (boolean): false brings the track back in the section. Default true.
+
+Example, no drums in the chorus:
+
+```sh
+signalbox markers mute-track m1 drums
+```
+
 ### signalbox markers remove-section
 
 Take a section out: the stretch from a marker to the next one, with the marker.

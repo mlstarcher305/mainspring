@@ -865,6 +865,11 @@ public:
     // chords outside read as before. Keys stay. One undo step. Returns how
     // many clips moved, or -1 with a reason.
     int transposeSection(const std::string& markerId, int semitones, std::string& error);
+    // Silences (or brings back) one track over a section: its clips are cut
+    // at the section's edges and those inside are muted or unmuted. Returns
+    // how many clips changed (0 when they were already so), or -1 with
+    // `error` when the marker starts no section or the track is unknown.
+    int muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with
