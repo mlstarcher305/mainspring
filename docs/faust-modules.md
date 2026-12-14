@@ -84,6 +84,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Frequency Shifter | `modules/effects/freqshift.dsp` | Moves every pitch up or down by the same number of Hz, for beating, hollow or bell-like sounds (shift, fine, feedback, spread, mix) |
 | Sub | `modules/effects/sub.dsp` | Octaver: adds a round tone one and two octaves below the note being played, for weight under a bass, a guitar or a kick |
 | Gated Room | `modules/effects/gatedroom.dsp` | Gated reverb: every hit opens a big room that is cut off a moment later, the 1980s drum sound |
+| Room | `modules/effects/room.dsp` | The first bounces off the walls of a room and no tail: puts a dry sound in a place, from a booth to a small hall, and keeps the mix clear (size, soften, damp, width, mix) |
 | Reverse | `modules/effects/reverse.dsp` | Backwards echo: plays each beat of what just went by the wrong way round, so plucks swell up to their attack |
 | Chop | `modules/effects/chop.dsp` | Rhythmic gate: chops a held sound into sixteen-step patterns in time with the track's clock, for trance pads and gallops |
 | DJ Filter | `modules/effects/djfilter.dsp` | One knob as on a DJ mixer: left takes the highs away, right takes the lows away, and the middle leaves the sound alone |
@@ -1244,6 +1245,25 @@ them stay clean.
 
 Put it on a snare or toms, or on a drum group with the threshold set so only the hard hits open it. The gate
 listens to the playing, never to the room, so a long room cannot hold itself open.
+
+### Room
+
+The walls of a room without the reverb. A sound in a room reaches you directly and then, within a few
+hundredths of a second, off the floor, the walls and the ceiling. Those first bounces tell the ear that a
+sound is in a place and how big the place is. Room gives six of them for each side and no tail after them,
+so a dry voice, a drum machine or a synth plugged straight in sits in a space and the mix stays clear.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| size | 0 to 1 | 0.4 | How big the room is: the first bounce comes about 2 ms after the sound in a booth and about 18 ms after it in a small hall |
+| soften | 0 to 1 | 0.5 | How blurred the bounces are; at 0 the walls are hard and each bounce is heard by itself |
+| damp | 1000 to 18000 Hz | 6000 | How much of the top the walls take |
+| width | 0 to 1 | 1 | 0 = the same bounces on both sides, 1 = each side has its own |
+| mix | 0 to 1 | 0.3 | How much of the room is added; at 1 the sound itself is a quarter quieter |
+
+With mix at 0 the sound passes exactly as it came. The last bounce comes about 13 ms after the sound in the
+smallest room and about 110 ms after it in the biggest, and nothing sounds after that. For a long tail use
+Reverb or Shimmer after it; for a send, pick the preset "All room, for a send".
 
 ### Vowel
 

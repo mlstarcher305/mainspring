@@ -1,0 +1,14 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Living room", "values": {} },
+    { "name": "Vocal booth", "values": { "size": 0.05, "damp": 4000, "mix": 0.25 } },
+    { "name": "Tiled bathroom", "values": { "size": 0.2, "soften": 0.1, "damp": 14000, "mix": 0.4 } },
+    { "name": "Studio live room", "values": { "size": 0.6, "soften": 0.7, "damp": 8000 } },
+    { "name": "Small hall", "values": { "size": 1, "soften": 0.9, "damp": 5000, "mix": 0.35 } },
+    { "name": "Drums in a garage", "values": { "size": 0.5, "soften": 0.2, "damp": 9000, "mix": 0.45 } },
+    { "name": "Just a hint", "values": { "mix": 0.12, "soften": 0.8 } },
+    { "name": "Hard slap", "values": { "size": 0.85, "soften": 0, "damp": 12000, "mix": 0.4 } },
+    { "name": "All room, for a send", "values": { "mix": 1, "soften": 0.7 } }
+  ]
+}

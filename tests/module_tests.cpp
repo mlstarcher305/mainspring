@@ -6391,6 +6391,82 @@ TEST_SUITE("modules") {
         checkSpeed("slideguitar", ref);
     }
 
+    TEST_CASE("room: the first bounces off the walls and no tail, sooner or later with the size of the room") {
+        const auto click = impulse(1.0);
+        auto through = [&](std::map<std::string, float> p, const AudioData& in) {
+            auto out = render(*load("effects/room.dsp", std::move(p)).processor, double(in.numFrames()) / kRate, &in).audio;
+            CHECK(allFinite(out));
+            return out;
+        };
+        // The first sample after the click itself that is not silent, in milliseconds.
+        auto firstBounce = [](const AudioData& a, int ch) {
+            for (size_t i = 1; i < a.numFrames(); ++i)
+                if (std::abs(a.channels[ch][i]) > 1e-6) return 1000.0 * double(i) / kRate;
+            return -1.0;
+        };
+        auto lastSound = [](const AudioData& a, int ch) {
+            for (size_t i = a.numFrames(); i-- > 1;)
+                if (std::abs(a.channels[ch][i]) > 1e-4) return 1000.0 * double(i) / kRate;
+            return -1.0;
+        };
+        // Hard walls, the middle size (scale 1 is at size 0.568): the bounces are where they should be.
+        const float one = 0.568f;
+        const auto hard = through({{"size", one}, {"soften", 0.f}, {"damp", 18000.f}, {"mix", 1.f}}, click);
+        CHECK(hard.channels[0][0] == doctest::Approx(0.75));
+        CHECK(firstBounce(hard, 0) == doctest::Approx(7.1).epsilon(0.03));
+        CHECK(firstBounce(hard, 1) == doctest::Approx(8.3).epsilon(0.03));
+        CHECK(lastSound(hard, 0) < 46.0);
+        CHECK(lastSound(hard, 0) > 38.0);
+        // A bigger room answers later and a smaller one sooner.
+        const auto big = through({{"size", 1.f}, {"soften", 0.f}, {"mix", 1.f}}, click);
+        const auto small = through({{"size", 0.f}, {"soften", 0.f}, {"mix", 1.f}}, click);
+        CHECK(firstBounce(big, 0) == doctest::Approx(7.1 * 2.5).epsilon(0.03));
+        CHECK(firstBounce(small, 0) == doctest::Approx(7.1 * 0.3).epsilon(0.05));
+        CHECK(lastSound(small, 0) < 16.0);
+        // There is no tail, even softened and in the biggest room.
+        const auto soft = through({{"size", 1.f}, {"soften", 1.f}, {"mix", 1.f}}, click);
+        CHECK(rms(soft, 0.02, 0.12) > 1e-4);
+        CHECK(rms(soft, 0.4, 1.0) < 1e-6);
+        // Softening spreads a bounce out: its highest point is lower and the same energy is there.
+        const auto softOne = through({{"size", one}, {"soften", 1.f}, {"damp", 18000.f}, {"mix", 1.f}}, click);
+        auto top = [](const AudioData& a) {
+            double m = 0.0;
+            for (size_t i = 1; i < a.numFrames(); ++i) m = std::max(m, std::abs(double(a.channels[0][i])));
+            return m;
+        };
+        CHECK(top(softOne) < top(hard) * 0.8);
+        CHECK(rms(softOne, 0.001, 0.2) == doctest::Approx(rms(hard, 0.001, 0.2)).epsilon(0.1));
+        // The walls take the top.
+        const auto hiss = sine(9000.0, 1.0, 0.2), hum = sine(300.0, 1.0, 0.2);
+        auto wet = [&](const AudioData& in, float damp) {
+            auto out = through({{"mix", 1.f}, {"damp", damp}}, in);
+            for (size_t i = 0; i < out.numFrames(); ++i) out.channels[0][i] -= 0.75f * in.channels[0][i];
+            return rms(out, 0.5, 1.0);
+        };
+        CHECK(wet(hiss, 1500.f) < wet(hiss, 18000.f) * 0.4);
+        CHECK(wet(hum, 1500.f) > wet(hum, 18000.f) * 0.85);
+        // Each side has its own bounces, or with width 0 the same ones.
+        auto sidesApart = [](const AudioData& a) {
+            double d = 0.0;
+            for (size_t i = 0; i < a.numFrames(); ++i) d = std::max(d, std::abs(double(a.channels[0][i]) - a.channels[1][i]));
+            return d;
+        };
+        CHECK(sidesApart(hard) > 0.3);
+        CHECK(sidesApart(through({{"soften", 0.f}, {"width", 0.f}, {"mix", 1.f}}, click)) < 1e-6);
+        // Mix 0 is the sound that came in.
+        const auto ph = phrase(2.0);
+        const auto dry = through({{"mix", 0.f}}, ph);
+        double off = 0.0;
+        for (size_t i = 0; i < dry.numFrames(); ++i) off = std::max(off, std::abs(double(dry.channels[0][i]) - ph.channels[0][i]));
+        CHECK(off < 1e-5);
+
+        auto ref = render(*load("effects/room.dsp", {{"mix", 0.5f}}).processor, 2.0, &ph);
+        CHECK(allFinite(ref.audio));
+        CHECK(peak(ref.audio) < 0.98);
+        checkReference("room", ref.audio);
+        checkSpeed("room", ref);
+    }
+
     TEST_CASE("the bundled modules name their choices") {
         auto choices = [](const std::string& module, const std::string& id) {
             auto m = load(module);
