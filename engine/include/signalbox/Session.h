@@ -812,6 +812,10 @@ public:
     // clip ends takes over again there. One undo step. Returns how many
     // chords were written, or 0 with `error` (not a MIDI clip, no chords in it).
     int chordsFromClip(const std::string& trackId, const std::string& clipId, std::string& error);
+    // Guesses the key of a MIDI clip from its notes as they are heard (see
+    // keyFromNotes) and makes it the key of the track's clock. One undo step.
+    // False with `error` when it is not a MIDI clip or holds too few notes.
+    bool keyFromClip(const std::string& trackId, const std::string& clipId, std::string& error);
     // ---- time edits across the whole arrangement (SessionTimeEdit.cpp).
     // Times are seconds from the timeline start, so tracks on different
     // clocks move together. Each cuts clips that an edge falls inside, then

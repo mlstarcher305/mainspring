@@ -297,3 +297,37 @@ TEST_CASE("smooth chord inversion keeps each chord close to the one before") {
     std::vector<ClipNote> wide = {note(0, 60), note(0, 64), note(0, 67), note(4, 48), note(4, 60), note(4, 64), note(4, 67)};
     CHECK(turnChords(wide, {}, ChordTurn::Smooth) == 0);
 }
+
+TEST_CASE("the key is guessed from how long each note name sounds") {
+    using namespace signalbox;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    int root = -1;
+    bool minor = false;
+    // Up the C major scale with the triad held under it.
+    std::vector<ClipNote> c = {note(0, 8, 48), note(0, 8, 52), note(0, 8, 55)};
+    const int scale[] = {60, 62, 64, 65, 67, 69, 71, 72};
+    for (int i = 0; i < 8; ++i) c.push_back(note(i, 1, scale[i]));
+    REQUIRE(keyFromNotes(c, root, minor));
+    CHECK(root == 0);
+    CHECK_FALSE(minor);
+    // The same notes resting on A, C and E: A minor.
+    std::vector<ClipNote> a = {note(0, 8, 45), note(0, 8, 48), note(0, 8, 52)};
+    for (int i = 0; i < 8; ++i) a.push_back(note(i, 1, scale[i]));
+    REQUIRE(keyFromNotes(a, root, minor));
+    CHECK(root == 9);
+    CHECK(minor);
+    // Every note a fourth higher: F major.
+    for (auto& n : c) n.pitch += 5;
+    REQUIRE(keyFromNotes(c, root, minor));
+    CHECK(root == 5);
+    CHECK_FALSE(minor);
+    // Two note names say too little.
+    CHECK_FALSE(keyFromNotes({note(0, 1, 60), note(1, 1, 67), note(2, 1, 72)}, root, minor));
+    CHECK_FALSE(keyFromNotes({}, root, minor));
+}

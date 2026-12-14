@@ -3796,3 +3796,39 @@ TEST_CASE("a clip's chords are written along its track's clock over the clip's s
     CHECK(s.history().undo.size() == before);
     CHECK(chords().size() == 3);
 }
+
+TEST_CASE("a clip's key becomes the key of its track's clock") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    // G major: the triad held, the scale over it.
+    std::vector<ClipNote> notes = {note(0, 8, 43), note(0, 8, 47), note(0, 8, 50)};
+    const int scale[] = {67, 69, 71, 72, 74, 76, 78, 79};
+    for (int i = 0; i < 8; ++i) notes.push_back(note(i, 1, scale[i]));
+    const std::string clip = s.addMidiClip(track, 0.0, 8.0, notes);
+    const size_t steps = s.history().undo.size();
+    std::string error;
+    REQUIRE_MESSAGE(s.keyFromClip(track, clip, error), error);
+    CHECK(s.history().undo.size() == steps + 1);
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock) {
+            CHECK(c.keyRoot == 7);
+            CHECK(c.keyScale == "major");
+        }
+    const std::string thin = s.addMidiClip(track, 8.0, 4.0, {note(0, 1, 60)});
+    const size_t before = s.history().undo.size();
+    CHECK_FALSE(s.keyFromClip(track, thin, error));
+    CHECK_FALSE(s.keyFromClip(track, "nothing", error));
+    CHECK(s.history().undo.size() == before);
+}

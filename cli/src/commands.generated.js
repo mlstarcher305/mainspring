@@ -814,6 +814,40 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "key-from-clip",
+    "method": "clocks.keyFromClip",
+    "summary": "Guess the key of a MIDI clip from its notes and make it the key of its track's clock.",
+    "description": "Weighs how long each note name sounds in the clip (as it is heard, loops unrolled) against the usual weight of notes in every major and minor key, and sets the best fit as the key of the clock the track follows, as `clocks.setKey` would. A relative major and minor share their notes, so the guess between those two leans on which notes are held longest: check it by ear and set the other with `clocks.setKey` when it is wrong. One undo step. Refused when the clip holds notes of fewer than three different names.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      }
+    ],
+    "example": {
+      "name": "A tune that sits on A, C and E reads as A minor",
+      "argv": [
+        "clocks",
+        "key-from-clip",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tempo-changes",
     "method": "clocks.setTempoChanges",
     "summary": "Set every tempo along a clock: speed-ups, slow-downs and ramps.",

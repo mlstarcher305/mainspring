@@ -1792,6 +1792,15 @@ export interface ClocksChordsFromClipParams {
 }
 /** Result of clocks.chordsFromClip. */
 export type ClocksChordsFromClipResult = ClockState;
+/** Parameters of clocks.keyFromClip. */
+export interface ClocksKeyFromClipParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+}
+/** Result of clocks.keyFromClip. */
+export type ClocksKeyFromClipResult = ClockState;
 /** Parameters of clocks.setTempoChanges. */
 export interface ClocksSetTempoChangesParams {
     /** The clock's id. */
@@ -4776,6 +4785,10 @@ export interface Methods {
         params: ClocksChordsFromClipParams;
         result: ClocksChordsFromClipResult;
     };
+    "clocks.keyFromClip": {
+        params: ClocksKeyFromClipParams;
+        result: ClocksKeyFromClipResult;
+    };
     "clocks.setTempoChanges": {
         params: ClocksSetTempoChangesParams;
         result: ClocksSetTempoChangesResult;
@@ -6014,6 +6027,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         chordsFromClip: (params: ClocksChordsFromClipParams) => Promise<ClocksChordsFromClipResult>;
+        /**
+         * Guess the key of a MIDI clip from its notes and make it the key of its track's clock.
+         * Weighs how long each note name sounds in the clip (as it is heard, loops unrolled) against the usual weight of notes in every major and minor key, and sets the best fit as the key of the clock the track follows, as `clocks.setKey` would. A relative major and minor share their notes, so the guess between those two leans on which notes are held longest: check it by ear and set the other with `clocks.setKey` when it is wrong. One undo step. Refused when the clip holds notes of fewer than three different names.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        keyFromClip: (params: ClocksKeyFromClipParams) => Promise<ClocksKeyFromClipResult>;
         /**
          * Set every tempo along a clock: speed-ups, slow-downs and ramps.
          * The list is complete and starts at quarter 0 with the clock's base tempo; send one entry to remove all changes. Clips stay on their quarters, so they move in time with the tempo. A linked clock takes its tempo from its parent, so it is refused until unlinked. One undo step.

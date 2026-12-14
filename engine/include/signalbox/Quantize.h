@@ -158,4 +158,12 @@ int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which = {},
 // a chord that repeats the one before it is left out.
 std::vector<ChordPoint> chordsFromNotes(const std::vector<ClipNote>& notes);
 
+// Guesses the key a part is in: the major or minor key whose usual weight of
+// notes (the Krumhansl-Kessler profiles) fits best how long each note name
+// sounds. Needs notes of at least three different names; returns false
+// otherwise. `root` is 0-11 with C = 0. A relative major and minor share
+// their notes, so the guess between those two leans on which notes are held
+// longest: check it by ear.
+bool keyFromNotes(const std::vector<ClipNote>& notes, int& root, bool& minor);
+
 }  // namespace signalbox

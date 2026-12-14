@@ -383,6 +383,23 @@ Example, c then A minor, played as block chords:
 signalbox clocks chords-from-clip drums c1
 ```
 
+### signalbox clocks key-from-clip
+
+Guess the key of a MIDI clip from its notes and make it the key of its track's clock.
+
+```
+signalbox clocks key-from-clip <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, a tune that sits on A, C and E reads as A minor:
+
+```sh
+signalbox clocks key-from-clip drums c1
+```
+
 ### signalbox clocks set-tempo-changes
 
 Set every tempo along a clock: speed-ups, slow-downs and ramps.

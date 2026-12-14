@@ -163,6 +163,14 @@ describe("clocks.chordsFromClip", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.chordsFromClip", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.keyFromClip", () => {
+  test("example: A tune that sits on A, C and E reads as A minor", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":2,"pitch":57},{"start":2,"length":1,"pitch":59},{"start":3,"length":1,"pitch":60},{"start":4,"length":1,"pitch":62},{"start":5,"length":1,"pitch":64},{"start":6,"length":0.5,"pitch":65},{"start":6.5,"length":0.5,"pitch":67},{"start":7,"length":1,"pitch":69},{"start":0,"length":4,"pitch":52},{"start":4,"length":4,"pitch":45}]}}], (s) => expectResult(s, "clocks.keyFromClip", {"track":"drums","clip":"c1"}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"key":{"root":9,"scale":"minor","name":"A Minor"}}, ["/key/root","/key/scale"])));
+  test("emits clocks.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":2,"pitch":57},{"start":2,"length":1,"pitch":59},{"start":3,"length":1,"pitch":60},{"start":4,"length":1,"pitch":62},{"start":5,"length":1,"pitch":64},{"start":6,"length":0.5,"pitch":65},{"start":6.5,"length":0.5,"pitch":67},{"start":7,"length":1,"pitch":69},{"start":0,"length":4,"pitch":52},{"start":4,"length":4,"pitch":45}]}}], (s) => expectEvent(s, "clocks.keyFromClip", {"track":"drums","clip":"c1"}, "clocks.changed")));
+  test("example: One note says too little", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":60}]}}], (s) => expectError(s, "clocks.keyFromClip", {"track":"drums","clip":"c1"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.keyFromClip", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.keyFromClip", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.setTempoChanges", () => {
   test("example: Ramp clock a from 120 to 140 over eight bars", () => withServer([], (s) => expectResult(s, "clocks.setTempoChanges", {"clock":"a","tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140,"ramp":false}]}, ["/id","/tempos"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTempoChanges", {"clock":"a","tempos":[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]}, "clocks.changed")));

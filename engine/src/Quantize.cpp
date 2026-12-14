@@ -530,4 +530,35 @@ std::vector<ChordPoint> chordsFromNotes(const std::vector<ClipNote>& notes) {
     return out;
 }
 
+bool keyFromNotes(const std::vector<ClipNote>& notes, int& root, bool& minor) {
+    static constexpr double kMajor[12] = {6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88};
+    static constexpr double kMinor[12] = {6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17};
+    double held[12] = {};
+    int names = 0;
+    for (const auto& n : notes) {
+        if (!(n.length > 0) || !std::isfinite(n.length)) continue;
+        double& h = held[((n.pitch % 12) + 12) % 12];
+        if (h == 0.0) ++names;
+        h += std::min(n.length, 8.0);
+    }
+    if (names < 3) return false;
+    auto fit = [&](const double* profile, int tonic) {
+        double meanH = 0.0, meanP = 0.0;
+        for (int i = 0; i < 12; ++i) meanH += held[i] / 12.0, meanP += profile[i] / 12.0;
+        double top = 0.0, a = 0.0, b = 0.0;
+        for (int i = 0; i < 12; ++i) {
+            const double h = held[(tonic + i) % 12] - meanH, p = profile[i] - meanP;
+            top += h * p, a += h * h, b += p * p;
+        }
+        return a > 0.0 ? top / std::sqrt(a * b) : -1.0;
+    };
+    double best = -2.0;
+    for (int tonic = 0; tonic < 12; ++tonic)
+        for (int m = 0; m < 2; ++m) {
+            const double r = fit(m ? kMinor : kMajor, tonic);
+            if (r > best + 1e-12) best = r, root = tonic, minor = m == 1;
+        }
+    return true;
+}
+
 }  // namespace signalbox

@@ -32,6 +32,17 @@ await sb.clocks.setKey({ clock: 'A' });                           // no key
 signalbox clocks set-key a --root 2 --scale minor
 ```
 
+To have the key worked out from what is played, right-click a MIDI clip and choose **Set the key from its
+notes**. It weighs how long each note name sounds against every major and minor key and sets the best fit
+on the track's clock. A relative major and minor share their notes (C major and A minor), so that choice
+leans on which notes are held longest: check it by ear, and set the other one by hand when it is wrong.
+The clip needs notes of three different names.
+
+```js
+const clock = await sb.clocks.keyFromClip({ track: 'keys', clip: 'c3' });
+console.log(clock.key.name); // "A Minor"
+```
+
 `root` is 0 for C up to 11 for B. Scales: `major`, `minor`, `dorian`, `phrygian`, `lydian`, `mixolydian`,
 `harmonicMinor`, `melodicMinor`, `locrian`, `majorPentatonic`, `minorPentatonic`, `blues`, `wholeTone`,
 `chromatic`. The list lives in `engine/include/signalbox/Scales.h` and is shared by the Scale effect, the
