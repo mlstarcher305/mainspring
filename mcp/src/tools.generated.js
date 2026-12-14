@@ -2434,6 +2434,54 @@ export const tools = [
     }
   },
   {
+    "name": "clips_rotate",
+    "method": "clips.rotate",
+    "description": "Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.\n\nEvery note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A pattern turned one quarter later): {\"track\":\"drums\",\"clip\":\"c1\",\"by\":1}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The track's id."
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clip's id."
+        },
+        "by": {
+          "type": "number",
+          "minimum": -256,
+          "maximum": 256,
+          "description": "Quarters to turn the notes by: positive is later, negative earlier."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxItems": 100000,
+          "description": "Indices into the clip's notes to work on. Leave out for every note."
+        }
+      },
+      "required": [
+        "track",
+        "clip",
+        "by"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clips_fitToChords",
     "method": "clips.fitToChords",
     "description": "Fit a MIDI clip's notes to the chords along its track's clock.\n\nEach note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A line over C then F): {\"track\":\"drums\",\"clip\":\"c1\"}",

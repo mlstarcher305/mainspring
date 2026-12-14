@@ -2262,6 +2262,23 @@ export type ClipsThinResult = {
     removed: number;
     clip: Clip;
 };
+/** Parameters of clips.rotate. */
+export interface ClipsRotateParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** Quarters to turn the notes by: positive is later, negative earlier. */
+    by: number;
+    /** Indices into the clip's notes to work on. Leave out for every note. */
+    notes?: number[];
+}
+/** Result of clips.rotate. */
+export type ClipsRotateResult = {
+    /** How many notes moved. */
+    moved: number;
+    clip: Clip;
+};
 /** Parameters of clips.fitToChords. */
 export interface ClipsFitToChordsParams {
     /** The track's id. */
@@ -5182,6 +5199,10 @@ export interface Methods {
         params: ClipsThinParams;
         result: ClipsThinResult;
     };
+    "clips.rotate": {
+        params: ClipsRotateParams;
+        result: ClipsRotateResult;
+    };
     "clips.fitToChords": {
         params: ClipsFitToChordsParams;
         result: ClipsFitToChordsResult;
@@ -6564,6 +6585,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         thin: (params: ClipsThinParams) => Promise<ClipsThinResult>;
+        /**
+         * Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.
+         * Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        rotate: (params: ClipsRotateParams) => Promise<ClipsRotateResult>;
         /**
          * Fit a MIDI clip's notes to the chords along its track's clock.
          * Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.

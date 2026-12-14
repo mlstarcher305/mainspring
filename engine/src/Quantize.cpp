@@ -398,6 +398,24 @@ int keepNoteLine(std::vector<ClipNote>& notes, const std::vector<int>& which, No
     return removed;
 }
 
+int rotateNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double by, double span) {
+    if (!std::isfinite(by) || !std::isfinite(span) || !(span > 1.0 / 64.0)) return 0;
+    by = std::fmod(by, span);
+    if (std::abs(by) < 1e-9) return 0;
+    int moved = 0;
+    for (size_t i : chosenNotes(notes, which)) {
+        ClipNote& n = notes[i];
+        if (n.start < 0.0 || n.start >= span) continue;
+        double at = std::fmod(n.start + by, span);
+        if (at < 0.0) at += span;
+        if (span - at < 1e-9) at = 0.0;
+        n.start = at;
+        n.length = std::max(std::min(n.length, span - at), 1.0 / 1024.0);
+        ++moved;
+    }
+    return moved;
+}
+
 int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, NoteThin keep, double offset) {
     auto chosen = chosenNotes(notes, which);
     std::vector<bool> gone(notes.size(), false);

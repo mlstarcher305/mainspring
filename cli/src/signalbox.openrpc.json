@@ -7524,6 +7524,181 @@
       ]
     },
     {
+      "name": "clips.rotate",
+      "summary": "Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.",
+      "description": "Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "by",
+          "description": "Quarters to turn the notes by: positive is later, negative earlier.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": -256,
+            "maximum": 256
+          }
+        },
+        {
+          "name": "notes",
+          "description": "Indices into the clip's notes to work on. Leave out for every note.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxItems": 100000
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "moved",
+            "clip"
+          ],
+          "properties": {
+            "moved": {
+              "type": "integer",
+              "description": "How many notes moved."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A pattern turned one quarter later",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "by",
+              "value": 1
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 36,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 3,
+                    "length": 0.5,
+                    "pitch": 38,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "moved": 2,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 36,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 38,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/moved",
+            "/clip/notes/0/start",
+            "/clip/notes/1/start"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "by",
+              "value": 1
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "clips.fitToChords",
       "summary": "Fit a MIDI clip's notes to the chords along its track's clock.",
       "description": "Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.",

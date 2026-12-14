@@ -2407,6 +2407,57 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "rotate",
+    "method": "clips.rotate",
+    "summary": "Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.",
+    "description": "Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "by",
+        "flag": "by",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "Quarters to turn the notes by: positive is later, negative earlier."
+      },
+      {
+        "name": "notes",
+        "flag": "notes",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Indices into the clip's notes to work on. Leave out for every note."
+      }
+    ],
+    "example": {
+      "name": "A pattern turned one quarter later",
+      "argv": [
+        "clips",
+        "rotate",
+        "drums",
+        "c1",
+        "1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "fit-to-chords",
     "method": "clips.fitToChords",
     "summary": "Fit a MIDI clip's notes to the chords along its track's clock.",

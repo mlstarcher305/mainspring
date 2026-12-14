@@ -4508,6 +4508,94 @@ await ms.clips.thin({ track: "drums", clip: "nope" });
 // error 1001
 ```
 
+### clips.rotate
+
+Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other. Every note (or each of `notes`) starts `by` quarters later, or earlier when `by` is negative, and a note pushed past the end of the clip's content (its loop, when it loops) comes round to the front. The pattern keeps its length and its notes while its downbeat moves: a hat pattern turned by a sixteenth, a riff that starts on its second beat. A note that would pass the end is cut there. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `by` | `number` | yes | Quarters to turn the notes by: positive is later, negative earlier. (≥ -256, ≤ 256) |
+| `notes` | `number[]` | no | Indices into the clip's notes to work on. Leave out for every note. (each ≥ 0) |
+
+Result: `{ /** How many notes moved. */ moved: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A pattern turned one quarter later (after clips.addMidi):
+
+```ts
+await ms.clips.rotate({ track: "drums", clip: "c1", by: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.rotate",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "by": 1
+  }
+}
+```
+
+```json
+{
+  "moved": 2,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 1,
+        "length": 0.5,
+        "pitch": 36,
+        "velocity": 0.8
+      },
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 38,
+        "velocity": 0.8
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.rotate({ track: "drums", clip: "nope", by: 1 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.rotate",
+  "params": {
+    "track": "drums",
+    "clip": "nope",
+    "by": 1
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.fitToChords
 
 Fit a MIDI clip's notes to the chords along its track's clock. Each note moves to the nearest tone of the chord in force where the note starts, on the clock the clip's track follows (ties go down; a slash chord's bass note counts as a tone). A melody or a bass line written over one progression is made to fit another this way. Notes before the first chord and under `N.C.` stay. The Scale MIDI effect does the same to notes as they are played; this writes it into the clip. One undo step. Refused when the clock has no chords.

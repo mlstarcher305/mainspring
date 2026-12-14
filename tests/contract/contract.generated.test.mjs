@@ -431,6 +431,14 @@ describe("clips.thin", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.thin", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.rotate", () => {
+  test("example: A pattern turned one quarter later", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36,"velocity":0.8},{"start":3,"length":0.5,"pitch":38,"velocity":0.8}]}}], (s) => expectResult(s, "clips.rotate", {"track":"drums","clip":"c1","by":1}, {"moved":2,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":4,"notes":[{"start":1,"length":0.5,"pitch":36,"velocity":0.8},{"start":0,"length":0.5,"pitch":38,"velocity":0.8}]}}, ["/moved","/clip/notes/0/start","/clip/notes/1/start"])));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36,"velocity":0.8},{"start":3,"length":0.5,"pitch":38,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.rotate", {"track":"drums","clip":"c1","by":1}, "clips.changed")));
+  test("example: An unknown clip is not found", () => withServer([], (s) => expectError(s, "clips.rotate", {"track":"drums","clip":"nope","by":1}, 1001)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.rotate", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.rotate", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.fitToChords", () => {
   test("example: A line over C then F", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C F"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":62,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":4,"length":1,"pitch":64,"velocity":0.8},{"start":5,"length":1,"pitch":67,"velocity":0.8}]}}], (s) => expectResult(s, "clips.fitToChords", {"track":"drums","clip":"c1"}, {"changed":3,"clip":{"id":"c1","type":"midi","name":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":60,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":4,"length":1,"pitch":65,"velocity":0.8},{"start":5,"length":1,"pitch":65,"velocity":0.8}]}}, ["/changed","/clip/notes/0/pitch","/clip/notes/2/pitch","/clip/notes/3/pitch"])));
   test("emits clips.changed", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C F"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":1,"pitch":62,"velocity":0.8},{"start":1,"length":1,"pitch":64,"velocity":0.8},{"start":4,"length":1,"pitch":64,"velocity":0.8},{"start":5,"length":1,"pitch":67,"velocity":0.8}]}}], (s) => expectEvent(s, "clips.fitToChords", {"track":"drums","clip":"c1"}, "clips.changed")));

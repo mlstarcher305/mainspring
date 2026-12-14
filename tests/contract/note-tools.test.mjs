@@ -284,3 +284,20 @@ test('velocity accents lift the beats, or only each bar\'s first beat', () =>
     [0.8, 0.5, 0.5, 0.8, 0.5].forEach((v, i) => near(bars.clip.notes[i].velocity, v));
     assert.equal((await s.rpc('clips.setVelocities', { ...args, accent: 2 })).error?.code, -32602);
   }));
+
+test('rotate turns a pattern round its clip and one undo turns it back', () =>
+  withServer([], async (s) => {
+    const kit = await ok(s, 'tracks.add', { kind: 'midi', name: 'Kit' });
+    const hit = (start, pitch) => ({ start, length: 0.5, pitch, velocity: 0.8 });
+    const clip = await ok(s, 'clips.addMidi', { track: kit.id, start: 0, length: 4, notes: [hit(0, 36), hit(1, 38), hit(3.5, 42)] });
+    const args = { track: kit.id, clip: clip.id };
+    const later = await ok(s, 'clips.rotate', { ...args, by: 0.5 });
+    assert.equal(later.moved, 3);
+    assert.deepEqual(later.clip.notes.map((n) => [n.start, n.pitch]), [[0.5, 36], [1.5, 38], [0, 42]]);
+    await ok(s, 'project.undo', {});
+    const earlier = await ok(s, 'clips.rotate', { ...args, by: -1, notes: [0] });
+    assert.equal(earlier.moved, 1);
+    assert.equal(earlier.clip.notes[0].start, 3);
+    assert.equal((await ok(s, 'clips.rotate', { ...args, by: 4 })).moved, 0, 'a full turn changes nothing');
+    assert.equal((await s.rpc('clips.rotate', args)).error?.code, -32602);
+  }));

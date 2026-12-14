@@ -1997,6 +1997,14 @@ int Session::keepClipNoteLine(const std::string& trackId, const std::string& cli
                          [&](std::vector<ClipNote>& notes) { return keepNoteLine(notes, which, line); });
 }
 
+int Session::rotateClipNotes(const std::string& trackId, const std::string& clipId, double by, const std::vector<int>& which) {
+    TrackModel* m = findModel(trackId);
+    const Clip* c = m ? findClip(m->clips, clipId) : nullptr;
+    if (!c || c->type != Clip::Type::Midi) return -1;
+    const double span = c->loopLength > 0 ? c->loopLength : c->offset + c->length;
+    return editClipNotes(trackId, clipId, "Rotate", [&](std::vector<ClipNote>& notes) { return rotateNotes(notes, which, by, span); });
+}
+
 int Session::thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which) {
     const TrackModel* m = findModel(trackId);
     double offset = 0.0;

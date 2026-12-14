@@ -121,6 +121,13 @@ int joinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {});
 enum class NoteLine { Top, Bottom };
 int keepNoteLine(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteLine line = NoteLine::Top);
 
+// Rotate: every note starts `by` quarters later (earlier when negative) and
+// a note pushed past `span` comes round to the front, so a pattern keeps its
+// length and its notes while its downbeat moves. `span` is the length of
+// the clip's content (its loop, when it loops) and must be above 0. A note's
+// length is cut where it would pass the end. Returns how many notes moved.
+int rotateNotes(std::vector<ClipNote>& notes, const std::vector<int>& which, double by, double span);
+
 // Thin a part out. EveryOther: the notes worked on are taken place by place
 // (notes starting within 1/64 of a quarter of each other are one place, so
 // a chord stays whole) and every second place goes, the first stays.

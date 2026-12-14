@@ -676,3 +676,34 @@ TEST_CASE("velocity accents lift the notes on the beat and soften the rest") {
     CHECK(bars[1].velocity == doctest::Approx(0.8));
     CHECK(bars[2].velocity == doctest::Approx(0.5));
 }
+
+TEST_CASE("rotate: notes move round the clip and come in at the other end") {
+    using namespace signalbox;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    std::vector<ClipNote> notes = {note(0.0, 0.5, 36), note(1.0, 0.5, 38), note(3.5, 0.5, 42)};
+    CHECK(rotateNotes(notes, {}, 0.5, 4.0) == 3);
+    CHECK(notes[0].start == doctest::Approx(0.5));
+    CHECK(notes[1].start == doctest::Approx(1.5));
+    CHECK(notes[2].start == doctest::Approx(0.0));
+    CHECK(rotateNotes(notes, {}, -0.5, 4.0) == 3);
+    CHECK(notes[0].start == doctest::Approx(0.0));
+    CHECK(notes[2].start == doctest::Approx(3.5));
+    // A long note that lands near the end is cut there; a full turn moves nothing.
+    std::vector<ClipNote> held = {note(0.0, 2.0, 60)};
+    CHECK(rotateNotes(held, {}, 3.0, 4.0) == 1);
+    CHECK(held[0].start == doctest::Approx(3.0));
+    CHECK(held[0].length == doctest::Approx(1.0));
+    CHECK(rotateNotes(held, {}, 4.0, 4.0) == 0);
+    CHECK(rotateNotes(held, {}, 1.0, 0.0) == 0);
+    // Only the chosen notes.
+    std::vector<ClipNote> two = {note(0.0, 0.5, 36), note(1.0, 0.5, 38)};
+    CHECK(rotateNotes(two, {1}, 1.0, 4.0) == 1);
+    CHECK(two[0].start == doctest::Approx(0.0));
+    CHECK(two[1].start == doctest::Approx(2.0));
+}

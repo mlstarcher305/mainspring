@@ -995,6 +995,25 @@ Example, eighths become quarters:
 signalbox clips thin drums c1
 ```
 
+### signalbox clips rotate
+
+Rotate a MIDI clip's notes: all start later or earlier, and those pushed off one end come round to the other.
+
+```
+signalbox clips rotate <track> <clip> <by> [--notes <json>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<by>` (number): Quarters to turn the notes by: positive is later, negative earlier.
+- `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
+
+Example, a pattern turned one quarter later:
+
+```sh
+signalbox clips rotate drums c1 1
+```
+
 ### signalbox clips fit-to-chords
 
 Fit a MIDI clip's notes to the chords along its track's clock.

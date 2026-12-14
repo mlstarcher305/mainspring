@@ -1687,6 +1687,16 @@ void PianoRoll::showTools() {
         m.addSubMenu("Add a harmony", harmony);
     }
     {
+        // Ids 246..249: the pattern turned round its clip; what leaves one end comes in at the other.
+        juce::PopupMenu rotate;
+        rotate.addItem(246, "A grid step later");
+        rotate.addItem(247, "A grid step earlier");
+        rotate.addSeparator();
+        rotate.addItem(248, "A beat later");
+        rotate.addItem(249, "A beat earlier");
+        m.addSubMenu("Rotate", rotate);
+    }
+    {
         // Ids 240..243: each note again, softer each time, like a delay written into the notes.
         juce::PopupMenu echo;
         echo.addItem(240, "In sixteenths");
@@ -1799,6 +1809,11 @@ void PianoRoll::showTools() {
         }
         if (r == 12) {
             self.session_.fitClipToChords(self.trackId_, self.clipId_, std::vector<int>(self.selected_.begin(), self.selected_.end()));
+            return;
+        }
+        if (r >= 246 && r <= 249) {
+            const double by = (r >= 248 ? 1.0 : step) * (r % 2 == 0 ? 1.0 : -1.0);
+            self.session_.rotateClipNotes(self.trackId_, self.clipId_, by, std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
         if (r >= 240 && r <= 243) {

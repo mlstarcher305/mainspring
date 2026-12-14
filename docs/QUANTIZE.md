@@ -55,6 +55,11 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
   above or below. The thirds and sixths are greyed until the clock has a key. With notes selected only those
   get a harmony. From the API: `clips.harmonize {track, clip, interval?, notes?}`, which returns how many
   notes were added; the new notes follow the old ones in the clip's list.
+- **Rotate.** The whole pattern turns round its clip by a grid step or a beat, later or earlier: every note
+  moves, and one pushed off the end comes in at the front (or the other way). A hat pattern turned by a
+  sixteenth or a riff that starts on its second beat is one click. In a looping clip the notes turn round
+  the loop. From the API: `clips.rotate {track, clip, by, notes?}` with `by` in quarters, negative for
+  earlier.
 - **Echo.** Each note comes again three times, in sixteenths, eighths, dotted eighths or quarters, softer
   each time, like a delay written into the notes, so any one echo can be moved, changed or removed. Echoes
   stop at the end of the clip (or of its loop), and none lands where a note of that pitch already starts.

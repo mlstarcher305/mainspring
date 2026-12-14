@@ -670,6 +670,10 @@ public:
     // Thins a MIDI clip's notes out (thinNotes): every other place, or only
     // the notes on the clock's beats. Returns how many notes went away, -1
     // when it is not a MIDI clip.
+    // Rotates a MIDI clip's notes (rotateNotes) within its content: the loop
+    // when it loops, else offset plus length. Returns how many notes moved,
+    // -1 when it is not a MIDI clip.
+    int rotateClipNotes(const std::string& trackId, const std::string& clipId, double by, const std::vector<int>& which = {});
     int thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which = {});
     // Fit to the chords: moves a MIDI clip's notes onto the chords along its
     // track's clock (see fitNotesToChords). One undo step. Returns how many
