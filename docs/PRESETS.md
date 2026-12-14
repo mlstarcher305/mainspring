@@ -64,6 +64,9 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | FM | Start, Bell, Tubular, Electric bass, Slap bass, Clav, Brass, Glass pad, Buzz lead |
 | Supersaw | Start, Trance lead, Pluck, Big chords, Slow swell, Hoover-ish, Dark pad, Bass, one voice wide, Thin and mono |
 | Waves | Start, Glass pad, Opening pad, Snarl bass, Hollow lead, Reedy, Pluck, Slow sweep, Pure with a floor |
+| Sync | Sync lead, Tearing, Talking, Rising, Hard pluck, Glass organ, Slow growl, Plain sine |
+| Phase | Digital brass, Glass keys, Hollow lead, Snap bass, Opening pad, Thin reed, Bell tone, Pure tone |
+| West Coast | Wooden pluck, Bongo, Metal bar, Growling drone, Hollow organ, Folded bass, Glass drops, Pure sine |
 | Choir | Ah, Ooh pad, Boys' choir, Monks, Wandering vowels, Breathy and close, Solo voice, Ee lead |
 | Guitar | Steel string, Nylon, By the bridge, Palm mute, Harp, Koto, Banjo, Twelve feet of wire |
 | Sitar | Sitar, Tanpura drone, Dry lute, All sympathy, Hard and bright, Soft buzz, Tuned to D, Short and dry |
@@ -78,6 +81,7 @@ Reverb and their presets, "guitar" finds Amp and Rotary.
 | Riser | Four bars up, Eight bars, slow build, One bar whoosh, Fall after the drop, Siren tone, Whistling wind, Two beats in, Throbbing build |
 | Steel Pan | Tenor pan, Lead, bright, Double seconds, Bass pans, Rolled, for long notes, Slow roll, Soft sticks, Hammered |
 | Kalimba | Thumb piano, Mbira with caps, Clean and round, Glassy, Hand on the holes, Slow waver, Short and woody, Long tines |
+| Music Box | Music box, Lullaby, Old and worn, Jewellery box, Glass bells, Single teeth, Big case, Stops with the key |
 | Timpani | Felt mallets, Wooden sticks, Soft and far away, Roll for held keys, Slow funeral roll, Middle of the head, Damped by hand, Long hall notes |
 | Gong | Gong, Tam-tam, Soft boom, Opera gong, falling, Opera gong, rising, Singing bowl, Hard and clangy, Slow swell, Stopped by hand |
 | Hand Drum | Congas, Bongos, Djembe, Tabla, singing, Tabla bass, bending, Muted congas, All slaps, Deep and round |
@@ -121,6 +125,7 @@ The bundled effects have them too:
 | Harmonic Tremolo | Brown amp, Slow throb, Fast shimmer, On the quarter, Eighths, wide, Barely there, Low split, for bass, Side to side |
 | Tilt | Flat, A little brighter, A little darker, Open up, Warm and round, Thin, for behind a voice, Dark and far away, Telephone bright |
 | Graphic EQ | Flat, Smile, Less boom, Less mud, Voice forward, Small speaker, Soft top, Air, Big low end |
+| Dynamic EQ | Tame the harsh notes, Boom on some notes, Boxy when loud, Sibilance, Thump on the hard hits, Snap on the hard hits, Cymbals back when they wash, One ringing note |
 | Duck Delay | Out of the way, Vocal throw, Lead trail, Quick answer, Long tail after, Slap, tucked under, Half ducked, Plain echo |
 | Dub Echo | Dotted eighth dub, Snare throw, Runaway, Worn tape slap, Thin and far, Clean and steady, Triplet skank, All wet, for a send |
 | Taps | Tresillo, Gallop behind the beat, Off beat skank, Swung pairs, Building up, Two slow answers, Scattered wide, Rain, Middle only |
@@ -131,6 +136,7 @@ The bundled effects have them too:
 | Grains | Clean echo, Cloud, Shimmer, Backwards, Half and half, Sinking, Stutter, Fifths climbing, Smear, all wet |
 | Amp | Clean, Edge of breakup, Crunch, Roar, Scooped metal, Jazz box, Bass amp, Dirty organ, Straight to the desk |
 | Gate | Quiet the gaps, Tight drum, Turn down, not off, Chop the tail |
+| Expander | Gentle, Breaths between words, Spill in a tom microphone, Hiss under a guitar, Room out of a snare, Nearly a gate, Only a little |
 | Swell | Volume pedal, Bowed, Just the pick off, Slow pad from chords, Half swell, Only after a gap |
 | Fuzz | Wall of fuzz, Octave up, Dying battery, Dark and thick, Thin rasp, Just a little hair, Synth shredder |
 | Fold | Glass, Just rounded, Bell tones from a sine, Leaning, Torn, Dark growl, A little on top |

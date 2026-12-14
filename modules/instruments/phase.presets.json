@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Digital brass", "values": {} },
+    { "name": "Glass keys", "values": { "wave": 2, "depth": 0.25, "bite": 0.5, "settle": 0.25, "decay": 1.6, "sustain": 0.2, "detune": 4 } },
+    { "name": "Hollow lead", "values": { "wave": 1, "depth": 0.7, "bite": 0.1, "sustain": 0.9, "detune": 9 } },
+    { "name": "Snap bass", "values": { "wave": 0, "depth": 0.3, "bite": 0.7, "settle": 0.15, "decay": 0.4, "sustain": 0.4, "detune": 0, "release": 0.1 } },
+    { "name": "Opening pad", "values": { "wave": 0, "depth": 0.75, "bite": -0.7, "settle": 3, "attack": 0.6, "sustain": 1, "release": 1.5, "detune": 14 } },
+    { "name": "Thin reed", "values": { "wave": 2, "depth": 0.8, "bite": 0, "touch": 0.2, "detune": 2, "sustain": 0.9 } },
+    { "name": "Bell tone", "values": { "wave": 1, "depth": 0.1, "bite": 0.6, "settle": 0.08, "decay": 3, "sustain": 0, "release": 2, "detune": 18 } },
+    { "name": "Pure tone", "values": { "depth": 0, "bite": 0, "touch": 0, "detune": 0, "sustain": 1 } }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Sync lead", "values": {} },
+    { "name": "Tearing", "values": { "pitch": 1, "motion": 2.6, "settle": 1.2, "edge": 0.9, "smooth": 0.3 } },
+    { "name": "Talking", "values": { "pitch": 1.6, "motion": 0, "wobble": 0.7, "rate": 1.2, "edge": 0.1, "smooth": 1 } },
+    { "name": "Rising", "values": { "pitch": 2.4, "motion": -2.2, "settle": 1.5, "edge": 0.5 } },
+    { "name": "Hard pluck", "values": { "pitch": 0.6, "motion": 2.5, "settle": 0.12, "decay": 0.3, "sustain": 0.2, "edge": 0.7, "smooth": 0.5 } },
+    { "name": "Glass organ", "values": { "pitch": 2, "motion": 0, "edge": 0, "smooth": 1, "attack": 0.02, "sustain": 1 } },
+    { "name": "Slow growl", "values": { "pitch": 0.8, "motion": 0.4, "wobble": 0.4, "rate": 0.15, "edge": 1, "smooth": 0.2, "attack": 0.08, "release": 0.6 } },
+    { "name": "Plain sine", "values": { "pitch": 0, "motion": 0, "edge": 0, "smooth": 0 } }
+  ]
+}

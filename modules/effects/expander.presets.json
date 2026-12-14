@@ -1,0 +1,12 @@
+{
+  "format": "signalbox-presets",
+  "presets": [
+    { "name": "Gentle", "values": {} },
+    { "name": "Breaths between words", "values": { "threshold": -34, "ratio": 1.6, "range": 12, "release": 250 } },
+    { "name": "Spill in a tom microphone", "values": { "threshold": -24, "ratio": 3, "range": 30, "attack": 0.5, "release": 180 } },
+    { "name": "Hiss under a guitar", "values": { "threshold": -48, "ratio": 2.5, "range": 24, "attack": 5, "release": 400 } },
+    { "name": "Room out of a snare", "values": { "threshold": -20, "ratio": 2, "range": 18, "attack": 0.3, "release": 90 } },
+    { "name": "Nearly a gate", "values": { "threshold": -36, "ratio": 8, "range": 80, "attack": 1, "release": 80 } },
+    { "name": "Only a little", "values": { "threshold": -30, "ratio": 1.3, "range": 6 } }
+  ]
+}

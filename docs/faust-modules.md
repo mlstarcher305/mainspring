@@ -26,6 +26,9 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | FM | `modules/instruments/fm.dsp` | Two-sine FM synth: glassy bells, basses, clavs and brass, brighter the harder it is played, 8 voices |
 | Supersaw | `modules/instruments/super.dsp` | Seven sawtooth waves a note, apart in pitch and spread left to right, through a filter that can pluck or swell: trance leads and big chords, 8 voices |
 | Waves | `modules/instruments/waves.dsp` | One oscillator whose wave moves between sine, triangle, sawtooth, square and pulse while a note sounds: glassy pads, snarling basses, 8 voices |
+| Sync | `modules/instruments/sync.dsp` | Oscillator sync: a tearing, vocal lead whose colour sweeps while the pitch stays put, 6 voices |
+| Phase | `modules/instruments/phase.dsp` | Phase distortion: a pure tone bent toward a sawtooth, a square or a pulse with no filter, the glassy digital sound of the eighties, 8 voices |
+| West Coast | `modules/instruments/westcoast.dsp` | A sine pushed by a second sine, folded back on itself and let through a gate that closes darker as it gets quieter: woody, hollow plucks and growling drones, 6 voices |
 | Choir | `modules/instruments/choir.dsp` | Sung vowels from ah to oo: three singers a note with breath and vibrato, for pads, choirs and talking leads, 8 voices |
 | Guitar | `modules/instruments/guitar.dsp` | Plucked strings: nylon and steel guitar, harp, koto and banjo, from where and how hard the string is picked, 12 voices |
 | Sitar | `modules/instruments/sitar.dsp` | A buzzing plucked string with strings beside it that ring in sympathy: sitar and tanpura, 8 voices |
@@ -43,6 +46,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Bow | `modules/instruments/bow.dsp` | A single bowed string on the body of a violin, viola, cello or double bass, with bow pressure, rosin scratch and a vibrato on long notes, 4 voices |
 | Steel Pan | `modules/instruments/steelpan.dsp` | The steel drum of Trinidad: sweet, singing notes that bite when hit hard, with a roll for long notes, 10 voices |
 | Kalimba | `modules/instruments/kalimba.dsp` | A thumb piano: round steel notes with a glassy chime, a knock on the box and caps that rattle, 10 voices |
+| Music Box | `modules/instruments/musicbox.dsp` | The steel comb of a music box: tiny bell-like teeth in pairs that shimmer, the click of the pins and a wooden case that sings along, 10 voices |
 | Timpani | `modules/instruments/timpani.dsp` | Orchestral kettledrums that sing a note: soft felt or hard wood, edge or middle of the head, with a roll for held keys, 6 voices |
 | Gong | `modules/instruments/gong.dsp` | A big sheet of metal hit with a mallet: gongs, tam-tams and singing bowls, with a boom first, a bloom after it and a bend as it settles, 4 voices |
 | Hand Drum | `modules/instruments/handdrum.dsp` | Congas, bongos, djembe and tabla tuned to each key: a round open tone, a slap on hard hits, a muting hand and a skin that bends, 8 voices |
@@ -54,6 +58,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | EQ | `modules/effects/eq.dsp` | Low cut, low shelf, mid bell, high shelf, high cut |
 | Tilt | `modules/effects/tilt.dsp` | One knob for brighter or darker: tips the sound around a pivot (tilt, pivot) |
 | Graphic EQ | `modules/effects/graphiceq.dsp` | Ten bands an octave apart, each up or down by itself (31 Hz to 16 kHz, level) |
+| Dynamic EQ | `modules/effects/dynamiceq.dsp` | An EQ band that only moves when that part of the sound is loud: tames a harsh note or a boom when it happens and leaves the rest alone (frequency, sharp, threshold, amount, attack, release, listen) |
 | Compressor | `modules/effects/compressor.dsp` | Stereo-linked compressor with soft knee and mix |
 | Leveler | `modules/effects/leveler.dsp` | Rides the volume slowly toward one level, like a hand on a fader, and waits through silence (target, speed, range, wait) |
 | Tempo Delay | `modules/effects/delay.dsp` | Ping-pong echo synced to the track's own clock |
@@ -99,6 +104,7 @@ and Signalbox reloads it while it plays. They are meant to be read and taken apa
 | Fuzz | `modules/effects/fuzz.dsp` | Fuzz box: a nearly square, buzzing wall of sound with an octave above on top, a sputter that cuts quiet notes out, and a scooped tone |
 | Fold | `modules/effects/fold.dsp` | Wavefolder: folds the tops of the wave back down for glassy, bell-like overtones that move with how loud you play |
 | Gate | `modules/effects/gate.dsp` | Shuts the sound off while it is under a threshold: threshold, range, attack, hold, release |
+| Expander | `modules/effects/expander.dsp` | Turns quiet sound down, more the quieter it is: breaths, spill and hiss sink away without the on and off of a gate (threshold, ratio, range, attack, release) |
 | Swell | `modules/effects/swell.dsp` | Fades in every note, like riding a volume pedal: plucked and struck sounds lose their attack and come up like bowed strings |
 | Utility | `modules/effects/utility.dsp` | Gain, balance, stereo width, mono for the lows, and flip or swap the sides |
 | Mid Side | `modules/effects/midside.dsp` | Sets the middle and the sides of a stereo sound apart: their levels, the lows and the air of the sides, and a listen to either alone |
@@ -240,6 +246,71 @@ down) the line at its start and lets it settle; `wobble` sways it slowly for as 
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressure and timbre on a note (MPE) move that note along the line.
+
+### Sync
+
+The tearing, vocal lead of oscillator sync. A second oscillator runs faster than the note and is thrown back
+to its start every time the note's own cycle comes round. The pitch you hear stays the note, and the second
+oscillator's speed only changes the colour: sweep it and a peak moves up and down through the sound like a
+mouth opening. Up to 6 notes at once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| pitch | 0 to 4 oct | 1.3 | How much faster the second oscillator runs, in octaves above the note |
+| motion | -3 to 3 oct | 1.2 | How far each note starts above (or below) that |
+| settle | 0.01 to 8 s | 0.6 | How long the sweep takes to arrive |
+| edge | 0 to 1 | 0.3 | The second oscillator's wave: 0 = sine (round), 1 = sawtooth (rasping) |
+| smooth | 0 to 1 | 0.7 | Fades the second oscillator toward the end of each cycle so the throw back is not a jump |
+| wobble | 0 to 1 | 0 | How far a slow wobble sways the second oscillator, in octaves |
+| rate | 0.02 to 12 Hz | 0.5 | How fast the wobble is |
+| attack, decay, sustain, release | | 0.005 s, 0.8 s, 0.8, 0.2 s | The loudness envelope |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key, or sliding up it, pushes that note's second oscillator higher on a controller that
+sends those. Automate `pitch` for the classic sweep by hand.
+
+### Phase
+
+Phase distortion, the way some digital synths of the eighties made bright sounds with no filter. A cosine is
+read out at an uneven speed. Read evenly it is a pure tone; hurry through the first part of each cycle and
+dawdle through the rest and it bends toward a sawtooth, a square or a narrow pulse. How uneven the reading is
+has its own envelope, so a note can start bright and settle as if a filter were closing. Up to 8 notes at once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| wave | Sawtooth, Square, Pulse | Sawtooth | What the tone bends toward |
+| depth | 0 to 1 | 0.5 | How far it is bent; 0 is a pure tone with any wave |
+| bite | -1 to 1 | 0.4 | How much further each note starts (under 0, how much less far, so the note opens up) |
+| settle | 0.01 to 8 s | 0.5 | How long that takes to pass |
+| touch | 0 to 1 | 0.5 | How much playing harder bends it further |
+| detune | 0 to 50 cents | 6 | How far apart the two lines of each note are tuned |
+| attack, decay, sustain, release | | 0.003 s, 1 s, 0.7, 0.3 s | The loudness envelope |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key, or sliding up it, bends that note further on a controller that sends those.
+
+### West Coast
+
+The other way to build a synth, from the American west coast of the sixties. Instead of a bright wave with
+the top filtered off, it starts with a sine and adds to it. A second sine pushes the first one's timing for a
+metallic edge, a wavefolder turns the peaks of the wave back on themselves so it grows harmonics, and a
+low-pass gate lets the sound through the way a struck thing sounds: it opens bright and loud and closes darker
+as it gets quieter. The plucks are woody, hollow and bongo-like; held open it drones and growls. Up to 6 notes
+at once.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| fold | 0 to 1 | 0.4 | How far the peaks of the wave are folded back; it folds further while the gate is wide and for hard notes |
+| ratio | 0.25 to 8 | 2 | The second sine's pitch as a multiple of the note; whole numbers stay in tune, others clang |
+| push | 0 to 1 | 0.2 | How hard the second sine pushes the first |
+| ring | 0.02 to 8 s | 0.5 | How long the gate takes to close after each note starts |
+| hold | 0 to 1 | 0 | How far open the gate stays while a key is held: 0 is a pluck, 1 stays wide open |
+| tone | 0 to 1 | 0.7 | How bright the gate is when it is wide open |
+| release | 0.01 to 8 s | 0.3 | How fast the gate closes when the key comes up |
+| volume | -60 to 6 dB | -9 | Output level |
+
+With fold and push at 0 it is a sine. Pressing harder on a key, or sliding up it, folds that note further on a
+controller that sends those. For folding any sound, there is the [Fold](#fold) effect.
 
 ### Choir
 
@@ -525,6 +596,25 @@ along while a note is loud, as on an mbira. Up to 10 notes at once.
 | volume | -60 to 6 dB | -9 | Output level |
 
 Pressing harder on a key (pressure) or sliding up (timbre) brightens that note.
+
+### Music Box
+
+The steel comb of a music box. A pin on the turning drum lifts a tooth and lets it go, and the tooth rings like
+a tiny bell. Each note is two teeth tuned a hair apart, so held notes shimmer. A tooth is a bar held at one
+end, so above its note it chimes at about 6.3 times the pitch for a moment. The pin clicks as it leaves, and
+the wooden case sings along. Up to 10 notes at once; play it high, where music boxes live.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| tooth | 0 to 1 | 0.5 | How bright the chime of each tooth is |
+| ring | 0.2 to 8 s | 2.2 | How long the A above middle C rings; high teeth ring for less time, low ones for more |
+| pair | 0 to 8 Hz | 1.2 | How far apart the two teeth of a note are tuned, as beats a second; 0 is a single tooth |
+| pin | 0 to 1 | 0.3 | The click of the pin leaving the tooth |
+| case | 0 to 1 | 0.4 | How much the wooden case sings along (it rings near 480 and 1150 Hz) |
+| release | 0.01 to 6 s | 1.5 | How fast a note stops when the key comes up; long lets it ring as a box does |
+| volume | -60 to 6 dB | -9 | Output level |
+
+Pressing harder on a key, or sliding up it, brightens that note on a controller that sends those.
 
 ### Timpani
 
@@ -1161,6 +1251,29 @@ EQ when a sound is right but sits too dull or too thin.
 The slope is gentle (6 dB an octave at its steepest, around the pivot), and the full amount is reached about
 three octaves either side.
 
+### Dynamic EQ
+
+An EQ band that only moves when there is something there to move. An ordinary cut at 3 kHz dulls a voice all
+the time to tame the few words that are harsh. This one listens to the band, leaves it alone while it is quiet
+and turns it down as it gets loud. Turned the other way it lifts a band only when the playing is strong there,
+so a kick's thump grows with the hard hits.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| frequency | 30 to 16000 Hz | 3000 | The middle of the band |
+| sharp | 0.5 to 10 | 2 | How narrow the band is |
+| threshold | -70 to 0 dB | -30 | How loud the band must be before anything happens |
+| amount | -18 to 18 dB | -6 | The most the band is moved: under 0 cuts it, over 0 lifts it. It gets there when the band is 12 dB over the threshold |
+| attack | 0.1 to 100 ms | 5 | How fast the band moves when it gets loud |
+| release | 5 to 2000 ms | 120 | How fast it comes back |
+| listen | Everything, The band | Everything | The band by itself, to find the place |
+
+The card shows how far the band is moved at the moment. To set it up, choose "The band" under listen and move
+the frequency until the trouble is all you hear, switch back to Everything, and lower the threshold until the
+band moves only on the notes that need it. With the amount at 0, or while the band is under the threshold, the
+sound passes exactly as it came. Both sides move together. For several bands that are always squeezed, use
+Multiband; for esses alone, the De-esser.
+
 ### Graphic EQ
 
 Ten bands an octave apart, each with its own amount up or down, like the row of sliders on a hi-fi or a stage
@@ -1592,6 +1705,24 @@ and again. A plain tone grows glassy, bell-like overtones that change as the pla
 
 It suits simple sounds best: a sine or triangle from Waves, a bass, an electric piano. Chords turn to noise
 quickly. Automate `fold`, or put a modulator on it, for a sweep no filter makes.
+
+### Expander
+
+Turns quiet sound down, more the quieter it is. A gate is either open or shut, and on a voice or a guitar the
+shutting can be heard. An expander leans on the quiet parts instead, so the breath between words, the spill in
+a drum microphone and the hiss under a held note sink away and the playing itself is not touched.
+
+| Parameter | Range | Default | What it does |
+| --- | --- | --- | --- |
+| threshold | -80 to 0 dB | -40 | Sound louder than this passes as it is |
+| ratio | 1 to 8 | 2 | How hard quieter sound is pushed down: at 2, every dB under the threshold becomes two; 1 does nothing |
+| range | 0 to 80 dB | 40 | The most it ever turns the sound down |
+| attack | 0.1 to 100 ms | 2 | How fast it lets the sound back up |
+| release | 5 to 2000 ms | 150 | How fast it turns the sound down |
+
+The card shows how far the sound is turned down at the moment. Both sides move together. Set the threshold just
+under the quietest playing you want to keep, then raise the ratio until the gaps are as quiet as you want; a
+small range (6 to 12 dB) is the hardest to hear working. For a hard on and off use [Gate](#gate).
 
 ### Gate
 
