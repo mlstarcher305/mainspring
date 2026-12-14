@@ -6241,6 +6241,40 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "to-tracks-by-pitch",
+    "method": "clips.toTracksByPitch",
+    "summary": "Put each pitch of a MIDI clip on a track of its own.",
+    "description": "For every pitch in the clip a copy of the clip's track is made right below it, with its sounds, settings and mix strip and without its clips, named after the track and the note (`Drums C1`), the highest pitch on top. Each gets a clip in the same place holding that pitch's notes as they are heard (loops unrolled). The clip itself stays where it is, so mute or remove it once the new tracks play. Use it to give the kick, the snare and the hats of one drum clip their own tracks and strips. Refused when the clip's notes are all of one pitch or of more than 16. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      }
+    ],
+    "example": {
+      "name": "A kick and a snare each get a track",
+      "argv": [
+        "clips",
+        "to-tracks-by-pitch",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "from-looper",
     "method": "clips.fromLooper",
     "summary": "Keep a Looper's loop as an audio clip.",

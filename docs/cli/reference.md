@@ -2740,6 +2740,23 @@ Example, turn a bell sample into its note on a new track:
 signalbox clips to-midi bells c1
 ```
 
+### signalbox clips to-tracks-by-pitch
+
+Put each pitch of a MIDI clip on a track of its own.
+
+```
+signalbox clips to-tracks-by-pitch <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, a kick and a snare each get a track:
+
+```sh
+signalbox clips to-tracks-by-pitch drums c1
+```
+
 ### signalbox clips from-looper
 
 Keep a Looper's loop as an audio clip.

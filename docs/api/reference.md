@@ -11908,6 +11908,72 @@ await ms.clips.toMidi({ track: "bells", clip: "c1" });
 // error 1004
 ```
 
+### clips.toTracksByPitch
+
+Put each pitch of a MIDI clip on a track of its own. For every pitch in the clip a copy of the clip's track is made right below it, with its sounds, settings and mix strip and without its clips, named after the track and the note (`Drums C1`), the highest pitch on top. Each gets a clip in the same place holding that pitch's notes as they are heard (loops unrolled). The clip itself stays where it is, so mute or remove it once the new tracks play. Use it to give the kick, the snare and the hats of one drum clip their own tracks and strips. Refused when the clip's notes are all of one pitch or of more than 16. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+
+Result: `{ /** The new tracks, from the top: the highest pitch first. */ tracks: TrackId[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `tracks.changed`, `clips.changed`
+
+Example, A kick and a snare each get a track (after clips.addMidi):
+
+```ts
+await ms.clips.toTracksByPitch({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.toTracksByPitch",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "tracks": [
+    "t4",
+    "t3"
+  ]
+}
+```
+
+Example, One pitch is nothing to split (after clips.addMidi):
+
+```ts
+await ms.clips.toTracksByPitch({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.toTracksByPitch",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clips.fromLooper
 
 Keep a Looper's loop as an audio clip. Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.

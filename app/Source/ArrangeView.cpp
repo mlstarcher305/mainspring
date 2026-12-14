@@ -2205,6 +2205,7 @@ private:
             m.addItem(6, "Edit notes...");
             m.addItem(23, "Write its chords to the chord lane");
             m.addItem(24, "Set the key from its notes");
+            m.addItem(36, "Put each pitch on a track of its own");
         }
         {
             // Linked clips share their content: notes for MIDI clips, gain and gain envelope for audio clips of one file.
@@ -2351,6 +2352,11 @@ private:
                 std::string error;
                 const double bpm = s.tempoFromClip(t, clip.id, counts[r - 25], error);
                 safe->owner_.host_.log(bpm > 0.0 ? "Tempo " + juce::String(bpm, 2) + " BPM" : "Couldn't set the tempo: " + juce::String(error));
+            }
+            if (r == 36) {
+                std::string error;
+                const size_t made = s.clipToTracksByPitch(t, clip.id, error).size();
+                safe->owner_.host_.log(made > 0 ? "Made " + juce::String(static_cast<int>(made)) + " tracks" : "Couldn't split by pitch: " + juce::String(error));
             }
             if (r == 24) {
                 std::string error;

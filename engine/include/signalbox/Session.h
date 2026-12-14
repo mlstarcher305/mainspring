@@ -835,6 +835,14 @@ public:
     // keyFromNotes) and makes it the key of the track's clock. One undo step.
     // False with `error` when it is not a MIDI clip or holds too few notes.
     bool keyFromClip(const std::string& trackId, const std::string& clipId, std::string& error);
+    // Puts each pitch of a MIDI clip on a track of its own: a copy of the
+    // clip's track (sounds, settings and strip, no clips) per pitch, named
+    // after the note, right below it, highest first, each with a clip in the
+    // same place holding that pitch's notes as they are heard. The clip
+    // itself stays. Returns the new tracks from the top; empty with `error`
+    // when it is not a MIDI clip or has fewer than 2 or more than 16
+    // pitches. One undo step.
+    std::vector<std::string> clipToTracksByPitch(const std::string& trackId, const std::string& clipId, std::string& error);
     // ---- time edits across the whole arrangement (SessionTimeEdit.cpp).
     // Times are seconds from the timeline start, so tracks on different
     // clocks move together. Each cuts clips that an edge falls inside, then

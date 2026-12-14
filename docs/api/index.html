@@ -144,6 +144,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.normalize">clips.normalize</a>
 <a href="#clips.transients">clips.transients</a>
 <a href="#clips.toMidi">clips.toMidi</a>
+<a href="#clips.toTracksByPitch">clips.toTracksByPitch</a>
 <a href="#clips.fromLooper">clips.fromLooper</a>
 <a href="#clips.slice">clips.slice</a>
 <a href="#clips.peaks">clips.peaks</a>
@@ -6377,6 +6378,45 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;clips.toMidi&quot;,
   &quot;params&quot;: {
     &quot;track&quot;: &quot;bells&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.toTracksByPitch"><h3>clips.toTracksByPitch</h3><p class="sum">Put each pitch of a MIDI clip on a track of its own.</p>
+<p class="desc">For every pitch in the clip a copy of the clip's track is made right below it, with its sounds, settings and mix strip and without its clips, named after the track and the note (`Drums C1`), the highest pitch on top. Each gets a clip in the same place holding that pitch's notes as they are heard (loops unrolled). The clip itself stays where it is, so mute or remove it once the new tracks play. Use it to give the kick, the snare and the hats of one drum clip their own tracks and strips. Refused when the clip's notes are all of one pitch or of more than 16. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The new tracks, from the top: the highest pitch first. */ tracks: TrackId[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A kick and a snare each get a track <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.toTracksByPitch({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.toTracksByPitch&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;tracks&quot;: [
+    &quot;t4&quot;,
+    &quot;t3&quot;
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">One pitch is nothing to split <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.toTracksByPitch({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.toTracksByPitch&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
     &quot;clip&quot;: &quot;c1&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>

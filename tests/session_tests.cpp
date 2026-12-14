@@ -4263,3 +4263,54 @@ TEST_CASE("a section is made twice as long by repeating it and half as long by c
     CHECK(markerAt(tag) == doctest::Approx(sec(12.0)));
     CHECK_FALSE(s.resizeSection("nothing", true, error));
 }
+
+TEST_CASE("each pitch of a clip goes to a track of its own and the clip stays") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Drums");
+    const size_t before = s.state().tracks.size();
+    auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 0.5;
+        n.pitch = pitch;
+        return n;
+    };
+    // A kick on 1 and 3, a snare on 2 and 4, one hat.
+    const std::string clip = s.addMidiClip(track, 4.0, 4.0, {note(0.0, 36), note(1.0, 38), note(2.0, 36), note(3.0, 38), note(0.5, 42)});
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    const std::vector<std::string> made = s.clipToTracksByPitch(track, clip, error);
+    REQUIRE(made.size() == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    const auto tracks = s.state().tracks;
+    REQUIRE(tracks.size() == before + 3);
+    // Right below the track, the highest pitch first.
+    size_t at = 0;
+    while (at < tracks.size() && tracks[at].id != track) ++at;
+    REQUIRE(at + 3 < tracks.size() + 0);
+    const int pitches[] = {42, 38, 36};
+    const char* names[] = {"Drums F#2", "Drums D2", "Drums C2"};
+    const size_t counts[] = {1, 2, 2};
+    for (size_t i = 0; i < 3; ++i) {
+        const auto& t = tracks[at + 1 + i];
+        CHECK(t.id == made[i]);
+        CHECK(t.name == names[i]);
+        REQUIRE(t.clips.size() == 1);
+        CHECK(t.clips[0].start == doctest::Approx(4.0));
+        CHECK(t.clips[0].length == doctest::Approx(4.0));
+        CHECK(t.clips[0].notes.size() == counts[i]);
+        for (const auto& n : t.clips[0].notes) CHECK(n.pitch == pitches[i]);
+    }
+    // The clip itself is untouched.
+    CHECK(tracks[at].clips.size() == 1);
+    CHECK(tracks[at].clips[0].notes.size() == 5);
+
+    s.undo();
+    CHECK(s.state().tracks.size() == before);
+
+    const std::string one = s.addMidiClip(track, 12.0, 4.0, {note(0.0, 36), note(1.0, 36)});
+    CHECK(s.clipToTracksByPitch(track, one, error).empty());
+    CHECK(s.clipToTracksByPitch(track, "nothing", error).empty());
+}

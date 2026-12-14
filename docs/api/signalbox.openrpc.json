@@ -19869,6 +19869,156 @@
       "x-show-lock": true
     },
     {
+      "name": "clips.toTracksByPitch",
+      "summary": "Put each pitch of a MIDI clip on a track of its own.",
+      "description": "For every pitch in the clip a copy of the clip's track is made right below it, with its sounds, settings and mix strip and without its clips, named after the track and the note (`Drums C1`), the highest pitch on top. Each gets a clip in the same place holding that pitch's notes as they are heard (loops unrolled). The clip itself stays where it is, so mute or remove it once the new tracks play. Use it to give the kick, the snare and the hats of one drum clip their own tracks and strips. Refused when the clip's notes are all of one pitch or of more than 16. One undo step.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tracks"
+          ],
+          "properties": {
+            "tracks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TrackId"
+              },
+              "description": "The new tracks, from the top: the highest pitch first."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "tracks.changed",
+        "clips.changed"
+      ],
+      "examples": [
+        {
+          "name": "A kick and a snare each get a track",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 36
+                  },
+                  {
+                    "start": 1,
+                    "length": 0.5,
+                    "pitch": 38
+                  },
+                  {
+                    "start": 2,
+                    "length": 0.5,
+                    "pitch": 36
+                  },
+                  {
+                    "start": 3,
+                    "length": 0.5,
+                    "pitch": 38
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "tracks": [
+                "t4",
+                "t3"
+              ]
+            }
+          },
+          "x-check": [
+            "/tracks"
+          ]
+        },
+        {
+          "name": "One pitch is nothing to split",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 36
+                  }
+                ]
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true
+    },
+    {
       "name": "clips.fromLooper",
       "summary": "Keep a Looper's loop as an audio clip.",
       "description": "Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.",

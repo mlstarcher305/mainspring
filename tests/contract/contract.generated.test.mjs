@@ -1210,6 +1210,15 @@ describe("clips.toMidi", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.toMidi", { notAParam: 1 }, -32602)));
 });
 
+describe("clips.toTracksByPitch", () => {
+  test("example: A kick and a snare each get a track", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36},{"start":1,"length":0.5,"pitch":38},{"start":2,"length":0.5,"pitch":36},{"start":3,"length":0.5,"pitch":38}]}}], (s) => expectResult(s, "clips.toTracksByPitch", {"track":"drums","clip":"c1"}, {"tracks":["t4","t3"]}, ["/tracks"])));
+  test("emits tracks.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36},{"start":1,"length":0.5,"pitch":38},{"start":2,"length":0.5,"pitch":36},{"start":3,"length":0.5,"pitch":38}]}}], (s) => expectEvent(s, "clips.toTracksByPitch", {"track":"drums","clip":"c1"}, "tracks.changed")));
+  test("emits clips.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36},{"start":1,"length":0.5,"pitch":38},{"start":2,"length":0.5,"pitch":36},{"start":3,"length":0.5,"pitch":38}]}}], (s) => expectEvent(s, "clips.toTracksByPitch", {"track":"drums","clip":"c1"}, "clips.changed")));
+  test("example: One pitch is nothing to split", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":0.5,"pitch":36}]}}], (s) => expectError(s, "clips.toTracksByPitch", {"track":"drums","clip":"c1"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.toTracksByPitch", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clips.toTracksByPitch", { notAParam: 1 }, -32602)));
+});
+
 describe("clips.fromLooper", () => {
   test("example: A slot without a Looper has no loop to keep", () => withServer([], (s) => expectError(s, "clips.fromLooper", {"track":"bells","slot":1}, 1004)));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "clips.fromLooper", {}, -32602)));

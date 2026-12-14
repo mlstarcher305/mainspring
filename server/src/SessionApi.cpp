@@ -763,6 +763,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const SessionState s = session_.state();
         return fullTrack(s, track(s, json(id)));
     });
+    api_.on("clips.toTracksByPitch", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        std::string error;
+        const std::vector<std::string> made = session_.clipToTracksByPitch(t, c, error);
+        if (made.empty()) throw ApiError(errc::InvalidValue, error, json{{"track", t}, {"clip", c}});
+        return json{{"tracks", made}};
+    });
     api_.on("tracks.remove", [this](const json& p, CallContext&) {
         track(session_.state(), p["track"]);
         session_.removeTrack(p["track"].get<std::string>());
