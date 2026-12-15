@@ -1052,6 +1052,25 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         for (const auto& c : changed) out.push_back({{"id", c.id}, {"role", c.role}, {"gain", c.gain}});
         return json{{"tracks", out}};
     });
+    // The same balance by ear: a silent render in the background, then the faders in one undo step.
+    const auto listenJson = [](const Session::ListenStatus& st) {
+        json heard = json::array();
+        for (const auto& t : st.tracks)
+            heard.push_back({{"id", t.id}, {"role", t.role}, {"loudness", std::round(t.loudness * 100.0) / 100.0}, {"gain", std::round(double(t.gain) * 1000.0) / 1000.0}, {"changed", t.changed}});
+        return json{{"running", st.running}, {"finished", st.finished}, {"progress", st.progress}, {"error", st.error}, {"tracks", heard}};
+    };
+    api_.on("tracks.levelByListening", [this, listenJson](const json& p, CallContext&) {
+        std::vector<std::string> ids;
+        if (p.contains("tracks"))
+            for (const auto& id : p["tracks"]) {
+                track(session_.state(), id);
+                ids.push_back(id.get<std::string>());
+            }
+        std::string error;
+        if (!session_.levelByListening(ids, error)) throw ApiError(errc::InvalidValue, error);
+        return listenJson(session_.listenStatus());
+    });
+    api_.on("tracks.listening", [this, listenJson](const json&, CallContext&) { return listenJson(session_.listenStatus()); });
     api_.on("tracks.update", [fullTrack, this](const json& p, CallContext&) {
         const SessionState s = session_.state();
         track(s, p["track"]);

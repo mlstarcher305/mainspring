@@ -1738,6 +1738,27 @@ export interface RemoteSample {
   overview?: number[];
 }
 
+/** Where a listen for levels stands (`tracks.levelByListening`). */
+export interface ListenStatus {
+  running: boolean;
+  /** The last listen ended, with levels or an error. */
+  finished: boolean;
+  progress: number;
+  /** Empty unless the listen ended without a balance. */
+  error: string;
+  /** Filled when finished: every track that was heard, in track order. */
+  tracks: Array<{
+    id: TrackId;
+    role: "drums" | "bass" | "lead" | "support";
+    /** How loud the track is before its fader while it plays, in dB (RMS). */
+    loudness: number;
+    /** Where its fader was put. */
+    gain: number;
+    /** Whether that moved the fader. */
+    changed: boolean;
+  }>;
+}
+
 // ---------------------------------------------------------------- methods
 
 /** Parameters of session.hello. */
@@ -2519,6 +2540,18 @@ export type TracksRoughLevelsResult = {
     gain: number;
   }>;
 };
+
+/** Parameters of tracks.levelByListening. */
+export interface TracksLevelByListeningParams {
+  /** The tracks to balance against each other. Default: every track. */
+  tracks?: TrackId[];
+}
+
+/** Result of tracks.levelByListening. */
+export type TracksLevelByListeningResult = ListenStatus;
+
+/** Result of tracks.listening. */
+export type TracksListeningResult = ListenStatus;
 
 /** Parameters of tracks.setInput. */
 export interface TracksSetInputParams {
@@ -3690,6 +3723,12 @@ export type ProjectReviewResult = {
   text: string;
 };
 
+/** Parameters of project.finish. */
+export interface ProjectFinishParams {
+  /** Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false. */
+  listen?: boolean;
+}
+
 /** Result of project.finish. */
 export type ProjectFinishResult = {
   /** What was done, in order. */
@@ -3712,14 +3751,18 @@ export type ProjectFinishResult = {
     percent?: number;
   }>;
   text: string;
+  /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */
+  listening: boolean;
 };
 
 /** Parameters of project.fromChart. */
 export interface ProjectFromChartParams {
-  /** The chart, a row or a section name per line. */
+  /** The chart, a row or a section name per line. A first line with the key, the tempo in BPM and the meter is honoured. */
   text: string;
   /** The clock whose chords to write. Default: the first clock. */
   clock?: ClockId;
+  /** Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false. */
+  listen?: boolean;
 }
 
 /** Result of project.fromChart. */
@@ -3754,6 +3797,8 @@ export type ProjectFromChartResult = {
     percent?: number;
   }>;
   text: string;
+  /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */
+  listening: boolean;
 };
 
 /** Parameters of project.new. */
@@ -6683,6 +6728,8 @@ export interface Methods {
   "tracks.update": { params: TracksUpdateParams; result: TracksUpdateResult };
   "tracks.spreadPans": { params: TracksSpreadPansParams; result: TracksSpreadPansResult };
   "tracks.roughLevels": { params: TracksRoughLevelsParams; result: TracksRoughLevelsResult };
+  "tracks.levelByListening": { params: TracksLevelByListeningParams; result: TracksLevelByListeningResult };
+  "tracks.listening": { params: Record<string, never>; result: TracksListeningResult };
   "tracks.setInput": { params: TracksSetInputParams; result: TracksSetInputResult };
   "slots.set": { params: SlotsSetParams; result: SlotsSetResult };
   "clips.addMidi": { params: ClipsAddMidiParams; result: ClipsAddMidiResult };
@@ -6755,7 +6802,7 @@ export interface Methods {
   "project.get": { params: ProjectGetParams; result: ProjectGetResult };
   "project.describe": { params: Record<string, never>; result: ProjectDescribeResult };
   "project.review": { params: Record<string, never>; result: ProjectReviewResult };
-  "project.finish": { params: Record<string, never>; result: ProjectFinishResult };
+  "project.finish": { params: ProjectFinishParams; result: ProjectFinishResult };
   "project.fromChart": { params: ProjectFromChartParams; result: ProjectFromChartResult };
   "project.new": { params: ProjectNewParams; result: ProjectNewResult };
   "project.templates": { params: Record<string, never>; result: ProjectTemplatesResult };
@@ -7067,7 +7114,7 @@ export interface Events {
 
 export type MethodName = keyof Methods;
 
-export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.keyChords","clocks.progressions","clocks.chordNumerals","clocks.chordChart","clocks.writeChart","clocks.setTuning","clocks.tunings","clocks.setKeyChanges","clocks.setChords","clocks.colourChords","clocks.stepBass","clocks.fitParts","clocks.paceChords","clocks.pushChords","clocks.repeatChords","clocks.writeChords","clocks.chordsFromClip","clocks.chordsFromParts","clocks.keyFromParts","clocks.keyFromClip","clocks.tempoFromClip","clocks.setTempoChanges","clocks.slowEnding","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.duplicate","tracks.transpose","tracks.swapClips","tracks.remove","tracks.removeEmpty","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.spreadPans","tracks.roughLevels","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.glide","clips.legato","clips.fromChords","clips.partsFromChords","clips.addEnding","clips.addCountIn","clips.transpose","clips.mirror","clips.divideNotes","clips.joinNotes","clips.keepLine","clips.thin","clips.foldNotes","clips.applyRhythm","clips.describe","clips.rotate","clips.fitToChords","clips.turnChords","clips.arpeggiate","clips.harmonize","clips.echo","clips.setNoteLengths","clips.setVelocities","clips.scaleNotes","clips.double","clips.humanize","clips.strum","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.readouts","mixer.setParameter","mixer.resetParameters","mixer.varyParameters","mixer.presets","mixer.applyPreset","mixer.stepPreset","mixer.savePreset","mixer.removePreset","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.insertTime","project.deleteTime","project.duplicateTime","project.transpose","project.humanize","project.swing","project.get","project.describe","project.review","project.finish","project.fromChart","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.grant","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.arrange","clips.splitAt","clips.crop","clips.clear","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.repeat","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setColour","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.toTracksByPitch","clips.callAndAnswer","clips.fromLooper","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.writeForm","markers.fromClips","markers.nameByParts","markers.form","markers.outline","markers.update","markers.remove","markers.duplicateSection","markers.fillSections","markers.transposeSection","markers.fadeSection","markers.fadeOutEnding","markers.repeatLifted","markers.addIntro","markers.addBridge","markers.muteTrack","markers.breakDown","markers.stagger","markers.drumFeel","markers.removeSection","markers.moveSection","markers.resizeSection","markers.insertSection","markers.breakBefore","markers.fillBefore","markers.crash","markers.turnaround","markers.pickup","markers.buildInto","markers.scaleVelocities","markers.doubleOctave","markers.swapParts","markers.turnChords","markers.sketchSong","markers.arrangeByName","markers.dynamicsByName","markers.varyByName","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.duplicateGroup","mixer.removeGroup","mixer.learn","mixer.oscControl","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.sources","samples.addRemote","samples.removeRemote","samples.fetch","samples.arrived","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.presets","midifx.applyPreset","midifx.savePreset","midifx.removePreset","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
+export const METHOD_NAMES: MethodName[] = ["session.hello","transport.play","transport.stop","transport.get","transport.record","transport.locate","transport.setLoop","transport.setPunch","transport.setCountIn","transport.setMetronome","clocks.list","clocks.get","clocks.add","clocks.setTempo","clocks.setMeter","clocks.setKey","clocks.keyChords","clocks.progressions","clocks.chordNumerals","clocks.chordChart","clocks.writeChart","clocks.setTuning","clocks.tunings","clocks.setKeyChanges","clocks.setChords","clocks.colourChords","clocks.stepBass","clocks.fitParts","clocks.paceChords","clocks.pushChords","clocks.repeatChords","clocks.writeChords","clocks.chordsFromClip","clocks.chordsFromParts","clocks.keyFromParts","clocks.keyFromClip","clocks.tempoFromClip","clocks.setTempoChanges","clocks.slowEnding","clocks.setMeterChanges","clocks.link","clocks.unlink","tracks.list","tracks.get","tracks.add","tracks.duplicate","tracks.transpose","tracks.swapClips","tracks.remove","tracks.removeEmpty","tracks.move","tracks.freeze","tracks.bounce","tracks.bounceRange","tracks.unfreeze","tracks.update","tracks.spreadPans","tracks.roughLevels","tracks.levelByListening","tracks.listening","tracks.setInput","slots.set","clips.addMidi","clips.addAudio","clips.setNotes","clips.quantize","clips.glide","clips.legato","clips.fromChords","clips.partsFromChords","clips.addEnding","clips.addCountIn","clips.transpose","clips.mirror","clips.divideNotes","clips.joinNotes","clips.keepLine","clips.thin","clips.foldNotes","clips.applyRhythm","clips.describe","clips.rotate","clips.fitToChords","clips.turnChords","clips.arpeggiate","clips.harmonize","clips.echo","clips.setNoteLengths","clips.setVelocities","clips.scaleNotes","clips.double","clips.humanize","clips.strum","clips.move","clips.setLength","clips.remove","mixer.get","mixer.addBus","mixer.removeBus","mixer.updateBus","mixer.setBusSlot","mixer.strip","mixer.setOutput","mixer.setMixTarget","mixer.setSend","mixer.setAutomation","mixer.setAutomationEnabled","mixer.parameters","mixer.readouts","mixer.setParameter","mixer.resetParameters","mixer.varyParameters","mixer.presets","mixer.applyPreset","mixer.stepPreset","mixer.savePreset","mixer.removePreset","export.start","export.get","export.cancel","project.history","project.undo","project.redo","project.insertTime","project.deleteTime","project.duplicateTime","project.transpose","project.humanize","project.swing","project.get","project.describe","project.review","project.finish","project.fromChart","project.new","project.templates","project.saveTemplate","project.save","project.open","theme.list","theme.get","theme.set","theme.save","theme.remove","theme.tokens","theme.check","layout.list","layout.get","layout.set","layout.save","layout.remove","layout.check","extensions.list","extensions.install","extensions.uninstall","extensions.setEnabled","extensions.restart","extensions.grant","extensions.logs","events.subscribe","events.unsubscribe","sync.get","sync.set","clips.trim","clips.split","clips.arrange","clips.splitAt","clips.crop","clips.clear","clips.link","clips.unlink","clips.capture","clips.join","clips.duplicate","clips.repeat","clips.setLoop","clips.setPattern","clips.setFades","clips.crossfade","clips.setWarp","clips.warpToGrid","clips.setGain","clips.setFollowTempo","clips.rename","clips.setMuted","clips.setColour","clips.setLane","clips.comp","clips.setEnvelope","clips.reverse","clips.normalize","clips.transients","clips.toMidi","clips.toTracksByPitch","clips.callAndAnswer","clips.fromLooper","clips.slice","clips.peaks","ports.register","ports.unregister","ports.list","signals.registerType","signals.listTypes","signals.get","signals.set","signals.setLane","project.preload","show.get","show.set","bus.post","clips.setControls","markers.list","markers.add","markers.writeForm","markers.fromClips","markers.nameByParts","markers.form","markers.outline","markers.update","markers.remove","markers.duplicateSection","markers.fillSections","markers.transposeSection","markers.fadeSection","markers.fadeOutEnding","markers.repeatLifted","markers.addIntro","markers.addBridge","markers.muteTrack","markers.breakDown","markers.stagger","markers.drumFeel","markers.removeSection","markers.moveSection","markers.resizeSection","markers.insertSection","markers.breakBefore","markers.fillBefore","markers.crash","markers.turnaround","markers.pickup","markers.buildInto","markers.scaleVelocities","markers.doubleOctave","markers.swapParts","markers.turnChords","markers.sketchSong","markers.arrangeByName","markers.dynamicsByName","markers.varyByName","mixer.controls","mixer.setControl","mixer.pinControl","mixer.unpinControl","mixer.declareControls","mixer.groups","mixer.addGroup","mixer.updateGroup","mixer.duplicateGroup","mixer.removeGroup","mixer.learn","mixer.oscControl","mixer.unlearn","mixer.meters","mixer.resetMeters","mixer.loudness","mixer.spectrum","mixer.setSlotBypass","mixer.setSlotMix","mixer.setSlotSidechain","mixer.moveSlot","mixer.removeSlot","mixer.modulatorTypes","mixer.modulators","mixer.setModulators","mixer.addModulator","mixer.removeModulator","mixer.setModulatorSetting","mixer.routeModulator","kinds.list","kinds.get","kinds.register","kinds.unregister","kinds.setEnabled","kinds.reload","library.list","library.setEnabled","library.reload","library.remove","performance.get","performance.reset","samples.roots","samples.addRoot","samples.removeRoot","samples.scan","samples.sources","samples.addRemote","samples.removeRemote","samples.fetch","samples.arrived","samples.search","samples.get","samples.update","samples.facets","samples.renameCollection","samples.preview","samples.stopPreview","samples.previewState","samples.missing","samples.relink","samples.relinkFound","tracks.setMidiOutput","tracks.playNote","racks.get","racks.set","racks.group","midifx.list","midifx.add","midifx.set","midifx.remove","midifx.move","midifx.setBypass","midifx.setParameter","midifx.presets","midifx.applyPreset","midifx.savePreset","midifx.removePreset","midifx.catalog","mixer.setAutomationMode","mixer.reenableAutomation","mixer.touchControl","mixer.shiftAutomation","mixer.setAutomationFollowsClips","transport.setQuantize","cues.list","cues.add","cues.update","cues.remove","cues.move","cues.fromMarkers","cues.get","cues.go","cues.jump","cues.cancel","drums.get","drums.set","drums.setPad","drums.hit","drums.lights","drums.catalog"];
 export const EVENT_NAMES: EventName[] = ["transport.changed","clocks.tick","clocks.changed","tracks.changed","track.changed","clips.changed","slot.changed","mixer.changed","export.progress","project.changed","recording.finished","session.error","extensions.changed","extensions.log","ports.frame","show.changed","bus.message","theme.changed","layout.changed","markers.changed","performance.dropout","samples.changed","samples.fetchRequested","cues.changed","cues.state","drums.pads"];
 
 // ---------------------------------------------------------------- typed facade
@@ -7417,6 +7464,17 @@ export class GeneratedApi {
      * Errors: NotFound, InvalidValue.
      */
     roughLevels: (params?: TracksRoughLevelsParams): Promise<TracksRoughLevelsResult> => this.caller.call("tracks.roughLevels", params ?? {}),
+    /**
+     * Set the balance of the tracks by listening to the song.
+     * `tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: ask `tracks.listening` until `finished`, which then lists what was heard and where each fader went. The faders move in one undo step ("Levels by listening") and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.
+     * Errors: NotFound, InvalidValue.
+     */
+    levelByListening: (params?: TracksLevelByListeningParams): Promise<TracksLevelByListeningResult> => this.caller.call("tracks.levelByListening", params ?? {}),
+    /**
+     * Get the progress and the result of the current or last listen for levels.
+     * What `tracks.levelByListening` is doing or did: `running` with its `progress` while the song is rendered, then `finished` with the `tracks` that were heard, each with its `role`, its `loudness` before the fader, the `gain` its fader was put at and whether that `changed` it. `error` says why a listen ended without a balance (fewer than two tracks made a sound).
+     */
+    listening: (): Promise<TracksListeningResult> => this.caller.call("tracks.listening", {}),
     /**
      * Choose a track's inputs.
      * Errors: NotFound, ShowLocked.
@@ -8257,13 +8315,13 @@ export class GeneratedApi {
     review: (): Promise<ProjectReviewResult> => this.caller.call("project.review", {}),
     /**
      * Give a sketched song its finishing touches in one step.
-     * Does what `project.review` would send a script to do, for the findings that have one plain answer, as a single undo step ("Finishing touches"). In this order, and each only when it is still to do: the verses and the last chorus are set apart (`markers.varyByName`); when the drums play straight into every section (`noFills`) a fill is written before each section and a crash where the drums start one (`markers.fillBefore`, `markers.crash`); a song that just stops (`abruptEnd`) gets a held last chord of two bars (`clips.addEnding`); the sections are levelled by their names (`markers.dynamicsByName`); and a mix nobody has started gets a first stereo picture and a first balance (`allCentre`: `tracks.spreadPans`; `evenFaders`: `tracks.roughLevels`). `steps` lists what was done, each with the method it stands for and a `count` (changes, clips, notes or tracks, as that method counts them); it is empty, and no undo step is taken, when there was nothing to do, so a second call changes nothing. `findings` and `text` are the review afterwards: what is left is for a person to decide (a tune to write, an empty track, notes that are all hit equally hard). It goes by names, notes and settings, not by listening.
+     * Does what `project.review` would send a script to do, for the findings that have one plain answer, as a single undo step ("Finishing touches"). In this order, and each only when it is still to do: the verses and the last chorus are set apart (`markers.varyByName`); when the drums play straight into every section (`noFills`) a fill is written before each section and a crash where the drums start one (`markers.fillBefore`, `markers.crash`); a song that just stops (`abruptEnd`) gets a held last chord of two bars (`clips.addEnding`); the sections are levelled by their names (`markers.dynamicsByName`); and a mix nobody has started gets a first stereo picture and a first balance (`allCentre`: `tracks.spreadPans`; `evenFaders`: `tracks.roughLevels`). `steps` lists what was done, each with the method it stands for and a `count` (changes, clips, notes or tracks, as that method counts them); it is empty, and no undo step is taken, when there was nothing to do, so a second call changes nothing. `findings` and `text` are the review afterwards: what is left is for a person to decide (a tune to write, an empty track, notes that are all hit equally hard). It goes by names, notes and settings, not by listening. With `listen` the last step, the levels, is done by ear when it is needed: the other steps are made first, then `tracks.levelByListening` starts and `listening` is true; its faders arrive when the render ends, as an undo step of their own ("Levels by listening"), so `findings` may still name `evenFaders` until then. Without it, or while an export or another listen runs, the levels are the rough ones by name.
      * Errors: ShowLocked.
      */
-    finish: (): Promise<ProjectFinishResult> => this.caller.call("project.finish", {}),
+    finish: (params?: ProjectFinishParams): Promise<ProjectFinishResult> => this.caller.call("project.finish", params ?? {}),
     /**
      * Sketch a whole song from a chord chart, on the tracks that are there.
-     * One call from a chart to something to listen to, as a single undo step ("Song from a chart"). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. Set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs the key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read.
+     * One call from a chart to something to listen to, as a single undo step ("Song from a chart"). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. A first line such as `A Minor, 90 BPM, 3/4` (what `clocks.chordChart` writes at the top) sets the clock's key, tempo and meter as part of the same step, each only when the line gives it; without one, set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs a key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read. With `listen` the last step, the levels, is done by ear when it is needed: the other steps are made first, then `tracks.levelByListening` starts and `listening` is true; its faders arrive when the render ends, as an undo step of their own ("Levels by listening"), so `findings` may still name `evenFaders` until then. Without it, or while an export or another listen runs, the levels are the rough ones by name.
      * Errors: NotFound, InvalidValue, ShowLocked.
      */
     fromChart: (params: ProjectFromChartParams): Promise<ProjectFromChartResult> => this.caller.call("project.fromChart", params ?? {}),

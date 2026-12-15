@@ -1275,13 +1275,7 @@ std::vector<std::pair<std::string, float>> Session::spreadPans(const std::vector
     return changed;
 }
 
-std::vector<Session::RoughLevel> Session::roughLevels(const std::vector<std::string>& trackIds, std::string& error, bool apply) {
-    std::vector<RoughLevel> changed;
-    for (const auto& id : trackIds)
-        if (!findModel(id)) {
-            error = "no track '" + id + "'";
-            return changed;
-        }
+std::string Session::balanceRole(const TrackInfo& t) const {
     const auto named = [](const std::string& name, std::initializer_list<const char*> words) {
         std::string lower;
         for (char ch : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
@@ -1289,6 +1283,28 @@ std::vector<Session::RoughLevel> Session::roughLevels(const std::vector<std::str
             if (lower.find(w) != std::string::npos) return true;
         return false;
     };
+    const bool drums = t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id)) || named(t.name, {"kick", "snare", "drum", "kit", "perc", "beat"});
+    bool bass = named(t.name, {"bass", "sub"});
+    if (!drums && !bass && t.kind == "midi") {
+        double sum = 0.0;
+        int count = 0;
+        for (const auto& c : t.clips)
+            for (const auto& n : c.notes) sum += n.pitch, ++count;
+        bass = count > 0 && sum / count < 48.0;
+    }
+    if (drums) return "drums";
+    if (bass) return "bass";
+    if (named(t.name, {"lead", "vox", "vocal", "voice", "melody", "solo"})) return "lead";
+    return "support";
+}
+
+std::vector<Session::RoughLevel> Session::roughLevels(const std::vector<std::string>& trackIds, std::string& error, bool apply) {
+    std::vector<RoughLevel> changed;
+    for (const auto& id : trackIds)
+        if (!findModel(id)) {
+            error = "no track '" + id + "'";
+            return changed;
+        }
     // A part's place in a first balance: the drums and what carries the tune in front, the bass just under
     // them, and everything that accompanies a step further back.
     std::vector<RoughLevel> wanted;
@@ -1297,19 +1313,8 @@ std::vector<Session::RoughLevel> Session::roughLevels(const std::vector<std::str
         if (!trackIds.empty() && std::find(trackIds.begin(), trackIds.end(), t.id) == trackIds.end()) continue;
         if (t.holdsSignal || t.clips.empty()) continue;
         ++withClips;
-        RoughLevel level{t.id, "support", 0.5f};
-        const bool drums = t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id)) || named(t.name, {"kick", "snare", "drum", "kit", "perc", "beat"});
-        bool bass = named(t.name, {"bass", "sub"});
-        if (!drums && !bass && t.kind == "midi") {
-            double sum = 0.0;
-            int count = 0;
-            for (const auto& c : t.clips)
-                for (const auto& n : c.notes) sum += n.pitch, ++count;
-            bass = count > 0 && sum / count < 48.0;
-        }
-        if (drums) level = {t.id, "drums", 0.8f};
-        else if (bass) level = {t.id, "bass", 0.7f};
-        else if (named(t.name, {"lead", "vox", "vocal", "voice", "melody", "solo"})) level = {t.id, "lead", 0.7f};
+        const std::string role = balanceRole(t);
+        const RoughLevel level{t.id, role, role == "drums" ? 0.8f : role == "support" ? 0.5f : 0.7f};
         wanted.push_back(level);
     }
     if (withClips < 2) {

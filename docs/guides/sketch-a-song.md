@@ -149,6 +149,11 @@ const song = await sb.project.fromChart({ text: chart });
 console.log(song.parts, song.steps, song.text);   // which part each track got, what was finished, what is left
 ```
 
+A chart that starts with a line such as `G Major, 96 BPM, 4/4` (which is how `clocks.chordChart` and
+**Copy the chord chart** begin one) brings its key, tempo and meter with it: `project.fromChart` sets them
+on the clock in the same undo step, so the `clocks.setKey` call above is only needed for a chart without
+that line.
+
 In the app: copy the chart, open a template and pick **Sketch a song from the chord chart on the
 clipboard** (right-click the timeline; it is offered while no track has a clip).
 
@@ -252,6 +257,10 @@ All seven come as one call too, which does only what is still to do and takes on
 ```js
 const { steps, text } = await sb.project.finish({});   // steps: what it did; text: what the review still says
 ```
+
+Once the tracks have the instruments they will keep, `sb.project.finish({ listen: true })` sets the levels
+by ear: the last step then starts `tracks.levelByListening`, and `tracks.listening` says when the
+faders have moved.
 
 What the review still lists after these is the tune: the Vocal track is empty (`emptyTracks`) and no part
 carries a melody (`noTune`). Record one, or sketch one as in "A tune and its answer" above.

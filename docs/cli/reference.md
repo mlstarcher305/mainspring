@@ -1024,6 +1024,36 @@ Example, the keys step back behind the drums:
 signalbox tracks rough-levels
 ```
 
+### signalbox tracks level-by-listening
+
+Set the balance of the tracks by listening to the song.
+
+```
+signalbox tracks level-by-listening [--tracks <json>]
+```
+
+- `--tracks` (json): The tracks to balance against each other. Default: every track.
+
+Example, a listen begins:
+
+```sh
+signalbox tracks level-by-listening
+```
+
+### signalbox tracks listening
+
+Get the progress and the result of the current or last listen for levels.
+
+```
+signalbox tracks listening
+```
+
+Example, no listen yet:
+
+```sh
+signalbox tracks listening
+```
+
 ### signalbox tracks set-input
 
 Choose a track's inputs.
@@ -2317,8 +2347,10 @@ signalbox project review
 Give a sketched song its finishing touches in one step.
 
 ```
-signalbox project finish
+signalbox project finish [--listen]
 ```
+
+- `--listen` (boolean): Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false.
 
 Example, a song sketched from a chart gets fills, an ending, levels and a first mix:
 
@@ -2331,11 +2363,12 @@ signalbox project finish
 Sketch a whole song from a chord chart, on the tracks that are there.
 
 ```
-signalbox project from-chart <text> [--clock <string>]
+signalbox project from-chart <text> [--clock <string>] [--listen]
 ```
 
-- `<text>` (string): The chart, a row or a section name per line.
+- `<text>` (string): The chart, a row or a section name per line. A first line with the key, the tempo in BPM and the meter is honoured.
 - `--clock` (string): The clock whose chords to write. Default: the first clock.
+- `--listen` (boolean): Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false.
 
 Example, the band template plays a song of six sections:
 

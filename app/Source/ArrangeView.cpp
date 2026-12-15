@@ -4479,6 +4479,13 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
             if (!error.empty()) safe->host_.log("Levels: " + juce::String(error));
             else safe->host_.log(moved.empty() ? juce::String("The tracks already sit at these levels") : "Set the level of " + juce::String(static_cast<int>(moved.size())) + (moved.size() == 1 ? " track" : " tracks"));
         });
+        // The same by ear: a silent render in the background, then the faders move in one undo step.
+        m.addItem("Set levels by listening", open, false, [safe] {
+            if (!safe) return;
+            std::string error;
+            if (safe->host_.session().levelByListening({}, error)) safe->host_.log("Listening to the song: the faders move when it has been heard");
+            else safe->host_.log("Levels: " + juce::String(error));
+        });
         // The track's own colour: one of the theme's six, or its kind's.
         int colour = -1;
         for (const auto& t : state_.tracks)

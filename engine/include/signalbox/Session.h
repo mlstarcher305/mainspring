@@ -562,6 +562,30 @@ public:
     };
     // With `apply` false nothing moves: the list says what would.
     std::vector<RoughLevel> roughLevels(const std::vector<std::string>& trackIds, std::string& error, bool apply = true);
+    // The same balance by ear. The song is rendered offline, a slice per
+    // idle() like an export, and each track's loudness while it plays is
+    // measured before its fader; the faders are then set so the parts sit as
+    // roughLevels means them to (drums in front, bass and lead just under,
+    // the rest further back) however loud each instrument happens to be. The
+    // loudest fader ends at 0.8. Muted tracks, tracks that stay silent,
+    // signal tracks and tracks without clips are left alone. One undo step
+    // ("Levels by listening") when the render ends. False with `error` when
+    // fewer than two tracks have clips or a render or export is running.
+    struct HeardLevel {
+        std::string id, role;
+        double loudness = -144.0;  // dB, of the track before its fader while it plays
+        float gain = 0.8f;         // where its fader was put
+        bool changed = false;
+    };
+    struct ListenStatus {
+        bool running = false;
+        bool finished = false;  // the last listen ended (with levels or an error)
+        double progress = 0.0;  // 0..1
+        std::string error;
+        std::vector<HeardLevel> tracks;  // filled when finished
+    };
+    bool levelByListening(const std::vector<std::string>& trackIds, std::string& error);
+    ListenStatus listenStatus() const;
     bool setMuted(const std::string& id, bool muted);
     bool setSolo(const std::string& id, bool solo);
     bool setArmed(const std::string& id, bool armed);
@@ -1638,7 +1662,10 @@ public:
     // in a row of chords is not a chord.
     // With `apply` false the chart is only read: true when it could be written, and nothing changes.
     bool writeChordChart(const std::string& clock, const std::string& text, double at, std::vector<std::string>& markers, double& end,
-                         std::string& error, bool apply = true);
+                         std::string& error, bool apply = true, bool header = false);
+    // What a chart's first line says ("G Major, 96 BPM, 3/4", as chordChart writes it): the key, the tempo
+    // and the meter, each left at -1, empty or 0 when the line does not give it. False when there is no such line.
+    static bool chartHeader(const std::string& text, int& root, std::string& scale, double& bpm, int& numerator, int& denominator);
     bool removeMarker(const std::string& id);
     // Bumped by every marker change (to notice them without a listener).
     uint64_t markersGeneration() const { return markersGen_; }
@@ -2065,6 +2092,9 @@ private:
     // before it in time. Returns whether the list changed (bumps cuesGen_).
     bool ensureMarkerCues();
     void exportIdle();
+    void listenIdle();
+    // drums, bass, lead or support: a part's place in a first balance, by its kind, name and notes.
+    std::string balanceRole(const TrackInfo& t) const;
 
     struct TrackModel {
         std::string id;

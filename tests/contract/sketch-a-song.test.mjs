@@ -354,3 +354,27 @@ test('the guide\'s one call from a chart to a song: sections, parts, finishing t
     assert.ok(tracks.every((t) => t.clips.length === 0));
     assert.equal((await ok(s, 'markers.list', {})).markers.length, 0);
   }));
+
+test('a chart\'s first line gives the sketched song its key, tempo and meter, and one undo takes them back', () =>
+  withServer([], async (s) => {
+    await ok(s, 'project.new', { template: 'band' });
+    const before = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === 'A');
+    // No key on the clock, so the numerals can only be read through the chart's own first line.
+    const rows = ['Verse:', 'i | VII | VI | V', 'Chorus:', 'III | VII | i | i'];
+    assert.equal((await s.rpc('project.fromChart', { text: rows.join('\n') })).error?.code, 1004);
+    const song = await ok(s, 'project.fromChart', { text: ['A Minor, 90 BPM, 4/4', '', ...rows].join('\n') });
+    assert.deepEqual(song.markers.map((m) => m.name), ['Verse', 'Chorus']);
+    const after = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === 'A');
+    assert.equal(after.bpm, 90);
+    assert.deepEqual([after.key.root, after.key.scale], [9, 'minor']);
+    assert.deepEqual(after.chords.slice(0, 2).map((c) => c.root), [9, 7]);
+    // The chorus marker sits where bar five starts at the new tempo.
+    assert.ok(Math.abs(song.markers[1].seconds - 16 * 60 / 90) < 1e-6);
+    // What comes back out says the same first line.
+    assert.ok((await ok(s, 'clocks.chordChart', { clock: 'A' })).text.startsWith('A Minor, 90 BPM, 4/4'));
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Song from a chart');
+    await ok(s, 'project.undo', {});
+    const undone = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === 'A');
+    assert.equal(undone.bpm, before.bpm);
+    assert.deepEqual(undone.key ?? null, before.key ?? null);
+  }));

@@ -470,8 +470,64 @@ std::string Session::chordChart(const std::string& clock, bool numerals) const {
     return text;
 }
 
+bool Session::chartHeader(const std::string& text, int& root, std::string& scale, double& bpm, int& numerator, int& denominator) {
+    root = -1;
+    scale.clear();
+    bpm = 0.0;
+    numerator = denominator = 0;
+    auto trim = [](std::string word) {
+        while (!word.empty() && std::isspace(static_cast<unsigned char>(word.back()))) word.pop_back();
+        size_t lead = 0;
+        while (lead < word.size() && std::isspace(static_cast<unsigned char>(word[lead]))) ++lead;
+        return word.substr(lead);
+    };
+    auto lower = [](std::string word) {
+        for (auto& ch : word) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        return word;
+    };
+    // The first line with anything on it.
+    std::string first;
+    for (size_t from = 0; from <= text.size() && first.empty();) {
+        size_t to = text.find_first_of("\r\n", from);
+        if (to == std::string::npos) to = text.size();
+        first = trim(text.substr(from, to - from));
+        from = to + 1;
+    }
+    if (first.find("BPM") == std::string::npos || first.find('|') != std::string::npos) return false;
+    std::string part;
+    for (const char ch : first + ",") {
+        if (ch != ',') {
+            part += ch;
+            continue;
+        }
+        part = trim(part);
+        if (const auto at = part.find("BPM"); at != std::string::npos) {
+            try {
+                const double value = std::stod(part.substr(0, at));
+                if (std::isfinite(value) && value >= 20.0 && value <= 400.0) bpm = value;
+            } catch (...) {
+            }
+        } else if (const auto slash = part.find('/'); slash != std::string::npos && !part.empty() && std::isdigit(static_cast<unsigned char>(part[0]))) {
+            try {
+                const int n = std::stoi(part.substr(0, slash)), d = std::stoi(part.substr(slash + 1));
+                if (n >= 1 && n <= 32 && (d == 1 || d == 2 || d == 4 || d == 8 || d == 16)) numerator = n, denominator = d;
+            } catch (...) {
+            }
+        } else if (const auto space = part.find(' '); space != std::string::npos) {
+            int note = -1;
+            std::string type;
+            const std::string named = lower(trim(part.substr(space + 1)));
+            if (parseChordName(part.substr(0, space), note, type) && type == "maj")
+                for (const auto& s : kScales)
+                    if (named == lower(s.name) || named == lower(s.id)) root = note, scale = s.id;
+        }
+        part.clear();
+    }
+    return true;
+}
+
 bool Session::writeChordChart(const std::string& clock, const std::string& text, double at, std::vector<std::string>& markers,
-                              double& end, std::string& error, bool apply) {
+                              double& end, std::string& error, bool apply, bool header) {
     markers.clear();
     const ClockModel* c = findClockModel(clock);
     if (!c) {
@@ -491,6 +547,14 @@ bool Session::writeChordChart(const std::string& clock, const std::string& text,
             const auto key = info.keyAt(at);
             if (const ScaleDef* scale = key.second.empty() ? nullptr : findScale(key.second)) keyRoot = key.first, keyMask = scale->mask;
         }
+    // A whole song's chart may say its own key, tempo and meter on the first line.
+    int saidRoot = -1, saidNumerator = 0, saidDenominator = 0;
+    std::string saidScale;
+    double saidBpm = 0.0;
+    if (header && chartHeader(text, saidRoot, saidScale, saidBpm, saidNumerator, saidDenominator)) {
+        if (saidNumerator > 0) bar = Meter{saidNumerator, saidDenominator}.quartersPerBar();
+        if (const ScaleDef* scale = saidRoot >= 0 ? findScale(saidScale) : nullptr) keyRoot = saidRoot, keyMask = scale->mask;
+    }
     auto trim = [](std::string line) {
         while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) line.pop_back();
         size_t lead = 0;
@@ -571,6 +635,10 @@ bool Session::writeChordChart(const std::string& clock, const std::string& text,
     }
     if (!apply) return true;
     EditScope editScope(*this, "Chord chart");
+    if (saidBpm > 0.0 && std::abs(saidBpm - c->bpm) > 1e-9) setTempo(clock, saidBpm);
+    if (saidNumerator > 0 && (c->meter.numerator != saidNumerator || c->meter.denominator != saidDenominator))
+        setMeter(clock, saidNumerator, saidDenominator);
+    if (saidRoot >= 0 && !setClockKey(clock, saidRoot, saidScale, error)) return false;
     if (!writeChords(clock, combined, at, end, error)) return false;
     if (sections.empty()) return true;
     const double from = secondsAt(c->id, at), to = secondsAt(c->id, end);

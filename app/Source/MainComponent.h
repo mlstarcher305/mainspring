@@ -246,6 +246,7 @@ private:
     void finishSong() override;
     void songFromChart(const juce::String& chart) override;
     bool exportWatch_ = false;
+    bool listenWatch_ = false;
     std::unique_ptr<ExportPanel> exportPanel_;
     std::vector<std::string> exportBounce_;  // groups to bounce, kept between exports
     void showBusSlotMenu(const std::string& busId, int slot, juce::Component& target);
