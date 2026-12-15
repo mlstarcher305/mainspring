@@ -37,6 +37,9 @@ test('the sketch-a-song guide runs from a template to a finished outline', () =>
       const { removed } = await ok(s, 'markers.breakBefore', { id: m.id, length: 'beat' });
       assert.ok(removed >= 1);
     }
+    const slowed = await ok(s, 'clocks.slowEnding', { clock, bars: 2 });
+    assert.equal(slowed.tempos.length, 3);
+    assert.ok(slowed.tempos[2].bpm < slowed.tempos[0].bpm);
     const ending = await ok(s, 'clips.addEnding', { clock, bars: 2 });
     assert.ok(ending.clips.length >= 3);
     assert.ok(ending.clips.every((c) => c.clip.name === 'Ending'));

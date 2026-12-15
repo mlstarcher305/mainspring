@@ -421,6 +421,24 @@ Example, c G Am F with the bass walking down:
 signalbox clocks step-bass a
 ```
 
+### signalbox clocks fit-parts
+
+Fit every part to the clock's chords, after the chords changed.
+
+```
+signalbox clocks fit-parts <clock> [--from <number>] [--to <number>]
+```
+
+- `<clock>` (string): The clock whose chords and tracks are meant.
+- `--from` (number): Only clips that overlap the stretch from here, in quarters of the clock. Default: every clip.
+- `--to` (number): The end of that stretch.
+
+Example, the bells follow a new chord:
+
+```sh
+signalbox clocks fit-parts b
+```
+
 ### signalbox clocks pace-chords
 
 Spread a clock's chords out or pull them together.
@@ -543,6 +561,24 @@ Example, ramp clock a from 120 to 140 over eight bars:
 
 ```sh
 signalbox clocks set-tempo-changes a '[{"at":0,"bpm":120,"ramp":true},{"at":32,"bpm":140}]'
+```
+
+### signalbox clocks slow-ending
+
+Slow the tempo down over the last bars of the song.
+
+```
+signalbox clocks slow-ending <clock> [--bars <integer>] [--to <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--bars` (integer): How many bars the slowing takes, counted back from the end of the last clip. Default 2.
+- `--to` (number): The tempo at the very end, as a percentage of the tempo where the slowing starts. Default 70.
+
+Example, the last two bars slow to 70 percent:
+
+```sh
+signalbox clocks slow-ending a
 ```
 
 ### signalbox clocks set-meter-changes
@@ -1008,13 +1044,14 @@ signalbox clips legato drums c1
 Write the chords along a track's clock into a new MIDI clip on the track.
 
 ```
-signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <number>]
+signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <number>] [--variation <integer>]
 ```
 
 - `<track>` (string): A track that holds MIDI clips. The chords are those of its clock.
 - `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody"): What to write. Default chords.
 - `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
 - `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
+- `--variation` (integer): For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it.
 
 Example, a bass line under two bars of chords:
 
@@ -3571,6 +3608,23 @@ Example, a bar of silence before the chorus:
 
 ```sh
 signalbox markers break-before m2
+```
+
+### signalbox markers build-into
+
+Make the bars before a marker grow louder, so its section arrives on a build.
+
+```
+signalbox markers build-into <id> [--bars <integer>]
+```
+
+- `<id>` (string): The marker the build leads into.
+- `--bars` (integer): How many bars the build takes. Default 1.
+
+Example, the bar before the chorus grows louder:
+
+```sh
+signalbox markers build-into m2
 ```
 
 ### signalbox markers sketch-song

@@ -911,6 +911,43 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_fitParts",
+    "method": "clocks.fitParts",
+    "description": "Fit every part to the clock's chords, after the chords changed.\n\nClips do not follow the chord lane by themselves: change a chord and the parts written earlier still play the old one. This moves the notes of every MIDI clip on the clock's tracks that play notes (drum tracks are left alone) onto the chords as they are now, the way `clips.fitToChords` does for one clip: each note goes to the nearest tone of the chord in force where it starts. With `from` and `to` only clips that overlap that stretch are done. Linked clips are done once. Notes that step between chord tones land on chord tones too, so a melody comes out plainer; a clip that loops is fitted to the chords under its first pass. One undo step, and none when every note already fits.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The bells follow a new chord): {\"clock\":\"b\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock whose chords and tracks are meant."
+        },
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Only clips that overlap the stretch from here, in quarters of the clock. Default: every clip."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "The end of that stretch."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_paceChords",
     "method": "clocks.paceChords",
     "description": "Spread a clock's chords out or pull them together.\n\nEvery chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A chord every two bars): {\"clock\":\"a\",\"factor\":2}",
@@ -1181,6 +1218,45 @@ export const tools = [
       "required": [
         "clock",
         "tempos"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "clocks_slowEnding",
+    "method": "clocks.slowEnding",
+    "description": "Slow the tempo down over the last bars of the song.\n\nA ritardando for the ending: over the last `bars` bars before the end of the clock's last clip the tempo falls in a straight line to `to` percent of what it is where the slowing starts. It is written as two tempo changes (a ramp), to see and edit with `clocks.setTempoChanges`; clips stay on their quarters and take longer to play. It goes well after `clips.addEnding`, so the held chord arrives late and stays. Refused for a linked clock, for a clock nothing plays on, and when the tempo already changes in or after those bars (take those changes out first, which is also how to undo a slowing by hand). Markers are placed in seconds, so one that lies after the start of the slowing no longer sits on its bar. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The last two bars slow to 70 percent): {\"clock\":\"a\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "bars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "default": 2,
+          "description": "How many bars the slowing takes, counted back from the end of the last clip. Default 2."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 30,
+          "maximum": 95,
+          "default": 70,
+          "description": "The tempo at the very end, as a percentage of the tempo where the slowing starts. Default 70."
+        }
+      },
+      "required": [
+        "clock"
       ],
       "additionalProperties": false
     },
@@ -2423,6 +2499,13 @@ export const tools = [
           "minimum": 0,
           "maximum": 1000000,
           "description": "Where it ends. Default: the end of the bar the last chord starts in."
+        },
+        "variation": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7,
+          "default": 0,
+          "description": "For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it."
         }
       },
       "required": [
@@ -8089,6 +8172,38 @@ export const tools = [
           ],
           "default": "all",
           "description": "What stops. Default all."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "markers_buildInto",
+    "method": "markers.buildInto",
+    "description": "Make the bars before a marker grow louder, so its section arrives on a build.\n\nThe opposite of a break: the music swells into the section. The notes in the last `bars` bars (1 to 4, default 1) of the first clock before the marker get louder as the marker comes closer, from 55 percent of their velocity at the start of the stretch to 110 percent just before the marker. MIDI clips there are cut at the stretch's edges and a linked piece is unlinked, so the same clip elsewhere stays as it was; clips written as a pattern and audio clips are left alone. One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. Calling it again deepens the build.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The bar before the chorus grows louder): {\"id\":\"m2\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The marker the build leads into."
+        },
+        "bars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4,
+          "default": 1,
+          "description": "How many bars the build takes. Default 1."
         }
       },
       "required": [

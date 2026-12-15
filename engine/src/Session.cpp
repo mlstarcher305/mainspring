@@ -832,6 +832,51 @@ bool Session::setClockTuning(const std::string& clock, Tuning tuning, std::strin
     return true;
 }
 
+double Session::slowIntoEnd(const std::string& clock, int bars, double percent, std::string& error) {
+    const ClockModel* c = findClockModel(clock);
+    if (!c) {
+        error = "no clock '" + clock + "'";
+        return -1.0;
+    }
+    if (bars < 1 || bars > 8 || !(percent >= 30.0) || !(percent <= 95.0)) {
+        error = "the slowing takes 1 to 8 bars and ends at 30 to 95 percent of the tempo";
+        return -1.0;
+    }
+    if (!c->linkedTo.empty()) {
+        error = "the clock is linked and takes its tempo from " + c->linkedTo + ": unlink it first";
+        return -1.0;
+    }
+    double end = 0.0;
+    for (const auto& t : tracks_)
+        if (t.clock == c->id)
+            for (const auto& clip : t.clips) end = std::max(end, clipEndQuarter(t, clip));
+    if (!(end > 0.0) || !c->map) {
+        error = "nothing plays on this clock yet";
+        return -1.0;
+    }
+    const int lastBar = c->map->barAt(end - 1e-6);
+    const double from = c->map->barQuarter(std::max(0, lastBar - bars + 1));
+    std::vector<TempoPoint> points = c->map->tempos();
+    for (size_t i = 0; i < points.size(); ++i) {
+        const bool rampsIn = points[i].ramp && i + 1 < points.size() && points[i + 1].quarter > from + 1e-9;
+        if (points[i].quarter > from + 1e-9 || (points[i].ramp && i + 1 == points.size()) || rampsIn) {
+            error = "the tempo already changes in the last bars: take those changes out first";
+            return -1.0;
+        }
+    }
+    const double bpm = c->map->bpmAt(from);
+    const double slow = std::max(20.0, std::round(bpm * percent * 10.0) / 1000.0);
+    if (!points.empty() && std::abs(points.back().quarter - from) < 1e-9) points.back().ramp = true;
+    else points.push_back({from, bpm, true});
+    points.push_back({end, slow, false});
+    EditScope editScope(*this, "Slow down into the end");
+    if (!setTempoMap(c->id, std::move(points))) {
+        error = "the tempo could not be changed";
+        return -1.0;
+    }
+    return from;
+}
+
 std::shared_ptr<const TimeMap> Session::clockMap(const std::string& clock) const {
     const ClockModel* c = findClockModel(clock);
     return c ? c->map : nullptr;
@@ -2120,6 +2165,43 @@ int Session::fitClipToChords(const std::string& trackId, const std::string& clip
     const std::vector<ChordPoint> chords = clock->chords;
     return editClipNotes(trackId, clipId, "Fit to the chords",
                          [&](std::vector<ClipNote>& notes) { return fitNotesToChords(notes, which, chords, offset); });
+}
+
+bool Session::fitPartsToChords(const std::string& clockId, double from, double to, int& clips, int& notes, std::string& error) {
+    clips = notes = 0;
+    const ClockModel* clock = findClockModel(clockId);
+    if (!clock) {
+        error = "no clock '" + clockId + "'";
+        return false;
+    }
+    if (clock->chords.empty()) {
+        error = "the clock has no chords: write some on the chord lane or with clocks.writeChords";
+        return false;
+    }
+    const bool all = !(to > from);
+    const std::vector<ChordPoint> chords = clock->chords;
+    // The clips whose notes would move, one per link.
+    std::vector<std::pair<std::string, std::string>> todo;  // track, clip
+    std::vector<std::string> links;
+    for (const auto& t : tracks_) {
+        if (t.clock != clockId || !transposesWithSong(t.id)) continue;
+        for (const auto& c : t.clips) {
+            if (c.type != Clip::Type::Midi || c.notes.empty()) continue;
+            if (!all && (c.start >= to - 1e-9 || c.start + c.length <= from + 1e-9)) continue;
+            if (!c.link.empty() && std::find(links.begin(), links.end(), c.link) != links.end()) continue;
+            std::vector<ClipNote> trial = c.notes;
+            if (fitNotesToChords(trial, {}, chords, c.start - c.offset) <= 0) continue;
+            if (!c.link.empty()) links.push_back(c.link);
+            todo.emplace_back(t.id, c.id);
+        }
+    }
+    if (todo.empty()) return true;
+    EditScope editScope(*this, "Fit the parts to the chords");
+    for (const auto& [track, clip] : todo) {
+        const int moved = fitClipToChords(track, clip);
+        if (moved > 0) ++clips, notes += moved;
+    }
+    return true;
 }
 
 int Session::turnClipChords(const std::string& trackId, const std::string& clipId, ChordTurn turn, const std::vector<int>& which) {

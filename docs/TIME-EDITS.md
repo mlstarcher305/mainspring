@@ -121,6 +121,12 @@ Right-click a marker:
   clock's beat or bar), so reverb and delay tails ring into the gap. Over the API this is
   `markers.breakBefore` with the marker's `id`, `length` (`bar` or `beat`) and `tracks` (`all`, `drums` or
   `others`); it returns how many pieces were `removed`.
+- **A build into this section** does the opposite: the notes in the bar before the marker (or the two or
+  four bars before it) grow louder as the section comes closer, from a little over half their velocity up
+  to a touch above it. MIDI clips are cut at the edges of that stretch, and a linked piece is unlinked so
+  the same clip elsewhere keeps its dynamics; clips written as a pattern and audio clips stay as they
+  are. Picking it again deepens the build. Over the API this is `markers.buildInto` with the marker's
+  `id` and `bars` (1 to 4, default 1); it returns how many `notes` changed.
 - **Make this section** has **Twice as long** and **Half as long**. Twice as long repeats everything in
   the section straight after it and leaves the marker where it is, so the verse simply goes round again.
   Half as long takes the second half out; the cut sits on the bar line nearest the middle (by the first

@@ -1751,6 +1751,70 @@ await ms.clocks.stepBass({ clock: "a" });
 }
 ```
 
+### clocks.fitParts
+
+Fit every part to the clock's chords, after the chords changed. Clips do not follow the chord lane by themselves: change a chord and the parts written earlier still play the old one. This moves the notes of every MIDI clip on the clock's tracks that play notes (drum tracks are left alone) onto the chords as they are now, the way `clips.fitToChords` does for one clip: each note goes to the nearest tone of the chord in force where it starts. With `from` and `to` only clips that overlap that stretch are done. Linked clips are done once. Notes that step between chord tones land on chord tones too, so a melody comes out plainer; a clip that loops is fitted to the chords under its first pass. One undo step, and none when every note already fits.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock whose chords and tracks are meant. (1 to 64 characters) |
+| `from` | `number` | no | Only clips that overlap the stretch from here, in quarters of the clock. Default: every clip. (≥ 0, ≤ 1000000) |
+| `to` | `number` | no | The end of that stretch. (≥ 0, ≤ 1000000) |
+
+Result: `{ clock: ClockId; /** How many clips had notes moved. */ clips: number; /** How many notes moved. */ notes: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The bells follow a new chord (after clips.addMidi, clocks.writeChords):
+
+```ts
+await ms.clocks.fitParts({ clock: "b" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.fitParts",
+  "params": {
+    "clock": "b"
+  }
+}
+```
+
+```json
+{
+  "clock": "b",
+  "clips": 1,
+  "notes": 2
+}
+```
+
+Example, A clock without chords:
+
+```ts
+await ms.clocks.fitParts({ clock: "b" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.fitParts",
+  "params": {
+    "clock": "b"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.paceChords
 
 Spread a clock's chords out or pull them together. Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.
@@ -2292,6 +2356,94 @@ await ms.clocks.setTempoChanges({ clock: "a", tempos: [{at: 0, bpm: 120, ramp: t
     }
   ]
 }
+```
+
+### clocks.slowEnding
+
+Slow the tempo down over the last bars of the song. A ritardando for the ending: over the last `bars` bars before the end of the clock's last clip the tempo falls in a straight line to `to` percent of what it is where the slowing starts. It is written as two tempo changes (a ramp), to see and edit with `clocks.setTempoChanges`; clips stay on their quarters and take longer to play. It goes well after `clips.addEnding`, so the held chord arrives late and stays. Refused for a linked clock, for a clock nothing plays on, and when the tempo already changes in or after those bars (take those changes out first, which is also how to undo a slowing by hand). Markers are placed in seconds, so one that lies after the start of the slowing no longer sits on its bar. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `bars` | `number` | no | How many bars the slowing takes, counted back from the end of the last clip. Default 2. (≥ 1, ≤ 8) |
+| `to` | `number` | no | The tempo at the very end, as a percentage of the tempo where the slowing starts. Default 70. (≥ 30, ≤ 95) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, The last two bars slow to 70 percent (after clips.addMidi):
+
+```ts
+await ms.clocks.slowEnding({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.slowEnding",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "bar": 1,
+  "beat": 1,
+  "bpm": 120,
+  "id": "a",
+  "link": null,
+  "meter": {
+    "denominator": 4,
+    "numerator": 4
+  },
+  "quarter": 0,
+  "tempos": [
+    {
+      "at": 0,
+      "bpm": 120,
+      "ramp": false
+    },
+    {
+      "at": 8,
+      "bpm": 120,
+      "ramp": true
+    },
+    {
+      "at": 16,
+      "bpm": 84,
+      "ramp": false
+    }
+  ]
+}
+```
+
+Example, Nothing plays on the clock yet:
+
+```ts
+await ms.clocks.slowEnding({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.slowEnding",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+// error 1004
 ```
 
 ### clocks.setMeterChanges
@@ -4693,6 +4845,7 @@ Write the chords along a track's clock into a new MIDI clip on the track. Turns 
 | `part` | `"chords" \| "bass" \| "arpeggio" \| "stabs" \| "offbeat" \| "bassEighths" \| "bassFifths" \| "bassWalk" \| "melody"` | no | What to write. Default chords. (one of "chords", "bass", "arpeggio", "stabs", "offbeat", "bassEighths", "bassFifths", "bassWalk", "melody") |
 | `from` | `number` | no | Where the clip starts, in quarters of the track's clock. Default: the first chord. (≥ 0, ≤ 1000000) |
 | `to` | `number` | no | Where it ends. Default: the end of the bar the last chord starts in. (≥ 0, ≤ 1000000) |
+| `variation` | `number` | no | For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it. (≥ 0, ≤ 7) |
 
 Result: `Clip`
 
@@ -15487,6 +15640,74 @@ await ms.markers.breakBefore({ id: "m9" });
   "jsonrpc": "2.0",
   "id": 1,
   "method": "markers.breakBefore",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.buildInto
+
+Make the bars before a marker grow louder, so its section arrives on a build. The opposite of a break: the music swells into the section. The notes in the last `bars` bars (1 to 4, default 1) of the first clock before the marker get louder as the marker comes closer, from 55 percent of their velocity at the start of the stretch to 110 percent just before the marker. MIDI clips there are cut at the stretch's edges and a linked piece is unlinked, so the same clip elsewhere stays as it was; clips written as a pattern and audio clips are left alone. One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. Calling it again deepens the build.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the build leads into. (1 to 64 characters) |
+| `bars` | `number` | no | How many bars the build takes. Default 1. (≥ 1, ≤ 4) |
+
+Result: `{ notes: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The bar before the chorus grows louder (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.buildInto({ id: "m2" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.buildInto",
+  "params": {
+    "id": "m2"
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m2",
+    "name": "Chorus",
+    "seconds": 4
+  },
+  "notes": 8
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.buildInto({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.buildInto",
   "params": {
     "id": "m9"
   }

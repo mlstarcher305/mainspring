@@ -477,6 +477,15 @@ public:
     // Tempo points may ramp to the next point. Meter points sit on bars,
     // counted from 0.
     bool setTempoMap(const std::string& clock, std::vector<TempoPoint> points);
+    // A ritardando: over the last `bars` (1 to 8) bars before the end of the
+    // clock's last clip the tempo falls in a straight line to `percent` (30
+    // to 95) of what it is where the slowing starts, as two tempo points
+    // (a ramp). Refuses a linked clock, a clock with no clips, and a clock
+    // whose tempo already changes in or after those bars. Markers are in
+    // seconds: one that lies after the start of the slowing no longer sits on
+    // its bar. Returns the quarter the slowing starts at, or -1 and an error.
+    // One undo step, "Slow down into the end".
+    double slowIntoEnd(const std::string& clock, int bars, double percent, std::string& error);
     bool setMeterMap(const std::string& clock, std::vector<MeterPoint> points);
     // The map a clock follows for bars and meters (and tempo, when free).
     std::shared_ptr<const TimeMap> clockMap(const std::string& clock) const;
@@ -717,6 +726,14 @@ public:
     // track's clock (see fitNotesToChords). One undo step. Returns how many
     // moved; -1 when there is no such MIDI clip or the clock has no chords.
     int fitClipToChords(const std::string& trackId, const std::string& clipId, const std::vector<int>& which = {});
+    // The same for every part at once, after the chords changed: each MIDI
+    // clip on the clock's tracks that play notes (not drums) and overlaps
+    // [from, to) quarters (every clip when `to` is not after `from`) has its
+    // notes moved onto the chords. Linked clips are done once. One undo step,
+    // "Fit the parts to the chords"; none when nothing has to move. `clips`
+    // and `notes` count what moved; false with an error when the clock is
+    // unknown or has no chords.
+    bool fitPartsToChords(const std::string& clockId, double from, double to, int& clips, int& notes, std::string& error);
     // Chord inversion on a MIDI clip's notes (see turnChords). One undo step; -1 when there is no such MIDI clip.
     int turnClipChords(const std::string& trackId, const std::string& clipId, ChordTurn turn, const std::vector<int>& which = {});
     // Plays the chords of a MIDI clip one note at a time (see arpeggiateNotes). One undo step; returns how many
@@ -876,7 +893,9 @@ public:
     // the first chord, and a `to` at or before `from` ends with the bar the
     // last chord starts in. One undo step. Returns the clip's id, or empty
     // with `error` (no chords, not a MIDI track, nothing sounds there).
-    std::string clipFromChords(const std::string& trackId, ChordPart part, double from, double to, std::string& error);
+    // `variation` (0 to 7) picks one of eight tunes for the Melody part.
+    std::string clipFromChords(const std::string& trackId, ChordPart part, double from, double to, std::string& error,
+                               int variation = 0);
     // A part on every empty track of a clock from its chords, in one undo
     // step: a bass line on the track named for one, block chords, an arpeggio
     // and a melody sketch on up to three other pitched tracks (a name such as
@@ -998,6 +1017,13 @@ public:
     // stays. Returns how many clips or pieces went, -1 with `error` when the
     // marker is unknown or at the start, 0 when nothing played there.
     int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error);
+    // A build into a section: the notes in the `bars` (1..4) bars of the first
+    // clock before the marker grow louder, from 55 percent of their velocity at
+    // the start to 110 percent just before the marker. MIDI clips there are cut
+    // at the stretch's edges and unlinked; clips written as a pattern stay as
+    // they are. Returns the notes changed, 0 when none play there (no undo
+    // step), or -1 with `error`.
+    int buildIntoSection(const std::string& markerId, int bars, std::string& error);
     // Turns one section, a loop with every part playing, into the sketch of
     // a song: five copies follow it and the six sections are named Intro,
     // Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out

@@ -398,6 +398,75 @@ int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int 
     return removed;
 }
 
+int Session::buildIntoSection(const std::string& markerId, int bars, std::string& error) {
+    const MarkerInfo* marker = nullptr;
+    for (const auto& m : markers_)
+        if (m.id == markerId) marker = &m;
+    if (!marker) {
+        error = "No marker '" + markerId + "'";
+        return -1;
+    }
+    if (bars < 1 || bars > 4) {
+        error = "A build takes 1 to 4 bars";
+        return -1;
+    }
+    const double at = marker->seconds;
+    const auto clocks = state().clocks;
+    double from = -1.0;
+    if (!clocks.empty()) {
+        const auto& info = clocks.front();
+        const double q = quarterAt(info.id, at);
+        const Meter meter = info.map ? info.map->meterAt(std::max(0.0, q - 1e-6)) : Meter{info.numerator, info.denominator};
+        const double span = meter.quartersPerBar() * bars;
+        if (q - span > -1e-9) from = secondsAt(info.id, std::max(0.0, q - span));
+    }
+    if (from < 0.0 || !(at > from + 1e-6)) {
+        error = "There is no room for a build before this marker";
+        return -1;
+    }
+    std::vector<std::string> ids;
+    for (const auto& t : tracks_) ids.push_back(t.id);
+    auto notesClip = [&](const ClipRef& r) -> const Clip* {
+        const TrackModel* m = findModel(r.track);
+        if (!m) return nullptr;
+        for (const auto& c : m->clips)
+            if (c.id == r.clip) return c.type == Clip::Type::Midi && c.pattern.empty() && !c.notes.empty() ? &c : nullptr;
+        return nullptr;
+    };
+    std::vector<ClipRef> touched;
+    for (const auto& r : clipsBetween(ids, from, at))
+        if (notesClip(r)) touched.push_back(r);
+    if (touched.empty()) return 0;  // nothing there: no undo step
+    EditScope editScope(*this, "Build into a section");
+    splitClipsAt(touched, {from, at});
+    int changed = 0;
+    for (const auto& r : clipsBetween(ids, from, at)) {
+        const Clip* c = notesClip(r);
+        const TrackModel* m = findModel(r.track);
+        if (!c || !m) continue;
+        const double qa = quarterAt(m->clock, from), qb = quarterAt(m->clock, at);
+        const double start = c->start, offset = c->offset, end = clipEndQuarter(*m, *c);
+        if (start < qa - 1e-4 || end > qb + 1e-4 || !(qb > qa)) continue;
+        if (!c->link.empty()) unlinkClips({r});
+        const int n = editClipNotes(r.track, r.clip, "Build into a section", [&](std::vector<ClipNote>& notes) {
+            int count = 0;
+            for (auto& note : notes) {
+                // A cut clip keeps every note: only those its window shows are heard.
+                if (note.start < offset - 1e-6 || note.start >= offset + (end - start) - 1e-6) continue;
+                const double place = std::clamp((start + note.start - offset - qa) / (qb - qa), 0.0, 1.0);
+                const float now = std::clamp(static_cast<float>(note.velocity * (0.55 + 0.55 * place)), 0.02f, 1.0f);
+                if (std::abs(now - note.velocity) > 1e-6f) {
+                    note.velocity = now;
+                    ++count;
+                }
+            }
+            return count;
+        });
+        if (n > 0) changed += n;
+    }
+    return changed;
+}
+
 bool Session::resizeSection(const std::string& markerId, bool longer, std::string& error) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to) || to - from < 1e-6) {

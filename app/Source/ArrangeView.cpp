@@ -696,9 +696,11 @@ private:
             write.addItem(606, "Bass line, root and fifth", target != nullptr && !owner_.locked_);
             write.addItem(607, "Walking bass line", target != nullptr && !owner_.locked_);
             write.addItem(608, "Melody sketch", target != nullptr && !owner_.locked_);
+            write.addItem(609, "Another melody sketch", target != nullptr && !owner_.locked_);
             m.addSeparator();
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
             m.addItem(610, "Write a part on every empty track", !owner_.locked_);
+            m.addItem(611, "Fit every part to the chords", !owner_.locked_);
         }
         m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey,
                              progressionTexts, swaps, repeatFrom, repeatTo, repeatEnd, repeatMarker, colourFrom, colourTo, colourRoot,
@@ -710,6 +712,21 @@ private:
                 if (!safe->owner_.host_.session().writeChords(clockId, progressionTexts[static_cast<size_t>(r - 800)],
                                                                chords[static_cast<size_t>(index)].quarter, end, error))
                     safe->owner_.host_.log("Chords: " + juce::String(error));
+                return;
+            }
+            if (r == 611) {
+                // After a chord changed: the notes of every pitched part move onto the chords as they are now.
+                auto& owner = safe->owner_;
+                double from = 0.0, to = 0.0;
+                if (owner.hasTimeSelection()) {
+                    from = owner.host_.session().quarterAt(clockId, owner.selStart_);
+                    to = owner.host_.session().quarterAt(clockId, owner.selEnd_);
+                }
+                int clips = 0, notes = 0;
+                std::string error;
+                if (!owner.host_.session().fitPartsToChords(clockId, from, to, clips, notes, error)) owner.host_.log("Fit to the chords: " + juce::String(error));
+                else owner.host_.log(notes == 0 ? juce::String("Every part already fits the chords")
+                                                : "Moved " + juce::String(notes) + (notes == 1 ? " note in " : " notes in ") + juce::String(clips) + (clips == 1 ? " clip" : " clips"));
                 return;
             }
             if (r == 610) {
@@ -725,7 +742,7 @@ private:
                 else owner.host_.log("Wrote a part on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
                 return;
             }
-            if (r >= 600 && r <= 608) {
+            if (r >= 600 && r <= 609) {
                 auto& owner = safe->owner_;
                 // A time selection picks the stretch; without one, every chord.
                 double from = -1.0, to = -1.0;
@@ -737,8 +754,22 @@ private:
                 const ChordPart parts[] = {ChordPart::Chords, ChordPart::Bass,        ChordPart::Arpeggio,  ChordPart::Stabs,
                                            ChordPart::Offbeat, ChordPart::BassEighths, ChordPart::BassFifths, ChordPart::BassWalk,
                                            ChordPart::Melody};
-                const ChordPart part = parts[r - 600];
-                const std::string id = owner.host_.session().clipFromChords(owner.selectedTrack_, part, from, to, error);
+                const ChordPart part = parts[r == 609 ? 8 : r - 600];
+                Session& session = owner.host_.session();
+                // Another melody: the next of the eight tunes, in place of the sketch that is there.
+                int variation = 0;
+                if (r == 609) {
+                    variation = owner.melodyVariation_ = owner.melodyVariation_ % 7 + 1;
+                    session.beginEdit("Another melody");
+                    std::vector<std::string> old;
+                    for (const auto& t : owner.state_.tracks)
+                        if (t.id == owner.selectedTrack_)
+                            for (const auto& c : t.clips)
+                                if (c.name == "Melody") old.push_back(c.id);
+                    for (const auto& c : old) session.removeClip(owner.selectedTrack_, c);
+                }
+                const std::string id = session.clipFromChords(owner.selectedTrack_, part, from, to, error, variation);
+                if (r == 609) session.endEdit();
                 if (id.empty()) owner.host_.log("Chords to a clip: " + juce::String(error));
                 else owner.selectedClip_ = id;
                 return;
@@ -1330,6 +1361,22 @@ private:
                     safe->owner_.repaint();
                 });
             menu.addSubMenu("A break before this section", breaks, open && marker.seconds > 1e-3);
+        }
+        {
+            // And the third: the bars before it grow louder.
+            juce::PopupMenu builds;
+            for (const int bars : {1, 2, 4})
+                builds.addItem(bars == 1 ? juce::String("Over the bar before") : "Over the " + juce::String(bars) + " bars before",
+                               [safe, marker, bars] {
+                                   if (!safe) return;
+                                   std::string error;
+                                   const int notes = safe->owner_.host_.session().buildIntoSection(marker.id, bars, error);
+                                   if (notes < 0) safe->owner_.host_.log(juce::String(error));
+                                   else if (notes == 0) safe->owner_.host_.log("No notes play there to build with");
+                                   else safe->owner_.host_.log("Build: " + juce::String(notes) + " notes grow louder");
+                                   safe->owner_.repaint();
+                               });
+            menu.addSubMenu("A build into this section", builds, open && marker.seconds > 1e-3);
         }
         }
         menu.addItem("Export this section...", open && section, false, [safe, marker, sectionFrom, sectionTo] {
@@ -2695,7 +2742,11 @@ private:
                 }
                 std::string error;
                 s.beginEdit("Change the beat");
-                if (!s.setClipPattern(t, clip.id, kStarterBeats[r - 1400].pattern, cycle, error)) safe->owner_.host_.log("Beat: " + juce::String(error));
+                // A clip that plays a fill every few bars keeps it under the new beat (a fill itself is written alone).
+                const BeatAndFill now = beatAndFill(clip.pattern);
+                const StarterBeat& chosen = kStarterBeats[r - 1400];
+                const std::string text = now.every > 0 && !chosen.fill ? beatWithFill(chosen.pattern, now.fill, now.every) : std::string(chosen.pattern);
+                if (!s.setClipPattern(t, clip.id, text, cycle, error)) safe->owner_.host_.log("Beat: " + juce::String(error));
                 else s.renameClip(t, clip.id, kStarterBeats[r - 1400].name);
                 s.endEdit();
             }
@@ -4846,6 +4897,13 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
         const auto written = safe->host_.session().addEnding(safe->referenceClock(), 2, error);
         if (written.empty()) safe->host_.log("Ending: " + juce::String(error));
         else safe->host_.log("Wrote an ending on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
+        safe->repaint();
+    });
+    // A ritardando over the last two bars: the tempo falls to 70 percent by the end of the last clip.
+    m.addItem("Slow down into the end", open, false, [safe] {
+        if (!safe) return;
+        std::string error;
+        if (safe->host_.session().slowIntoEnd(safe->referenceClock(), 2, 70.0, error) < 0.0) safe->host_.log("Slow down: " + juce::String(error));
         safe->repaint();
     });
     {

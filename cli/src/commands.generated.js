@@ -915,6 +915,47 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "fit-parts",
+    "method": "clocks.fitParts",
+    "summary": "Fit every part to the clock's chords, after the chords changed.",
+    "description": "Clips do not follow the chord lane by themselves: change a chord and the parts written earlier still play the old one. This moves the notes of every MIDI clip on the clock's tracks that play notes (drum tracks are left alone) onto the chords as they are now, the way `clips.fitToChords` does for one clip: each note goes to the nearest tone of the chord in force where it starts. With `from` and `to` only clips that overlap that stretch are done. Linked clips are done once. Notes that step between chord tones land on chord tones too, so a melody comes out plainer; a clip that loops is fitted to the chords under its first pass. One undo step, and none when every note already fits.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock whose chords and tracks are meant."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Only clips that overlap the stretch from here, in quarters of the clock. Default: every clip."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The end of that stretch."
+      }
+    ],
+    "example": {
+      "name": "The bells follow a new chord",
+      "argv": [
+        "clocks",
+        "fit-parts",
+        "b"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "pace-chords",
     "method": "clocks.paceChords",
     "summary": "Spread a clock's chords out or pull them together.",
@@ -1192,6 +1233,47 @@ export const commands = [
         "set-tempo-changes",
         "a",
         "[{\"at\":0,\"bpm\":120,\"ramp\":true},{\"at\":32,\"bpm\":140}]"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
+    "verb": "slow-ending",
+    "method": "clocks.slowEnding",
+    "summary": "Slow the tempo down over the last bars of the song.",
+    "description": "A ritardando for the ending: over the last `bars` bars before the end of the clock's last clip the tempo falls in a straight line to `to` percent of what it is where the slowing starts. It is written as two tempo changes (a ramp), to see and edit with `clocks.setTempoChanges`; clips stay on their quarters and take longer to play. It goes well after `clips.addEnding`, so the held chord arrives late and stays. Refused for a linked clock, for a clock nothing plays on, and when the tempo already changes in or after those bars (take those changes out first, which is also how to undo a slowing by hand). Markers are placed in seconds, so one that lies after the start of the slowing no longer sits on its bar. One undo step.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many bars the slowing takes, counted back from the end of the last clip. Default 2."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The tempo at the very end, as a percentage of the tempo where the slowing starts. Default 70."
+      }
+    ],
+    "example": {
+      "name": "The last two bars slow to 70 percent",
+      "argv": [
+        "clocks",
+        "slow-ending",
+        "a"
       ]
     }
   },
@@ -2396,6 +2478,14 @@ export const commands = [
         "positional": false,
         "type": "number",
         "description": "Where it ends. Default: the end of the bar the last chord starts in."
+      },
+      {
+        "name": "variation",
+        "flag": "variation",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it."
       }
     ],
     "example": {
@@ -8091,6 +8181,39 @@ export const commands = [
       "argv": [
         "markers",
         "break-before",
+        "m2"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "build-into",
+    "method": "markers.buildInto",
+    "summary": "Make the bars before a marker grow louder, so its section arrives on a build.",
+    "description": "The opposite of a break: the music swells into the section. The notes in the last `bars` bars (1 to 4, default 1) of the first clock before the marker get louder as the marker comes closer, from 55 percent of their velocity at the start of the stretch to 110 percent just before the marker. MIDI clips there are cut at the stretch's edges and a linked piece is unlinked, so the same clip elsewhere stays as it was; clips written as a pattern and audio clips are left alone. One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. Calling it again deepens the build.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the build leads into."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many bars the build takes. Default 1."
+      }
+    ],
+    "example": {
+      "name": "The bar before the chorus grows louder",
+      "argv": [
+        "markers",
+        "build-into",
         "m2"
       ]
     }

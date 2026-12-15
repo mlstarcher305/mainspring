@@ -9,7 +9,7 @@
 namespace signalbox {
 
 std::string Session::clipFromChords(const std::string& trackId, ChordPart part, double from, double to,
-                                    std::string& error) {
+                                    std::string& error, int variation) {
     TrackModel* m = findModel(trackId);
     bool holdsMidi = false;
     if (m)
@@ -46,7 +46,7 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
             scale = &k.scale;
         }
     const ScaleDef* key = scale->empty() ? nullptr : findScale(*scale);
-    std::vector<ClipNote> notes = notesFromChords(chords, from, to, part, bar, keyRoot, key ? key->mask : 0);
+    std::vector<ClipNote> notes = notesFromChords(chords, from, to, part, bar, keyRoot, key ? key->mask : 0, variation);
     if (notes.empty()) {
         error = "no chord sounds in that stretch";
         return {};

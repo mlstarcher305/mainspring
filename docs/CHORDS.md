@@ -85,6 +85,10 @@ signalbox clips from-chords bass --part bass
 sounding there and whose short notes step between them through the clock's key (through the chord when the
 clock has no key), each phrase ending on its chord's root. The same chords always give the same tune, so it
 is a draft to change by hand or with the note tools, in the chord menu as **Melody sketch**.
+When the tune is not the one, **Another melody sketch** right below it writes a different one in its place:
+there are eight over any chords (another note to start from, the bars' rhythms in another order, the phrases
+turning the other way), and the item goes round the other seven. It replaces the clips named Melody on the
+selected track, in one undo step. From the API, `variation` (0 to 7) on `clips.fromChords` picks the tune.
 
 ### A part on every empty track
 
@@ -111,6 +115,21 @@ const { clips } = await sb.clips.partsFromChords({ clock: 'A' });   // one clip 
 For agents: a template with instruments on its tracks, `clocks.writeChords` and this call give a sketch to
 play in three steps. To choose the parts yourself, call `clips.fromChords` once per track.
 
+### When the chords change afterwards
+
+Clips do not follow the chord lane by themselves: change a chord and the parts written earlier still play the
+old one. **Fit every part to the chords**, on a chord's menu, moves the notes of every MIDI clip on the
+clock's pitched tracks onto the chords as they are now, each note to the nearest tone of the chord in force
+where it starts (drum tracks are left alone; with a time selection, only the clips that overlap it). It is
+one undo step, and nothing happens when every note already fits. Notes that step between chord tones land on
+chord tones too, so a melody comes out plainer: for a tune, **Another melody sketch** is often the better
+answer. A clip that loops is fitted to the chords under its first pass. From the API:
+
+```js
+await sb.clocks.writeChords({ clock: 'A', text: 'Am F | C E7' });   // a new last chord
+const { clips, notes } = await sb.clocks.fitParts({ clock: 'A' });  // every part follows
+```
+
 ### An ending
 
 A sketch that just stops sounds unfinished. **End the song on a held chord**, on the timeline's right-click
@@ -121,6 +140,17 @@ chord on the chord lane. The clips are named Ending; it is one undo step.
 
 ```js
 await sb.clips.addEnding({ clock: 'A', bars: 2 });    // returns {clock, from, clips: [{track, part, clip}]}
+```
+
+**Slow down into the end**, the next item on that menu, makes the last two bars of the clock slow down
+steadily to 70 percent of the tempo, the way a band eases into its last chord. It writes two tempo changes:
+a ramp that starts at the bar line two bars before the end of the last clip, and the slower tempo at the
+end. Use it before End the song on a held chord, so the band slows into the chord and the chord is held at
+the slower tempo. It is refused when the tempo already changes in those bars, on a linked clock, and on a
+clock with no clips; it is one undo step, and the tempo changes can be edited afterwards like any others.
+
+```js
+await sb.clocks.slowEnding({ clock: 'A', bars: 2, to: 70 });  // 1 to 8 bars, to 30..95 percent; returns the clock
 ```
 
 ## The chords of the key

@@ -66,6 +66,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.setChords">clocks.setChords</a>
 <a href="#clocks.colourChords">clocks.colourChords</a>
 <a href="#clocks.stepBass">clocks.stepBass</a>
+<a href="#clocks.fitParts">clocks.fitParts</a>
 <a href="#clocks.paceChords">clocks.paceChords</a>
 <a href="#clocks.repeatChords">clocks.repeatChords</a>
 <a href="#clocks.writeChords">clocks.writeChords</a>
@@ -73,6 +74,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.keyFromClip">clocks.keyFromClip</a>
 <a href="#clocks.tempoFromClip">clocks.tempoFromClip</a>
 <a href="#clocks.setTempoChanges">clocks.setTempoChanges</a>
+<a href="#clocks.slowEnding">clocks.slowEnding</a>
 <a href="#clocks.setMeterChanges">clocks.setMeterChanges</a>
 <a href="#clocks.link">clocks.link</a>
 <a href="#clocks.unlink">clocks.unlink</a>
@@ -299,6 +301,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.resizeSection">markers.resizeSection</a>
 <a href="#markers.insertSection">markers.insertSection</a>
 <a href="#markers.breakBefore">markers.breakBefore</a>
+<a href="#markers.buildInto">markers.buildInto</a>
 <a href="#markers.sketchSong">markers.sketchSong</a>
 <h2>kinds</h2>
 <a href="#kinds.list">kinds.list</a>
@@ -1851,6 +1854,43 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ]
 }</pre></div></div>
 </section>
+<section class="m" id="clocks.fitParts"><h3>clocks.fitParts</h3><p class="sum">Fit every part to the clock's chords, after the chords changed.</p>
+<p class="desc">Clips do not follow the chord lane by themselves: change a chord and the parts written earlier still play the old one. This moves the notes of every MIDI clip on the clock's tracks that play notes (drum tracks are left alone) onto the chords as they are now, the way `clips.fitToChords` does for one clip: each note goes to the nearest tone of the chord in force where it starts. With `from` and `to` only clips that overlap that stretch are done. Linked clips are done once. Notes that step between chord tones land on chord tones too, so a melody comes out plainer; a clip that loops is fitted to the chords under its first pass. One undo step, and none when every note already fits.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock whose chords and tracks are meant. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>from</code></td><td><code>number</code></td><td>Only clips that overlap the stretch from here, in quarters of the clock. Default: every clip. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>The end of that stretch. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; /** How many clips had notes moved. */ clips: number; /** How many notes moved. */ notes: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The bells follow a new chord <span style="font-weight:400">(after clips.addMidi, clocks.writeChords)</span></div>
+<pre>await ms.clocks.fitParts({ clock: &quot;b&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.fitParts&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;b&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: &quot;b&quot;,
+  &quot;clips&quot;: 1,
+  &quot;notes&quot;: 2
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A clock without chords</div>
+<pre>await ms.clocks.fitParts({ clock: &quot;b&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.fitParts&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;b&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
 <section class="m" id="clocks.paceChords"><h3>clocks.paceChords</h3><p class="sum">Spread a clock's chords out or pull them together.</p>
 <p class="desc">Every chord after `from` moves so that it lies `factor` times as far from `from`: with 2 each chord lasts twice as long, with 0.5 half as long. Chords at or before `from` stay. Use it for a progression that should change every two bars, or twice a bar. One undo step.</p>
 <div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
@@ -2244,6 +2284,67 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     }
   ]
 }</pre></div></div>
+</section>
+<section class="m" id="clocks.slowEnding"><h3>clocks.slowEnding</h3><p class="sum">Slow the tempo down over the last bars of the song.</p>
+<p class="desc">A ritardando for the ending: over the last `bars` bars before the end of the clock's last clip the tempo falls in a straight line to `to` percent of what it is where the slowing starts. It is written as two tempo changes (a ramp), to see and edit with `clocks.setTempoChanges`; clips stay on their quarters and take longer to play. It goes well after `clips.addEnding`, so the held chord arrives late and stays. Refused for a linked clock, for a clock nothing plays on, and when the tempo already changes in or after those bars (take those changes out first, which is also how to undo a slowing by hand). Markers are placed in seconds, so one that lies after the start of the slowing no longer sits on its bar. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bars</code></td><td><code>number</code></td><td>How many bars the slowing takes, counted back from the end of the last clip. Default 2. <span style="color:var(--muted)">(≥ 1, ≤ 8)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>The tempo at the very end, as a percentage of the tempo where the slowing starts. Default 70. <span style="color:var(--muted)">(≥ 30, ≤ 95)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The last two bars slow to 70 percent <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clocks.slowEnding({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.slowEnding&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;bpm&quot;: 120,
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;link&quot;: null,
+  &quot;meter&quot;: {
+    &quot;denominator&quot;: 4,
+    &quot;numerator&quot;: 4
+  },
+  &quot;quarter&quot;: 0,
+  &quot;tempos&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;bpm&quot;: 120,
+      &quot;ramp&quot;: false
+    },
+    {
+      &quot;at&quot;: 8,
+      &quot;bpm&quot;: 120,
+      &quot;ramp&quot;: true
+    },
+    {
+      &quot;at&quot;: 16,
+      &quot;bpm&quot;: 84,
+      &quot;ramp&quot;: false
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Nothing plays on the clock yet</div>
+<pre>await ms.clocks.slowEnding({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.slowEnding&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="clocks.setMeterChanges"><h3>clocks.setMeterChanges</h3><p class="sum">Set every meter along a clock, for odd bars and changing time signatures.</p>
 <p class="desc">The list is complete and starts at bar 1 with the clock's base meter; send one entry to remove all changes. Metronome tracks and bar numbers follow it. One undo step.</p>
@@ -4237,6 +4338,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>part</code></td><td><code>&quot;chords&quot; | &quot;bass&quot; | &quot;arpeggio&quot; | &quot;stabs&quot; | &quot;offbeat&quot; | &quot;bassEighths&quot; | &quot;bassFifths&quot; | &quot;bassWalk&quot; | &quot;melody&quot;</code></td><td>What to write. Default chords. <span style="color:var(--muted)">(one of &quot;chords&quot;, &quot;bass&quot;, &quot;arpeggio&quot;, &quot;stabs&quot;, &quot;offbeat&quot;, &quot;bassEighths&quot;, &quot;bassFifths&quot;, &quot;bassWalk&quot;, &quot;melody&quot;)</span></td></tr>
 <tr><td><code>from</code></td><td><code>number</code></td><td>Where the clip starts, in quarters of the track's clock. Default: the first chord. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
 <tr><td><code>to</code></td><td><code>number</code></td><td>Where it ends. Default: the end of the bar the last chord starts in. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>variation</code></td><td><code>number</code></td><td>For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it. <span style="color:var(--muted)">(≥ 0, ≤ 7)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-Clip">Clip</a></code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
@@ -13702,6 +13804,47 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;markers.breakBefore&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.buildInto"><h3>markers.buildInto</h3><p class="sum">Make the bars before a marker grow louder, so its section arrives on a build.</p>
+<p class="desc">The opposite of a break: the music swells into the section. The notes in the last `bars` bars (1 to 4, default 1) of the first clock before the marker get louder as the marker comes closer, from 55 percent of their velocity at the start of the stretch to 110 percent just before the marker. MIDI clips there are cut at the stretch's edges and a linked piece is unlinked, so the same clip elsewhere stays as it was; clips written as a pattern and audio clips are left alone. One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. Calling it again deepens the build.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the build leads into. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bars</code></td><td><code>number</code></td><td>How many bars the build takes. Default 1. <span style="color:var(--muted)">(≥ 1, ≤ 4)</span></td></tr>
+</table>
+<div>Result: <code>{ notes: number; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The bar before the chorus grows louder <span style="font-weight:400">(after clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.buildInto({ id: &quot;m2&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.buildInto&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m2&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m2&quot;,
+    &quot;name&quot;: &quot;Chorus&quot;,
+    &quot;seconds&quot;: 4
+  },
+  &quot;notes&quot;: 8
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.buildInto({ id: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.buildInto&quot;,
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m9&quot;
   }

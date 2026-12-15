@@ -76,10 +76,11 @@ console.log(clips.map((c) => `${c.track}: ${c.part}`).join(', '));
 const loop = await sb.markers.add({ seconds: 0, name: 'Loop' });
 const { markers } = await sb.markers.sketchSong({ id: loop.id });
 
-// A beat of silence before each chorus, and an ending.
+// A beat of silence before each chorus, and an ending the band slows into.
 for (const m of markers.filter((m) => m.name === 'Chorus')) {
   await sb.markers.breakBefore({ id: m.id, length: 'beat' });
 }
+await sb.clocks.slowEnding({ clock, bars: 2 });
 await sb.clips.addEnding({ clock, bars: 2 });
 
 // A first stereo picture, then listen.
@@ -105,7 +106,7 @@ node sketch.mjs
 - The section tools take a marker's `id`: `markers.muteTrack`,
   `markers.resizeSection`, `markers.transposeSection`, `markers.moveSection`,
   `markers.duplicateSection`, `markers.insertSection`, `markers.fadeSection`,
-  `markers.breakBefore`.
+  `markers.breakBefore`, `markers.buildInto`.
 - Chord tools: `clocks.keyChords` lists the chords of the key,
   `clocks.colourChords`, `clocks.paceChords`, `clocks.repeatChords` and
   `clocks.stepBass` change the chart. Write the parts after the chart is

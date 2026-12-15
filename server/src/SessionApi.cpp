@@ -709,6 +709,14 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         }
         return json{{"clock", c.id}, {"key", {{"root", key.first}, {"scale", key.second}}}, {"progressions", list}};
     });
+    api_.on("clocks.fitParts", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        int clips = 0, notes = 0;
+        std::string error;
+        if (!session_.fitPartsToChords(c.id, p.value("from", 0.0), p.value("to", 0.0), clips, notes, error))
+            throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
+        return json{{"clock", c.id}, {"clips", clips}, {"notes", notes}};
+    });
     api_.on("clocks.keyFromClip", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);
@@ -741,6 +749,16 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (points.empty() || points.front().quarter != 0.0)
             throw ApiError(errc::InvalidValue, "The first tempo must be at quarter 0 (it is the clock's base tempo)");
         session_.setTempoMap(id, std::move(points));
+        const SessionState s = session_.state();
+        json j = clockJson(clock(s, json(id)));
+        addClockMaps(j, clock(s, json(id)));
+        return j;
+    });
+    api_.on("clocks.slowEnding", [this](const json& p, CallContext&) {
+        const std::string id = clock(session_.state(), p["clock"]).id;
+        std::string error;
+        const double from = session_.slowIntoEnd(id, p.value("bars", 2), p.value("to", 70.0), error);
+        if (from < 0.0) throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
         const SessionState s = session_.state();
         json j = clockJson(clock(s, json(id)));
         addClockMaps(j, clock(s, json(id)));
@@ -1041,7 +1059,7 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             : part == "bassWalk"    ? ChordPart::BassWalk
             : part == "melody"      ? ChordPart::Melody
                                     : ChordPart::Chords,
-            p.value("from", -1.0), p.value("to", -1.0), error);
+            p.value("from", -1.0), p.value("to", -1.0), error, p.value("variation", 0));
         if (id.empty()) throw ApiError(errc::InvalidValue, error);
         return clipById(t, id);
     });

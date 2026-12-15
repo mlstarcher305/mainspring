@@ -2530,6 +2530,32 @@ TEST_CASE("chords to a clip: the chord lane as block chords or a bass line or an
         const auto again = notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major);
         REQUIRE(again.size() == tune.size());
         for (size_t k = 0; k < tune.size(); ++k) CHECK(again[k].pitch == tune[k].pitch);
+        // Seven variations: each another tune, all with the same care (in range, in the key, chord tones on the
+        // long notes, resting on the root), and each the same when asked for again.
+        std::vector<std::vector<int>> tunes = {{}};
+        for (const auto& n : tune) tunes[0].push_back(n.pitch * 1000 + static_cast<int>(n.start * 8.0));
+        for (int v = 1; v < 8; ++v) {
+            CAPTURE(v);
+            const auto other = notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major, v);
+            REQUIRE(other.size() >= 12);
+            std::vector<int> shape;
+            for (const auto& n : other) {
+                shape.push_back(n.pitch * 1000 + static_cast<int>(n.start * 8.0));
+                CHECK(n.pitch >= 64);
+                CHECK(n.pitch <= 84);
+                CHECK((major & (1u << (n.pitch % 12))) != 0);
+                const int root = roots[static_cast<int>(n.start / 4.0)];
+                if (n.velocity > 0.75f) CHECK((triad & (1u << ((n.pitch - root + 120) % 12))) != 0);
+            }
+            CHECK(other.back().pitch % 12 == 0);
+            for (const auto& seen : tunes) CHECK(shape != seen);
+            tunes.push_back(shape);
+            const auto same = notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major, v);
+            REQUIRE(same.size() == other.size());
+            for (size_t k = 0; k < same.size(); ++k) CHECK(same[k].pitch == other[k].pitch);
+        }
+        // A variation outside 0 to 7 wraps round.
+        CHECK(notesFromChords(song, 0.0, 16.0, ChordPart::Melody, 4.0, 0, major, 8)[1].pitch == tune[1].pitch);
         // Without a key every note is a tone of its chord.
         for (const auto& n : notesFromChords(song, 0.0, 16.0, ChordPart::Melody)) {
             const int root = roots[static_cast<int>(n.start / 4.0)];
@@ -4910,4 +4936,174 @@ TEST_CASE("removing the empty tracks keeps the ones with clips and is one undo s
     CHECK(s.history().undo.size() == steps + 1);
     s.undo();
     CHECK(s.state().tracks.size() == 3);
+}
+
+TEST_CASE("fitting the parts to the chords moves every pitched part and leaves the drums") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    const auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 1.0;
+        n.pitch = pitch;
+        n.velocity = 0.8f;
+        return n;
+    };
+    const std::string chord = s.addMidiClip(keys, 0.0, 8.0, {note(0.0, 60), note(0.0, 64), note(4.0, 60), note(4.0, 64)});
+    const std::string low = s.addMidiClip(bass, 4.0, 4.0, {note(0.0, 36)});
+    const std::string beat = s.addMidiClip(kit, 0.0, 8.0, {note(0.0, 36), note(4.0, 37)});
+    int clips = 0, notes = 0;
+    std::string error;
+    CHECK(!s.fitPartsToChords(clock, 0.0, 0.0, clips, notes, error));  // no chords yet
+    CHECK(!s.fitPartsToChords("nothing", 0.0, 0.0, clips, notes, error));
+    double end = 0.0;
+    REQUIRE(s.writeChords(clock, "C | C", 0.0, end, error));
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.fitPartsToChords(clock, 0.0, 0.0, clips, notes, error));
+    CHECK(notes == 0);  // everything fits already
+    CHECK(s.history().undo.size() == steps);
+
+    // The second bar becomes D minor: the notes there move, the drums and the first bar stay.
+    REQUIRE(s.writeChords(clock, "C | Dm", 0.0, end, error));
+    const size_t after = s.history().undo.size();
+    REQUIRE(s.fitPartsToChords(clock, 0.0, 0.0, clips, notes, error));
+    CHECK(clips == 2);
+    CHECK(notes == 3);
+    CHECK(s.history().undo.size() == after + 1);
+    const uint16_t dm = (1u << 2) | (1u << 5) | (1u << 9);
+    for (const auto& t : s.state().tracks)
+        for (const auto& c : t.clips) {
+            if (c.id == chord) {
+                CHECK(c.notes[0].pitch == 60);
+                CHECK(c.notes[1].pitch == 64);
+                CHECK((dm & (1u << (c.notes[2].pitch % 12))) != 0);
+                CHECK((dm & (1u << (c.notes[3].pitch % 12))) != 0);
+            }
+            if (c.id == low) CHECK((dm & (1u << (c.notes[0].pitch % 12))) != 0);
+            if (c.id == beat) CHECK(c.notes[1].pitch == 37);
+        }
+    s.undo();
+    // Only the clips in a stretch: the bass alone.
+    REQUIRE(s.fitPartsToChords(clock, 4.0, 8.0, clips, notes, error));
+    CHECK(clips == 2);  // the keys clip overlaps the stretch too
+    s.undo();
+    REQUIRE(s.fitPartsToChords(clock, 8.0, 12.0, clips, notes, error));
+    CHECK(clips == 0);
+}
+
+TEST_CASE("slow down into the end: a tempo ramp over the last bars") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const auto keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error;
+
+    // Nothing plays yet: refused, and no undo step is left behind.
+    const size_t empty = s.history().undo.size();
+    CHECK(s.slowIntoEnd(clock, 2, 70.0, error) < 0.0);
+    CHECK(s.history().undo.size() == empty);
+
+    const auto map = s.clockMap(clock);
+    REQUIRE(map);
+    const double bpm = map->bpmAt(0.0);
+    const double bar = map->barQuarter(1);
+    s.addMidiClip(keys, 0.0, bar * 4.0, {});
+    const size_t steps = s.history().undo.size();
+    CHECK(s.slowIntoEnd(clock, 0, 70.0, error) < 0.0);
+    CHECK(s.slowIntoEnd(clock, 2, 20.0, error) < 0.0);
+    CHECK(s.slowIntoEnd("nope", 2, 70.0, error) < 0.0);
+    CHECK(s.history().undo.size() == steps);
+
+    CHECK(s.slowIntoEnd(clock, 2, 70.0, error) == doctest::Approx(bar * 2.0));
+    CHECK(s.history().undo.size() == steps + 1);
+    const auto slowed = s.clockMap(clock);
+    const auto& points = slowed->tempos();
+    REQUIRE(points.size() == 3);
+    CHECK(points[1].quarter == doctest::Approx(bar * 2.0));
+    CHECK(points[1].bpm == doctest::Approx(bpm));
+    CHECK(points[1].ramp);
+    CHECK(points[2].quarter == doctest::Approx(bar * 4.0));
+    CHECK(points[2].bpm == doctest::Approx(bpm * 0.7));
+    CHECK(slowed->bpmAt(bar) == doctest::Approx(bpm));
+    CHECK(slowed->bpmAt(bar * 3.0) < bpm);
+    CHECK(slowed->bpmAt(bar * 3.0) > bpm * 0.7);
+
+    // A second time is refused: the tempo changes there already.
+    CHECK(s.slowIntoEnd(clock, 2, 70.0, error) < 0.0);
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(s.clockMap(clock)->tempos().size() == 1);
+}
+
+TEST_CASE("a build into a section: the bar before a marker grows louder") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const auto keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    const double bar = s.clockMap(clock)->barQuarter(1);
+    std::vector<ClipNote> notes;
+    for (int i = 0; i < 16; ++i) {
+        ClipNote n;
+        n.start = i * bar / 4.0;
+        n.length = bar / 4.0;
+        n.velocity = 0.8f;
+        notes.push_back(n);
+    }
+    s.addMidiClip(keys, 0.0, bar * 4.0, notes);
+    const auto chorus = s.addMarker(s.secondsAt(clock, bar * 2.0), "Chorus");
+    const auto start = s.addMarker(0.0, "Intro");
+    std::string error;
+
+    const size_t steps = s.history().undo.size();
+    CHECK(s.buildIntoSection("nope", 1, error) == -1);
+    CHECK(s.buildIntoSection(chorus, 0, error) == -1);
+    CHECK(s.buildIntoSection(chorus, 5, error) == -1);
+    CHECK(s.buildIntoSection(start, 1, error) == -1);   // no room before the start
+    CHECK(s.buildIntoSection(chorus, 3, error) == -1);  // only two bars lie before it
+    CHECK(s.history().undo.size() == steps);
+
+    CHECK(s.buildIntoSection(chorus, 1, error) == 4);
+    CHECK(s.history().undo.size() == steps + 1);
+    // What is heard from the second bar on: quieter at its start, louder at its end, untouched elsewhere.
+    std::vector<float> heard(16, -1.0f);
+    for (const auto& t : s.state().tracks)
+        for (const auto& c : t.clips)
+            for (const auto& n : c.notes)
+                if (n.start >= c.offset - 1e-6 && n.start < c.offset + c.length - 1e-6)
+                    heard[static_cast<size_t>(std::lround((c.start + n.start - c.offset) / (bar / 4.0)))] = n.velocity;
+    for (int i = 0; i < 16; ++i) {
+        if (i < 4 || i >= 8) CHECK(heard[static_cast<size_t>(i)] == doctest::Approx(0.8f));
+    }
+    CHECK(heard[4] == doctest::Approx(0.8 * 0.55));
+    CHECK(heard[5] < heard[6]);
+    CHECK(heard[7] == doctest::Approx(0.8 * (0.55 + 0.55 * 0.75)));
+
+    s.undo();
+    CHECK(s.history().undo.size() == steps);
+    CHECK(s.state().tracks[0].clips.size() == 1);
+
+    // Nothing but a pattern clip there: nothing changes and no undo step is taken.
+    const auto kit = s.addTrack("trigger", "Kit");
+    (void)kit;
+    const size_t after = s.history().undo.size();
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks))
+        if (t.id == keys) s.removeTrack(t.id);
+    CHECK(s.buildIntoSection(chorus, 1, error) == 0);
+    CHECK(s.history().undo.size() == after + 1);  // only the track's removal
 }

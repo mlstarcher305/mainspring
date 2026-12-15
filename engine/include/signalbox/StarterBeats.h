@@ -51,9 +51,16 @@ inline std::string beatWithFill(const std::string& beat, const std::string& fill
     return text + "[" + fill + "]>";
 }
 
-// The beat inside text that beatWithFill made; any other text comes back as it is.
-inline std::string beatWithoutFill(const std::string& text) {
-    if (text.size() < 6 || text.compare(0, 2, "<[") != 0 || text.compare(text.size() - 2, 2, "]>") != 0) return text;
+// Text that beatWithFill made, taken apart: the beat, the fill and how often.
+// `every` is 0, and `beat` the text as it is, for text of any other shape.
+struct BeatAndFill {
+    std::string beat, fill;
+    int every = 0;
+};
+
+inline BeatAndFill beatAndFill(const std::string& text) {
+    BeatAndFill plain{text, {}, 0};
+    if (text.size() < 6 || text.compare(0, 2, "<[") != 0 || text.compare(text.size() - 2, 2, "]>") != 0) return plain;
     int depth = 0;
     std::string beat;
     for (size_t i = 1; i < text.size() && beat.empty(); ++i) {
@@ -69,12 +76,15 @@ inline std::string beatWithoutFill(const std::string& text) {
         for (size_t i = lead.size(); i < text.size(); ++i) {
             if (text[i] == '[') ++depth;
             if (text[i] == ']' && --depth == 0) {
-                if (i + 2 == text.size()) return beat;
+                if (i + 2 == text.size()) return {beat, text.substr(lead.size() + 1, i - lead.size() - 1), every};
                 break;
             }
         }
     }
-    return text;
+    return plain;
 }
+
+// The beat inside text that beatWithFill made; any other text comes back as it is.
+inline std::string beatWithoutFill(const std::string& text) { return beatAndFill(text).beat; }
 
 }  // namespace signalbox
