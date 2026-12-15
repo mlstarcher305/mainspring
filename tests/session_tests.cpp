@@ -5462,3 +5462,27 @@ TEST_CASE("a bass line on the kick drum: the chord's bass note wherever the kick
     CHECK(line[1].start == doctest::Approx(2.0));
     CHECK(line[0].pitch == 31);  // G
 }
+
+TEST_CASE("a pedal note under the chords: the key's first note, or the first chord's root") {
+    using namespace signalbox;
+    const std::vector<ChordPoint> song = {{0.0, 2, "m7", -1}, {4.0, 7, "7", -1}, {8.0, 0, "maj7", -1}};
+    // No key: D, the first chord's root, under all three, struck again at each chord.
+    const auto held = notesFromChords(song, 0.0, 12.0, ChordPart::Pedal, 4.0);
+    REQUIRE(held.size() == 3);
+    for (size_t i = 0; i < held.size(); ++i) {
+        CHECK(held[i].pitch == 38);
+        CHECK(held[i].start == doctest::Approx(4.0 * static_cast<double>(i)));
+        CHECK(held[i].length == doctest::Approx(4.0 - 0.0625));
+    }
+    // In C major it is C, whatever the first chord.
+    const auto inKey = notesFromChords(song, 0.0, 12.0, ChordPart::Pedal, 4.0, 0, 0xAB5);
+    REQUIRE(inKey.size() == 3);
+    for (const auto& n : inKey) CHECK(n.pitch == 36);
+    // A stretch that starts inside the second chord takes that chord's root.
+    const auto part = notesFromChords(song, 6.0, 12.0, ChordPart::Pedal, 4.0);
+    REQUIRE(part.size() == 2);
+    CHECK(part[0].pitch == 43);
+    CHECK(part[0].start == doctest::Approx(0.0));
+    CHECK(part[1].pitch == 43);
+    CHECK(part[1].start == doctest::Approx(2.0));
+}

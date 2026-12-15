@@ -674,6 +674,7 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
     if (part == ChordPart::Melody) return melodyFromChords(chords, from, to, bar, keyRoot, keyMask, variation);
     // The lowest pitch at or above `low` with this pitch class.
     auto above = [](int low, int pitchClass) { return low + (((pitchClass - low) % 12) + 12) % 12; };
+    int pedal = keyMask != 0 ? keyRoot : -1;
     for (size_t i = 0; i < chords.size(); ++i) {
         const ChordPoint& c = chords[i];
         const double start = std::max(c.quarter, from);
@@ -681,6 +682,16 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
         if (!(end > start + 1e-9)) continue;
         const ChordDef* def = findChord(c.type);
         if (!def || def->mask == 0) continue;
+        if (part == ChordPart::Pedal) {
+            if (pedal < 0) pedal = c.root;
+            ClipNote n;
+            n.start = start - from;
+            n.length = std::max((end - start) * 0.5, end - start - 0.0625);
+            n.pitch = above(36, pedal);
+            n.velocity = 0.7f;
+            out.push_back(n);
+            continue;
+        }
         if (part == ChordPart::Line) {
             // The two tones that tell one chord from another: its third (or what stands in for it) and its seventh.
             auto first = [&](std::initializer_list<int> steps) {

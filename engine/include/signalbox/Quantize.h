@@ -214,10 +214,12 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // line moves by a step or stays where a tone is shared (Dm7 G7 Cmaj7 gives
 // F, F, E). It starts on the third nearest the F above middle C and stays
 // between the A below middle C and the G an octave and a half above it.
+// Pedal holds one low note under every chord: the key's first note, or the first chord's root when
+// there is no key; it is struck again where each chord starts.
 // BassKick is a bass line locked to the kick drum; it needs the kick's hits,
 // so Session::clipFromChords gathers them and calls bassOnHits below
 // (notesFromChords itself writes nothing for it).
-enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick };
+enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick, Pedal };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0, int variation = 0);
 
