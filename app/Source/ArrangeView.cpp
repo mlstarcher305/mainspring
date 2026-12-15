@@ -4298,6 +4298,20 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
                     if (safe->host_.session().transposeTrack(trackId, semitones, error) < 0) safe->host_.log("Transpose: " + juce::String(error));
                 });
             m.addSubMenu("Move this track's notes", moves, open);
+            // This track's part on another instrument and that one's here: the pitched tracks of the same clock.
+            juce::PopupMenu trades;
+            for (const auto& other : state_.tracks) {
+                if (other.id == trackId || !other.holdsType("midi") || !host_.session().transposesWithSong(other.id)) continue;
+                bool sameClock = false;
+                for (const auto& mine : state_.tracks) sameClock = sameClock || (mine.id == trackId && mine.clock == other.clock);
+                if (!sameClock) continue;
+                trades.addItem(juce::String(other.name.empty() ? other.id : other.name), [safe, trackId, with = other.id] {
+                    if (!safe) return;
+                    std::string error;
+                    if (safe->host_.session().swapTrackClips(trackId, with, error) < 0) safe->host_.log("Trade parts: " + juce::String(error));
+                });
+            }
+            m.addSubMenu("Trade parts with", trades, open && trades.getNumItems() > 0);
         }
         // Tidying up: the tracks nothing was written on (not offered while the whole project is empty).
         {

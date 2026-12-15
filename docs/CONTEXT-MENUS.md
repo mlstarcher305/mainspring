@@ -100,6 +100,20 @@ track does not move with it. To move the whole song use Edit > Transpose the Son
 await sb.tracks.transpose({ track: "bass", semitones: -12 });   // { clips, track }
 ```
 
+## Two tracks trade parts
+
+Right-click a track's header and choose **Trade parts with**, then another track: every clip of the one
+goes to the other and the other's come back, each in the same place. The sounds, effects, mix strips and
+automation stay where they are, so this is the quick way to hear the bass line on the keys, or the arpeggio
+on the other synth. The menu lists the tracks that play notes on the same clock; picking the same track
+again trades the parts back, and so does undo.
+
+```js
+await sb.tracks.swapClips({ track: "keys", with: "bass" });   // { clips, tracks }
+```
+
+Over the API two drum tracks can trade as well. Tracks with audio clips cannot.
+
 ## A track's colour
 
 A track is drawn in its kind's colour until you give it one of its own: right-click its header, **Colour**,

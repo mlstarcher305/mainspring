@@ -2083,6 +2083,20 @@ export type TracksTransposeResult = {
     clips: number;
     track: Track;
 };
+/** Parameters of tracks.swapClips. */
+export interface TracksSwapClipsParams {
+    /** One of the two tracks. */
+    track: TrackId;
+    /** The other track. */
+    with: TrackId;
+}
+/** Result of tracks.swapClips. */
+export type TracksSwapClipsResult = {
+    /** How many clips changed tracks. */
+    clips: number;
+    /** The two tracks as they are now, in the order given. */
+    tracks: Track[];
+};
 /** Parameters of tracks.remove. */
 export interface TracksRemoveParams {
     /** The track's id. */
@@ -5709,6 +5723,10 @@ export interface Methods {
         params: TracksTransposeParams;
         result: TracksTransposeResult;
     };
+    "tracks.swapClips": {
+        params: TracksSwapClipsParams;
+        result: TracksSwapClipsResult;
+    };
     "tracks.remove": {
         params: TracksRemoveParams;
         result: TracksRemoveResult;
@@ -7204,6 +7222,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         transpose: (params: TracksTransposeParams) => Promise<TracksTransposeResult>;
+        /**
+         * Two tracks trade their parts.
+         * Every clip of one track goes to the other and the other's come back, each in the same place, so the bass line can be heard on the keys or the arpeggio on another instrument without copying anything by hand. Sounds, effects, mix strips and automation stay with their tracks; the clips keep their ids, links and names. Both tracks must follow the same clock and be of one sort (two tracks that play notes, or two drum tracks) and hold MIDI clips only. One undo step; calling it again trades them back.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        swapClips: (params: TracksSwapClipsParams) => Promise<TracksSwapClipsResult>;
         /**
          * Remove a track and its clips.
          * Errors: NotFound, ShowLocked.

@@ -3759,6 +3759,251 @@ await ms.tracks.transpose({ track: "bells", semitones: 12 });
 // error 1004
 ```
 
+### tracks.swapClips
+
+Two tracks trade their parts. Every clip of one track goes to the other and the other's come back, each in the same place, so the bass line can be heard on the keys or the arpeggio on another instrument without copying anything by hand. Sounds, effects, mix strips and automation stay with their tracks; the clips keep their ids, links and names. Both tracks must follow the same clock and be of one sort (two tracks that play notes, or two drum tracks) and hold MIDI clips only. One undo step; calling it again trades them back.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | One of the two tracks. (1 to 64 characters) |
+| `with` | `TrackId` | yes | The other track. (1 to 64 characters) |
+
+Result: `{ /** How many clips changed tracks. */ clips: number; /** The two tracks as they are now, in the order given. */ tracks: Track[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The drums track's line on a new track (after tracks.add, clips.addMidi):
+
+```ts
+await ms.tracks.swapClips({ track: "drums", with: "t3" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.swapClips",
+  "params": {
+    "track": "drums",
+    "with": "t3"
+  }
+}
+```
+
+```json
+{
+  "clips": 1,
+  "tracks": [
+    {
+      "armed": false,
+      "clips": [],
+      "clock": "a",
+      "gain": 0.8,
+      "id": "drums",
+      "input": {
+        "left": -1,
+        "midi": false,
+        "right": -1
+      },
+      "kind": "midi",
+      "look": {
+        "colour": "",
+        "editor": "piano-roll",
+        "holds": [
+          "midi"
+        ],
+        "kindName": "MIDI",
+        "lane": "notes"
+      },
+      "midiEffects": [],
+      "monitor": "auto",
+      "muted": false,
+      "name": "drums",
+      "pan": 0,
+      "player": "stretch",
+      "slots": [
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 0,
+          "kind": "builtin",
+          "loaded": "Click",
+          "loading": false,
+          "name": "click",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 1,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 2,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 3,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 4,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        }
+      ],
+      "solo": false
+    },
+    {
+      "armed": false,
+      "clips": [
+        {
+          "id": "c1",
+          "lane": 0,
+          "length": 4,
+          "muted": false,
+          "name": "drums",
+          "notes": [
+            {
+              "length": 1,
+              "pitch": 60,
+              "start": 0,
+              "velocity": 0.8
+            }
+          ],
+          "start": 0,
+          "type": "midi"
+        }
+      ],
+      "clock": "a",
+      "gain": 0.8,
+      "id": "t3",
+      "input": {
+        "left": -1,
+        "midi": true,
+        "right": -1
+      },
+      "kind": "midi",
+      "look": {
+        "colour": "",
+        "editor": "piano-roll",
+        "holds": [
+          "midi"
+        ],
+        "kindName": "MIDI",
+        "lane": "notes"
+      },
+      "midiEffects": [],
+      "monitor": "auto",
+      "muted": false,
+      "name": "Keys",
+      "pan": 0,
+      "player": "stretch",
+      "slots": [
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 0,
+          "kind": "builtin",
+          "loaded": "Basic synth",
+          "loading": false,
+          "name": "synth",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 1,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 2,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 3,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        },
+        {
+          "bypassedForCpu": false,
+          "error": "",
+          "index": 4,
+          "kind": "",
+          "loaded": "",
+          "loading": false,
+          "name": "",
+          "sandbox": false
+        }
+      ],
+      "solo": false
+    }
+  ]
+}
+```
+
+Example, Tracks on different clocks cannot trade:
+
+```ts
+await ms.tracks.swapClips({ track: "drums", with: "bells" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.swapClips",
+  "params": {
+    "track": "drums",
+    "with": "bells"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### tracks.remove
 
 Remove a track and its clips.

@@ -522,6 +522,13 @@ public:
     // moved, or -1 and an error (no such track, a drum or audio track, no
     // notes). One undo step, "Transpose track".
     int transposeTrack(const std::string& id, int semitones, std::string& error);
+    // Two tracks trade their parts: every clip of one goes to the other, in
+    // the same place, so the bass line can be heard on the keys or the
+    // arpeggio on another instrument. Sounds, effects, strips and automation
+    // stay with their tracks. Both must follow the same clock and both be
+    // pitched MIDI tracks or both drum tracks, with MIDI clips only. One undo
+    // step, "Trade parts". Returns the clips moved, or -1 with `error`.
+    int swapTrackClips(const std::string& a, const std::string& b, std::string& error);
     // Tidies up after a template or a sketch: removes every track that has no
     // clip and no take, in one undo step ("Remove empty tracks"). Refuses,
     // with an error, when no track is empty or when every track is (a project

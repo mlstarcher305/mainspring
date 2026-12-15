@@ -1676,6 +1676,40 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "swap-clips",
+    "method": "tracks.swapClips",
+    "summary": "Two tracks trade their parts.",
+    "description": "Every clip of one track goes to the other and the other's come back, each in the same place, so the bass line can be heard on the keys or the arpeggio on another instrument without copying anything by hand. Sounds, effects, mix strips and automation stay with their tracks; the clips keep their ids, links and names. Both tracks must follow the same clock and be of one sort (two tracks that play notes, or two drum tracks) and hold MIDI clips only. One undo step; calling it again trades them back.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "One of the two tracks."
+      },
+      {
+        "name": "with",
+        "flag": "with",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The other track."
+      }
+    ],
+    "example": {
+      "name": "The drums track's line on a new track",
+      "argv": [
+        "tracks",
+        "swap-clips",
+        "drums",
+        "t3"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "remove",
     "method": "tracks.remove",
     "summary": "Remove a track and its clips.",

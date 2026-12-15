@@ -1557,6 +1557,49 @@ std::string Session::doubleTrack(const std::string& id, int semitones, std::stri
     return fresh;
 }
 
+int Session::swapTrackClips(const std::string& a, const std::string& b, std::string& error) {
+    TrackModel* one = findModel(a);
+    TrackModel* two = findModel(b);
+    if (!one || !two) {
+        error = "no track '" + (one ? b : a) + "'";
+        return -1;
+    }
+    if (a == b) {
+        error = "a track cannot trade parts with itself";
+        return -1;
+    }
+    std::string kindA, kindB;
+    bool midiA = false, midiB = false;
+    for (const auto& t : state().tracks) {
+        if (t.id == a) midiA = t.holdsType("midi");
+        if (t.id == b) midiB = t.holdsType("midi");
+    }
+    if (!midiA || !midiB || one->clock != two->clock) {
+        error = "both tracks must hold MIDI clips and follow the same clock";
+        return -1;
+    }
+    if (transposesWithSong(a) != transposesWithSong(b)) {
+        error = "a drum track and a track that plays notes cannot trade parts";
+        return -1;
+    }
+    for (const TrackModel* m : {one, two})
+        for (const auto& c : m->clips)
+            if (c.type != Clip::Type::Midi) {
+                error = "only tracks with MIDI clips alone can trade parts";
+                return -1;
+            }
+    const int moved = static_cast<int>(one->clips.size() + two->clips.size());
+    if (moved == 0) {
+        error = "neither track has a clip to trade";
+        return -1;
+    }
+    EditScope editScope(*this, "Trade parts");
+    std::swap(one->clips, two->clips);
+    clipsChanged(*one);
+    clipsChanged(*two);
+    return moved;
+}
+
 int Session::transposeTrack(const std::string& id, int semitones, std::string& error) {
     const TrackModel* track = findModel(id);
     if (!track) {

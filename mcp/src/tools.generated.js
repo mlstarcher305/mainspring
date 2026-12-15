@@ -1663,6 +1663,38 @@ export const tools = [
     }
   },
   {
+    "name": "tracks_swapClips",
+    "method": "tracks.swapClips",
+    "description": "Two tracks trade their parts.\n\nEvery clip of one track goes to the other and the other's come back, each in the same place, so the bass line can be heard on the keys or the arpeggio on another instrument without copying anything by hand. Sounds, effects, mix strips and automation stay with their tracks; the clips keep their ids, links and names. Both tracks must follow the same clock and be of one sort (two tracks that play notes, or two drum tracks) and hold MIDI clips only. One undo step; calling it again trades them back.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The drums track's line on a new track): {\"track\":\"drums\",\"with\":\"t3\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "One of the two tracks."
+        },
+        "with": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The other track."
+        }
+      },
+      "required": [
+        "track",
+        "with"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "tracks_remove",
     "method": "tracks.remove",
     "description": "Remove a track and its clips.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1010 Show-safe mode is on.\n\nExample (Remove the bells): {\"track\":\"bells\"}",

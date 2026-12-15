@@ -88,6 +88,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.add">tracks.add</a>
 <a href="#tracks.duplicate">tracks.duplicate</a>
 <a href="#tracks.transpose">tracks.transpose</a>
+<a href="#tracks.swapClips">tracks.swapClips</a>
 <a href="#tracks.remove">tracks.remove</a>
 <a href="#tracks.removeEmpty">tracks.removeEmpty</a>
 <a href="#tracks.move">tracks.move</a>
@@ -3405,6 +3406,224 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {
     &quot;track&quot;: &quot;bells&quot;,
     &quot;semitones&quot;: 12
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="tracks.swapClips"><h3>tracks.swapClips</h3><p class="sum">Two tracks trade their parts.</p>
+<p class="desc">Every clip of one track goes to the other and the other's come back, each in the same place, so the bass line can be heard on the keys or the arpeggio on another instrument without copying anything by hand. Sounds, effects, mix strips and automation stay with their tracks; the clips keep their ids, links and names. Both tracks must follow the same clock and be of one sort (two tracks that play notes, or two drum tracks) and hold MIDI clips only. One undo step; calling it again trades them back.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>One of the two tracks. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>with</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The other track. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many clips changed tracks. */ clips: number; /** The two tracks as they are now, in the order given. */ tracks: Track[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The drums track's line on a new track <span style="font-weight:400">(after tracks.add, clips.addMidi)</span></div>
+<pre>await ms.tracks.swapClips({ track: &quot;drums&quot;, with: &quot;t3&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.swapClips&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;with&quot;: &quot;t3&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: 1,
+  &quot;tracks&quot;: [
+    {
+      &quot;armed&quot;: false,
+      &quot;clips&quot;: [],
+      &quot;clock&quot;: &quot;a&quot;,
+      &quot;gain&quot;: 0.8,
+      &quot;id&quot;: &quot;drums&quot;,
+      &quot;input&quot;: {
+        &quot;left&quot;: -1,
+        &quot;midi&quot;: false,
+        &quot;right&quot;: -1
+      },
+      &quot;kind&quot;: &quot;midi&quot;,
+      &quot;look&quot;: {
+        &quot;colour&quot;: &quot;&quot;,
+        &quot;editor&quot;: &quot;piano-roll&quot;,
+        &quot;holds&quot;: [
+          &quot;midi&quot;
+        ],
+        &quot;kindName&quot;: &quot;MIDI&quot;,
+        &quot;lane&quot;: &quot;notes&quot;
+      },
+      &quot;midiEffects&quot;: [],
+      &quot;monitor&quot;: &quot;auto&quot;,
+      &quot;muted&quot;: false,
+      &quot;name&quot;: &quot;drums&quot;,
+      &quot;pan&quot;: 0,
+      &quot;player&quot;: &quot;stretch&quot;,
+      &quot;slots&quot;: [
+        {
+          &quot;bypassedForCpu&quot;: false,
+          &quot;error&quot;: &quot;&quot;,
+          &quot;index&quot;: 0,
+          &quot;kind&quot;: &quot;builtin&quot;,
+          &quot;loaded&quot;: &quot;Click&quot;,
+          &quot;loading&quot;: false,
+          &quot;name&quot;: &quot;click&quot;,
+          &quot;sandbox&quot;: false
+        },
+        {
+          &quot;bypassedForCpu&quot;: false,
+          &quot;error&quot;: &quot;&quot;,
+          &quot;index&quot;: 1,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;loading&quot;: false,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;sandbox&quot;: false
+        },
+        {
+          &quot;bypassedForCpu&quot;: false,
+          &quot;error&quot;: &quot;&quot;,
+          &quot;index&quot;: 2,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;loading&quot;: false,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;sandbox&quot;: false
+        },
+        {
+          &quot;bypassedForCpu&quot;: false,
+          &quot;error&quot;: &quot;&quot;,
+          &quot;index&quot;: 3,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;loading&quot;: false,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;sandbox&quot;: false
+        },
+        {
+          &quot;bypassedForCpu&quot;: false,
+          &quot;error&quot;: &quot;&quot;,
+          &quot;index&quot;: 4,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;loading&quot;: false,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;sandbox&quot;: false
+        }
+      ],
+      &quot;solo&quot;: false
+    },
+    {
+      &quot;armed&quot;: false,
+      &quot;clips&quot;: [
+        {
+          &quot;id&quot;: &quot;c1&quot;,
+          &quot;lane&quot;: 0,
+          &quot;length&quot;: 4,
+          &quot;muted&quot;: false,
+          &quot;name&quot;: &quot;drums&quot;,
+          &quot;notes&quot;: [
+            {
+              &quot;length&quot;: 1,
+              &quot;pitch&quot;: 60,
+              &quot;start&quot;: 0,
+              &quot;velocity&quot;: 0.8
+            }
+          ],
+          &quot;start&quot;: 0,
+          &quot;type&quot;: &quot;midi&quot;
+        }
+      ],
+      &quot;clock&quot;: &quot;a&quot;,
+      &quot;gain&quot;: 0.8,
+      &quot;id&quot;: &quot;t3&quot;,
+      &quot;input&quot;: {
+        &quot;left&quot;: -1,
+        &quot;midi&quot;: true,
+        &quot;right&quot;: -1
+      },
+      &quot;kind&quot;: &quot;midi&quot;,
+      &quot;look&quot;: {
+        &quot;colour&quot;: &quot;&quot;,
+        &quot;editor&quot;: &quot;piano-roll&quot;,
+        &quot;holds&quot;: [
+          &quot;midi&quot;
+        ],
+        &quot;kindName&quot;: &quot;MIDI&quot;,
+        &quot;lane&quot;: &quot;notes&quot;
+      },
+      &quot;midiEffects&quot;: [],
+      &quot;monitor&quot;: &quot;auto&quot;,
+      &quot;muted&quot;: false,
+      &quot;name&quot;: &quot;Keys&quot;,
+      &quot;pan&quot;: 0,
+      &quot;player&quot;: &quot;stretch&quot;,
+      &quot;slots&quot;: [
+        {
+          &quot;bypassedForCpu&quot;: false,
+          &quot;error&quot;: &quot;&quot;,
+          &quot;index&quot;: 0,
+          &quot;kind&quot;: &quot;builtin&quot;,
+          &quot;loaded&quot;: &quot;Basic synth&quot;,
+          &quot;loading&quot;: false,
+          &quot;name&quot;: &quot;synth&quot;,
+          &quot;sandbox&quot;: false
+        },
+        {
+          &quot;bypassedForCpu&quot;: false,
+          &quot;error&quot;: &quot;&quot;,
+          &quot;index&quot;: 1,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;loading&quot;: false,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;sandbox&quot;: false
+        },
+        {
+          &quot;bypassedForCpu&quot;: false,
+          &quot;error&quot;: &quot;&quot;,
+          &quot;index&quot;: 2,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;loading&quot;: false,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;sandbox&quot;: false
+        },
+        {
+          &quot;bypassedForCpu&quot;: false,
+          &quot;error&quot;: &quot;&quot;,
+          &quot;index&quot;: 3,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;loading&quot;: false,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;sandbox&quot;: false
+        },
+        {
+          &quot;bypassedForCpu&quot;: false,
+          &quot;error&quot;: &quot;&quot;,
+          &quot;index&quot;: 4,
+          &quot;kind&quot;: &quot;&quot;,
+          &quot;loaded&quot;: &quot;&quot;,
+          &quot;loading&quot;: false,
+          &quot;name&quot;: &quot;&quot;,
+          &quot;sandbox&quot;: false
+        }
+      ],
+      &quot;solo&quot;: false
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Tracks on different clocks cannot trade</div>
+<pre>await ms.tracks.swapClips({ track: &quot;drums&quot;, with: &quot;bells&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.swapClips&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;with&quot;: &quot;bells&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

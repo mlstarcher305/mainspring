@@ -785,6 +785,23 @@ Example, the bells an octave down:
 signalbox tracks transpose bells -12
 ```
 
+### signalbox tracks swap-clips
+
+Two tracks trade their parts.
+
+```
+signalbox tracks swap-clips <track> <with>
+```
+
+- `<track>` (string): One of the two tracks.
+- `<with>` (string): The other track.
+
+Example, the drums track's line on a new track:
+
+```sh
+signalbox tracks swap-clips drums t3
+```
+
 ### signalbox tracks remove
 
 Remove a track and its clips.

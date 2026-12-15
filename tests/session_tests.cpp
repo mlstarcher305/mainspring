@@ -5974,3 +5974,47 @@ TEST_CASE("a section's tracks are brought in one by one") {
     CHECK(mutedUntil(keys) == doctest::Approx(16.0));
     CHECK(mutedUntil(kit) == doctest::Approx(0.0));
 }
+
+TEST_CASE("two tracks trade their parts") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    ClipNote n;
+    n.start = 0.0;
+    n.length = 1.0;
+    n.pitch = 64;
+    const std::string high = s.addMidiClip(keys, 0.0, 4.0, {n});
+    const std::string high2 = s.addMidiClip(keys, 8.0, 4.0, {n});
+    n.pitch = 36;
+    const std::string low = s.addMidiClip(bass, 4.0, 4.0, {n});
+    s.addMidiClip(kit, 0.0, 4.0, {n});
+    auto ids = [&](const std::string& track) {
+        std::string out;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips) out += c.id + "@" + std::to_string(static_cast<int>(c.start)) + " ";
+        return out;
+    };
+    std::string error;
+    const size_t steps = s.history().undo.size();
+    CHECK(s.swapTrackClips(keys, keys, error) == -1);
+    CHECK(s.swapTrackClips(keys, "nothing", error) == -1);
+    CHECK(s.swapTrackClips(keys, kit, error) == -1);  // notes and drums do not trade
+    CHECK(s.history().undo.size() == steps);
+
+    CHECK(s.swapTrackClips(keys, bass, error) == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Trade parts");
+    CHECK(ids(keys) == low + "@4 ");
+    CHECK(ids(bass) == high + "@0 " + high2 + "@8 ");
+    // Again trades them back; undo does too.
+    CHECK(s.swapTrackClips(bass, keys, error) == 3);
+    CHECK(ids(bass) == low + "@4 ");
+    s.undo();
+    s.undo();
+    CHECK(ids(keys) == high + "@0 " + high2 + "@8 ");
+}
