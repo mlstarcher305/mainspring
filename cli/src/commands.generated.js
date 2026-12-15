@@ -8515,7 +8515,7 @@ export const commands = [
     "verb": "transpose-section",
     "method": "markers.transposeSection",
     "summary": "Move one section up or down by semitones: its notes and its chords.",
-    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay unless `key` is true; audio clips are not changed. One undo step. Refused when the marker starts no section. With `toEnd` the move does not stop at the section's end: every clip, chord and (with `key`) key change from the marker to the end of the song moves, and nothing is put back afterwards. That is the lift into a last chorus that stays up; in the app it is From here to the end on the same menu.",
+    "description": "A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay unless `key` is true; audio clips are not changed. One undo step. Refused when the marker starts no section. With `toEnd` the move does not stop at the section's end: every clip, chord and (with `key`) key change from the marker to the end of the song moves, and nothing is put back afterwards. That is the lift into a last chorus that stays up; in the app it is From here to the end on the same menu. With `tracks` only those tracks' notes move and the chords and keys stay where they are, whatever `key` says: one part an octave higher for the last chorus. A track with a drum machine is refused there.",
     "params": [
       {
         "name": "id",
@@ -8548,6 +8548,14 @@ export const commands = [
         "positional": false,
         "type": "boolean",
         "description": "Move everything from the marker to the end of the song, not only its section. Default false."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Move only these tracks' notes, and leave the chords and keys alone. Left out: every pitched MIDI track, and the chords."
       }
     ],
     "example": {

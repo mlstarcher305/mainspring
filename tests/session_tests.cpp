@@ -6614,3 +6614,40 @@ TEST_CASE("dynamics by section name bring the verses under the chorus") {
     CHECK(s.dynamicsBySectionNames(rows, error) == 0);
     CHECK(s.history().undo.size() == steps + 1);
 }
+
+TEST_CASE("one part moves an octave over a section and the chords stay") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    double end = 0.0;
+    REQUIRE(s.writeChords(clock, "C | F | G | C", 0.0, end, error));
+    s.addMidiClip(lead, 0.0, 16.0, {ClipNote{0.0, 1.0, 72, 0.8f}, ClipNote{8.0, 1.0, 76, 0.8f}});
+    s.addMidiClip(bass, 0.0, 16.0, {ClipNote{0.0, 1.0, 36, 0.8f}, ClipNote{8.0, 1.0, 43, 0.8f}});
+    s.addMarker(0.0, "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    const auto chordsBefore = s.state().clocks.front().chords.size();
+
+    CHECK(s.transposeSection(chorus, 12, error, true, false, {kit}) == -1);
+    CHECK(s.transposeSection(chorus, 12, error, true, false, {"nope"}) == -1);
+    REQUIRE(s.transposeSection(chorus, 12, error, true, false, {lead}) == 1);
+    CHECK(s.history().undo.back() == "Transpose a part");
+    CHECK(s.state().clocks.front().chords.size() == chordsBefore);
+    CHECK(s.state().clocks.front().keyChanges.empty());
+    std::vector<int> leadPitches, bassPitches;
+    for (const auto& t : s.state().tracks)
+        for (const auto& c : t.clips)
+            for (const auto& n : c.notes) {
+                if (n.start < c.offset - 1e-6 || n.start >= c.offset + c.length - 1e-6) continue;
+                (t.id == lead ? leadPitches : bassPitches).push_back(n.pitch);
+            }
+    std::sort(leadPitches.begin(), leadPitches.end());
+    std::sort(bassPitches.begin(), bassPitches.end());
+    CHECK(leadPitches == std::vector<int>{72, 88});
+    CHECK(bassPitches == std::vector<int>{36, 43});
+}

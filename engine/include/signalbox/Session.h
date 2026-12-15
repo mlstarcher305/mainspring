@@ -1060,7 +1060,10 @@ public:
     // With `toEnd` everything from the marker to the end of the song moves,
     // not only its section: the lift into the last chorus that stays up. No
     // chord or key is put back afterwards.
-    int transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey = false, bool toEnd = false);
+    // With `onlyTracks` only those tracks' notes move (one part up an octave
+    // for the last chorus): chords and keys stay, and a drum track is refused.
+    int transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey = false, bool toEnd = false,
+                         const std::vector<std::string>& onlyTracks = {});
     // Silences (or brings back) one track over a section: its clips are cut
     // at the section's edges and those inside are muted or unmuted. Returns
     // how many clips changed (0 when they were already so), or -1 with

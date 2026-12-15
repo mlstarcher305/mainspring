@@ -1341,6 +1341,25 @@ private:
                     if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error, true, true) < 0)
                         safe->owner_.host_.log(juce::String(error));
                 });
+            // One player's lift: a single part an octave away over the section, chords and key untouched.
+            transpose.addSeparator();
+            for (const int by : {12, -12}) {
+                juce::PopupMenu parts;
+                for (const auto& t : owner_.state_.tracks) {
+                    if (t.kind != "midi" || !owner_.host_.session().transposesWithSong(t.id)) continue;
+                    bool sounding = false;
+                    for (const auto& r : owner_.host_.session().clipsBetween({t.id}, sectionFrom, sectionTo))
+                        for (const auto& c : t.clips)
+                            if (c.id == r.clip && !c.muted) sounding = true;
+                    if (!sounding) continue;
+                    parts.addItem(juce::String(t.name.empty() ? t.id : t.name), [safe, marker, by, id = t.id] {
+                        std::string error;
+                        if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error, false, false, {id}) < 0)
+                            safe->owner_.host_.log(juce::String(error));
+                    });
+                }
+                transpose.addSubMenu(by > 0 ? "One part an octave up" : "One part an octave down", parts, parts.getNumItems() > 0);
+            }
             menu.addSubMenu("Transpose this section", transpose, open && section);
         }
         {

@@ -220,6 +220,10 @@ Right-click a marker:
   The last two items of the submenu, **From here to the end, up a semitone** and **up a whole tone**, are
   the key change that stays: everything from the marker to the end of the song moves, with the key, and
   nothing is put back afterwards. Over the API that is `toEnd: true`.
+  **One part an octave up** and **One part an octave down** list the pitched tracks that play in the
+  section and move just the one chosen: the lead an octave higher for the last chorus, or the bass an octave
+  lower in the bridge. The chords and the key stay as they are. Over the API that is `tracks: [...]`, with
+  any number of semitones.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.

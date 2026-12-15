@@ -132,6 +132,17 @@ test('a section is transposed with its chords, drums stay, and one undo puts it 
     assert.deepEqual(after.keyChanges.map((k) => [k.quarter ?? k.at, k.root]), [[8, 2]]);
     await ok(s, 'project.undo', {});
     assert.deepEqual(await pitches(keys.id), [60, 60, 60]);
+
+    // With `tracks` one part moves on its own: the chords and the key stay, and a drum track is refused.
+    const part = await ok(s, 'markers.transposeSection', { id: chorus.id, semitones: 12, key: true, tracks: [keys.id] });
+    assert.equal(part.clips, 1);
+    assert.deepEqual(await pitches(keys.id), [60, 60, 72]);
+    const still = await ok(s, 'clocks.get', { clock: clock.id });
+    assert.deepEqual(still.chords.map((c) => [c.quarter ?? c.at, c.root]), [[0, 0]]);
+    assert.equal(still.keyChanges?.length ?? 0, 0);
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Transpose a part');
+    assert.equal((await s.rpc('markers.transposeSection', { id: chorus.id, semitones: 12, tracks: [kit.id] })).error.code, 1004);
+    assert.equal((await s.rpc('markers.transposeSection', { id: chorus.id, semitones: 12, tracks: ['nope'] })).error.code, 1001);
   }));
 
 test('a section is made twice as long and half as long, and what follows moves', () =>
