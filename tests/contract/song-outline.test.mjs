@@ -58,3 +58,32 @@ test('the outline lists each section with its bars, chords and sounding tracks, 
     assert.deepEqual(muted[2].tracks, [keys]);
     assert.equal((await s.rpc('markers.outline', { clock: 'nothing' })).error?.code, 1001);
   }));
+
+test('the chord chart follows the sections and reads back in through writeChords', () =>
+  withServer([], async (s) => {
+    const call = async (name, params) => {
+      const reply = await s.rpc(name, params);
+      assert.equal(reply.error, undefined, `${name}: ${JSON.stringify(reply.error)}`);
+      return reply.result;
+    };
+    assert.equal((await s.rpc('clocks.chordChart', { clock: 'a' })).error?.code, 1004);
+    assert.equal((await s.rpc('clocks.chordChart', { clock: 'zz' })).error?.code, 1001);
+    await call('clocks.setKey', { clock: 'a', root: 7, scale: 'major' });
+    await call('clocks.writeChords', { clock: 'a', text: 'G | G | C D | D7 | Em | Em | C | D7' });
+    // Clock a is 120 BPM in 4/4: a bar is two seconds.
+    await call('clips.addMidi', { track: 'drums', start: 0, length: 32, notes: [{ start: 0, length: 1, pitch: 60, velocity: 0.8 }] });
+    await call('markers.add', { seconds: 0, name: 'Verse' });
+    await call('markers.add', { seconds: 8, name: 'Chorus' });
+    const before = (await call('project.history', {})).undo.length;
+    const chart = await call('clocks.chordChart', { clock: 'a' });
+    assert.equal(chart.clock, 'a');
+    assert.equal(chart.text, 'G Major, 120 BPM, 4/4\n\nVerse (4 bars)\n| G | % | C D | D7 |\n\nChorus (4 bars)\n| Em | % | C | D7 |\n');
+    const numbered = await call('clocks.chordChart', { clock: 'a', numerals: true });
+    assert.equal(numbered.text, 'G Major, 120 BPM, 4/4\n\nVerse (4 bars)\n| I | % | IV V | V7 |\n\nChorus (4 bars)\n| vi | % | IV | V7 |\n');
+    assert.equal((await call('project.history', {})).undo.length, before, 'reading changes nothing');
+    // A row of the numbered chart, written in another key.
+    await call('clocks.setKey', { clock: 'a', root: 0, scale: 'major' });
+    const row = numbered.text.split('\n')[3];
+    const written = await call('clocks.writeChords', { clock: 'a', text: row, at: 32 });
+    assert.deepEqual(written.chords.filter((c) => c.at >= 32).map((c) => [c.at, c.name]), [[32, 'C'], [40, 'F'], [42, 'G'], [44, 'G7']]);
+  }));

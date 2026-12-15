@@ -698,6 +698,13 @@ private:
             }
             m.addSubMenu(owner_.hasTimeSelection() ? "Chord colour of the selected chords" : "Chord colour from here on", colour, any && !owner_.locked_);
         }
+        {
+            // Ids 630, 631: the whole song's chords as a chart on the clipboard, to paste into a message or print.
+            juce::PopupMenu chart;
+            chart.addItem(630, "By name");
+            chart.addItem(631, "By their place in the key", !clock->keyScale.empty() || !clock->keyChanges.empty());
+            m.addSubMenu("Copy the chord chart", chart, !chords.empty());
+        }
         m.addItem(2, "No chord", true, !adding && now.type == "none");
         if (!adding) m.addItem(1, "Delete");
         if (!adding && newAt >= 0.0 && std::fabs(newAt - now.quarter) > 1e-6) {
@@ -824,6 +831,12 @@ private:
                 juce::MessageManager::callAsync([safe, newAt] {
                     if (safe) safe->addAt(newAt);
                 });
+                return;
+            }
+            if (r == 630 || r == 631) {
+                const std::string chart = safe->owner_.host_.session().chordChart(clockId, r == 631);
+                if (!chart.empty()) juce::SystemClipboard::copyTextToClipboard(juce::String::fromUTF8(chart.c_str()));
+                safe->owner_.host_.log(chart.empty() ? juce::String("No chords to copy") : juce::String("Copied the chord chart"));
                 return;
             }
             if (r == 4) {

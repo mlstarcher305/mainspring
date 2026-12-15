@@ -317,6 +317,75 @@ std::vector<Session::SectionOutline> Session::songOutline(const std::string& clo
     return out;
 }
 
+std::string Session::chordChart(const std::string& clock, bool numerals) const {
+    const ClockModel* c = findClockModel(clock);
+    if (!c || c->chords.empty()) return {};
+    ClockInfo info;
+    for (const auto& i : state().clocks)
+        if (i.id == c->id) info = i;
+    const double bar = Meter{info.numerator, info.denominator}.quartersPerBar();
+    const auto barAt = [&](double q) { return info.map ? info.map->barAt(q) : static_cast<int>(std::floor(q / bar + 1e-9)); };
+    const auto barQuarter = [&](int b) { return info.map ? info.map->barQuarter(b) : b * bar; };
+    const auto written = [&](const ChordPoint& chord) {
+        std::string name;
+        if (numerals) {
+            const auto key = info.keyAt(chord.quarter);
+            if (const ScaleDef* scale = key.second.empty() ? nullptr : findScale(key.second)) name = chordNumeral(chord, key.first, scale->mask);
+        }
+        return name.empty() ? chordName(chord.root, chord.type, chord.bass) : name;
+    };
+    // First bar and bar count of each section; the whole chord lane when the song has none.
+    struct Part {
+        std::string name;
+        int first = 0, bars = 0;
+    };
+    std::vector<Part> parts;
+    for (const auto& section : songOutline(clock))
+        parts.push_back({section.marker.empty() ? std::string("Start") : section.name.empty() ? std::string("Section") : section.name,
+                         section.bar - 1, section.bars});
+    if (parts.empty()) parts.push_back({"", 0, barAt(c->chords.back().quarter + 1e-6) + 1});
+    std::string text;
+    {
+        const auto key = info.keyAt(0.0);
+        const ScaleDef* scale = key.second.empty() ? nullptr : findScale(key.second);
+        std::string bpm = std::to_string(std::round(info.bpm * 100.0) / 100.0);
+        bpm.erase(bpm.find_last_not_of('0') + 1);
+        if (!bpm.empty() && bpm.back() == '.') bpm.pop_back();
+        if (scale) text += std::string(kNoteNames[static_cast<size_t>(((key.first % 12) + 12) % 12)]) + " " + scale->name + ", ";
+        text += bpm + " BPM, " + std::to_string(info.numerator) + "/" + std::to_string(info.denominator) + "\n";
+    }
+    for (const auto& part : parts) {
+        text += "\n";
+        if (!part.name.empty()) text += part.name + " (" + std::to_string(part.bars) + (part.bars == 1 ? " bar)" : " bars)") + "\n";
+        const ChordPoint* held = nullptr;
+        for (const auto& chord : c->chords)
+            if (chord.quarter <= barQuarter(part.first) + 1e-6) held = &chord;
+        std::string before;  // the bar before, when it held one chord
+        const int shown = std::min(part.bars, 400);
+        for (int b = 0; b < shown; ++b) {
+            const double a = barQuarter(part.first + b), z = barQuarter(part.first + b + 1);
+            std::string cell;
+            int count = 0;
+            for (const auto& chord : c->chords) {
+                if (chord.quarter < a - 1e-6 || chord.quarter >= z - 1e-6) continue;
+                // A chord that starts after the bar line follows the one held into the bar.
+                if (cell.empty() && chord.quarter > a + 1e-6 && held) cell = written(*held), ++count;
+                held = &chord;
+                cell += (cell.empty() ? "" : " ") + written(chord);
+                ++count;
+            }
+            if (cell.empty() && held) cell = written(*held), count = 1;
+            if (cell.empty()) cell = "N.C.";
+            const bool same = count == 1 && cell == before;
+            before = count == 1 ? cell : std::string();
+            if (b % 4 == 0) text += "|";
+            text += " " + (same ? std::string("%") : cell) + " |";
+            if (b % 4 == 3 || b == shown - 1) text += "\n";
+        }
+    }
+    return text;
+}
+
 bool Session::updateMarker(const MarkerInfo& marker, std::string& error, bool endAsGiven) {
     auto it = std::find_if(markers_.begin(), markers_.end(), [&](const MarkerInfo& m) { return m.id == marker.id; });
     if (it == markers_.end()) {

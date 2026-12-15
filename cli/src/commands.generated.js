@@ -637,6 +637,39 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "chord-chart",
+    "method": "clocks.chordChart",
+    "summary": "Read the song's chords as a chart: sections, bars and bar lines.",
+    "description": "The chord lane written out the way a player reads it. The first line has the key at the start, the tempo and the meter. Then comes each section of the song (the stretch from one marker to the next, as `markers.outline` finds them; what lies before the first marker is called Start) with its name and length, and its bars four to a line between bar lines: `| Dm9 | G13 | Cmaj9 | A7b13 |`. Chords that share a bar stand side by side, and a bar that repeats the single chord of the bar before is written `%`. With `numerals` the chords are written by their place in the key at each chord (`ii9`, `V13`), which reads the same in any key and goes back in through `clocks.writeChords`; a chord where the clock has no key keeps its name. A song without markers or clips is charted as one stretch to the end of its last chord's bar. Refused with 1004 when the clock has no chords. Read-only.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "numerals",
+        "flag": "numerals",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Write each chord by its place in the key instead of by name. Default false."
+      }
+    ],
+    "example": {
+      "name": "Eight bars in C major",
+      "argv": [
+        "clocks",
+        "chord-chart",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tuning",
     "method": "clocks.setTuning",
     "summary": "Set or clear the tuning of a clock.",

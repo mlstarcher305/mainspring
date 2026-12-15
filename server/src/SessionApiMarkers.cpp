@@ -108,6 +108,13 @@ void SessionApi::bindMarkers() {
         }
         return sections;
     };
+    api_.on("clocks.chordChart", [this](const json& p, CallContext&) {
+        const SessionState state = session_.state();
+        const std::string clockId = clock(state, p["clock"]).id;
+        const std::string text = session_.chordChart(clockId, p.value("numerals", false));
+        if (text.empty()) throw ApiError(errc::InvalidValue, "The clock has no chords to chart");
+        return json{{"clock", clockId}, {"text", text}};
+    });
     api_.on("markers.outline", [this, outline](const json& p, CallContext&) {
         const SessionState state = session_.state();
         if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");

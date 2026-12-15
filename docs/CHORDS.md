@@ -279,6 +279,33 @@ const { text, chords } = await sb.clocks.chordNumerals({ clock: 'A' });
 A chord where the clock has no key has `numeral`, `inKey` and `key` null. The function behind both is
 `chordNumeral` in `engine/include/signalbox/Scales.h`.
 
+### A chord chart
+
+Right-click a chord and choose **Copy the chord chart** to put the whole song's chords on the clipboard as
+a chart, ready to paste into a message, a note or a page to print for the band. **By name** writes the
+chords as they are; **By their place in the key** writes numerals, which read the same in any key.
+
+```
+C Major, 80 BPM, 4/4
+
+Intro (3 bars)
+| Dm9 | G13 | Cmaj9 |
+
+Groove (6 bars)
+| A7b13 | Dm9 | G13 | Cmaj9 |
+| A7b13 | Dm9 |
+```
+
+The first line has the key at the start, the tempo and the meter. Each section (the stretch from one
+marker to the next) follows with its name and length and its bars four to a line. Chords that share a bar
+stand side by side, and a bar that repeats the single chord of the bar before is written `%`. What lies
+before the first marker is called Start, and a song without markers or clips is charted as one stretch.
+
+Scripts and agents get the same text from `clocks.chordChart {clock, numerals?}`. A row of the chart goes
+back in through `clocks.writeChords` as it stands, bar lines and `%` included, and a row of numerals is
+written in whatever key the clock has by then, which makes the pair a way to move a progression to another
+key or another song.
+
 ## Chords from a clip
 
 The other way round: play or draw the chords, then right-click the clip and choose **Write its chords to

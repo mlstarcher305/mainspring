@@ -6107,3 +6107,35 @@ TEST_CASE("chords typed as numerals are written in the key where the text starts
     CHECK(chordName(chords[3].root, chords[3].type) == "C");
     CHECK(end == doctest::Approx(16.0));
 }
+
+TEST_CASE("the chord chart lays the song's chords out by section, four bars to a line") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error;
+    double end = 0.0;
+    CHECK(s.chordChart(clock, false).empty());  // no chords yet
+    CHECK(s.chordChart("nope", false).empty());
+    REQUIRE(s.writeChords(clock, "C | C | F G | G | Am | Am | F | G7", 0.0, end, error));
+    // No sections: the chord lane as it stands.
+    const std::string plain = s.chordChart(clock, false);
+    CHECK(plain.find("120 BPM, 4/4\n\n| C | % | F G | G |\n| Am | % | F | G7 |\n") != std::string::npos);
+
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    s.addMidiClip(keys, 0.0, 24.0, {{0.0, 1.0, 60, 0.8f}});
+    s.addMarker(0.0, "Verse");
+    s.addMarker(s.secondsAt(clock, 16.0), "Chorus");
+    const std::string chart = s.chordChart(clock, false);
+    CHECK(chart.rfind("C Major, 120 BPM, 4/4\n", 0) == 0);
+    CHECK(chart.find("\nVerse (4 bars)\n| C | % | F G | G |\n") != std::string::npos);
+    // A section's first bar names its chord even when it is the one before.
+    CHECK(chart.find("\nChorus (2 bars)\n| Am | % |\n") != std::string::npos);
+    const std::string numbered = s.chordChart(clock, true);
+    CHECK(numbered.find("\nVerse (4 bars)\n| I | % | IV V | V |\n") != std::string::npos);
+    CHECK(numbered.find("\nChorus (2 bars)\n| vi | % |\n") != std::string::npos);
+}

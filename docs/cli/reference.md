@@ -324,6 +324,23 @@ Example, four chords in C major:
 signalbox clocks chord-numerals a
 ```
 
+### signalbox clocks chord-chart
+
+Read the song's chords as a chart: sections, bars and bar lines.
+
+```
+signalbox clocks chord-chart <clock> [--numerals]
+```
+
+- `<clock>` (string): The clock's id.
+- `--numerals` (boolean): Write each chord by its place in the key instead of by name. Default false.
+
+Example, eight bars in C major:
+
+```sh
+signalbox clocks chord-chart a
+```
+
 ### signalbox clocks set-tuning
 
 Set or clear the tuning of a clock.
