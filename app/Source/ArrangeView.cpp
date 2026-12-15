@@ -5147,6 +5147,15 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             });
         m.addSubMenu("Start the song with a count-in", count, open);
     }
+    // The record ending: the last section once more, fading out.
+    if (!host_.session().markers().empty())
+        m.addItem("End the song on a repeat that fades out", open, false, [safe] {
+            if (!safe) return;
+            std::string made, error;
+            if (safe->host_.session().endOnFadingRepeat(made, error) < 0) safe->host_.log("Ending: " + juce::String(error));
+            safe->markerLane_->repaint();
+            safe->repaint();
+        });
     // One last held chord after the last clip, on every track that plays.
     m.addItem("End the song on a held chord", open, false, [safe] {
         if (!safe) return;

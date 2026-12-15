@@ -429,6 +429,12 @@ void SessionApi::bindMarkers() {
         if (strips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"strips", strips}, {"marker", markerJson(find(id))}};
     });
+    api_.on("markers.fadeOutEnding", [this, find](const json&, CallContext&) {
+        std::string made, error;
+        const int strips = session_.endOnFadingRepeat(made, error);
+        if (strips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"strips", strips}, {"marker", markerJson(find(made))}};
+    });
     api_.on("markers.muteTrack", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

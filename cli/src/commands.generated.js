@@ -8591,6 +8591,21 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "fade-out-ending",
+    "method": "markers.fadeOutEnding",
+    "summary": "End the song the way records do: the last section once more, fading out.",
+    "description": "Finds the last section that holds clips, plays it once more straight after itself (as `markers.duplicateSection` does, with a marker of the same name) and fades the repeat out on every strip that reaches the mix outputs (as `markers.fadeSection` does). One undo step. It returns the repeat's marker and how many strips got the fade. In the app it is End the song on a repeat that fades out on the timeline's menu. Refused when the song has no markers, when no section holds clips, or when nothing reaches the outputs.",
+    "params": [],
+    "example": {
+      "name": "The chorus once more, fading",
+      "argv": [
+        "markers",
+        "fade-out-ending"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "mute-track",
     "method": "markers.muteTrack",
     "summary": "Silence one track over a section, or bring it back: drop the drums in the intro.",

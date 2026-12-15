@@ -3816,6 +3816,20 @@ Example, fade out from the chorus to the end:
 signalbox markers fade-section m1
 ```
 
+### signalbox markers fade-out-ending
+
+End the song the way records do: the last section once more, fading out.
+
+```
+signalbox markers fade-out-ending
+```
+
+Example, the chorus once more, fading:
+
+```sh
+signalbox markers fade-out-ending
+```
+
 ### signalbox markers mute-track
 
 Silence one track over a section, or bring it back: drop the drums in the intro.

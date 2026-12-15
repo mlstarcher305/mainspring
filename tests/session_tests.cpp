@@ -6412,3 +6412,62 @@ TEST_CASE("a drum fill takes the bar before a marker, or before every marker") {
     CHECK(clipsOf(drums).size() == 1);
     (void)chorus;
 }
+
+TEST_CASE("the song ends on its last section once more, fading out") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, marker, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    CHECK(s.endOnFadingRepeat(marker, error) == -1);  // no markers yet
+    s.addMarker(sec(0.0), "Verse");
+    CHECK(s.endOnFadingRepeat(marker, error) == -1);  // and no clips
+    s.addMidiClip(track, 0.0, 16.0, {});
+    const std::string chorus = s.addMarker(sec(8.0), "Chorus");
+    s.addMarker(sec(16.0), "End");  // nothing plays after it: not the section to repeat
+
+    const size_t steps = s.history().undo.size();
+    const int strips = s.endOnFadingRepeat(marker, error);
+    CHECK(strips >= 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Fade-out ending");
+    REQUIRE(!marker.empty());
+    CHECK(marker != chorus);
+    // The repeat starts where the chorus ended, has its name, and the End marker moved behind it.
+    bool found = false;
+    for (const auto& m : s.markers()) {
+        if (m.id == marker) {
+            found = true;
+            CHECK(m.name == "Chorus");
+            CHECK(m.seconds == doctest::Approx(sec(16.0)));
+        }
+        if (m.name == "End") CHECK(m.seconds == doctest::Approx(sec(24.0)));
+    }
+    CHECK(found);
+    double end = 0.0;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track)
+            for (const auto& c : t.clips) end = std::max(end, c.start + c.length);
+    CHECK(end == doctest::Approx(24.0));
+    // A gain lane on what reaches the mix.
+    int lanes = 0;
+    for (const auto& bus : s.buses()) {
+        StripInfo info;
+        s.stripInfo(bus.id, info);
+        for (const auto& lane : info.automation)
+            if (lane.target == "gain" && lane.points.size() >= 2) {
+                ++lanes;
+                // Down to silence at the repeat's end (the End marker after it gets the level back).
+                bool silent = false;
+                for (const auto& point : lane.points) silent = silent || point.value < 1e-6;
+                CHECK(silent);
+                CHECK(lane.points.front().value > 0.0);
+            }
+    }
+    CHECK(lanes == strips);
+    s.undo();
+    CHECK(s.markers().size() == 3);
+}

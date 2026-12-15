@@ -243,6 +243,27 @@ std::string Session::duplicateSection(const std::string& markerId, std::string& 
     return made;
 }
 
+int Session::endOnFadingRepeat(std::string& marker, std::string& error) {
+    marker.clear();
+    std::vector<std::string> all;
+    for (const auto& t : tracks_) all.push_back(t.id);
+    auto sorted = markers_;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+    std::string last;
+    for (const auto& m : sorted) {
+        double a = 0.0, b = 0.0;
+        if (sectionRange(m.id, a, b) && !clipsBetween(all, a, b).empty()) last = m.id;
+    }
+    if (last.empty()) {
+        error = markers_.empty() ? "The song needs markers to tell its last section: add one where it starts" : "No section holds clips to repeat";
+        return -1;
+    }
+    EditScope editScope(*this, "Fade-out ending");
+    marker = duplicateSection(last, error);
+    if (marker.empty()) return -1;
+    return fadeSection(marker, true, error);
+}
+
 namespace {
 // Which parts a section's name sends out, by the word the name starts with.
 struct SitOutRule {

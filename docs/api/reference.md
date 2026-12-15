@@ -16931,6 +16931,67 @@ await ms.markers.fadeSection({ id: "m9" });
 // error 1001
 ```
 
+### markers.fadeOutEnding
+
+End the song the way records do: the last section once more, fading out. Finds the last section that holds clips, plays it once more straight after itself (as `markers.duplicateSection` does, with a marker of the same name) and fades the repeat out on every strip that reaches the mix outputs (as `markers.fadeSection` does). One undo step. It returns the repeat's marker and how many strips got the fade. In the app it is End the song on a repeat that fades out on the timeline's menu. Refused when the song has no markers, when no section holds clips, or when nothing reaches the outputs.
+
+No parameters.
+
+Result: `{ /** How many groups and tracks got the fade. */ strips: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `markers.changed`, `mixer.changed`
+
+Example, The chorus once more, fading (after clips.addMidi, markers.add):
+
+```ts
+await ms.markers.fadeOutEnding();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.fadeOutEnding",
+  "params": {}
+}
+```
+
+```json
+{
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m2",
+    "name": "Chorus",
+    "seconds": 4
+  },
+  "strips": 1
+}
+```
+
+Example, A song without markers is refused:
+
+```ts
+await ms.markers.fadeOutEnding();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.fadeOutEnding",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### markers.muteTrack
 
 Silence one track over a section, or bring it back: drop the drums in the intro. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.

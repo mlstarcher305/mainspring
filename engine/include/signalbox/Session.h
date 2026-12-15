@@ -1071,6 +1071,12 @@ public:
     // with `error` when the marker starts no section or nothing reaches the
     // mix outputs.
     int fadeSection(const std::string& markerId, bool out, std::string& error);
+    // The record ending: the last section that has clips is played once
+    // more (duplicateSection) and the repeat fades out (fadeSection). One
+    // undo step. Returns how many strips got the fade and the repeat's marker
+    // in `marker`; -1 with `error` when there are no markers, no section
+    // holds clips, or nothing reaches the mix outputs.
+    int endOnFadingRepeat(std::string& marker, std::string& error);
     int muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error);
     // A section thinned to some of its parts in one step, each of the others
     // muted there as muteSectionTrack does and the kept ones brought back:
