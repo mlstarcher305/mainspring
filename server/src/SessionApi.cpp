@@ -762,6 +762,13 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             if (tr.id == t) return clockJson(clock(s, json(tr.clock)));
         throw ApiError(errc::NotFound, "No track '" + t + "'");
     });
+    api_.on("clocks.chordsFromParts", [this](const json& p, CallContext&) {
+        const std::string id = clock(session_.state(), p["clock"]).id;
+        std::string error;
+        if (session_.chordsFromParts(id, error) <= 0) throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
+        const SessionState s = session_.state();
+        return clockJson(clock(s, json(id)));
+    });
     api_.on("clocks.setTempoChanges", [this](const json& p, CallContext&) {
         const SessionState before = session_.state();
         const ClockInfo& c = clock(before, p["clock"]);

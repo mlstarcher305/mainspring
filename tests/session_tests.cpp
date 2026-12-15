@@ -5236,3 +5236,51 @@ TEST_CASE("swing the song: one swing on every MIDI track in one step") {
     CHECK(swingOf(keys).swing == doctest::Approx(0.25));
     CHECK(swingOf(kit).swing == doctest::Approx(0.2));
 }
+
+TEST_CASE("chords from the parts: the tracks together name the chords") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const auto bass = s.addTrack(TrackKind::Midi, "Bass");
+    const auto pad = s.addTrack(TrackKind::Midi, "Pad");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == bass) clock = t.clock;
+    std::string error;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    const size_t empty = s.history().undo.size();
+    CHECK(s.chordsFromParts("nope", error) == 0);
+    CHECK(s.chordsFromParts(clock, error) == 0);  // nothing plays
+    CHECK(s.history().undo.size() == empty);
+
+    // Neither part holds a chord alone: the bass has the root, the pad two notes above it.
+    s.addMidiClip(bass, 4.0, 8.0, {note(0.0, 4.0, 36), note(4.0, 4.0, 45)});
+    s.addMidiClip(pad, 4.0, 8.0, {note(0.0, 4.0, 64), note(0.0, 4.0, 67), note(4.0, 4.0, 60), note(4.0, 4.0, 64)});
+    // Chords outside the parts' stretch stay; the one inside goes.
+    REQUIRE(s.setChords(clock, {ChordPoint{0.0, 5, "maj", -1}, ChordPoint{6.0, 2, "min", -1}, ChordPoint{12.0, 7, "7", -1}}, error));
+    const size_t steps = s.history().undo.size();
+    CHECK(s.chordsFromParts(clock, error) == 2);
+    CHECK(s.history().undo.size() == steps + 1);
+    std::vector<ChordPoint> chords;
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock) chords = c.chords;
+    REQUIRE(chords.size() == 4);
+    CHECK(chords[0] == ChordPoint{0.0, 5, "maj", -1});
+    CHECK(chords[1] == ChordPoint{4.0, 0, "maj", -1});
+    CHECK(chords[2] == ChordPoint{8.0, 9, "min", -1});
+    CHECK(chords[3] == ChordPoint{12.0, 7, "7", -1});
+    s.undo();
+
+    // A muted clip is not heard, and then no chord sounds anywhere.
+    for (const auto& t : s.state().tracks)
+        if (t.id == pad) REQUIRE(s.setClipMuted(pad, t.clips[0].id, true));
+    CHECK(s.chordsFromParts(clock, error) == 0);
+    CHECK(!error.empty());
+}

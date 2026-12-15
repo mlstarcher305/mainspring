@@ -122,3 +122,23 @@ test('chord numerals say what each chord is in the key at its place', () =>
     assert.equal((await ok(s, 'clocks.chordNumerals', { clock: 'a' })).text, 'III VII7 i IV7');
     assert.equal((await s.rpc('clocks.chordNumerals', { clock: 'nope' })).error.code, 1001);
   }));
+
+test('the chords are read from the parts playing together', () =>
+  withServer([], async (s) => {
+    assert.equal((await s.rpc('clocks.chordsFromParts', { clock: 'a' })).error.code, 1004);
+    assert.equal((await s.rpc('clocks.chordsFromParts', { clock: 'nope' })).error.code, 1001);
+
+    const pad = await ok(s, 'tracks.add', { kind: 'midi', name: 'Pad', clock: 'a' });
+    const hold = (start, pitch) => ({ start, length: 4, pitch, velocity: 0.8 });
+    await ok(s, 'clips.addMidi', { track: 'drums', start: 0, length: 8, notes: [hold(0, 36), hold(4, 43)] });
+    await ok(s, 'clips.addMidi', { track: pad.id, start: 0, length: 8, notes: [hold(0, 64), hold(0, 67), hold(4, 59), hold(4, 62), hold(4, 65)] });
+    const read = await ok(s, 'clocks.chordsFromParts', { clock: 'a' });
+    assert.deepEqual(read.chords.map((c) => [c.at, c.name]), [[0, 'C'], [4, 'G7']]);
+
+    // With the chords on the lane the other chord tools work on the song.
+    await ok(s, 'clocks.setKey', { clock: 'a', root: 0, scale: 'major' });
+    assert.equal((await ok(s, 'clocks.chordNumerals', { clock: 'a' })).text, 'I V7');
+    await ok(s, 'project.undo', {});
+    await ok(s, 'project.undo', {});
+    assert.equal(((await ok(s, 'clocks.get', { clock: 'a' })).chords ?? []).length, 0);
+  }));

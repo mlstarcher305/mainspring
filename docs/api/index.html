@@ -72,6 +72,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.repeatChords">clocks.repeatChords</a>
 <a href="#clocks.writeChords">clocks.writeChords</a>
 <a href="#clocks.chordsFromClip">clocks.chordsFromClip</a>
+<a href="#clocks.chordsFromParts">clocks.chordsFromParts</a>
 <a href="#clocks.keyFromClip">clocks.keyFromClip</a>
 <a href="#clocks.tempoFromClip">clocks.tempoFromClip</a>
 <a href="#clocks.setTempoChanges">clocks.setTempoChanges</a>
@@ -2199,6 +2200,56 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {
     &quot;track&quot;: &quot;drums&quot;,
     &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clocks.chordsFromParts"><h3>clocks.chordsFromParts</h3><p class="sum">Write a clock's chords from what its parts play together.</p>
+<p class="desc">For a song whose parts were played or drawn before any chord was written. Reads the notes of every pitched part on the clock together (MIDI clips that are not muted, on MIDI tracks without a drum rack, as they are heard with loops unrolled) and writes a chart by the bar: in each bar the chord that covers most of what sounds, so a bass line and a pad two tracks apart make their chord and passing notes or a walking bass do not write chords of their own. A bar gets two chords when its halves plainly differ, and a bar with fewer than three note names keeps the chord before it. The chart is as good as what is played: a voicing without its root is named from the notes that are there. The chords replace those over the bars the parts cover; chords before and after stay. One undo step. With the chords on the lane, every chord tool works on the song: `clips.fromChords`, `clocks.chordNumerals`, `clocks.fitParts`. For the chords of one clip exactly as played, use `clocks.chordsFromClip`.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A bass note and two notes above it make a chord <span style="font-weight:400">(after tracks.add, clips.addMidi, clips.addMidi)</span></div>
+<pre>await ms.clocks.chordsFromParts({ clock: &quot;b&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.chordsFromParts&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;b&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;bpm&quot;: 90,
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;name&quot;: &quot;C&quot;,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj&quot;
+    }
+  ],
+  &quot;id&quot;: &quot;b&quot;,
+  &quot;link&quot;: null,
+  &quot;meter&quot;: {
+    &quot;denominator&quot;: 8,
+    &quot;numerator&quot;: 7
+  },
+  &quot;quarter&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No parts, no chords</div>
+<pre>await ms.clocks.chordsFromParts({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.chordsFromParts&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

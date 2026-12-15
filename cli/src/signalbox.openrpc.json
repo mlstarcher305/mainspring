@@ -1802,7 +1802,7 @@
     {
       "name": "clocks.chordNumerals",
       "summary": "Read a clock's chords as Roman numerals in its key.",
-      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
+      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `\u00b0` is diminished and `\u00f8` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
       "params": [
         {
           "name": "clock",
@@ -3578,6 +3578,138 @@
                   }
                 ]
               }
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
+      "name": "clocks.chordsFromParts",
+      "summary": "Write a clock's chords from what its parts play together.",
+      "description": "For a song whose parts were played or drawn before any chord was written. Reads the notes of every pitched part on the clock together (MIDI clips that are not muted, on MIDI tracks without a drum rack, as they are heard with loops unrolled) and writes a chart by the bar: in each bar the chord that covers most of what sounds, so a bass line and a pad two tracks apart make their chord and passing notes or a walking bass do not write chords of their own. A bar gets two chords when its halves plainly differ, and a bar with fewer than three note names keeps the chord before it. The chart is as good as what is played: a voicing without its root is named from the notes that are there. The chords replace those over the bars the parts cover; chords before and after stay. One undo step. With the chords on the lane, every chord tool works on the song: `clips.fromChords`, `clocks.chordNumerals`, `clocks.fitParts`. For the chords of one clip exactly as played, use `clocks.chordsFromClip`.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        }
+      ],
+      "result": {
+        "name": "clock",
+        "schema": {
+          "$ref": "#/components/schemas/ClockState"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "examples": [
+        {
+          "name": "A bass note and two notes above it make a chord",
+          "params": [
+            {
+              "name": "clock",
+              "value": "b"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "midi",
+                "name": "Pad",
+                "clock": "b"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 36,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "t3",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 67,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "clock",
+            "value": {
+              "bar": 1,
+              "beat": 1,
+              "bpm": 90,
+              "chords": [
+                {
+                  "at": 0,
+                  "name": "C",
+                  "root": 0,
+                  "type": "maj"
+                }
+              ],
+              "id": "b",
+              "link": null,
+              "meter": {
+                "denominator": 8,
+                "numerator": 7
+              },
+              "quarter": 0
+            }
+          },
+          "x-check": [
+            "/chords/0/name"
+          ]
+        },
+        {
+          "name": "No parts, no chords",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
             }
           ],
           "x-error": 1004
@@ -15807,7 +15939,7 @@
             },
             {
               "name": "length",
-              "value": 1e-7
+              "value": 1e-07
             }
           ],
           "x-setup": [

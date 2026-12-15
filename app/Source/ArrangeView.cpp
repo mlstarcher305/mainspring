@@ -726,6 +726,7 @@ private:
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
             m.addItem(610, "Write a part on every empty track", !owner_.locked_);
             m.addItem(611, "Fit every part to the chords", !owner_.locked_);
+            m.addItem(620, "Read the chords from the parts", !owner_.locked_);
         }
         m.showMenuAsync({}, [safe = juce::Component::SafePointer<ChordLane>(this), chords, index, clockId, newAt, inKey,
                              progressionTexts, swaps, repeatFrom, repeatTo, repeatEnd, repeatMarker, colourFrom, colourTo, colourRoot,
@@ -737,6 +738,14 @@ private:
                 if (!safe->owner_.host_.session().writeChords(clockId, progressionTexts[static_cast<size_t>(r - 800)],
                                                                chords[static_cast<size_t>(index)].quarter, end, error))
                     safe->owner_.host_.log("Chords: " + juce::String(error));
+                return;
+            }
+            if (r == 620) {
+                // The other way round: the chord lane is written from what the parts play.
+                std::string error;
+                const int written = safe->owner_.host_.session().chordsFromParts(clockId, error);
+                safe->owner_.host_.log(written > 0 ? "Read " + juce::String(written) + (written == 1 ? " chord" : " chords") + " from the parts"
+                                                  : "Chords from the parts: " + juce::String(error));
                 return;
             }
             if (r == 611) {
@@ -4924,6 +4933,16 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
         else safe->host_.log("Wrote an ending on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
         safe->repaint();
     });
+    // With no chords written yet, the lane can be filled from what the parts already play.
+    if (const ClockInfo* lane = findClock(state_, referenceClock()); lane && lane->chords.empty())
+        m.addItem("Read the chords from the parts", open, false, [safe] {
+            if (!safe) return;
+            std::string error;
+            const int written = safe->host_.session().chordsFromParts(safe->referenceClock(), error);
+            safe->host_.log(written > 0 ? "Read " + juce::String(written) + (written == 1 ? " chord" : " chords") + " from the parts"
+                                        : "Chords from the parts: " + juce::String(error));
+            safe->repaint();
+        });
     // A ritardando over the last two bars: the tempo falls to 70 percent by the end of the last clip.
     m.addItem("Slow down into the end", open, false, [safe] {
         if (!safe) return;

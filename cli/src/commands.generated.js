@@ -1151,6 +1151,31 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "chords-from-parts",
+    "method": "clocks.chordsFromParts",
+    "summary": "Write a clock's chords from what its parts play together.",
+    "description": "For a song whose parts were played or drawn before any chord was written. Reads the notes of every pitched part on the clock together (MIDI clips that are not muted, on MIDI tracks without a drum rack, as they are heard with loops unrolled) and writes a chart by the bar: in each bar the chord that covers most of what sounds, so a bass line and a pad two tracks apart make their chord and passing notes or a walking bass do not write chords of their own. A bar gets two chords when its halves plainly differ, and a bar with fewer than three note names keeps the chord before it. The chart is as good as what is played: a voicing without its root is named from the notes that are there. The chords replace those over the bars the parts cover; chords before and after stay. One undo step. With the chords on the lane, every chord tool works on the song: `clips.fromChords`, `clocks.chordNumerals`, `clocks.fitParts`. For the chords of one clip exactly as played, use `clocks.chordsFromClip`.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      }
+    ],
+    "example": {
+      "name": "A bass note and two notes above it make a chord",
+      "argv": [
+        "clocks",
+        "chords-from-parts",
+        "b"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "key-from-clip",
     "method": "clocks.keyFromClip",
     "summary": "Guess the key of a MIDI clip from its notes and make it the key of its track's clock.",

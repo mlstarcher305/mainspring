@@ -809,3 +809,37 @@ TEST_CASE("chord numerals: a chord's place in its key") {
     chordNumeral(ChordPoint{0.0, 0, "maj", 10}, 0, major, &in);  // C over B flat
     CHECK(!in);
 }
+
+TEST_CASE("chords by the bar: a chart from parts playing together") {
+    using namespace signalbox;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    std::vector<ClipNote> notes;
+    // Bar 1: a C major pad over a bass that walks C, E, G, A: the passing A writes no chord of its own.
+    for (int p : {60, 64, 67}) notes.push_back(note(0.0, 4.0, p));
+    for (int k = 0; k < 4; ++k) notes.push_back(note(k, 1.0, std::vector<int>{36, 40, 43, 45}[static_cast<size_t>(k)]));
+    // Bar 2: two beats of F, two of G7.
+    for (int p : {41, 60, 65, 69}) notes.push_back(note(4.0, 2.0, p));
+    for (int p : {43, 59, 62, 65}) notes.push_back(note(6.0, 2.0, p));
+    // Bar 3: only two note names, so the chord before it stands. Bar 4: A minor seventh.
+    notes.push_back(note(8.0, 4.0, 43));
+    notes.push_back(note(8.0, 4.0, 50));
+    for (int p : {45, 60, 64, 67}) notes.push_back(note(12.0, 4.0, p));
+    // Bar 5: C again after A minor, bar 6 the same chord: written once.
+    for (int p : {48, 64, 67}) notes.push_back(note(16.0, 8.0, p));
+
+    const auto chart = chordsByBar(notes, {0.0, 4.0, 8.0, 12.0, 16.0, 20.0, 24.0});
+    REQUIRE(chart.size() == 5);
+    CHECK(chart[0] == ChordPoint{0.0, 0, "maj", -1});
+    CHECK(chart[1] == ChordPoint{4.0, 5, "maj", -1});
+    CHECK(chart[2] == ChordPoint{6.0, 7, "7", -1});
+    CHECK(chart[3] == ChordPoint{12.0, 9, "m7", -1});
+    CHECK(chart[4] == ChordPoint{16.0, 0, "maj", -1});
+    CHECK(chordsByBar(notes, {}).empty());
+    CHECK(chordsByBar({}, {0.0, 4.0}).empty());
+}

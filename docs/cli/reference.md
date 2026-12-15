@@ -527,6 +527,22 @@ Example, c then A minor, played as block chords:
 signalbox clocks chords-from-clip drums c1
 ```
 
+### signalbox clocks chords-from-parts
+
+Write a clock's chords from what its parts play together.
+
+```
+signalbox clocks chords-from-parts <clock>
+```
+
+- `<clock>` (string): The clock's id.
+
+Example, a bass note and two notes above it make a chord:
+
+```sh
+signalbox clocks chords-from-parts b
+```
+
 ### signalbox clocks key-from-clip
 
 Guess the key of a MIDI clip from its notes and make it the key of its track's clock.

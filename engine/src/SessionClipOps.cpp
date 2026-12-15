@@ -190,6 +190,66 @@ int Session::chordsFromClip(const std::string& trackId, const std::string& clipI
     return setChords(clockId, std::move(all), error) ? written : 0;
 }
 
+int Session::chordsFromParts(const std::string& clockId, std::string& error) {
+    const ClockModel* clock = findClockModel(clockId);
+    if (!clock) {
+        error = "No clock '" + clockId + "'";
+        return 0;
+    }
+    // Every part's notes, by the clock's quarters.
+    std::vector<ClipNote> together;
+    double from = 1e18, to = 0.0;
+    for (const auto& t : tracks_) {
+        if (t.clock != clock->id || !transposesWithSong(t.id)) continue;
+        std::vector<ClipNote> own;
+        for (const auto& c : t.clips) {
+            if (c.type != Clip::Type::Midi || c.muted) continue;
+            std::vector<ClipNote> notes;
+            std::vector<ClipControl> controls;
+            heardContent(c, notes, controls);
+            if (notes.empty()) continue;
+            for (auto& n : notes) {
+                n.start += c.start;
+                own.push_back(n);
+            }
+            from = std::min(from, c.start);
+            to = std::max(to, c.start + c.length);
+        }
+        together.insert(together.end(), own.begin(), own.end());
+    }
+    if (together.empty()) {
+        error = "No part plays notes on this clock";
+        return 0;
+    }
+    // A chart by the bar, so passing notes and a moving bass do not each write a chord.
+    std::vector<double> barLines;
+    if (clock->map) {
+        const int last = clock->map->barAt(to - 1e-6);
+        for (int bar = clock->map->barAt(from + 1e-6); bar <= last + 1; ++bar) barLines.push_back(clock->map->barQuarter(bar));
+    }
+    if (barLines.size() >= 2) {
+        from = barLines.front();
+        to = barLines.back();
+    }
+    std::vector<ChordPoint> read = chordsByBar(together, barLines);
+    if (read.empty()) {
+        error = "No chords in the parts: three or more different notes have to sound in a bar";
+        return 0;
+    }
+    std::vector<ChordPoint> all;
+    for (const auto& p : clock->chords)
+        if (p.quarter < from - 1e-9 || p.quarter >= to - 1e-9) all.push_back(p);
+    int written = 0;
+    for (const auto& p : read)
+        if (p.quarter >= from - 1e-9 && p.quarter < to - 1e-9) {
+            all.push_back(p);
+            ++written;
+        }
+    std::sort(all.begin(), all.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
+    EditScope editScope(*this, "Chords from the parts");
+    return setChords(clock->id, std::move(all), error) ? written : 0;
+}
+
 double Session::tempoFromClip(const std::string& trackId, const std::string& clipId, int bars, std::string& error) {
     const TrackModel* m = findModel(trackId);
     const Clip* clip = nullptr;

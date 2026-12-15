@@ -262,6 +262,28 @@ console.log(clock.chords.map((c) => c.name).join(' '));
 The call is refused when the clip holds no chords. The function behind it is `chordsFromNotes` in
 `engine/include/signalbox/Quantize.h`.
 
+### From all the parts together
+
+Often no single clip holds the chord: the bass plays the root and a pad two notes above it. **Read the
+chords from the parts** reads every pitched part on the clock together (MIDI clips that are not muted, on
+tracks without a drum rack) and writes the chords over the stretch they cover. It is on a chord's
+right-click menu, and on the timeline's right-click menu while the chord lane is still empty, which is
+where a song that began as played parts starts using the chord tools.
+
+It writes a chart by the bar. In each bar the time every note name sounds is added up, and the chord that
+covers most of it wins, with the lowest note counting towards the root; a note heard for under a tenth of
+the time is taken as passing, so a walking bass or a run in the melody does not write chords of its own. A
+bar gets two chords only when its two halves plainly differ, and a bar with fewer than three note names
+keeps the chord before it. The chart is as good as what is played: read back from the Demo song it gives
+the written Dm9, G13, Cmaj9 again, and names the A7b13 as A7#5 because nobody plays its fifth.
+
+```js
+const clock = await sb.clocks.chordsFromParts({ clock: 'A' });
+```
+
+The call is refused when no chord sounds anywhere. It is one undo step. The function behind it is
+`chordsByBar` in `engine/include/signalbox/Quantize.h`.
+
 ## Fitting notes to the chords
 
 In the piano roll, **Tools > Fit to the chords** moves each note (or each selected note) to the nearest
