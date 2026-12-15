@@ -115,6 +115,17 @@ void SessionApi::bindMarkers() {
         if (text.empty()) throw ApiError(errc::InvalidValue, "The clock has no chords to chart");
         return json{{"clock", clockId}, {"text", text}};
     });
+    api_.on("clocks.writeChart", [this, find](const json& p, CallContext&) {
+        const std::string clockId = clock(session_.state(), p["clock"]).id;
+        std::string error;
+        std::vector<std::string> ids;
+        double end = 0.0;
+        if (!session_.writeChordChart(clockId, p["text"].get<std::string>(), p.value("at", 0.0), ids, end, error))
+            throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});
+        json made = json::array();
+        for (const auto& id : ids) made.push_back(markerJson(find(id)));
+        return json{{"clock", clockJson(clock(session_.state(), p["clock"]))}, {"markers", made}, {"end", end}};
+    });
     api_.on("markers.outline", [this, outline](const json& p, CallContext&) {
         const SessionState state = session_.state();
         if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");

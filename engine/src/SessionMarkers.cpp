@@ -386,6 +386,122 @@ std::string Session::chordChart(const std::string& clock, bool numerals) const {
     return text;
 }
 
+bool Session::writeChordChart(const std::string& clock, const std::string& text, double at, std::vector<std::string>& markers,
+                              double& end, std::string& error) {
+    markers.clear();
+    const ClockModel* c = findClockModel(clock);
+    if (!c) {
+        error = "no clock '" + clock + "'";
+        return false;
+    }
+    if (!std::isfinite(at) || at < 0.0) {
+        error = "a chart starts at a quarter of 0 or more";
+        return false;
+    }
+    double bar = 4.0;
+    int keyRoot = -1;
+    uint16_t keyMask = 0;
+    for (const auto& info : state().clocks)
+        if (info.id == c->id) {
+            bar = (info.map ? info.map->meterAt(at) : Meter{info.numerator, info.denominator}).quartersPerBar();
+            const auto key = info.keyAt(at);
+            if (const ScaleDef* scale = key.second.empty() ? nullptr : findScale(key.second)) keyRoot = key.first, keyMask = scale->mask;
+        }
+    auto trim = [](std::string line) {
+        while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) line.pop_back();
+        size_t lead = 0;
+        while (lead < line.size() && std::isspace(static_cast<unsigned char>(line[lead]))) ++lead;
+        return line.substr(lead);
+    };
+    struct Named {
+        std::string name;
+        double quarter = 0.0;
+    };
+    std::vector<Named> sections;
+    std::string combined, pending;
+    bool named = false;
+    double pos = at;
+    std::string line;
+    auto take = [&](std::string row) -> bool {
+        row = trim(std::move(row));
+        if (row.empty()) return true;
+        const bool barred = row.find('|') != std::string::npos;
+        if (!barred && row.find("BPM") != std::string::npos && combined.empty() && !named) return true;  // the chart's first line
+        // A section's name, said outright?
+        bool title = false;
+        std::string name = row;
+        if (!barred) {
+            if (name.back() == ')')
+                if (const auto open = name.rfind('('); open != std::string::npos && open > 0) name = trim(name.substr(0, open)), title = true;
+            if (!name.empty() && name.back() == ':') name = trim(name.substr(0, name.size() - 1)), title = true;
+            if (name.size() >= 2 && name.front() == '[' && name.back() == ']') name = trim(name.substr(1, name.size() - 2)), title = true;
+        }
+        std::vector<ChordPoint> chords;
+        double rowEnd = pos;
+        std::string why;
+        // Without bar lines each chord gets a bar; written with them so rows join into one text.
+        std::string asBars = row;
+        if (!barred) {
+            asBars.clear();
+            std::string word;
+            for (const char ch : row + " ") {
+                if (std::isspace(static_cast<unsigned char>(ch)) || ch == ',') {
+                    if (!word.empty()) asBars += (asBars.empty() ? "" : " | ") + word;
+                    word.clear();
+                } else {
+                    word += ch;
+                }
+            }
+        }
+        const bool isChords = !title && parseChordText(asBars, pos, bar, chords, rowEnd, why, keyRoot, keyMask);
+        if (!isChords) {
+            if (barred) {
+                error = why;
+                return false;
+            }
+            if (name.empty()) return true;
+            pending = name.substr(0, 80);
+            named = true;
+            return true;
+        }
+        if (named) {
+            sections.push_back({pending, pos});
+            named = false;
+        }
+        combined += (combined.empty() ? "" : " | ") + asBars;
+        pos = rowEnd;
+        return true;
+    };
+    for (const char ch : text) {
+        if (ch == '\n' || ch == '\r') {
+            if (!take(line)) return false;
+            line.clear();
+        } else {
+            line += ch;
+        }
+    }
+    if (!take(line)) return false;
+    if (combined.empty()) {
+        error = named || !sections.empty() ? "the chart names sections but has no chords" : "no chords in the chart";
+        return false;
+    }
+    EditScope editScope(*this, "Chord chart");
+    if (!writeChords(clock, combined, at, end, error)) return false;
+    if (sections.empty()) return true;
+    const double from = secondsAt(c->id, at), to = secondsAt(c->id, end);
+    std::vector<std::string> gone;
+    for (const auto& m : markers_)
+        if (m.seconds >= from - 1e-6 && m.seconds < to - 1e-6) gone.push_back(m.id);
+    for (const auto& id : gone) removeMarker(id);
+    std::vector<std::string> names;
+    for (const auto& section : sections) {
+        auto known = std::find(names.begin(), names.end(), section.name);
+        if (known == names.end()) known = names.insert(names.end(), section.name);
+        markers.push_back(addMarker(secondsAt(c->id, section.quarter), section.name, static_cast<int>(known - names.begin()) % 6));
+    }
+    return true;
+}
+
 bool Session::updateMarker(const MarkerInfo& marker, std::string& error, bool endAsGiven) {
     auto it = std::find_if(markers_.begin(), markers_.end(), [&](const MarkerInfo& m) { return m.id == marker.id; });
     if (it == markers_.end()) {

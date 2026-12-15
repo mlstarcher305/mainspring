@@ -2126,6 +2126,206 @@
       ]
     },
     {
+      "name": "clocks.writeChart",
+      "summary": "Write a whole chord chart: rows of chords and the names of the sections.",
+      "description": "A song's harmony and form in one text, the way charts are passed around. Each line is a row of chords as `clocks.writeChords` reads them (`| C | % | F G | G7 |`, or without bar lines a bar for each chord; numerals and numbers where the clock has a key at `at`), or the name of the section that starts with the next row. A line is a name when it is not chords, and always when it ends in `:`, stands in `[brackets]` or carries a note in parentheses such as `(8 bars)`, which is how to name a section `A` or `B`. Blank lines are skipped, and so is a first line that tells the tempo, so what `clocks.chordChart` returns can be written back as it is. The chords are written from `at` on as by `clocks.writeChords`, and each named section gets a marker where its first row starts, the same name in the same colour; when the chart names any section, markers that were inside the stretch it covers are replaced. One undo step. Fails with 1004 and changes nothing when the chart has no chords or a word in a row of chords is not a chord.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "text",
+          "description": "The chart, a row or a section name per line.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          }
+        },
+        {
+          "name": "at",
+          "description": "The quarter of the clock where the first bar starts. Default 0.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clock",
+            "markers",
+            "end"
+          ],
+          "properties": {
+            "clock": {
+              "$ref": "#/components/schemas/ClockState"
+            },
+            "markers": {
+              "type": "array",
+              "description": "The markers made for the named sections, in order. Empty when the chart names none.",
+              "items": {
+                "$ref": "#/components/schemas/Marker"
+              }
+            },
+            "end": {
+              "type": "number",
+              "description": "The quarter of the clock where the chart ends."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed",
+        "markers.changed"
+      ],
+      "examples": [
+        {
+          "name": "A verse and a chorus",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            },
+            {
+              "name": "text",
+              "value": "Verse\n| C | % | F G | G7 |\n\nChorus\n| Am | F | C | G |"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clock": {
+                "bar": 1,
+                "beat": 1,
+                "bpm": 120,
+                "chords": [
+                  {
+                    "at": 0,
+                    "name": "C",
+                    "root": 0,
+                    "type": "maj"
+                  },
+                  {
+                    "at": 8,
+                    "name": "F",
+                    "root": 5,
+                    "type": "maj"
+                  },
+                  {
+                    "at": 10,
+                    "name": "G",
+                    "root": 7,
+                    "type": "maj"
+                  },
+                  {
+                    "at": 12,
+                    "name": "G7",
+                    "root": 7,
+                    "type": "7"
+                  },
+                  {
+                    "at": 16,
+                    "name": "Am",
+                    "root": 9,
+                    "type": "min"
+                  },
+                  {
+                    "at": 20,
+                    "name": "F",
+                    "root": 5,
+                    "type": "maj"
+                  },
+                  {
+                    "at": 24,
+                    "name": "C",
+                    "root": 0,
+                    "type": "maj"
+                  },
+                  {
+                    "at": 28,
+                    "name": "G",
+                    "root": 7,
+                    "type": "maj"
+                  }
+                ],
+                "id": "a",
+                "link": null,
+                "meter": {
+                  "denominator": 4,
+                  "numerator": 4
+                },
+                "quarter": 0
+              },
+              "end": 32,
+              "markers": [
+                {
+                  "colour": 0,
+                  "end": null,
+                  "id": "m1",
+                  "name": "Verse",
+                  "seconds": 0
+                },
+                {
+                  "colour": 1,
+                  "end": null,
+                  "id": "m2",
+                  "name": "Chorus",
+                  "seconds": 8
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/end",
+            "/markers/0/name",
+            "/markers/1/name",
+            "/markers/1/seconds",
+            "/clock/chords/0/name",
+            "/clock/chords/4/name"
+          ]
+        },
+        {
+          "name": "A chart without chords is refused",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            },
+            {
+              "name": "text",
+              "value": "Verse\nChorus"
+            }
+          ],
+          "x-error": 1004
+        }
+      ],
+      "x-permission": "clocks"
+    },
+    {
       "name": "clocks.setTuning",
       "summary": "Set or clear the tuning of a clock.",
       "description": "A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.",

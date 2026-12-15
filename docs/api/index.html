@@ -62,6 +62,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.progressions">clocks.progressions</a>
 <a href="#clocks.chordNumerals">clocks.chordNumerals</a>
 <a href="#clocks.chordChart">clocks.chordChart</a>
+<a href="#clocks.writeChart">clocks.writeChart</a>
 <a href="#clocks.setTuning">clocks.setTuning</a>
 <a href="#clocks.tunings">clocks.tunings</a>
 <a href="#clocks.setKeyChanges">clocks.setKeyChanges</a>
@@ -1595,6 +1596,121 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;clocks.chordChart&quot;,
   &quot;params&quot;: {
     &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clocks.writeChart"><h3>clocks.writeChart</h3><p class="sum">Write a whole chord chart: rows of chords and the names of the sections.</p>
+<p class="desc">A song's harmony and form in one text, the way charts are passed around. Each line is a row of chords as `clocks.writeChords` reads them (`| C | % | F G | G7 |`, or without bar lines a bar for each chord; numerals and numbers where the clock has a key at `at`), or the name of the section that starts with the next row. A line is a name when it is not chords, and always when it ends in `:`, stands in `[brackets]` or carries a note in parentheses such as `(8 bars)`, which is how to name a section `A` or `B`. Blank lines are skipped, and so is a first line that tells the tempo, so what `clocks.chordChart` returns can be written back as it is. The chords are written from `at` on as by `clocks.writeChords`, and each named section gets a marker where its first row starts, the same name in the same colour; when the chart names any section, markers that were inside the stretch it covers are replaced. One undo step. Fails with 1004 and changes nothing when the chart has no chords or a word in a row of chords is not a chord.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span><span class="tag">sends markers.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>text</code> <span class="req">required</span></td><td><code>string</code></td><td>The chart, a row or a section name per line. <span style="color:var(--muted)">(1 to 20000 characters)</span></td></tr>
+<tr><td><code>at</code></td><td><code>number</code></td><td>The quarter of the clock where the first bar starts. Default 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockState; /** The markers made for the named sections, in order. Empty when the chart names none. */ markers: Marker[]; /** The quarter of the clock where the chart ends. */ end: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A verse and a chorus</div>
+<pre>await ms.clocks.writeChart({ clock: &quot;a&quot;, text: &quot;Verse\n| C | % | F G | G7 |\n\nChorus\n| Am | F | C | G |&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.writeChart&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;text&quot;: &quot;Verse\n| C | % | F G | G7 |\n\nChorus\n| Am | F | C | G |&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: {
+    &quot;bar&quot;: 1,
+    &quot;beat&quot;: 1,
+    &quot;bpm&quot;: 120,
+    &quot;chords&quot;: [
+      {
+        &quot;at&quot;: 0,
+        &quot;name&quot;: &quot;C&quot;,
+        &quot;root&quot;: 0,
+        &quot;type&quot;: &quot;maj&quot;
+      },
+      {
+        &quot;at&quot;: 8,
+        &quot;name&quot;: &quot;F&quot;,
+        &quot;root&quot;: 5,
+        &quot;type&quot;: &quot;maj&quot;
+      },
+      {
+        &quot;at&quot;: 10,
+        &quot;name&quot;: &quot;G&quot;,
+        &quot;root&quot;: 7,
+        &quot;type&quot;: &quot;maj&quot;
+      },
+      {
+        &quot;at&quot;: 12,
+        &quot;name&quot;: &quot;G7&quot;,
+        &quot;root&quot;: 7,
+        &quot;type&quot;: &quot;7&quot;
+      },
+      {
+        &quot;at&quot;: 16,
+        &quot;name&quot;: &quot;Am&quot;,
+        &quot;root&quot;: 9,
+        &quot;type&quot;: &quot;min&quot;
+      },
+      {
+        &quot;at&quot;: 20,
+        &quot;name&quot;: &quot;F&quot;,
+        &quot;root&quot;: 5,
+        &quot;type&quot;: &quot;maj&quot;
+      },
+      {
+        &quot;at&quot;: 24,
+        &quot;name&quot;: &quot;C&quot;,
+        &quot;root&quot;: 0,
+        &quot;type&quot;: &quot;maj&quot;
+      },
+      {
+        &quot;at&quot;: 28,
+        &quot;name&quot;: &quot;G&quot;,
+        &quot;root&quot;: 7,
+        &quot;type&quot;: &quot;maj&quot;
+      }
+    ],
+    &quot;id&quot;: &quot;a&quot;,
+    &quot;link&quot;: null,
+    &quot;meter&quot;: {
+      &quot;denominator&quot;: 4,
+      &quot;numerator&quot;: 4
+    },
+    &quot;quarter&quot;: 0
+  },
+  &quot;end&quot;: 32,
+  &quot;markers&quot;: [
+    {
+      &quot;colour&quot;: 0,
+      &quot;end&quot;: null,
+      &quot;id&quot;: &quot;m1&quot;,
+      &quot;name&quot;: &quot;Verse&quot;,
+      &quot;seconds&quot;: 0
+    },
+    {
+      &quot;colour&quot;: 1,
+      &quot;end&quot;: null,
+      &quot;id&quot;: &quot;m2&quot;,
+      &quot;name&quot;: &quot;Chorus&quot;,
+      &quot;seconds&quot;: 8
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A chart without chords is refused</div>
+<pre>await ms.clocks.writeChart({ clock: &quot;a&quot;, text: &quot;Verse\nChorus&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.writeChart&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;text&quot;: &quot;Verse\nChorus&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

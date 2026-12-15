@@ -1812,6 +1812,23 @@ export type ClocksChordChartResult = {
     /** The chart, a line of text per row. */
     text: string;
 };
+/** Parameters of clocks.writeChart. */
+export interface ClocksWriteChartParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** The chart, a row or a section name per line. */
+    text: string;
+    /** The quarter of the clock where the first bar starts. Default 0. */
+    at?: number;
+}
+/** Result of clocks.writeChart. */
+export type ClocksWriteChartResult = {
+    clock: ClockState;
+    /** The markers made for the named sections, in order. Empty when the chart names none. */
+    markers: Marker[];
+    /** The quarter of the clock where the chart ends. */
+    end: number;
+};
 /** Parameters of clocks.setTuning. */
 export interface ClocksSetTuningParams {
     /** The clock's id. */
@@ -5650,6 +5667,10 @@ export interface Methods {
         params: ClocksChordChartParams;
         result: ClocksChordChartResult;
     };
+    "clocks.writeChart": {
+        params: ClocksWriteChartParams;
+        result: ClocksWriteChartResult;
+    };
     "clocks.setTuning": {
         params: ClocksSetTuningParams;
         result: ClocksSetTuningResult;
@@ -7109,6 +7130,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue.
          */
         chordChart: (params: ClocksChordChartParams) => Promise<ClocksChordChartResult>;
+        /**
+         * Write a whole chord chart: rows of chords and the names of the sections.
+         * A song's harmony and form in one text, the way charts are passed around. Each line is a row of chords as `clocks.writeChords` reads them (`| C | % | F G | G7 |`, or without bar lines a bar for each chord; numerals and numbers where the clock has a key at `at`), or the name of the section that starts with the next row. A line is a name when it is not chords, and always when it ends in `:`, stands in `[brackets]` or carries a note in parentheses such as `(8 bars)`, which is how to name a section `A` or `B`. Blank lines are skipped, and so is a first line that tells the tempo, so what `clocks.chordChart` returns can be written back as it is. The chords are written from `at` on as by `clocks.writeChords`, and each named section gets a marker where its first row starts, the same name in the same colour; when the chart names any section, markers that were inside the stretch it covers are replaced. One undo step. Fails with 1004 and changes nothing when the chart has no chords or a word in a row of chords is not a chord.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        writeChart: (params: ClocksWriteChartParams) => Promise<ClocksWriteChartResult>;
         /**
          * Set or clear the tuning of a clock.
          * A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.

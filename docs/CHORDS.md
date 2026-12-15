@@ -306,6 +306,27 @@ back in through `clocks.writeChords` as it stands, bar lines and `%` included, a
 written in whatever key the clock has by then, which makes the pair a way to move a progression to another
 key or another song.
 
+**Paste a chord chart here**, on the same menu, goes the other way: the text on the clipboard is written
+from the chord you clicked, and each section the chart names gets a marker. It takes a chart copied from
+another Signalbox song, and also one typed anywhere:
+
+```
+Verse
+| C | % | F G | G7 |
+
+Chorus
+Am F C G
+```
+
+Each line is a row of chords as **Type chords** reads them (with bar lines, or without them a bar for each
+chord; numerals work where the clock has a key) or the name of the section that starts with the next row.
+A line is a name when it is not chords. To call a section `A` or `B`, which are chords too, write `A:` or
+`[A]`. Sections of the same name get the same colour, and markers that were inside the stretch the chart
+covers are replaced when the chart names sections. It is one undo step. Over the API this is
+`clocks.writeChart {clock, text, at?}`, which returns the clock, the `markers` it made and the quarter
+where the chart ends; for an agent it is the shortest way to lay out a whole song's harmony and form in
+one call, before `clips.partsFromChords` writes the parts.
+
 ## Chords from a clip
 
 The other way round: play or draw the chords, then right-click the clip and choose **Write its chords to

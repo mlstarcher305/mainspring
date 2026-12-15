@@ -87,3 +87,44 @@ test('the chord chart follows the sections and reads back in through writeChords
     const written = await call('clocks.writeChords', { clock: 'a', text: row, at: 32 });
     assert.deepEqual(written.chords.filter((c) => c.at >= 32).map((c) => [c.at, c.name]), [[32, 'C'], [40, 'F'], [42, 'G'], [44, 'G7']]);
   }));
+
+test('a chart written as text gives the chords and a marker for each section', () =>
+  withServer([], async (s) => {
+    const call = async (name, params) => {
+      const reply = await s.rpc(name, params);
+      assert.equal(reply.error, undefined, `${name}: ${JSON.stringify(reply.error)}`);
+      return reply.result;
+    };
+    const refused = await s.rpc('clocks.writeChart', { clock: 'a', text: 'Verse\n| C | Hm |' });
+    assert.equal(refused.error?.code, 1004);
+    assert.match(refused.error.message, /'Hm'/);
+    assert.equal((await s.rpc('clocks.writeChart', { clock: 'a', text: 'Verse\nChorus' })).error?.code, 1004);
+    assert.equal((await s.rpc('clocks.writeChart', { clock: 'zz', text: 'C' })).error?.code, 1001);
+    assert.equal((await call('markers.list', {})).markers.length, 0, 'a refused chart leaves nothing behind');
+
+    await call('clocks.setKey', { clock: 'a', root: 2, scale: 'major' });
+    const before = (await call('project.history', {})).undo.length;
+    // Names, numerals, a row without bar lines, and a section called A.
+    const text = 'D Major, 120 BPM, 4/4\n\nIntro (2 bars)\n| D | A/C# |\n\n[A]\n| I | % | IV V | V7 |\nvi IV\n\nOutro:\n| D |\n';
+    const r = await call('clocks.writeChart', { clock: 'a', text });
+    assert.equal(r.end, 36);
+    assert.deepEqual(r.clock.chords.map((c) => [c.at, c.name]), [
+      [0, 'D'], [4, 'A/C#'], [8, 'D'], [16, 'G'], [18, 'A'], [20, 'A7'], [24, 'Bm'], [28, 'G'], [32, 'D'],
+    ]);
+    // Clock a is 120 BPM: a bar is two seconds.
+    assert.deepEqual(r.markers.map((m) => [m.name, m.seconds]), [['Intro', 0], ['A', 4], ['Outro', 16]]);
+    const history = (await call('project.history', {})).undo;
+    assert.equal(history.length, before + 1);
+    assert.equal(history.at(-1), 'Chord chart');
+
+    // The chart read out and written again changes nothing but the markers' ids.
+    await call('clips.addMidi', { track: 'drums', start: 0, length: 36, notes: [{ start: 0, length: 1, pitch: 60, velocity: 0.8 }] });
+    const chart = await call('clocks.chordChart', { clock: 'a' });
+    const again = await call('clocks.writeChart', { clock: 'a', text: chart.text });
+    assert.deepEqual(again.clock.chords.map((c) => [c.at, c.name]), r.clock.chords.map((c) => [c.at, c.name]));
+    assert.deepEqual((await call('markers.list', {})).markers.map((m) => [m.name, m.seconds]).sort((x, y) => x[1] - y[1]), [['Intro', 0], ['A', 4], ['Outro', 16]]);
+    await call('project.undo', {});
+    await call('project.undo', {});
+    await call('project.undo', {});
+    assert.equal((await call('markers.list', {})).markers.length, 0);
+  }));

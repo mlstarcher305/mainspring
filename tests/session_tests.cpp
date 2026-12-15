@@ -6139,3 +6139,66 @@ TEST_CASE("the chord chart lays the song's chords out by section, four bars to a
     CHECK(numbered.find("\nVerse (4 bars)\n| I | % | IV V | V |\n") != std::string::npos);
     CHECK(numbered.find("\nChorus (2 bars)\n| vi | % |\n") != std::string::npos);
 }
+
+TEST_CASE("a chord chart typed as text becomes chords and section markers") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string clock = s.state().clocks.front().id;
+    std::string error;
+    std::vector<std::string> made;
+    double end = 0.0;
+    auto names = [&] {
+        std::string out;
+        for (const auto& c : s.state().clocks)
+            if (c.id == clock)
+                for (const auto& p : c.chords) out += std::to_string(static_cast<int>(p.quarter)) + ":" + chordName(p.root, p.type, p.bass) + " ";
+        return out;
+    };
+    CHECK_FALSE(s.writeChordChart("nope", "C | G", 0.0, made, end, error));
+    CHECK_FALSE(s.writeChordChart(clock, "Verse\n\nChorus:\n", 0.0, made, end, error));
+    CHECK_FALSE(s.writeChordChart(clock, "| C | Xq |", 0.0, made, end, error));
+    CHECK(error.find("'Xq'") != std::string::npos);
+    CHECK(s.history().undo.empty());
+
+    s.addMarker(s.secondsAt(clock, 4.0), "Old");
+    const size_t steps = s.history().undo.size();
+    const std::string chart = "C Major, 120 BPM, 4/4\n\nVerse (4 bars)\n| C | % | F G | G7 |\n\n[Chorus]\nAm F\nC G\n\nVerse:\n| C | % |\n";
+    REQUIRE_MESSAGE(s.writeChordChart(clock, chart, 0.0, made, end, error), error);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Chord chart");
+    CHECK(end == doctest::Approx(40.0));
+    CHECK(names() == "0:C 8:F 10:G 12:G7 16:Am 20:F 24:C 28:G 32:C ");
+    REQUIRE(made.size() == 3);
+    const auto markers = s.markers();
+    REQUIRE(markers.size() == 3);  // the old marker inside the stretch went
+    std::vector<std::pair<double, std::string>> placed;
+    for (const auto& m : markers) placed.emplace_back(s.quarterAt(clock, m.seconds), m.name);
+    std::sort(placed.begin(), placed.end());
+    CHECK(placed[0].second == "Verse");
+    CHECK(placed[0].first == doctest::Approx(0.0));
+    CHECK(placed[1].second == "Chorus");
+    CHECK(placed[1].first == doctest::Approx(16.0));
+    CHECK(placed[2].second == "Verse");
+    CHECK(placed[2].first == doctest::Approx(32.0));
+    int verseColour = -2, chorusColour = -2;
+    for (const auto& m : markers) (m.name == "Verse" ? verseColour : chorusColour) = m.colour;
+    CHECK(verseColour != chorusColour);
+
+    // What chordChart writes reads back as the same chords; numerals need the key.
+    s.addMidiClip(s.addTrack(TrackKind::Midi, "Keys"), 0.0, 40.0, {{0.0, 1.0, 60, 0.8f}});
+    const std::string before = names();
+    const std::string numbered = s.chordChart(clock, true);
+    CHECK_FALSE(numbered.empty());
+    REQUIRE(s.setClockKey(clock, 0, "major", error));
+    const std::string numerals = s.chordChart(clock, true);
+    CHECK(numerals.find("| I | % | IV V | V7 |") != std::string::npos);
+    REQUIRE_MESSAGE(s.writeChordChart(clock, numerals, 0.0, made, end, error), error);
+    CHECK(names() == before);
+    CHECK(made.size() == 3);
+    // A chart without section names leaves the markers alone.
+    REQUIRE(s.writeChordChart(clock, "Dm G7\nC", 0.0, made, end, error));
+    CHECK(made.empty());
+    CHECK(s.markers().size() == 3);
+    CHECK(names().rfind("0:Dm 4:G7 8:C ", 0) == 0);
+}

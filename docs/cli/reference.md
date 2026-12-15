@@ -341,6 +341,28 @@ Example, eight bars in C major:
 signalbox clocks chord-chart a
 ```
 
+### signalbox clocks write-chart
+
+Write a whole chord chart: rows of chords and the names of the sections.
+
+```
+signalbox clocks write-chart <clock> <text> [--at <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `<text>` (string): The chart, a row or a section name per line.
+- `--at` (number): The quarter of the clock where the first bar starts. Default 0.
+
+Example, a verse and a chorus:
+
+```sh
+signalbox clocks write-chart a 'Verse
+| C | % | F G | G7 |
+
+Chorus
+| Am | F | C | G |'
+```
+
 ### signalbox clocks set-tuning
 
 Set or clear the tuning of a clock.
