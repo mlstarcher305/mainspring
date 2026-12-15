@@ -4928,6 +4928,51 @@ export const commands = [
   },
   {
     "namespace": "project",
+    "verb": "swing",
+    "method": "project.swing",
+    "summary": "Give every MIDI track the same swing, or make the whole song straight again.",
+    "description": "Swing only sounds right when the parts agree on it. This sets the swing of every MIDI and trigger track at once, as `tracks.update {swing, swingGrid}` does for one: every second step of `grid` quarters (0.5 eighths, 0.25 sixteenths) plays `swing` of a step late. 0 is straight, a third is triplet swing, 0.75 the most. Swing changes how the notes play, not the notes, so it can be changed or taken off again at any time. Name `tracks` to set only some (of any kind). One undo step; `tracks` in the result is how many changed, and when all were there already it is 0 and no undo step is taken.",
+    "params": [
+      {
+        "name": "swing",
+        "flag": "swing",
+        "required": true,
+        "positional": true,
+        "type": "number",
+        "description": "How late every second step plays, as a share of a step. 0 is straight."
+      },
+      {
+        "name": "grid",
+        "flag": "grid",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "enum": [
+          0.5,
+          0.25
+        ],
+        "description": "The step, in quarters: 0.5 for eighths, 0.25 for sixteenths."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Set the swing on these tracks only. Default: every MIDI and trigger track."
+      }
+    ],
+    "example": {
+      "name": "A light swing on every track",
+      "argv": [
+        "project",
+        "swing",
+        "0.25"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
     "verb": "get",
     "method": "project.get",
     "summary": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",

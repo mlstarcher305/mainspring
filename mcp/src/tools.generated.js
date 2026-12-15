@@ -4771,6 +4771,51 @@ export const tools = [
     }
   },
   {
+    "name": "project_swing",
+    "method": "project.swing",
+    "description": "Give every MIDI track the same swing, or make the whole song straight again.\n\nSwing only sounds right when the parts agree on it. This sets the swing of every MIDI and trigger track at once, as `tracks.update {swing, swingGrid}` does for one: every second step of `grid` quarters (0.5 eighths, 0.25 sixteenths) plays `swing` of a step late. 0 is straight, a third is triplet swing, 0.75 the most. Swing changes how the notes play, not the notes, so it can be changed or taken off again at any time. Name `tracks` to set only some (of any kind). One undo step; `tracks` in the result is how many changed, and when all were there already it is 0 and no undo step is taken.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (A light swing on every track): {\"swing\":0.25}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "swing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.75,
+          "description": "How late every second step plays, as a share of a step. 0 is straight."
+        },
+        "grid": {
+          "type": "number",
+          "enum": [
+            0.5,
+            0.25
+          ],
+          "default": 0.5,
+          "description": "The step, in quarters: 0.5 for eighths, 0.25 for sixteenths."
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 1024,
+          "description": "Set the swing on these tracks only. Default: every MIDI and trigger track."
+        }
+      },
+      "required": [
+        "swing"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "project_get",
     "method": "project.get",
     "description": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",

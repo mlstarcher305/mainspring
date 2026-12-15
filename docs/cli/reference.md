@@ -2039,6 +2039,24 @@ Example, every part a little looser:
 signalbox project humanize
 ```
 
+### signalbox project swing
+
+Give every MIDI track the same swing, or make the whole song straight again.
+
+```
+signalbox project swing <swing> [--grid <number>] [--tracks <json>]
+```
+
+- `<swing>` (number): How late every second step plays, as a share of a step. 0 is straight.
+- `--grid` (0.5 | 0.25): The step, in quarters: 0.5 for eighths, 0.25 for sixteenths.
+- `--tracks` (json): Set the swing on these tracks only. Default: every MIDI and trigger track.
+
+Example, a light swing on every track:
+
+```sh
+signalbox project swing 0.25
+```
+
 ### signalbox project get
 
 Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.

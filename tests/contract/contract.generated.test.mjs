@@ -881,6 +881,14 @@ describe("project.humanize", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.humanize", { notAParam: 1 }, -32602)));
 });
 
+describe("project.swing", () => {
+  test("example: A light swing on every track", () => withServer([], (s) => expectResult(s, "project.swing", {"swing":0.25}, {"swing":0.25,"grid":0.5,"tracks":2}, [])));
+  test("emits track.changed", () => withServer([], (s) => expectEvent(s, "project.swing", {"swing":0.25}, "track.changed")));
+  test("example: An unknown track is refused", () => withServer([], (s) => expectError(s, "project.swing", {"swing":0.25,"grid":0.25,"tracks":["nope"]}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.swing", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.swing", { notAParam: 1 }, -32602)));
+});
+
 describe("project.get", () => {
   test("example: Read the project", () => withServer([], (s) => expectResult(s, "project.get", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.get", { notAParam: 1 }, -32602)));

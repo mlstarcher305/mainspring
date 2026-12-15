@@ -5195,3 +5195,44 @@ TEST_CASE("humanize the song: every part loosens, each clip by its own chances")
     CHECK(notesOf(bass, b)[3].start == doctest::Approx(4.0));
     CHECK(notesOf(keys, a)[3].velocity == doctest::Approx(0.7f));
 }
+
+TEST_CASE("swing the song: one swing on every MIDI track in one step") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const auto keys = s.addTrack(TrackKind::Midi, "Keys");
+    const auto kit = s.addTrack("trigger", "Kit");
+    const auto voice = s.addTrack(TrackKind::Audio, "Voice");
+    std::string error;
+    auto swingOf = [&](const std::string& id) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == id) return t.groove;
+        return Groove{};
+    };
+
+    const size_t steps = s.history().undo.size();
+    CHECK(s.swingSong(0.9, 0.5, {}, error) == -1);
+    CHECK(s.swingSong(0.3, 0.33, {}, error) == -1);
+    CHECK(s.swingSong(0.3, 0.5, {"nope"}, error) == -1);
+    CHECK(s.swingSong(0.0, 0.5, {}, error) == 0);  // straight already
+    CHECK(s.history().undo.size() == steps);
+
+    CHECK(s.swingSong(0.25, 0.5, {}, error) == 2);  // the audio track is left out
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(swingOf(keys).swing == doctest::Approx(0.25));
+    CHECK(swingOf(kit).grid == doctest::Approx(0.5));
+    CHECK(!swingOf(voice).active());
+    CHECK(s.swingSong(0.25, 0.5, {}, error) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+
+    // One track moves to sixteenths; then everything straight again.
+    CHECK(s.swingSong(0.2, 0.25, {kit}, error) == 1);
+    CHECK(swingOf(kit).grid == doctest::Approx(0.25));
+    CHECK(swingOf(keys).grid == doctest::Approx(0.5));
+    CHECK(s.swingSong(0.0, 0.25, {}, error) == 2);
+    CHECK(!swingOf(keys).active());
+    s.undo();
+    CHECK(swingOf(keys).swing == doctest::Approx(0.25));
+    CHECK(swingOf(kit).swing == doctest::Approx(0.2));
+}

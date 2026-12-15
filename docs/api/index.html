@@ -233,6 +233,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.duplicateTime">project.duplicateTime</a>
 <a href="#project.transpose">project.transpose</a>
 <a href="#project.humanize">project.humanize</a>
+<a href="#project.swing">project.swing</a>
 <a href="#project.get">project.get</a>
 <a href="#project.new">project.new</a>
 <a href="#project.templates">project.templates</a>
@@ -11602,6 +11603,47 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {
     &quot;timing&quot;: 0,
     &quot;velocity&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="project.swing"><h3>project.swing</h3><p class="sum">Give every MIDI track the same swing, or make the whole song straight again.</p>
+<p class="desc">Swing only sounds right when the parts agree on it. This sets the swing of every MIDI and trigger track at once, as `tracks.update {swing, swingGrid}` does for one: every second step of `grid` quarters (0.5 eighths, 0.25 sixteenths) plays `swing` of a step late. 0 is straight, a third is triplet swing, 0.75 the most. Swing changes how the notes play, not the notes, so it can be changed or taken off again at any time. Name `tracks` to set only some (of any kind). One undo step; `tracks` in the result is how many changed, and when all were there already it is 0 and no undo step is taken.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends track.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>swing</code> <span class="req">required</span></td><td><code>number</code></td><td>How late every second step plays, as a share of a step. 0 is straight. <span style="color:var(--muted)">(≥ 0, ≤ 0.75)</span></td></tr>
+<tr><td><code>grid</code></td><td><code>0.5 | 0.25</code></td><td>The step, in quarters: 0.5 for eighths, 0.25 for sixteenths. <span style="color:var(--muted)">(one of 0.5, 0.25)</span></td></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>Set the swing on these tracks only. Default: every MIDI and trigger track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ swing: number; grid: number; /** How many tracks changed. */ tracks: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A light swing on every track</div>
+<pre>await ms.project.swing({ swing: 0.25 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.swing&quot;,
+  &quot;params&quot;: {
+    &quot;swing&quot;: 0.25
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;swing&quot;: 0.25,
+  &quot;grid&quot;: 0.5,
+  &quot;tracks&quot;: 2
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown track is refused</div>
+<pre>await ms.project.swing({ swing: 0.25, grid: 0.25, tracks: [&quot;nope&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.swing&quot;,
+  &quot;params&quot;: {
+    &quot;swing&quot;: 0.25,
+    &quot;grid&quot;: 0.25,
+    &quot;tracks&quot;: [
+      &quot;nope&quot;
+    ]
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

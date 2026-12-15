@@ -142,3 +142,20 @@ To tighten a recorded take without flattening it, use `strength` around 0.5 to 0
 part into the notes (for export to another program), pass `swing`; to keep the notes straight and swing
 only playback, set `swing` with `tracks.update`. The plain function behind all of this is `quantizeNotes` in
 `engine/include/signalbox/Quantize.h`.
+
+### One swing for the whole song
+
+Swing only works when the parts agree on it: drums in triplet swing over a straight bass sound like a
+mistake. **Edit > Swing the Song** sets the swing of every MIDI and trigger track in one undo step:
+**Straight**, three amounts on eighths (a light swing, triplet swing, a hard shuffle) and three on
+sixteenths (a touch, drum machine swing, triplet swing). It changes how the notes play and leaves the
+notes alone, so trying another feel, or going back to straight, costs nothing. From the API:
+
+```js
+await sb.project.swing({ swing: 1 / 3 });                           // triplet swing on eighths, every track
+await sb.project.swing({ swing: 0.2, grid: 0.25, tracks: ['t1'] }); // sixteenths, the drums only
+await sb.project.swing({ swing: 0 });                               // straight again
+```
+
+It returns `{swing, grid, tracks}`, where `tracks` is how many changed; when every track was there already
+nothing is recorded for undo. The engine function is `Session::swingSong`.

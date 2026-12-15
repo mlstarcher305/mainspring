@@ -15624,7 +15624,7 @@
             },
             {
               "name": "length",
-              "value": 1e-7
+              "value": 1e-07
             }
           ],
           "x-setup": [
@@ -16136,6 +16136,126 @@
             {
               "name": "velocity",
               "value": 0
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "project.swing",
+      "summary": "Give every MIDI track the same swing, or make the whole song straight again.",
+      "description": "Swing only sounds right when the parts agree on it. This sets the swing of every MIDI and trigger track at once, as `tracks.update {swing, swingGrid}` does for one: every second step of `grid` quarters (0.5 eighths, 0.25 sixteenths) plays `swing` of a step late. 0 is straight, a third is triplet swing, 0.75 the most. Swing changes how the notes play, not the notes, so it can be changed or taken off again at any time. Name `tracks` to set only some (of any kind). One undo step; `tracks` in the result is how many changed, and when all were there already it is 0 and no undo step is taken.",
+      "params": [
+        {
+          "name": "swing",
+          "description": "How late every second step plays, as a share of a step. 0 is straight.",
+          "required": true,
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.75
+          }
+        },
+        {
+          "name": "grid",
+          "description": "The step, in quarters: 0.5 for eighths, 0.25 for sixteenths.",
+          "required": false,
+          "schema": {
+            "type": "number",
+            "enum": [
+              0.5,
+              0.25
+            ],
+            "default": 0.5
+          }
+        },
+        {
+          "name": "tracks",
+          "description": "Set the swing on these tracks only. Default: every MIDI and trigger track.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackId"
+            },
+            "maxItems": 1024
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "swing",
+            "grid",
+            "tracks"
+          ],
+          "properties": {
+            "swing": {
+              "type": "number"
+            },
+            "grid": {
+              "type": "number"
+            },
+            "tracks": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many tracks changed."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "track.changed"
+      ],
+      "x-permission": "tracks",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A light swing on every track",
+          "params": [
+            {
+              "name": "swing",
+              "value": 0.25
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "swing": 0.25,
+              "grid": 0.5,
+              "tracks": 2
+            }
+          }
+        },
+        {
+          "name": "An unknown track is refused",
+          "params": [
+            {
+              "name": "swing",
+              "value": 0.25
+            },
+            {
+              "name": "grid",
+              "value": 0.25
+            },
+            {
+              "name": "tracks",
+              "value": [
+                "nope"
+              ]
             }
           ],
           "x-error": 1004

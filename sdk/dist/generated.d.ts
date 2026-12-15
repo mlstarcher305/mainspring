@@ -3074,6 +3074,22 @@ export type ProjectHumanizeResult = {
     /** How many notes changed. */
     notes: number;
 };
+/** Parameters of project.swing. */
+export interface ProjectSwingParams {
+    /** How late every second step plays, as a share of a step. 0 is straight. */
+    swing: number;
+    /** The step, in quarters: 0.5 for eighths, 0.25 for sixteenths. */
+    grid?: 0.5 | 0.25;
+    /** Set the swing on these tracks only. Default: every MIDI and trigger track. */
+    tracks?: TrackId[];
+}
+/** Result of project.swing. */
+export type ProjectSwingResult = {
+    swing: number;
+    grid: number;
+    /** How many tracks changed. */
+    tracks: number;
+};
 /** Parameters of project.get. */
 export interface ProjectGetParams {
     /** True to include the full project document (the same JSON as project.json on disk). Default false. */
@@ -5723,6 +5739,10 @@ export interface Methods {
         params: ProjectHumanizeParams;
         result: ProjectHumanizeResult;
     };
+    "project.swing": {
+        params: ProjectSwingParams;
+        result: ProjectSwingResult;
+    };
     "project.get": {
         params: ProjectGetParams;
         result: ProjectGetResult;
@@ -7686,6 +7706,12 @@ export declare class GeneratedApi {
          * Errors: InvalidValue, ShowLocked.
          */
         humanize: (params?: ProjectHumanizeParams) => Promise<ProjectHumanizeResult>;
+        /**
+         * Give every MIDI track the same swing, or make the whole song straight again.
+         * Swing only sounds right when the parts agree on it. This sets the swing of every MIDI and trigger track at once, as `tracks.update {swing, swingGrid}` does for one: every second step of `grid` quarters (0.5 eighths, 0.25 sixteenths) plays `swing` of a step late. 0 is straight, a third is triplet swing, 0.75 the most. Swing changes how the notes play, not the notes, so it can be changed or taken off again at any time. Name `tracks` to set only some (of any kind). One undo step; `tracks` in the result is how many changed, and when all were there already it is 0 and no undo step is taken.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        swing: (params: ProjectSwingParams) => Promise<ProjectSwingResult>;
         /**
          * Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
          */

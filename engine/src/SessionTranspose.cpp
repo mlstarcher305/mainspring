@@ -155,4 +155,28 @@ int Session::humanizeSong(double timing, float velocity, uint32_t seed, const st
     return static_cast<int>(changes.size());
 }
 
+int Session::swingSong(double swing, double grid, const std::vector<std::string>& trackIds, std::string& error) {
+    if (!(swing >= 0.0 && swing <= Groove::kMaxSwing) || (grid != 0.5 && grid != 0.25)) {
+        error = "Swing goes from 0 (straight) to 0.75, on eighths (0.5) or sixteenths (0.25)";
+        return -1;
+    }
+    for (const auto& id : trackIds)
+        if (!findModel(id)) {
+            error = "No track '" + id + "'";
+            return -1;
+        }
+    std::vector<std::string> changing;
+    for (const auto& t : tracks_) {
+        if (trackIds.empty() ? (t.kind != "midi" && t.kind != "trigger") : std::find(trackIds.begin(), trackIds.end(), t.id) == trackIds.end())
+            continue;
+        // Straight is straight on either grid.
+        const bool same = swing == 0.0 ? !t.groove.active() : (t.groove.swing == swing && t.groove.grid == grid);
+        if (!same) changing.push_back(t.id);
+    }
+    if (changing.empty()) return 0;
+    EditScope editScope(*this, "Swing song");
+    for (const auto& id : changing) setSwing(id, swing, grid);
+    return static_cast<int>(changing.size());
+}
+
 }  // namespace signalbox

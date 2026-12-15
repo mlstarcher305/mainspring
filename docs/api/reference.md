@@ -9369,6 +9369,74 @@ await ms.project.humanize({ timing: 0, velocity: 0 });
 // error 1004
 ```
 
+### project.swing
+
+Give every MIDI track the same swing, or make the whole song straight again. Swing only sounds right when the parts agree on it. This sets the swing of every MIDI and trigger track at once, as `tracks.update {swing, swingGrid}` does for one: every second step of `grid` quarters (0.5 eighths, 0.25 sixteenths) plays `swing` of a step late. 0 is straight, a third is triplet swing, 0.75 the most. Swing changes how the notes play, not the notes, so it can be changed or taken off again at any time. Name `tracks` to set only some (of any kind). One undo step; `tracks` in the result is how many changed, and when all were there already it is 0 and no undo step is taken.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `swing` | `number` | yes | How late every second step plays, as a share of a step. 0 is straight. (≥ 0, ≤ 0.75) |
+| `grid` | `0.5 \| 0.25` | no | The step, in quarters: 0.5 for eighths, 0.25 for sixteenths. (one of 0.5, 0.25) |
+| `tracks` | `TrackId[]` | no | Set the swing on these tracks only. Default: every MIDI and trigger track. (each 1 to 64 characters) |
+
+Result: `{ swing: number; grid: number; /** How many tracks changed. */ tracks: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `track.changed`
+
+Example, A light swing on every track:
+
+```ts
+await ms.project.swing({ swing: 0.25 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.swing",
+  "params": {
+    "swing": 0.25
+  }
+}
+```
+
+```json
+{
+  "swing": 0.25,
+  "grid": 0.5,
+  "tracks": 2
+}
+```
+
+Example, An unknown track is refused:
+
+```ts
+await ms.project.swing({ swing: 0.25, grid: 0.25, tracks: ["nope"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.swing",
+  "params": {
+    "swing": 0.25,
+    "grid": 0.25,
+    "tracks": [
+      "nope"
+    ]
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### project.get
 
 Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.

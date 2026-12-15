@@ -1403,6 +1403,16 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"notes", notes}};
     });
+    api_.on("project.swing", [this](const json& p, CallContext&) {
+        std::vector<std::string> tracks;
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) tracks.push_back(t.get<std::string>());
+        std::string error;
+        const double swing = p["swing"].get<double>(), grid = p.value("grid", 0.5);
+        const int changed = session_.swingSong(swing, grid, tracks, error);
+        if (changed < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"swing", swing}, {"grid", grid}, {"tracks", changed}};
+    });
     api_.on("project.get", [this](const json& p, CallContext&) {
         return projectJson(session_.state(), p.value("document", false));
     });

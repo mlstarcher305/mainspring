@@ -3797,6 +3797,28 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
                     else log("Humanize: " + juce::String(notes) + " notes in " + juce::String(clips) + " clips");
                 });
             m.addSubMenu("Humanize the Song", loose);
+            juce::PopupMenu swings;
+            const struct {
+                const char* label;
+                double swing, grid;
+            } feels[] = {{"Straight", 0.0, 0.5},
+                         {"Eighths, a light swing", 0.17, 0.5},
+                         {"Eighths, triplet swing", 1.0 / 3.0, 0.5},
+                         {"Eighths, a hard shuffle", 0.5, 0.5},
+                         {"Sixteenths, a touch", 0.1, 0.25},
+                         {"Sixteenths, drum machine swing", 0.2, 0.25},
+                         {"Sixteenths, triplet swing", 1.0 / 3.0, 0.25}};
+            for (const auto& feel : feels) {
+                if (feel.swing > 0.0 && (feel.swing == 0.17 || feel.swing == 0.1)) swings.addSeparator();
+                swings.addItem(feel.label, !showShown_, false, [this, feel] {
+                    std::string error;
+                    const int tracks = session_->swingSong(feel.swing, feel.grid, {}, error);
+                    if (tracks < 0) log("Swing: " + juce::String(error));
+                    else if (tracks == 0) log("Swing: every track plays that way already");
+                    else log("Swing: " + juce::String(tracks) + (tracks == 1 ? " track changed" : " tracks changed"));
+                });
+            }
+            m.addSubMenu("Swing the Song", swings);
         }
         m.addSeparator();
         m.addCommandItem(c, cmdBounceNew);
