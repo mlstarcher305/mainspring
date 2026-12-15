@@ -4579,6 +4579,34 @@ TEST_CASE("a song sketch in the long and the dance form names its sections and k
     CHECK(muted(kit, 5));
     CHECK(muted(lead, 5));
     CHECK(!muted(bass, 5));
+    s.undo();
+
+    // A form of the caller's own: a section per name, thinned by what each name says.
+    CHECK(s.sketchSong(loop, error, "song", {"Only one"}).empty());
+    CHECK(s.sketchSong(loop, error, "song", {"Intro", ""}).empty());
+    const auto own = s.sketchSong(loop, error, "song", {"Intro", "Verse 1", "Pre-chorus", "Chorus", "Solo", "Chorus", "Ending"});
+    CHECK(names(own) == std::vector<std::string>{"Intro", "Verse 1", "Pre-chorus", "Chorus", "Solo", "Chorus", "Ending"});
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(muted(kit, 0));
+    CHECK(muted(bass, 0));
+    CHECK(muted(lead, 1));
+    CHECK(!muted(kit, 1));
+    CHECK(muted(bass, 2));
+    CHECK(!muted(kit, 2));
+    for (const auto& t : {kit, bass, keys, lead}) {
+        CHECK(!muted(t, 3));
+        CHECK(!muted(t, 4));  // a name with no rule keeps every part
+    }
+    CHECK(muted(kit, 6));
+    CHECK(!muted(bass, 6));
+    // The two choruses share a colour; the solo has its own.
+    std::vector<int> colours;
+    for (const auto& id : own)
+        for (const auto& m : s.markers())
+            if (m.id == id) colours.push_back(m.colour);
+    REQUIRE(colours.size() == 7);
+    CHECK(colours[3] == colours[5]);
+    CHECK(colours[3] != colours[4]);
 }
 
 TEST_CASE("parts from the chords fill every empty track of the clock") {

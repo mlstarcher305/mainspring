@@ -36,6 +36,9 @@ ordinary clip to open and change afterwards.
    parts sitting out (no drums or bass in the intro, no lead in the verse,
    and so on). The same submenu has a longer song with a bridge and a dance
    track with builds and drops (`form: 'long'` or `'dance'` in a script).
+   **A form of your own...** takes any order of sections you type, such as
+   `Intro | Verse | Pre-chorus | Chorus | Solo | Chorus | Outro`
+   (`sections: [...]` in a script).
 6. **Shape it.** Everything on a marker's menu works on its section:
    **Tracks in this section** brings a part back or sends one out,
    **Make this section** twice or half as long, **Transpose this section**,

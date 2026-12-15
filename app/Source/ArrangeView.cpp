@@ -1271,6 +1271,10 @@ private:
                     std::string error;
                     if (safe && safe->owner_.host_.session().sketchSong(marker.id, error, form).empty()) safe->owner_.host_.log(juce::String(error));
                 });
+            forms.addSeparator();
+            forms.addItem("A form of your own...", [safe, marker] {
+                if (safe) safe->owner_.typeSketchForm(marker.id);
+            });
             menu.addSubMenu("Sketch a song from this section", forms, open && section);
         }
         {
@@ -5040,6 +5044,29 @@ void ArrangeView::typeSongForm(double seconds, const std::string& now) {
                            if (safe->host_.session().writeSongForm(safe->referenceClock(), text, seconds, error, edit).empty())
                                safe->host_.log("Sections: " + juce::String(error));
                            safe->markerLane_->repaint();
+                       }),
+                       true);
+    if (auto* field = w->getTextEditor("form")) field->grabKeyboardFocus();
+}
+
+void ArrangeView::typeSketchForm(const std::string& markerId) {
+    auto* w = new juce::AlertWindow("Sketch a song", "The sections in order, with | between them",
+                                    juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor("form", "Intro | Verse | Chorus | Verse | Chorus | Bridge | Chorus | Outro", "Sections");
+    w->addButton("Sketch", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    w->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<ArrangeView>(this), w, markerId](int ok) {
+                           if (!safe || !ok) return;
+                           std::vector<std::string> names;
+                           juce::StringArray parts;
+                           parts.addTokens(w->getTextEditorContents("form"), "|,\n", "");
+                           for (const auto& part : parts)
+                               if (part.trim().isNotEmpty()) names.push_back(part.trim().toStdString());
+                           if (names.empty()) return;
+                           std::string error;
+                           if (safe->host_.session().sketchSong(markerId, error, "song", names).empty()) safe->host_.log("Sketch: " + juce::String(error));
+                           safe->markerLane_->repaint();
+                           safe->repaint();
                        }),
                        true);
     if (auto* field = w->getTextEditor("form")) field->grabKeyboardFocus();

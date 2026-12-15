@@ -1191,7 +1191,12 @@ public:
     // `form` picks the layout: "song" (the six above), "long" (Intro, Verse,
     // Chorus, Verse, Chorus, Bridge, Chorus, Outro) or "dance" (Intro, Build,
     // Drop, Break, Build, Drop, Outro, where the bass waits for the drop).
-    std::vector<std::string> sketchSong(const std::string& markerId, std::string& error, const std::string& form = "song");
+    // With `names` (2 to 24 of them) the layout is the caller's own: one
+    // section per name, in order, and parts sit out by the word each name
+    // starts with, as arrangeBySectionNames reads them ("Pre-chorus" has no
+    // bass, "Solo" and "Chorus 2" keep every part). Same name, same colour.
+    std::vector<std::string> sketchSong(const std::string& markerId, std::string& error, const std::string& form = "song",
+                                        const std::vector<std::string>& names = {});
     // The arrangement a song's section names ask for, on a song where every
     // part plays throughout (a chart pasted in and a part written on every
     // track): in each section whose marker's name starts with one of these

@@ -4062,11 +4062,12 @@ signalbox markers scale-velocities m1 0.8
 Turn one section into the sketch of a whole song.
 
 ```
-signalbox markers sketch-song <id> [--form <string>]
+signalbox markers sketch-song <id> [--form <string>] [--sections <json>]
 ```
 
 - `<id>` (string): The marker the section starts at.
 - `--form` ("song" | "long" | "dance"): The layout of the song. Default song.
+- `--sections` (json): A layout of your own in place of `form`: the names of the sections in order, 2 to 24 of them. Parts sit out by the word each name starts with, as `markers.arrangeByName` reads them.
 
 Example, a loop becomes six sections:
 

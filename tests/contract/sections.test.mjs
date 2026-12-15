@@ -224,6 +224,17 @@ test('a loop becomes six named sections with parts sitting out, and one undo tak
     await ok(s, 'project.undo', {});
     assert.equal((await s.rpc('markers.sketchSong', { id: loop.id, form: 'waltz' })).error?.code, -32602);
 
+    // A form of your own: a section per name, thinned by what the names say.
+    const sections = ['Intro', 'Verse', 'Pre-chorus', 'Chorus', 'Solo', 'Chorus', 'Outro'];
+    const own = (await ok(s, 'markers.sketchSong', { id: loop.id, sections })).markers;
+    assert.deepEqual(own.map((m) => m.name), sections);
+    assert.deepEqual(await sounding(kit), [1, 2, 3, 4, 5]);
+    assert.deepEqual(await sounding(bass), [1, 3, 4, 5, 6]);
+    assert.deepEqual(await sounding(lead), [0, 2, 3, 4, 5, 6]);
+    assert.equal(own[3].colour, own[5].colour);
+    await ok(s, 'project.undo', {});
+    assert.equal((await s.rpc('markers.sketchSong', { id: loop.id, sections: ['One'] })).error?.code, -32602);
+
     const alone = await ok(s, 'markers.add', { seconds: 60, name: 'Nothing here' });
     assert.ok((await s.rpc('markers.sketchSong', { id: alone.id })).error, 'no section after the last clip');
   }));

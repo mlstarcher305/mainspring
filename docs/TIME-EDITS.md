@@ -125,7 +125,10 @@ Right-click a marker:
   layouts, and the API takes them as `form`: **A longer song** (`long`: Intro, Verse, Chorus, Verse, Chorus,
   Bridge, Chorus, Outro, the bridge without drums or lead) and **A dance track** (`dance`: Intro, Build, Drop,
   Break, Build, Drop, Outro, where the bass waits for each drop, the lead joins in the builds and the break
-  has no drums). The short song above is `song`.
+  has no drums). The short song above is `song`. The last item, **A form of your own...**, asks for the
+  sections in order (`Intro | Verse | Pre-chorus | Chorus | Solo | Chorus | Outro`) and makes that song: a
+  copy of the section for each name, with parts sitting out by what the names say, as **Let parts sit out by
+  section name** below reads them. Over the API the names go in `sections`, a list of 2 to 24.
 - **Let parts sit out by section name** is on the timeline's own menu (right-click a lane) once the song has
   markers. It reads what the sections are called and thins out the ones whose names say so, the way Sketch
   a song does for the sections it makes: no drums and no bass in a section whose name starts with Intro, no
