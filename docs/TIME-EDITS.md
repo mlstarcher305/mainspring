@@ -199,6 +199,11 @@ Right-click a marker:
   section's edges; a clip written as a pattern keeps its text and gets a cycle twice or half as long, and
   other clips are unlinked and become plain notes. Over the API this is `markers.drumFeel` with the
   marker's `id` and `feel` `half` or `double`; it returns how many `clips` changed.
+  **With only the kick and snare** thins the drums there instead: the kick, rim, snare and clap stay
+  (and a crash), the hats, rides and toms go, which suits a verse that should leave room or a breakdown
+  that keeps its pulse. A clip written as a pattern becomes plain notes in the section; a clip that
+  would fall silent is left alone. Over the API this is the same method with `feel` `simple`, and
+  `clips` is 0 when the drums there are already that thin.
 - **Make this section** has **Twice as long** and **Half as long**. Twice as long repeats everything in
   the section straight after it and leaves the marker where it is, so the verse simply goes round again.
   Half as long takes the second half out; the cut sits on the bar line nearest the middle (by the first

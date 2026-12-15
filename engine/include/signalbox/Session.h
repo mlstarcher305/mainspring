@@ -1153,6 +1153,15 @@ public:
     // or "Double-time drums". Returns the clips changed, or -1 with `error`
     // when the marker starts no section or no drum clip plays in it.
     int sectionDrumFeel(const std::string& markerId, bool halfTime, std::string& error);
+    // A section's drums thinned to the beat's bones: on each drum track the
+    // clips are cut at the section's edges and only the kick, rim, snare and
+    // clap (notes 35 to 40) and a crash (49, 57) stay; the hats, rides, toms
+    // and the rest go. A clip written as a pattern, a looped or a linked one
+    // becomes plain notes there. A clip that would fall silent, or has nothing
+    // to lose, is left alone. One undo step, "Simpler drums". Returns the
+    // clips changed (0 and no undo step when none), or -1 with `error` when
+    // the marker starts no section or no drum clip plays in it.
+    int simplerSectionDrums(const std::string& markerId, std::string& error);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with

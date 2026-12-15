@@ -3936,14 +3936,14 @@ signalbox markers stagger m1 --direction in
 
 ### signalbox markers drum-feel
 
-Put a section's drums in half time or double time.
+Put a section's drums in half time or double time, or thin them to the kick and snare.
 
 ```
 signalbox markers drum-feel <id> [--feel <string>]
 ```
 
 - `<id>` (string): The marker the section starts at.
-- `--feel` ("half" | "double"): `half` (the default) or `double`.
+- `--feel` ("half" | "double" | "simple"): `half` (the default), `double` or `simple`.
 
 Example, the chorus in half time:
 

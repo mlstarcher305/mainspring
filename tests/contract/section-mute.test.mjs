@@ -110,6 +110,18 @@ test("a section's drums go to half time and double time", () =>
     assert.deepEqual((await heard()).slice(0, 3), ['0:36', '0.5:38', '1:36']);
     await ok(s, 'project.undo', {});
 
+    // Simple: hats added over the verse go again, the kick and snare stay; a second call finds nothing to do.
+    const hats = Array.from({ length: 16 }, (_, e) => ({ start: e / 2, length: 0.25, pitch: 42 }));
+    const top = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Top', clock: clock.id });
+    await ok(s, 'clips.addMidi', { track: top.id, start: 8, length: 8, notes: [...hats, { start: 0, length: 0.25, pitch: 36 }] });
+    const steps = (await ok(s, 'project.history', {})).undo.length;
+    assert.equal((await ok(s, 'markers.drumFeel', { id: verse.id, feel: 'simple' })).clips, 1);
+    assert.deepEqual((await ok(s, 'tracks.get', { track: top.id })).clips[0].notes.map((n) => n.pitch), [36]);
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Simpler drums');
+    assert.equal((await ok(s, 'markers.drumFeel', { id: verse.id, feel: 'simple' })).clips, 0);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, steps + 1);
+    await ok(s, 'tracks.remove', { track: top.id });
+
     assert.equal((await s.rpc('markers.drumFeel', { id: 'nothing' })).error?.code, 1001);
     assert.equal((await s.rpc('markers.drumFeel', { id: verse.id, feel: 'triple' })).error?.code, -32602);
     await ok(s, 'tracks.remove', { track: kit.id });

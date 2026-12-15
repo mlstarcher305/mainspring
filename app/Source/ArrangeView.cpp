@@ -1564,6 +1564,14 @@ private:
                     if (safe->owner_.host_.session().sectionDrumFeel(marker.id, half, error) < 0) safe->owner_.host_.log(juce::String(error));
                     safe->owner_.repaint();
                 });
+            levels.addItem("With only the kick and snare", [safe, marker] {
+                if (!safe) return;
+                std::string error;
+                const int clips = safe->owner_.host_.session().simplerSectionDrums(marker.id, error);
+                if (clips < 0) safe->owner_.host_.log(juce::String(error));
+                else if (clips == 0) safe->owner_.host_.log("The drums here are already down to the kick and snare");
+                safe->owner_.repaint();
+            });
             menu.addSubMenu("Play this section", levels, open && section);
         }
         }

@@ -1745,6 +1745,79 @@ int Session::sectionDrumFeel(const std::string& markerId, bool halfTime, std::st
     return changed;
 }
 
+int Session::simplerSectionDrums(const std::string& markerId, std::string& error) {
+    double a = 0.0, b = 0.0;
+    if (!sectionRange(markerId, a, b)) {
+        error = "No section starts at marker '" + markerId + "'";
+        return -1;
+    }
+    // The kick, the rim, the snare and the clap carry the beat; a crash stays where it marks a start.
+    const auto kept = [](int pitch) { return (pitch >= 35 && pitch <= 40) || pitch == 49 || pitch == 57; };
+    const auto drumClips = [&] {
+        std::vector<ClipRef> out;
+        for (const auto& t : tracks_) {
+            if (t.kind != "trigger" && !(t.kind == "midi" && !transposesWithSong(t.id))) continue;
+            for (const auto& r : clipsBetween({t.id}, a, b))
+                for (const auto& c : t.clips)
+                    if (c.id == r.clip && c.type == Clip::Type::Midi && !c.notes.empty()) out.push_back(r);
+        }
+        return out;
+    };
+    const auto findClip = [](std::vector<Clip>& clips, const std::string& id) -> Clip* {
+        for (auto& x : clips)
+            if (x.id == id) return &x;
+        return nullptr;
+    };
+    // What a clip plays, and whether thinning it leaves something and takes something.
+    const auto thins = [&](const Clip& c, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls) {
+        std::vector<ClipNote> heard;
+        heardContent(c, heard, controls);
+        for (const auto& n : heard)
+            if (kept(n.pitch)) notes.push_back(n);
+        return !notes.empty() && notes.size() < heard.size();
+    };
+    if (drumClips().empty()) {
+        error = "No drum clip plays in the section";
+        return -1;
+    }
+    // Only the clips with something to lose are cut at the section's edges.
+    std::vector<ClipRef> toCut;
+    for (const auto& r : drumClips()) {
+        TrackModel* m = findModel(r.track);
+        const Clip* c = m ? findClip(m->clips, r.clip) : nullptr;
+        std::vector<ClipNote> notes;
+        std::vector<ClipControl> controls;
+        if (c && thins(*c, notes, controls)) toCut.push_back(r);
+    }
+    if (toCut.empty()) return 0;
+    EditScope editScope(*this, "Simpler drums");
+    splitClipsAt(toCut, {a, b});
+    int changed = 0;
+    for (const auto& r : drumClips()) {
+        TrackModel* m = findModel(r.track);
+        Clip* c = m ? findClip(m->clips, r.clip) : nullptr;
+        if (!c) continue;
+        if (secondsAt(m->clock, c->start) < a - 1e-4 || secondsAt(m->clock, clipEndQuarter(*m, *c)) > b + 1e-4) continue;
+        std::vector<ClipNote> notes;
+        std::vector<ClipControl> controls;
+        if (!thins(*c, notes, controls)) continue;
+        if (!c->link.empty()) {
+            unlinkClips({r});
+            m = findModel(r.track);
+            c = m ? findClip(m->clips, r.clip) : nullptr;
+            if (!c) continue;
+        }
+        c->pattern.clear();
+        c->notes = std::move(notes);
+        c->controls = std::move(controls);
+        c->offset = 0.0;
+        c->loopLength = 0.0;
+        clipsChanged(*m);
+        ++changed;
+    }
+    return changed;
+}
+
 bool Session::deleteSection(const std::string& markerId, std::string& error) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to)) {

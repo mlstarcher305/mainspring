@@ -8827,7 +8827,7 @@ export const tools = [
   {
     "name": "markers_drumFeel",
     "method": "markers.drumFeel",
-    "description": "Put a section's drums in half time or double time.\n\nA half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The chorus in half time): {\"id\":\"m1\",\"feel\":\"half\"}",
+    "description": "Put a section's drums in half time or double time, or thin them to the kick and snare.\n\nA half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The chorus in half time): {\"id\":\"m1\",\"feel\":\"half\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -8841,10 +8841,11 @@ export const tools = [
           "type": "string",
           "enum": [
             "half",
-            "double"
+            "double",
+            "simple"
           ],
           "default": "half",
-          "description": "`half` (the default) or `double`."
+          "description": "`half` (the default), `double` or `simple`."
         }
       },
       "required": [

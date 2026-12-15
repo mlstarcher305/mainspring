@@ -6726,3 +6726,80 @@ TEST_CASE("a bridge opens before the last chorus with chords of the key and a pa
     s.undo();
     CHECK(s.markers().size() == 2);
 }
+
+TEST_CASE("a section's drums thin to the kick and snare, a pattern clip too") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string hats = s.addTrack("trigger", "Hats");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) clock = t.clock;
+    std::vector<ClipNote> beat, ticks;
+    for (int e = 0; e < 32; ++e) {
+        if (e % 2 == 0) beat.push_back(ClipNote{e * 0.5, 0.25, e % 4 == 0 ? 36 : 38, 0.8f});
+        beat.push_back(ClipNote{e * 0.5, 0.25, 42, 0.6f});
+        ticks.push_back(ClipNote{e * 0.5, 0.25, 42, 0.6f});
+    }
+    s.addMidiClip(kit, 0.0, 16.0, beat);
+    s.addMidiClip(hats, 0.0, 16.0, ticks);
+    s.addMidiClip(keys, 0.0, 16.0, {ClipNote{0.0, 16.0, 60, 0.8f}});
+    s.addMarker(0.0, "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    s.addMarker(s.secondsAt(clock, 16.0), "End");
+    CHECK(s.simplerSectionDrums("nothing", error) == -1);
+    const size_t steps = s.history().undo.size();
+
+    // The kit loses its hats in the chorus; the hats track would fall silent, so it stays.
+    REQUIRE(s.simplerSectionDrums(chorus, error) == 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Simpler drums");
+    for (const auto& t : s.state().tracks) {
+        if (t.id == hats) CHECK(t.clips.size() == 1);
+        if (t.id == keys) CHECK(t.clips.size() == 1);
+        if (t.id != kit) continue;
+        REQUIRE(t.clips.size() == 2);
+        for (const auto& c : t.clips) {
+            int heard = 0, hat = 0;
+            for (const auto& n : c.notes)
+                if (n.start >= c.offset - 1e-6 && n.start < c.offset + c.length - 1e-6) {
+                    ++heard;
+                    if (n.pitch == 42) ++hat;
+                }
+            if (c.start < 4.0) {
+                CHECK(heard == 24);
+                CHECK(hat == 16);
+            } else {
+                CHECK(c.start == doctest::Approx(8.0));
+                CHECK(heard == 8);
+                CHECK(hat == 0);
+            }
+        }
+    }
+    // Already thin: nothing to do and no undo step.
+    CHECK(s.simplerSectionDrums(chorus, error) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) CHECK(t.clips.size() == 1);
+
+    // A beat written as a pattern becomes plain notes where it is thinned.
+    const std::string pat = s.addMidiClip(hats, 16.0, 8.0, {});
+    REQUIRE(s.setClipPattern(hats, pat, "[bd,hh] hh [sd,hh] hh", 4.0, error));
+    const std::string last = s.addMarker(s.secondsAt(clock, 24.0), "After");
+    std::string end;
+    for (const auto& m : s.markers())
+        if (m.name == "End") end = m.id;
+    REQUIRE(s.simplerSectionDrums(end, error) == 1);
+    for (const auto& t : s.state().tracks)
+        if (t.id == hats)
+            for (const auto& c : t.clips)
+                if (c.id == pat) {
+                    CHECK(c.pattern.empty());
+                    CHECK(c.notes.size() == 4);
+                }
+    (void)last;
+}
