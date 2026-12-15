@@ -3775,7 +3775,7 @@ export type ProjectFinishResult = {
     count: number;
   }>;
   findings: Array<{
-    kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre";
+    kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre" | "sameSound";
     text: string;
     /** The method that usually deals with it. */
     method: string | null;
@@ -3823,7 +3823,7 @@ export type ProjectFromChartResult = {
     count: number;
   }>;
   findings: Array<{
-    kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre";
+    kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre" | "sameSound";
     text: string;
     /** The method that usually deals with it. */
     method: string | null;

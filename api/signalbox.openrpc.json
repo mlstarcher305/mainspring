@@ -19370,7 +19370,8 @@
                       "sameVerses",
                       "evenSections",
                       "evenFaders",
-                      "allCentre"
+                      "allCentre",
+                      "sameSound"
                     ]
                   },
                   "text": {
@@ -19703,7 +19704,8 @@
                       "sameVerses",
                       "evenSections",
                       "evenFaders",
-                      "allCentre"
+                      "allCentre",
+                      "sameSound"
                     ]
                   },
                   "text": {
