@@ -2395,6 +2395,20 @@ export type ClipsAddEndingResult = {
     /** Where the ending starts, in quarters of the clock. */
     from: number;
 };
+/** Parameters of clips.addCountIn. */
+export interface ClipsAddCountInParams {
+    /** The clock whose drum track counts in. Default: the first clock. */
+    clock?: ClockId;
+    /** 1 (the default) or 2 bars. */
+    bars?: 1 | 2;
+}
+/** Result of clips.addCountIn. */
+export type ClipsAddCountInResult = {
+    clock: ClockId;
+    /** The drum track that counts in. */
+    track: TrackId;
+    clip: Clip;
+};
 /** Parameters of clips.transpose. */
 export interface ClipsTransposeParams {
     /** The track's id. */
@@ -4261,6 +4275,19 @@ export type MarkersBreakDownResult = {
     clips: number;
     marker: Marker;
 };
+/** Parameters of markers.stagger. */
+export interface MarkersStaggerParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** `in` (the default) or `out`. */
+    direction?: "in" | "out";
+}
+/** Result of markers.stagger. */
+export type MarkersStaggerResult = {
+    /** How many pieces were muted. */
+    clips: number;
+    marker: Marker;
+};
 /** Parameters of markers.drumFeel. */
 export interface MarkersDrumFeelParams {
     /** The marker the section starts at. */
@@ -4345,6 +4372,23 @@ export interface MarkersBreakBeforeParams {
 /** Result of markers.breakBefore. */
 export type MarkersBreakBeforeResult = {
     removed: number;
+    marker: Marker;
+};
+/** Parameters of markers.turnaround. */
+export interface MarkersTurnaroundParams {
+    /** The marker the break leads into. */
+    id: MarkerId;
+    /** Move the notes the parts play in that bar onto the new chord. Default true. */
+    fit?: boolean;
+}
+/** Result of markers.turnaround. */
+export type MarkersTurnaroundResult = {
+    /** The chord written, by name. */
+    chord: string;
+    /** Where it starts, in quarters of the clock. */
+    at: number;
+    /** How many notes were moved onto it. */
+    notes: number;
     marker: Marker;
 };
 /** Parameters of markers.buildInto. */
@@ -5745,6 +5789,10 @@ export interface Methods {
         params: ClipsAddEndingParams;
         result: ClipsAddEndingResult;
     };
+    "clips.addCountIn": {
+        params: ClipsAddCountInParams;
+        result: ClipsAddCountInResult;
+    };
     "clips.transpose": {
         params: ClipsTransposeParams;
         result: ClipsTransposeResult;
@@ -6349,6 +6397,10 @@ export interface Methods {
         params: MarkersBreakDownParams;
         result: MarkersBreakDownResult;
     };
+    "markers.stagger": {
+        params: MarkersStaggerParams;
+        result: MarkersStaggerResult;
+    };
     "markers.drumFeel": {
         params: MarkersDrumFeelParams;
         result: MarkersDrumFeelResult;
@@ -6372,6 +6424,10 @@ export interface Methods {
     "markers.breakBefore": {
         params: MarkersBreakBeforeParams;
         result: MarkersBreakBeforeResult;
+    };
+    "markers.turnaround": {
+        params: MarkersTurnaroundParams;
+        result: MarkersTurnaroundResult;
     };
     "markers.buildInto": {
         params: MarkersBuildIntoParams;
@@ -7279,6 +7335,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         addEnding: (params?: ClipsAddEndingParams) => Promise<ClipsAddEndingResult>;
+        /**
+         * Start the song with a count-in on the drum track.
+         * One or two bars of the clock's first meter are inserted at the very start, so every clip, marker, chord, key change and automation point of the project moves later by that much, and the first drum track on the clock (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) gets a clip named `Count-in` there, written as a pattern: rim clicks on every beat, or over two bars on every other beat and then on every beat ("one, two, one two three four"). It is an ordinary pattern clip to edit or mute afterwards. Refused when the clock has no drum track. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        addCountIn: (params?: ClipsAddCountInParams) => Promise<ClipsAddCountInResult>;
         /**
          * Move the notes of a MIDI clip up or down.
          * Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.
@@ -8345,6 +8407,12 @@ export declare class GeneratedApi {
          */
         breakDown: (params: MarkersBreakDownParams) => Promise<MarkersBreakDownResult>;
         /**
+         * Bring a section's tracks in one by one, or take them out one by one.
+         * An intro or an outro in one call. The tracks playing in the section are put in order: the drums, then the bass (the MIDI track with the lowest notes there), then the rest from the top. The section's bars of the first clock are shared out evenly, a whole number of bars a step. With `in` the first track plays from the start and each next one is silent until its step; with `out` the last in that order leaves first and the first plays to the end. Clips are cut at those bar lines and the pieces are muted, as `markers.muteTrack` does; nothing is removed, so `markers.breakDown` with `all` brings every part back. One undo step. Refused when the marker starts no section, when fewer than two tracks play in it or when it is shorter than two bars.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        stagger: (params: MarkersStaggerParams) => Promise<MarkersStaggerResult>;
+        /**
          * Put a section's drums in half time or double time.
          * A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -8380,6 +8448,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         breakBefore: (params: MarkersBreakBeforeParams) => Promise<MarkersBreakBeforeResult>;
+        /**
+         * Turn the bar before a section to the chord that pulls into it.
+         * The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        turnaround: (params: MarkersTurnaroundParams) => Promise<MarkersTurnaroundResult>;
         /**
          * Make the bars before a marker grow louder, so its section arrives on a build.
          * The opposite of a break: the music swells into the section. The notes in the last `bars` bars (1 to 4, default 1) of the first clock before the marker get louder as the marker comes closer, from 55 percent of their velocity at the start of the stretch to 110 percent just before the marker. MIDI clips there are cut at the stretch's edges and a linked piece is unlinked, so the same clip elsewhere stays as it was; clips written as a pattern and audio clips are left alone. One undo step. `notes` is how many notes changed: 0 when no notes play there, and then no undo step is taken. Calling it again deepens the build.

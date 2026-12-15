@@ -1162,6 +1162,23 @@ Example, a last kick and a held C chord after two bars:
 signalbox clips add-ending --clock a
 ```
 
+### signalbox clips add-count-in
+
+Start the song with a count-in on the drum track.
+
+```
+signalbox clips add-count-in [--clock <string>] [--bars <integer>]
+```
+
+- `--clock` (string): The clock whose drum track counts in. Default: the first clock.
+- `--bars` (1 | 2): 1 (the default) or 2 bars.
+
+Example, a bar of clicks before the song:
+
+```sh
+signalbox clips add-count-in --clock a
+```
+
 ### signalbox clips transpose
 
 Move the notes of a MIDI clip up or down.
@@ -3762,6 +3779,23 @@ Example, the chorus without its drums:
 signalbox markers break-down m1 noDrums
 ```
 
+### signalbox markers stagger
+
+Bring a section's tracks in one by one, or take them out one by one.
+
+```
+signalbox markers stagger <id> [--direction <string>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--direction` ("in" | "out"): `in` (the default) or `out`.
+
+Example, the other part waits two bars for the kit:
+
+```sh
+signalbox markers stagger m1 --direction in
+```
+
 ### signalbox markers drum-feel
 
 Put a section's drums in half time or double time.
@@ -3863,6 +3897,23 @@ Example, a bar of silence before the chorus:
 
 ```sh
 signalbox markers break-before m2
+```
+
+### signalbox markers turnaround
+
+Turn the bar before a section to the chord that pulls into it.
+
+```
+signalbox markers turnaround <id> [--fit]
+```
+
+- `<id>` (string): The marker the break leads into.
+- `--fit` (boolean): Move the notes the parts play in that bar onto the new chord. Default true.
+
+Example, g7 before a chorus on C:
+
+```sh
+signalbox markers turnaround m1
 ```
 
 ### signalbox markers build-into

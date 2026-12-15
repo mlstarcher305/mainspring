@@ -1802,7 +1802,7 @@
     {
       "name": "clocks.chordNumerals",
       "summary": "Read a clock's chords as Roman numerals in its key.",
-      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `\u00b0` is diminished and `\u00f8` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
+      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
       "params": [
         {
           "name": "clock",
@@ -8925,6 +8925,168 @@
             }
           ],
           "x-error": 1004
+        }
+      ]
+    },
+    {
+      "name": "clips.addCountIn",
+      "summary": "Start the song with a count-in on the drum track.",
+      "description": "One or two bars of the clock's first meter are inserted at the very start, so every clip, marker, chord, key change and automation point of the project moves later by that much, and the first drum track on the clock (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) gets a clip named `Count-in` there, written as a pattern: rim clicks on every beat, or over two bars on every other beat and then on every beat (\"one, two, one two three four\"). It is an ordinary pattern clip to edit or mute afterwards. Refused when the clock has no drum track. One undo step.",
+      "params": [
+        {
+          "name": "clock",
+          "description": "The clock whose drum track counts in. Default: the first clock.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        },
+        {
+          "name": "bars",
+          "description": "1 (the default) or 2 bars.",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "default": 1
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clock",
+            "track",
+            "clip"
+          ],
+          "properties": {
+            "clock": {
+              "$ref": "#/components/schemas/ClockId"
+            },
+            "track": {
+              "$ref": "#/components/schemas/TrackId",
+              "description": "The drum track that counts in."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A bar of clicks before the song",
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 8,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 36,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clip": {
+                "id": "c2",
+                "lane": 0,
+                "length": 4,
+                "loop": 4,
+                "muted": false,
+                "name": "Count-in",
+                "notes": [
+                  {
+                    "length": 1,
+                    "pitch": 37,
+                    "start": 0,
+                    "velocity": 0.8
+                  },
+                  {
+                    "length": 1,
+                    "pitch": 37,
+                    "start": 1,
+                    "velocity": 0.8
+                  },
+                  {
+                    "length": 1,
+                    "pitch": 37,
+                    "start": 2,
+                    "velocity": 0.8
+                  },
+                  {
+                    "length": 1,
+                    "pitch": 37,
+                    "start": 3,
+                    "velocity": 0.8
+                  }
+                ],
+                "pattern": {
+                  "cycle": 4,
+                  "text": "rim*4"
+                },
+                "start": 0,
+                "type": "midi"
+              },
+              "clock": "a",
+              "track": "drums"
+            }
+          },
+          "x-check": [
+            "/clock",
+            "/track",
+            "/clip/name",
+            "/clip/start",
+            "/clip/length"
+          ]
+        },
+        {
+          "name": "An unknown clock is not found",
+          "params": [
+            {
+              "name": "clock",
+              "value": "nothing"
+            }
+          ],
+          "x-error": 1001
         }
       ]
     },
@@ -16926,7 +17088,7 @@
             },
             {
               "name": "length",
-              "value": 1e-07
+              "value": 1e-7
             }
           ],
           "x-setup": [
@@ -28219,6 +28381,160 @@
       ]
     },
     {
+      "name": "markers.stagger",
+      "summary": "Bring a section's tracks in one by one, or take them out one by one.",
+      "description": "An intro or an outro in one call. The tracks playing in the section are put in order: the drums, then the bass (the MIDI track with the lowest notes there), then the rest from the top. The section's bars of the first clock are shared out evenly, a whole number of bars a step. With `in` the first track plays from the start and each next one is silent until its step; with `out` the last in that order leaves first and the first plays to the end. Clips are cut at those bar lines and the pieces are muted, as `markers.muteTrack` does; nothing is removed, so `markers.breakDown` with `all` brings every part back. One undo step. Refused when the marker starts no section, when fewer than two tracks play in it or when it is shorter than two bars.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the section starts at.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "direction",
+          "description": "`in` (the default) or `out`.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "in",
+              "out"
+            ],
+            "default": "in"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clips",
+            "marker"
+          ],
+          "properties": {
+            "clips": {
+              "type": "integer",
+              "description": "How many pieces were muted."
+            },
+            "marker": {
+              "$ref": "#/components/schemas/Marker"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The other part waits two bars for the kit",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            },
+            {
+              "name": "direction",
+              "value": "in"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "trigger",
+                "name": "Kit",
+                "clock": "a"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "t3",
+                "start": 0,
+                "length": 16,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.25,
+                    "pitch": 36
+                  }
+                ]
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 60
+                  }
+                ]
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 0,
+                "name": "Intro"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": 1,
+              "marker": {
+                "colour": null,
+                "end": null,
+                "id": "m1",
+                "name": "Intro",
+                "seconds": 0
+              }
+            }
+          },
+          "x-check": [
+            "/clips",
+            "/marker/name"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
       "name": "markers.drumFeel",
       "summary": "Put a section's drums in half time or double time.",
       "description": "A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.",
@@ -29036,6 +29352,134 @@
             "/removed",
             "/marker/seconds",
             "/marker/name"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "markers.turnaround",
+      "summary": "Turn the bar before a section to the chord that pulls into it.",
+      "description": "The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the break leads into.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "fit",
+          "description": "Move the notes the parts play in that bar onto the new chord. Default true.",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "chord",
+            "at",
+            "notes",
+            "marker"
+          ],
+          "properties": {
+            "chord": {
+              "type": "string",
+              "description": "The chord written, by name."
+            },
+            "at": {
+              "type": "number",
+              "description": "Where it starts, in quarters of the clock."
+            },
+            "notes": {
+              "type": "integer",
+              "description": "How many notes were moved onto it."
+            },
+            "marker": {
+              "$ref": "#/components/schemas/Marker"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clocks.changed"
+      ],
+      "x-permission": "clocks",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "G7 before a chorus on C",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.writeChords",
+              "params": {
+                "clock": "a",
+                "text": "Am | F | C | C"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "at": 4,
+              "chord": "G7",
+              "marker": {
+                "colour": null,
+                "end": null,
+                "id": "m1",
+                "name": "Chorus",
+                "seconds": 4
+              },
+              "notes": 0
+            }
+          },
+          "x-check": [
+            "/chord",
+            "/at",
+            "/notes"
           ]
         },
         {

@@ -939,6 +939,15 @@ public:
     // returned is "chord", "bass" or "hit". One undo step; nothing and an
     // error when the clock has neither key nor chords, or no MIDI clips.
     std::vector<ChordPartClip> addEnding(const std::string& clockId, int bars, std::string& error);
+    // A count-in: `bars` (1 or 2) bars of the clock's first meter are inserted
+    // at the start of the song (insertTime, so clips, markers, chords and
+    // automation everywhere move later) and the first drum track on the
+    // clock (as partsFromChords tells it) gets a pattern clip "Count-in" there:
+    // rim clicks on every beat, or over two bars on every other beat and then
+    // on every beat. Returns the drum track with its clip in `clip`; empty
+    // with `error` when there is no such clock, `bars` is not 1 or 2, or the
+    // clock has no drum track. One undo step, "Add a count-in".
+    std::string addCountIn(const std::string& clockId, int bars, std::string& clip, std::string& error);
     // The other way round: reads the chords a MIDI clip plays (as it is heard,
     // loops unrolled; see chordsFromNotes) and writes them along the track's
     // clock over the clip's stretch, in place of the chords that were there.
@@ -1065,6 +1074,19 @@ public:
     // when the marker starts no section, `keep` is unknown, or nothing would
     // be left playing (no drum track there, or only drums).
     int breakDownSection(const std::string& markerId, const std::string& keep, std::string& error);
+    // A section's tracks brought in one by one (or, with `out`, taken out
+    // one by one): the tracks playing in it are put in order, drums first,
+    // then the bass (as breakDownSection tells them), then the rest from the
+    // top, and the section's bars of the first clock are shared out evenly,
+    // a whole number of bars a step. Coming in, the first track plays from
+    // the start and each next one is muted until its step; going out, the
+    // last in that order leaves first and the first plays to the end. Clips
+    // are cut at those bar lines and the pieces muted, as muteSectionTrack
+    // does; nothing is removed. One undo step, "Bring the tracks in" or "Take
+    // the tracks out". Returns the pieces muted, or -1 with `error` when the
+    // marker starts no section, fewer than two tracks play in it, or it is
+    // shorter than two bars.
+    int staggerSection(const std::string& markerId, bool out, std::string& error);
     // The drums of a section in half time or double time: on each drum track
     // (trigger tracks and MIDI tracks whose instrument does not follow the
     // song's key) the clips are cut at the section's edges and what they play
@@ -1100,6 +1122,18 @@ public:
     // stays. Returns how many clips or pieces went, -1 with `error` when the
     // marker is unknown or at the start, 0 when nothing played there.
     int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error);
+    // A turnaround before a section: the last bar of the first clock before
+    // the marker gets the dominant seventh of the chord the section starts on
+    // (the chord sounding at the marker, or without chords the tonic of the
+    // key there), so the harmony pulls into the section. Chords inside that
+    // bar are replaced, the section's first chord is written at the marker
+    // when none starts there, and with `fitParts` the pitched parts playing
+    // in the bar are moved onto the new chord (fitPartsToChords). `chord`
+    // gets the chord written. One undo step, "Turnaround". Returns the notes
+    // moved, or -1 with `error` when the marker is unknown or at the start,
+    // the clock has neither chords nor key, or the bar already holds that
+    // dominant in any colour (a seventh chord on the same root).
+    int turnaroundBeforeSection(const std::string& markerId, bool fitParts, ChordPoint& chord, std::string& error);
     // A build into a section: the notes in the `bars` (1..4) bars of the first
     // clock before the marker grow louder, from 55 percent of their velocity at
     // the start to 110 percent just before the marker. MIDI clips there are cut

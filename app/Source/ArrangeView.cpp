@@ -1330,6 +1330,13 @@ private:
                     if (safe && safe->owner_.host_.session().breakDownSection(marker.id, keep, error) < 0)
                         safe->owner_.host_.log(juce::String(error));
                 });
+            // An intro or an outro in one step: the parts enter, or leave, a few bars apart.
+            for (const bool out : {false, true})
+                playing.addItem(out ? "Take the tracks out one by one" : "Bring the tracks in one by one", [safe, marker, out] {
+                    std::string error;
+                    if (safe && safe->owner_.host_.session().staggerSection(marker.id, out, error) < 0)
+                        safe->owner_.host_.log(juce::String(error));
+                });
             // The tracks with nothing here get a part from the chords under the section.
             if (!owner_.state_.clocks.empty()) {
                 const std::string clockId = owner_.state_.clocks.front().id;
@@ -1436,6 +1443,15 @@ private:
                     safe->owner_.repaint();
                 });
             menu.addSubMenu("A break before this section", breaks, open && marker.seconds > 1e-3);
+            // The harmony's way in: the bar before the section turns to the dominant of the section's first chord.
+            menu.addItem("A turnaround before this section", open && marker.seconds > 1e-3, false, [safe, marker] {
+                if (!safe) return;
+                std::string error;
+                signalbox::ChordPoint chord;
+                if (safe->owner_.host_.session().turnaroundBeforeSection(marker.id, true, chord, error) < 0) safe->owner_.host_.log(juce::String(error));
+                else safe->owner_.host_.log("Wrote " + juce::String(signalbox::chordName(chord.root, chord.type)) + " in the bar before");
+                safe->owner_.repaint();
+            });
         }
         {
             // And the third: the bars before it grow louder.
@@ -5027,6 +5043,13 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                 safe->host_.log("Mark sections: " + juce::String(error));
             safe->markerLane_->repaint();
         });
+    // A bar of clicks on the drum track before the song starts; everything moves a bar later.
+    m.addItem("Start the song with a count-in", open, false, [safe] {
+        if (!safe) return;
+        std::string error, clip;
+        if (safe->host_.session().addCountIn(safe->referenceClock(), 1, clip, error).empty()) safe->host_.log("Count-in: " + juce::String(error));
+        safe->repaint();
+    });
     // One last held chord after the last clip, on every track that plays.
     m.addItem("End the song on a held chord", open, false, [safe] {
         if (!safe) return;

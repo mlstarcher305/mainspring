@@ -364,6 +364,82 @@ std::string Session::insertSection(const std::string& beforeMarkerId, int bars, 
     return addMarker(at, name.empty() ? "Section" : name);
 }
 
+int Session::turnaroundBeforeSection(const std::string& markerId, bool fitParts, ChordPoint& chord, std::string& error) {
+    const MarkerInfo* marker = nullptr;
+    for (const auto& m : markers_)
+        if (m.id == markerId) marker = &m;
+    if (!marker) {
+        error = "No marker '" + markerId + "'";
+        return -1;
+    }
+    const auto clocks = state().clocks;
+    if (clocks.empty()) {
+        error = "There is no clock";
+        return -1;
+    }
+    const auto& info = clocks.front();
+    const double q = quarterAt(info.id, marker->seconds);
+    const Meter meter = info.map ? info.map->meterAt(std::max(0.0, q - 1e-6)) : Meter{info.numerator, info.denominator};
+    const double from = q - meter.quartersPerBar();
+    if (from < -1e-9) {
+        error = "There is no bar before this marker for a turnaround";
+        return -1;
+    }
+    // Where the section starts: the chord sounding at the marker, else the key's tonic.
+    std::vector<ChordPoint> chords = info.chords;
+    const ChordPoint* target = nullptr;
+    for (const auto& c : chords)
+        if (c.quarter <= q + 1e-6) target = &c;
+    ChordPoint home{q, 0, "maj", -1};
+    bool startsThere = false;
+    if (target) {
+        home = *target;
+        startsThere = std::abs(target->quarter - q) < 1e-6;
+        home.quarter = q;
+    } else {
+        int keyRoot = info.keyRoot;
+        std::string scale = info.keyScale;
+        for (const auto& k : info.keyChanges)
+            if (k.quarter <= q + 1e-9) keyRoot = k.root, scale = k.scale;
+        const ScaleDef* key = scale.empty() ? nullptr : findScale(scale);
+        if (!key) {
+            error = "The clock has no chords and no key to turn around to";
+            return -1;
+        }
+        home.root = keyRoot;
+        home.type = ((key->mask >> 3) & 1) && !((key->mask >> 4) & 1) ? "min" : "maj";
+    }
+    chord = ChordPoint{std::max(0.0, from), (home.root + 7) % 12, "7", -1};
+    // A dominant of any colour (G13, G7b9) already there is left as it is.
+    const ChordPoint* held = nullptr;
+    bool others = false;
+    for (const auto& c : chords) {
+        if (c.quarter <= chord.quarter + 1e-6) held = &c;
+        else if (c.quarter < q - 1e-6) others = true;
+    }
+    if (const ChordDef* def = held && !others ? findChord(held->type) : nullptr;
+        def && held->root == chord.root && (def->mask & (1u << 4)) && (def->mask & (1u << 10))) {
+        error = "The bar before this marker already holds " + chordName(held->root, held->type);
+        return -1;
+    }
+    std::vector<ChordPoint> next;
+    for (const auto& c : chords)
+        if (c.quarter < chord.quarter - 1e-6 || c.quarter >= q - 1e-6) next.push_back(c);
+    next.push_back(chord);
+    if (!startsThere) next.push_back(home);
+    std::sort(next.begin(), next.end(), [](const ChordPoint& a, const ChordPoint& b) { return a.quarter < b.quarter; });
+    if (next == chords) {
+        error = "The bar before this marker already holds " + chordName(chord.root, chord.type);
+        return -1;
+    }
+    EditScope editScope(*this, "Turnaround");
+    if (!setChords(info.id, next, error)) return -1;
+    int clips = 0, notes = 0;
+    std::string ignored;
+    if (fitParts) fitPartsToChords(info.id, chord.quarter, q, clips, notes, ignored);
+    return notes;
+}
+
 int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error) {
     const MarkerInfo* marker = nullptr;
     for (const auto& m : markers_)
@@ -865,6 +941,81 @@ int Session::breakDownSection(const std::string& markerId, const std::string& ke
         if (n > 0) changed += n;
     }
     return changed;
+}
+
+int Session::staggerSection(const std::string& markerId, bool out, std::string& error) {
+    double a = 0.0, b = 0.0;
+    if (!sectionRange(markerId, a, b)) {
+        error = "No section starts at marker '" + markerId + "'";
+        return -1;
+    }
+    // The parts in the section: drums, then the bass, then the rest from the top.
+    std::vector<std::string> drums, rest;
+    std::string bass;
+    double bassPitch = 48.0;
+    for (const auto& t : tracks_) {
+        const auto refs = clipsBetween({t.id}, a, b);
+        bool sounding = false;
+        double sum = 0.0;
+        int count = 0;
+        for (const auto& r : refs)
+            for (const auto& c : t.clips)
+                if (c.id == r.clip && !c.muted) {
+                    sounding = true;
+                    for (const auto& n : c.notes) sum += n.pitch, ++count;
+                }
+        if (!sounding) continue;
+        if (t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id))) {
+            drums.push_back(t.id);
+            continue;
+        }
+        rest.push_back(t.id);
+        if (t.kind == "midi" && count > 0 && sum / count < bassPitch) bassPitch = sum / count, bass = t.id;
+    }
+    std::vector<std::string> order = drums;
+    if (!bass.empty()) order.push_back(bass);
+    for (const auto& id : rest)
+        if (id != bass) order.push_back(id);
+    if (order.size() < 2) {
+        error = "Fewer than two tracks play in the section";
+        return -1;
+    }
+    const auto clocks = state().clocks;
+    if (clocks.empty()) {
+        error = "There is no clock";
+        return -1;
+    }
+    const auto& info = clocks.front();
+    const double qa = quarterAt(info.id, a), qb = quarterAt(info.id, b);
+    const double bar = info.map ? info.map->meterAt(qa).quartersPerBar() : Meter{info.numerator, info.denominator}.quartersPerBar();
+    const int bars = static_cast<int>(std::floor((qb - qa) / bar + 1e-6));
+    if (bars < 2) {
+        error = "The section is shorter than two bars";
+        return -1;
+    }
+    const int steps = static_cast<int>(order.size());
+    const int stride = std::max(1, bars / steps);
+    EditScope editScope(*this, out ? "Take the tracks out" : "Bring the tracks in");
+    int muted = 0;
+    for (int i = 1; i < steps; ++i) {
+        // How long this track waits (or how early it leaves), kept inside the section.
+        const double span = std::min(i * stride, bars - 1) * bar;
+        const double from = out ? secondsAt(info.id, qb - span) : a;
+        const double to = out ? b : secondsAt(info.id, qa + span);
+        const std::string& id = order[static_cast<size_t>(i)];
+        splitClipsAt(clipsBetween({id}, from, to), {from, to});
+        for (const auto& r : clipsBetween({id}, from, to)) {
+            const TrackModel* m = findModel(id);
+            const Clip* c = nullptr;
+            if (m)
+                for (const auto& x : m->clips)
+                    if (x.id == r.clip) c = &x;
+            if (!c || c->muted) continue;
+            if (secondsAt(m->clock, c->start) < from - 1e-4 || secondsAt(m->clock, clipEndQuarter(*m, *c)) > to + 1e-4) continue;
+            if (setClipMuted(id, r.clip, true)) ++muted;
+        }
+    }
+    return muted;
 }
 
 int Session::sectionDrumFeel(const std::string& markerId, bool halfTime, std::string& error) {

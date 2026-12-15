@@ -386,6 +386,14 @@ void SessionApi::bindMarkers() {
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(id))}};
     });
+    api_.on("markers.stagger", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error;
+        const int clips = session_.staggerSection(id, p.value("direction", std::string("in")) == "out", error);
+        if (clips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"clips", clips}, {"marker", markerJson(find(id))}};
+    });
     api_.on("markers.drumFeel", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);
@@ -439,6 +447,15 @@ void SessionApi::bindMarkers() {
         const int removed = session_.breakBeforeSection(id, length != "beat", tracks == "drums" ? 1 : tracks == "others" ? 2 : 0, error);
         if (removed < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"removed", removed}, {"marker", markerJson(find(id))}};
+    });
+    api_.on("markers.turnaround", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::string error;
+        ChordPoint chord;
+        const int notes = session_.turnaroundBeforeSection(id, p.value("fit", true), chord, error);
+        if (notes < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"chord", chordName(chord.root, chord.type)}, {"at", chord.quarter}, {"notes", notes}, {"marker", markerJson(find(id))}};
     });
     api_.on("markers.buildInto", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();

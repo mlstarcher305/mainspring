@@ -5412,6 +5412,108 @@ await ms.clips.addEnding({ clock: "a" });
 // error 1004
 ```
 
+### clips.addCountIn
+
+Start the song with a count-in on the drum track. One or two bars of the clock's first meter are inserted at the very start, so every clip, marker, chord, key change and automation point of the project moves later by that much, and the first drum track on the clock (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) gets a clip named `Count-in` there, written as a pattern: rim clicks on every beat, or over two bars on every other beat and then on every beat ("one, two, one two three four"). It is an ordinary pattern clip to edit or mute afterwards. Refused when the clock has no drum track. One undo step.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | no | The clock whose drum track counts in. Default: the first clock. (1 to 64 characters) |
+| `bars` | `1 \| 2` | no | 1 (the default) or 2 bars. (one of 1, 2) |
+
+Result: `{ clock: ClockId; /** The drum track that counts in. */ track: TrackId; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A bar of clicks before the song (after clips.addMidi):
+
+```ts
+await ms.clips.addCountIn({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.addCountIn",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "clip": {
+    "id": "c2",
+    "lane": 0,
+    "length": 4,
+    "loop": 4,
+    "muted": false,
+    "name": "Count-in",
+    "notes": [
+      {
+        "length": 1,
+        "pitch": 37,
+        "start": 0,
+        "velocity": 0.8
+      },
+      {
+        "length": 1,
+        "pitch": 37,
+        "start": 1,
+        "velocity": 0.8
+      },
+      {
+        "length": 1,
+        "pitch": 37,
+        "start": 2,
+        "velocity": 0.8
+      },
+      {
+        "length": 1,
+        "pitch": 37,
+        "start": 3,
+        "velocity": 0.8
+      }
+    ],
+    "pattern": {
+      "cycle": 4,
+      "text": "rim*4"
+    },
+    "start": 0,
+    "type": "midi"
+  },
+  "clock": "a",
+  "track": "drums"
+}
+```
+
+Example, An unknown clock is not found:
+
+```ts
+await ms.clips.addCountIn({ clock: "nothing" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.addCountIn",
+  "params": {
+    "clock": "nothing"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### clips.transpose
 
 Move the notes of a MIDI clip up or down. Moves each note steps up (down when negative). A step is a semitone, or with inKey the next note of the key the track's clock is in where the clip starts (clocks.setKey); a note outside the key then counts from the key's nearest note, so a line moved in key stays in key. A note that would leave the 128 MIDI notes stays where it is. One undo step ("Transpose"); nothing is recorded when no note changes.
@@ -16362,6 +16464,75 @@ await ms.markers.breakDown({ id: "m9", keep: "drums" });
 // error 1001
 ```
 
+### markers.stagger
+
+Bring a section's tracks in one by one, or take them out one by one. An intro or an outro in one call. The tracks playing in the section are put in order: the drums, then the bass (the MIDI track with the lowest notes there), then the rest from the top. The section's bars of the first clock are shared out evenly, a whole number of bars a step. With `in` the first track plays from the start and each next one is silent until its step; with `out` the last in that order leaves first and the first plays to the end. Clips are cut at those bar lines and the pieces are muted, as `markers.muteTrack` does; nothing is removed, so `markers.breakDown` with `all` brings every part back. One undo step. Refused when the marker starts no section, when fewer than two tracks play in it or when it is shorter than two bars.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `direction` | `"in" \| "out"` | no | `in` (the default) or `out`. (one of "in", "out") |
+
+Result: `{ /** How many pieces were muted. */ clips: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The other part waits two bars for the kit (after tracks.add, clips.addMidi, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.stagger({ id: "m1", direction: "in" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.stagger",
+  "params": {
+    "id": "m1",
+    "direction": "in"
+  }
+}
+```
+
+```json
+{
+  "clips": 1,
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m1",
+    "name": "Intro",
+    "seconds": 0
+  }
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.stagger({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.stagger",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### markers.drumFeel
 
 Put a section's drums in half time or double time. A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.
@@ -16761,6 +16932,76 @@ await ms.markers.breakBefore({ id: "m9" });
   "jsonrpc": "2.0",
   "id": 1,
   "method": "markers.breakBefore",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.turnaround
+
+Turn the bar before a section to the chord that pulls into it. The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the break leads into. (1 to 64 characters) |
+| `fit` | `boolean` | no | Move the notes the parts play in that bar onto the new chord. Default true. |
+
+Result: `{ /** The chord written, by name. */ chord: string; /** Where it starts, in quarters of the clock. */ at: number; /** How many notes were moved onto it. */ notes: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, G7 before a chorus on C (after clocks.writeChords, markers.add):
+
+```ts
+await ms.markers.turnaround({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.turnaround",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "at": 4,
+  "chord": "G7",
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m1",
+    "name": "Chorus",
+    "seconds": 4
+  },
+  "notes": 0
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.turnaround({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.turnaround",
   "params": {
     "id": "m9"
   }

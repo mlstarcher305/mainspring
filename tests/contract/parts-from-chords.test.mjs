@@ -101,3 +101,42 @@ test('an ending holds the home chord after the last clip', () =>
     assert.equal((await s.rpc('clips.addEnding', { clock, bars: 20 })).error?.code, -32602);
     assert.equal((await s.rpc('clips.addEnding', { clock: 'nothing' })).error?.code, 1001);
   }));
+
+test('a count-in puts a bar of clicks before the song and moves the song later', () =>
+  withServer([], async (s) => {
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: 'a' });
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 8, notes: [{ start: 0, length: 1, pitch: 64 }] });
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | F' });
+    const marker = await ok(s, 'markers.add', { seconds: 2, name: 'Verse' });
+    const before = (await ok(s, 'project.history', {})).undo.length;
+
+    // The server's "drums" track is the drum track by its name.
+    const one = await ok(s, 'clips.addCountIn', { clock: 'a' });
+    assert.equal(one.track, 'drums');
+    assert.equal(one.clip.name, 'Count-in');
+    assert.equal(one.clip.start, 0);
+    assert.equal(one.clip.length, 4);
+    assert.equal(one.clip.pattern.text, 'rim*4');
+    assert.deepEqual(one.clip.notes.map((n) => [n.start, n.pitch]), [[0, 37], [1, 37], [2, 37], [3, 37]]);
+    assert.equal((await ok(s, 'tracks.get', { track: keys.id })).clips[0].start, 4, 'the song starts a bar later');
+    assert.equal((await ok(s, 'markers.list', {})).markers.find((m) => m.id === marker.id).seconds, 4);
+    assert.equal((await ok(s, 'clocks.get', { clock: 'a' })).chords[0].at, 4);
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, before + 1);
+    assert.equal(history.at(-1), 'Add a count-in');
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'tracks.get', { track: keys.id })).clips[0].start, 0);
+    assert.equal((await ok(s, 'tracks.get', { track: 'drums' })).clips.length, 0);
+
+    // Two bars: every other beat, then every beat.
+    const two = await ok(s, 'clips.addCountIn', { clock: 'a', bars: 2 });
+    assert.equal(two.clip.length, 8);
+    assert.equal((await ok(s, 'tracks.get', { track: keys.id })).clips[0].start, 8);
+    await ok(s, 'project.undo', {});
+
+    assert.equal((await s.rpc('clips.addCountIn', { clock: 'a', bars: 3 })).error?.code, -32602);
+    assert.equal((await s.rpc('clips.addCountIn', { clock: 'nothing' })).error?.code, 1001);
+    // Clock b has only the bells: no drum track to count in on.
+    assert.equal((await s.rpc('clips.addCountIn', { clock: 'b' })).error?.code, 1004);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, before, 'refused calls leave no undo step');
+  }));

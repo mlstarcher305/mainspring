@@ -214,6 +214,51 @@ std::vector<Session::ChordPartClip> Session::partsFromChords(const std::string& 
     return written;
 }
 
+std::string Session::addCountIn(const std::string& clockId, int bars, std::string& clip, std::string& error) {
+    const ClockModel* clock = findClockModel(clockId);
+    if (!clock) {
+        error = "no clock '" + clockId + "'";
+        return {};
+    }
+    if (bars != 1 && bars != 2) {
+        error = "a count-in is 1 or 2 bars long";
+        return {};
+    }
+    std::string drums;
+    for (const auto& t : state().tracks) {
+        if (t.clock != clockId || !t.holdsType("midi") || !drums.empty()) continue;
+        std::string lower;
+        for (char ch : t.name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        bool kit = !transposesWithSong(t.id);
+        for (const char* w : {"drum", "kit", "perc", "beat"}) kit = kit || lower.find(w) != std::string::npos;
+        if (kit) drums = t.id;
+    }
+    if (drums.empty()) {
+        error = "no drum track on this clock to count in on";
+        return {};
+    }
+    const double bar = clock->map ? clock->map->meterAt(0.0).quartersPerBar() : 4.0;
+    const int beats = std::max(1, static_cast<int>(std::lround(bar)));
+    const double seconds = secondsAt(clockId, bar * bars) - secondsAt(clockId, 0.0);
+    EditScope editScope(*this, "Add a count-in");
+    if (!insertTime(0.0, seconds, error)) return {};
+    clip = addMidiClip(drums, 0.0, bar * bars);
+    if (clip.empty()) {
+        error = "the count-in could not be written";
+        return {};
+    }
+    // Two bars count "one, two" and then "one two three four".
+    const std::string every = "rim*" + std::to_string(beats);
+    const std::string text = bars == 2 && beats % 2 == 0 ? "<[rim ~]*" + std::to_string(beats / 2) + " " + every + ">" : every;
+    std::string patternError;
+    if (!setClipPattern(drums, clip, text, bar, patternError)) {
+        error = patternError;
+        return {};
+    }
+    renameClip(drums, clip, "Count-in");
+    return drums;
+}
+
 std::vector<Session::ChordPartClip> Session::addEnding(const std::string& clockId, int bars, std::string& error) {
     std::vector<ChordPartClip> written;
     const ClockModel* clock = findClockModel(clockId);

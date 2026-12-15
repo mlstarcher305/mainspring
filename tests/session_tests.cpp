@@ -5839,3 +5839,138 @@ TEST_CASE("a clip is split into a call and an answer on two tracks") {
     CHECK(s.state().tracks.size() == 1);
     CHECK(s.history().undo.size() == steps);
 }
+
+TEST_CASE("a count-in is a bar of clicks before the song") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error, clip;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    ClipNote n;
+    n.start = 0.0;
+    n.length = 1.0;
+    n.pitch = 60;
+    s.addMidiClip(keys, 0.0, 8.0, {n});
+    const size_t steps = s.history().undo.size();
+    // No drum track yet: refused, nothing moves.
+    CHECK(s.addCountIn(clock, 1, clip, error).empty());
+    CHECK(error.find("drum") != std::string::npos);
+    CHECK(s.addCountIn(clock, 3, clip, error).empty());
+    CHECK(s.addCountIn("nothing", 1, clip, error).empty());
+    CHECK(s.history().undo.size() == steps);
+
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const size_t withKit = s.history().undo.size();
+    CHECK(s.addCountIn(clock, 2, clip, error) == kit);
+    CHECK(s.history().undo.size() == withKit + 1);
+    CHECK(s.history().undo.back() == "Add a count-in");
+    for (const auto& t : s.state().tracks) {
+        if (t.id == keys) {
+            REQUIRE(t.clips.size() == 1);
+            CHECK(t.clips[0].start == doctest::Approx(8.0));  // two bars later
+        }
+        if (t.id == kit) {
+            REQUIRE(t.clips.size() == 1);
+            CHECK(t.clips[0].id == clip);
+            CHECK(t.clips[0].name == "Count-in");
+            CHECK(t.clips[0].start == doctest::Approx(0.0));
+            CHECK(t.clips[0].length == doctest::Approx(8.0));
+            // "One, two" and then "one two three four".
+            std::string at;
+            for (const auto& note : t.clips[0].notes) at += std::to_string(static_cast<int>(std::lround(note.start))) + " ";
+            CHECK(at == "0 2 4 5 6 7 ");
+        }
+    }
+    s.undo();
+    for (const auto& t : s.state().tracks) {
+        if (t.id == keys) CHECK(t.clips[0].start == doctest::Approx(0.0));
+        if (t.id == kit) CHECK(t.clips.empty());
+    }
+}
+
+TEST_CASE("a turnaround writes the dominant of a section's first chord in the bar before") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    const std::string intro = s.addMarker(0.0, "Intro");
+    ChordPoint chord;
+    const size_t steps = s.history().undo.size();
+    // Neither chords nor key, no bar before the start, an unknown marker: refused without an undo step.
+    CHECK(s.turnaroundBeforeSection(chorus, true, chord, error) == -1);
+    CHECK(s.turnaroundBeforeSection(intro, true, chord, error) == -1);
+    CHECK(s.turnaroundBeforeSection("nothing", true, chord, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+
+    double end = 0.0;
+    REQUIRE(s.writeChords(clock, "Dm | Bb | F", 0.0, end, error));
+    const size_t written = s.history().undo.size();
+    CHECK(s.turnaroundBeforeSection(chorus, true, chord, error) == 0);  // no notes there to move
+    CHECK(chord.root == 0);  // C7 leads into F
+    CHECK(chord.type == "7");
+    CHECK(chord.quarter == doctest::Approx(4.0));
+    CHECK(s.history().undo.size() == written + 1);
+    CHECK(s.history().undo.back() == "Turnaround");
+    std::string lane;
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock)
+            for (const auto& p : c.chords) lane += chordName(p.root, p.type) + "@" + std::to_string(static_cast<int>(p.quarter)) + " ";
+    CHECK(lane == "Dm@0 C7@4 F@8 ");
+    // The bar holds it now.
+    CHECK(s.turnaroundBeforeSection(chorus, true, chord, error) == -1);
+    CHECK(s.history().undo.size() == written + 1);
+}
+
+TEST_CASE("a section's tracks are brought in one by one") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) clock = t.clock;
+    ClipNote n;
+    n.start = 0.0;
+    n.length = 1.0;
+    n.pitch = 64;
+    s.addMidiClip(keys, 0.0, 16.0, {n});
+    const std::string intro = s.addMarker(0.0, "Intro");
+    const size_t steps = s.history().undo.size();
+    // One track is nothing to stagger.
+    CHECK(s.staggerSection(intro, false, error) == -1);
+    CHECK(s.staggerSection("nothing", false, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+    n.pitch = 36;
+    s.addMidiClip(kit, 0.0, 16.0, {n});
+    const size_t withKit = s.history().undo.size();
+    auto mutedUntil = [&](const std::string& track) {
+        double until = 0.0;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (c.muted) until = std::max(until, c.start + c.length);
+        return until;
+    };
+    // Four bars, two tracks: the kit plays from the start although it is the lower track, the keys wait two bars.
+    CHECK(s.staggerSection(intro, false, error) == 1);
+    CHECK(s.history().undo.size() == withKit + 1);
+    CHECK(s.history().undo.back() == "Bring the tracks in");
+    CHECK(mutedUntil(kit) == doctest::Approx(0.0));
+    CHECK(mutedUntil(keys) == doctest::Approx(8.0));
+    s.undo();
+    CHECK(mutedUntil(keys) == doctest::Approx(0.0));
+    // Out: the keys leave for the last two bars.
+    CHECK(s.staggerSection(intro, true, error) == 1);
+    CHECK(mutedUntil(keys) == doctest::Approx(16.0));
+    CHECK(mutedUntil(kit) == doctest::Approx(0.0));
+}

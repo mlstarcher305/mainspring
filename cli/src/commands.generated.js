@@ -2719,6 +2719,44 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "add-count-in",
+    "method": "clips.addCountIn",
+    "summary": "Start the song with a count-in on the drum track.",
+    "description": "One or two bars of the clock's first meter are inserted at the very start, so every clip, marker, chord, key change and automation point of the project moves later by that much, and the first drum track on the clock (a trigger track, a MIDI track with the Drum Machine, or one with Drum, Kit, Perc or Beat in its name) gets a clip named `Count-in` there, written as a pattern: rim clicks on every beat, or over two bars on every other beat and then on every beat (\"one, two, one two three four\"). It is an ordinary pattern clip to edit or mute afterwards. Refused when the clock has no drum track. One undo step.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The clock whose drum track counts in. Default: the first clock."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "enum": [
+          1,
+          2
+        ],
+        "description": "1 (the default) or 2 bars."
+      }
+    ],
+    "example": {
+      "name": "A bar of clicks before the song",
+      "argv": [
+        "clips",
+        "add-count-in",
+        "--clock",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "transpose",
     "method": "clips.transpose",
     "summary": "Move the notes of a MIDI clip up or down.",
@@ -8502,6 +8540,45 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "stagger",
+    "method": "markers.stagger",
+    "summary": "Bring a section's tracks in one by one, or take them out one by one.",
+    "description": "An intro or an outro in one call. The tracks playing in the section are put in order: the drums, then the bass (the MIDI track with the lowest notes there), then the rest from the top. The section's bars of the first clock are shared out evenly, a whole number of bars a step. With `in` the first track plays from the start and each next one is silent until its step; with `out` the last in that order leaves first and the first plays to the end. Clips are cut at those bar lines and the pieces are muted, as `markers.muteTrack` does; nothing is removed, so `markers.breakDown` with `all` brings every part back. One undo step. Refused when the marker starts no section, when fewer than two tracks play in it or when it is shorter than two bars.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "direction",
+        "flag": "direction",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "in",
+          "out"
+        ],
+        "description": "`in` (the default) or `out`."
+      }
+    ],
+    "example": {
+      "name": "The other part waits two bars for the kit",
+      "argv": [
+        "markers",
+        "stagger",
+        "m1",
+        "--direction",
+        "in"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "drum-feel",
     "method": "markers.drumFeel",
     "summary": "Put a section's drums in half time or double time.",
@@ -8730,6 +8807,39 @@ export const commands = [
         "markers",
         "break-before",
         "m2"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "turnaround",
+    "method": "markers.turnaround",
+    "summary": "Turn the bar before a section to the chord that pulls into it.",
+    "description": "The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the break leads into."
+      },
+      {
+        "name": "fit",
+        "flag": "fit",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Move the notes the parts play in that bar onto the new chord. Default true."
+      }
+    ],
+    "example": {
+      "name": "G7 before a chorus on C",
+      "argv": [
+        "markers",
+        "turnaround",
+        "m1"
       ]
     }
   },
