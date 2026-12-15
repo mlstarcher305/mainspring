@@ -5107,3 +5107,32 @@ TEST_CASE("a build into a section: the bar before a marker grows louder") {
     CHECK(s.buildIntoSection(chorus, 1, error) == 0);
     CHECK(s.history().undo.size() == after + 1);  // only the track's removal
 }
+
+TEST_CASE("arpeggio shapes from the chords: six orders for the same tones") {
+    using namespace signalbox;
+    const std::vector<ChordPoint> song = {{0.0, 0, "maj", -1}, {4.0, 7, "7", -1}};
+    auto pitches = [&](int variation, size_t count) {
+        std::vector<int> out;
+        for (const auto& n : notesFromChords(song, 0.0, 8.0, ChordPart::Arpeggio, 4.0, -1, 0, variation))
+            if (out.size() < count) out.push_back(n.pitch);
+        return out;
+    };
+    CHECK(pitches(0, 4) == std::vector<int>{60, 64, 67, 60});
+    CHECK(pitches(1, 4) == std::vector<int>{67, 64, 60, 67});
+    CHECK(pitches(2, 5) == std::vector<int>{60, 64, 67, 64, 60});
+    CHECK(pitches(3, 5) == std::vector<int>{60, 67, 64, 67, 60});
+    CHECK(pitches(5, 7) == std::vector<int>{60, 64, 67, 72, 76, 79, 60});
+    CHECK(pitches(6, 4) == pitches(0, 4));  // past the last shape it starts over
+    // Sixteenths: twice the notes, each half as long, and the second chord starts on its own lowest tone.
+    const auto fast = notesFromChords(song, 0.0, 8.0, ChordPart::Arpeggio, 4.0, -1, 0, 4);
+    REQUIRE(fast.size() == 32);
+    CHECK(fast[1].start == doctest::Approx(0.25));
+    CHECK(fast[1].length == doctest::Approx(0.25));
+    CHECK(fast[16].start == doctest::Approx(4.0));
+    // Four tones up and down: the ends are not repeated.
+    const auto seventh = notesFromChords(song, 4.0, 8.0, ChordPart::Arpeggio, 4.0, -1, 0, 2);
+    REQUIRE(seventh.size() == 8);
+    CHECK(seventh[4].pitch == seventh[2].pitch);
+    CHECK(seventh[5].pitch == seventh[1].pitch);
+    CHECK(seventh[6].pitch == seventh[0].pitch);
+}

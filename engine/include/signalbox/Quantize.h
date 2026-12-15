@@ -185,6 +185,9 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // chord's root. The same chords give the same tune; `variation` (0 to 7)
 // gives seven others: another note to start from, the bars' rhythms in
 // another order, the phrases turning the other way.
+// For Arpeggio `variation` picks the shape: up (0), down (1), up and down
+// (2), broken as low, top, middle, top (3), up in sixteenths (4), up over two
+// octaves (5); past 5 it starts over.
 enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0, int variation = 0);

@@ -697,6 +697,12 @@ private:
             write.addItem(607, "Walking bass line", target != nullptr && !owner_.locked_);
             write.addItem(608, "Melody sketch", target != nullptr && !owner_.locked_);
             write.addItem(609, "Another melody sketch", target != nullptr && !owner_.locked_);
+            {
+                juce::PopupMenu shapes;
+                const char* names[] = {"Falling", "Up and down", "Broken", "In sixteenths", "Over two octaves"};
+                for (int k = 0; k < 5; ++k) shapes.addItem(612 + k, names[k]);
+                write.addSubMenu("Arpeggio, another way", shapes, target != nullptr && !owner_.locked_);
+            }
             m.addSeparator();
             m.addSubMenu(target ? "Write to a clip on " + juce::String(target->name) : juce::String("Write to a clip"), write, target != nullptr);
             m.addItem(610, "Write a part on every empty track", !owner_.locked_);
@@ -742,7 +748,7 @@ private:
                 else owner.host_.log("Wrote a part on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
                 return;
             }
-            if (r >= 600 && r <= 609) {
+            if ((r >= 600 && r <= 609) || (r >= 612 && r <= 616)) {
                 auto& owner = safe->owner_;
                 // A time selection picks the stretch; without one, every chord.
                 double from = -1.0, to = -1.0;
@@ -754,10 +760,10 @@ private:
                 const ChordPart parts[] = {ChordPart::Chords, ChordPart::Bass,        ChordPart::Arpeggio,  ChordPart::Stabs,
                                            ChordPart::Offbeat, ChordPart::BassEighths, ChordPart::BassFifths, ChordPart::BassWalk,
                                            ChordPart::Melody};
-                const ChordPart part = parts[r == 609 ? 8 : r - 600];
+                const ChordPart part = parts[r >= 612 ? 2 : r == 609 ? 8 : r - 600];
                 Session& session = owner.host_.session();
                 // Another melody: the next of the eight tunes, in place of the sketch that is there.
-                int variation = 0;
+                int variation = r >= 612 ? r - 611 : 0;  // the arpeggio's other shapes
                 if (r == 609) {
                     variation = owner.melodyVariation_ = owner.melodyVariation_ % 7 + 1;
                     session.beginEdit("Another melody");

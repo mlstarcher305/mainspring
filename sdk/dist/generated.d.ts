@@ -2302,7 +2302,7 @@ export interface ClipsFromChordsParams {
     from?: number;
     /** Where it ends. Default: the end of the bar the last chord starts in. */
     to?: number;
-    /** For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. Other parts ignore it. */
+    /** For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it. */
     variation?: number;
 }
 /** Result of clips.fromChords. */
