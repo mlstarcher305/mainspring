@@ -138,6 +138,18 @@ enum class NoteThin { EveryOther, OnBeats };
 int thinNotes(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, NoteThin keep = NoteThin::EveryOther,
               double offset = 0.0);
 
+// One part in another's rhythm: the pitches of `notes` played where `rhythm`
+// plays. `rhythm` is the other part as heard (starts from 0), `rhythmSpan` its
+// length; it is repeated end to end over `span`, the length of the notes'
+// own content. Rhythm notes that start within 1/64 of a quarter are one
+// place, with the longest length and the loudest velocity among them. At each
+// place the pitches sounding in `notes` there are played (or, in a gap, those
+// that started last before it; before the first note, the first ones), each
+// for the rhythm's length. Returns the new notes; empty when either part has
+// none or a span is not above 0.
+std::vector<ClipNote> notesInRhythm(const std::vector<ClipNote>& notes, const std::vector<ClipNote>& rhythm, double rhythmSpan,
+                                    double span);
+
 // Brings notes into a range of pitches: each chosen note below `low` goes up
 // by octaves until it is in the range, each above `high` comes down. The
 // note names stay, so a part written for one instrument fits another (a bass,
@@ -202,10 +214,13 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // line moves by a step or stays where a tone is shared (Dm7 G7 Cmaj7 gives
 // F, F, E). It starts on the third nearest the F above middle C and stays
 // between the A below middle C and the G an octave and a half above it.
+// BassOctaves is the bass note in eighths, low on the beat and an octave up between the beats.
+// Pedal holds one low note under every chord: the key's first note, or the first chord's root when
+// there is no key; it is struck again where each chord starts.
 // BassKick is a bass line locked to the kick drum; it needs the kick's hits,
 // so Session::clipFromChords gathers them and calls bassOnHits below
 // (notesFromChords itself writes nothing for it).
-enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick };
+enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick, Pedal, BassOctaves };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0, int variation = 0);
 

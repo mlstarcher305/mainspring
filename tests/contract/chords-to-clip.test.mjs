@@ -110,3 +110,25 @@ test('a bass line on the kick drum follows the drum track and the chords', () =>
     await ok(s, 'project.undo', {});
     assert.equal((await ok(s, 'tracks.get', { track: bass.id })).clips.length, 0);
   }));
+
+test('a pedal note holds the key note under every chord', () =>
+  withServer([], async (s) => {
+    const bass = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass', clock: 'a' });
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'F | G | C' });
+    const held = await ok(s, 'clips.fromChords', { track: bass.id, part: 'pedal' });
+    assert.equal(held.name, 'Pedal note');
+    assert.deepEqual(held.notes.map((n) => [n.start, n.pitch]), [[0, 41], [4, 41], [8, 41]]);  // F, the first chord's root
+    await ok(s, 'project.undo', {});
+    await ok(s, 'clocks.setKey', { clock: 'a', root: 0, scale: 'major' });
+    const inKey = await ok(s, 'clips.fromChords', { track: bass.id, part: 'pedal' });
+    assert.deepEqual(inKey.notes.map((n) => n.pitch), [36, 36, 36]);
+  }));
+
+test('a bass line in octaves bounces between the bass note and the octave above', () =>
+  withServer([], async (s) => {
+    const bass = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass', clock: 'a' });
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'F' });
+    const line = await ok(s, 'clips.fromChords', { track: bass.id, part: 'bassOctaves' });
+    assert.equal(line.name, 'Bass line');
+    assert.deepEqual(line.notes.map((n) => [n.start, n.pitch]), [[0, 29], [0.5, 41], [1, 29], [1.5, 41], [2, 29], [2.5, 41], [3, 29], [3.5, 41]]);
+  }));

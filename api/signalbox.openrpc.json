@@ -1802,7 +1802,7 @@
     {
       "name": "clocks.chordNumerals",
       "summary": "Read a clock's chords as Roman numerals in its key.",
-      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `\u00b0` is diminished and `\u00f8` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
+      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
       "params": [
         {
           "name": "clock",
@@ -8218,7 +8218,7 @@
     {
       "name": "clips.fromChords",
       "summary": "Write the chords along a track's clock into a new MIDI clip on the track.",
-      "description": "Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. `bassKick` locks the bass to the kick drum: a bass note of the chord in force on every kick (note 36 or 35) that the drum tracks on the same clock play in the stretch, each held until the next kick or for a quarter; it is refused when no kick plays there. `line` writes one long note a chord, the slow inner line a string or pad voice plays: the chord's third or its seventh (the sixth or the fifth when it has no seventh), whichever is nearest the note before, so it moves by a step or holds a shared tone (Dm7 G7 Cmaj7 gives F, F, E). A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.",
+      "description": "Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, `bassOctaves` the bass note in eighths, low on each quarter and an octave up on the eighth after it, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. `bassKick` locks the bass to the kick drum: a bass note of the chord in force on every kick (note 36 or 35) that the drum tracks on the same clock play in the stretch, each held until the next kick or for a quarter; it is refused when no kick plays there. `pedal` holds one low note under every chord, the note a bass or an organ keeps while the harmony moves above it: the first note of the clock's key, or the root of the first chord when the clock has no key, struck again where each chord starts. `line` writes one long note a chord, the slow inner line a string or pad voice plays: the chord's third or its seventh (the sixth or the fifth when it has no seventh), whichever is nearest the note before, so it moves by a step or holds a shared tone (Dm7 G7 Cmaj7 gives F, F, E). A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.",
       "params": [
         {
           "name": "track",
@@ -8245,7 +8245,9 @@
               "bassWalk",
               "melody",
               "line",
-              "bassKick"
+              "bassKick",
+              "pedal",
+              "bassOctaves"
             ],
             "default": "chords"
           }
@@ -10373,6 +10375,449 @@
           "x-error": 1001
         }
       ]
+    },
+    {
+      "name": "clips.applyRhythm",
+      "summary": "Play a MIDI clip in the rhythm of another clip.",
+      "description": "The clip keeps its pitches where they sound and takes its note starts, lengths and velocities from the clip named in `rhythm`: these chords in that groove. The rhythm clip is read as it is heard (loops unrolled) and repeated end to end over this clip's length; its notes that start together count as one place, with the longest length and the loudest velocity among them. At each place the pitches sounding in this clip there are played; in a gap, those that started last before it. The rhythm clip can be on any track, so a drum clip gives its hits and a bass line its pushes, and it is not changed. One undo step. Refused when either clip has no notes or both names are the same clip.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        },
+        {
+          "name": "rhythm",
+          "description": "The clip whose rhythm to take.",
+          "required": true,
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "track",
+              "clip"
+            ],
+            "properties": {
+              "track": {
+                "$ref": "#/components/schemas/TrackId"
+              },
+              "clip": {
+                "$ref": "#/components/schemas/ClipId"
+              }
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "notes",
+            "clip"
+          ],
+          "properties": {
+            "notes": {
+              "type": "integer",
+              "description": "How many notes the clip holds now."
+            },
+            "clip": {
+              "$ref": "#/components/schemas/Clip"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A held third played where the other clip's kick falls",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            },
+            {
+              "name": "rhythm",
+              "value": {
+                "track": "bells",
+                "clip": "c2"
+              }
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "bells",
+                "start": 0,
+                "length": 2,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 36,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 1.5,
+                    "length": 0.5,
+                    "pitch": 36,
+                    "velocity": 0.9
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "notes": 8,
+              "clip": {
+                "id": "c1",
+                "type": "midi",
+                "name": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 0,
+                    "length": 0.5,
+                    "pitch": 64,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 1.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 1.5,
+                    "length": 0.5,
+                    "pitch": 64,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 2,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 2,
+                    "length": 0.5,
+                    "pitch": 64,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 3.5,
+                    "length": 0.5,
+                    "pitch": 60,
+                    "velocity": 0.9
+                  },
+                  {
+                    "start": 3.5,
+                    "length": 0.5,
+                    "pitch": 64,
+                    "velocity": 0.9
+                  }
+                ]
+              }
+            }
+          },
+          "x-check": [
+            "/notes",
+            "/clip/notes"
+          ]
+        },
+        {
+          "name": "An unknown clip is not found",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "nope"
+            },
+            {
+              "name": "rhythm",
+              "value": {
+                "track": "drums",
+                "clip": "nope"
+              }
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "clips.describe",
+      "summary": "Say what a MIDI clip plays in a few facts: range, voices, grid, chords, key.",
+      "description": "For a script or an agent that wants to know what a clip plays without reading every note. It looks at the notes as they are heard (a looped clip unrolled over its length) and returns how many there are, how many bars the clip lasts, the lowest and highest pitch, how many notes sound together at most (`voices`: 1 is a single line), and `grid`: the coarsest of 4, 2, 1, 0.5, 0.25 and 0.125 quarters that every note starts on, or null when the notes fit none of them (played freely, swung or in triplets). For a pitched part it adds the chords the clip plays in order (as `clocks.chordsFromClip` would write them), the key its notes point to (null when they are too few to tell) and `outsideKey`: the percent of its note time outside the key of the track's clock at the clip's start, null when the clock has no key. A clip on a drum track has `drums` true and leaves those three out (empty, null, null). `text` says the same in a sentence or two. Read-only; it never changes anything.",
+      "params": [
+        {
+          "name": "track",
+          "description": "The track's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TrackId"
+          }
+        },
+        {
+          "name": "clip",
+          "description": "The clip's id.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ClipId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "notes",
+            "bars",
+            "low",
+            "high",
+            "voices",
+            "grid",
+            "drums",
+            "chords",
+            "key",
+            "outsideKey",
+            "text"
+          ],
+          "properties": {
+            "notes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "bars": {
+              "type": "number"
+            },
+            "low": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "The lowest pitch as a MIDI note number; null without notes."
+            },
+            "high": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "voices": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The most notes sounding at once."
+            },
+            "grid": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "In quarters: 0.25 is sixteenths."
+            },
+            "drums": {
+              "type": "boolean"
+            },
+            "chords": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "key": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Such as `A minor`."
+            },
+            "outsideKey": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 100
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        }
+      ],
+      "x-osc": null,
+      "examples": [
+        {
+          "name": "A tune with a bass note under it",
+          "params": [
+            {
+              "name": "track",
+              "value": "drums"
+            },
+            {
+              "name": "clip",
+              "value": "c1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 8,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 2,
+                    "pitch": 57
+                  },
+                  {
+                    "start": 2,
+                    "length": 1,
+                    "pitch": 59
+                  },
+                  {
+                    "start": 3,
+                    "length": 1,
+                    "pitch": 60
+                  },
+                  {
+                    "start": 4,
+                    "length": 1,
+                    "pitch": 62
+                  },
+                  {
+                    "start": 5,
+                    "length": 1,
+                    "pitch": 64
+                  },
+                  {
+                    "start": 6,
+                    "length": 0.5,
+                    "pitch": 65
+                  },
+                  {
+                    "start": 6.5,
+                    "length": 0.5,
+                    "pitch": 67
+                  },
+                  {
+                    "start": 7,
+                    "length": 1,
+                    "pitch": 69
+                  },
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 52
+                  },
+                  {
+                    "start": 4,
+                    "length": 4,
+                    "pitch": 45
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "bars": 2,
+              "chords": [],
+              "drums": false,
+              "grid": 0.5,
+              "high": 69,
+              "key": "A minor",
+              "low": 45,
+              "notes": 10,
+              "outsideKey": null,
+              "text": "drums: 10 notes over 2 bars, A2 to A4, up to 2 at once, starting on eighths. Its notes point to A minor.",
+              "voices": 2
+            }
+          }
+        }
+      ],
+      "x-permission": "clips"
     },
     {
       "name": "clips.rotate",
@@ -16321,7 +16766,7 @@
             },
             {
               "name": "length",
-              "value": 1e-07
+              "value": 1e-7
             }
           ],
           "x-setup": [

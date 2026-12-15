@@ -742,6 +742,25 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
         return json{{"clock", c.id}, {"clips", clips}, {"notes", notes}};
     });
+    api_.on("clips.describe", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        clipById(t, c);
+        Session::ClipSummary d;
+        std::string error;
+        if (!session_.describeClip(t, c, d, error)) throw ApiError(errc::InvalidValue, error, json{{"track", t}, {"clip", c}});
+        static const char* names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+        return json{{"notes", d.notes},
+                    {"bars", d.bars},
+                    {"low", d.low < 0 ? json(nullptr) : json(d.low)},
+                    {"high", d.high < 0 ? json(nullptr) : json(d.high)},
+                    {"voices", d.voices},
+                    {"grid", d.grid > 0.0 ? json(d.grid) : json(nullptr)},
+                    {"drums", d.drums},
+                    {"chords", d.chords},
+                    {"key", d.keyRoot < 0 ? json(nullptr) : json(std::string(names[d.keyRoot]) + (d.keyMinor ? " minor" : " major"))},
+                    {"outsideKey", d.outside < 0 ? json(nullptr) : json(d.outside)},
+                    {"text", d.text}};
+    });
     api_.on("clocks.keyFromClip", [this](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
         clipById(t, c);
@@ -1099,6 +1118,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             : part == "melody"      ? ChordPart::Melody
             : part == "line"        ? ChordPart::Line
             : part == "bassKick"    ? ChordPart::BassKick
+            : part == "pedal"       ? ChordPart::Pedal
+            : part == "bassOctaves" ? ChordPart::BassOctaves
                                     : ChordPart::Chords,
             p.value("from", -1.0), p.value("to", -1.0), error, p.value("variation", 0));
         if (id.empty()) throw ApiError(errc::InvalidValue, error);
@@ -1307,6 +1328,16 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         std::vector<int> which;
         if (!whichNotes(p, which)) return json{{"moved", 0}, {"clip", clipById(t, c)}};
         return json{{"moved", std::max(0, session_.rotateClipNotes(t, c, p["by"].get<double>(), which))}, {"clip", clipById(t, c)}};
+    });
+    api_.on("clips.applyRhythm", [this](const json& p, CallContext&) {
+        const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();
+        const std::string rt = p["rhythm"]["track"].get<std::string>(), rc = p["rhythm"]["clip"].get<std::string>();
+        clipById(t, c);
+        clipById(rt, rc);
+        std::string error;
+        const int notes = session_.clipInRhythm(t, c, rt, rc, error);
+        if (notes < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"notes", notes}, {"clip", clipById(t, c)}};
     });
     api_.on("clips.foldNotes", [this, whichNotes](const json& p, CallContext&) {
         const std::string t = p["track"].get<std::string>(), c = p["clip"].get<std::string>();

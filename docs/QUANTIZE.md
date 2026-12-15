@@ -146,6 +146,19 @@ signalbox clips quantize drums c1 --grid 0.25 --strength 0.8
 
 ## For agents
 
+Before changing a clip, `clips.describe {track, clip}` says what it plays without the notes themselves:
+how many notes over how many bars, the lowest and highest pitch, how many sound at once (`voices`: 1 is a
+single line), the `grid` every note starts on (in quarters; null when they fit none), and for a pitched
+part the chords it plays, the key its notes point to and the percent of its note time outside the clock's
+key (`outsideKey`). `text` says it in a sentence: "Soft chords: 97 notes over 4 bars, D3 to E5, up to 5 at
+once, starting on sixteenths. It plays Dm9, G13." It reads the clip as it is heard and changes nothing, so
+it is also the quick check after a tool has run: `voices` back to 1 after Keep only the top line, `grid`
+0.25 after a quantize to sixteenths, `outsideKey` 0 after Fit to the scale.
+
+```sh
+signalbox clips describe keys c4
+```
+
 To tighten a recorded take without flattening it, use `strength` around 0.5 to 0.8. To write a swung
 part into the notes (for export to another program), pass `swing`; to keep the notes straight and swing
 only playback, set `swing` with `tracks.update`. The plain function behind all of this is `quantizeNotes` in

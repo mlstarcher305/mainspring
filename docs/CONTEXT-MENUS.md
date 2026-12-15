@@ -162,6 +162,20 @@ automation. It needs at least two pitches and makes at most 16 tracks. One undo 
 const { tracks } = await sb.clips.toTracksByPitch({ track: 'drums', clip: 'c1' });
 ```
 
+## One clip in another's rhythm
+
+Right-click a MIDI clip and choose **Copy its rhythm**, then right-click another MIDI clip and choose
+**Play in the copied rhythm**. The second clip keeps its pitches where they sound and takes the first
+clip's note starts, lengths and velocities: held chords become the bass line's pushes, or a pad plays on
+the kick. The rhythm is read as the first clip is heard and repeated end to end over the second clip's
+length; notes that start together in it count as one hit. Where the second clip has a gap, the notes that
+started last before it are played. The clip the rhythm came from is not changed, and it can be on any
+track, a drum track included. One undo step.
+
+```js
+await sb.clips.applyRhythm({ track: 'keys', clip: 'c3', rhythm: { track: 'drums', clip: 'c1' } });
+```
+
 ## Cropping clips to the time selection
 
 Drag a time selection across a clip, right-click the clip and choose **Crop to the time selection**: the

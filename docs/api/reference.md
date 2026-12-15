@@ -5068,12 +5068,12 @@ await ms.clips.legato({ track: "drums", clip: "c1" });
 
 ### clips.fromChords
 
-Write the chords along a track's clock into a new MIDI clip on the track. Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. `bassKick` locks the bass to the kick drum: a bass note of the chord in force on every kick (note 36 or 35) that the drum tracks on the same clock play in the stretch, each held until the next kick or for a quarter; it is refused when no kick plays there. `line` writes one long note a chord, the slow inner line a string or pad voice plays: the chord's third or its seventh (the sixth or the fifth when it has no seventh), whichever is nearest the note before, so it moves by a step or holds a shared tone (Dm7 G7 Cmaj7 gives F, F, E). A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
+Write the chords along a track's clock into a new MIDI clip on the track. Turns the chord lane into something to hear and edit. `part` picks what is written: `chords` plays every tone of each chord in one register (F3 up to E4), so one chord leads to the next with little movement; `bass` plays the root, or the bass note of a slash chord, low; `arpeggio` plays the tones from middle C up, one after another in eighths. Five more give the part a rhythm, counted from where each chord starts: `stabs` plays the chord short on every quarter, `offbeat` on the eighth between quarters, `bassEighths` the bass note in eighths, `bassFifths` the bass note and the fifth above it turn about, in quarters, `bassOctaves` the bass note in eighths, low on each quarter and an octave up on the eighth after it, and `bassWalk` walks up the chord in quarters (root, third, fifth, then its seventh or sixth) and steps to a semitone from the next chord's bass note on the last quarter before it. `melody` sketches a tune above the chords in four-bar phrases: long notes on tones of the chord, short ones stepping between them through the clock's key (through the chord when there is no key), and each phrase ending on its chord's root; the same chords always give the same tune, so treat it as a first draft to edit. `bassKick` locks the bass to the kick drum: a bass note of the chord in force on every kick (note 36 or 35) that the drum tracks on the same clock play in the stretch, each held until the next kick or for a quarter; it is refused when no kick plays there. `pedal` holds one low note under every chord, the note a bass or an organ keeps while the harmony moves above it: the first note of the clock's key, or the root of the first chord when the clock has no key, struck again where each chord starts. `line` writes one long note a chord, the slow inner line a string or pad voice plays: the chord's third or its seventh (the sixth or the fifth when it has no seventh), whichever is nearest the note before, so it moves by a step or holds a shared tone (Dm7 G7 Cmaj7 gives F, F, E). A chord that lasts longer than a bar is played again at each bar, and a stretch with no chord stays empty. The clip is named after the part and takes one undo step. The notes are ordinary notes: change them, or run the other note tools on them.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `track` | `TrackId` | yes | A track that holds MIDI clips. The chords are those of its clock. (1 to 64 characters) |
-| `part` | `"chords" \| "bass" \| "arpeggio" \| "stabs" \| "offbeat" \| "bassEighths" \| "bassFifths" \| "bassWalk" \| "melody" \| "line" \| "bassKick"` | no | What to write. Default chords. (one of "chords", "bass", "arpeggio", "stabs", "offbeat", "bassEighths", "bassFifths", "bassWalk", "melody", "line", "bassKick") |
+| `part` | `"chords" \| "bass" \| "arpeggio" \| "stabs" \| "offbeat" \| "bassEighths" \| "bassFifths" \| "bassWalk" \| "melody" \| "line" \| "bassKick" \| "pedal" \| "bassOctaves"` | no | What to write. Default chords. (one of "chords", "bass", "arpeggio", "stabs", "offbeat", "bassEighths", "bassFifths", "bassWalk", "melody", "line", "bassKick", "pedal", "bassOctaves") |
 | `from` | `number` | no | Where the clip starts, in quarters of the track's clock. Default: the first chord. (≥ 0, ≤ 1000000) |
 | `to` | `number` | no | Where it ends. Default: the end of the bar the last chord starts in. (≥ 0, ≤ 1000000) |
 | `variation` | `number` | no | For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it. (≥ 0, ≤ 7) |
@@ -6128,6 +6128,184 @@ await ms.clips.foldNotes({ track: "drums", clip: "nope", low: 28, high: 43 });
 
 ```json
 // error 1001
+```
+
+### clips.applyRhythm
+
+Play a MIDI clip in the rhythm of another clip. The clip keeps its pitches where they sound and takes its note starts, lengths and velocities from the clip named in `rhythm`: these chords in that groove. The rhythm clip is read as it is heard (loops unrolled) and repeated end to end over this clip's length; its notes that start together count as one place, with the longest length and the loudest velocity among them. At each place the pitches sounding in this clip there are played; in a gap, those that started last before it. The rhythm clip can be on any track, so a drum clip gives its hits and a bass line its pushes, and it is not changed. One undo step. Refused when either clip has no notes or both names are the same clip.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+| `rhythm` | `{ track: TrackId; clip: ClipId; }` | yes | The clip whose rhythm to take. |
+
+Result: `{ /** How many notes the clip holds now. */ notes: number; clip: Clip; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A held third played where the other clip's kick falls (after clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clips.applyRhythm({ track: "drums", clip: "c1", rhythm: {track: "bells", clip: "c2"} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.applyRhythm",
+  "params": {
+    "track": "drums",
+    "clip": "c1",
+    "rhythm": {
+      "track": "bells",
+      "clip": "c2"
+    }
+  }
+}
+```
+
+```json
+{
+  "notes": 8,
+  "clip": {
+    "id": "c1",
+    "type": "midi",
+    "name": "drums",
+    "start": 0,
+    "length": 4,
+    "notes": [
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.9
+      },
+      {
+        "start": 0,
+        "length": 0.5,
+        "pitch": 64,
+        "velocity": 0.9
+      },
+      {
+        "start": 1.5,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.9
+      },
+      {
+        "start": 1.5,
+        "length": 0.5,
+        "pitch": 64,
+        "velocity": 0.9
+      },
+      {
+        "start": 2,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.9
+      },
+      {
+        "start": 2,
+        "length": 0.5,
+        "pitch": 64,
+        "velocity": 0.9
+      },
+      {
+        "start": 3.5,
+        "length": 0.5,
+        "pitch": 60,
+        "velocity": 0.9
+      },
+      {
+        "start": 3.5,
+        "length": 0.5,
+        "pitch": 64,
+        "velocity": 0.9
+      }
+    ]
+  }
+}
+```
+
+Example, An unknown clip is not found:
+
+```ts
+await ms.clips.applyRhythm({ track: "drums", clip: "nope", rhythm: {track: "drums", clip: "nope"} });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.applyRhythm",
+  "params": {
+    "track": "drums",
+    "clip": "nope",
+    "rhythm": {
+      "track": "drums",
+      "clip": "nope"
+    }
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### clips.describe
+
+Say what a MIDI clip plays in a few facts: range, voices, grid, chords, key. For a script or an agent that wants to know what a clip plays without reading every note. It looks at the notes as they are heard (a looped clip unrolled over its length) and returns how many there are, how many bars the clip lasts, the lowest and highest pitch, how many notes sound together at most (`voices`: 1 is a single line), and `grid`: the coarsest of 4, 2, 1, 0.5, 0.25 and 0.125 quarters that every note starts on, or null when the notes fit none of them (played freely, swung or in triplets). For a pitched part it adds the chords the clip plays in order (as `clocks.chordsFromClip` would write them), the key its notes point to (null when they are too few to tell) and `outsideKey`: the percent of its note time outside the key of the track's clock at the clip's start, null when the clock has no key. A clip on a drum track has `drums` true and leaves those three out (empty, null, null). `text` says the same in a sentence or two. Read-only; it never changes anything.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `track` | `TrackId` | yes | The track's id. (1 to 64 characters) |
+| `clip` | `ClipId` | yes | The clip's id. (1 to 64 characters) |
+
+Result: `{ notes: number; bars: number; /** The lowest pitch as a MIDI note number; null without notes. */ low: number | null; high: number | null; /** The most notes sounding at once. */ voices: number; /** In quarters: 0.25 is sixteenths. */ grid: number | null; drums: boolean; chords: string[]; /** Such as `A minor`. */ key: string | null; outsideKey: number | null; text: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, A tune with a bass note under it (after clips.addMidi):
+
+```ts
+await ms.clips.describe({ track: "drums", clip: "c1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clips.describe",
+  "params": {
+    "track": "drums",
+    "clip": "c1"
+  }
+}
+```
+
+```json
+{
+  "bars": 2,
+  "chords": [],
+  "drums": false,
+  "grid": 0.5,
+  "high": 69,
+  "key": "A minor",
+  "low": 45,
+  "notes": 10,
+  "outsideKey": null,
+  "text": "drums: 10 notes over 2 bars, A2 to A4, up to 2 at once, starting on eighths. Its notes point to A minor.",
+  "voices": 2
+}
 ```
 
 ### clips.rotate

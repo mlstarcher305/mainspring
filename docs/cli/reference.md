@@ -1096,7 +1096,7 @@ signalbox clips from-chords <track> [--part <string>] [--from <number>] [--to <n
 ```
 
 - `<track>` (string): A track that holds MIDI clips. The chords are those of its clock.
-- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody" | "line" | "bassKick"): What to write. Default chords.
+- `--part` ("chords" | "bass" | "arpeggio" | "stabs" | "offbeat" | "bassEighths" | "bassFifths" | "bassWalk" | "melody" | "line" | "bassKick" | "pedal" | "bassOctaves"): What to write. Default chords.
 - `--from` (number): Where the clip starts, in quarters of the track's clock. Default: the first chord.
 - `--to` (number): Where it ends. Default: the end of the bar the last chord starts in.
 - `--variation` (integer): For the `melody` part: which of eight tunes to write over the same chords. 0 is the first; the others start from another note, order the bars' rhythms differently or turn the phrases the other way. For the `arpeggio` part: the shape, 0 up (the default), 1 down, 2 up and down, 3 broken (low, top, middle, top), 4 up in sixteenths, 5 up over two octaves; 6 and 7 are 0 and 1 again. Other parts ignore it.
@@ -1275,6 +1275,41 @@ Example, a line that wanders comes into the bass register:
 
 ```sh
 signalbox clips fold-notes drums c1 28 43
+```
+
+### signalbox clips apply-rhythm
+
+Play a MIDI clip in the rhythm of another clip.
+
+```
+signalbox clips apply-rhythm <track> <clip> <rhythm>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `<rhythm>` (json): The clip whose rhythm to take.
+
+Example, a held third played where the other clip's kick falls:
+
+```sh
+signalbox clips apply-rhythm drums c1 '{"track":"bells","clip":"c2"}'
+```
+
+### signalbox clips describe
+
+Say what a MIDI clip plays in a few facts: range, voices, grid, chords, key.
+
+```
+signalbox clips describe <track> <clip>
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+
+Example, a tune with a bass note under it:
+
+```sh
+signalbox clips describe drums c1
 ```
 
 ### signalbox clips rotate

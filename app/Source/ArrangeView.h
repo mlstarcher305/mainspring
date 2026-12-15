@@ -345,6 +345,7 @@ private:
     double pixelsPerSecond_ = 60.0;
     double viewStart_ = 0.0;
     std::string selectedTrack_, selectedClip_;
+    std::string rhythmTrack_, rhythmClip_;  // the clip "Copy its rhythm" named, for "Play in the copied rhythm"
     int melodyVariation_ = 0;             // the last tune "Another melody sketch" wrote (1 to 7)
     std::set<std::string> moreClips_;     // selected with Shift-click, besides selectedClip_
     std::vector<std::string> selTracks_;  // the tracks the time selection spans (empty: all)

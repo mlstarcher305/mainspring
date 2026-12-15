@@ -729,6 +729,13 @@ public:
     // -1 when it is not a MIDI clip.
     int rotateClipNotes(const std::string& trackId, const std::string& clipId, double by, const std::vector<int>& which = {});
     int thinClipNotes(const std::string& trackId, const std::string& clipId, NoteThin keep, const std::vector<int>& which = {});
+    // Plays one MIDI clip in the rhythm of another (notesInRhythm): the clip
+    // keeps its pitches where they sound and takes the other clip's note
+    // starts, lengths and velocities, as that clip is heard and repeated over
+    // this one's length. The other clip may be on any track (a drum clip gives
+    // its hits). One undo step. Returns the notes written, or -1 with `error`.
+    int clipInRhythm(const std::string& trackId, const std::string& clipId, const std::string& rhythmTrack,
+                     const std::string& rhythmClip, std::string& error);
     // Brings a MIDI clip's notes (or `which`) into the pitches low..high by
     // octaves (foldNotes). One undo step when a note moves. Returns the notes
     // moved, or -1 (not a MIDI clip, or a range narrower than 11 semitones).
@@ -945,6 +952,26 @@ public:
     // those clips cover, in place of the chords there. One undo step. Returns
     // how many chords were written, or 0 with `error`.
     int chordsFromParts(const std::string& clockId, std::string& error);
+    // A MIDI clip in a few facts, for a script or an agent that wants to know
+    // what a clip plays without reading every note: the notes as heard (loops
+    // unrolled). `low`/`high` are -1 and `voices` 0 without notes; `grid` is
+    // the coarsest of 4, 2, 1, 1/2, 1/4, 1/8 quarters every note starts on
+    // (0 when they fit none); `chords` are the chords it plays in order (see
+    // chordsFromNotes); `keyRoot` is -1 when the notes are too few to tell a
+    // key; `outside` is the percent of note time outside the clock's key at
+    // the clip's start, -1 when the clock has no key or the track is a drum
+    // track. `text` says the same in a sentence or two. Changes nothing.
+    struct ClipSummary {
+        int notes = 0, low = -1, high = -1, voices = 0;
+        double bars = 0.0, grid = 0.0;
+        std::vector<std::string> chords;
+        int keyRoot = -1;
+        bool keyMinor = false;
+        int outside = -1;
+        bool drums = false;
+        std::string text;
+    };
+    bool describeClip(const std::string& trackId, const std::string& clipId, ClipSummary& out, std::string& error);
     // Guesses the key of a MIDI clip from its notes as they are heard (see
     // keyFromNotes) and makes it the key of the track's clock. One undo step.
     // False with `error` when it is not a MIDI clip or holds too few notes.
