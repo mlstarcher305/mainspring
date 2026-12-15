@@ -578,6 +578,56 @@ bool Session::keyFromParts(const std::string& clockId, std::string& error) {
     return setClockKey(id, root, minor ? "minor" : "major", error);
 }
 
+bool Session::keyFromChords(const std::string& clockId, std::string& error) {
+    const ClockModel* clock = findClockModel(clockId);
+    if (!clock) {
+        error = "No clock '" + clockId + "'";
+        return false;
+    }
+    // The chords that sound (not "no chord"), each until the next.
+    std::vector<ClipNote> together;
+    const auto& chords = clock->chords;
+    size_t first = chords.size(), last = chords.size();
+    for (size_t i = 0; i < chords.size(); ++i)
+        if (chordTones(chords[i]) != 0) {
+            if (first == chords.size()) first = i;
+            last = i;
+        }
+    for (size_t i = 0; i < chords.size(); ++i) {
+        const uint16_t tones = chordTones(chords[i]);
+        if (tones == 0) continue;
+        const double length = std::clamp(i + 1 < chords.size() ? chords[i + 1].quarter - chords[i].quarter : 4.0, 0.25, 8.0);
+        const int turns = i == first || i == last ? 2 : 1;
+        for (int turn = 0; turn < turns; ++turn)
+            for (int step = 0; step < 12; ++step) {
+                if (!(tones & (1u << step))) continue;
+                ClipNote n;
+                n.start = chords[i].quarter;
+                n.length = length;
+                n.pitch = 60 + (chords[i].root + step) % 12;
+                together.push_back(n);
+                if (step == 0) together.push_back(n);  // the root counts twice
+            }
+    }
+    int root = 0;
+    bool minor = false;
+    if (!keyFromNotes(together, root, minor)) {
+        error = "Too few chords to tell a key: they need notes of three different names";
+        return false;
+    }
+    // A relative major and minor hold the same notes: the chord the song opens on says which.
+    const int relative = minor ? (root + 3) % 12 : (root + 9) % 12;
+    const ChordPoint& opening = chords[first];
+    const uint16_t openingTones = chordTones(opening);
+    const bool openingMinor = (openingTones & (1u << 3)) && !(openingTones & (1u << 4));
+    if (((opening.root % 12) + 12) % 12 == relative && openingMinor == !minor) {
+        root = relative;
+        minor = !minor;
+    }
+    const std::string id = clock->id;
+    return setClockKey(id, root, minor ? "minor" : "major", error);
+}
+
 std::vector<std::string> Session::repeatClipUntil(const std::string& trackId, const std::string& clipId, double untilSeconds,
                                                    std::string& error) {
     const TrackModel* m = findModel(trackId);

@@ -343,7 +343,9 @@ Intro: bars 1 to 4. Dm9 | G13 | Cmaj9 | A7b13. Keys, Guitar.
 The song is 16 bars long (48 seconds).
 ```
 
-`project.review` is the companion that says what stands out: a track with notes and no instrument, a muted
+`project.review` is the companion that says what stands out: a track with notes and no instrument, three
+or more parts that still play the instrument a new track starts with (`sameSound`; `tracks.instrumentsByName`
+gives each one that fits its name), a muted
 track that holds clips, tracks without clips, a clock whose parts play but which has no key or no chords, a
 part that spends a fifth or more of its notes outside the key, three or more pitched parts with none of
 them in the bass register (or with two or more crowding it), chords and a bass with no part above them
@@ -362,7 +364,9 @@ more tracks with every fader at one level (`tracks.roughLevels`) or every pan in
 and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
 are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.
 
-`project.finish` acts on the findings that have one plain answer, as a single undo step: it sets the verses
+`project.finish` acts on the findings that have one plain answer, as a single undo step: it gives parts
+that all still play the default instrument sounds by their tracks' names (`sounds`), gives a song where
+no track has an effect yet a first effect chain on the tracks whose names ask for one (`effects`), sets the verses
 and the last chorus apart, writes fills and crashes when the drums play straight into every section,
 closes a song that just stops with a held chord, levels the sections by their names, and gives an untouched mix a
 first stereo picture and a first balance. Each step is taken only when it is still to do, so a second call
@@ -385,7 +389,14 @@ project whose tracks are still empty (a template just opened): the chart and its
 gives it. It is refused
 when a track on the clock already has a clip or the chart cannot be read. In the app it is **Sketch a song
 from the chord chart on the clipboard** on the timeline's right-click menu, offered while no track has a
-clip. The guide [Sketch a song](guides/sketch-a-song.md) walks through the same steps one by one.
+clip, and there it brings the players too. The guide [Sketch a song](guides/sketch-a-song.md) walks
+through the same steps one by one.
+
+With `band: true` the project needs no tracks of its own. When fewer than three tracks on the clock hold
+MIDI, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already)
+and given instruments by their names (`tracks.instrumentsByName`) and, where a name asks for one, a
+first effect chain (`tracks.effectsByName`, listed in `effects`), inside the same undo step; `added`
+lists them. A project that has its players, such as a template, is left as it is.
 
 ```sh
 signalbox call project.review '{}'

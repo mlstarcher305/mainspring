@@ -227,6 +227,11 @@ private:
         m.addSubMenu("Scale", scales);
         m.addSeparator();
         m.addItem(4, "From what the parts play");
+        m.addItem(5, "From the chords", !owner_.session_->state().clocks.empty() && [this] {
+            for (const auto& c : owner_.session_->state().clocks)
+                if (c.id == id_) return !c.chords.empty();
+            return false;
+        }());
         m.addItem(1, "No key", true, !has);
         // A change of key from the bar the playhead is in (not at the very start: that is the key above).
         for (const auto& c : owner_.session_->state().clocks)
@@ -279,9 +284,9 @@ private:
                                 safe->chooseTuning(r);
                                 return;
                             }
-                            if (r == 4) {
+                            if (r == 4 || r == 5) {
                                 std::string error;
-                                if (!safe->owner_.session_->keyFromParts(safe->id_, error))
+                                if (!(r == 4 ? safe->owner_.session_->keyFromParts(safe->id_, error) : safe->owner_.session_->keyFromChords(safe->id_, error)))
                                     safe->owner_.log("Couldn't tell the key: " + juce::String(error));
                                 return;
                             }
@@ -1670,7 +1675,8 @@ void MainComponent::finishSong() {
         api::CallContext ctx;
         const api::json done = api_->api().call("project.finish", api::json{{"listen", true}}, ctx);
         // What was done, in a line: "Finishing touches: fills, crashes, an ending".
-        const std::pair<const char*, const char*> words[] = {{"setApart", "sections set apart"}, {"fills", "fills"},      {"crashes", "crashes"},
+        const std::pair<const char*, const char*> words[] = {{"sounds", "instruments by name"}, {"effects", "effects by name"},
+                                                             {"setApart", "sections set apart"}, {"fills", "fills"},      {"crashes", "crashes"},
                                                              {"dynamics", "levels by section"},  {"ending", "an ending"}, {"pans", "tracks panned apart"},
                                                              {"levels", "a rough balance"}};
         juce::StringArray said;
@@ -1683,13 +1689,41 @@ void MainComponent::finishSong() {
     }
 }
 
+void MainComponent::instrumentsByName() {
+    if (!api_) return;
+    try {
+        api::CallContext ctx;
+        const api::json done = api_->api().call("tracks.instrumentsByName", api::json::object(), ctx);
+        juce::StringArray said;
+        for (const auto& t : done["tracks"]) said.add(juce::String(t.value("instrument", std::string())));
+        log(said.isEmpty() ? juce::String("No track's name asks for another instrument") : "Instruments by name: " + said.joinIntoString(", "));
+    } catch (const std::exception& e) {
+        log("Instruments: " + juce::String(e.what()));
+    }
+}
+
+void MainComponent::effectsByName() {
+    if (!api_) return;
+    try {
+        api::CallContext ctx;
+        const api::json done = api_->api().call("tracks.effectsByName", api::json::object(), ctx);
+        juce::StringArray said;
+        for (const auto& t : done["tracks"]) said.add(juce::String(t.value("preset", std::string())));
+        log(said.isEmpty() ? juce::String("No dry track's name asks for an effect chain") : "Effects by name: " + said.joinIntoString(", "));
+    } catch (const std::exception& e) {
+        log("Effects: " + juce::String(e.what()));
+    }
+}
+
 void MainComponent::songFromChart(const juce::String& chart) {
     if (!api_) return;
     try {
         api::CallContext ctx;
-        const api::json made = api_->api().call("project.fromChart", api::json{{"text", chart.toStdString()}, {"listen", true}}, ctx);
+        const api::json made = api_->api().call("project.fromChart", api::json{{"text", chart.toStdString()}, {"listen", true}, {"band", true}}, ctx);
         const int sections = static_cast<int>(made["markers"].size()), parts = static_cast<int>(made["parts"].size());
-        log("Sketched a song: " + juce::String(sections) + (sections == 1 ? " section, " : " sections, ") + juce::String(parts) + (parts == 1 ? " part" : " parts"));
+        const int added = made.contains("added") ? static_cast<int>(made["added"].size()) : 0;
+        log("Sketched a song: " + juce::String(sections) + (sections == 1 ? " section, " : " sections, ") + juce::String(parts) + (parts == 1 ? " part" : " parts") +
+            (added > 0 ? ", " + juce::String(added) + (added == 1 ? " track added" : " tracks added") : juce::String()));
     } catch (const std::exception& e) {
         log("Song from a chart: " + juce::String(e.what()));
     }

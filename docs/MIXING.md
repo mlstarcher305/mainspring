@@ -274,6 +274,12 @@ their loudest moment, every fader comes down by the same amount, so the balance 
 not clip. Muted tracks, tracks that never sound, signal tracks and tracks without clips
 are left alone, and a solo does not get in the way. Listening to the same song again moves nothing.
 
+A song with a long quiet intro tells less about the balance than its fullest section does. **Set levels by
+listening to this section**, on a marker's menu, hears that section alone (to its end marker, the next
+marker or the end of the song): it is quicker, and the tracks that play there are balanced as they sound
+in it. A track with no clip in the section keeps its fader. Over the API it is the same call with the
+marker: `sb.tracks.levelByListening({ marker: chorus.id })`.
+
 ```js
 await sb.tracks.levelByListening({});                 // { running: true, ... } at once
 let heard;

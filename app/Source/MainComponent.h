@@ -244,6 +244,8 @@ private:
     void exportMix(double fromSeconds = 0.0, double toSeconds = -1.0, const juce::String& part = {});
     void exportStretch(double fromSeconds, double toSeconds, const juce::String& name) override { exportMix(fromSeconds, toSeconds, name); }
     void finishSong() override;
+    void instrumentsByName() override;
+    void effectsByName() override;
     void songFromChart(const juce::String& chart) override;
     bool exportWatch_ = false;
     bool listenWatch_ = false;

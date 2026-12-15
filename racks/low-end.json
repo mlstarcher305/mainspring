@@ -1,0 +1,71 @@
+{
+  "format": "signalbox-rack-preset",
+  "name": "Low end",
+  "description": "A compressor into a bass enhancer for a bass part. Tight evens the notes out, Growl adds harmonics a small speaker can play, Depth brings up the bottom octave.",
+  "rack": {
+    "type": "audio",
+    "chains": [
+      {
+        "id": "c1",
+        "name": "Low end",
+        "devices": [
+          {
+            "id": "d1",
+            "spec": {
+              "kind": "faust",
+              "path": "effects/compressor.dsp"
+            }
+          },
+          {
+            "id": "d2",
+            "spec": {
+              "kind": "faust",
+              "path": "effects/bassenhancer.dsp"
+            }
+          }
+        ]
+      }
+    ],
+    "macros": [
+      {
+        "name": "Tight",
+        "maps": [
+          {
+            "device": "d1",
+            "param": "threshold",
+            "min": -8,
+            "max": -28
+          },
+          {
+            "device": "d1",
+            "param": "makeup",
+            "min": 0,
+            "max": 6
+          }
+        ]
+      },
+      {
+        "name": "Growl",
+        "maps": [
+          {
+            "device": "d2",
+            "param": "drive",
+            "min": 0.1,
+            "max": 0.9
+          }
+        ]
+      },
+      {
+        "name": "Depth",
+        "maps": [
+          {
+            "device": "d2",
+            "param": "amount",
+            "min": 0.1,
+            "max": 0.8
+          }
+        ]
+      }
+    ]
+  }
+}

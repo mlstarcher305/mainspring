@@ -378,3 +378,37 @@ test('a chart\'s first line gives the sketched song its key, tempo and meter, an
     assert.equal(undone.bpm, before.bpm);
     assert.deepEqual(undone.key ?? null, before.key ?? null);
   }));
+
+test('the guide\'s sounds, space and balance: instruments and effects by name, then the faders by the chorus', () =>
+  withServer([], async (s) => {
+    const clock = 'a';
+    const faust = (await ok(s, 'session.hello', {})).capabilities.includes('faust');
+    const mine = [];
+    for (const name of ['Bass', 'Piano', 'Strings', 'Lead'])   // the server's own track on this clock is the drums
+      mine.push((await ok(s, 'tracks.add', { kind: 'midi', name, clock })).id);
+    const sounds = (await ok(s, 'tracks.instrumentsByName', { tracks: ['drums', ...mine] })).tracks;
+    const chains = (await ok(s, 'tracks.effectsByName', { tracks: ['drums', ...mine] })).tracks;
+    // (The server's drums already play a sound somebody chose, so they keep it.)
+    if (faust) {
+      assert.deepEqual(sounds.map((t) => t.id), mine);
+      assert.deepEqual(chains.map((t) => t.preset), ['Glue', 'Low end', 'Room', 'Wide beside dry', 'Space']);
+    } else assert.deepEqual(chains, []);
+    const chart = ['G Major, 120 BPM, 4/4', 'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em'].join('\n');
+    const song = await ok(s, 'project.fromChart', { text: chart, clock });
+    assert.deepEqual(song.added ?? [], []);
+    assert.equal(song.parts.length, 5);
+
+    const chorus = song.markers.find((m) => m.name === 'Chorus');
+    assert.equal((await ok(s, 'tracks.levelByListening', { marker: chorus.id })).running, true);
+    let heard;
+    for (let i = 0; i < 1600; ++i) {
+      heard = await ok(s, 'tracks.listening', {});
+      if (heard.finished && !heard.running) break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.equal(heard.error, '');
+    // Every part that plays in the chorus was heard, and the one that needed the most fader sits at the top or under the headroom trim.
+    assert.ok(heard.tracks.length >= 3, JSON.stringify(heard.tracks));
+    assert.ok(heard.tracks.every((t) => t.gain <= 0.8 && t.gain >= 0.05));
+    assert.ok(heard.peak <= -1 + 1e-9);
+  }));

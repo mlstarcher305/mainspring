@@ -100,6 +100,47 @@ track does not move with it. To move the whole song use Edit > Transpose the Son
 await sb.tracks.transpose({ track: "bass", semitones: -12 });   // { clips, track }
 ```
 
+## Instruments by the tracks' names
+
+A track you add, or one a MIDI file brought, plays the instrument every new track starts with. **Choose
+instruments by the tracks' names** on a track header's menu gives each such track an installed instrument
+that fits what it is called: Bass the bass guitar, Upright bass the upright, Piano, Keys or Rhodes, Organ,
+Guitar, Strings or Pad, Cello, Flute, Sax, Brass or Horns, Choir, Lead or Melody, Bells, Marimba or Vibes
+and so on. A track named after any installed instrument gets that one, and one named Drums, Kit or Beat
+gets the Drum Machine. Whole words count, in any case. A track whose instrument you already chose is left
+alone, and so is one whose name says nothing. It is one undo step.
+
+```js
+await sb.tracks.add({ kind: 'midi', name: 'Bass', clock: 'a' });
+await sb.tracks.add({ kind: 'midi', name: 'Strings', clock: 'a' });
+const { tracks } = await sb.tracks.instrumentsByName({});
+// [{ id: 't3', instrument: 'Bass Guitar', kind: 'faust', path: '.../bassguitar.dsp' }, ...]
+```
+
+`tracks.instrumentsByName {tracks?, replace?}` returns the tracks that got an instrument; `replace: true`
+also changes tracks whose instrument is not the default one. It needs the `slots` permission and sends
+`slot.changed` for each. It goes well before `project.fromChart` on tracks just added and named.
+
+## Effects by the tracks' names
+
+The item under it, **Choose effects by the tracks' names**, does the same for a first effect chain. Each
+track that has no effect yet gets one of the [rack presets](RACKS.md) that come with Signalbox, in the slot
+after its instrument: a track named Drums, Kit or Beat gets Glue (a compressor and an EQ); Lead, Melody,
+Solo, Vocal, Flute, Sax, Bells or Kalimba gets Space (an echo into a reverb); Pad, Strings, Choir, Organ,
+Keys or Synth gets Wide beside dry; Electric guitar or Lead guitar gets Crunch; Bass or Sub gets Low end
+(a compressor into a bass enhancer); Piano, Guitar or Harp gets Room (a short reverb). A track whose name
+says nothing stays dry, and so does one that already has an effect. Each chain
+comes with its macro knobs on the device card, so it is quick to turn up, turn down or bypass. It is one
+undo step.
+
+```js
+const { tracks } = await sb.tracks.effectsByName({});
+// [{ id: 't1', preset: 'Glue', slot: 1 }, { id: 't5', preset: 'Space', slot: 1 }]
+```
+
+`tracks.effectsByName {tracks?}` needs the `slots` permission, and `slot.changed` follows for each track.
+The presets are built from Faust effects, so a Signalbox built without Faust picks nothing.
+
 ## Two tracks trade parts
 
 Right-click a track's header and choose **Trade parts with**, then another track: every clip of the one

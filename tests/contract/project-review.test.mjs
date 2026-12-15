@@ -294,3 +294,23 @@ test('chords and a bass with nothing to sing are noticed until a part moves a no
     r = await ok(s, 'project.review', {});
     assert.ok(!r.findings.some((f) => f.kind === 'noTune'));
   }));
+
+test('three parts on the default instrument are named, and instruments by name deals with it', () =>
+  withServer([], async (s) => {
+    const ids = [];
+    for (const name of ['Bass', 'Piano', 'Lead']) {
+      const t = await ok(s, 'tracks.add', { kind: 'midi', name, clock: 'a' });
+      ids.push(t.id);
+      await ok(s, 'clips.addMidi', { track: t.id, start: 0, length: 4, notes: [{ start: 0, length: 1, pitch: 60, velocity: 0.8 }] });
+      if (ids.length === 2) assert.equal((await ok(s, 'project.review', {})).findings.find((f) => f.kind === 'sameSound'), undefined);
+    }
+    const found = (await ok(s, 'project.review', {})).findings.find((f) => f.kind === 'sameSound');
+    assert.deepEqual(found.tracks, ids);
+    assert.equal(found.method, 'tracks.instrumentsByName');
+    assert.match(found.text, /^Bass, Piano and Lead all play/);
+    // Where this build can load the instruments, the method clears the finding.
+    if ((await ok(s, 'session.hello', {})).capabilities.includes('faust')) {
+      assert.equal((await ok(s, 'tracks.instrumentsByName', {})).tracks.filter((t) => ids.includes(t.id)).length, 3);
+      assert.equal((await ok(s, 'project.review', {})).findings.find((f) => f.kind === 'sameSound'), undefined);
+    }
+  }));

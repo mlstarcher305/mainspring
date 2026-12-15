@@ -617,6 +617,22 @@ Example, a bass on E and A under a tune on the white keys reads as A minor:
 signalbox clocks key-from-parts a
 ```
 
+### signalbox clocks key-from-chords
+
+Guess a clock's key from its chords and set it.
+
+```
+signalbox clocks key-from-chords <clock>
+```
+
+- `<clock>` (string): The clock's id.
+
+Example, am, F, C and G opening on Am read as A minor:
+
+```sh
+signalbox clocks key-from-chords a
+```
+
 ### signalbox clocks key-from-clip
 
 Guess the key of a MIDI clip from its notes and make it the key of its track's clock.
@@ -1008,6 +1024,41 @@ Example, two keyboards either side of the drums:
 signalbox tracks spread-pans --width 0.5
 ```
 
+### signalbox tracks instruments-by-name
+
+Give each track that still plays the default instrument one that fits its name
+
+```
+signalbox tracks instruments-by-name [--tracks <json>] [--replace] [--apply]
+```
+
+- `--tracks` (json): The tracks to look at. Default: every track.
+- `--replace` (boolean): Also change tracks whose instrument is not the default one.
+- `--apply` (boolean): False only looks: the result lists what would be chosen and nothing changes.
+
+Example, a track named Drums gets the Drum Machine:
+
+```sh
+signalbox tracks instruments-by-name --tracks '["t3"]'
+```
+
+### signalbox tracks effects-by-name
+
+Give each track without effects a first effect chain that fits its name
+
+```
+signalbox tracks effects-by-name [--tracks <json>] [--apply]
+```
+
+- `--tracks` (json): The tracks to look at. Default: every track.
+- `--apply` (boolean): False only looks: the result lists what would be chosen and nothing changes.
+
+Example, a track whose name says nothing stays dry:
+
+```sh
+signalbox tracks effects-by-name --tracks '["drums"]'
+```
+
 ### signalbox tracks rough-levels
 
 Set a first balance of the tracks by what each part is.
@@ -1029,10 +1080,11 @@ signalbox tracks rough-levels
 Set the balance of the tracks by listening to the song.
 
 ```
-signalbox tracks level-by-listening [--tracks <json>]
+signalbox tracks level-by-listening [--tracks <json>] [--marker <string>]
 ```
 
 - `--tracks` (json): The tracks to balance against each other. Default: every track.
+- `--marker` (string): Listen to this marker's section only (to its end marker, the next marker or the end of the song). The tracks with clips there are balanced as they sound in it. Default: the whole song.
 
 Example, a listen begins:
 
@@ -2363,12 +2415,13 @@ signalbox project finish
 Sketch a whole song from a chord chart, on the tracks that are there.
 
 ```
-signalbox project from-chart <text> [--clock <string>] [--listen]
+signalbox project from-chart <text> [--clock <string>] [--listen] [--band]
 ```
 
 - `<text>` (string): The chart, a row or a section name per line. A first line with the key, the tempo in BPM and the meter is honoured.
 - `--clock` (string): The clock whose chords to write. Default: the first clock.
 - `--listen` (boolean): Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false.
+- `--band` (boolean): Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`) and, where a name asks for one, a first effect chain (`tracks.effectsByName`; `effects` lists them), all inside the same undo step. With three or more such tracks nothing is added. Default false.
 
 Example, the band template plays a song of six sections:
 

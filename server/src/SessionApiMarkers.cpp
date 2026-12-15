@@ -5,6 +5,7 @@
 // The markers.* methods: named places on the timeline.
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <utility>
 
@@ -233,6 +234,10 @@ void SessionApi::bindMarkers() {
         int withClips = 0;
         std::vector<std::string> emptyNames;
         json emptyIds = json::array();
+        // Parts that still play the instrument every new track starts with.
+        const SlotSpec usual = session_.defaultInstrument();
+        std::vector<std::string> sameNames;
+        json sameIds = json::array();
         for (const auto& t : state.tracks) {
             if (t.holdsSignal) continue;
             if (t.clips.empty()) {
@@ -245,6 +250,11 @@ void SessionApi::bindMarkers() {
             for (const auto& c : t.clips) notes = notes || (c.type == Clip::Type::Midi && !c.muted && !c.notes.empty());
             bool sound = false;
             for (const auto& slot : t.slots) sound = sound || (slot.index == 0 && !slot.spec.empty());
+            if (notes && !t.slots.empty() && !usual.empty() && t.slots.front().spec.kind == usual.kind && t.slots.front().spec.name == usual.name &&
+                t.slots.front().spec.path == usual.path) {
+                sameNames.push_back(t.name);
+                sameIds.push_back(t.id);
+            }
             if (notes && !sound)
                 add("noInstrument", t.name + " has notes but no instrument, so it makes no sound.", json{{"track", t.id}}, "slots.set");
             if (t.muted) add("mutedTrack", t.name + " has clips but is muted.", json{{"track", t.id}}, "tracks.update");
@@ -265,6 +275,9 @@ void SessionApi::bindMarkers() {
         if (withClips > 0 && !emptyNames.empty())
             add("emptyTracks", list(emptyNames) + (emptyNames.size() == 1 ? " has no clips." : " have no clips."), json{{"tracks", emptyIds}},
                 "tracks.removeEmpty");
+        if (sameNames.size() >= 3)
+            add("sameSound", list(sameNames) + " all play the instrument a new track starts with, so the parts sound alike.", json{{"tracks", sameIds}},
+                "tracks.instrumentsByName");
         for (const auto& c : state.clocks) {
             // What the pitched parts on this clock play: seconds by note name, and by track.
             double total = 0.0;
@@ -491,7 +504,7 @@ void SessionApi::bindMarkers() {
     api_.on("project.review", [review](const json&, CallContext&) { return review(); });
     // The finishing touches a sketch still lacks, in one undo step: only what the review and the tools' own
     // looks say is still to do, so a second call changes nothing.
-    const auto finish = [this, review](bool listen) -> json {
+    const auto finish = [this, review](bool listen, CallContext& ctx) -> json {
         const json before = review();
         const auto found = [&](const char* kind) {
             for (const auto& f : before["findings"])
@@ -512,8 +525,27 @@ void SessionApi::bindMarkers() {
         // the other steps are in, and its faders come as an undo step of their own when it ends.
         const bool byEar = listen && faders && !session_.exportStatus().running && !session_.listenStatus().running;
         const int toLevel = byEar ? static_cast<int>(session_.roughLevels({}, error, false).size()) : 0;
-        if (vary || dynamics || fills || ending || pans || (faders && !byEar)) {
+        // Sounds for parts that all still play the default instrument, and a first effect chain where no
+        // track has an effect yet, each by the tracks' names (the methods belong to the host, which may be absent).
+        const auto byName = [&](const char* method, bool apply) {
+            try {
+                return static_cast<int>(api_.call(method, json{{"apply", apply}}, ctx).value("tracks", json::array()).size());
+            } catch (const std::exception&) {
+                return 0;
+            }
+        };
+        bool anyEffect = false;
+        int playing = 0;
+        for (const auto& t : session_.state().tracks) {
+            if (!t.holdsSignal && !t.clips.empty()) ++playing;
+            for (size_t i = t.holdsType("midi") ? 1 : 0; i < t.slots.size(); ++i) anyEffect = anyEffect || !t.slots[i].spec.empty();
+        }
+        const bool sounds = found("sameSound") && byName("tracks.instrumentsByName", false) > 0;
+        const bool effects = !anyEffect && playing >= 3 && byName("tracks.effectsByName", false) > 0;
+        if (vary || dynamics || fills || ending || pans || sounds || effects || (faders && !byEar)) {
             session_.beginEdit("Finishing touches");
+            if (sounds) did("sounds", "tracks.instrumentsByName", byName("tracks.instrumentsByName", true));
+            if (effects) did("effects", "tracks.effectsByName", byName("tracks.effectsByName", true));
             if (vary) did("setApart", "markers.varyByName", session_.varySectionsByName(apart, error));
             if (fills) {
                 std::vector<Session::ClipRef> written;
@@ -535,37 +567,77 @@ void SessionApi::bindMarkers() {
         after["listening"] = listening;
         return after;
     };
-    api_.on("project.finish", [finish](const json& p, CallContext&) { return finish(p.value("listen", false)); });
+    api_.on("project.finish", [finish](const json& p, CallContext& ctx) { return finish(p.value("listen", false), ctx); });
     // From a chord chart to a whole song on the tracks that are there, in one undo step: the chart and its
     // sections, a part on every track, the parts sitting out by section name, and the finishing touches.
-    api_.on("project.fromChart", [this, find, finish](const json& p, CallContext&) {
+    api_.on("project.fromChart", [this, find, finish](const json& p, CallContext& ctx) {
         const SessionState state = session_.state();
         if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
         const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
         bool canPlay = false;
+        int players = 0;
         for (const auto& t : state.tracks) {
             if (t.clock != clockId) continue;
             if (!t.clips.empty())
                 throw ApiError(errc::InvalidValue, t.name + " already has clips: a song is sketched on empty tracks (clocks.writeChart writes a chart alone)",
                                json{{"track", t.id}});
             canPlay = canPlay || t.holdsType("midi");
+            if (t.holdsType("midi")) ++players;
         }
-        if (!canPlay) throw ApiError(errc::InvalidValue, "No track on clock " + clockId + " holds MIDI clips: add tracks, or start from a template", json{{"clock", clockId}});
+        // With `band`, a project with fewer than three such tracks gets the players it lacks.
+        const bool band = p.value("band", false) && players < 3;
+        if (!canPlay && !band) throw ApiError(errc::InvalidValue, "No track on clock " + clockId + " holds MIDI clips: add tracks, or start from a template", json{{"clock", clockId}});
         const std::string text = p["text"].get<std::string>();
         std::string error;
         std::vector<std::string> ids;
         double end = 0.0;
         if (!session_.writeChordChart(clockId, text, 0.0, ids, end, error, false, true)) throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});
         session_.beginEdit("Song from a chart");
+        json added = json::array();
+        json effects = json::array();
+        if (band) {
+            // A track is there already when a word of its name says so ("Bass 2" is a bass).
+            const auto named = [&](const std::string& word) {
+                for (const auto& t : state.tracks) {
+                    if (t.clock != clockId || !t.holdsType("midi")) continue;
+                    std::string name = " ";
+                    for (unsigned char c : t.name) name += std::isalnum(c) ? static_cast<char>(std::tolower(c)) : ' ';
+                    if ((name + " ").find(" " + word + " ") != std::string::npos) return true;
+                }
+                return false;
+            };
+            for (const char* name : {"Drums", "Bass", "Piano", "Strings", "Lead"}) {
+                std::string word = name;
+                word[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(word[0])));
+                if (named(word)) continue;
+                const std::string id = session_.addTrack(TrackKind::Midi, name, clockId);
+                if (!id.empty()) added.push_back(id);
+            }
+            // Their sounds, where this Signalbox can choose them (the method belongs to the host).
+            if (!added.empty()) {
+                try {
+                    api_.call("tracks.instrumentsByName", json{{"tracks", added}}, ctx);
+                } catch (const std::exception&) {
+                }
+                // And a first effect chain where a name asks for one: space on the lead, width on the strings.
+                try {
+                    effects = api_.call("tracks.effectsByName", json{{"tracks", added}}, ctx).value("tracks", json::array());
+                } catch (const std::exception&) {
+                }
+            }
+        }
         const bool written = session_.writeChordChart(clockId, text, 0.0, ids, end, error, true, true);
         json parts = json::array();
         json done;
         if (written) {
             std::string ignored;
+            // A chart that names no key gets the one its chords point to, so the tune has a scale to walk.
+            for (const auto& c : session_.state().clocks)
+                if (c.id == clockId && c.keyScale.empty()) session_.keyFromChords(clockId, ignored);
             for (const auto& w : session_.partsFromChords(clockId, -1.0, -1.0, ignored)) parts.push_back({{"track", w.track}, {"part", w.part}});
             std::vector<Session::SectionSitOut> rows;
             session_.arrangeBySectionNames(rows, ignored);
-            done = finish(p.value("listen", false));
+            done = finish(p.value("listen", false), ctx);
         }
         session_.endEdit();
         if (!written) throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});
@@ -575,6 +647,8 @@ void SessionApi::bindMarkers() {
         done["markers"] = made;
         done["parts"] = parts;
         done["end"] = end;
+        done["added"] = added;
+        done["effects"] = effects;
         return done;
     });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {

@@ -588,7 +588,9 @@ public:
         double peak = -144.0;            // dB, the mix's loudest moment at the new faders, as estimated
         int serial = 0;                  // goes up when a listen starts and when it ends
     };
-    bool levelByListening(const std::vector<std::string>& trackIds, std::string& error);
+    // With a marker only its section is heard: the tracks sounding there are balanced
+    // against each other as they are in it (a chorus says more than the whole song).
+    bool levelByListening(const std::vector<std::string>& trackIds, std::string& error, const std::string& markerId = {});
     ListenStatus listenStatus() const;
     bool setMuted(const std::string& id, bool muted);
     bool setSolo(const std::string& id, bool solo);
@@ -1042,6 +1044,13 @@ public:
     // a short riff alone often names too few notes. One undo step. False with
     // `error` when there is no such clock or the parts hold too few notes.
     bool keyFromParts(const std::string& clockId, std::string& error);
+    // The same guess from the clock's chords, for a song that has a chart and
+    // no notes yet: every chord's tones count for as long as the chord lasts
+    // (its root twice, the first and the last chord twice again), and of a
+    // relative major and minor, which share their notes, the one the song
+    // opens on wins. One undo step. False with `error` when there is no such
+    // clock or the chords name fewer than three notes.
+    bool keyFromChords(const std::string& clockId, std::string& error);
     // Puts each pitch of a MIDI clip on a track of its own: a copy of the
     // clip's track (sounds, settings and strip, no clips) per pitch, named
     // after the note, right below it, highest first, each with a clip in the

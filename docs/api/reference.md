@@ -2734,6 +2734,106 @@ await ms.clocks.keyFromParts({ clock: "b" });
 // error 1004
 ```
 
+### clocks.keyFromChords
+
+Guess a clock's key from its chords and set it. The guess of `clocks.keyFromParts` made from the chord lane, for a song that has a chart and no notes yet: every chord's tones count for as long as the chord lasts, its root twice and the first and last chord twice again, and the best fit among the major and minor keys becomes the clock's key, as `clocks.setKey` would set it. A relative major and minor share their notes; of those two the one the song opens on wins (a chart that starts on Am reads as A minor, one that starts on C as C major). One undo step. Refused when the chords name fewer than three different notes. `project.fromChart` does this by itself for a chart whose first line gives no key, before the parts are written, so the melody and the review have a key to go by.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Am, F, C and G opening on Am read as A minor (after clocks.writeChords):
+
+```ts
+await ms.clocks.keyFromChords({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.keyFromChords",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "bar": 1,
+  "beat": 1,
+  "bpm": 120,
+  "chords": [
+    {
+      "at": 0,
+      "name": "Am",
+      "root": 9,
+      "type": "min"
+    },
+    {
+      "at": 4,
+      "name": "F",
+      "root": 5,
+      "type": "maj"
+    },
+    {
+      "at": 8,
+      "name": "C",
+      "root": 0,
+      "type": "maj"
+    },
+    {
+      "at": 12,
+      "name": "G",
+      "root": 7,
+      "type": "maj"
+    }
+  ],
+  "id": "a",
+  "key": {
+    "name": "A Minor",
+    "root": 9,
+    "scale": "minor"
+  },
+  "link": null,
+  "meter": {
+    "denominator": 4,
+    "numerator": 4
+  },
+  "quarter": 0
+}
+```
+
+Example, Without chords it is refused:
+
+```ts
+await ms.clocks.keyFromChords({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.keyFromChords",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.keyFromClip
 
 Guess the key of a MIDI clip from its notes and make it the key of its track's clock. Weighs how long each note name sounds in the clip (as it is heard, loops unrolled) against the usual weight of notes in every major and minor key, and sets the best fit as the key of the clock the track follows, as `clocks.setKey` would. A relative major and minor share their notes, so the guess between those two leans on which notes are held longest: check it by ear and set the other with `clocks.setKey` when it is wrong. One undo step. Refused when the clip holds notes of fewer than three different names.
@@ -5012,6 +5112,96 @@ await ms.tracks.spreadPans();
 // error 1004
 ```
 
+### tracks.instrumentsByName
+
+Give each track that still plays the default instrument one that fits its name Looks at the name of every track that holds MIDI and still plays the instrument a new track starts with (or has an empty instrument slot), and loads an installed instrument that fits it: Bass gets the bass guitar, Upright bass the upright, Piano the piano, Keys or Rhodes the electric piano, Organ, Guitar, Strings or Pad, Cello, Flute, Sax, Brass or Horns, Choir, Lead or Melody, Bells, Marimba or Vibes and so on; a track named after any installed instrument gets that one, and one named Drums, Kit or Beat gets the Drum Machine. Whole words count, in any case. Only instruments this build can load are picked. Tracks whose instrument somebody already chose are left alone unless `replace` is true; tracks whose name says nothing are left alone always. One undo step ("Instruments by name"), none when nothing changes. Useful after importing a MIDI file, or before `project.fromChart` on tracks just added and named.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `tracks` | `TrackId[]` | no | The tracks to look at. Default: every track. (each 1 to 64 characters) |
+| `replace` | `boolean` | no | Also change tracks whose instrument is not the default one. |
+| `apply` | `boolean` | no | False only looks: the result lists what would be chosen and nothing changes. |
+
+Result: `{ /** The tracks that got an instrument. */ tracks: { id: TrackId; /** The instrument's name. */ instrument: string; /** The slot kind it was loaded as (`faust`, `wasm`, `drums`). */ kind: string; /** The module's file; empty for the Drum Machine. */ path: string; }[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `slot.changed`
+
+Example, A track named Drums gets the Drum Machine (after tracks.add):
+
+```ts
+await ms.tracks.instrumentsByName({ tracks: ["t3"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.instrumentsByName",
+  "params": {
+    "tracks": [
+      "t3"
+    ]
+  }
+}
+```
+
+```json
+{
+  "tracks": [
+    {
+      "id": "t3",
+      "instrument": "Drum Machine",
+      "kind": "drums",
+      "path": ""
+    }
+  ]
+}
+```
+
+### tracks.effectsByName
+
+Give each track without effects a first effect chain that fits its name Looks at the name of every track that holds MIDI and has no effect after its instrument yet, and loads one of the rack presets that come with Signalbox (`racks.presets`) into the slot after the instrument: a track named Drums, Kit or Beat gets Glue (a compressor and an EQ), Lead, Melody, Solo, Vocal, Flute, Sax, Bells or Kalimba gets Space (an echo into a reverb), Pad, Strings, Choir, Organ, Keys or Synth gets Wide beside dry (a chorused copy with its own reverb beside the sound), Electric guitar or Lead guitar gets Crunch, Bass or Sub gets Low end (a compressor into a bass enhancer), and Piano, Guitar, Acoustic or Harp gets Room (a short reverb). The first of these that fits wins, so a bass guitar gets Low end. Tracks whose name says nothing stay dry. Whole words count, in any case. Each chain arrives with its macros, so one or two knobs (its macros, in `racks.get`) take it further or pull it back. A track that already has an effect is left alone. One undo step ("Effects by name"), none when nothing changes; `slot.changed` follows for each track that got a chain. The presets are built from Faust effects: a build without Faust picks nothing. Useful after `tracks.instrumentsByName`, when a sketch has its sounds and is still dry.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `tracks` | `TrackId[]` | no | The tracks to look at. Default: every track. (each 1 to 64 characters) |
+| `apply` | `boolean` | no | False only looks: the result lists what would be chosen and nothing changes. |
+
+Result: `{ /** The tracks that got a chain. */ tracks: { id: TrackId; /** The rack preset's name, as `racks.presets` lists it. */ preset: string; /** The slot the rack went into. */ slot: number; }[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, A track whose name says nothing stays dry (after tracks.update):
+
+```ts
+await ms.tracks.effectsByName({ tracks: ["drums"] });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.effectsByName",
+  "params": {
+    "tracks": [
+      "drums"
+    ]
+  }
+}
+```
+
+```json
+{
+  "tracks": []
+}
+```
+
 ### tracks.roughLevels
 
 Set a first balance of the tracks by what each part is. A sketch whose faders nobody has touched has every part equally loud. This sets each track's `gain`, as `tracks.update` does, by its `role`: drum tracks (a trigger track, a track with the Drum Machine, or one named Kick, Snare, Drums, Kit, Perc or Beat) at 0.8, the `bass` (a track named Bass or Sub, or a MIDI track whose notes lie low) and the `lead` (a track named Lead, Vox, Vocal, Voice, Melody or Solo) at 0.7, and every other track with clips, the `support`, at 0.5. Tracks named in `tracks` only, or every track; signal tracks and tracks without clips are passed over. One undo step. It returns the tracks whose gain changed; an empty list means they were already there. It goes by names and notes and does not listen: it is a place to start mixing from, not a mix. `tracks.spreadPans` is its companion for left and right. In the app it is Set rough levels by part on a track header's menu. Refused when fewer than two tracks have clips.
@@ -5076,11 +5266,12 @@ await ms.tracks.roughLevels();
 
 ### tracks.levelByListening
 
-Set the balance of the tracks by listening to the song. `tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: wait for the `tracks.listening` event that says `finished`, or ask `tracks.listening` until it does, which then lists what was heard and where each fader went. The faders move in one undo step ("Levels by listening") and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.
+Set the balance of the tracks by listening to the song. `tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: wait for the `tracks.listening` event that says `finished`, or ask `tracks.listening` until it does, which then lists what was heard and where each fader went. The faders move in one undo step ("Levels by listening") and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. With `marker` only that section is heard, which is quicker and balances the tracks as they sound there (a chorus, where everyone plays, says more than a whole song with a long quiet intro); tracks without a clip in the section keep their faders. In the app it is Set levels by listening on a track header's menu, and Set levels by listening to this section on a marker's. Refused when fewer than two tracks have clips, and while an export or another listen runs.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `tracks` | `TrackId[]` | no | The tracks to balance against each other. Default: every track. (each 1 to 64 characters) |
+| `marker` | `MarkerId` | no | Listen to this marker's section only (to its end marker, the next marker or the end of the song). The tracks with clips there are balanced as they sound in it. Default: the whole song. (1 to 64 characters) |
 
 Result: `ListenStatus`
 
@@ -10895,11 +11086,11 @@ await ms.project.describe();
 
 ### project.review
 
-List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `noTune` (a clock with chords and three or more pitched parts has no part above the bass that moves one note at a time, and no audio clip that might be the singer; `clips.fromChords` with the part `melody` sketches one), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `noFills` names a drum `track` that plays straight into two or more sections with no fill before any of them (no short clip ending on a marker, no beat with a fill written in); `markers.fillBefore` writes them. `abruptEnd` says a song of eight bars or more stops with two or more tracks playing to the last moment and nothing closing it (no clip named Ending, no fade to silence, no tempo change); `clips.addEnding` writes a held last chord, `markers.fadeOutEnding` a repeat that fades and `clocks.slowEnding` slows into the end. `abruptStart` says a song of sixteen bars or more with two or more sections opens with every part it has, three or more, and its first section is not called an intro; `markers.addIntro` puts the opening bars before it with the drums and the bass resting. `sameVerses` names the `marker` of a later section called Verse whose pitched parts play note for note what the first Verse plays; `markers.varyByName` turns its chords and sets the verses and the last chorus apart. `evenSections` says three or more sections play equally hard although their names tell a verse or an intro from a chorus; `markers.dynamicsByName` sets them by name. `evenFaders` and `allCentre` say the mix has not been started: four or more tracks have clips and every fader is at one level, or every pan is in the middle; `tracks.roughLevels` and `tracks.spreadPans` give a first balance and a first stereo picture. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
+List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `sameSound` (three or more tracks with notes still play the instrument every new track starts with; `tracks` names them and `tracks.instrumentsByName` gives each one that fits its name), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `noTune` (a clock with chords and three or more pitched parts has no part above the bass that moves one note at a time, and no audio clip that might be the singer; `clips.fromChords` with the part `melody` sketches one), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `noFills` names a drum `track` that plays straight into two or more sections with no fill before any of them (no short clip ending on a marker, no beat with a fill written in); `markers.fillBefore` writes them. `abruptEnd` says a song of eight bars or more stops with two or more tracks playing to the last moment and nothing closing it (no clip named Ending, no fade to silence, no tempo change); `clips.addEnding` writes a held last chord, `markers.fadeOutEnding` a repeat that fades and `clocks.slowEnding` slows into the end. `abruptStart` says a song of sixteen bars or more with two or more sections opens with every part it has, three or more, and its first section is not called an intro; `markers.addIntro` puts the opening bars before it with the drums and the bass resting. `sameVerses` names the `marker` of a later section called Verse whose pitched parts play note for note what the first Verse plays; `markers.varyByName` turns its chords and sets the verses and the last chorus apart. `evenSections` says three or more sections play equally hard although their names tell a verse or an intro from a chorus; `markers.dynamicsByName` sets them by name. `evenFaders` and `allCentre` say the mix has not been started: four or more tracks have clips and every fader is at one level, or every pan is in the middle; `tracks.roughLevels` and `tracks.spreadPans` give a first balance and a first stereo picture. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
 
 No parameters.
 
-Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
+Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "sameSound" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
 
 OSC: not available.
 
@@ -10948,13 +11139,13 @@ await ms.project.review();
 
 ### project.finish
 
-Give a sketched song its finishing touches in one step. Does what `project.review` would send a script to do, for the findings that have one plain answer, as a single undo step ("Finishing touches"). In this order, and each only when it is still to do: the verses and the last chorus are set apart (`markers.varyByName`); when the drums play straight into every section (`noFills`) a fill is written before each section and a crash where the drums start one (`markers.fillBefore`, `markers.crash`); a song that just stops (`abruptEnd`) gets a held last chord of two bars (`clips.addEnding`); the sections are levelled by their names (`markers.dynamicsByName`); and a mix nobody has started gets a first stereo picture and a first balance (`allCentre`: `tracks.spreadPans`; `evenFaders`: `tracks.roughLevels`). `steps` lists what was done, each with the method it stands for and a `count` (changes, clips, notes or tracks, as that method counts them); it is empty, and no undo step is taken, when there was nothing to do, so a second call changes nothing. `findings` and `text` are the review afterwards: what is left is for a person to decide (a tune to write, an empty track, notes that are all hit equally hard). It goes by names, notes and settings, not by listening. With `listen` the last step, the levels, is done by ear when it is needed: the other steps are made first, then `tracks.levelByListening` starts and `listening` is true; its faders arrive when the render ends, as an undo step of their own ("Levels by listening"), so `findings` may still name `evenFaders` until then. Without it, or while an export or another listen runs, the levels are the rough ones by name.
+Give a sketched song its finishing touches in one step. Does what `project.review` would send a script to do, for the findings that have one plain answer, as a single undo step ("Finishing touches"). In this order, and each only when it is still to do: three or more parts that still play the instrument a new track starts with (`sameSound`) get instruments by their tracks' names (`tracks.instrumentsByName`, step `sounds`); when three or more tracks have clips and no track has an effect yet, the tracks whose names ask for one get a first effect chain (`tracks.effectsByName`, step `effects`); the verses and the last chorus are set apart (`markers.varyByName`); when the drums play straight into every section (`noFills`) a fill is written before each section and a crash where the drums start one (`markers.fillBefore`, `markers.crash`); a song that just stops (`abruptEnd`) gets a held last chord of two bars (`clips.addEnding`); the sections are levelled by their names (`markers.dynamicsByName`); and a mix nobody has started gets a first stereo picture and a first balance (`allCentre`: `tracks.spreadPans`; `evenFaders`: `tracks.roughLevels`). `steps` lists what was done, each with the method it stands for and a `count` (changes, clips, notes or tracks, as that method counts them); it is empty, and no undo step is taken, when there was nothing to do, so a second call changes nothing. `findings` and `text` are the review afterwards: what is left is for a person to decide (a tune to write, an empty track, notes that are all hit equally hard). It goes by names, notes and settings, not by listening. With `listen` the last step, the levels, is done by ear when it is needed: the other steps are made first, then `tracks.levelByListening` starts and `listening` is true; its faders arrive when the render ends, as an undo step of their own ("Levels by listening"), so `findings` may still name `evenFaders` until then. Without it, or while an export or another listen runs, the levels are the rough ones by name.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `listen` | `boolean` | no | Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false. |
 
-Result: `{ /** What was done, in order. */ steps: Array<{ step: "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels"; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }>; findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */ listening: boolean; }`
+Result: `{ /** What was done, in order. */ steps: Array<{ step: "sounds" | "effects" | "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels"; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }>; findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre" | "sameSound"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */ listening: boolean; }`
 
 Errors: 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
@@ -11039,15 +11230,16 @@ await ms.project.finish();
 
 ### project.fromChart
 
-Sketch a whole song from a chord chart, on the tracks that are there. One call from a chart to something to listen to, as a single undo step ("Song from a chart"). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. A first line such as `A Minor, 90 BPM, 3/4` (what `clocks.chordChart` writes at the top) sets the clock's key, tempo and meter as part of the same step, each only when the line gives it; without one, set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs a key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read. With `listen` the last step, the levels, is done by ear when it is needed: the other steps are made first, then `tracks.levelByListening` starts and `listening` is true; its faders arrive when the render ends, as an undo step of their own ("Levels by listening"), so `findings` may still name `evenFaders` until then. Without it, or while an export or another listen runs, the levels are the rough ones by name.
+Sketch a whole song from a chord chart, on the tracks that are there. One call from a chart to something to listen to, as a single undo step ("Song from a chart"). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. A first line such as `A Minor, 90 BPM, 3/4` (what `clocks.chordChart` writes at the top) sets the clock's key, tempo and meter as part of the same step, each only when the line gives it; without one, set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs a key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read. With `listen` the last step, the levels, is done by ear when it is needed: the other steps are made first, then `tracks.levelByListening` starts and `listening` is true; its faders arrive when the render ends, as an undo step of their own ("Levels by listening"), so `findings` may still name `evenFaders` until then. Without it, or while an export or another listen runs, the levels are the rough ones by name. With `band` an empty project needs no tracks of its own: when fewer than three tracks on the clock hold MIDI, Drums, Bass, Piano, Strings and Lead are added first (see the parameter) and `added` names them; undoing the song takes them away again. A chart whose first line gives no key, on a clock that has none, gets the key its chords point to (`clocks.keyFromChords`) before the parts are written.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `text` | `string` | yes | The chart, a row or a section name per line. A first line with the key, the tempo in BPM and the meter is honoured. (1 to 20000 characters) |
 | `clock` | `ClockId` | no | The clock whose chords to write. Default: the first clock. (1 to 64 characters) |
 | `listen` | `boolean` | no | Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false. |
+| `band` | `boolean` | no | Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`) and, where a name asks for one, a first effect chain (`tracks.effectsByName`; `effects` lists them), all inside the same undo step. With three or more such tracks nothing is added. Default false. |
 
-Result: `{ clock: ClockId; /** The markers made for the named sections, in order. Empty when the chart names none. */ markers: Marker[]; /** The part each track got. */ parts: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat"; }>; /** The quarter of the clock where the chart ends. */ end: number; /** What was done, in order. */ steps: Array<{ step: "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels"; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }>; findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */ listening: boolean; }`
+Result: `{ clock: ClockId; /** The markers made for the named sections, in order. Empty when the chart names none. */ markers: Marker[]; /** The part each track got. */ parts: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat"; }>; /** The quarter of the clock where the chart ends. */ end: number; /** What was done, in order. */ steps: Array<{ step: "sounds" | "effects" | "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels"; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }>; findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre" | "sameSound"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */ listening: boolean; /** The tracks `band` added, in order. Empty without it. */ added?: TrackId[]; /** The added tracks that also got a first effect chain by their names (`tracks.effectsByName`): the rack preset and its slot. Empty without `band`, and in a build without Faust. */ effects?: { id: TrackId; preset: string; slot: number; }[]; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
 
@@ -23945,7 +24137,7 @@ await ms.racks.group({ strip: "drums", slot: 0 });
 
 ### racks.presets
 
-List the rack presets that come with Signalbox. Ready-made racks with their macros named and mapped: audio effect racks Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher) and Wide beside dry (the sound as it is beside a chorused copy), and instrument racks Piano and strings (two layers), Bass under keys (an upright bass below middle C, an electric piano above) and Choir and bells (two layers). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.
+List the rack presets that come with Signalbox. Ready-made racks with their macros named and mapped: audio effect racks Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher), Low end (a compressor into a bass enhancer for a bass part), Room (a short reverb for a piano or a guitar) and Wide beside dry (the sound as it is beside a chorused copy), and instrument racks Piano and strings (two layers), Bass under keys (an upright bass below middle C, an electric piano above) and Choir and bells (two layers). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -23986,14 +24178,14 @@ await ms.racks.presets({ type: "audio" });
                 "id": "d1",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/amp.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/amp.dsp"
                 }
               },
               {
                 "id": "d2",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/crush.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/crush.dsp"
                 }
               }
             ],
@@ -24069,14 +24261,14 @@ await ms.racks.presets({ type: "audio" });
                 "id": "d1",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/compressor.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/compressor.dsp"
                 }
               },
               {
                 "id": "d2",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/eq.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/eq.dsp"
                 }
               }
             ],
@@ -24130,6 +24322,154 @@ await ms.racks.presets({ type: "audio" });
       "type": "audio"
     },
     {
+      "description": "A compressor into a bass enhancer for a bass part. Tight evens the notes out, Growl adds harmonics a small speaker can play, Depth brings up the bottom octave.",
+      "name": "Low end",
+      "rack": {
+        "chains": [
+          {
+            "devices": [
+              {
+                "id": "d1",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/home/claude/mainspring/modules/effects/compressor.dsp"
+                }
+              },
+              {
+                "id": "d2",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/home/claude/mainspring/modules/effects/bassenhancer.dsp"
+                }
+              }
+            ],
+            "id": "c1",
+            "name": "Low end"
+          }
+        ],
+        "macros": [
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": -28,
+                "min": -8,
+                "param": "threshold"
+              },
+              {
+                "device": "d1",
+                "max": 6,
+                "min": 0,
+                "param": "makeup"
+              }
+            ],
+            "name": "Tight"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 0.9,
+                "min": 0.1,
+                "param": "drive"
+              }
+            ],
+            "name": "Growl"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 0.8,
+                "min": 0.1,
+                "param": "amount"
+              }
+            ],
+            "name": "Depth"
+          }
+        ],
+        "type": "audio"
+      },
+      "type": "audio"
+    },
+    {
+      "description": "A short reverb with the mud taken out below it, for a piano or a guitar. Amount brings the room up, Size makes it larger, Warmth darkens its tail.",
+      "name": "Room",
+      "rack": {
+        "chains": [
+          {
+            "devices": [
+              {
+                "id": "d1",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/home/claude/mainspring/modules/effects/eq.dsp"
+                }
+              },
+              {
+                "id": "d2",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/home/claude/mainspring/modules/effects/reverb.dsp"
+                }
+              }
+            ],
+            "id": "c1",
+            "name": "Room"
+          }
+        ],
+        "macros": [
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 0.4,
+                "min": 0.04,
+                "param": "mix"
+              }
+            ],
+            "name": "Amount"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 2.4,
+                "min": 0.4,
+                "param": "decay"
+              },
+              {
+                "device": "d2",
+                "max": 45,
+                "min": 20,
+                "param": "predelay"
+              }
+            ],
+            "name": "Size"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 3000,
+                "min": 12000,
+                "param": "damping"
+              },
+              {
+                "device": "d1",
+                "max": 140,
+                "min": 60,
+                "param": "low cut"
+              }
+            ],
+            "name": "Warmth"
+          }
+        ],
+        "type": "audio"
+      },
+      "type": "audio"
+    },
+    {
       "description": "An echo into a reverb. Space opens the room, Echo brings the repeats up.",
       "name": "Space",
       "rack": {
@@ -24140,14 +24480,14 @@ await ms.racks.presets({ type: "audio" });
                 "id": "d1",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/delay.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/delay.dsp"
                 }
               },
               {
                 "id": "d2",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/reverb.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/reverb.dsp"
                 }
               }
             ],
@@ -24228,14 +24568,14 @@ await ms.racks.presets({ type: "audio" });
                 "id": "d1",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/chorus.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/chorus.dsp"
                 }
               },
               {
                 "id": "d2",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/reverb.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/reverb.dsp"
                 }
               }
             ],

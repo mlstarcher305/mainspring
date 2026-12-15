@@ -1439,6 +1439,13 @@ private:
             }
             juce::ignoreUnused(any);
             menu.addSubMenu("Tracks in this section", playing, open && section);
+            // The balance by ear, heard in this section alone.
+            menu.addItem("Set levels by listening to this section", open && section, false, [safe, marker] {
+                if (!safe) return;
+                std::string error;
+                if (safe->owner_.host_.session().levelByListening({}, error, marker.id)) safe->owner_.host_.log("Listening to the section: the faders move when it has been heard");
+                else safe->owner_.host_.log("Levels: " + juce::String(error));
+            });
         }
         {
             // A fade over the section, written as volume automation on what reaches the mix outputs.
@@ -4463,6 +4470,14 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
                     });
                 });
         }
+        // Sounds first: a track named Bass or Strings that still plays the default instrument gets one that fits.
+        m.addItem("Choose instruments by the tracks' names", open, false, [safe] {
+            if (safe) safe->host_.instrumentsByName();
+        });
+        // Then a first effect chain: glue on the drums, space on the lead, width on a pad.
+        m.addItem("Choose effects by the tracks' names", open, false, [safe] {
+            if (safe) safe->host_.effectsByName();
+        });
         // A first stereo picture for the whole song: drums, bass and lead in the middle, the rest either side.
         m.addItem("Pan the tracks apart", open, false, [safe] {
             if (!safe) return;

@@ -57,3 +57,23 @@ test('the parts of a clock together set its key, where each alone says too littl
 
     assert.ok((await s.rpc('clocks.keyFromParts', { clock: 'nope' })).error);
   }));
+
+test('the key is read from the chord lane, and a chart without a key line gives its song one', () =>
+  withServer([], async (s) => {
+    assert.equal((await s.rpc('clocks.keyFromChords', { clock: 'a' })).error?.code, 1004);   // no chords yet
+    assert.equal((await s.rpc('clocks.keyFromChords', { clock: 'nope' })).error?.code, 1001);
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'Am | F | C | G' });
+    assert.deepEqual((await ok(s, 'clocks.keyFromChords', { clock: 'a' })).key, { root: 9, scale: 'minor', name: 'A Minor' });
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Key');
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | Am | F | G' });
+    assert.equal((await ok(s, 'clocks.keyFromChords', { clock: 'a' })).key.name, 'C Major');
+
+    // project.fromChart: no key line and no key on the clock, so the chords name it; a key line wins.
+    await ok(s, 'project.new', { template: 'band' });
+    await ok(s, 'project.fromChart', { text: 'Verse:\nD | Bm | G | A\nChorus:\nG | A | D | D' });
+    const clocks = (await ok(s, 'clocks.list', {})).clocks;
+    assert.equal(clocks[0].key.name, 'D Major');
+    await ok(s, 'project.new', { template: 'band' });
+    await ok(s, 'project.fromChart', { text: 'B Minor, 90 BPM, 4/4\nVerse:\nD | Bm | G | A' });
+    assert.equal((await ok(s, 'clocks.list', {})).clocks[0].key.name, 'B Minor');
+  }));

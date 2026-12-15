@@ -12,6 +12,7 @@
 // (extensions.list, kinds.list, theme.list, ...), so it can't disagree with
 // them, plus the sound modules folder, which only this file knows about.
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -602,6 +603,190 @@ void ApiHost::bindLibrary() {
                            {"source", m["source"]}, {"path", m["path"]}, {"from", m.value("from", std::string())}});
         }
         return json{{"effects", out}};
+    });
+    // An instrument for each track that still plays the default one, picked by
+    // the words of the track's name: "Bass" gets the bass guitar, "Strings"
+    // the strings, a track named after an installed instrument gets that one.
+    api_->on("tracks.instrumentsByName", [this](const json& p, CallContext&) {
+        const SessionState state = session_.state();
+        std::vector<std::string> only;
+        if (p.contains("tracks"))
+            for (const auto& id : p["tracks"]) {
+                const std::string want = id.get<std::string>();
+                if (std::none_of(state.tracks.begin(), state.tracks.end(), [&](const TrackInfo& t) { return t.id == want; }))
+                    throw ApiError(errc::NotFound, "No track " + want);
+                only.push_back(want);
+            }
+        const bool replace = p.value("replace", false);
+        // The instruments that can be loaded, by the stem of their file ("bassguitar") and by their name.
+        struct Module {
+            std::string stem, name, kind, path;
+        };
+        std::vector<Module> modules;
+        const auto lower = [](std::string text) {
+            std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return text;
+        };
+        for (const auto& m : enabledModules()) {
+            if (!m.value("instrument", false) || m.value("role", std::string()) == "midi-effect") continue;
+            // Only what this build can load (one made without Faust has no use for a .dsp).
+            const std::string kind = m.value("kind", std::string());
+            if (std::find(options_.capabilities.begin(), options_.capabilities.end(), kind) == options_.capabilities.end()) continue;
+            const std::string path = m.value("path", std::string());
+            modules.push_back({lower(fs::path(path).stem().string()), m.value("name", std::string()), m.value("kind", std::string()), path});
+        }
+        const auto byStem = [&](const std::string& stem) -> const Module* {
+            for (const auto& m : modules)
+                if (m.stem == stem) return &m;
+            return nullptr;
+        };
+        // A word of the name, then the instruments to try for it, the first installed one wins.
+        // Two-word names come first so "upright bass" is not taken for any bass.
+        static const std::vector<std::pair<std::string, std::vector<std::string>>> kWords = {
+            {"upright bass", {"uprightbass"}}, {"double bass", {"uprightbass"}}, {"synth bass", {"bass", "bass808"}},
+            {"sub bass", {"bass808", "bass"}}, {"electric guitar", {"electricguitar"}}, {"slide guitar", {"slideguitar"}},
+            {"electric piano", {"keys"}}, {"pipe organ", {"pipeorgan"}}, {"music box", {"musicbox"}}, {"steel pan", {"steelpan"}},
+            {"808", {"bass808"}}, {"bass", {"bassguitar", "uprightbass", "bass"}}, {"piano", {"piano"}}, {"keys", {"keys", "piano"}},
+            {"rhodes", {"keys"}}, {"organ", {"organ"}}, {"guitar", {"guitar", "electricguitar"}}, {"strings", {"strings"}},
+            {"pad", {"strings", "pulse"}}, {"violin", {"bow", "strings"}}, {"viola", {"bow", "strings"}}, {"cello", {"bow", "strings"}},
+            {"flute", {"flute"}}, {"sax", {"sax"}}, {"saxophone", {"sax"}}, {"brass", {"brass"}}, {"horn", {"brass"}}, {"horns", {"brass"}},
+            {"trumpet", {"brass"}}, {"trombone", {"brass"}}, {"clarinet", {"woodwind"}}, {"oboe", {"woodwind"}}, {"woodwind", {"woodwind"}},
+            {"choir", {"choir"}}, {"voices", {"choir"}}, {"lead", {"lead", "synth"}}, {"melody", {"lead", "synth"}}, {"pluck", {"synthpluck"}},
+            {"bell", {"bells"}}, {"bells", {"bells"}}, {"chimes", {"chimes"}}, {"kalimba", {"kalimba"}}, {"harp", {"guitar"}},
+            {"marimba", {"mallet"}}, {"vibes", {"mallet"}}, {"vibraphone", {"mallet"}}, {"xylophone", {"mallet"}}, {"mallet", {"mallet"}},
+            {"harpsichord", {"harpsichord"}}, {"clav", {"clav"}}, {"mandolin", {"mandolin"}}, {"sitar", {"sitar"}}, {"timpani", {"timpani"}},
+            {"pizzicato", {"pizzicato"}}, {"arp", {"synthpluck"}}, {"drone", {"drone"}},
+        };
+        static const std::vector<std::string> kDrumWords = {"drums", "drum", "kit", "beat", "beats", "percussion"};
+        const SlotSpec usual = session_.defaultInstrument();
+        struct Pick {
+            std::string track, instrument;
+            SlotSpec spec;
+        };
+        std::vector<Pick> picks;
+        for (const auto& t : state.tracks) {
+            if (!only.empty() && std::find(only.begin(), only.end(), t.id) == only.end()) continue;
+            if (!t.holdsType("midi") || t.holdsSignal) continue;
+            const SlotSpec now = t.slots.empty() ? SlotSpec{} : t.slots.front().spec;
+            const bool untouched = now.empty() || (now.kind == usual.kind && now.name == usual.name && now.path == usual.path);
+            if (!untouched && !replace) continue;
+            // The name as words, with a space either side so whole words match.
+            std::string name = " ";
+            for (unsigned char c : t.name) name += std::isalnum(c) ? static_cast<char>(std::tolower(c)) : ' ';
+            name += ' ';
+            const auto has = [&](const std::string& word) { return name.find(" " + word + " ") != std::string::npos; };
+            Pick pick;
+            pick.track = t.id;
+            // The usual words first.
+        for (const auto& [word, stems] : kWords) {
+                if (!has(word)) continue;
+                for (const auto& stem : stems)
+                    if (const Module* m = byStem(stem)) {
+                        pick.spec.kind = m->kind;
+                        pick.spec.path = m->path;
+                        pick.instrument = m->name;
+                        break;
+                    }
+                if (!pick.spec.empty()) break;
+            }
+            // Drums are the Drum Machine, as in the templates.
+            if (pick.spec.empty() && std::any_of(kDrumWords.begin(), kDrumWords.end(), has)) {
+                pick.spec.kind = "drums";
+                pick.spec.name = "Drum Machine";
+                pick.spec.code = "boom";
+                pick.instrument = "Drum Machine";
+            }
+            // Failing those, an installed instrument the track is named after.
+            if (pick.spec.empty())
+                for (const auto& m : modules)
+                    if (m.stem.size() > 2 && (has(m.stem) || has(lower(m.name)))) {
+                        pick.spec.kind = m.kind;
+                        pick.spec.path = m.path;
+                        pick.instrument = m.name;
+                        break;
+                    }
+            if (pick.spec.empty()) continue;
+            if (pick.spec.kind == now.kind && pick.spec.path == now.path && pick.spec.name == now.name) continue;  // it plays that already
+            picks.push_back(std::move(pick));
+        }
+        json out = json::array();
+        if (!picks.empty()) {
+            if (p.value("apply", true)) {  // false: a look at what would be chosen
+                session_.beginEdit("Instruments by name");
+                for (const auto& pick : picks) session_.setSlot(pick.track, 0, pick.spec);
+                session_.endEdit();
+            }
+            for (const auto& pick : picks)
+                out.push_back({{"id", pick.track}, {"instrument", pick.instrument}, {"kind", pick.spec.kind}, {"path", pick.spec.path}});
+        }
+        return json{{"tracks", out}};
+    });
+    // The same for a first effect chain: one of the bundled rack presets by the track's name.
+    api_->on("tracks.effectsByName", [this](const json& p, CallContext&) {
+        const SessionState state = session_.state();
+        std::vector<std::string> only;
+        if (p.contains("tracks"))
+            for (const auto& id : p["tracks"]) {
+                const std::string want = id.get<std::string>();
+                if (std::none_of(state.tracks.begin(), state.tracks.end(), [&](const TrackInfo& t) { return t.id == want; }))
+                    throw ApiError(errc::NotFound, "No track " + want);
+                only.push_back(want);
+            }
+        // A word of the name and the preset for it; the first row that fits wins.
+        static const std::vector<std::pair<std::string, std::string>> kWords = {
+            {"drums", "Glue"}, {"drum", "Glue"}, {"kit", "Glue"}, {"beat", "Glue"}, {"beats", "Glue"}, {"percussion", "Glue"},
+            {"bass", "Low end"}, {"sub", "Low end"},
+            {"electric guitar", "Crunch"}, {"lead guitar", "Crunch"}, {"rhythm guitar", "Crunch"},
+            {"lead", "Space"}, {"melody", "Space"}, {"solo", "Space"}, {"vocal", "Space"}, {"vocals", "Space"}, {"vox", "Space"},
+            {"voice", "Space"}, {"flute", "Space"}, {"sax", "Space"}, {"trumpet", "Space"}, {"bells", "Space"}, {"kalimba", "Space"},
+            {"pad", "Wide beside dry"}, {"strings", "Wide beside dry"}, {"choir", "Wide beside dry"}, {"organ", "Wide beside dry"},
+            {"keys", "Wide beside dry"}, {"rhodes", "Wide beside dry"}, {"synth", "Wide beside dry"},
+            {"piano", "Room"}, {"guitar", "Room"}, {"acoustic", "Room"}, {"harp", "Room"},
+        };
+        // The presets are made of Faust effects: a build without Faust has nothing to load.
+        const bool can = std::find(options_.capabilities.begin(), options_.capabilities.end(), "faust") != options_.capabilities.end();
+        const auto presets = session_.rackPresets();
+        struct Pick {
+            std::string track, preset;
+            SlotSpec spec;
+        };
+        std::vector<Pick> picks;
+        for (const auto& t : state.tracks) {
+            if (!can) break;
+            if (!only.empty() && std::find(only.begin(), only.end(), t.id) == only.end()) continue;
+            if (!t.holdsType("midi") || t.holdsSignal) continue;
+            // Only a track nobody has given an effect yet.
+            bool dry = true;
+            for (size_t i = 1; i < t.slots.size(); ++i) dry = dry && t.slots[i].spec.empty();
+            if (!dry) continue;
+            std::string name = " ";
+            for (unsigned char c : t.name) name += std::isalnum(c) ? static_cast<char>(std::tolower(c)) : ' ';
+            name += ' ';
+            for (const auto& [word, preset] : kWords) {
+                if (name.find(" " + word + " ") == std::string::npos) continue;
+                for (const auto& r : presets)
+                    if (r.type == "audio" && r.name == preset) {
+                        Pick pick;
+                        pick.track = t.id;
+                        pick.preset = preset;
+                        pick.spec.kind = "rack";
+                        pick.spec.name = "audio";
+                        pick.spec.code = r.rack;
+                        picks.push_back(std::move(pick));
+                    }
+                break;
+            }
+        }
+        json out = json::array();
+        if (!picks.empty()) {
+            if (p.value("apply", true)) {  // false: a look at what would be chosen
+                session_.beginEdit("Effects by name");
+                for (const auto& pick : picks) session_.setSlot(pick.track, 1, pick.spec);
+                session_.endEdit();
+            }
+            for (const auto& pick : picks) out.push_back({{"id", pick.track}, {"preset", pick.preset}, {"slot", 1}});
+        }
+        return json{{"tracks", out}};
     });
     api_->on("library.list", [this](const json& p, CallContext&) {
         json out = library();

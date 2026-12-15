@@ -122,3 +122,25 @@ test('the finishing touches end with the levels set by ear when asked to listen'
     assert.equal(rough.steps.find((x) => x.step === 'levels').method, 'tracks.roughLevels');
     assert.deepEqual((await ok(s, 'project.history', {})).undo.slice(before), ['Finishing touches']);
   }));
+
+test('with a marker only its section is heard, and a track that rests there keeps its fader', () =>
+  withServer([], async (s) => {
+    const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock: 'a' });
+    const pad = await ok(s, 'tracks.add', { kind: 'midi', name: 'Pad', clock: 'a' });
+    const notes = (from, pitch, velocity) => [0, 1, 2, 3].map((n) => ({ start: from + n, length: 1, pitch, velocity }));
+    await ok(s, 'clips.addMidi', { track: 'drums', start: 0, length: 8, notes: [...notes(0, 60, 0.95), ...notes(4, 60, 0.95)] });
+    await ok(s, 'clips.addMidi', { track: pad.id, start: 0, length: 4, notes: notes(0, 55, 0.5) });
+    await ok(s, 'clips.addMidi', { track: lead.id, start: 4, length: 4, notes: notes(0, 72, 0.25) });   // note times count from the clip's start
+    await ok(s, 'clocks.setTempo', { clock: 'a', bpm: 120 });
+    const chorus = await ok(s, 'markers.add', { seconds: 2, name: 'Chorus' });   // bar 2
+    assert.equal((await s.rpc('tracks.levelByListening', { marker: 'nope' })).error?.code, 1001);
+    assert.equal((await ok(s, 'tracks.levelByListening', { marker: chorus.id })).running, true);
+    const st = await heard(s);
+    assert.equal(st.error, '');
+    assert.deepEqual(st.tracks.map((t) => t.id), ['drums', lead.id]);
+    assert.equal(st.tracks[1].gain, 0.8);
+    assert.ok(st.tracks[0].gain < 0.8);
+    const gains = Object.fromEntries((await ok(s, 'tracks.list', {})).tracks.map((t) => [t.id, t.gain]));
+    assert.equal(gains[pad.id], 0.8);
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Levels by listening');
+  }));

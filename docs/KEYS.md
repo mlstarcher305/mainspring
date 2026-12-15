@@ -53,6 +53,19 @@ as MIDI without a key; with the key set, **Read the chords from the parts** on t
 const clock = await sb.clocks.keyFromParts({ clock: 'a' });
 ```
 
+A song that has a chart and no notes yet has its key in the chords. **From the chords**, the next item on
+the key button's menu, reads it there: every chord's tones count for as long as the chord lasts, its root
+a little more and the first and last chord more again. A relative major and minor share their notes, so of
+those two the one the song opens on wins: `Am | F | C | G` reads as A minor, `C | Am | F | G` as C major.
+
+```js
+await sb.clocks.writeChords({ clock: 'a', text: 'Am | F | C | G' });
+const { key } = await sb.clocks.keyFromChords({ clock: 'a' });   // { root: 9, scale: 'minor', name: 'A Minor' }
+```
+
+`project.fromChart` does this by itself when the chart's first line gives no key and the clock has none,
+before it writes the parts.
+
 `root` is 0 for C up to 11 for B. Scales: `major`, `minor`, `dorian`, `phrygian`, `lydian`, `mixolydian`,
 `harmonicMinor`, `melodicMinor`, `locrian`, `majorPentatonic`, `minorPentatonic`, `blues`, `wholeTone`,
 `chromatic`. The list lives in `engine/include/signalbox/Scales.h` and is shared by the Scale effect, the

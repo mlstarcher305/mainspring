@@ -27,9 +27,11 @@ and its macro knobs each move any number of the devices' parameters at once.
 - **Save rack as preset...** in the slot menu writes the rack, with each
   device's settings, to `~/.signalbox/racks/<name>.json`. Saved racks are
   listed under **rack presets** in the slot menus.
-- Seven racks come with Signalbox, at the top of the same list, each with its macros named and mapped:
+- Nine racks come with Signalbox, at the top of the same list, each with its macros named and mapped:
   **Space** (an echo into a reverb: Space, Echo, Tone), **Glue** (a compressor and an EQ for a group or
-  the mix: Squeeze, Air, Weight), **Crunch** (an amp into a bit crusher: Drive, Dirt, Bright) and **Wide
+  the mix: Squeeze, Air, Weight), **Crunch** (an amp into a bit crusher: Drive, Dirt, Bright), **Low end** (a compressor into a bass
+  enhancer for a bass part: Tight, Growl, Depth), **Room** (a short reverb for a piano or a guitar: Amount,
+  Size, Warmth) and **Wide
   beside dry** (the sound as it is beside a chorused copy with its own reverb: Width, Room) for effect
   slots, and for the instrument slot **Piano and strings** (two layers: Strings, Slow, Bright), **Bass
   under keys** (an upright bass below middle C and an electric piano from there up: Growl, Bell, Tremolo)
@@ -118,7 +120,7 @@ like any other device's, as `param:SLOT:ID`:
 
 `racks.get`, `racks.set`, `racks.group` and `racks.presets` (see [api](api/)). `racks.presets {type?}` lists
 the racks that come with Signalbox, each with a `description` of its macros and the whole `rack`: make a
-rack with `slots.set` and send that `rack` to `racks.set` to load one. A rack is a
+rack with `slots.set` and send that `rack` to `racks.set` to load one. `tracks.effectsByName` loads them on dry tracks by the tracks' names (see [context menus](CONTEXT-MENUS.md)). A rack is a
 slot of kind `rack` whose `code` holds the rack's JSON; `slots.set` with
 kind `rack`, name `audio` or `instrument` and no code loads an empty one.
 `racks.set` takes the whole rack back: devices whose id and source stay the

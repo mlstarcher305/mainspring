@@ -154,8 +154,18 @@ A chart that starts with a line such as `G Major, 96 BPM, 4/4` (which is how `cl
 on the clock in the same undo step, so the `clocks.setKey` call above is only needed for a chart without
 that line.
 
-In the app: copy the chart, open a template and pick **Sketch a song from the chord chart on the
-clipboard** (right-click the timeline; it is offered while no track has a clip).
+Without a template, `band: true` brings the players: on a project with fewer than three tracks that hold
+MIDI it adds Drums, Bass, Piano, Strings and Lead, each with an instrument that fits its name, before the
+chart is written.
+
+```js
+const song = await sb.project.fromChart({ text: chart, band: true });
+console.log(song.added);   // the tracks it made, e.g. ['t3', 't4', 't5', 't6', 't7']
+```
+
+In the app: copy the chart and pick **Sketch a song from the chord chart on the clipboard** (right-click
+the timeline; it is offered while no track has a clip). On a new project it adds the band; on a template
+it uses the tracks that are there.
 
 ## A bridge and a lifted last chorus
 
@@ -252,7 +262,9 @@ await sb.tracks.roughLevels({});      // drums in front, the bass just under, th
 console.log((await sb.project.review({})).text);
 ```
 
-All seven come as one call too, which does only what is still to do and takes one undo step:
+All seven come as one call too, which does only what is still to do and takes one undo step. On a band
+of your own that is still on the default instrument and has no effects, the same call starts with the
+sounds and effects by name described below:
 
 ```js
 const { steps, text } = await sb.project.finish({});   // steps: what it did; text: what the review still says
@@ -274,6 +286,35 @@ or louder by their names** and **End the song on a held chord** (right-click the
 tracks apart** and **Set rough levels by part** (right-click a track header). For a key
 change into the last chorus, see **Transpose this section** > **From here to the end**
 ([TIME-EDITS.md](../TIME-EDITS.md)).
+
+## Sounds, space and a balance by ear
+
+A band you put together yourself starts with every track on the same instrument and no effects. Name the
+tracks for what they play and three calls take it from there: the first gives each track an instrument
+that fits its name, the second a first effect chain where the name asks for one (glue on the drums, space
+on a lead, width on strings or a pad, a compressor and an enhancer on the bass, a room on the piano), and
+the third sets the faders by hearing
+the song's fullest section instead of guessing from names.
+
+```js
+for (const name of ['Drums', 'Bass', 'Piano', 'Strings', 'Lead'])
+  await sb.tracks.add({ kind: 'midi', name, clock });
+await sb.tracks.instrumentsByName({});             // [{ id, instrument, kind, path }, ...]
+await sb.tracks.effectsByName({});                 // [{ id, preset: 'Glue', slot: 1 }, ...]
+const song = await sb.project.fromChart({ text: chart });
+
+const chorus = song.markers.find((m) => m.name === 'Chorus');
+await sb.tracks.levelByListening({ marker: chorus.id });
+let heard;
+do heard = await sb.tracks.listening({}); while (!heard.finished);
+console.log(heard.tracks);                          // what was heard and where each fader went
+```
+
+`project.fromChart` with `band: true` does the first two for the tracks it adds (`song.added`,
+`song.effects`). Instruments and effects that are Faust modules need a Signalbox built with Faust; without
+it the calls pick only what the build can load. In the app these are **Choose instruments by the tracks'
+names** and **Choose effects by the tracks' names** (right-click a track header) and **Set levels by
+listening to this section** (right-click a marker).
 
 ## For agents
 

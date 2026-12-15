@@ -335,7 +335,7 @@ void Session::exportIdle() {
     notify(SessionEvent::Kind::Export, {}, -1, error.empty() ? "finished" : error);
 }
 
-bool Session::levelByListening(const std::vector<std::string>& trackIds, std::string& error) {
+bool Session::levelByListening(const std::vector<std::string>& trackIds, std::string& error, const std::string& markerId) {
     SessionExporter& ex = *exporter_;
     if (ex.status.running || ex.listen.running) {
         error = ex.status.running ? "an export is running" : "already listening";
@@ -346,15 +346,35 @@ bool Session::levelByListening(const std::vector<std::string>& trackIds, std::st
             error = "no track '" + id + "'";
             return false;
         }
+    double from = 0.0, to = 0.0;
+    if (!markerId.empty()) {
+        if (!sectionRange(markerId, from, to)) {
+            error = "no marker '" + markerId + "'";
+            return false;
+        }
+        if (to - from < 0.25) {
+            error = "the section is too short to listen to";
+            return false;
+        }
+    }
     int withClips = 0;
+    std::vector<std::string> here;  // the tracks to level when a section is heard
     double last = 0.0;
     for (const auto& t : tracks_) {
         if (t.holdsSignal || t.clips.empty()) continue;
-        for (const auto& c : t.clips) last = std::max(last, secondsAt(t.clock, c.start + c.length));
-        if (trackIds.empty() || std::find(trackIds.begin(), trackIds.end(), t.id) != trackIds.end()) ++withClips;
+        bool inside = markerId.empty();
+        for (const auto& c : t.clips) {
+            const double a = secondsAt(t.clock, c.start), b = secondsAt(t.clock, c.start + c.length);
+            last = std::max(last, b);
+            inside = inside || (a < to - 1e-6 && b > from + 1e-6);
+        }
+        if (inside && (trackIds.empty() || std::find(trackIds.begin(), trackIds.end(), t.id) != trackIds.end())) {
+            ++withClips;
+            here.push_back(t.id);
+        }
     }
     if (withClips < 2) {
-        error = "two tracks or more with clips are needed to balance";
+        error = markerId.empty() ? "two tracks or more with clips are needed to balance" : "two tracks or more with clips in the section are needed to balance";
         return false;
     }
     // The project as it is, with nothing soloed: every part is heard on its own anyway.
@@ -369,13 +389,15 @@ bool Session::levelByListening(const std::vector<std::string>& trackIds, std::st
     ex.earIds.clear();
     for (const auto& t : off->tracks_) ex.earIds.push_back(t.id);
     ex.ear->tracks.assign(ex.earIds.size(), {});
-    ex.earOnly = trackIds;
+    // A section's listen runs to the end of a block, where the next section may already sound.
+    ex.earOnly = markerId.empty() ? trackIds : here;
     ex.offline = std::move(off);
     ex.rendering = false;
     ex.rendered = 0;
     ex.latency = 0;
     // Half an hour of song says as much as the whole of a longer one.
-    ex.frames = static_cast<int64_t>(std::llround(std::min(last + 1.0, 1800.0) * sampleRate_));
+    ex.frames = static_cast<int64_t>(std::llround(std::min(markerId.empty() ? last + 1.0 : to - from, 1800.0) * sampleRate_));
+    ex.earFrom = from;
     const int serial = ex.listen.serial + 1;
     ex.listen = {};
     ex.listen.serial = serial;
@@ -396,7 +418,7 @@ void Session::listenIdle() {
             for (int n : t.loading)
                 if (n > 0) return;
         off.engine().mixer().setTap(ex.ear.get());
-        off.locateSeconds(0.0);
+        off.locateSeconds(ex.earFrom);
         off.play();
         ex.rendering = true;
     }
