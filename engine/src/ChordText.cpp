@@ -8,6 +8,7 @@
 #include <array>
 #include <cctype>
 #include <utility>
+#include <vector>
 
 #include "signalbox/Scales.h"
 
@@ -97,8 +98,57 @@ bool parseChordName(std::string_view text, int& root, std::string& type, int& ba
     return false;
 }
 
+bool parseChordNumeral(std::string_view text, int keyRoot, uint16_t scaleMask, int& root, std::string& type) {
+    if (keyRoot < 0 || keyRoot > 11 || text.empty() || text.find('/') != std::string_view::npos) return false;
+    int shift = 0;
+    auto eat = [&](std::string_view sign) {
+        if (text.substr(0, sign.size()) != sign) return false;
+        text.remove_prefix(sign.size());
+        return true;
+    };
+    if (eat("b") || eat("\xe2\x99\xad")) shift = -1;
+    else if (eat("#") || eat("\xe2\x99\xaf")) shift = 1;
+    if (text.empty()) return false;
+    int degree = -1;
+    bool small = false, number = false;
+    if (text.front() >= '1' && text.front() <= '7') {
+        degree = text.front() - '1';
+        number = true;
+        text.remove_prefix(1);
+    } else {
+        // Longest numeral first, so "IV" is not read as "I" and a "V".
+        static constexpr std::pair<std::string_view, int> kNumerals[] = {{"VII", 6}, {"III", 2}, {"VI", 5}, {"IV", 3},
+                                                                           {"II", 1},  {"V", 4},   {"I", 0}};
+        for (const auto& [numeral, d] : kNumerals) {
+            std::string lower(numeral);
+            for (auto& ch : lower) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            if (eat(numeral)) degree = d;
+            else if (eat(lower)) degree = d, small = true;
+            if (degree >= 0) break;
+        }
+    }
+    if (degree < 0) return false;
+    std::string suffix(text);
+    if (suffix == "\xc3\xb8" "7" || suffix == "\xc3\xb8") suffix = "m7b5";
+    else if (suffix == "\xc2\xb0" "7") suffix = "dim7";
+    const bool diminished = suffix.rfind("dim", 0) == 0 || suffix.rfind("\xc2\xb0", 0) == 0 || suffix.rfind("o", 0) == 0 || suffix == "m7b5";
+    // A number followed by another digit ("17") is not a chord; "67" would be read as VI7, so leave numbers
+    // with the plain sevenths to the numerals and take them only when unambiguous.
+    if (number && !suffix.empty() && std::isdigit(static_cast<unsigned char>(suffix.front())) && suffix != "7" && suffix != "9" &&
+        suffix != "6" && suffix != "11" && suffix != "13")
+        return false;
+    int ignored = 0;
+    if (!parseChordName("C" + std::string(small && !diminished ? "m" : "") + suffix, ignored, type)) return false;
+    std::vector<int> steps;
+    for (int i = 0; i < 12; ++i)
+        if ((scaleMask >> i) & 1) steps.push_back(i);
+    if (steps.size() != 7) steps = {0, 2, 4, 5, 7, 9, 11};
+    root = (((keyRoot + steps[static_cast<size_t>(degree)] + shift) % 12) + 12) % 12;
+    return true;
+}
+
 bool parseChordText(std::string_view text, double at, double barQuarters, std::vector<ChordPoint>& chords, double& end,
-                    std::string& error) {
+                    std::string& error, int keyRoot, uint16_t scaleMask) {
     chords.clear();
     end = at;
     if (!(barQuarters > 0.0)) {
@@ -148,8 +198,13 @@ bool parseChordText(std::string_view text, double at, double barQuarters, std::v
             if (bar[i] == "%") continue;  // the chord before holds
             ChordPoint p;
             p.quarter = barStart + each * static_cast<double>(i);
-            if (!parseChordName(bar[i], p.root, p.type, p.bass)) {
-                error = "'" + bar[i] + "' is not a chord (try C, F#m7, Bbmaj7, Gsus4, C/E, N.C.)";
+            if (!parseChordName(bar[i], p.root, p.type, p.bass) && !parseChordNumeral(bar[i], keyRoot, scaleMask, p.root, p.type)) {
+                int r = 0;
+                std::string t;
+                if (keyRoot < 0 && parseChordNumeral(bar[i], 0, 0, r, t))
+                    error = "'" + bar[i] + "' is a chord's place in a key, and there is no key here (set the key first, or type the chord's name)";
+                else
+                    error = "'" + bar[i] + "' is not a chord (try C, F#m7, Bbmaj7, Gsus4, C/E, N.C., or in a key I, vi, V7)";
                 chords.clear();
                 return false;
             }

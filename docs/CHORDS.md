@@ -279,6 +279,54 @@ const { text, chords } = await sb.clocks.chordNumerals({ clock: 'A' });
 A chord where the clock has no key has `numeral`, `inKey` and `key` null. The function behind both is
 `chordNumeral` in `engine/include/signalbox/Scales.h`.
 
+### A chord chart
+
+Right-click a chord and choose **Copy the chord chart** to put the whole song's chords on the clipboard as
+a chart, ready to paste into a message, a note or a page to print for the band. **By name** writes the
+chords as they are; **By their place in the key** writes numerals, which read the same in any key.
+
+```
+C Major, 80 BPM, 4/4
+
+Intro (3 bars)
+| Dm9 | G13 | Cmaj9 |
+
+Groove (6 bars)
+| A7b13 | Dm9 | G13 | Cmaj9 |
+| A7b13 | Dm9 |
+```
+
+The first line has the key at the start, the tempo and the meter. Each section (the stretch from one
+marker to the next) follows with its name and length and its bars four to a line. Chords that share a bar
+stand side by side, and a bar that repeats the single chord of the bar before is written `%`. What lies
+before the first marker is called Start, and a song without markers or clips is charted as one stretch.
+
+Scripts and agents get the same text from `clocks.chordChart {clock, numerals?}`. A row of the chart goes
+back in through `clocks.writeChords` as it stands, bar lines and `%` included, and a row of numerals is
+written in whatever key the clock has by then, which makes the pair a way to move a progression to another
+key or another song.
+
+**Paste a chord chart here**, on the same menu, goes the other way: the text on the clipboard is written
+from the chord you clicked, and each section the chart names gets a marker. It takes a chart copied from
+another Signalbox song, and also one typed anywhere:
+
+```
+Verse
+| C | % | F G | G7 |
+
+Chorus
+Am F C G
+```
+
+Each line is a row of chords as **Type chords** reads them (with bar lines, or without them a bar for each
+chord; numerals work where the clock has a key) or the name of the section that starts with the next row.
+A line is a name when it is not chords. To call a section `A` or `B`, which are chords too, write `A:` or
+`[A]`. Sections of the same name get the same colour, and markers that were inside the stretch the chart
+covers are replaced when the chart names sections. It is one undo step. Over the API this is
+`clocks.writeChart {clock, text, at?}`, which returns the clock, the `markers` it made and the quarter
+where the chart ends; for an agent it is the shortest way to lay out a whole song's harmony and form in
+one call, before `clips.partsFromChords` writes the parts.
+
 ## Chords from a clip
 
 The other way round: play or draw the chords, then right-click the clip and choose **Write its chords to
@@ -354,6 +402,31 @@ signalbox clocks write-chords A "C Am F G7"
   further along, a chord the stretch cuts into picks up again where the text ends; typed past the last
   chord, the last typed chord holds. It is one undo step.
 - A word that is not a chord fails with error 1004, names the word and changes nothing.
+
+### By their place in the key
+
+Where the clock has a key, a chord can be written as its place in the key instead of by name, so one line
+gives the same progression in any key:
+
+```js
+await sb.clocks.setKey({ clock: 'A', root: 7, scale: 'major' });      // G major
+await sb.clocks.writeChords({ clock: 'A', text: 'I V | vi IV' });     // G D | Em C
+await sb.clocks.writeChords({ clock: 'A', text: 'ii7 V7 | Imaj7', at: 8 });
+```
+
+- Roman numerals count the steps of the key's own scale, as the chord tips and `clocks.chordNumerals` write
+  them: capitals for major, small letters for minor (`vi`, `ii7` is a minor seventh), `b` or `#` in front
+  for a root between two steps (`bVII`), `°` or `dim` for diminished (`vii°`) and `ø7` for half diminished.
+  What follows the numeral is a chord type as above: `V7`, `Imaj7`, `IVsus4`, `V7b9`.
+- Numbers work the same way for people who write charts that way: `1 6m | 4 5`, `2m7 5sus4`. A number
+  alone is a major chord, so minor is written with its `m`.
+- In a minor key the steps are those of the minor scale: in A minor `III` is C and `VII` is G.
+- Names and numerals mix in one line (`I | Bb | IV`). They are read in the key where the text starts (`at`)
+  and stored as the chords they name, so a later key change does not move them; to move a progression
+  with the key, use Transpose.
+- A numeral on a clock with no key there fails with error 1004 and says so.
+
+In the app, **Type chords...** on the chord lane's menu takes the same text.
 
 ## In the project file
 

@@ -635,13 +635,21 @@ bool Session::writeChords(const std::string& clock, const std::string& text, dou
     }
     double bar = 4.0;
     std::vector<ChordPoint> had;
+    // Numerals ("I vi IV V") are read in the key where the text starts.
+    int keyRoot = -1;
+    uint16_t keyMask = 0;
     for (const auto& info : state().clocks)
         if (info.id == c->id) {
             bar = (info.map ? info.map->meterAt(at) : Meter{info.numerator, info.denominator}).quartersPerBar();
             had = info.chords;
+            int root = info.keyRoot;
+            std::string scale = info.keyScale;
+            for (const auto& k : info.keyChanges)
+                if (k.quarter <= at + 1e-9) root = k.root, scale = k.scale;
+            if (const ScaleDef* key = scale.empty() ? nullptr : findScale(scale)) keyRoot = root, keyMask = key->mask;
         }
     std::vector<ChordPoint> typed;
-    if (!parseChordText(text, at, bar, typed, end, error)) return false;
+    if (!parseChordText(text, at, bar, typed, end, error, keyRoot, keyMask)) return false;
     // What was inside the typed stretch goes; if the stretch cut a chord
     // short, that chord picks up again where the text ends.
     std::vector<ChordPoint> all;

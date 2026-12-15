@@ -1799,6 +1799,36 @@ export type ClocksChordNumeralsResult = {
     }>;
     text: string;
 };
+/** Parameters of clocks.chordChart. */
+export interface ClocksChordChartParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** Write each chord by its place in the key instead of by name. Default false. */
+    numerals?: boolean;
+}
+/** Result of clocks.chordChart. */
+export type ClocksChordChartResult = {
+    clock: ClockId;
+    /** The chart, a line of text per row. */
+    text: string;
+};
+/** Parameters of clocks.writeChart. */
+export interface ClocksWriteChartParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** The chart, a row or a section name per line. */
+    text: string;
+    /** The quarter of the clock where the first bar starts. Default 0. */
+    at?: number;
+}
+/** Result of clocks.writeChart. */
+export type ClocksWriteChartResult = {
+    clock: ClockState;
+    /** The markers made for the named sections, in order. Empty when the chart names none. */
+    markers: Marker[];
+    /** The quarter of the clock where the chart ends. */
+    end: number;
+};
 /** Parameters of clocks.setTuning. */
 export interface ClocksSetTuningParams {
     /** The clock's id. */
@@ -1938,7 +1968,7 @@ export type ClocksRepeatChordsResult = ClockState;
 export interface ClocksWriteChordsParams {
     /** The clock's id. */
     clock: ClockId;
-    /** The chords, for example `Dm7 G7 | Cmaj7`. */
+    /** The chords, for example `Dm7 G7 | Cmaj7`, or in a key `ii7 V7 | Imaj7`. */
     text: string;
     /** The quarter of the clock where the first bar starts. Default 0. */
     at?: number;
@@ -5633,6 +5663,14 @@ export interface Methods {
         params: ClocksChordNumeralsParams;
         result: ClocksChordNumeralsResult;
     };
+    "clocks.chordChart": {
+        params: ClocksChordChartParams;
+        result: ClocksChordChartResult;
+    };
+    "clocks.writeChart": {
+        params: ClocksWriteChartParams;
+        result: ClocksWriteChartResult;
+    };
     "clocks.setTuning": {
         params: ClocksSetTuningParams;
         result: ClocksSetTuningResult;
@@ -7087,6 +7125,18 @@ export declare class GeneratedApi {
          */
         chordNumerals: (params: ClocksChordNumeralsParams) => Promise<ClocksChordNumeralsResult>;
         /**
+         * Read the song's chords as a chart: sections, bars and bar lines.
+         * The chord lane written out the way a player reads it. The first line has the key at the start, the tempo and the meter. Then comes each section of the song (the stretch from one marker to the next, as `markers.outline` finds them; what lies before the first marker is called Start) with its name and length, and its bars four to a line between bar lines: `| Dm9 | G13 | Cmaj9 | A7b13 |`. Chords that share a bar stand side by side, and a bar that repeats the single chord of the bar before is written `%`. With `numerals` the chords are written by their place in the key at each chord (`ii9`, `V13`), which reads the same in any key and goes back in through `clocks.writeChords`; a chord where the clock has no key keeps its name. A song without markers or clips is charted as one stretch to the end of its last chord's bar. Refused with 1004 when the clock has no chords. Read-only.
+         * Errors: NotFound, InvalidValue.
+         */
+        chordChart: (params: ClocksChordChartParams) => Promise<ClocksChordChartResult>;
+        /**
+         * Write a whole chord chart: rows of chords and the names of the sections.
+         * A song's harmony and form in one text, the way charts are passed around. Each line is a row of chords as `clocks.writeChords` reads them (`| C | % | F G | G7 |`, or without bar lines a bar for each chord; numerals and numbers where the clock has a key at `at`), or the name of the section that starts with the next row. A line is a name when it is not chords, and always when it ends in `:`, stands in `[brackets]` or carries a note in parentheses such as `(8 bars)`, which is how to name a section `A` or `B`. Blank lines are skipped, and so is a first line that tells the tempo, so what `clocks.chordChart` returns can be written back as it is. The chords are written from `at` on as by `clocks.writeChords`, and each named section gets a marker where its first row starts, the same name in the same colour; when the chart names any section, markers that were inside the stretch it covers are replaced. One undo step. Fails with 1004 and changes nothing when the chart has no chords or a word in a row of chords is not a chord.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        writeChart: (params: ClocksWriteChartParams) => Promise<ClocksWriteChartResult>;
+        /**
          * Set or clear the tuning of a clock.
          * A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -7147,7 +7197,7 @@ export declare class GeneratedApi {
         repeatChords: (params: ClocksRepeatChordsParams) => Promise<ClocksRepeatChordsResult>;
         /**
          * Write chords along a clock by name.
-         * Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.
+         * Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). Where the clock has a key, a chord may also be written as its place in the key: Roman numerals (`I vi | IV V7`, small letters for minor, `bVII`, `vii°`, `iiø7`) or numbers (`1 6m | 4 5`), read in the key at `at` and stored as the chords they name, so the same line gives the progression in any key. Names and numerals mix freely; a numeral where there is no key fails with 1004. A word that is not a chord fails with 1004 and changes nothing. One undo step.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         writeChords: (params: ClocksWriteChordsParams) => Promise<ClocksWriteChordsResult>;

@@ -156,3 +156,27 @@ test('clocks.pushChords brings the changes in early and puts them back', () =>
     assert.equal((await s.rpc('clocks.pushChords', { clock: 'a', by: 'bar' })).error?.code, -32602);
     assert.equal((await s.rpc('clocks.pushChords', { clock: 'zz' })).error?.code, 1001);
   }));
+
+test('chords typed by their place in the key are written as the chords they name', () =>
+  withServer([], async (s) => {
+    const clock = (await ok(s, 'clocks.add', { bpm: 100 })).id;
+    // No key yet: a numeral has nothing to stand on. In A minor the steps are the minor scale's, so VII is G.
+    const refused = await s.rpc('clocks.writeChords', { clock, text: 'I V | vi IV' });
+    assert.equal(refused.error?.code, 1004);
+    assert.match(refused.error.message, /no key/);
+    await ok(s, 'clocks.setKey', { clock, root: 9, scale: 'minor' });
+    const minor = await ok(s, 'clocks.writeChords', { clock, text: 'i VII | VI V7 | iiø7 | 1m 4m' });
+    assert.deepEqual(names(minor), ['0:Am', '2:G', '4:F', '6:E7', '8:Bm7b5', '12:Am', '14:Dm']);
+    // What clocks.chordNumerals reads out goes back in as the same chords in another key.
+    await ok(s, 'clocks.setKey', { clock, root: 0, scale: 'major' });
+    await ok(s, 'clocks.writeChords', { clock, text: 'C Am | Dm7 G7 | Bb' });
+    const read = await ok(s, 'clocks.chordNumerals', { clock });
+    const numerals = read.chords.slice(0, 5).map((c) => c.numeral).join(' ');
+    assert.equal(numerals, 'I vi ii7 V7 bVII');
+    await ok(s, 'clocks.setKey', { clock, root: 2, scale: 'major' });
+    const moved = await ok(s, 'clocks.writeChords', { clock, text: numerals });
+    assert.deepEqual(moved.chords.slice(0, 5).map((c) => c.name), ['D', 'Bm', 'Em7', 'A7', 'C']);
+    // Names and numerals mix.
+    const mixed = await ok(s, 'clocks.writeChords', { clock, text: 'IV | F#m' });
+    assert.deepEqual(mixed.chords.slice(0, 2).map((c) => c.name), ['G', 'F#m']);
+  }));

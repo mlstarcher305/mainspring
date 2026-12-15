@@ -324,6 +324,45 @@ Example, four chords in C major:
 signalbox clocks chord-numerals a
 ```
 
+### signalbox clocks chord-chart
+
+Read the song's chords as a chart: sections, bars and bar lines.
+
+```
+signalbox clocks chord-chart <clock> [--numerals]
+```
+
+- `<clock>` (string): The clock's id.
+- `--numerals` (boolean): Write each chord by its place in the key instead of by name. Default false.
+
+Example, eight bars in C major:
+
+```sh
+signalbox clocks chord-chart a
+```
+
+### signalbox clocks write-chart
+
+Write a whole chord chart: rows of chords and the names of the sections.
+
+```
+signalbox clocks write-chart <clock> <text> [--at <number>]
+```
+
+- `<clock>` (string): The clock's id.
+- `<text>` (string): The chart, a row or a section name per line.
+- `--at` (number): The quarter of the clock where the first bar starts. Default 0.
+
+Example, a verse and a chorus:
+
+```sh
+signalbox clocks write-chart a 'Verse
+| C | % | F G | G7 |
+
+Chorus
+| Am | F | C | G |'
+```
+
 ### signalbox clocks set-tuning
 
 Set or clear the tuning of a clock.
@@ -520,7 +559,7 @@ signalbox clocks write-chords <clock> <text> [--at <number>]
 ```
 
 - `<clock>` (string): The clock's id.
-- `<text>` (string): The chords, for example `Dm7 G7 | Cmaj7`.
+- `<text>` (string): The chords, for example `Dm7 G7 | Cmaj7`, or in a key `ii7 V7 | Imaj7`.
 - `--at` (number): The quarter of the clock where the first bar starts. Default 0.
 
 Example, four bars typed from the start:

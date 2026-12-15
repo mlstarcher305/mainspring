@@ -637,6 +637,81 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "chord-chart",
+    "method": "clocks.chordChart",
+    "summary": "Read the song's chords as a chart: sections, bars and bar lines.",
+    "description": "The chord lane written out the way a player reads it. The first line has the key at the start, the tempo and the meter. Then comes each section of the song (the stretch from one marker to the next, as `markers.outline` finds them; what lies before the first marker is called Start) with its name and length, and its bars four to a line between bar lines: `| Dm9 | G13 | Cmaj9 | A7b13 |`. Chords that share a bar stand side by side, and a bar that repeats the single chord of the bar before is written `%`. With `numerals` the chords are written by their place in the key at each chord (`ii9`, `V13`), which reads the same in any key and goes back in through `clocks.writeChords`; a chord where the clock has no key keeps its name. A song without markers or clips is charted as one stretch to the end of its last chord's bar. Refused with 1004 when the clock has no chords. Read-only.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "numerals",
+        "flag": "numerals",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Write each chord by its place in the key instead of by name. Default false."
+      }
+    ],
+    "example": {
+      "name": "Eight bars in C major",
+      "argv": [
+        "clocks",
+        "chord-chart",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
+    "verb": "write-chart",
+    "method": "clocks.writeChart",
+    "summary": "Write a whole chord chart: rows of chords and the names of the sections.",
+    "description": "A song's harmony and form in one text, the way charts are passed around. Each line is a row of chords as `clocks.writeChords` reads them (`| C | % | F G | G7 |`, or without bar lines a bar for each chord; numerals and numbers where the clock has a key at `at`), or the name of the section that starts with the next row. A line is a name when it is not chords, and always when it ends in `:`, stands in `[brackets]` or carries a note in parentheses such as `(8 bars)`, which is how to name a section `A` or `B`. Blank lines are skipped, and so is a first line that tells the tempo, so what `clocks.chordChart` returns can be written back as it is. The chords are written from `at` on as by `clocks.writeChords`, and each named section gets a marker where its first row starts, the same name in the same colour; when the chart names any section, markers that were inside the stretch it covers are replaced. One undo step. Fails with 1004 and changes nothing when the chart has no chords or a word in a row of chords is not a chord.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "text",
+        "flag": "text",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The chart, a row or a section name per line."
+      },
+      {
+        "name": "at",
+        "flag": "at",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "The quarter of the clock where the first bar starts. Default 0."
+      }
+    ],
+    "example": {
+      "name": "A verse and a chorus",
+      "argv": [
+        "clocks",
+        "write-chart",
+        "a",
+        "Verse\n| C | % | F G | G7 |\n\nChorus\n| Am | F | C | G |"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "set-tuning",
     "method": "clocks.setTuning",
     "summary": "Set or clear the tuning of a clock.",
@@ -1132,7 +1207,7 @@ export const commands = [
     "verb": "write-chords",
     "method": "clocks.writeChords",
     "summary": "Write chords along a clock by name.",
-    "description": "Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.",
+    "description": "Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). Where the clock has a key, a chord may also be written as its place in the key: Roman numerals (`I vi | IV V7`, small letters for minor, `bVII`, `vii°`, `iiø7`) or numbers (`1 6m | 4 5`), read in the key at `at` and stored as the chords they name, so the same line gives the progression in any key. Names and numerals mix freely; a numeral where there is no key fails with 1004. A word that is not a chord fails with 1004 and changes nothing. One undo step.",
     "params": [
       {
         "name": "clock",
@@ -1148,7 +1223,7 @@ export const commands = [
         "required": true,
         "positional": true,
         "type": "string",
-        "description": "The chords, for example `Dm7 G7 | Cmaj7`."
+        "description": "The chords, for example `Dm7 G7 | Cmaj7`, or in a key `ii7 V7 | Imaj7`."
       },
       {
         "name": "at",

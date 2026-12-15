@@ -1413,6 +1413,34 @@ public:
         std::vector<std::string> tracks;
     };
     std::vector<SectionOutline> songOutline(const std::string& clock) const;
+    // The song's chords as a chart to read from, play from or paste into a
+    // message: a first line with the key, tempo and meter, then each section
+    // (as songOutline finds them) by name with its length, and its bars four
+    // to a line between bar lines: "| Dm9 | G13 | Cmaj9 | A7b13 |". A bar
+    // that repeats the single chord of the bar before is written "%". With
+    // `numerals` the chords are written by their place in the key at each
+    // chord ("ii9", "V13"), which reads the same in any key and goes back in
+    // through writeChords; a chord where there is no key keeps its name.
+    // Without sections the chart covers the chord lane to the end of its
+    // last chord's bar. Empty when the clock is unknown or has no chords.
+    std::string chordChart(const std::string& clock, bool numerals) const;
+    // The other way: a chart as text becomes chords and section markers.
+    // Each line is a row of chords as writeChords reads them ("| C | % | F G |",
+    // or without bar lines a bar per chord; numerals in the key at `at`), or
+    // a section's name: a line that is not chords, or one that ends in ":",
+    // stands in [brackets] or carries a "(4 bars)" note, which also makes a
+    // section of a name that could be a chord ("A:", "[B]"). Blank lines and
+    // a first line that tells the tempo ("... BPM ...") are skipped, so what
+    // chordChart writes reads back in. The chords are written from quarter
+    // `at` of the clock as by writeChords, and each named section gets a
+    // marker where its first row starts (the same name, the same colour);
+    // markers that were inside the stretch are replaced when the chart names
+    // any section. One undo step, "Chord chart". `markers` gets the new
+    // markers' ids and `end` the quarter where the chart ends. False with
+    // `error` when the clock is unknown, the chart has no chords, or a word
+    // in a row of chords is not a chord.
+    bool writeChordChart(const std::string& clock, const std::string& text, double at, std::vector<std::string>& markers, double& end,
+                         std::string& error);
     bool removeMarker(const std::string& id);
     // Bumped by every marker change (to notice them without a listener).
     uint64_t markersGeneration() const { return markersGen_; }

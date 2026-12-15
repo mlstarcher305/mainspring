@@ -140,6 +140,23 @@ describe("clocks.chordNumerals", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.chordNumerals", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.chordChart", () => {
+  test("example: Eight bars in C major", () => withServer([{"method":"clocks.setKey","params":{"clock":"a","root":0,"scale":"major"}},{"method":"clocks.writeChords","params":{"clock":"a","text":"C | C | F G | G7 | Am | Am | F | G7"}}], (s) => expectResult(s, "clocks.chordChart", {"clock":"a"}, {"clock":"a","text":"C Major, 120 BPM, 4/4\n\n| C | % | F G | G7 |\n| Am | % | F | G7 |\n"}, ["/clock","/text"])));
+  test("example: The same by place in the key", () => withServer([{"method":"clocks.setKey","params":{"clock":"a","root":0,"scale":"major"}},{"method":"clocks.writeChords","params":{"clock":"a","text":"C | C | F G | G7 | Am | Am | F | G7"}}], (s) => expectResult(s, "clocks.chordChart", {"clock":"a","numerals":true}, {"clock":"a","text":"C Major, 120 BPM, 4/4\n\n| I | % | IV V | V7 |\n| vi | % | IV | V7 |\n"}, ["/text"])));
+  test("example: A clock without chords has no chart", () => withServer([], (s) => expectError(s, "clocks.chordChart", {"clock":"a"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.chordChart", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.chordChart", { notAParam: 1 }, -32602)));
+});
+
+describe("clocks.writeChart", () => {
+  test("example: A verse and a chorus", () => withServer([], (s) => expectResult(s, "clocks.writeChart", {"clock":"a","text":"Verse\n| C | % | F G | G7 |\n\nChorus\n| Am | F | C | G |"}, {"clock":{"bar":1,"beat":1,"bpm":120,"chords":[{"at":0,"name":"C","root":0,"type":"maj"},{"at":8,"name":"F","root":5,"type":"maj"},{"at":10,"name":"G","root":7,"type":"maj"},{"at":12,"name":"G7","root":7,"type":"7"},{"at":16,"name":"Am","root":9,"type":"min"},{"at":20,"name":"F","root":5,"type":"maj"},{"at":24,"name":"C","root":0,"type":"maj"},{"at":28,"name":"G","root":7,"type":"maj"}],"id":"a","link":null,"meter":{"denominator":4,"numerator":4},"quarter":0},"end":32,"markers":[{"colour":0,"end":null,"id":"m1","name":"Verse","seconds":0},{"colour":1,"end":null,"id":"m2","name":"Chorus","seconds":8}]}, ["/end","/markers/0/name","/markers/1/name","/markers/1/seconds","/clock/chords/0/name","/clock/chords/4/name"])));
+  test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.writeChart", {"clock":"a","text":"Verse\n| C | % | F G | G7 |\n\nChorus\n| Am | F | C | G |"}, "clocks.changed")));
+  test("emits markers.changed", () => withServer([], (s) => expectEvent(s, "clocks.writeChart", {"clock":"a","text":"Verse\n| C | % | F G | G7 |\n\nChorus\n| Am | F | C | G |"}, "markers.changed")));
+  test("example: A chart without chords is refused", () => withServer([], (s) => expectError(s, "clocks.writeChart", {"clock":"a","text":"Verse\nChorus"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.writeChart", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.writeChart", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.setTuning", () => {
   test("example: Put clock a in quarter tones around A 440", () => withServer([], (s) => expectResult(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"tuning":{"id":"24equal","name":"24 equal steps (quarter tones)","root":69,"cents":[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200],"a4":440}}, ["/tuning"])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.setTuning", {"clock":"a","preset":"24equal","root":69}, "clocks.changed")));
@@ -214,6 +231,8 @@ describe("clocks.repeatChords", () => {
 describe("clocks.writeChords", () => {
   test("example: Four bars typed from the start", () => withServer([], (s) => expectResult(s, "clocks.writeChords", {"clock":"a","text":"C Am Fmaj7 G7"}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"chords":[{"at":0,"root":0,"type":"maj","name":"C"},{"at":4,"root":9,"type":"min","name":"Am"},{"at":8,"root":5,"type":"maj7","name":"Fmaj7"},{"at":12,"root":7,"type":"7","name":"G7"}]}, [])));
   test("emits clocks.changed", () => withServer([], (s) => expectEvent(s, "clocks.writeChords", {"clock":"a","text":"C Am Fmaj7 G7"}, "clocks.changed")));
+  test("example: The same progression by numerals, in G major", () => withServer([{"method":"clocks.setKey","params":{"clock":"a","root":7,"scale":"major"}}], (s) => expectResult(s, "clocks.writeChords", {"clock":"a","text":"I V | vi IV"}, {"bar":1,"beat":1,"bpm":120,"chords":[{"at":0,"name":"G","root":7,"type":"maj"},{"at":2,"name":"D","root":2,"type":"maj"},{"at":4,"name":"Em","root":4,"type":"min"},{"at":6,"name":"C","root":0,"type":"maj"}],"id":"a","key":{"name":"G Major","root":7,"scale":"major"},"link":null,"meter":{"denominator":4,"numerator":4},"quarter":0}, ["/chords/0/name","/chords/1/name","/chords/2/name","/chords/3/name"])));
+  test("emits clocks.changed", () => withServer([{"method":"clocks.setKey","params":{"clock":"a","root":7,"scale":"major"}}], (s) => expectEvent(s, "clocks.writeChords", {"clock":"a","text":"I V | vi IV"}, "clocks.changed")));
   test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.writeChords", {}, -32602)));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.writeChords", { notAParam: 1 }, -32602)));
 });

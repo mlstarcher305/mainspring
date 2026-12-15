@@ -1328,6 +1328,233 @@ await ms.clocks.chordNumerals({ clock: "a" });
 }
 ```
 
+### clocks.chordChart
+
+Read the song's chords as a chart: sections, bars and bar lines. The chord lane written out the way a player reads it. The first line has the key at the start, the tempo and the meter. Then comes each section of the song (the stretch from one marker to the next, as `markers.outline` finds them; what lies before the first marker is called Start) with its name and length, and its bars four to a line between bar lines: `| Dm9 | G13 | Cmaj9 | A7b13 |`. Chords that share a bar stand side by side, and a bar that repeats the single chord of the bar before is written `%`. With `numerals` the chords are written by their place in the key at each chord (`ii9`, `V13`), which reads the same in any key and goes back in through `clocks.writeChords`; a chord where the clock has no key keeps its name. A song without markers or clips is charted as one stretch to the end of its last chord's bar. Refused with 1004 when the clock has no chords. Read-only.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `numerals` | `boolean` | no | Write each chord by its place in the key instead of by name. Default false. |
+
+Result: `{ clock: ClockId; /** The chart, a line of text per row. */ text: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Example, Eight bars in C major (after clocks.setKey, clocks.writeChords):
+
+```ts
+await ms.clocks.chordChart({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.chordChart",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "clock": "a",
+  "text": "C Major, 120 BPM, 4/4\n\n| C | % | F G | G7 |\n| Am | % | F | G7 |\n"
+}
+```
+
+Example, The same by place in the key (after clocks.setKey, clocks.writeChords):
+
+```ts
+await ms.clocks.chordChart({ clock: "a", numerals: true });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.chordChart",
+  "params": {
+    "clock": "a",
+    "numerals": true
+  }
+}
+```
+
+```json
+{
+  "clock": "a",
+  "text": "C Major, 120 BPM, 4/4\n\n| I | % | IV V | V7 |\n| vi | % | IV | V7 |\n"
+}
+```
+
+Example, A clock without chords has no chart:
+
+```ts
+await ms.clocks.chordChart({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.chordChart",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clocks.writeChart
+
+Write a whole chord chart: rows of chords and the names of the sections. A song's harmony and form in one text, the way charts are passed around. Each line is a row of chords as `clocks.writeChords` reads them (`| C | % | F G | G7 |`, or without bar lines a bar for each chord; numerals and numbers where the clock has a key at `at`), or the name of the section that starts with the next row. A line is a name when it is not chords, and always when it ends in `:`, stands in `[brackets]` or carries a note in parentheses such as `(8 bars)`, which is how to name a section `A` or `B`. Blank lines are skipped, and so is a first line that tells the tempo, so what `clocks.chordChart` returns can be written back as it is. The chords are written from `at` on as by `clocks.writeChords`, and each named section gets a marker where its first row starts, the same name in the same colour; when the chart names any section, markers that were inside the stretch it covers are replaced. One undo step. Fails with 1004 and changes nothing when the chart has no chords or a word in a row of chords is not a chord.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `text` | `string` | yes | The chart, a row or a section name per line. (1 to 20000 characters) |
+| `at` | `number` | no | The quarter of the clock where the first bar starts. Default 0. (≥ 0) |
+
+Result: `{ clock: ClockState; /** The markers made for the named sections, in order. Empty when the chart names none. */ markers: Marker[]; /** The quarter of the clock where the chart ends. */ end: number; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`, `markers.changed`
+
+Example, A verse and a chorus:
+
+```ts
+await ms.clocks.writeChart({ clock: "a", text: "Verse\n| C | % | F G | G7 |\n\nChorus\n| Am | F | C | G |" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.writeChart",
+  "params": {
+    "clock": "a",
+    "text": "Verse\n| C | % | F G | G7 |\n\nChorus\n| Am | F | C | G |"
+  }
+}
+```
+
+```json
+{
+  "clock": {
+    "bar": 1,
+    "beat": 1,
+    "bpm": 120,
+    "chords": [
+      {
+        "at": 0,
+        "name": "C",
+        "root": 0,
+        "type": "maj"
+      },
+      {
+        "at": 8,
+        "name": "F",
+        "root": 5,
+        "type": "maj"
+      },
+      {
+        "at": 10,
+        "name": "G",
+        "root": 7,
+        "type": "maj"
+      },
+      {
+        "at": 12,
+        "name": "G7",
+        "root": 7,
+        "type": "7"
+      },
+      {
+        "at": 16,
+        "name": "Am",
+        "root": 9,
+        "type": "min"
+      },
+      {
+        "at": 20,
+        "name": "F",
+        "root": 5,
+        "type": "maj"
+      },
+      {
+        "at": 24,
+        "name": "C",
+        "root": 0,
+        "type": "maj"
+      },
+      {
+        "at": 28,
+        "name": "G",
+        "root": 7,
+        "type": "maj"
+      }
+    ],
+    "id": "a",
+    "link": null,
+    "meter": {
+      "denominator": 4,
+      "numerator": 4
+    },
+    "quarter": 0
+  },
+  "end": 32,
+  "markers": [
+    {
+      "colour": 0,
+      "end": null,
+      "id": "m1",
+      "name": "Verse",
+      "seconds": 0
+    },
+    {
+      "colour": 1,
+      "end": null,
+      "id": "m2",
+      "name": "Chorus",
+      "seconds": 8
+    }
+  ]
+}
+```
+
+Example, A chart without chords is refused:
+
+```ts
+await ms.clocks.writeChart({ clock: "a", text: "Verse\nChorus" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.writeChart",
+  "params": {
+    "clock": "a",
+    "text": "Verse\nChorus"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.setTuning
 
 Set or clear the tuning of a clock. A clock's tuning says where each key sounds when it is not the usual twelve equal steps to the octave. Every note the clock's tracks play (from clips, from their MIDI effects and from a keyboard played live) then sounds at the nearest key to its tuned pitch, on a MIDI channel of its own with a pitch bend for the rest, the way notes with expression do (MPE): the built-in synth, MPE instruments and MPE hardware play it as written. Clips and MIDI effects keep working with the notes as written; the tuning is applied last, just before the instrument. Give one of `preset` (an id from clocks.tunings), `cents` (the steps of one period above the root, rising, the last one the period: 1200 for an octave) or `scala` (the text of a Scala .scl file). With none of them the clock goes back to twelve equal steps. `a4` is concert pitch, with or without one of those: what the A above middle C sounds at in Hz (432, say), which moves every key by the same amount; left out, it is 440. A tuning with N steps repeats every N keys, so with 19 equal steps an octave is 19 keys. `keys` is a keyboard map for when the keys should not simply take the notes one after another: one entry for each key of a round starting at the root, each the note of the scale that key plays (0 is the root's own) or -1 for a key that stays silent; a seven-note scale on the white keys is [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6]. It is one undo step and is saved with the project.
@@ -2131,12 +2358,12 @@ await ms.clocks.repeatChords({ clock: "a", from: 0, to: 8, until: 16 });
 
 ### clocks.writeChords
 
-Write chords along a clock by name. Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.
+Write chords along a clock by name. Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). Where the clock has a key, a chord may also be written as its place in the key: Roman numerals (`I vi | IV V7`, small letters for minor, `bVII`, `vii°`, `iiø7`) or numbers (`1 6m | 4 5`), read in the key at `at` and stored as the chords they name, so the same line gives the progression in any key. Names and numerals mix freely; a numeral where there is no key fails with 1004. A word that is not a chord fails with 1004 and changes nothing. One undo step.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
-| `text` | `string` | yes | The chords, for example `Dm7 G7 | Cmaj7`. (1 to 4000 characters) |
+| `text` | `string` | yes | The chords, for example `Dm7 G7 | Cmaj7`, or in a key `ii7 V7 | Imaj7`. (1 to 4000 characters) |
 | `at` | `number` | no | The quarter of the clock where the first bar starts. Default 0. (≥ 0) |
 
 Result: `ClockState`
@@ -2203,6 +2430,70 @@ await ms.clocks.writeChords({ clock: "a", text: "C Am Fmaj7 G7" });
       "name": "G7"
     }
   ]
+}
+```
+
+Example, The same progression by numerals, in G major (after clocks.setKey):
+
+```ts
+await ms.clocks.writeChords({ clock: "a", text: "I V | vi IV" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.writeChords",
+  "params": {
+    "clock": "a",
+    "text": "I V | vi IV"
+  }
+}
+```
+
+```json
+{
+  "bar": 1,
+  "beat": 1,
+  "bpm": 120,
+  "chords": [
+    {
+      "at": 0,
+      "name": "G",
+      "root": 7,
+      "type": "maj"
+    },
+    {
+      "at": 2,
+      "name": "D",
+      "root": 2,
+      "type": "maj"
+    },
+    {
+      "at": 4,
+      "name": "Em",
+      "root": 4,
+      "type": "min"
+    },
+    {
+      "at": 6,
+      "name": "C",
+      "root": 0,
+      "type": "maj"
+    }
+  ],
+  "id": "a",
+  "key": {
+    "name": "G Major",
+    "root": 7,
+    "scale": "major"
+  },
+  "link": null,
+  "meter": {
+    "denominator": 4,
+    "numerator": 4
+  },
+  "quarter": 0
 }
 ```
 
