@@ -158,7 +158,8 @@ the last chorus** and **Repeat the last chorus** (right-click the timeline).
 ## A tune and its answer
 
 The parts so far are a band without a singer. A track for the tune, a sketch of one from the chords, and
-a second voice that moves when the tune holds still give the song something to follow:
+a second voice that moves when the tune holds still, and a harmony under the tune in the choruses, give
+the song something to follow:
 
 ```js
 const lead = await sb.tracks.add({ kind: 'midi', name: 'Lead', clock: 'A' });
@@ -167,12 +168,19 @@ const fills = await sb.tracks.add({ kind: 'midi', name: 'Fills', clock: 'A' });
 await sb.clips.fromChords({ track: fills.id, part: 'answer' });   // short phrases where the tune rests or holds a long note
 const verse2 = (await sb.markers.list({})).markers.filter((m) => m.name === 'Verse')[1];
 await sb.markers.swapParts({ id: verse2.id, track: lead.id, with: fills.id });  // the two trade places for the second verse
+const voice = await sb.tracks.add({ kind: 'midi', name: 'Second voice', clock: 'A' });
+const { sections } = await sb.markers.outline({ clock: 'A' });
+for (const chorus of sections.filter((x) => x.name === 'Chorus')) {
+  const from = (chorus.bar - 1) * 4;   // quarters, in 4/4
+  await sb.clips.fromChords({ track: voice.id, part: 'harmony', from, to: from + chorus.bars * 4 });  // the choruses sung in two parts
+}
 ```
 
 The melody is a sketch to edit, and `variation` (1 to 7) on `clips.fromChords` gives another one. The
 answer is written against the highest other part, so write it after the tune and write it again when the
 tune changes. In the app: select the track, right-click a chord and pick **Write to a clip** > **Melody
-sketch** or **An answering line where the melody rests**; the trade is **Tracks in this section** >
+sketch**, **An answering line where the melody rests** or **A harmony under the melody** (drag a time
+selection over the chorus first to write only there); the trade is **Tracks in this section** >
 **Trade parts here** on a marker's menu.
 
 ## Sections that differ

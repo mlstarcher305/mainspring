@@ -268,5 +268,18 @@ test('the guide\'s tune and its answer: a melody, a line in its gaps, and the tw
     const names = async (track) => (await ok(s, 'tracks.get', { track })).clips.sort((a, b) => a.start - b.start).map((c) => [Math.round(c.start * 1000) / 1000, c.name]);
     assert.deepEqual(await names(lead.id), [[0, 'Melody'], [32, 'Answer'], [48, 'Melody']]);
     assert.deepEqual(await names(fills.id), [[0, 'Answer'], [32, 'Melody'], [48, 'Answer']]);
+
+    // The choruses in two parts: a harmony under whatever sits on top there, which is the tune.
+    const voice = await ok(s, 'tracks.add', { kind: 'midi', name: 'Second voice', clock });
+    const { sections } = await ok(s, 'markers.outline', { clock });
+    for (const chorus of sections.filter((x) => x.name === 'Chorus')) {
+      const from = (chorus.bar - 1) * 4;
+      const harmony = await ok(s, 'clips.fromChords', { track: voice.id, part: 'harmony', from, to: from + chorus.bars * 4 });
+      assert.equal(harmony.length, 16);
+      const sung = tune.notes.filter((n) => n.start >= from && n.start < from + 16);
+      assert.equal(harmony.notes.length, sung.length, 'a note under each note of the tune');
+      assert.ok(harmony.notes.every((n, i) => sung[i].pitch - n.pitch >= 3 && sung[i].pitch - n.pitch <= 9));
+    }
+    assert.deepEqual((await names(voice.id)).map(([start]) => start), [16, 48]);
     assert.ok(!(await ok(s, 'project.review', {})).findings.some((f) => f.kind === 'noTune'), 'the song has its tune');
   }));
