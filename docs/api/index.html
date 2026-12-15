@@ -2161,11 +2161,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="clocks.writeChords"><h3>clocks.writeChords</h3><p class="sum">Write chords along a clock by name.</p>
-<p class="desc">Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.</p>
+<p class="desc">Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). Where the clock has a key, a chord may also be written as its place in the key: Roman numerals (`I vi | IV V7`, small letters for minor, `bVII`, `vii°`, `iiø7`) or numbers (`1 6m | 4 5`), read in the key at `at` and stored as the chords they name, so the same line gives the progression in any key. Names and numerals mix freely; a numeral where there is no key fails with 1004. A word that is not a chord fails with 1004 and changes nothing. One undo step.</p>
 <div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>text</code> <span class="req">required</span></td><td><code>string</code></td><td>The chords, for example `Dm7 G7 | Cmaj7`. <span style="color:var(--muted)">(1 to 4000 characters)</span></td></tr>
+<tr><td><code>text</code> <span class="req">required</span></td><td><code>string</code></td><td>The chords, for example `Dm7 G7 | Cmaj7`, or in a key `ii7 V7 | Imaj7`. <span style="color:var(--muted)">(1 to 4000 characters)</span></td></tr>
 <tr><td><code>at</code></td><td><code>number</code></td><td>The quarter of the clock where the first bar starts. Default 0. <span style="color:var(--muted)">(≥ 0)</span></td></tr>
 </table>
 <div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
@@ -2218,6 +2218,60 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;name&quot;: &quot;G7&quot;
     }
   ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The same progression by numerals, in G major <span style="font-weight:400">(after clocks.setKey)</span></div>
+<pre>await ms.clocks.writeChords({ clock: &quot;a&quot;, text: &quot;I V | vi IV&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.writeChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;text&quot;: &quot;I V | vi IV&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;bpm&quot;: 120,
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;name&quot;: &quot;G&quot;,
+      &quot;root&quot;: 7,
+      &quot;type&quot;: &quot;maj&quot;
+    },
+    {
+      &quot;at&quot;: 2,
+      &quot;name&quot;: &quot;D&quot;,
+      &quot;root&quot;: 2,
+      &quot;type&quot;: &quot;maj&quot;
+    },
+    {
+      &quot;at&quot;: 4,
+      &quot;name&quot;: &quot;Em&quot;,
+      &quot;root&quot;: 4,
+      &quot;type&quot;: &quot;min&quot;
+    },
+    {
+      &quot;at&quot;: 6,
+      &quot;name&quot;: &quot;C&quot;,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj&quot;
+    }
+  ],
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;key&quot;: {
+    &quot;name&quot;: &quot;G Major&quot;,
+    &quot;root&quot;: 7,
+    &quot;scale&quot;: &quot;major&quot;
+  },
+  &quot;link&quot;: null,
+  &quot;meter&quot;: {
+    &quot;denominator&quot;: 4,
+    &quot;numerator&quot;: 4
+  },
+  &quot;quarter&quot;: 0
 }</pre></div></div>
 </section>
 <section class="m" id="clocks.chordsFromClip"><h3>clocks.chordsFromClip</h3><p class="sum">Read the chords a MIDI clip plays and write them along its track's clock.</p>

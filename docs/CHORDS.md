@@ -355,6 +355,31 @@ signalbox clocks write-chords A "C Am F G7"
   chord, the last typed chord holds. It is one undo step.
 - A word that is not a chord fails with error 1004, names the word and changes nothing.
 
+### By their place in the key
+
+Where the clock has a key, a chord can be written as its place in the key instead of by name, so one line
+gives the same progression in any key:
+
+```js
+await sb.clocks.setKey({ clock: 'A', root: 7, scale: 'major' });      // G major
+await sb.clocks.writeChords({ clock: 'A', text: 'I V | vi IV' });     // G D | Em C
+await sb.clocks.writeChords({ clock: 'A', text: 'ii7 V7 | Imaj7', at: 8 });
+```
+
+- Roman numerals count the steps of the key's own scale, as the chord tips and `clocks.chordNumerals` write
+  them: capitals for major, small letters for minor (`vi`, `ii7` is a minor seventh), `b` or `#` in front
+  for a root between two steps (`bVII`), `°` or `dim` for diminished (`vii°`) and `ø7` for half diminished.
+  What follows the numeral is a chord type as above: `V7`, `Imaj7`, `IVsus4`, `V7b9`.
+- Numbers work the same way for people who write charts that way: `1 6m | 4 5`, `2m7 5sus4`. A number
+  alone is a major chord, so minor is written with its `m`.
+- In a minor key the steps are those of the minor scale: in A minor `III` is C and `VII` is G.
+- Names and numerals mix in one line (`I | Bb | IV`). They are read in the key where the text starts (`at`)
+  and stored as the chords they name, so a later key change does not move them; to move a progression
+  with the key, use Transpose.
+- A numeral on a clock with no key there fails with error 1004 and says so.
+
+In the app, **Type chords...** on the chord lane's menu takes the same text.
+
 ## In the project file
 
 ```json

@@ -6085,3 +6085,25 @@ TEST_CASE("a pickup walks up the scale into a section's first note") {
                     CHECK(c.notes[2].pitch == 65);
                 }
 }
+
+TEST_CASE("chords typed as numerals are written in the key where the text starts") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string clock = s.state().clocks.front().id;
+    std::string error;
+    double end = 0.0;
+    CHECK_FALSE(s.writeChords(clock, "I | V | vi | IV", 0.0, end, error));
+    CHECK(error.find("no key") != std::string::npos);
+    REQUIRE(s.setClockKey(clock, 7, "major", error));  // G major
+    REQUIRE(s.writeChords(clock, "I | V | vi | IV", 0.0, end, error));
+    std::vector<ChordPoint> chords;
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock) chords = c.chords;
+    REQUIRE(chords.size() == 4);
+    CHECK(chordName(chords[0].root, chords[0].type) == "G");
+    CHECK(chordName(chords[1].root, chords[1].type) == "D");
+    CHECK(chordName(chords[2].root, chords[2].type) == "Em");
+    CHECK(chordName(chords[3].root, chords[3].type) == "C");
+    CHECK(end == doctest::Approx(16.0));
+}

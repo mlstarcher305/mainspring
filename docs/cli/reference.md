@@ -520,7 +520,7 @@ signalbox clocks write-chords <clock> <text> [--at <number>]
 ```
 
 - `<clock>` (string): The clock's id.
-- `<text>` (string): The chords, for example `Dm7 G7 | Cmaj7`.
+- `<text>` (string): The chords, for example `Dm7 G7 | Cmaj7`, or in a key `ii7 V7 | Imaj7`.
 - `--at` (number): The quarter of the clock where the first bar starts. Default 0.
 
 Example, four bars typed from the start:

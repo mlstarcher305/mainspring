@@ -528,9 +528,9 @@ private:
         return found;
     }
 
-    // Asks for chords by name ("C Am | F G7") and writes them from `quarter` on.
+    // Asks for chords by name ("C Am | F G7") or by their place in the key ("I vi | IV V") and writes them from `quarter` on.
     void typeChords(const std::string& clockId, double quarter) {
-        auto* w = new juce::AlertWindow("Type chords", "One chord per bar, or bars between | signs:  C Am | F G7",
+        auto* w = new juce::AlertWindow("Type chords", "Bars between | signs:  C Am | F G7\nIn a key, their places work too:  I vi | IV V7",
                                         juce::MessageBoxIconType::NoIcon);
         w->addTextEditor("chords", {}, "Chords");
         w->addButton("Write", 1, juce::KeyPress(juce::KeyPress::returnKey));

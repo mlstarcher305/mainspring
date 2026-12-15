@@ -2131,12 +2131,12 @@ await ms.clocks.repeatChords({ clock: "a", from: 0, to: 8, until: 16 });
 
 ### clocks.writeChords
 
-Write chords along a clock by name. Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). A word that is not a chord fails with 1004 and changes nothing. One undo step.
+Write chords along a clock by name. Chords as people write them: `C Am | Fmaj7 G7`. Bars are separated by `|` and the chords inside a bar share it evenly; without any `|` each chord gets a bar of its own. `%` holds the chord before it and `N.C.` is a stretch with no chord. A chord is a root (a letter, with `#` or `b`) and a type as in ChordType, with the usual other spellings understood (`min`, `-`, `M7`, `+`, `sus`). A slash chord names the note underneath after a `/` (`C/E`, `Dm7/G`). The text starts at `at` and its bars are as long as the clock's meter makes them there. Chords already inside the stretch the text covers are replaced and the rest stay; when chords follow further along, a chord the stretch cuts into picks up again where the text ends (typed past the last chord, the last typed chord holds). Where the clock has a key, a chord may also be written as its place in the key: Roman numerals (`I vi | IV V7`, small letters for minor, `bVII`, `vii°`, `iiø7`) or numbers (`1 6m | 4 5`), read in the key at `at` and stored as the chords they name, so the same line gives the progression in any key. Names and numerals mix freely; a numeral where there is no key fails with 1004. A word that is not a chord fails with 1004 and changes nothing. One undo step.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
-| `text` | `string` | yes | The chords, for example `Dm7 G7 | Cmaj7`. (1 to 4000 characters) |
+| `text` | `string` | yes | The chords, for example `Dm7 G7 | Cmaj7`, or in a key `ii7 V7 | Imaj7`. (1 to 4000 characters) |
 | `at` | `number` | no | The quarter of the clock where the first bar starts. Default 0. (≥ 0) |
 
 Result: `ClockState`
@@ -2203,6 +2203,70 @@ await ms.clocks.writeChords({ clock: "a", text: "C Am Fmaj7 G7" });
       "name": "G7"
     }
   ]
+}
+```
+
+Example, The same progression by numerals, in G major (after clocks.setKey):
+
+```ts
+await ms.clocks.writeChords({ clock: "a", text: "I V | vi IV" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.writeChords",
+  "params": {
+    "clock": "a",
+    "text": "I V | vi IV"
+  }
+}
+```
+
+```json
+{
+  "bar": 1,
+  "beat": 1,
+  "bpm": 120,
+  "chords": [
+    {
+      "at": 0,
+      "name": "G",
+      "root": 7,
+      "type": "maj"
+    },
+    {
+      "at": 2,
+      "name": "D",
+      "root": 2,
+      "type": "maj"
+    },
+    {
+      "at": 4,
+      "name": "Em",
+      "root": 4,
+      "type": "min"
+    },
+    {
+      "at": 6,
+      "name": "C",
+      "root": 0,
+      "type": "maj"
+    }
+  ],
+  "id": "a",
+  "key": {
+    "name": "G Major",
+    "root": 7,
+    "scale": "major"
+  },
+  "link": null,
+  "meter": {
+    "denominator": 4,
+    "numerator": 4
+  },
+  "quarter": 0
 }
 ```
 

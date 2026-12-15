@@ -841,6 +841,66 @@ TEST_SUITE("midifx") {
         CHECK_FALSE(parseChordText("C Xm", 0.0, 4.0, chords, end, error));
         CHECK(error.find("'Xm'") != std::string::npos);
         CHECK_FALSE(parseChordText(" | ", 0.0, 4.0, chords, end, error));
+
+        // A chord's place in a key: Roman numerals and numbers, read in the key given.
+        const uint16_t major = findScale("major")->mask, minor = findScale("minor")->mask;
+        REQUIRE(parseChordNumeral("V7", 0, major, root, type));
+        CHECK(root == 7);
+        CHECK(type == "7");
+        REQUIRE(parseChordNumeral("vi", 0, major, root, type));
+        CHECK(root == 9);
+        CHECK(type == "min");
+        REQUIRE(parseChordNumeral("IV", 7, major, root, type));  // in G
+        CHECK(root == 0);
+        CHECK(type == "maj");
+        REQUIRE(parseChordNumeral("bVII", 0, major, root, type));
+        CHECK(root == 10);
+        REQUIRE(parseChordNumeral("III", 9, minor, root, type));  // in A minor the third step is C
+        CHECK(root == 0);
+        REQUIRE(parseChordNumeral("ii\xc3\xb8" "7", 9, minor, root, type));
+        CHECK(root == 11);
+        CHECK(type == "m7b5");
+        REQUIRE(parseChordNumeral("vii\xc2\xb0", 0, major, root, type));
+        CHECK(root == 11);
+        CHECK(type == "dim");
+        REQUIRE(parseChordNumeral("iim7", 0, major, root, type) == false);  // small letters already say minor
+        REQUIRE(parseChordNumeral("ii7", 0, major, root, type));
+        CHECK(type == "m7");
+        REQUIRE(parseChordNumeral("Imaj7", 5, major, root, type));
+        CHECK(root == 5);
+        CHECK(type == "maj7");
+        REQUIRE(parseChordNumeral("6m", 0, major, root, type));
+        CHECK(root == 9);
+        CHECK(type == "min");
+        REQUIRE(parseChordNumeral("5sus4", 0, major, root, type));
+        CHECK(root == 7);
+        CHECK(type == "sus4");
+        CHECK_FALSE(parseChordNumeral("VIII", 0, major, root, type));
+        CHECK_FALSE(parseChordNumeral("8", 0, major, root, type));
+        CHECK_FALSE(parseChordNumeral("V/vii", 0, major, root, type));
+        CHECK_FALSE(parseChordNumeral("V7", -1, major, root, type));
+        // What chordNumeral writes is read back as the same chord.
+        for (const char* name : {"C", "Dm7", "E7", "Fmaj7", "G13", "Am", "Bm7b5", "Bb", "F#dim", "Ab7", "Csus4", "Caug"}) {
+            ChordPoint p;
+            REQUIRE(parseChordName(name, p.root, p.type));
+            int back = -1;
+            std::string backType;
+            const std::string numeral = chordNumeral(p, 0, major);
+            REQUIRE_MESSAGE(parseChordNumeral(numeral, 0, major, back, backType), numeral);
+            CHECK_MESSAGE(back == p.root, numeral);
+            CHECK_MESSAGE(backType == p.type, numeral);
+        }
+        // In a line of chords, names and numerals mix; without a key a numeral is refused with a reason.
+        REQUIRE(parseChordText("I vi | IV V7 | C | 1 4", 0.0, 4.0, chords, end, error, 2, major));  // D major
+        REQUIRE(chords.size() == 7);
+        CHECK(chords[0] == ChordPoint{0.0, 2, "maj"});
+        CHECK(chords[1] == ChordPoint{2.0, 11, "min"});
+        CHECK(chords[2] == ChordPoint{4.0, 7, "maj"});
+        CHECK(chords[3] == ChordPoint{6.0, 9, "7"});
+        CHECK(chords[4] == ChordPoint{8.0, 0, "maj"});
+        CHECK(chords[6] == ChordPoint{14.0, 7, "maj"});
+        CHECK_FALSE(parseChordText("I IV", 0.0, 4.0, chords, end, error));
+        CHECK(error.find("no key") != std::string::npos);
     }
 
     TEST_CASE("typed chords replace the stretch they cover and leave the rest") {

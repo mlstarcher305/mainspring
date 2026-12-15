@@ -140,8 +140,21 @@ bool parseChordName(std::string_view text, int& root, std::string& type);
 // holds the chord before it. `at` is where the first bar starts and
 // `barQuarters` how long a bar is. Gives the chords and the quarter where
 // the text ends; false with `error` naming the word that is not a chord.
+// A word that is not a chord name may be a chord's place in a key instead
+// when `keyRoot` is 0..11: a Roman numeral ("I", "vi", "V7", "bVII",
+// "iiø7") or a number ("1", "6m", "5sus4"), read with parseChordNumeral.
 bool parseChordText(std::string_view text, double at, double barQuarters, std::vector<ChordPoint>& chords, double& end,
-                    std::string& error);
+                    std::string& error, int keyRoot = -1, uint16_t scaleMask = 0);
+
+// A chord written as its place in a key, the other way round from
+// chordNumeral: "V7" in C major is G7, "vi" is A minor, "bVII" is B flat,
+// "iiø7" is D half diminished. The steps are those of the key's own scale
+// when it has seven notes and of the major scale otherwise; "b" or "#" in
+// front moves the root a semitone. Small letters make the chord minor (or
+// diminished with a "°", "dim" or "ø" after them); what follows the numeral is a
+// chord type as parseChordName reads it. Numbers work too: "1", "4", "6m",
+// "5sus4", "2m7". False for anything else, slash chords included.
+bool parseChordNumeral(std::string_view text, int keyRoot, uint16_t scaleMask, int& root, std::string& type);
 
 // nullptr for an id that is not a scale.
 inline const ScaleDef* findScale(std::string_view id) {
