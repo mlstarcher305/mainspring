@@ -9947,6 +9947,22 @@
             "minLength": 1,
             "maxLength": 40
           }
+        },
+        {
+          "name": "style",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "rock",
+              "ballad",
+              "disco",
+              "reggae",
+              "bossa",
+              "swing"
+            ]
+          },
+          "description": "A feel for the whole band: it picks the beat (unless `beat` names one), what the chord player does and how the bass moves. `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). The other parts (arpeggio, melody, strum, line) are the same in every style."
         }
       ],
       "result": {
@@ -9986,7 +10002,12 @@
                       "strum",
                       "line",
                       "bassFifths",
-                      "beat"
+                      "beat",
+                      "offbeat",
+                      "stabs",
+                      "bass",
+                      "bassOctaves",
+                      "bassWalk"
                     ]
                   },
                   "clip": {
@@ -10077,6 +10098,147 @@
             }
           ],
           "x-error": 1004
+        },
+        {
+          "name": "The same chords as a disco track",
+          "x-setup": [
+            {
+              "method": "clocks.writeChords",
+              "params": {
+                "clock": "a",
+                "text": "C Am"
+              }
+            }
+          ],
+          "params": [
+            {
+              "name": "clock",
+              "value": "a"
+            },
+            {
+              "name": "style",
+              "value": "disco"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "clip": {
+                    "id": "c1",
+                    "lane": 0,
+                    "length": 8,
+                    "loop": 4,
+                    "muted": false,
+                    "name": "Disco",
+                    "notes": [
+                      {
+                        "length": 1,
+                        "pitch": 36,
+                        "start": 0,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 42,
+                        "start": 0,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 46,
+                        "start": 0.5,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 1,
+                        "pitch": 36,
+                        "start": 1,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 1,
+                        "pitch": 38,
+                        "start": 1,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 42,
+                        "start": 1,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 46,
+                        "start": 1.5,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 1,
+                        "pitch": 36,
+                        "start": 2,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 42,
+                        "start": 2,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 46,
+                        "start": 2.5,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 1,
+                        "pitch": 36,
+                        "start": 3,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 1,
+                        "pitch": 38,
+                        "start": 3,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 42,
+                        "start": 3,
+                        "velocity": 0.8
+                      },
+                      {
+                        "length": 0.5,
+                        "pitch": 46,
+                        "start": 3.5,
+                        "velocity": 0.8
+                      }
+                    ],
+                    "pattern": {
+                      "cycle": 4,
+                      "text": "bd*4, ~ sn ~ sn, [hh oh]*4"
+                    },
+                    "start": 0,
+                    "type": "midi"
+                  },
+                  "part": "beat",
+                  "track": "drums"
+                }
+              ],
+              "clock": "a"
+            }
+          },
+          "x-check": [
+            "/clock",
+            "/clips/0/track",
+            "/clips/0/part",
+            "/clips/0/clip/start",
+            "/clips/0/clip/length"
+          ]
         }
       ]
     },
@@ -19702,6 +19864,22 @@
           "schema": {
             "type": "boolean"
           }
+        },
+        {
+          "name": "style",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "rock",
+              "ballad",
+              "disco",
+              "reggae",
+              "bossa",
+              "swing"
+            ]
+          },
+          "description": "The feel of the sketch: the beat, what the chord player does and how the bass moves (`clips.partsFromChords` takes the same). `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). With `swing` the pitched tracks also get swung eighths (`project.swing`, a third of the way), since the ride already plays them that way."
         }
       ],
       "result": {
@@ -19753,7 +19931,12 @@
                       "strum",
                       "line",
                       "bassFifths",
-                      "beat"
+                      "beat",
+                      "offbeat",
+                      "stabs",
+                      "bass",
+                      "bassOctaves",
+                      "bassWalk"
                     ]
                   }
                 }

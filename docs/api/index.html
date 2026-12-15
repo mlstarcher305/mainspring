@@ -5320,8 +5320,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>from</code></td><td><code>number</code></td><td>Where the clips start, in quarters of the clock. Default: the first chord. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
 <tr><td><code>to</code></td><td><code>number</code></td><td>Where they end. Default: the end of the bar the last chord starts in. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
 <tr><td><code>beat</code></td><td><code>string</code></td><td>The stock beat for the drum track, by name in any case: Four on the floor, Backbeat, Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step, Twelve-eight or Ride swing. Default: Backbeat. An unknown name is refused and the error lists the names. <span style="color:var(--muted)">(1 to 40 characters)</span></td></tr>
+<tr><td><code>style</code></td><td><code>&quot;rock&quot; | &quot;ballad&quot; | &quot;disco&quot; | &quot;reggae&quot; | &quot;bossa&quot; | &quot;swing&quot;</code></td><td>A feel for the whole band: it picks the beat (unless `beat` names one), what the chord player does and how the bass moves. `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). The other parts (arpeggio, melody, strum, line) are the same in every style. <span style="color:var(--muted)">(one of &quot;rock&quot;, &quot;ballad&quot;, &quot;disco&quot;, &quot;reggae&quot;, &quot;bossa&quot;, &quot;swing&quot;)</span></td></tr>
 </table>
-<div>Result: <code>{ clock: ClockId; /** What was written, one entry per track. */ clips: Array&lt;{ track: TrackId; part: &quot;chords&quot; | &quot;arpeggio&quot; | &quot;melody&quot; | &quot;strum&quot; | &quot;line&quot; | &quot;bassFifths&quot; | &quot;beat&quot;; clip: Clip; }&gt;; }</code></div>
+<div>Result: <code>{ clock: ClockId; /** What was written, one entry per track. */ clips: Array&lt;{ track: TrackId; part: &quot;chords&quot; | &quot;arpeggio&quot; | &quot;melody&quot; | &quot;strum&quot; | &quot;line&quot; | &quot;bassFifths&quot; | &quot;beat&quot; | &quot;offbeat&quot; | &quot;stabs&quot; | &quot;bass&quot; | &quot;bassOctaves&quot; | &quot;bassWalk&quot;; clip: Clip; }&gt;; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">A beat under two bars of chords <span style="font-weight:400">(after clocks.writeChords)</span></div>
 <pre>await ms.clips.partsFromChords({ clock: &quot;a&quot; });</pre>
@@ -5368,6 +5369,126 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;clock&quot;: &quot;a&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The same chords as a disco track <span style="font-weight:400">(after clocks.writeChords)</span></div>
+<pre>await ms.clips.partsFromChords({ clock: &quot;a&quot;, style: &quot;disco&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.partsFromChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;,
+    &quot;style&quot;: &quot;disco&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;clip&quot;: {
+        &quot;id&quot;: &quot;c1&quot;,
+        &quot;lane&quot;: 0,
+        &quot;length&quot;: 8,
+        &quot;loop&quot;: 4,
+        &quot;muted&quot;: false,
+        &quot;name&quot;: &quot;Disco&quot;,
+        &quot;notes&quot;: [
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 36,
+            &quot;start&quot;: 0,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 42,
+            &quot;start&quot;: 0,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 46,
+            &quot;start&quot;: 0.5,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 36,
+            &quot;start&quot;: 1,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 38,
+            &quot;start&quot;: 1,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 42,
+            &quot;start&quot;: 1,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 46,
+            &quot;start&quot;: 1.5,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 36,
+            &quot;start&quot;: 2,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 42,
+            &quot;start&quot;: 2,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 46,
+            &quot;start&quot;: 2.5,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 36,
+            &quot;start&quot;: 3,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 1,
+            &quot;pitch&quot;: 38,
+            &quot;start&quot;: 3,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 42,
+            &quot;start&quot;: 3,
+            &quot;velocity&quot;: 0.8
+          },
+          {
+            &quot;length&quot;: 0.5,
+            &quot;pitch&quot;: 46,
+            &quot;start&quot;: 3.5,
+            &quot;velocity&quot;: 0.8
+          }
+        ],
+        &quot;pattern&quot;: {
+          &quot;cycle&quot;: 4,
+          &quot;text&quot;: &quot;bd*4, ~ sn ~ sn, [hh oh]*4&quot;
+        },
+        &quot;start&quot;: 0,
+        &quot;type&quot;: &quot;midi&quot;
+      },
+      &quot;part&quot;: &quot;beat&quot;,
+      &quot;track&quot;: &quot;drums&quot;
+    }
+  ],
+  &quot;clock&quot;: &quot;a&quot;
+}</pre></div></div>
 </section>
 <section class="m" id="clips.addEnding"><h3>clips.addEnding</h3><p class="sum">End the song: one last held chord on every track that plays.</p>
 <p class="desc">A sketch that just stops sounds unfinished. This writes an ending at the bar line after the last MIDI clip on the clock: every track that follows the clock and has MIDI clips gets one more clip, `bars` long. Pitched tracks strike the home chord once and hold it (`chord`), a part whose notes lie low holds the chord's root (`bass`), and drum tracks (trigger tracks, tracks with the Drum Machine, and tracks with Drum, Kit, Perc or Beat in their name) play one kick with a crash on the downbeat (`hit`, a pattern clip one bar long). The home chord is the tonic chord of the clock's key at that place; without a key it is the first chord on the chord lane. One undo step. The clips are named Ending and are ordinary clips to edit.</p>
@@ -13092,8 +13213,9 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock whose chords to write. Default: the first clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
 <tr><td><code>listen</code></td><td><code>boolean</code></td><td>Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false.</td></tr>
 <tr><td><code>band</code></td><td><code>boolean</code></td><td>Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`) and, where a name asks for one, a first effect chain (`tracks.effectsByName`; `effects` lists them), all inside the same undo step. With three or more such tracks nothing is added. Default false.</td></tr>
+<tr><td><code>style</code></td><td><code>&quot;rock&quot; | &quot;ballad&quot; | &quot;disco&quot; | &quot;reggae&quot; | &quot;bossa&quot; | &quot;swing&quot;</code></td><td>The feel of the sketch: the beat, what the chord player does and how the bass moves (`clips.partsFromChords` takes the same). `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). With `swing` the pitched tracks also get swung eighths (`project.swing`, a third of the way), since the ride already plays them that way. <span style="color:var(--muted)">(one of &quot;rock&quot;, &quot;ballad&quot;, &quot;disco&quot;, &quot;reggae&quot;, &quot;bossa&quot;, &quot;swing&quot;)</span></td></tr>
 </table>
-<div>Result: <code>{ clock: ClockId; /** The markers made for the named sections, in order. Empty when the chart names none. */ markers: Marker[]; /** The part each track got. */ parts: Array&lt;{ track: TrackId; part: &quot;chords&quot; | &quot;arpeggio&quot; | &quot;melody&quot; | &quot;strum&quot; | &quot;line&quot; | &quot;bassFifths&quot; | &quot;beat&quot;; }&gt;; /** The quarter of the clock where the chart ends. */ end: number; /** What was done, in order. */ steps: Array&lt;{ step: &quot;sounds&quot; | &quot;effects&quot; | &quot;setApart&quot; | &quot;fills&quot; | &quot;crashes&quot; | &quot;ending&quot; | &quot;dynamics&quot; | &quot;pans&quot; | &quot;levels&quot;; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }&gt;; findings: Array&lt;{ kind: &quot;noInstrument&quot; | &quot;mutedTrack&quot; | &quot;emptyTracks&quot; | &quot;noKey&quot; | &quot;noChords&quot; | &quot;outOfKey&quot; | &quot;noBass&quot; | &quot;lowClash&quot; | &quot;noTune&quot; | &quot;flatDynamics&quot; | &quot;noSections&quot; | &quot;emptySection&quot; | &quot;sameThroughout&quot; | &quot;noFills&quot; | &quot;abruptEnd&quot; | &quot;abruptStart&quot; | &quot;sameVerses&quot; | &quot;evenSections&quot; | &quot;evenFaders&quot; | &quot;allCentre&quot; | &quot;sameSound&quot;; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }&gt;; text: string; /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */ listening: boolean; /** The tracks `band` added, in order. Empty without it. */ added?: TrackId[]; /** The added tracks that also got a first effect chain by their names (`tracks.effectsByName`): the rack preset and its slot. Empty without `band`, and in a build without Faust. */ effects?: { id: TrackId; preset: string; slot: number; }[]; }</code></div>
+<div>Result: <code>{ clock: ClockId; /** The markers made for the named sections, in order. Empty when the chart names none. */ markers: Marker[]; /** The part each track got. */ parts: Array&lt;{ track: TrackId; part: &quot;chords&quot; | &quot;arpeggio&quot; | &quot;melody&quot; | &quot;strum&quot; | &quot;line&quot; | &quot;bassFifths&quot; | &quot;beat&quot; | &quot;offbeat&quot; | &quot;stabs&quot; | &quot;bass&quot; | &quot;bassOctaves&quot; | &quot;bassWalk&quot;; }&gt;; /** The quarter of the clock where the chart ends. */ end: number; /** What was done, in order. */ steps: Array&lt;{ step: &quot;sounds&quot; | &quot;effects&quot; | &quot;setApart&quot; | &quot;fills&quot; | &quot;crashes&quot; | &quot;ending&quot; | &quot;dynamics&quot; | &quot;pans&quot; | &quot;levels&quot;; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }&gt;; findings: Array&lt;{ kind: &quot;noInstrument&quot; | &quot;mutedTrack&quot; | &quot;emptyTracks&quot; | &quot;noKey&quot; | &quot;noChords&quot; | &quot;outOfKey&quot; | &quot;noBass&quot; | &quot;lowClash&quot; | &quot;noTune&quot; | &quot;flatDynamics&quot; | &quot;noSections&quot; | &quot;emptySection&quot; | &quot;sameThroughout&quot; | &quot;noFills&quot; | &quot;abruptEnd&quot; | &quot;abruptStart&quot; | &quot;sameVerses&quot; | &quot;evenSections&quot; | &quot;evenFaders&quot; | &quot;allCentre&quot; | &quot;sameSound&quot;; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }&gt;; text: string; /** A listen for the levels was started (`listen`): ask `tracks.listening` until it has finished. */ listening: boolean; /** The tracks `band` added, in order. Empty without it. */ added?: TrackId[]; /** The added tracks that also got a first effect chain by their names (`tracks.effectsByName`): the rack preset and its slot. Empty without `band`, and in a build without Faust. */ effects?: { id: TrackId; preset: string; slot: number; }[]; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
 <div class="lbl" style="margin-top:14px;font-weight:600">The band template plays a song of six sections <span style="font-weight:400">(after project.new, clocks.setKey)</span></div>
 <pre>await ms.project.fromChart({ text: &quot;Intro:\nG | C\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nOutro:\nC | G&quot; });</pre>

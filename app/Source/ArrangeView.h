@@ -45,7 +45,7 @@ public:
     // A first effect chain for every track without one, by the track's name.
     virtual void effectsByName() {}
     // A whole song from a chord chart on the empty tracks, in one undo step (the API's project.fromChart); logs what was made.
-    virtual void songFromChart(const juce::String& chart) { (void)chart; }
+    virtual void songFromChart(const juce::String& chart, const juce::String& style) { (void)chart, (void)style; }
     // Brings files (audio, Faust) into the project: onto `trackId` at
     // `seconds`, or onto new tracks when `trackId` is empty.
     virtual void importFiles(const juce::Array<juce::File>& files, const std::string& trackId, double seconds) = 0;

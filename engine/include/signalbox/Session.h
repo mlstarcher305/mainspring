@@ -980,9 +980,17 @@ public:
         std::string track, clip, part;
     };
     // `beat` names the stock beat for the drum track (StarterBeats.h, any
-    // case; fills are not offered); empty is the Backbeat.
+    // case; fills are not offered); empty is the Backbeat, or the style's.
+    // `style` picks the beat, what the chord player does and how the bass
+    // moves together: "rock" (or empty: backbeat, held chords, roots and
+    // fifths), "ballad" (half-time, held chords, held roots), "disco" (disco
+    // beat, chords on the offbeats, octaves), "reggae" (one drop, offbeat
+    // chords, held roots), "bossa" (bossa nova, a chord on every beat, roots
+    // and fifths) and "swing" (ride swing, a chord on every beat, a walking
+    // bass). An unknown style is an error. songStyles() lists them.
     std::vector<ChordPartClip> partsFromChords(const std::string& clockId, double from, double to, std::string& error,
-                                               const std::string& beat = {});
+                                               const std::string& beat = {}, const std::string& style = {});
+    static std::vector<std::string> songStyles();
     // An ending: at the bar line after the last MIDI clip on the clock, every
     // track that plays MIDI clips gets one last clip `bars` (1 to 8) long. The
     // pitched ones hold the home chord (the tonic chord of the key there, or

@@ -4609,6 +4609,62 @@ TEST_CASE("a song sketch in the long and the dance form names its sections and k
     CHECK(colours[3] != colours[4]);
 }
 
+TEST_CASE("a style picks the beat, the chord player's part and the bass's together") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string kit = s.addTrack(TrackKind::Midi, "Drum kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::string error;
+    double end = 0.0;
+    REQUIRE(s.writeChords(clock, "C F | G C", 0.0, end, error));
+    const size_t steps = s.history().undo.size();
+    struct Want {
+        const char* style;
+        const char* beat;
+        const char* chords;
+        const char* bass;
+    };
+    const Want wants[] = {{"", "Backbeat", "chords", "bassFifths"},   {"rock", "Backbeat", "chords", "bassFifths"},
+                          {"Ballad", "Half-time", "chords", "bass"},  {"disco", "Disco", "offbeat", "bassOctaves"},
+                          {"reggae", "One drop", "offbeat", "bass"},  {"bossa", "Bossa nova", "stabs", "bassFifths"},
+                          {"swing", "Ride swing", "stabs", "bassWalk"}};
+    for (const auto& want : wants) {
+        const auto written = s.partsFromChords(clock, -1.0, -1.0, error, {}, want.style);
+        REQUIRE_MESSAGE(written.size() == 4, want.style);
+        CHECK(s.history().undo.size() == steps + 1);
+        for (const auto& w : written) {
+            if (w.track == keys) CHECK(w.part == want.chords);
+            if (w.track == bass) CHECK(w.part == want.bass);
+            if (w.track == lead) CHECK(w.part == "melody");  // the tune is the same in every style
+            if (w.track != kit) continue;
+            CHECK(w.part == "beat");
+            for (const auto& t : s.state().tracks)
+                if (t.id == kit)
+                    for (const auto& c : t.clips)
+                        if (c.id == w.clip) CHECK(c.name == want.beat);
+        }
+        s.undo();
+    }
+    // A beat named beside the style wins over the style's own.
+    const auto own = s.partsFromChords(clock, -1.0, -1.0, error, "Motown", "reggae");
+    REQUIRE(own.size() == 4);
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) CHECK(t.clips.front().name == "Motown");
+    s.undo();
+    // A style nobody knows writes nothing, and the error lists the ones there are.
+    CHECK(s.partsFromChords(clock, -1.0, -1.0, error, {}, "polka").empty());
+    CHECK(error.find("bossa") != std::string::npos);
+    CHECK(s.history().undo.size() == steps);
+    CHECK(Session::songStyles().size() == 6);
+}
+
 TEST_CASE("parts from the chords fill every empty track of the clock") {
     using namespace signalbox;
     Session s;

@@ -163,9 +163,18 @@ const song = await sb.project.fromChart({ text: chart, band: true });
 console.log(song.added);   // the tracks it made, e.g. ['t3', 't4', 't5', 't6', 't7']
 ```
 
-In the app: copy the chart and pick **Sketch a song from the chord chart on the clipboard** (right-click
-the timeline; it is offered while no track has a clip). On a new project it adds the band; on a template
-it uses the tracks that are there.
+The same chart can come out in another feel. `style` is `rock` (the default), `ballad`, `disco`, `reggae`,
+`bossa` or `swing`: each brings its own beat, its own way of playing the chords and its own bass line, and
+`swing` swings the eighths as well.
+
+```js
+const tune = await sb.project.fromChart({ text: chart, band: true, style: 'swing' });
+console.log(tune.parts);   // the piano plays 'stabs', the bass 'bassWalk', the drums the ride swing beat
+```
+
+In the app: copy the chart and open **Sketch a song from the chord chart on the clipboard** (right-click
+the timeline; it is offered while no track has a clip), then pick the feel, from **As a rock song** to
+**As a swing tune**. On a new project it adds the band; on a template it uses the tracks that are there.
 
 ## A bridge and a lifted last chorus
 

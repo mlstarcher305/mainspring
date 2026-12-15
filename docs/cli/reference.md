@@ -1285,13 +1285,14 @@ signalbox clips from-chords drums --part bass
 Write a part from a clock's chords on every empty track that follows it.
 
 ```
-signalbox clips parts-from-chords [--clock <string>] [--from <number>] [--to <number>] [--beat <string>]
+signalbox clips parts-from-chords [--clock <string>] [--from <number>] [--to <number>] [--beat <string>] [--style <string>]
 ```
 
 - `--clock` (string): The clock whose chords to write. Default: the first clock.
 - `--from` (number): Where the clips start, in quarters of the clock. Default: the first chord.
 - `--to` (number): Where they end. Default: the end of the bar the last chord starts in.
 - `--beat` (string): The stock beat for the drum track, by name in any case: Four on the floor, Backbeat, Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step, Twelve-eight or Ride swing. Default: Backbeat. An unknown name is refused and the error lists the names.
+- `--style` ("rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing"): A feel for the whole band: it picks the beat (unless `beat` names one), what the chord player does and how the bass moves. `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). The other parts (arpeggio, melody, strum, line) are the same in every style.
 
 Example, a beat under two bars of chords:
 
@@ -2415,13 +2416,14 @@ signalbox project finish
 Sketch a whole song from a chord chart, on the tracks that are there.
 
 ```
-signalbox project from-chart <text> [--clock <string>] [--listen] [--band]
+signalbox project from-chart <text> [--clock <string>] [--listen] [--band] [--style <string>]
 ```
 
 - `<text>` (string): The chart, a row or a section name per line. A first line with the key, the tempo in BPM and the meter is honoured.
 - `--clock` (string): The clock whose chords to write. Default: the first clock.
 - `--listen` (boolean): Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false.
 - `--band` (boolean): Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`) and, where a name asks for one, a first effect chain (`tracks.effectsByName`; `effects` lists them), all inside the same undo step. With three or more such tracks nothing is added. Default false.
+- `--style` ("rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing"): The feel of the sketch: the beat, what the chord player does and how the bass moves (`clips.partsFromChords` takes the same). `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). With `swing` the pitched tracks also get swung eighths (`project.swing`, a third of the way), since the ride already plays them that way.
 
 Example, the band template plays a song of six sections:
 

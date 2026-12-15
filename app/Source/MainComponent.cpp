@@ -1715,11 +1715,11 @@ void MainComponent::effectsByName() {
     }
 }
 
-void MainComponent::songFromChart(const juce::String& chart) {
+void MainComponent::songFromChart(const juce::String& chart, const juce::String& style) {
     if (!api_) return;
     try {
         api::CallContext ctx;
-        const api::json made = api_->api().call("project.fromChart", api::json{{"text", chart.toStdString()}, {"listen", true}, {"band", true}}, ctx);
+        const api::json made = api_->api().call("project.fromChart", api::json{{"text", chart.toStdString()}, {"listen", true}, {"band", true}, {"style", style.toStdString()}}, ctx);
         const int sections = static_cast<int>(made["markers"].size()), parts = static_cast<int>(made["parts"].size());
         const int added = made.contains("added") ? static_cast<int>(made["added"].size()) : 0;
         log("Sketched a song: " + juce::String(sections) + (sections == 1 ? " section, " : " sections, ") + juce::String(parts) + (parts == 1 ? " part" : " parts") +

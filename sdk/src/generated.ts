@@ -2779,6 +2779,8 @@ export interface ClipsPartsFromChordsParams {
   to?: number;
   /** The stock beat for the drum track, by name in any case: Four on the floor, Backbeat, Half-time, Boom bap, Shuffle, Breakbeat, Trap, Bossa nova, One drop, Disco, Dembow, Motown, Two-step, Twelve-eight or Ride swing. Default: Backbeat. An unknown name is refused and the error lists the names. */
   beat?: string;
+  /** A feel for the whole band: it picks the beat (unless `beat` names one), what the chord player does and how the bass moves. `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). The other parts (arpeggio, melody, strum, line) are the same in every style. */
+  style?: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing";
 }
 
 /** Result of clips.partsFromChords. */
@@ -2787,7 +2789,7 @@ export type ClipsPartsFromChordsResult = {
   /** What was written, one entry per track. */
   clips: Array<{
     track: TrackId;
-    part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat";
+    part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk";
     clip: Clip;
   }>;
 };
@@ -3824,6 +3826,8 @@ export interface ProjectFromChartParams {
   listen?: boolean;
   /** Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`) and, where a name asks for one, a first effect chain (`tracks.effectsByName`; `effects` lists them), all inside the same undo step. With three or more such tracks nothing is added. Default false. */
   band?: boolean;
+  /** The feel of the sketch: the beat, what the chord player does and how the bass moves (`clips.partsFromChords` takes the same). `rock` (the default) is a backbeat, held chords and a bass on roots and fifths; `ballad` a half-time beat, held chords and held roots (`bass`); `disco` the disco beat, chords on the offbeats (`offbeat`) and a bass in octaves (`bassOctaves`); `reggae` a one drop, offbeat chords and held roots; `bossa` a bossa nova beat, a chord on every beat (`stabs`) and roots and fifths; `swing` the ride swing beat, a chord on every beat and a walking bass (`bassWalk`). With `swing` the pitched tracks also get swung eighths (`project.swing`, a third of the way), since the ride already plays them that way. */
+  style?: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing";
 }
 
 /** Result of project.fromChart. */
@@ -3834,7 +3838,7 @@ export type ProjectFromChartResult = {
   /** The part each track got. */
   parts: Array<{
     track: TrackId;
-    part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat";
+    part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat" | "offbeat" | "stabs" | "bass" | "bassOctaves" | "bassWalk";
   }>;
   /** The quarter of the clock where the chart ends. */
   end: number;
