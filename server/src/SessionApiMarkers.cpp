@@ -539,6 +539,15 @@ void SessionApi::bindMarkers() {
         for (const auto& r : rows) sections.push_back(json{{"marker", r.marker}, {"name", r.name}, {"out", r.tracks}});
         return json{{"clips", clips}, {"sections", sections}};
     });
+    api_.on("markers.dynamicsByName", [this](const json&, CallContext&) {
+        std::vector<Session::SectionLevel> rows;
+        std::string error;
+        const int notes = session_.dynamicsBySectionNames(rows, error);
+        if (notes < 0) throw ApiError(errc::InvalidValue, error);
+        json sections = json::array();
+        for (const auto& r : rows) sections.push_back(json{{"marker", r.marker}, {"name", r.name}, {"gain", r.gain}});
+        return json{{"notes", notes}, {"sections", sections}};
+    });
     api_.on("markers.insertSection", [this, find](const json& p, CallContext&) {
         const std::string before = p["before"].get<std::string>();
         find(before);
@@ -570,6 +579,17 @@ void SessionApi::bindMarkers() {
         std::vector<Session::ClipRef> written;
         std::string error;
         if (session_.fillBeforeSections(id, trackId, fill, written, error) < 0) throw ApiError(errc::InvalidValue, error);
+        json clips = json::array();
+        for (const auto& w : written) clips.push_back(clipById(w.track, w.clip));
+        return json{{"track", written.empty() ? json(nullptr) : json(written.front().track)}, {"clips", clips}};
+    });
+    api_.on("markers.crash", [this, find](const json& p, CallContext&) {
+        const std::string id = p.value("id", std::string());
+        if (!id.empty()) find(id);
+        const std::string trackId = p.contains("track") ? track(session_.state(), p["track"]).id : std::string();
+        std::vector<Session::ClipRef> written;
+        std::string error;
+        if (session_.crashOnSections(id, trackId, written, error) < 0) throw ApiError(errc::InvalidValue, error);
         json clips = json::array();
         for (const auto& w : written) clips.push_back(clipById(w.track, w.clip));
         return json{{"track", written.empty() ? json(nullptr) : json(written.front().track)}, {"clips", clips}};

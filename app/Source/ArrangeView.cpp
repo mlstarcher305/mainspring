@@ -1442,6 +1442,19 @@ private:
                 safe->owner_.repaint();
             });
             menu.addSubMenu("Add a drum fill before this section", fills, open && !drums.empty() && marker.seconds > 1e-3);
+            // A crash cymbal where a section starts: this one, or every one the drums come in on.
+            juce::PopupMenu crashes;
+            for (const bool every : {false, true})
+                crashes.addItem(every ? "Every section's first beat" : "This section's first beat", [safe, marker, drums, every] {
+                    if (!safe) return;
+                    std::vector<signalbox::Session::ClipRef> written;
+                    std::string error;
+                    const int made = safe->owner_.host_.session().crashOnSections(every ? std::string() : marker.id, drums, written, error);
+                    if (made < 0) safe->owner_.host_.log("Crash: " + juce::String(error));
+                    else if (made == 0) safe->owner_.host_.log("Every section the drums start already has a crash");
+                    safe->owner_.repaint();
+                });
+            menu.addSubMenu("A crash cymbal on", crashes, open && !drums.empty());
         {
             // The other way to set a section up: everything, or only the drums, stops just before it.
             juce::PopupMenu breaks;
@@ -5141,6 +5154,18 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                 safe->host_.log(known ? "The sections are already arranged by their names" : "No section is called Intro, Verse, Bridge or Outro to go by");
             }
             else safe->host_.log("Parts now sit out in " + juce::String(static_cast<int>(rows.size())) + (rows.size() == 1 ? " section" : " sections"));
+            safe->repaint();
+        });
+        // The same idea for how hard the sections play: verses under the choruses, the intro and bridge lower still.
+    if (!host_.session().markers().empty())
+        m.addItem("Play the sections softer or louder by their names", open, false, [safe] {
+            if (!safe) return;
+            std::vector<signalbox::Session::SectionLevel> rows;
+            std::string error;
+            const int notes = safe->host_.session().dynamicsBySectionNames(rows, error);
+            if (notes < 0) safe->host_.log("Dynamics: " + juce::String(error));
+            else if (notes == 0) safe->host_.log("The sections already sit at their levels");
+            else safe->host_.log("Set the level of " + juce::String(static_cast<int>(rows.size())) + (rows.size() == 1 ? " section" : " sections") + " by name");
             safe->repaint();
         });
     // A bar of clicks on the drum track before the song starts; everything moves a bar later.

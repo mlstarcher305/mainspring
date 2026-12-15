@@ -1148,6 +1148,11 @@ public:
     // `error` when the marker, track or fill is unknown, there is no drum
     // track, or no marker has a bar before it.
     int fillBeforeSections(const std::string& markerId, const std::string& trackId, int fill, std::vector<ClipRef>& out, std::string& error);
+    /// A crash cymbal on the first beat of a section (`markerId`), or of every section where the drums come
+    /// in on that beat (empty). The drum track is `trackId`, or the first drum track. What the drums play in
+    /// that beat stays under the crash, in a one-beat clip named "Crash". Returns the clips written: 0, with
+    /// no undo step, when every section already starts with one; -1 with `error` on a refusal.
+    int crashOnSections(const std::string& markerId, const std::string& trackId, std::vector<ClipRef>& out, std::string& error);
     // A turnaround before a section: the last bar of the first clock before
     // the marker gets the dominant seventh of the chord the section starts on
     // (the chord sounding at the marker, or without chords the tonic of the
@@ -1226,6 +1231,18 @@ public:
         std::vector<std::string> tracks;
     };
     int arrangeBySectionNames(std::vector<SectionSitOut>& out, std::string& error);
+    // Sets how hard each section plays by its name: the choruses (and any section whose name has no rule) are
+    // the measure, and an Intro, Verse, Pre-chorus, Build, Bridge, Breakdown or Outro has its note velocities
+    // scaled so that it sits a set step below them. Only plain notes move; clips written as a pattern stay.
+    // A section already within a few percent of its level is left, so a second run changes nothing. One undo
+    // step, "Dynamics by section name". `out` gets a row per section changed. Returns the notes changed: 0
+    // when every section already sits right, -1 with `error` when no section name has a rule or no section
+    // at full level has notes.
+    struct SectionLevel {
+        std::string marker, name;
+        double gain = 1.0;
+    };
+    int dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string& error);
     // Whether arrangeBySectionNames has a rule for a section of this name.
     static bool sectionNameSitsOut(const std::string& name);
     // Moves the whole song to another key: every clock's key, key changes and

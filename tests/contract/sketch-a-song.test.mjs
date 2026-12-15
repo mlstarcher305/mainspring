@@ -1,6 +1,6 @@
 // The script of docs/guides/sketch-a-song.md, call for call: a template, a chord chart, a part on every
 // track, a whole song from the one section, a break, an ending and a first stereo picture; then the
-// guide's second route, from a whole chart.
+// guide's second route, from a whole chart, and its finishing touches.
 // SPDX-License-Identifier: MIT
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -104,4 +104,32 @@ test('the guide\'s whole chart becomes chords, sections, parts and an arrangemen
     // With the key set, the same intro can be typed by the chords' places in it.
     const numerals = await ok(s, 'clocks.writeChart', { clock, text: 'Intro:\nI | IV' });
     assert.deepEqual(numerals.clock.chords.slice(0, 2).map((c) => c.name), ['G', 'C']);
+  }));
+
+test('the guide\'s finishing touches: fills, crashes, levels by section name and an ending', () =>
+  withServer([], async (s) => {
+    const chart = ['Intro:', 'G | C', 'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em',
+                   'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em', 'Outro:', 'C | G'].join('\n');
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.setKey', { clock, root: 7, scale: 'major' });
+    await ok(s, 'clocks.writeChart', { clock, text: chart });
+    await ok(s, 'clips.partsFromChords', { clock });
+    await ok(s, 'markers.arrangeByName', {});
+    const before = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
+    for (const kind of ['flatDynamics', 'noFills', 'abruptEnd']) assert.ok(before.includes(kind), kind);
+
+    const fills = await ok(s, 'markers.fillBefore', {});
+    assert.deepEqual(fills.clips.map((c) => c.start), [4, 20, 36, 52, 68], 'the bar before each section');
+    const crashes = await ok(s, 'markers.crash', {});
+    // The drums sit out of the intro and the outro, so the crashes mark the verses and choruses.
+    assert.deepEqual(crashes.clips.map((c) => c.start), [8, 24, 40, 56]);
+    const levels = await ok(s, 'markers.dynamicsByName', {});
+    assert.deepEqual(levels.sections.map((x) => x.name), ['Intro', 'Verse', 'Verse', 'Outro']);
+    assert.ok(levels.sections.every((x) => x.gain > 0.7 && x.gain < 0.9));
+    const ending = await ok(s, 'clips.addEnding', { clock });
+    assert.equal(ending.from, 80);
+    const after = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
+    // What is left is the audio track nobody has recorded on yet.
+    assert.deepEqual(after, ['emptyTracks']);
   }));

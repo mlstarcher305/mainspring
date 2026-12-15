@@ -17769,6 +17769,90 @@ await ms.markers.fillBefore();
 // error 1004
 ```
 
+### markers.crash
+
+Put a crash cymbal on the first beat of a section, or of every section. The other half of announcing a section: after the fill, the crash. On a drum track the first beat after the marker gets a crash cymbal (note 49), and what the drums already played in that beat stays under it, in a one-beat clip named Crash; the rest of the track is untouched. With no `id` every marker gets one where the drums come in on that beat, so an intro without drums stays quiet, and a section that already starts with a crash is left alone: `clips` is then empty, `track` null and nothing changes. `track` is a trigger track or one with the Drum Machine; left out, the first such track is taken. One undo step. The app has this on a marker's menu as A crash cymbal on. Refused when there is no drum track, when `track` is not one, or when the one section named by `id` already starts with a crash. `markers.fillBefore` writes the fill that leads into it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | no | The marker whose section starts with the crash. Left out: every marker where the drums play on the first beat. (1 to 64 characters) |
+| `track` | `TrackId` | no | The drum track. Left out: the first trigger track or track with the Drum Machine. (1 to 64 characters) |
+
+Result: `{ /** The drum track the crashes went on; null when none was written. */ track: string | null; /** The one-beat clips written, in order. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A crash where the chorus starts (after tracks.add, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.crash({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.crash",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c4",
+      "lane": 0,
+      "length": 1,
+      "muted": false,
+      "name": "Crash",
+      "notes": [
+        {
+          "length": 0.5,
+          "pitch": 36,
+          "start": 0,
+          "velocity": 0.7
+        },
+        {
+          "length": 1,
+          "pitch": 49,
+          "start": 0,
+          "velocity": 0.8
+        }
+      ],
+      "start": 8,
+      "type": "midi"
+    }
+  ],
+  "track": "t3"
+}
+```
+
+Example, Without a drum track it is refused (after markers.add):
+
+```ts
+await ms.markers.crash();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.crash",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### markers.turnaround
 
 Turn the bar before a section to the chord that pulls into it. The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).
@@ -18236,6 +18320,67 @@ await ms.markers.arrangeByName();
   "jsonrpc": "2.0",
   "id": 1,
   "method": "markers.arrangeByName",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
+### markers.dynamicsByName
+
+Set how hard each section plays by what the section is called. A song whose every section is played at one strength sounds flat however it is arranged. This reads the section names (the word each starts with, in any case) and sets the note velocities to match: the choruses are the measure, as is any section whose name says nothing (a Chorus, Refrain, Hook or Drop is never changed), a Pre-chorus or Build plays at 0.9 of them, a Verse at 0.82, a Bridge at 0.78, an Intro, Outro or Ending at 0.75 and a Breakdown or Break at 0.72. Each such section's notes are scaled by one `gain`, so the accents inside it keep their shape, as `markers.scaleVelocities` does for one section. A section already within a few percent of its level is left alone, so calling it again changes nothing: `notes` is then 0 and no undo step is made. Only plain notes move: clips written as a pattern stay as they are, and so do audio clips. One undo step. The app has this on the timeline's menu as Play the sections softer or louder by their names. Refused when no section name has a level below the chorus's, or when no section at full level holds notes to measure against. `markers.arrangeByName` is the companion that lets parts sit out.
+
+No parameters.
+
+Result: `{ /** How many notes changed. */ notes: number; /** The sections that changed, in song order. */ sections: { marker: MarkerId; name: string; /** What the section's velocities were multiplied by. */ gain: number; }[]; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The verse comes down under the chorus (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.dynamicsByName();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.dynamicsByName",
+  "params": {}
+}
+```
+
+```json
+{
+  "notes": 1,
+  "sections": [
+    {
+      "gain": 0.82,
+      "marker": "m1",
+      "name": "Verse"
+    }
+  ]
+}
+```
+
+Example, A song without sections is refused:
+
+```ts
+await ms.markers.dynamicsByName();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.dynamicsByName",
   "params": {}
 }
 ```

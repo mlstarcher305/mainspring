@@ -9018,6 +9018,40 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "crash",
+    "method": "markers.crash",
+    "summary": "Put a crash cymbal on the first beat of a section, or of every section.",
+    "description": "The other half of announcing a section: after the fill, the crash. On a drum track the first beat after the marker gets a crash cymbal (note 49), and what the drums already played in that beat stays under it, in a one-beat clip named Crash; the rest of the track is untouched. With no `id` every marker gets one where the drums come in on that beat, so an intro without drums stays quiet, and a section that already starts with a crash is left alone: `clips` is then empty, `track` null and nothing changes. `track` is a trigger track or one with the Drum Machine; left out, the first such track is taken. One undo step. The app has this on a marker's menu as A crash cymbal on. Refused when there is no drum track, when `track` is not one, or when the one section named by `id` already starts with a crash. `markers.fillBefore` writes the fill that leads into it.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The marker whose section starts with the crash. Left out: every marker where the drums play on the first beat."
+      },
+      {
+        "name": "track",
+        "flag": "track",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The drum track. Left out: the first trigger track or track with the Drum Machine."
+      }
+    ],
+    "example": {
+      "name": "A crash where the chorus starts",
+      "argv": [
+        "markers",
+        "crash",
+        "--id",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "turnaround",
     "method": "markers.turnaround",
     "summary": "Turn the bar before a section to the chord that pulls into it.",
@@ -9208,6 +9242,21 @@ export const commands = [
       "argv": [
         "markers",
         "arrange-by-name"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "dynamics-by-name",
+    "method": "markers.dynamicsByName",
+    "summary": "Set how hard each section plays by what the section is called.",
+    "description": "A song whose every section is played at one strength sounds flat however it is arranged. This reads the section names (the word each starts with, in any case) and sets the note velocities to match: the choruses are the measure, as is any section whose name says nothing (a Chorus, Refrain, Hook or Drop is never changed), a Pre-chorus or Build plays at 0.9 of them, a Verse at 0.82, a Bridge at 0.78, an Intro, Outro or Ending at 0.75 and a Breakdown or Break at 0.72. Each such section's notes are scaled by one `gain`, so the accents inside it keep their shape, as `markers.scaleVelocities` does for one section. A section already within a few percent of its level is left alone, so calling it again changes nothing: `notes` is then 0 and no undo step is made. Only plain notes move: clips written as a pattern stay as they are, and so do audio clips. One undo step. The app has this on the timeline's menu as Play the sections softer or louder by their names. Refused when no section name has a level below the chorus's, or when no section at full level holds notes to measure against. `markers.arrangeByName` is the companion that lets parts sit out.",
+    "params": [],
+    "example": {
+      "name": "The verse comes down under the chorus",
+      "argv": [
+        "markers",
+        "dynamics-by-name"
       ]
     }
   },

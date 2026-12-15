@@ -104,6 +104,13 @@ Right-click a marker:
   do not start alike. It is one undo step. Over the API both are `markers.fillBefore`: with a marker's `id`
   for one fill (and `fill`: `snareRoll`, `tomRun`, `buildUp` or `lastBeat`), without one for the whole song;
   `track` names the drum track. It returns the pattern clips it wrote.
+- **A crash cymbal on** puts a crash on the first beat of this section, or of every section, on the same
+  drum track the fills use. What the drums already played in that beat stays under the crash; the two are
+  written together as a one-beat clip named Crash, so it is easy to find and to delete. **Every section's
+  first beat** skips the sections the drums do not start (an intro without drums stays quiet) and the ones
+  that already begin with a crash, so it can be run again after the song changes. It is one undo step. Over
+  the API: `markers.crash {id?, track?}`, which returns the clips it wrote (none when there was nothing to
+  do).
 - **Export this section...** asks for a file and renders just that stretch of the mix to it, with the
   section's name in the suggested file name. It is the mix as File > Export Mix writes it, cut at the
   section's ends with no tail, so a section that loops cleanly in the song loops cleanly as a file. Over the
@@ -138,6 +145,15 @@ Right-click a marker:
   song typed with **Type the song's sections** or pasted as a chord chart gives a first arrangement to
   shape by hand with **Tracks in this section**. Over the API this is `markers.arrangeByName` with no
   parameters; it returns `clips` (how many it muted) and `sections`, each with the tracks sent `out`.
+- **Play the sections softer or louder by their names** is its companion for how hard the parts play. The
+  choruses are the measure (a Chorus, Refrain, Hook or Drop, and any section whose name says nothing, is
+  never changed); a Pre-chorus or Build is set to nine tenths of them, a Verse to about four fifths, a
+  Bridge, Intro, Outro or Ending to about three quarters and a Breakdown a little lower. Each section's
+  notes are scaled together, so its accents keep their shape, and a section that already sits at its level
+  is left alone: running it twice changes nothing the second time. Only plain notes move; a clip written as
+  a pattern keeps its text. One undo step. Over the API this is `markers.dynamicsByName` with no parameters;
+  it returns `notes` (how many changed) and `sections`, each with the `gain` its velocities were multiplied
+  by. **Play this section** on a marker's menu does one section by hand.
 - **Insert a section before this one** opens 1, 2, 4, 8 or 16 empty bars where the marker is: the marker
   and everything after it move later on every track, and a new marker called Section starts the gap, ready
   to be renamed and filled. This is how a bridge or a longer intro gets its room. Over the API this is

@@ -472,6 +472,98 @@ int Session::arrangeBySectionNames(std::vector<SectionSitOut>& out, std::string&
     return clips;
 }
 
+namespace {
+// How loud a section plays beside the chorus, by the word its name starts with. 1 is the measure.
+struct LevelRule {
+    const char* word;
+    double level;
+};
+constexpr LevelRule kLevelRules[] = {{"intro", 0.75},  {"verse", 0.82}, {"pre", 0.9},    {"build", 0.9},   {"chorus", 1.0}, {"refrain", 1.0},
+                                     {"hook", 1.0},    {"drop", 1.0},   {"bridge", 0.78}, {"breakdown", 0.72}, {"break", 0.72},
+                                     {"outro", 0.75},  {"ending", 0.75}};
+const LevelRule* levelRule(const std::string& name) {
+    std::string lower;
+    for (char ch : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    for (const auto& r : kLevelRules)
+        if (lower.rfind(r.word, 0) == 0) return &r;
+    return nullptr;
+}
+}  // namespace
+
+int Session::dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string& error) {
+    out.clear();
+    struct Planned {
+        MarkerInfo marker;
+        double from, to, level, mean;
+        int notes;
+    };
+    std::vector<Planned> sections;
+    auto sorted = markers_;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+    bool anyRule = false;
+    for (const auto& m : sorted) {
+        double a = 0.0, b = 0.0;
+        if (!sectionRange(m.id, a, b) || b - a < 1e-6) continue;
+        const LevelRule* rule = levelRule(m.name);
+        Planned p{m, a, b, rule ? rule->level : 1.0, 0.0, 0};
+        anyRule = anyRule || (rule && rule->level < 1.0);
+        // The section's own loudness: the mean velocity of the plain notes that start in it.
+        double sum = 0.0;
+        for (const auto& t : tracks_) {
+            const double qa = quarterAt(t.clock, a), qb = quarterAt(t.clock, b);
+            for (const auto& c : t.clips) {
+                if (c.type != Clip::Type::Midi || c.muted || !c.pattern.empty() || c.start >= qb || c.start + c.length <= qa) continue;
+                std::vector<ClipNote> notes;
+                std::vector<ClipControl> controls;
+                heardContent(c, notes, controls);
+                for (const auto& n : notes) {
+                    const double on = c.start + n.start;
+                    if (on < qa - 1e-6 || on >= qb - 1e-6) continue;
+                    sum += n.velocity;
+                    ++p.notes;
+                }
+            }
+        }
+        if (p.notes > 0) p.mean = sum / p.notes;
+        sections.push_back(p);
+    }
+    if (!anyRule) {
+        error = "No section is called Intro, Verse, Bridge or Outro to go by";
+        return -1;
+    }
+    // The measure: how hard the sections at full level play (the choruses, and any section without a rule).
+    double sum = 0.0;
+    int count = 0;
+    for (const auto& p : sections)
+        if (p.level >= 1.0 && p.notes > 0) sum += p.mean * p.notes, count += p.notes;
+    if (count == 0) {
+        error = "The song needs a Chorus with notes in it to measure the other sections against";
+        return -1;
+    }
+    const double full = sum / count;
+    struct Change {
+        Planned section;
+        double gain;
+    };
+    std::vector<Change> changes;
+    for (const auto& p : sections) {
+        if (p.level >= 1.0 || p.notes == 0 || !(p.mean > 1e-6)) continue;
+        const double gain = std::clamp(full * p.level / p.mean, 0.25, 2.0);
+        if (std::abs(gain - 1.0) < 0.04) continue;
+        changes.push_back({p, gain});
+    }
+    if (changes.empty()) return 0;  // already shaped: no undo step
+    EditScope editScope(*this, "Dynamics by section name");
+    int notes = 0;
+    for (const auto& c : changes) {
+        const int n = shapeSectionVelocities(c.section.from, c.section.to, c.gain, c.gain, "Dynamics by section name");
+        if (n <= 0) continue;
+        notes += n;
+        out.push_back({c.section.marker.id, c.section.marker.name, c.gain});
+    }
+    return notes;
+}
+
 std::string Session::insertSection(const std::string& beforeMarkerId, int bars, const std::string& name, std::string& error) {
     const MarkerInfo* before = nullptr;
     for (const auto& m : markers_)
@@ -795,6 +887,88 @@ int Session::fillBeforeSections(const std::string& markerId, const std::string& 
         setClipPattern(drums, clip, fills[fill >= 0 ? static_cast<size_t>(fill) : turn % fills.size()], bar.length, ignored);
         out.push_back({drums, clip});
         ++turn;
+    }
+    return static_cast<int>(out.size());
+}
+
+int Session::crashOnSections(const std::string& markerId, const std::string& trackId, std::vector<ClipRef>& out, std::string& error) {
+    out.clear();
+    std::vector<double> places;
+    for (const auto& m : markers_)
+        if (markerId.empty() || m.id == markerId) places.push_back(m.seconds);
+    if (places.empty()) {
+        error = markerId.empty() ? "There are no markers to go by" : "No marker '" + markerId + "'";
+        return -1;
+    }
+    std::sort(places.begin(), places.end());
+    const auto isDrums = [this](const TrackModel& t) { return t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id)); };
+    const TrackModel* track = nullptr;
+    for (const auto& t : tracks_)
+        if (!track && (trackId.empty() ? isDrums(t) : t.id == trackId)) track = &t;
+    if (!track) {
+        error = trackId.empty() ? "There is no drum track to play a crash" : "No track '" + trackId + "'";
+        return -1;
+    }
+    if (!isDrums(*track)) {
+        error = "A crash goes on a drum track: a trigger track or one with the Drum Machine";
+        return -1;
+    }
+    const std::string drums = track->id, clock = track->clock;
+    std::shared_ptr<const TimeMap> map;
+    for (const auto& info : state().clocks)
+        if (info.id == clock) map = info.map;
+    // What the drums play in the first beat of each section stays, under the crash.
+    struct Beat {
+        double start;
+        std::vector<ClipNote> notes;
+    };
+    std::vector<Beat> beats;
+    const int kCrash = 49, kCrashTwo = 57;
+    for (const double seconds : places) {
+        double q = quarterAt(clock, seconds);
+        if (map) {
+            const double line = map->nextBarAtOrAfter(q - 1e-6);
+            if (std::abs(line - q) < 1e-6) q = line;
+        }
+        Beat beat{q, {}};
+        bool crashed = false;
+        for (const auto& c : track->clips) {
+            if (c.type != Clip::Type::Midi || c.muted || c.start >= q + 1.0 || c.start + c.length <= q) continue;
+            std::vector<ClipNote> notes;
+            std::vector<ClipControl> controls;
+            heardContent(c, notes, controls);
+            for (auto n : notes) {
+                const double on = c.start + n.start;
+                if (on < q - 1e-6 || on >= q + 1.0 - 1e-6) continue;
+                if ((n.pitch == kCrash || n.pitch == kCrashTwo) && on < q + 0.05) crashed = true;
+                n.start = std::max(0.0, on - q);
+                n.length = std::min(n.length, 1.0 - n.start);
+                beat.notes.push_back(n);
+            }
+        }
+        // Every section at once: only where the drums come in on the first beat, and not twice.
+        if (crashed || (markerId.empty() && beat.notes.empty())) continue;
+        beats.push_back(std::move(beat));
+    }
+    if (beats.empty()) {
+        if (!markerId.empty()) error = "This section already starts with a crash";
+        return markerId.empty() ? 0 : -1;
+    }
+    EditScope editScope(*this, beats.size() == 1 ? "Add a crash" : "Add crashes");
+    for (auto& beat : beats) {
+        float loudest = 0.0f;
+        for (const auto& n : beat.notes) loudest = std::max(loudest, n.velocity);
+        ClipNote crash;
+        crash.start = 0.0;
+        crash.length = 1.0;
+        crash.pitch = kCrash;
+        crash.velocity = std::clamp(std::max(loudest, 0.8f), 0.05f, 1.0f);
+        beat.notes.push_back(crash);
+        clearTime({drums}, secondsAt(clock, beat.start), secondsAt(clock, beat.start + 1.0));
+        const std::string clip = addMidiClip(drums, beat.start, 1.0, beat.notes);
+        if (clip.empty()) continue;
+        renameClip(drums, clip, "Crash");
+        out.push_back({drums, clip});
     }
     return static_cast<int>(out.size());
 }

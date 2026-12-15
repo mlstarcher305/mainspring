@@ -199,3 +199,40 @@ test('parts sit out by what the sections are called', () =>
     assert.equal((await pieces(s, bass)).length, 1);
     assert.equal((await pieces(s, lead)).length, 1);
   }));
+
+test('dynamics by section name set the verse and the intro under the chorus', () =>
+  withServer([], async (s) => {
+    assert.equal((await s.rpc('markers.dynamicsByName', {})).error?.code, 1004);  // no sections
+    const notes = [];
+    for (let i = 0; i < 24; i++) notes.push({ start: i, length: 0.5, pitch: 60, velocity: 0.8 });
+    const clip = await ok(s, 'clips.addMidi', { track: 'drums', start: 0, length: 24, notes });
+    await ok(s, 'markers.add', { seconds: 0, name: 'Intro' });
+    await ok(s, 'markers.add', { seconds: 4, name: 'Verse 1' });    // quarter 8 at 120 BPM
+    const solo = await ok(s, 'markers.add', { seconds: 8, name: 'Solo' });  // quarter 16: a name without a level
+    assert.equal(clip.notes.length, 24);
+
+    const done = await ok(s, 'markers.dynamicsByName', {});
+    assert.equal(done.notes, 16);
+    assert.deepEqual(done.sections.map((x) => [x.name, Math.round(x.gain * 100)]), [['Intro', 75], ['Verse 1', 82]]);
+    const heard = [];
+    for (const c of (await ok(s, 'tracks.get', { track: 'drums' })).clips)
+      for (const n of c.notes) {
+        const offset = c.offset ?? 0;
+        if (n.start >= offset - 1e-6 && n.start < offset + c.length - 1e-6) heard.push([c.start + n.start - offset, n.velocity]);
+      }
+    heard.sort((a, b) => a[0] - b[0]);
+    assert.equal(heard.length, 24);
+    assert.ok(Math.abs(heard[0][1] - 0.6) < 1e-6);
+    assert.ok(Math.abs(heard[8][1] - 0.656) < 1e-6);
+    assert.ok(Math.abs(heard[16][1] - 0.8) < 1e-6);
+
+    // Already shaped: nothing changes and there is no second undo step.
+    assert.deepEqual(await ok(s, 'markers.dynamicsByName', {}), { notes: 0, sections: [] });
+    await ok(s, 'project.undo', {});
+    const back = (await ok(s, 'tracks.get', { track: 'drums' })).clips;
+    assert.ok(back.every((c) => c.notes.every((n) => Math.abs(n.velocity - 0.8) < 1e-6)));
+
+    // Without a section at full level that has notes there is nothing to measure against.
+    await ok(s, 'markers.update', { id: solo.id, name: 'Outro' });
+    assert.equal((await s.rpc('markers.dynamicsByName', {})).error?.code, 1004);
+  }));

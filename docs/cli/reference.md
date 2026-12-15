@@ -4004,6 +4004,23 @@ Example, a tom run into the chorus:
 signalbox markers fill-before --id m1 --fill tomRun
 ```
 
+### signalbox markers crash
+
+Put a crash cymbal on the first beat of a section, or of every section.
+
+```
+signalbox markers crash [--id <string>] [--track <string>]
+```
+
+- `--id` (string): The marker whose section starts with the crash. Left out: every marker where the drums play on the first beat.
+- `--track` (string): The drum track. Left out: the first trigger track or track with the Drum Machine.
+
+Example, a crash where the chorus starts:
+
+```sh
+signalbox markers crash --id m1
+```
+
 ### signalbox markers turnaround
 
 Turn the bar before a section to the chord that pulls into it.
@@ -4102,6 +4119,20 @@ Example, the bass waits for the chorus:
 
 ```sh
 signalbox markers arrange-by-name
+```
+
+### signalbox markers dynamics-by-name
+
+Set how hard each section plays by what the section is called.
+
+```
+signalbox markers dynamics-by-name
+```
+
+Example, the verse comes down under the chorus:
+
+```sh
+signalbox markers dynamics-by-name
 ```
 
 ## mixer

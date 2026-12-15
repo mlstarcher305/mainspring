@@ -136,6 +136,29 @@ In the app the same three steps are **Paste a chord chart here**, **Write a part
 (both on a chord's menu) and **Let parts sit out by section name** (right-click the timeline). With a key
 set, the chart can be written by the chords' places in the key instead: `I | IV` for the intro above.
 
+## Finishing touches
+
+An arrangement made this way still plays like a machine: every note at one strength, the drums running
+straight through each change, and the last bar simply stopping. `project.review` says as much (it reports
+`flatDynamics`, `noFills` and `abruptEnd`). Four more calls deal with all three, carrying on from the
+script above:
+
+```js
+await sb.markers.fillBefore({});      // a drum fill in the bar before each section, the fills taking turns
+await sb.markers.crash({});           // a crash cymbal where the drums start a section
+await sb.markers.dynamicsByName({});  // verses under the choruses, the intro and outro lower still
+await sb.clips.addEnding({ clock: 'A' });  // a held last chord
+console.log((await sb.project.review({})).text);
+```
+
+Write the fills and crashes after the parts sit out, so the crashes land only where the drums really
+come in.
+In the app these are **Add a drum fill before this section** > **A fill before every section** and
+**A crash cymbal on** > **Every section's first beat** (right-click a marker), **Play the sections softer
+or louder by their names** and **End the song on a held chord** (right-click the timeline). For a key
+change into the last chorus, see **Transpose this section** > **From here to the end**
+([TIME-EDITS.md](../TIME-EDITS.md)).
+
 ## For agents
 
 - Read before you write: `project.describe` says what the project holds
@@ -154,8 +177,9 @@ set, the chart can be written by the chords' places in the key instead: `I | IV`
 - The section tools take a marker's `id`: `markers.muteTrack`,
   `markers.resizeSection`, `markers.transposeSection`, `markers.moveSection`,
   `markers.duplicateSection`, `markers.insertSection`, `markers.fadeSection`,
-  `markers.breakBefore`, `markers.buildInto`, `markers.fillBefore` (without an `id` it writes a drum fill
-  before every section).
+  `markers.breakBefore`, `markers.buildInto`, `markers.fillBefore` and `markers.crash` (without an `id`
+  they write a drum fill before, and a crash at the start of, every section). `markers.arrangeByName` and
+  `markers.dynamicsByName` take no `id`: they go by what the sections are called.
 - Chord tools: `clocks.keyChords` lists the chords of the key, `clocks.chordNumerals` reads the chart as
   Roman numerals,
   `clocks.colourChords`, `clocks.paceChords`, `clocks.repeatChords` and
