@@ -41,6 +41,17 @@ starts there, a note that runs past its clip's end is cut there, and muted clips
 tracks are written, because a mute is a mixing choice. Audio clips, controller curves and note
 expression are not written.
 
+To write one section only, name its marker:
+
+```json
+{ "export": "chorus.mid", "section": "Chorus" }
+```
+
+The file then holds the bars of the first section with that name (any case), counted from the start of
+the file: a note that begins in the section is written, cut at the section's end, and the tempo is the
+one in force there. It needs markers ([Time edits](TIME-EDITS.md)) and a clock with one meter; an unknown
+name lists the sections in the log.
+
 Trigger tracks and tracks with the Drum Machine go on channel 10, the drum channel of a General MIDI
 file; the other tracks take channels 1 to 9 and 11 to 16 in order. A track that follows another clock
 keeps its positions in quarter notes, and the log says so, because the file has one tempo map.

@@ -5,18 +5,19 @@
 // Export: writes the notes of the song as it plays to a .mid file, one part
 // per track, with the tempo and meter of a clock.
 // Settings in config.json:
-//   { "file": "example.mid", "prefix": "", "clock": null, "export": "" }
+//   { "file": "example.mid", "prefix": "", "clock": null, "export": "", "section": "" }
 // "file" is relative to this folder or absolute. "clock" is an existing
 // clock's id to put the tracks on (import) or to take the tempo from (export;
 // default the first clock). Set "export" to a file name to write instead of
-// read. Try: node make-example.mjs
+// read, and "section" to a marker's name to write only that section, from
+// its first bar. Try: node make-example.mjs
 // SPDX-License-Identifier: MIT
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 import { parseMidi, writeMidi, heardNotes } from './smf.js';
 
 const { connect } = await import(process.env.SIGNALBOX_SDK ?? '@signalbox/sdk');
-const config = { file: 'example.mid', prefix: '', clock: null, export: '', ...(existsSync('config.json') ? JSON.parse(readFileSync('config.json', 'utf8')) : {}) };
+const config = { file: 'example.mid', prefix: '', clock: null, export: '', section: '', ...(existsSync('config.json') ? JSON.parse(readFileSync('config.json', 'utf8')) : {}) };
 
 if (config.export) {
   const ms = await connect({ client: 'midi-import' });
@@ -24,11 +25,37 @@ if (config.export) {
   const listed = clocks.find((c) => c.id === config.clock) ?? clocks[0];
   const clock = listed ? await ms.clocks.get({ clock: listed.id }) : undefined;
   const { tracks } = await ms.tracks.list();
+  // One section only: the first whose marker has this name, by its bars on the clock.
+  let from = 0;
+  let to = Infinity;
+  if (config.section) {
+    const wanted = String(config.section).trim().toLowerCase();
+    const { sections } = clock ? await ms.markers.outline({ clock: clock.id }) : { sections: [] };
+    const section = sections.find((x) => x.marker && x.name.trim().toLowerCase() === wanted);
+    if (!section) {
+      console.error(`No section is called "${config.section}". The sections are: ${sections.filter((x) => x.marker).map((x) => x.name).join(', ') || 'none (add markers)'}.`);
+      ms.close();
+      process.exit(0);
+    }
+    if ((clock.meters?.length ?? 0) > 1) {
+      console.error('The clock changes meter, and a section export counts bars of one meter. Export the whole song instead.');
+      ms.close();
+      process.exit(0);
+    }
+    const meter = clock.meters?.[0] ?? clock.meter ?? { numerator: 4, denominator: 4 };
+    const bar = (meter.numerator * 4) / meter.denominator;
+    from = (section.bar - 1) * bar;
+    to = from + section.bars * bar;
+  }
   const parts = [];
   let next = 0;
   for (const entry of tracks) {
     const t = await ms.tracks.get({ track: entry.id });
-    const notes = (t.clips ?? []).filter((c) => c.type === 'midi' && !c.muted).flatMap(heardNotes);
+    const notes = (t.clips ?? [])
+      .filter((c) => c.type === 'midi' && !c.muted)
+      .flatMap(heardNotes)
+      .filter((n) => n.start >= from - 1e-9 && n.start < to - 1e-9)
+      .map((n) => ({ ...n, start: n.start - from, length: Math.min(n.length, to - n.start) }));
     if (!notes.length) continue;
     if (clock && t.clock !== clock.id) console.log(`"${t.name}" follows clock ${t.clock}; its notes keep their bar positions, but the file has only the tempo of clock ${clock.id}`);
     // Channel 10 is the drum channel in a General MIDI file; the other parts take the channels around it.
@@ -42,7 +69,12 @@ if (config.export) {
     notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
     parts.push({ name: t.name, channel, notes });
   }
-  const tempos = clock?.tempos?.length ? clock.tempos.map((t) => ({ at: t.at, bpm: t.bpm })) : [{ at: 0, bpm: clock?.bpm ?? 120 }];
+  let tempos = clock?.tempos?.length ? clock.tempos.map((t) => ({ at: t.at, bpm: t.bpm })) : [{ at: 0, bpm: clock?.bpm ?? 120 }];
+  if (config.section) {
+    // The tempo in force where the section starts, then the changes inside it.
+    const before = tempos.filter((t) => t.at <= from + 1e-9).at(-1) ?? tempos[0];
+    tempos = [{ at: 0, bpm: before.bpm }, ...tempos.filter((t) => t.at > from + 1e-9 && t.at < to - 1e-9).map((t) => ({ at: t.at - from, bpm: t.bpm }))];
+  }
   const path = resolve(config.export);
   const bytes = Buffer.from(
     writeMidi(parts, 480, {
@@ -57,7 +89,7 @@ if (config.export) {
   if (existsSync(path) && readFileSync(path).equals(bytes)) console.log(`${path} is already up to date`);
   else {
     writeFileSync(path, bytes);
-    console.log(`Wrote ${parts.length} tracks to ${path} at ${tempos[0].bpm} BPM`);
+    console.log(`Wrote ${parts.length} tracks${config.section ? ` of ${config.section}` : ''} to ${path} at ${tempos[0].bpm} BPM`);
   }
   ms.close();
   process.exit(0);
