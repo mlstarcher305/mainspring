@@ -234,6 +234,10 @@ void SessionApi::bindMarkers() {
         int withClips = 0;
         std::vector<std::string> emptyNames;
         json emptyIds = json::array();
+        // Parts that still play the instrument every new track starts with.
+        const SlotSpec usual = session_.defaultInstrument();
+        std::vector<std::string> sameNames;
+        json sameIds = json::array();
         for (const auto& t : state.tracks) {
             if (t.holdsSignal) continue;
             if (t.clips.empty()) {
@@ -246,6 +250,11 @@ void SessionApi::bindMarkers() {
             for (const auto& c : t.clips) notes = notes || (c.type == Clip::Type::Midi && !c.muted && !c.notes.empty());
             bool sound = false;
             for (const auto& slot : t.slots) sound = sound || (slot.index == 0 && !slot.spec.empty());
+            if (notes && !t.slots.empty() && !usual.empty() && t.slots.front().spec.kind == usual.kind && t.slots.front().spec.name == usual.name &&
+                t.slots.front().spec.path == usual.path) {
+                sameNames.push_back(t.name);
+                sameIds.push_back(t.id);
+            }
             if (notes && !sound)
                 add("noInstrument", t.name + " has notes but no instrument, so it makes no sound.", json{{"track", t.id}}, "slots.set");
             if (t.muted) add("mutedTrack", t.name + " has clips but is muted.", json{{"track", t.id}}, "tracks.update");
@@ -266,6 +275,9 @@ void SessionApi::bindMarkers() {
         if (withClips > 0 && !emptyNames.empty())
             add("emptyTracks", list(emptyNames) + (emptyNames.size() == 1 ? " has no clips." : " have no clips."), json{{"tracks", emptyIds}},
                 "tracks.removeEmpty");
+        if (sameNames.size() >= 3)
+            add("sameSound", list(sameNames) + " all play the instrument a new track starts with, so the parts sound alike.", json{{"tracks", sameIds}},
+                "tracks.instrumentsByName");
         for (const auto& c : state.clocks) {
             // What the pitched parts on this clock play: seconds by note name, and by track.
             double total = 0.0;

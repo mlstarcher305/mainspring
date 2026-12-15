@@ -343,7 +343,9 @@ Intro: bars 1 to 4. Dm9 | G13 | Cmaj9 | A7b13. Keys, Guitar.
 The song is 16 bars long (48 seconds).
 ```
 
-`project.review` is the companion that says what stands out: a track with notes and no instrument, a muted
+`project.review` is the companion that says what stands out: a track with notes and no instrument, three
+or more parts that still play the instrument a new track starts with (`sameSound`; `tracks.instrumentsByName`
+gives each one that fits its name), a muted
 track that holds clips, tracks without clips, a clock whose parts play but which has no key or no chords, a
 part that spends a fifth or more of its notes outside the key, three or more pitched parts with none of
 them in the bass register (or with two or more crowding it), chords and a bass with no part above them
