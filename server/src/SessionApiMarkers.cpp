@@ -366,6 +366,17 @@ void SessionApi::bindMarkers() {
                     add("abruptEnd", "The song stops with " + std::to_string(toTheEnd) + " tracks still playing: nothing brings it to a close.", json::object(),
                         "clips.addEnding");
             }
+            // A song that starts with everything at once: the first of its sections already has every
+            // part the song ever uses, three or more, and is not called an intro.
+            if (bars >= 16 && sections.size() >= 2) {
+                size_t most = 0;
+                for (const auto& s : sections) most = std::max(most, s.tracks.size());
+                std::string lower;
+                for (char ch : sections.front().name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                if (most >= 3 && sections.front().tracks.size() == most && lower.rfind("intro", 0) != 0)
+                    add("abruptStart", "The song starts with all " + std::to_string(most) + " parts at once: nothing leads into it.", json::object(),
+                        "markers.addIntro");
+            }
             if (session_.markers().empty()) {
                 if (bars >= 8)
                     add("noSections", "The song is " + std::to_string(bars) + " bars long and has no markers to name its sections.", json::object(),
