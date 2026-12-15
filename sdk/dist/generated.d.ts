@@ -4548,6 +4548,18 @@ export type MarkersArrangeByNameResult = {
         out: TrackId[];
     }[];
 };
+/** Result of markers.dynamicsByName. */
+export type MarkersDynamicsByNameResult = {
+    /** How many notes changed. */
+    notes: number;
+    /** The sections that changed, in song order. */
+    sections: {
+        marker: MarkerId;
+        name: string;
+        /** What the section's velocities were multiplied by. */
+        gain: number;
+    }[];
+};
 /** Parameters of mixer.controls. */
 export interface MixerControlsParams {
     /** The strip. */
@@ -6597,6 +6609,10 @@ export interface Methods {
     "markers.arrangeByName": {
         params: Record<string, never>;
         result: MarkersArrangeByNameResult;
+    };
+    "markers.dynamicsByName": {
+        params: Record<string, never>;
+        result: MarkersDynamicsByNameResult;
     };
     "mixer.controls": {
         params: MixerControlsParams;
@@ -8683,6 +8699,12 @@ export declare class GeneratedApi {
          * Errors: InvalidValue, ShowLocked.
          */
         arrangeByName: () => Promise<MarkersArrangeByNameResult>;
+        /**
+         * Set how hard each section plays by what the section is called.
+         * A song whose every section is played at one strength sounds flat however it is arranged. This reads the section names (the word each starts with, in any case) and sets the note velocities to match: the choruses are the measure, as is any section whose name says nothing (a Chorus, Refrain, Hook or Drop is never changed), a Pre-chorus or Build plays at 0.9 of them, a Verse at 0.82, a Bridge at 0.78, an Intro, Outro or Ending at 0.75 and a Breakdown or Break at 0.72. Each such section's notes are scaled by one `gain`, so the accents inside it keep their shape, as `markers.scaleVelocities` does for one section. A section already within a few percent of its level is left alone, so calling it again changes nothing: `notes` is then 0 and no undo step is made. Only plain notes move: clips written as a pattern stay as they are, and so do audio clips. One undo step. The app has this on the timeline's menu as Play the sections softer or louder by their names. Refused when no section name has a level below the chorus's, or when no section at full level holds notes to measure against. `markers.arrangeByName` is the companion that lets parts sit out.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        dynamicsByName: () => Promise<MarkersDynamicsByNameResult>;
     };
     readonly kinds: {
         /**

@@ -4121,6 +4121,20 @@ Example, the bass waits for the chorus:
 signalbox markers arrange-by-name
 ```
 
+### signalbox markers dynamics-by-name
+
+Set how hard each section plays by what the section is called.
+
+```
+signalbox markers dynamics-by-name
+```
+
+Example, the verse comes down under the chorus:
+
+```sh
+signalbox markers dynamics-by-name
+```
+
 ## mixer
 
 ### signalbox mixer controls

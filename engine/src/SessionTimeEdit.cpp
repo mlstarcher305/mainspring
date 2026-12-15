@@ -472,6 +472,98 @@ int Session::arrangeBySectionNames(std::vector<SectionSitOut>& out, std::string&
     return clips;
 }
 
+namespace {
+// How loud a section plays beside the chorus, by the word its name starts with. 1 is the measure.
+struct LevelRule {
+    const char* word;
+    double level;
+};
+constexpr LevelRule kLevelRules[] = {{"intro", 0.75},  {"verse", 0.82}, {"pre", 0.9},    {"build", 0.9},   {"chorus", 1.0}, {"refrain", 1.0},
+                                     {"hook", 1.0},    {"drop", 1.0},   {"bridge", 0.78}, {"breakdown", 0.72}, {"break", 0.72},
+                                     {"outro", 0.75},  {"ending", 0.75}};
+const LevelRule* levelRule(const std::string& name) {
+    std::string lower;
+    for (char ch : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    for (const auto& r : kLevelRules)
+        if (lower.rfind(r.word, 0) == 0) return &r;
+    return nullptr;
+}
+}  // namespace
+
+int Session::dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string& error) {
+    out.clear();
+    struct Planned {
+        MarkerInfo marker;
+        double from, to, level, mean;
+        int notes;
+    };
+    std::vector<Planned> sections;
+    auto sorted = markers_;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+    bool anyRule = false;
+    for (const auto& m : sorted) {
+        double a = 0.0, b = 0.0;
+        if (!sectionRange(m.id, a, b) || b - a < 1e-6) continue;
+        const LevelRule* rule = levelRule(m.name);
+        Planned p{m, a, b, rule ? rule->level : 1.0, 0.0, 0};
+        anyRule = anyRule || (rule && rule->level < 1.0);
+        // The section's own loudness: the mean velocity of the plain notes that start in it.
+        double sum = 0.0;
+        for (const auto& t : tracks_) {
+            const double qa = quarterAt(t.clock, a), qb = quarterAt(t.clock, b);
+            for (const auto& c : t.clips) {
+                if (c.type != Clip::Type::Midi || c.muted || !c.pattern.empty() || c.start >= qb || c.start + c.length <= qa) continue;
+                std::vector<ClipNote> notes;
+                std::vector<ClipControl> controls;
+                heardContent(c, notes, controls);
+                for (const auto& n : notes) {
+                    const double on = c.start + n.start;
+                    if (on < qa - 1e-6 || on >= qb - 1e-6) continue;
+                    sum += n.velocity;
+                    ++p.notes;
+                }
+            }
+        }
+        if (p.notes > 0) p.mean = sum / p.notes;
+        sections.push_back(p);
+    }
+    if (!anyRule) {
+        error = "No section is called Intro, Verse, Bridge or Outro to go by";
+        return -1;
+    }
+    // The measure: how hard the sections at full level play (the choruses, and any section without a rule).
+    double sum = 0.0;
+    int count = 0;
+    for (const auto& p : sections)
+        if (p.level >= 1.0 && p.notes > 0) sum += p.mean * p.notes, count += p.notes;
+    if (count == 0) {
+        error = "The song needs a Chorus with notes in it to measure the other sections against";
+        return -1;
+    }
+    const double full = sum / count;
+    struct Change {
+        Planned section;
+        double gain;
+    };
+    std::vector<Change> changes;
+    for (const auto& p : sections) {
+        if (p.level >= 1.0 || p.notes == 0 || !(p.mean > 1e-6)) continue;
+        const double gain = std::clamp(full * p.level / p.mean, 0.25, 2.0);
+        if (std::abs(gain - 1.0) < 0.04) continue;
+        changes.push_back({p, gain});
+    }
+    if (changes.empty()) return 0;  // already shaped: no undo step
+    EditScope editScope(*this, "Dynamics by section name");
+    int notes = 0;
+    for (const auto& c : changes) {
+        const int n = shapeSectionVelocities(c.section.from, c.section.to, c.gain, c.gain, "Dynamics by section name");
+        if (n <= 0) continue;
+        notes += n;
+        out.push_back({c.section.marker.id, c.section.marker.name, c.gain});
+    }
+    return notes;
+}
+
 std::string Session::insertSection(const std::string& beforeMarkerId, int bars, const std::string& name, std::string& error) {
     const MarkerInfo* before = nullptr;
     for (const auto& m : markers_)

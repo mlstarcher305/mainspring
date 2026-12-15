@@ -6562,3 +6562,55 @@ TEST_CASE("a crash on the first beat of the sections the drums start") {
     const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
     CHECK(s.crashOnSections({}, keys, out, error) == -1);
 }
+
+TEST_CASE("dynamics by section name bring the verses under the chorus") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    std::vector<Session::SectionLevel> rows;
+    CHECK(s.dynamicsBySectionNames(rows, error) == -1);  // no named sections
+
+    // Intro, Verse, Chorus, each four bars; the verse already plays softly enough to be left.
+    std::vector<ClipNote> notes;
+    for (int i = 0; i < 48; ++i) {
+        const float v = i < 16 ? (i % 2 ? 0.9f : 0.7f) : i < 32 ? 0.66f : 0.8f;
+        notes.push_back(ClipNote{static_cast<double>(i), 0.5, 60 + i % 5, v});
+    }
+    s.addMidiClip(keys, 0.0, 48.0, notes);
+    s.addMarker(0.0, "Intro");
+    s.addMarker(s.secondsAt(clock, 16.0), "verse 1");
+    s.addMarker(s.secondsAt(clock, 32.0), "Chorus");
+    const size_t steps = s.history().undo.size();
+
+    const int changed = s.dynamicsBySectionNames(rows, error);
+    CHECK(changed == 16);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Dynamics by section name");
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0].name == "Intro");
+    CHECK(rows[0].gain == doctest::Approx(0.75));  // mean 0.8 beside a chorus at 0.8
+    // The accents keep their shape; the verse (0.66 beside 0.82 x 0.8) and the chorus are as they were.
+    double low = 1.0, high = 0.0, verse = 0.0, chorus = 0.0;
+    for (const auto& t : s.state().tracks)
+        for (const auto& c : t.clips)
+            for (const auto& n : c.notes) {
+                // Each piece keeps every note and shows its own stretch.
+                if (n.start < c.offset - 1e-6 || n.start >= c.offset + c.length - 1e-6) continue;
+                const double on = c.start + n.start - c.offset;
+                if (on < 16.0) low = std::min<double>(low, n.velocity), high = std::max<double>(high, n.velocity);
+                else if (on < 32.0) verse = n.velocity;
+                else chorus = n.velocity;
+            }
+    CHECK(low == doctest::Approx(0.525));
+    CHECK(high == doctest::Approx(0.675));
+    CHECK(verse == doctest::Approx(0.66));
+    CHECK(chorus == doctest::Approx(0.8));
+
+    // A second time nothing moves and no undo step is made.
+    CHECK(s.dynamicsBySectionNames(rows, error) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+}

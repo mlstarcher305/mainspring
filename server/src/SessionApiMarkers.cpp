@@ -539,6 +539,15 @@ void SessionApi::bindMarkers() {
         for (const auto& r : rows) sections.push_back(json{{"marker", r.marker}, {"name", r.name}, {"out", r.tracks}});
         return json{{"clips", clips}, {"sections", sections}};
     });
+    api_.on("markers.dynamicsByName", [this](const json&, CallContext&) {
+        std::vector<Session::SectionLevel> rows;
+        std::string error;
+        const int notes = session_.dynamicsBySectionNames(rows, error);
+        if (notes < 0) throw ApiError(errc::InvalidValue, error);
+        json sections = json::array();
+        for (const auto& r : rows) sections.push_back(json{{"marker", r.marker}, {"name", r.name}, {"gain", r.gain}});
+        return json{{"notes", notes}, {"sections", sections}};
+    });
     api_.on("markers.insertSection", [this, find](const json& p, CallContext&) {
         const std::string before = p["before"].get<std::string>();
         find(before);

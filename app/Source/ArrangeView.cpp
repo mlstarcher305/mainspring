@@ -5156,6 +5156,18 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             else safe->host_.log("Parts now sit out in " + juce::String(static_cast<int>(rows.size())) + (rows.size() == 1 ? " section" : " sections"));
             safe->repaint();
         });
+        // The same idea for how hard the sections play: verses under the choruses, the intro and bridge lower still.
+    if (!host_.session().markers().empty())
+        m.addItem("Play the sections softer or louder by their names", open, false, [safe] {
+            if (!safe) return;
+            std::vector<signalbox::Session::SectionLevel> rows;
+            std::string error;
+            const int notes = safe->host_.session().dynamicsBySectionNames(rows, error);
+            if (notes < 0) safe->host_.log("Dynamics: " + juce::String(error));
+            else if (notes == 0) safe->host_.log("The sections already sit at their levels");
+            else safe->host_.log("Set the level of " + juce::String(static_cast<int>(rows.size())) + (rows.size() == 1 ? " section" : " sections") + " by name");
+            safe->repaint();
+        });
     // A bar of clicks on the drum track before the song starts; everything moves a bar later.
     {
         juce::PopupMenu count;

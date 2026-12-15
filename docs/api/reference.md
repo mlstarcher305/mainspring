@@ -18328,6 +18328,67 @@ await ms.markers.arrangeByName();
 // error 1004
 ```
 
+### markers.dynamicsByName
+
+Set how hard each section plays by what the section is called. A song whose every section is played at one strength sounds flat however it is arranged. This reads the section names (the word each starts with, in any case) and sets the note velocities to match: the choruses are the measure, as is any section whose name says nothing (a Chorus, Refrain, Hook or Drop is never changed), a Pre-chorus or Build plays at 0.9 of them, a Verse at 0.82, a Bridge at 0.78, an Intro, Outro or Ending at 0.75 and a Breakdown or Break at 0.72. Each such section's notes are scaled by one `gain`, so the accents inside it keep their shape, as `markers.scaleVelocities` does for one section. A section already within a few percent of its level is left alone, so calling it again changes nothing: `notes` is then 0 and no undo step is made. Only plain notes move: clips written as a pattern stay as they are, and so do audio clips. One undo step. The app has this on the timeline's menu as Play the sections softer or louder by their names. Refused when no section name has a level below the chorus's, or when no section at full level holds notes to measure against. `markers.arrangeByName` is the companion that lets parts sit out.
+
+No parameters.
+
+Result: `{ /** How many notes changed. */ notes: number; /** The sections that changed, in song order. */ sections: { marker: MarkerId; name: string; /** What the section's velocities were multiplied by. */ gain: number; }[]; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The verse comes down under the chorus (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.dynamicsByName();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.dynamicsByName",
+  "params": {}
+}
+```
+
+```json
+{
+  "notes": 1,
+  "sections": [
+    {
+      "gain": 0.82,
+      "marker": "m1",
+      "name": "Verse"
+    }
+  ]
+}
+```
+
+Example, A song without sections is refused:
+
+```ts
+await ms.markers.dynamicsByName();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.dynamicsByName",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### mixer.controls
 
 List a strip's controls: its faders, knobs and toggles, with their units and values. Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.

@@ -31845,6 +31845,135 @@
       ]
     },
     {
+      "name": "markers.dynamicsByName",
+      "summary": "Set how hard each section plays by what the section is called.",
+      "description": "A song whose every section is played at one strength sounds flat however it is arranged. This reads the section names (the word each starts with, in any case) and sets the note velocities to match: the choruses are the measure, as is any section whose name says nothing (a Chorus, Refrain, Hook or Drop is never changed), a Pre-chorus or Build plays at 0.9 of them, a Verse at 0.82, a Bridge at 0.78, an Intro, Outro or Ending at 0.75 and a Breakdown or Break at 0.72. Each such section's notes are scaled by one `gain`, so the accents inside it keep their shape, as `markers.scaleVelocities` does for one section. A section already within a few percent of its level is left alone, so calling it again changes nothing: `notes` is then 0 and no undo step is made. Only plain notes move: clips written as a pattern stay as they are, and so do audio clips. One undo step. The app has this on the timeline's menu as Play the sections softer or louder by their names. Refused when no section name has a level below the chorus's, or when no section at full level holds notes to measure against. `markers.arrangeByName` is the companion that lets parts sit out.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "notes",
+            "sections"
+          ],
+          "properties": {
+            "notes": {
+              "type": "integer",
+              "description": "How many notes changed."
+            },
+            "sections": {
+              "type": "array",
+              "description": "The sections that changed, in song order.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "marker",
+                  "name",
+                  "gain"
+                ],
+                "properties": {
+                  "marker": {
+                    "$ref": "#/components/schemas/MarkerId"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "gain": {
+                    "type": "number",
+                    "description": "What the section's velocities were multiplied by."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The verse comes down under the chorus",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 60,
+                    "velocity": 0.8
+                  },
+                  {
+                    "start": 8,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 0,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "notes": 1,
+              "sections": [
+                {
+                  "gain": 0.82,
+                  "marker": "m1",
+                  "name": "Verse"
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/notes",
+            "/sections/0/name",
+            "/sections/0/marker"
+          ]
+        },
+        {
+          "name": "A song without sections is refused",
+          "params": [],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "mixer.controls",
       "summary": "List a strip's controls: its faders, knobs and toggles, with their units and values.",
       "params": [
