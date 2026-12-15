@@ -53,6 +53,16 @@ void Session::addBuiltinTemplate(const std::string& id, const std::string& jsonT
     builtinTemplates_.push_back({info, jsonText});
 }
 
+void Session::addRackPreset(const RackPreset& preset) {
+    if (preset.name.empty()) return;
+    for (auto& p : rackPresets_)
+        if (p.name == preset.name) {
+            p = preset;
+            return;
+        }
+    rackPresets_.push_back(preset);
+}
+
 std::vector<TemplateInfo> Session::templates() const {
     std::vector<TemplateInfo> out, own;
     std::error_code ec;

@@ -1057,7 +1057,8 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         json heard = json::array();
         for (const auto& t : st.tracks)
             heard.push_back({{"id", t.id}, {"role", t.role}, {"loudness", std::round(t.loudness * 100.0) / 100.0}, {"gain", std::round(double(t.gain) * 1000.0) / 1000.0}, {"changed", t.changed}});
-        return json{{"running", st.running}, {"finished", st.finished}, {"progress", st.progress}, {"error", st.error}, {"tracks", heard}};
+        return json{{"running", st.running}, {"finished", st.finished}, {"progress", st.progress}, {"error", st.error}, {"tracks", heard},
+                    {"trim", st.trim}, {"peak", st.peak}};
     };
     api_.on("tracks.levelByListening", [this, listenJson](const json& p, CallContext&) {
         std::vector<std::string> ids;
@@ -1143,6 +1144,17 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         slotSpecFrom(check, ctx);
         if (!session_.setRack(strip, slot, spec, error)) throw ApiError(errc::InvalidValue, error);
         return rackJson(strip, slot);
+    });
+    // The rack presets that come with Signalbox: load one with slots.set (kind "rack") and racks.set.
+    api_.on("racks.presets", [this](const json& p, CallContext&) {
+        const std::string type = p.value("type", std::string());
+        json out = json::array();
+        for (const auto& preset : session_.rackPresets()) {
+            if (!type.empty() && preset.type != type) continue;
+            out.push_back({{"name", preset.name}, {"description", preset.description}, {"type", preset.type},
+                           {"rack", json::parse(preset.rack, nullptr, false)}});
+        }
+        return json{{"presets", out}};
     });
     api_.on("racks.group", [this](const json& p, CallContext&) {
         const std::string strip = p["strip"].get<std::string>();
@@ -2315,6 +2327,17 @@ void SessionApi::publish(Server& server) {
         server.publish("mixer.changed", j);
     }
     changedStrips_.clear();
+    // A listen for levels started or ended (it may do both between two looks).
+    if (const auto heard = session_.listenStatus(); heard.serial != listenSerial_) {
+        listenSerial_ = heard.serial;
+        json tracks = json::array();
+        for (const auto& t : heard.tracks)
+            tracks.push_back({{"id", t.id}, {"role", t.role}, {"loudness", std::round(t.loudness * 100.0) / 100.0},
+                              {"gain", std::round(double(t.gain) * 1000.0) / 1000.0}, {"changed", t.changed}});
+        server.publish("tracks.listening", json{{"running", heard.running}, {"finished", heard.finished}, {"progress", heard.progress},
+                                                 {"error", heard.error}, {"tracks", tracks},
+                                                 {"trim", heard.trim}, {"peak", heard.peak}});
+    }
     if (exportChanged_) {
         exportChanged_ = false;
         server.publish("export.progress", exportJson(session_.exportStatus()));

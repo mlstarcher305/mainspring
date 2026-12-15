@@ -2680,6 +2680,20 @@ void MainComponent::addRackItems(juce::PopupMenu& m, const std::string& strip, i
     });
     m.addItem("Save rack as preset...", isRack, false, [this, strip, slot] { saveRackPreset(strip, slot); });
     juce::PopupMenu presets;
+    // The ones that come with Signalbox first, then the person's own.
+    for (const auto& preset : session_->rackPresets()) {
+        if ((preset.type == "instrument") != instrument) continue;
+        SlotSpec spec;
+        spec.kind = "rack";
+        spec.name = preset.type;
+        spec.code = preset.rack;
+        juce::PopupMenu::Item item(preset.name);
+        item.setEnabled(open);
+        item.setAction([load, spec] { load(spec); });
+        presets.addItem(item);
+    }
+    const bool bundled = presets.getNumItems() > 0;
+    bool own = false;
     for (const auto& f : rackPresetDir().findChildFiles(juce::File::findFiles, false, "*.json")) {
         nlohmann::json j = nlohmann::json::parse(f.loadFileAsString().toStdString(), nullptr, false);
         if (!j.is_object() || !j.contains("slot") || !j["slot"].is_object()) continue;
@@ -2693,6 +2707,8 @@ void MainComponent::addRackItems(juce::PopupMenu& m, const std::string& strip, i
         spec.name = sj.value("name", std::string(rs.type));
         spec.code = sj.value("code", std::string());
         spec.state = sj.value("state", std::string());
+        if (bundled && !own) presets.addSeparator();
+        own = true;
         presets.addItem(f.getFileNameWithoutExtension(), open, false, [load, spec] { load(spec); });
     }
     if (presets.getNumItems() == 0) presets.addItem("None saved yet", false, false, [] {});

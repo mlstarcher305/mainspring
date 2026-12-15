@@ -7,7 +7,7 @@ export type ClockId = string;
 export type TrackId = string;
 /** Tempo in quarter notes per minute. */
 export type Bpm = number;
-export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "samples.fetchRequested" | "cues.changed" | "cues.state" | "drums.pads";
+export type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "tracks.listening" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "samples.fetchRequested" | "cues.changed" | "cues.state" | "drums.pads";
 export interface Hello {
     app: "Signalbox";
     appVersion: string;
@@ -1617,11 +1617,15 @@ export interface ListenStatus {
         role: "drums" | "bass" | "lead" | "support";
         /** How loud the track is before its fader while it plays, in dB (RMS). */
         loudness: number;
-        /** Where its fader was put. */
+        /** Where its fader was put, after any `trim`. */
         gain: number;
         /** Whether that moved the fader. */
         changed: boolean;
     }>;
+    /** How far every fader came down, in dB, so that the parts together stay under -1 dB at their loudest moment. 0 when there was room already. */
+    trim?: number;
+    /** The mix's loudest moment at the new faders, in dB, estimated from each track's peaks block by block (sounds that do not move together add by the root of the sum of their squares). -144 until a listen has measured something. */
+    peak?: number;
 }
 /** Parameters of session.hello. */
 export interface SessionHelloParams {
@@ -5485,6 +5489,20 @@ export interface RacksGroupParams {
 }
 /** Result of racks.group. */
 export type RacksGroupResult = Rack;
+/** Parameters of racks.presets. */
+export interface RacksPresetsParams {
+    /** Only presets of this type. Default: both. */
+    type?: "audio" | "instrument";
+}
+/** Result of racks.presets. */
+export type RacksPresetsResult = {
+    presets: Array<{
+        name: string;
+        description: string;
+        type: "audio" | "instrument";
+        rack: Rack;
+    }>;
+};
 /** Parameters of midifx.list. */
 export interface MidifxListParams {
     /** The track's id. */
@@ -7145,6 +7163,10 @@ export interface Methods {
         params: RacksGroupParams;
         result: RacksGroupResult;
     };
+    "racks.presets": {
+        params: RacksPresetsParams;
+        result: RacksPresetsResult;
+    };
     "midifx.list": {
         params: MidifxListParams;
         result: MidifxListResult;
@@ -7313,6 +7335,8 @@ export interface Events {
     };
     /** An export started, moved on (about 10 times a second), finished, failed or was cancelled. */
     "export.progress": ExportStatus;
+    /** A listen for levels (`tracks.levelByListening`) started or ended; when it ended, `tracks` says what was heard and where each fader went. */
+    "tracks.listening": ListenStatus;
     /** A project was opened, created or saved, or got unsaved changes. */
     "project.changed": ProjectState;
     /** A recording pass ended and its clips are on their tracks. */
@@ -7722,7 +7746,7 @@ export declare class GeneratedApi {
         roughLevels: (params?: TracksRoughLevelsParams) => Promise<TracksRoughLevelsResult>;
         /**
          * Set the balance of the tracks by listening to the song.
-         * `tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: ask `tracks.listening` until `finished`, which then lists what was heard and where each fader went. The faders move in one undo step ("Levels by listening") and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.
+         * `tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: wait for the `tracks.listening` event that says `finished`, or ask `tracks.listening` until it does, which then lists what was heard and where each fader went. The faders move in one undo step ("Levels by listening") and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.
          * Errors: NotFound, InvalidValue.
          */
         levelByListening: (params?: TracksLevelByListeningParams) => Promise<TracksLevelByListeningResult>;
@@ -9244,6 +9268,11 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         group: (params: RacksGroupParams) => Promise<RacksGroupResult>;
+        /**
+         * List the rack presets that come with Signalbox.
+         * Ready-made racks with their macros named and mapped: audio effect racks Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher) and Wide beside dry (the sound as it is beside a chorused copy), and instrument racks Piano and strings (two layers), Bass under keys (an upright bass below middle C, an electric piano above) and Choir and bells (two layers). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.
+         */
+        presets: (params?: RacksPresetsParams) => Promise<RacksPresetsResult>;
     };
     readonly midifx: {
         /**

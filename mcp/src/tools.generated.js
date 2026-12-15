@@ -2171,7 +2171,7 @@ export const tools = [
   {
     "name": "tracks_levelByListening",
     "method": "tracks.levelByListening",
-    "description": "Set the balance of the tracks by listening to the song.\n\n`tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: ask `tracks.listening` until `finished`, which then lists what was heard and where each fader went. The faders move in one undo step (\"Levels by listening\") and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.\n\nCan fail with: 1001 Not found; 1004 Invalid value.",
+    "description": "Set the balance of the tracks by listening to the song.\n\n`tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: wait for the `tracks.listening` event that says `finished`, or ask `tracks.listening` until it does, which then lists what was heard and where each fader went. The faders move in one undo step (\"Levels by listening\") and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.\n\nCan fail with: 1001 Not found; 1004 Invalid value.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -12369,6 +12369,31 @@ export const tools = [
     }
   },
   {
+    "name": "racks_presets",
+    "method": "racks.presets",
+    "description": "List the rack presets that come with Signalbox.\n\nReady-made racks with their macros named and mapped: audio effect racks Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher) and Wide beside dry (the sound as it is beside a chorused copy), and instrument racks Piano and strings (two layers), Bass under keys (an upright bass below middle C, an electric piano above) and Choir and bells (two layers). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.\n\nExample (The audio racks): {\"type\":\"audio\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "audio",
+            "instrument"
+          ],
+          "description": "Only presets of this type. Default: both."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "midifx_list",
     "method": "midifx.list",
     "description": "The MIDI effects on a track, in the order notes meet them.\n\nMIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.\n\nCan fail with: 1001 Not found; 1004 Invalid value.\n\nExample (The bells start with none): {\"track\":\"bells\"}",
@@ -14027,6 +14052,10 @@ export const events = [
   {
     "name": "export.progress",
     "summary": "An export started, moved on (about 10 times a second), finished, failed or was cancelled."
+  },
+  {
+    "name": "tracks.listening",
+    "summary": "A listen for levels (`tracks.levelByListening`) started or ended; when it ended, `tracks` says what was heard and where each fader went."
   },
   {
     "name": "project.changed",

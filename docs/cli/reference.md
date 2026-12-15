@@ -5423,6 +5423,22 @@ Example, wrap the synth in an instrument rack:
 signalbox racks group drums 0
 ```
 
+### signalbox racks presets
+
+List the rack presets that come with Signalbox.
+
+```
+signalbox racks presets [--type <string>]
+```
+
+- `--type` ("audio" | "instrument"): Only presets of this type. Default: both.
+
+Example, the audio racks:
+
+```sh
+signalbox racks presets --type audio
+```
+
 ## midifx
 
 ### signalbox midifx list

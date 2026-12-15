@@ -376,7 +376,9 @@ bool Session::levelByListening(const std::vector<std::string>& trackIds, std::st
     ex.latency = 0;
     // Half an hour of song says as much as the whole of a longer one.
     ex.frames = static_cast<int64_t>(std::llround(std::min(last + 1.0, 1800.0) * sampleRate_));
+    const int serial = ex.listen.serial + 1;
     ex.listen = {};
+    ex.listen.serial = serial;
     ex.listen.running = true;
     return true;
 }
@@ -414,12 +416,14 @@ void Session::listenIdle() {
     ex.offline.reset();
     ex.listen.running = false;
     ex.listen.finished = true;
+    ++ex.listen.serial;
     ex.listen.progress = 1.0;
     // What each fader should be for its part, before any is held to the top of the scale.
     struct Want {
         HeardLevel level;
         double gain = 0.0;
         float now = 0.0f;
+        std::vector<float> peaks;
     };
     std::vector<Want> wants;
     double top = 0.0;
@@ -437,6 +441,7 @@ void Session::listenIdle() {
         w.level.loudness = 20.0 * std::log10(rms);
         w.gain = (w.level.role == "drums" ? 0.8 : w.level.role == "support" ? 0.5 : 0.7) / rms;
         w.now = t.gain;
+        w.peaks = heard.peaks;
         top = std::max(top, w.gain);
         wants.push_back(w);
     }
@@ -445,9 +450,29 @@ void Session::listenIdle() {
         ex.listen.error = "fewer than two tracks made a sound";
         return;
     }
+    // Room at the top: the tracks' peaks at these faders, added the way sounds
+    // that do not move together add (the root of the sum of their squares),
+    // block by block. Where the loudest block would pass -1 dB every fader
+    // comes down by the same amount, so the balance stays.
+    size_t blocks = 0;
+    for (const auto& w : wants) blocks = std::max(blocks, w.peaks.size());
+    double loudest = 0.0;
+    for (size_t b = 0; b < blocks; ++b) {
+        double sum = 0.0;
+        for (const auto& w : wants) {
+            if (b >= w.peaks.size()) continue;
+            const double v = std::clamp(w.gain * 0.8 / top, 0.05, 0.8) * w.peaks[b];
+            sum += v * v;
+        }
+        loudest = std::max(loudest, std::sqrt(sum));
+    }
+    const double ceiling = 0.891;  // -1 dB
+    const double trim = loudest > ceiling ? ceiling / loudest : 1.0;
+    ex.listen.trim = trim < 1.0 ? std::round(20.0 * std::log10(trim) * 10.0) / 10.0 : 0.0;
+    ex.listen.peak = loudest > 0.0 ? std::round(20.0 * std::log10(loudest * trim) * 10.0) / 10.0 : -144.0;
     bool any = false;
     for (auto& w : wants) {
-        w.level.gain = static_cast<float>(std::clamp(w.gain * 0.8 / top, 0.05, 0.8));
+        w.level.gain = static_cast<float>(std::clamp(w.gain * 0.8 / top * trim, 0.05, 0.8));
         w.level.gain = std::round(w.level.gain * 1000.0f) / 1000.0f;
         w.level.changed = std::abs(w.level.gain - w.now) > 2e-3f;
         any = any || w.level.changed;

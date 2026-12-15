@@ -1,0 +1,71 @@
+{
+  "format": "signalbox-rack-preset",
+  "name": "Glue",
+  "description": "A compressor and an EQ for a group or the mix. Squeeze presses harder, Air and Weight lift the top and the bottom.",
+  "rack": {
+    "type": "audio",
+    "chains": [
+      {
+        "id": "c1",
+        "name": "Glue",
+        "devices": [
+          {
+            "id": "d1",
+            "spec": {
+              "kind": "faust",
+              "path": "effects/compressor.dsp"
+            }
+          },
+          {
+            "id": "d2",
+            "spec": {
+              "kind": "faust",
+              "path": "effects/eq.dsp"
+            }
+          }
+        ]
+      }
+    ],
+    "macros": [
+      {
+        "name": "Squeeze",
+        "maps": [
+          {
+            "device": "d1",
+            "param": "threshold",
+            "min": -6,
+            "max": -30
+          },
+          {
+            "device": "d1",
+            "param": "makeup",
+            "min": 0,
+            "max": 8
+          }
+        ]
+      },
+      {
+        "name": "Air",
+        "maps": [
+          {
+            "device": "d2",
+            "param": "high gain",
+            "min": 0,
+            "max": 6
+          }
+        ]
+      },
+      {
+        "name": "Weight",
+        "maps": [
+          {
+            "device": "d2",
+            "param": "low gain",
+            "min": 0,
+            "max": 6
+          }
+        ]
+      }
+    ]
+  }
+}

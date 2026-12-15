@@ -5076,7 +5076,7 @@ await ms.tracks.roughLevels();
 
 ### tracks.levelByListening
 
-Set the balance of the tracks by listening to the song. `tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: ask `tracks.listening` until `finished`, which then lists what was heard and where each fader went. The faders move in one undo step ("Levels by listening") and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.
+Set the balance of the tracks by listening to the song. `tracks.roughLevels` guesses a balance from names and notes; this one hears it. The song is rendered in the background, faster than it plays and without a sound, and each track's loudness is measured before its fader over the stretches where it plays. When the render ends the faders (`gain`, as `tracks.update` sets it) are put so the parts sit as the rough levels mean them to, whatever each instrument's own loudness: drums in front, the `bass` and the `lead` just under them, the `support` further back, in the ratios 0.8, 0.7 and 0.5. The track that needs the most fader ends at 0.8 and the others come down under it. Tracks named in `tracks` only, or every track; muted tracks, tracks that stay silent, signal tracks and tracks without clips are left alone, and solo is ignored. The call returns at once with `running` true: wait for the `tracks.listening` event that says `finished`, or ask `tracks.listening` until it does, which then lists what was heard and where each fader went. The faders move in one undo step ("Levels by listening") and `track.changed` is sent for each when the listen ends; a second listen of the same song moves nothing. In the app it is Set levels by listening on a track header's menu. Refused when fewer than two tracks have clips, and while an export or another listen runs.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -5087,6 +5087,8 @@ Result: `ListenStatus`
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
 
 OSC: not available.
+
+Sends: `tracks.listening`
 
 Example, A listen begins (after tracks.add, clips.addMidi, clips.addMidi):
 
@@ -12717,7 +12719,7 @@ Start receiving events. Adds the named events to this connection's subscriptions
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "samples.fetchRequested", "cues.changed", "cues.state", "drums.pads") |
+| `events` | `EventName[]` | yes | Event names, from the Events section. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "tracks.listening", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "samples.fetchRequested", "cues.changed", "cues.state", "drums.pads") |
 
 Result: `Subscriptions`
 
@@ -12758,7 +12760,7 @@ Stop receiving events.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "samples.fetchRequested", "cues.changed", "cues.state", "drums.pads") |
+| `events` | `EventName[]` | yes | Event names to drop. (at least 1 item, each one of "transport.changed", "clocks.tick", "clocks.changed", "tracks.changed", "track.changed", "clips.changed", "slot.changed", "mixer.changed", "export.progress", "tracks.listening", "project.changed", "recording.finished", "session.error", "extensions.changed", "extensions.log", "ports.frame", "show.changed", "bus.message", "theme.changed", "layout.changed", "markers.changed", "performance.dropout", "samples.changed", "samples.fetchRequested", "cues.changed", "cues.state", "drums.pads") |
 
 Result: `Subscriptions`
 
@@ -23941,6 +23943,344 @@ await ms.racks.group({ strip: "drums", slot: 0 });
 }
 ```
 
+### racks.presets
+
+List the rack presets that come with Signalbox. Ready-made racks with their macros named and mapped: audio effect racks Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher) and Wide beside dry (the sound as it is beside a chorused copy), and instrument racks Piano and strings (two layers), Bass under keys (an upright bass below middle C, an electric piano above) and Choir and bells (two layers). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `type` | `"audio" \| "instrument"` | no | Only presets of this type. Default: both. (one of "audio", "instrument") |
+
+Result: `{ presets: Array<{ name: string; description: string; type: "audio" | "instrument"; rack: Rack; }>; }`
+
+OSC: not available.
+
+Example, The audio racks:
+
+```ts
+await ms.racks.presets({ type: "audio" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "racks.presets",
+  "params": {
+    "type": "audio"
+  }
+}
+```
+
+```json
+{
+  "presets": [
+    {
+      "description": "An amp with a bit crusher after it. Drive pushes the amp, Dirt lowers the bits, Bright opens the top.",
+      "name": "Crunch",
+      "rack": {
+        "chains": [
+          {
+            "devices": [
+              {
+                "id": "d1",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/amp.dsp"
+                }
+              },
+              {
+                "id": "d2",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/crush.dsp"
+                }
+              }
+            ],
+            "id": "c1",
+            "name": "Crunch"
+          }
+        ],
+        "macros": [
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": 0.9,
+                "min": 0.15,
+                "param": "gain"
+              },
+              {
+                "device": "d1",
+                "max": -9,
+                "min": 0,
+                "param": "level"
+              }
+            ],
+            "name": "Drive"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 0.7,
+                "min": 0,
+                "param": "mix"
+              },
+              {
+                "device": "d2",
+                "max": 5,
+                "min": 12,
+                "param": "bits"
+              }
+            ],
+            "name": "Dirt"
+          },
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": 0.85,
+                "min": 0.3,
+                "param": "treble"
+              },
+              {
+                "device": "d1",
+                "max": 0.7,
+                "min": 0.1,
+                "param": "presence"
+              }
+            ],
+            "name": "Bright"
+          }
+        ],
+        "type": "audio"
+      },
+      "type": "audio"
+    },
+    {
+      "description": "A compressor and an EQ for a group or the mix. Squeeze presses harder, Air and Weight lift the top and the bottom.",
+      "name": "Glue",
+      "rack": {
+        "chains": [
+          {
+            "devices": [
+              {
+                "id": "d1",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/compressor.dsp"
+                }
+              },
+              {
+                "id": "d2",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/eq.dsp"
+                }
+              }
+            ],
+            "id": "c1",
+            "name": "Glue"
+          }
+        ],
+        "macros": [
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": -30,
+                "min": -6,
+                "param": "threshold"
+              },
+              {
+                "device": "d1",
+                "max": 8,
+                "min": 0,
+                "param": "makeup"
+              }
+            ],
+            "name": "Squeeze"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 6,
+                "min": 0,
+                "param": "high gain"
+              }
+            ],
+            "name": "Air"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 6,
+                "min": 0,
+                "param": "low gain"
+              }
+            ],
+            "name": "Weight"
+          }
+        ],
+        "type": "audio"
+      },
+      "type": "audio"
+    },
+    {
+      "description": "An echo into a reverb. Space opens the room, Echo brings the repeats up.",
+      "name": "Space",
+      "rack": {
+        "chains": [
+          {
+            "devices": [
+              {
+                "id": "d1",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/delay.dsp"
+                }
+              },
+              {
+                "id": "d2",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/reverb.dsp"
+                }
+              }
+            ],
+            "id": "c1",
+            "name": "Space"
+          }
+        ],
+        "macros": [
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 0.6,
+                "min": 0.05,
+                "param": "mix"
+              },
+              {
+                "device": "d2",
+                "max": 5,
+                "min": 0.8,
+                "param": "decay"
+              }
+            ],
+            "name": "Space"
+          },
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": 0.5,
+                "min": 0,
+                "param": "mix"
+              },
+              {
+                "device": "d1",
+                "max": 0.7,
+                "min": 0.2,
+                "param": "feedback"
+              }
+            ],
+            "name": "Echo"
+          },
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": 12000,
+                "min": 1500,
+                "param": "tone"
+              },
+              {
+                "device": "d2",
+                "max": 14000,
+                "min": 2500,
+                "param": "damping"
+              }
+            ],
+            "name": "Tone"
+          }
+        ],
+        "type": "audio"
+      },
+      "type": "audio"
+    },
+    {
+      "description": "The sound as it is beside a chorused copy with its own reverb. Width brings the second chain up.",
+      "name": "Wide beside dry",
+      "rack": {
+        "chains": [
+          {
+            "devices": [],
+            "id": "c1",
+            "name": "Dry"
+          },
+          {
+            "devices": [
+              {
+                "id": "d1",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/chorus.dsp"
+                }
+              },
+              {
+                "id": "d2",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/reverb.dsp"
+                }
+              }
+            ],
+            "id": "c2",
+            "name": "Wide"
+          }
+        ],
+        "macros": [
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": 0.9,
+                "min": 0.2,
+                "param": "depth"
+              },
+              {
+                "device": "d1",
+                "max": 1,
+                "min": 0.5,
+                "param": "spread"
+              }
+            ],
+            "name": "Width"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 0.5,
+                "min": 0,
+                "param": "mix"
+              }
+            ],
+            "name": "Room"
+          }
+        ],
+        "type": "audio"
+      },
+      "type": "audio"
+    }
+  ]
+}
+```
+
 ### midifx.list
 
 The MIDI effects on a track, in the order notes meet them. MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.
@@ -26870,6 +27210,34 @@ Data: `ExportStatus`
 }
 ```
 
+### tracks.listening
+
+A listen for levels (`tracks.levelByListening`) started or ended; when it ended, `tracks` says what was heard and where each fader went.
+
+Data: `ListenStatus`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "tracks.listening",
+  "params": {
+    "running": false,
+    "finished": true,
+    "progress": 1,
+    "error": "",
+    "tracks": [
+      {
+        "id": "t3",
+        "role": "lead",
+        "loudness": -31.2,
+        "gain": 0.8,
+        "changed": true
+      }
+    ]
+  }
+}
+```
+
 ### project.changed
 
 A project was opened, created or saved, or got unsaved changes.
@@ -27301,7 +27669,7 @@ type Bpm = number;
 ### EventName
 
 ```ts
-type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "samples.fetchRequested" | "cues.changed" | "cues.state" | "drums.pads";
+type EventName = "transport.changed" | "clocks.tick" | "clocks.changed" | "tracks.changed" | "track.changed" | "clips.changed" | "slot.changed" | "mixer.changed" | "export.progress" | "tracks.listening" | "project.changed" | "recording.finished" | "session.error" | "extensions.changed" | "extensions.log" | "ports.frame" | "show.changed" | "bus.message" | "theme.changed" | "layout.changed" | "markers.changed" | "performance.dropout" | "samples.changed" | "samples.fetchRequested" | "cues.changed" | "cues.state" | "drums.pads";
 ```
 
 ### Hello
@@ -29606,11 +29974,15 @@ type ListenStatus = {
     role: "drums" | "bass" | "lead" | "support";
     /** How loud the track is before its fader while it plays, in dB (RMS). */
     loudness: number;
-    /** Where its fader was put. */
+    /** Where its fader was put, after any `trim`. */
     gain: number;
     /** Whether that moved the fader. */
     changed: boolean;
   }>;
+  /** How far every fader came down, in dB, so that the parts together stay under -1 dB at their loudest moment. 0 when there was room already. */
+  trim?: number;
+  /** The mix's loudest moment at the new faders, in dB, estimated from each track's peaks block by block (sounds that do not move together add by the root of the sum of their squares). -144 until a listen has measured something. */
+  peak?: number;
 };
 ```
 

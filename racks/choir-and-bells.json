@@ -1,0 +1,71 @@
+{
+  "format": "signalbox-rack-preset",
+  "name": "Choir and bells",
+  "description": "A choir with a bell on the front of each note. Bells sets how much bell, Vowel moves the choir from ah to oo.",
+  "rack": {
+    "type": "instrument",
+    "chains": [
+      {
+        "id": "c1",
+        "name": "Choir",
+        "devices": [
+          {
+            "id": "d1",
+            "spec": {
+              "kind": "faust",
+              "path": "instruments/choir.dsp"
+            }
+          }
+        ]
+      },
+      {
+        "id": "c2",
+        "name": "Bells",
+        "devices": [
+          {
+            "id": "d2",
+            "spec": {
+              "kind": "faust",
+              "path": "instruments/bells.dsp"
+            }
+          }
+        ]
+      }
+    ],
+    "macros": [
+      {
+        "name": "Bells",
+        "maps": [
+          {
+            "device": "d2",
+            "param": "volume",
+            "min": -40,
+            "max": -9
+          }
+        ]
+      },
+      {
+        "name": "Vowel",
+        "maps": [
+          {
+            "device": "d1",
+            "param": "vowel",
+            "min": 0,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "name": "Shimmer",
+        "maps": [
+          {
+            "device": "d2",
+            "param": "shimmer",
+            "min": 0,
+            "max": 0.8
+          }
+        ]
+      }
+    ]
+  }
+}

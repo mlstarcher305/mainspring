@@ -1,6 +1,7 @@
 // Signalbox - a time-based platform for sending and receiving signals.
 // Copyright (C) 2026 Matthew Starcher and Signalbox contributors.
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "SignalboxRacks.h"      // generated: kBuiltinRackPresets
 #include "SignalboxTemplates.h"  // generated: kBuiltinTemplates
 #include "signalbox/api/ApiHost.h"
 
@@ -124,6 +125,33 @@ ApiHost::ApiHost(Session& session, Options options) : session_(session), options
     for (const auto& t : kBuiltinTemplates) {
         const std::string id = std::filesystem::path(t.file).stem().string();
         session_.addBuiltinTemplate(id, builtinTemplateText(t.text, options_.bundledModulesDir));
+    }
+    // Rack presets: a device that names a bundled module gets its whole path; a preset whose module is
+    // not there is left out.
+    for (const auto& r : kBuiltinRackPresets) {
+        nlohmann::json j = nlohmann::json::parse(r.text, nullptr, false);
+        if (!j.is_object() || !j.contains("rack") || !j["rack"].is_object()) continue;
+        bool whole = true;
+        if (j["rack"].contains("chains") && j["rack"]["chains"].is_array())
+            for (auto& chain : j["rack"]["chains"]) {
+                if (!chain.is_object() || !chain.contains("devices") || !chain["devices"].is_array()) continue;
+                for (auto& device : chain["devices"]) {
+                    if (!device.is_object() || !device.contains("spec") || !device["spec"].is_object()) continue;
+                    const std::filesystem::path path(device["spec"].value("path", std::string()));
+                    if (path.empty() || path.is_absolute()) continue;
+                    std::error_code ec;
+                    const auto full = (std::filesystem::path(options_.bundledModulesDir) / path).lexically_normal();
+                    if (options_.bundledModulesDir.empty() || !std::filesystem::is_regular_file(full, ec)) whole = false;
+                    else device["spec"]["path"] = full.string();
+                }
+            }
+        if (!whole) continue;
+        Session::RackPreset preset;
+        preset.name = j.value("name", std::filesystem::path(r.file).stem().string());
+        preset.description = j.value("description", std::string());
+        preset.type = j["rack"].value("type", std::string("audio"));
+        preset.rack = j["rack"].dump();
+        session_.addRackPreset(preset);
     }
     if (options_.themesDir == "-") {
         session_.setTemplateFolder({});

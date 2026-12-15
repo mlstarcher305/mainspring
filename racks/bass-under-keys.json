@@ -1,0 +1,79 @@
+{
+  "format": "signalbox-rack-preset",
+  "name": "Bass under keys",
+  "description": "An upright bass below middle C and an electric piano from there up, for playing both hands on one track.",
+  "rack": {
+    "type": "instrument",
+    "chains": [
+      {
+        "id": "c1",
+        "name": "Bass",
+        "keys": [
+          0,
+          59
+        ],
+        "devices": [
+          {
+            "id": "d1",
+            "spec": {
+              "kind": "faust",
+              "path": "instruments/uprightbass.dsp"
+            }
+          }
+        ]
+      },
+      {
+        "id": "c2",
+        "name": "Keys",
+        "keys": [
+          60,
+          127
+        ],
+        "devices": [
+          {
+            "id": "d2",
+            "spec": {
+              "kind": "faust",
+              "path": "instruments/keys.dsp"
+            }
+          }
+        ]
+      }
+    ],
+    "macros": [
+      {
+        "name": "Growl",
+        "maps": [
+          {
+            "device": "d1",
+            "param": "growl",
+            "min": 0,
+            "max": 0.8
+          }
+        ]
+      },
+      {
+        "name": "Bell",
+        "maps": [
+          {
+            "device": "d2",
+            "param": "bell",
+            "min": 0.1,
+            "max": 0.9
+          }
+        ]
+      },
+      {
+        "name": "Tremolo",
+        "maps": [
+          {
+            "device": "d2",
+            "param": "tremolo",
+            "min": 0,
+            "max": 0.8
+          }
+        ]
+      }
+    ]
+  }
+}

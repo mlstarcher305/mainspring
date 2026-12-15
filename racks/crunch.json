@@ -1,0 +1,83 @@
+{
+  "format": "signalbox-rack-preset",
+  "name": "Crunch",
+  "description": "An amp with a bit crusher after it. Drive pushes the amp, Dirt lowers the bits, Bright opens the top.",
+  "rack": {
+    "type": "audio",
+    "chains": [
+      {
+        "id": "c1",
+        "name": "Crunch",
+        "devices": [
+          {
+            "id": "d1",
+            "spec": {
+              "kind": "faust",
+              "path": "effects/amp.dsp"
+            }
+          },
+          {
+            "id": "d2",
+            "spec": {
+              "kind": "faust",
+              "path": "effects/crush.dsp"
+            }
+          }
+        ]
+      }
+    ],
+    "macros": [
+      {
+        "name": "Drive",
+        "maps": [
+          {
+            "device": "d1",
+            "param": "gain",
+            "min": 0.15,
+            "max": 0.9
+          },
+          {
+            "device": "d1",
+            "param": "level",
+            "min": 0,
+            "max": -9
+          }
+        ]
+      },
+      {
+        "name": "Dirt",
+        "maps": [
+          {
+            "device": "d2",
+            "param": "mix",
+            "min": 0,
+            "max": 0.7
+          },
+          {
+            "device": "d2",
+            "param": "bits",
+            "min": 12,
+            "max": 5
+          }
+        ]
+      },
+      {
+        "name": "Bright",
+        "maps": [
+          {
+            "device": "d1",
+            "param": "treble",
+            "min": 0.3,
+            "max": 0.85
+          },
+          {
+            "device": "d1",
+            "param": "presence",
+            "min": 0.1,
+            "max": 0.7
+          }
+        ]
+      }
+    ]
+  }
+}
