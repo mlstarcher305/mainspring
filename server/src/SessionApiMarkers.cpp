@@ -352,6 +352,33 @@ void SessionApi::bindMarkers() {
                     add("sameThroughout", "The same tracks play in every section, so nothing sets the sections apart.", json::object(),
                         named ? "markers.arrangeByName" : "markers.breakDown");
                 }
+                // Drums that run straight into every section: no clip of a bar or less (a fill) ends on a marker, and no
+                // beat has a fill written into it. Two or more section changes with drums before them.
+                for (const auto& t : state.tracks) {
+                    if (t.kind != "trigger" && (t.kind != "midi" || session_.transposesWithSong(t.id))) continue;
+                    double bar = 4.0;
+                    for (const auto& c : state.clocks)
+                        if (c.id == t.clock) bar = Meter{c.numerator, c.denominator}.quartersPerBar();
+                    int changes = 0;
+                    bool fills = false;
+                    for (const auto& m : session_.markers()) {
+                        if (m.seconds < 1e-3) continue;
+                        const double at = session_.quarterAt(t.clock, m.seconds);
+                        bool before = false;
+                        for (const auto& c : t.clips) {
+                            if (c.muted || c.type != Clip::Type::Midi) continue;
+                            const double end = c.start + c.length;
+                            if (c.start < at - 1e-3 && end > at - bar + 1e-3) before = true;
+                            fills = fills || (std::abs(end - at) < 1e-3 && c.length <= bar + 1e-3) || c.pattern.rfind("<", 0) == 0;
+                        }
+                        if (before) ++changes;
+                    }
+                    if (changes >= 2 && !fills) {
+                        add("noFills", t.name + " plays straight into every section, so nothing announces a change.", json{{"track", t.id}},
+                            "markers.fillBefore");
+                        break;
+                    }
+                }
             }
         }
         if (findings.empty()) text = withClips == 0 ? "Nothing is on the timeline yet." : "Nothing stands out.";

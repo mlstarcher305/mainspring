@@ -275,8 +275,9 @@ track that holds clips, tracks without clips, a clock whose parts play but which
 part that spends a fifth or more of its notes outside the key, three or more pitched parts with none of
 them in the bass register (or with two or more crowding it), a part whose notes are all hit equally hard
 (sixteen notes or more with one velocity), a long song without markers, a section where
-nothing plays, and sections that all have the same tracks (pointing at `markers.arrangeByName` when the
-sections have names such as Intro and Verse to go by). Each finding names the track, clock or marker
+nothing plays, sections that all have the same tracks (pointing at `markers.arrangeByName` when the
+sections have names such as Intro and Verse to go by), and drums that play straight into every section with
+no fill (`markers.fillBefore`). Each finding names the track, clock or marker
 and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
 are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.
 
