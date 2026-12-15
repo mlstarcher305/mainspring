@@ -23,6 +23,14 @@ that is already there is left alone, so running it twice adds nothing. `"prefix"
 every track name, and `"clock"` names the clock the new tracks follow. The tempo in the file is not
 applied: the tracks follow their clock.
 
+Each new track then gets an instrument that fits its name, the way **Choose instruments by the tracks'
+names** does ([CONTEXT-MENUS.md](CONTEXT-MENUS.md)): a part called Bass plays a bass, one called Strings the
+strings. A part the file gives no name is called after its sound, Drums on channel 10 and otherwise the
+General MIDI name of its program (Piano, Organ, Electric Guitar, Bass, Strings, Brass, Sax, Flute, Lead, Pad
+and so on), so files from other programs usually arrive with the right sort of instrument on every track.
+A name that says nothing keeps the default instrument. `"instruments": false` leaves every track on it. The
+extension asks for the `slots` permission for this.
+
 ## Writing the song out
 
 ```json

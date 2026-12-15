@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { withExtension, waitFor, trackNamed } from '../../tests/harness/extension.mjs';
-import { parseMidi, writeMidi, heardNotes } from './smf.js';
+import { parseMidi, writeMidi, heardNotes, gmName } from './smf.js';
 
 test('reads back what it writes', () => {
   const notes = [
@@ -30,6 +30,21 @@ test('running status, note-on with velocity 0, and format 0 split by channel', (
   assert.equal(song.tracks[1].notes[0].start, 1);
 });
 
+test('a part without a name is called after its sound, and the program comes back', () => {
+  const notes = [{ start: 0, length: 1, pitch: 40, velocity: 0.8 }];
+  const song = parseMidi(writeMidi([
+    { name: '', channel: 0, program: 33, notes },
+    { name: '', channel: 1, program: 48, notes },
+    { name: '', channel: 9, notes },
+    { name: 'Riff', channel: 2, program: 30, notes },
+    { name: '', channel: 3, notes },
+  ]));
+  assert.deepEqual(song.tracks.map((t) => t.name), ['Bass', 'Strings', 'Drums', 'Riff', 'Channel 4']);
+  assert.deepEqual(song.tracks.map((t) => t.program), [33, 48, undefined, 30, undefined]);
+  assert.deepEqual([0, 19, 24, 27, 32, 38, 42, 52, 60, 65, 73, 81, 90, 108, 118, 125].map(gmName),
+    ['Piano', 'Organ', 'Guitar', 'Electric Guitar', 'Upright Bass', 'Synth Bass', 'Cello', 'Choir', 'Brass', 'Sax', 'Flute', 'Lead', 'Pad', 'Kalimba', 'Percussion', '']);
+});
+
 test('refuses files that are not MIDI', () => {
   assert.throws(() => parseMidi(Buffer.from('RIFF....')), /not a MIDI file/);
 });
@@ -47,6 +62,15 @@ test('example.mid imports into two tracks', () =>
     assert.equal(bass.clips[0].notes.length, expected.tracks[0].notes.length);
     assert.equal(chords.clips[0].notes.length, 12);
     assert.equal(chords.clips[0].length, 16);
+    // The Bass part got a bass to play, where this build can load one; Chords says nothing and keeps the default.
+    const { capabilities } = await ms.session.hello({});
+    if (capabilities.includes('faust')) {
+      await waitFor(async () => {
+        const slot = (await trackNamed(ms, 'Bass')).slots?.[0];
+        return slot?.kind === 'faust' && /bass/i.test(slot.loaded ?? '') ? slot : null;
+      }, 20000, 'the bass instrument on the Bass track');
+    }
+    assert.notEqual((await trackNamed(ms, 'Chords')).slots?.[0]?.kind, 'faust');
   }));
 
 test('a tempo track carries the tempo and meter and is not a part', () => {

@@ -5,19 +5,22 @@
 // Export: writes the notes of the song as it plays to a .mid file, one part
 // per track, with the tempo and meter of a clock.
 // Settings in config.json:
-//   { "file": "example.mid", "prefix": "", "clock": null, "export": "", "section": "" }
+//   { "file": "example.mid", "prefix": "", "clock": null, "instruments": true, "export": "", "section": "" }
 // "file" is relative to this folder or absolute. "clock" is an existing
 // clock's id to put the tracks on (import) or to take the tempo from (export;
 // default the first clock). Set "export" to a file name to write instead of
 // read, and "section" to a marker's name to write only that section, from
-// its first bar. Try: node make-example.mjs
+// its first bar. After an import each new track gets an instrument that fits
+// its name ("Bass", "Strings"; a part without a name is called after its
+// General MIDI sound); set "instruments" to false to leave them as they are.
+// Try: node make-example.mjs
 // SPDX-License-Identifier: MIT
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 import { parseMidi, writeMidi, heardNotes } from './smf.js';
 
 const { connect } = await import(process.env.SIGNALBOX_SDK ?? '@signalbox/sdk');
-const config = { file: 'example.mid', prefix: '', clock: null, export: '', section: '', ...(existsSync('config.json') ? JSON.parse(readFileSync('config.json', 'utf8')) : {}) };
+const config = { file: 'example.mid', prefix: '', clock: null, instruments: true, export: '', section: '', ...(existsSync('config.json') ? JSON.parse(readFileSync('config.json', 'utf8')) : {}) };
 
 if (config.export) {
   const ms = await connect({ client: 'midi-import' });
@@ -104,6 +107,7 @@ const song = parseMidi(readFileSync(path));
 const ms = await connect({ client: 'midi-import' });
 const { tracks } = await ms.tracks.list();
 const prefix = config.prefix || '';
+const added = [];
 for (const part of song.tracks) {
   const name = `${prefix}${part.name}`;
   if (tracks.some((t) => t.name === name)) {
@@ -114,7 +118,17 @@ for (const part of song.tracks) {
   const length = Math.ceil(end / 4) * 4;
   const track = await ms.tracks.add({ kind: 'midi', name, ...(config.clock ? { clock: config.clock } : {}) });
   await ms.clips.addMidi({ track: track.id, start: 0, length, notes: part.notes });
+  added.push(track.id);
   console.log(`Imported "${name}": ${part.notes.length} notes, ${length / 4} bars`);
+}
+// Sounds for the new parts, by what they are called. An older Signalbox has no such method: the parts keep the default instrument.
+if (added.length && config.instruments !== false) {
+  try {
+    const { tracks: chosen } = await ms.tracks.instrumentsByName({ tracks: added });
+    if (chosen.length) console.log(`Instruments by name: ${chosen.map((t) => t.instrument).join(', ')}`);
+  } catch (e) {
+    console.log(`The parts keep the default instrument (${e.message})`);
+  }
 }
 console.log(`Done with ${basename(path)} (format ${song.format}, ${song.ppq} ticks per quarter). Tempo in the file is ignored: the track follows its clock.`);
 ms.close();
