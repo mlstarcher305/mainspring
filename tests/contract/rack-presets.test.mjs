@@ -19,8 +19,17 @@ test('every bundled rack preset loads with its devices, and every macro moves a 
     assert.equal(presets.length, 7);
     // The split gives the low keys to one chain and the rest to the other.
     assert.deepEqual(instruments[0].rack.chains.map((c) => c.keys), [[0, 59], [60, 127]]);
+    // The devices are Faust modules: a build without Faust lists the presets and cannot load them.
+    const faust = (await ok(s, 'session.hello', {})).capabilities.includes('faust');
     for (const preset of presets) {
       assert.ok(preset.description.length > 20, preset.name);
+      assert.ok(preset.rack.chains.length >= 1 && preset.rack.macros.length >= 2, preset.name);
+      if (!faust) {
+        const slot = preset.type === 'instrument' ? 0 : 1;
+        await ok(s, 'slots.set', { track: 'drums', slot, kind: 'rack', name: preset.type });
+        assert.equal((await s.rpc('racks.set', { strip: 'drums', slot, rack: preset.rack })).error?.code, 1003, preset.name);
+        continue;
+      }
       // An instrument rack goes in the instrument slot, an effect rack after it.
       const slot = preset.type === 'instrument' ? 0 : 1;
       await ok(s, 'slots.set', { track: 'drums', slot, kind: 'rack', name: preset.type });
