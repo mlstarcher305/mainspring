@@ -1023,6 +1023,60 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "push-chords",
+    "method": "clocks.pushChords",
+    "summary": "Bring a clock's chord changes in an eighth early, or put them back on the beat.",
+    "description": "Pushed chords, the way a band anticipates a change: every chord that starts on a whole quarter after `from` and before `to` comes in an eighth early (`by: \"sixteenth\"` for a sixteenth). The chord at `from` itself stays, and so does a chord already off the beat, so calling it twice changes nothing more. Parts written from the chords afterwards (`clips.fromChords`, `clips.partsFromChords`) and the tools that follow the chords take the pushed places. `by: \"none\"` goes the other way: chords in the stretch that are off the beat move to the next whole quarter. One undo step; nothing changes and no step is taken when no chord moves.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      },
+      {
+        "name": "from",
+        "flag": "from",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Chords after this quarter move. Default: every chord but one at the very start."
+      },
+      {
+        "name": "to",
+        "flag": "to",
+        "required": false,
+        "positional": false,
+        "type": "number",
+        "description": "Chords before this quarter move. Default: to the end."
+      },
+      {
+        "name": "by",
+        "flag": "by",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "eighth",
+          "sixteenth",
+          "none"
+        ],
+        "description": "How early. Default `eighth`."
+      }
+    ],
+    "example": {
+      "name": "Every change an eighth early",
+      "argv": [
+        "clocks",
+        "push-chords",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "repeat-chords",
     "method": "clocks.repeatChords",
     "summary": "Write a stretch of a clock's chords again and again after it.",

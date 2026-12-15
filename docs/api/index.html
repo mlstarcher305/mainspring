@@ -69,6 +69,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.stepBass">clocks.stepBass</a>
 <a href="#clocks.fitParts">clocks.fitParts</a>
 <a href="#clocks.paceChords">clocks.paceChords</a>
+<a href="#clocks.pushChords">clocks.pushChords</a>
 <a href="#clocks.repeatChords">clocks.repeatChords</a>
 <a href="#clocks.writeChords">clocks.writeChords</a>
 <a href="#clocks.chordsFromClip">clocks.chordsFromClip</a>
@@ -2020,6 +2021,66 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     },
     {
       &quot;at&quot;: 24,
+      &quot;root&quot;: 5,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;F&quot;
+    }
+  ]
+}</pre></div></div>
+</section>
+<section class="m" id="clocks.pushChords"><h3>clocks.pushChords</h3><p class="sum">Bring a clock's chord changes in an eighth early, or put them back on the beat.</p>
+<p class="desc">Pushed chords, the way a band anticipates a change: every chord that starts on a whole quarter after `from` and before `to` comes in an eighth early (`by: &quot;sixteenth&quot;` for a sixteenth). The chord at `from` itself stays, and so does a chord already off the beat, so calling it twice changes nothing more. Parts written from the chords afterwards (`clips.fromChords`, `clips.partsFromChords`) and the tools that follow the chords take the pushed places. `by: &quot;none&quot;` goes the other way: chords in the stretch that are off the beat move to the next whole quarter. One undo step; nothing changes and no step is taken when no chord moves.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>from</code></td><td><code>number</code></td><td>Chords after this quarter move. Default: every chord but one at the very start. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>to</code></td><td><code>number</code></td><td>Chords before this quarter move. Default: to the end. <span style="color:var(--muted)">(≥ 0, ≤ 1000000)</span></td></tr>
+<tr><td><code>by</code></td><td><code>&quot;eighth&quot; | &quot;sixteenth&quot; | &quot;none&quot;</code></td><td>How early. Default `eighth`. <span style="color:var(--muted)">(one of &quot;eighth&quot;, &quot;sixteenth&quot;, &quot;none&quot;)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Every change an eighth early <span style="font-weight:400">(after clocks.setChords)</span></div>
+<pre>await ms.clocks.pushChords({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.pushChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;bpm&quot;: 120,
+  &quot;meter&quot;: {
+    &quot;numerator&quot;: 4,
+    &quot;denominator&quot;: 4
+  },
+  &quot;link&quot;: null,
+  &quot;quarter&quot;: 0,
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;C&quot;
+    },
+    {
+      &quot;at&quot;: 3.5,
+      &quot;root&quot;: 7,
+      &quot;type&quot;: &quot;maj&quot;,
+      &quot;name&quot;: &quot;G&quot;
+    },
+    {
+      &quot;at&quot;: 7.5,
+      &quot;root&quot;: 9,
+      &quot;type&quot;: &quot;min&quot;,
+      &quot;name&quot;: &quot;Am&quot;
+    },
+    {
+      &quot;at&quot;: 11.5,
       &quot;root&quot;: 5,
       &quot;type&quot;: &quot;maj&quot;,
       &quot;name&quot;: &quot;F&quot;

@@ -197,6 +197,13 @@ describe("clocks.paceChords", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.paceChords", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.pushChords", () => {
+  test("example: Every change an eighth early", () => withServer([{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":7,"type":"maj"},{"at":8,"root":9,"type":"min"},{"at":12,"root":5,"type":"maj"}]}}], (s) => expectResult(s, "clocks.pushChords", {"clock":"a"}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"chords":[{"at":0,"root":0,"type":"maj","name":"C"},{"at":3.5,"root":7,"type":"maj","name":"G"},{"at":7.5,"root":9,"type":"min","name":"Am"},{"at":11.5,"root":5,"type":"maj","name":"F"}]}, ["/chords"])));
+  test("emits clocks.changed", () => withServer([{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":7,"type":"maj"},{"at":8,"root":9,"type":"min"},{"at":12,"root":5,"type":"maj"}]}}], (s) => expectEvent(s, "clocks.pushChords", {"clock":"a"}, "clocks.changed")));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.pushChords", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.pushChords", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.repeatChords", () => {
   test("example: Two bars of C and G fill eight", () => withServer([{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":7,"type":"maj"}]}}], (s) => expectResult(s, "clocks.repeatChords", {"clock":"a","from":0,"to":8,"until":16}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"chords":[{"at":0,"root":0,"type":"maj","name":"C"},{"at":4,"root":7,"type":"maj","name":"G"},{"at":8,"root":0,"type":"maj","name":"C"},{"at":12,"root":7,"type":"maj","name":"G"}]}, ["/chords"])));
   test("emits clocks.changed", () => withServer([{"method":"clocks.setChords","params":{"clock":"a","chords":[{"at":0,"root":0,"type":"maj"},{"at":4,"root":7,"type":"maj"}]}}], (s) => expectEvent(s, "clocks.repeatChords", {"clock":"a","from":0,"to":8,"until":16}, "clocks.changed")));

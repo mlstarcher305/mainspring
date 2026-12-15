@@ -1011,6 +1011,52 @@ export const tools = [
     }
   },
   {
+    "name": "clocks_pushChords",
+    "method": "clocks.pushChords",
+    "description": "Bring a clock's chord changes in an eighth early, or put them back on the beat.\n\nPushed chords, the way a band anticipates a change: every chord that starts on a whole quarter after `from` and before `to` comes in an eighth early (`by: \"sixteenth\"` for a sixteenth). The chord at `from` itself stays, and so does a chord already off the beat, so calling it twice changes nothing more. Parts written from the chords afterwards (`clips.fromChords`, `clips.partsFromChords`) and the tools that follow the chords take the pushed places. `by: \"none\"` goes the other way: chords in the stretch that are off the beat move to the next whole quarter. One undo step; nothing changes and no step is taken when no chord moves.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Every change an eighth early): {\"clock\":\"a\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock's id."
+        },
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Chords after this quarter move. Default: every chord but one at the very start."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Chords before this quarter move. Default: to the end."
+        },
+        "by": {
+          "type": "string",
+          "enum": [
+            "eighth",
+            "sixteenth",
+            "none"
+          ],
+          "description": "How early. Default `eighth`."
+        }
+      },
+      "required": [
+        "clock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "clocks_repeatChords",
     "method": "clocks.repeatChords",
     "description": "Write a stretch of a clock's chords again and again after it.\n\nThe chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (Two bars of C and G fill eight): {\"clock\":\"a\",\"from\":0,\"to\":8,\"until\":16}",

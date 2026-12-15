@@ -1908,6 +1908,19 @@ export interface ClocksPaceChordsParams {
 }
 /** Result of clocks.paceChords. */
 export type ClocksPaceChordsResult = ClockState;
+/** Parameters of clocks.pushChords. */
+export interface ClocksPushChordsParams {
+    /** The clock's id. */
+    clock: ClockId;
+    /** Chords after this quarter move. Default: every chord but one at the very start. */
+    from?: number;
+    /** Chords before this quarter move. Default: to the end. */
+    to?: number;
+    /** How early. Default `eighth`. */
+    by?: "eighth" | "sixteenth" | "none";
+}
+/** Result of clocks.pushChords. */
+export type ClocksPushChordsResult = ClockState;
 /** Parameters of clocks.repeatChords. */
 export interface ClocksRepeatChordsParams {
     /** The clock's id. */
@@ -5527,6 +5540,10 @@ export interface Methods {
         params: ClocksPaceChordsParams;
         result: ClocksPaceChordsResult;
     };
+    "clocks.pushChords": {
+        params: ClocksPushChordsParams;
+        result: ClocksPushChordsResult;
+    };
     "clocks.repeatChords": {
         params: ClocksRepeatChordsParams;
         result: ClocksRepeatChordsResult;
@@ -6955,6 +6972,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         paceChords: (params: ClocksPaceChordsParams) => Promise<ClocksPaceChordsResult>;
+        /**
+         * Bring a clock's chord changes in an eighth early, or put them back on the beat.
+         * Pushed chords, the way a band anticipates a change: every chord that starts on a whole quarter after `from` and before `to` comes in an eighth early (`by: "sixteenth"` for a sixteenth). The chord at `from` itself stays, and so does a chord already off the beat, so calling it twice changes nothing more. Parts written from the chords afterwards (`clips.fromChords`, `clips.partsFromChords`) and the tools that follow the chords take the pushed places. `by: "none"` goes the other way: chords in the stretch that are off the beat move to the next whole quarter. One undo step; nothing changes and no step is taken when no chord moves.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        pushChords: (params: ClocksPushChordsParams) => Promise<ClocksPushChordsResult>;
         /**
          * Write a stretch of a clock's chords again and again after it.
          * The chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.

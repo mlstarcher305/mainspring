@@ -2,6 +2,7 @@
 // clock's key and by editors that show which notes are in key.
 #pragma once
 
+#include <cmath>
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -258,6 +259,34 @@ inline int scaleChordTimes(std::vector<ChordPoint>& chords, double from, double 
             if (to != c.quarter) ++moved;
             c.quarter = to;
         }
+    return moved;
+}
+
+// Pushed chords: each chord that starts on a whole quarter after `from` and
+// before `to` comes in `by` quarters early (an eighth with 0.5), the way a
+// band anticipates a change. A chord already off the beat stays, so doing it
+// twice changes nothing more, and so does one that would land on or before
+// the chord ahead of it. With `by` 0 the chords in the stretch that are off
+// the beat go to the next whole quarter instead, unless a chord is there.
+// Returns how many moved.
+inline int pushChords(std::vector<ChordPoint>& chords, double from, double to, double by) {
+    int moved = 0;
+    for (size_t i = 0; i < chords.size(); ++i) {
+        ChordPoint& c = chords[i];
+        if (!(c.quarter > from + 1e-9) || !(c.quarter < to - 1e-9)) continue;
+        const bool onBeat = std::abs(c.quarter - std::round(c.quarter)) < 1e-6;
+        if (by > 0.0) {
+            const double at = c.quarter - by;
+            if (!onBeat || at < 0.0 || (i > 0 && at <= chords[i - 1].quarter + 1e-9)) continue;
+            c.quarter = at;
+            ++moved;
+        } else if (!onBeat) {
+            const double at = std::ceil(c.quarter - 1e-9);
+            if (i + 1 < chords.size() && at >= chords[i + 1].quarter - 1e-9) continue;
+            c.quarter = at;
+            ++moved;
+        }
+    }
     return moved;
 }
 

@@ -1972,6 +1972,83 @@ await ms.clocks.paceChords({ clock: "a", factor: 2 });
 }
 ```
 
+### clocks.pushChords
+
+Bring a clock's chord changes in an eighth early, or put them back on the beat. Pushed chords, the way a band anticipates a change: every chord that starts on a whole quarter after `from` and before `to` comes in an eighth early (`by: "sixteenth"` for a sixteenth). The chord at `from` itself stays, and so does a chord already off the beat, so calling it twice changes nothing more. Parts written from the chords afterwards (`clips.fromChords`, `clips.partsFromChords`) and the tools that follow the chords take the pushed places. `by: "none"` goes the other way: chords in the stretch that are off the beat move to the next whole quarter. One undo step; nothing changes and no step is taken when no chord moves.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+| `from` | `number` | no | Chords after this quarter move. Default: every chord but one at the very start. (≥ 0, ≤ 1000000) |
+| `to` | `number` | no | Chords before this quarter move. Default: to the end. (≥ 0, ≤ 1000000) |
+| `by` | `"eighth" \| "sixteenth" \| "none"` | no | How early. Default `eighth`. (one of "eighth", "sixteenth", "none") |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, Every change an eighth early (after clocks.setChords):
+
+```ts
+await ms.clocks.pushChords({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.pushChords",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "chords": [
+    {
+      "at": 0,
+      "root": 0,
+      "type": "maj",
+      "name": "C"
+    },
+    {
+      "at": 3.5,
+      "root": 7,
+      "type": "maj",
+      "name": "G"
+    },
+    {
+      "at": 7.5,
+      "root": 9,
+      "type": "min",
+      "name": "Am"
+    },
+    {
+      "at": 11.5,
+      "root": 5,
+      "type": "maj",
+      "name": "F"
+    }
+  ]
+}
+```
+
 ### clocks.repeatChords
 
 Write a stretch of a clock's chords again and again after it. The chords sounding from `from` up to `to` are written again from `to` on, pass after pass, until `until` (all in quarters), over what was there. The chord sounding at `from` opens each pass, and the chord that sounded at `until` is put back there. Use it to fill a song with a progression written once. Refused when no chord sounds in the stretch. One undo step.

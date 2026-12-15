@@ -473,6 +473,25 @@ Example, a chord every two bars:
 signalbox clocks pace-chords a 2
 ```
 
+### signalbox clocks push-chords
+
+Bring a clock's chord changes in an eighth early, or put them back on the beat.
+
+```
+signalbox clocks push-chords <clock> [--from <number>] [--to <number>] [--by <string>]
+```
+
+- `<clock>` (string): The clock's id.
+- `--from` (number): Chords after this quarter move. Default: every chord but one at the very start.
+- `--to` (number): Chords before this quarter move. Default: to the end.
+- `--by` ("eighth" | "sixteenth" | "none"): How early. Default `eighth`.
+
+Example, every change an eighth early:
+
+```sh
+signalbox clocks push-chords a
+```
+
 ### signalbox clocks repeat-chords
 
 Write a stretch of a clock's chords again and again after it.

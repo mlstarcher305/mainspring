@@ -211,12 +211,19 @@ seventh. Without a key a major chord gets a major seventh and a minor chord a mi
 augmented chords are left as they are and a bass note stays. It is `colourChords()` in
 `engine/include/signalbox/Scales.h`.
 
+**The chords from here on** also has **Pushed: each change an eighth early**. Every chord after the one
+clicked that starts on a beat comes in an eighth before it, the way a band anticipates a change, and the
+parts written from the chords afterwards take the pushed places. A chord already off the beat stays, so
+choosing it twice does nothing more. **With every change back on the beat** moves the chords that are off
+the beat to the next beat. It is `pushChords()` in `engine/include/signalbox/Scales.h`.
+
 These chord tools are API methods too, so a script or an agent can shape a progression the same way:
 
 ```js
 await sb.clocks.colourChords({ clock: 'a', colour: 'sevenths' });          // triads | sevenths | ninths, from?, to?
 await sb.clocks.paceChords({ clock: 'a', factor: 2 });                     // each chord twice as long, from?
 await sb.clocks.repeatChords({ clock: 'a', from: 0, to: 16, until: 64 });  // four bars fill sixteen
+await sb.clocks.pushChords({ clock: 'a' });                                 // each change an eighth early; by: 'sixteenth' | 'none', from?, to?
 await sb.clocks.stepBass({ clock: 'a' });                                  // C G Am becomes C G/B Am; roots: true undoes it
 ```
 

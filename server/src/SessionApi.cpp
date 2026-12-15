@@ -652,6 +652,16 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
             throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
         return clockJson(clock(session_.state(), p["clock"]));
     });
+    api_.on("clocks.pushChords", [this](const json& p, CallContext&) {
+        const ClockInfo c = clock(session_.state(), p["clock"]);
+        std::vector<ChordPoint> chords = c.chords;
+        const std::string by = p.value("by", std::string("eighth"));
+        std::string error;
+        if (pushChords(chords, p.value("from", -1.0), p.value("to", 1e18), by == "none" ? 0.0 : by == "sixteenth" ? 0.25 : 0.5) > 0 &&
+            !session_.setChords(c.id, std::move(chords), error))
+            throw ApiError(errc::InvalidValue, error, json{{"clock", c.id}});
+        return clockJson(clock(session_.state(), p["clock"]));
+    });
     api_.on("clocks.repeatChords", [this](const json& p, CallContext&) {
         const ClockInfo c = clock(session_.state(), p["clock"]);
         std::vector<ChordPoint> chords = c.chords;
