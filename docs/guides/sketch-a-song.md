@@ -292,7 +292,8 @@ change into the last chorus, see **Transpose this section** > **From here to the
 A band you put together yourself starts with every track on the same instrument and no effects. Name the
 tracks for what they play and three calls take it from there: the first gives each track an instrument
 that fits its name, the second a first effect chain where the name asks for one (glue on the drums, space
-on a lead, width on strings or a pad; bass and piano stay dry), and the third sets the faders by hearing
+on a lead, width on strings or a pad, a compressor and an enhancer on the bass; the piano stays dry), and
+the third sets the faders by hearing
 the song's fullest section instead of guessing from names.
 
 ```js

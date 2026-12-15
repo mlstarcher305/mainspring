@@ -10,7 +10,7 @@ const ok = async (s, name, params) => {
   return reply.result;
 };
 
-test('drums get glue, a lead space and a pad width; bass stays dry, and a track with an effect is left alone', () =>
+test('drums get glue, a bass its low end, a lead space and a pad width; a piano stays dry, and a track with an effect is left alone', () =>
   withServer([], async (s) => {
     const add = async (name) => (await ok(s, 'tracks.add', { kind: 'midi', name, clock: 'a' })).id;
     const kit = await add('Drum Kit');
@@ -18,6 +18,7 @@ test('drums get glue, a lead space and a pad width; bass stays dry, and a track 
     const lead = await add('Lead synth');   // the first word that fits wins
     const pad = await add('Warm Pad');
     const organ = await add('Organ');
+    const piano = await add('Piano');   // a name that asks for nothing
     assert.equal((await s.rpc('tracks.effectsByName', { tracks: ['nope'] })).error?.code, 1001);
     const faust = (await ok(s, 'session.hello', {})).capabilities.includes('faust');
     const before = (await ok(s, 'project.history', {})).undo.length;
@@ -30,10 +31,11 @@ test('drums get glue, a lead space and a pad width; bass stays dry, and a track 
     // The organ already has an effect of its own.
     await ok(s, 'slots.set', { track: organ, slot: 1, kind: 'rack', name: 'audio' });
     const steps = (await ok(s, 'project.history', {})).undo.length;
-    const mine = [kit, bass, lead, pad, organ];   // the server's own drums and bells would get chains too
+    const mine = [kit, bass, lead, pad, organ, piano];   // the server's own drums and bells would get chains too
     const { tracks } = await ok(s, 'tracks.effectsByName', { tracks: mine });
     assert.deepEqual(tracks, [
       { id: kit, preset: 'Glue', slot: 1 },
+      { id: bass, preset: 'Low end', slot: 1 },
       { id: lead, preset: 'Space', slot: 1 },
       { id: pad, preset: 'Wide beside dry', slot: 1 },
     ]);
@@ -47,13 +49,13 @@ test('drums get glue, a lead space and a pad width; bass stays dry, and a track 
       assert.deepEqual(rack.macros.map((m) => m.name), presets.find((p) => p.name === t.preset).rack.macros.map((m) => m.name), t.preset);
       assert.deepEqual(rack.errors, {}, t.preset);
     }
-    assert.ok((await ok(s, 'tracks.get', { track: bass })).slots.slice(1).every((x) => !x.kind));
+    assert.ok((await ok(s, 'tracks.get', { track: piano })).slots.slice(1).every((x) => !x.kind));
     // A second call finds nobody dry whose name asks for one.
     assert.deepEqual(await ok(s, 'tracks.effectsByName', { tracks: mine }), { tracks: [] });
     assert.equal((await ok(s, 'project.history', {})).undo.length, steps + 1);
     // Only the tracks named.
     await ok(s, 'project.undo', {});
-    assert.deepEqual((await ok(s, 'tracks.effectsByName', { tracks: [pad, bass] })).tracks.map((t) => t.id), [pad]);
+    assert.deepEqual((await ok(s, 'tracks.effectsByName', { tracks: [pad, piano] })).tracks.map((t) => t.id), [pad]);
   }));
 
 test('the finishing touches give a dry sketch on default instruments its sounds and effects, once', () =>
@@ -81,7 +83,7 @@ test('the finishing touches give a dry sketch on default instruments its sounds 
       return;
     }
     assert.deepEqual(look.tracks.map((t) => t.id), ids);
-    assert.deepEqual(chains.tracks.map((t) => t.preset), ['Wide beside dry', 'Space']);
+    assert.deepEqual(chains.tracks.map((t) => t.preset), ['Low end', 'Wide beside dry', 'Space']);
     // The server's own bells play the default instrument too, and its drums and bells are dry and named for a chain.
     assert.equal(step('sounds').method, 'tracks.instrumentsByName');
     assert.ok(step('sounds').count >= 3);

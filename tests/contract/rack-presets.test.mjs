@@ -13,10 +13,10 @@ const ok = async (s, name, params) => {
 test('every bundled rack preset loads with its devices, and every macro moves a parameter that is there', () =>
   withServer([], async (s) => {
     const { presets } = await ok(s, 'racks.presets', {});
-    assert.deepEqual(presets.filter((p) => p.type === 'audio').map((p) => p.name), ['Crunch', 'Glue', 'Space', 'Wide beside dry']);
+    assert.deepEqual(presets.filter((p) => p.type === 'audio').map((p) => p.name), ['Crunch', 'Glue', 'Low end', 'Space', 'Wide beside dry']);
     const instruments = (await ok(s, 'racks.presets', { type: 'instrument' })).presets;
     assert.deepEqual(instruments.map((p) => p.name), ['Bass under keys', 'Choir and bells', 'Piano and strings']);
-    assert.equal(presets.length, 7);
+    assert.equal(presets.length, 8);
     // The split gives the low keys to one chain and the rest to the other.
     assert.deepEqual(instruments[0].rack.chains.map((c) => c.keys), [[0, 59], [60, 127]]);
     // The devices are Faust modules: a build without Faust lists the presets and cannot load them.

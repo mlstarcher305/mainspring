@@ -127,8 +127,9 @@ The item under it, **Choose effects by the tracks' names**, does the same for a 
 track that has no effect yet gets one of the [rack presets](RACKS.md) that come with Signalbox, in the slot
 after its instrument: a track named Drums, Kit or Beat gets Glue (a compressor and an EQ); Lead, Melody,
 Solo, Vocal, Flute, Sax, Bells or Kalimba gets Space (an echo into a reverb); Pad, Strings, Choir, Organ,
-Keys or Synth gets Wide beside dry; Electric guitar or Lead guitar gets Crunch. Bass, piano and plain
-guitar stay dry, and so does a track whose name says nothing or that already has an effect. Each chain
+Keys or Synth gets Wide beside dry; Electric guitar or Lead guitar gets Crunch; Bass or Sub gets Low end
+(a compressor into a bass enhancer). Piano and plain guitar stay dry, and so does a track whose name says
+nothing or that already has an effect. Each chain
 comes with its macro knobs on the device card, so it is quick to turn up, turn down or bypass. It is one
 undo step.
 

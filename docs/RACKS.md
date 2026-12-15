@@ -27,9 +27,10 @@ and its macro knobs each move any number of the devices' parameters at once.
 - **Save rack as preset...** in the slot menu writes the rack, with each
   device's settings, to `~/.signalbox/racks/<name>.json`. Saved racks are
   listed under **rack presets** in the slot menus.
-- Seven racks come with Signalbox, at the top of the same list, each with its macros named and mapped:
+- Eight racks come with Signalbox, at the top of the same list, each with its macros named and mapped:
   **Space** (an echo into a reverb: Space, Echo, Tone), **Glue** (a compressor and an EQ for a group or
-  the mix: Squeeze, Air, Weight), **Crunch** (an amp into a bit crusher: Drive, Dirt, Bright) and **Wide
+  the mix: Squeeze, Air, Weight), **Crunch** (an amp into a bit crusher: Drive, Dirt, Bright), **Low end** (a compressor into a bass
+  enhancer for a bass part: Tight, Growl, Depth) and **Wide
   beside dry** (the sound as it is beside a chorused copy with its own reverb: Width, Room) for effect
   slots, and for the instrument slot **Piano and strings** (two layers: Strings, Slow, Bright), **Bass
   under keys** (an upright bass below middle C and an electric piano from there up: Growl, Bell, Tremolo)

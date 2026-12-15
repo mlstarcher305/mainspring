@@ -5164,7 +5164,7 @@ await ms.tracks.instrumentsByName({ tracks: ["t3"] });
 
 ### tracks.effectsByName
 
-Give each track without effects a first effect chain that fits its name Looks at the name of every track that holds MIDI and has no effect after its instrument yet, and loads one of the rack presets that come with Signalbox (`racks.presets`) into the slot after the instrument: a track named Drums, Kit or Beat gets Glue (a compressor and an EQ), Lead, Melody, Solo, Vocal, Flute, Sax, Bells or Kalimba gets Space (an echo into a reverb), Pad, Strings, Choir, Organ, Keys or Synth gets Wide beside dry (a chorused copy with its own reverb beside the sound), and Electric guitar or Lead guitar gets Crunch. Bass, piano and plain guitar tracks, and tracks whose name says nothing, stay dry. Whole words count, in any case. Each chain arrives with its macros, so one or two knobs (its macros, in `racks.get`) take it further or pull it back. A track that already has an effect is left alone. One undo step ("Effects by name"), none when nothing changes; `slot.changed` follows for each track that got a chain. The presets are built from Faust effects: a build without Faust picks nothing. Useful after `tracks.instrumentsByName`, when a sketch has its sounds and is still dry.
+Give each track without effects a first effect chain that fits its name Looks at the name of every track that holds MIDI and has no effect after its instrument yet, and loads one of the rack presets that come with Signalbox (`racks.presets`) into the slot after the instrument: a track named Drums, Kit or Beat gets Glue (a compressor and an EQ), Lead, Melody, Solo, Vocal, Flute, Sax, Bells or Kalimba gets Space (an echo into a reverb), Pad, Strings, Choir, Organ, Keys or Synth gets Wide beside dry (a chorused copy with its own reverb beside the sound), Electric guitar or Lead guitar gets Crunch, and Bass or Sub gets Low end (a compressor into a bass enhancer). Piano and plain guitar tracks, and tracks whose name says nothing, stay dry. Whole words count, in any case. Each chain arrives with its macros, so one or two knobs (its macros, in `racks.get`) take it further or pull it back. A track that already has an effect is left alone. One undo step ("Effects by name"), none when nothing changes; `slot.changed` follows for each track that got a chain. The presets are built from Faust effects: a build without Faust picks nothing. Useful after `tracks.instrumentsByName`, when a sketch has its sounds and is still dry.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -24137,7 +24137,7 @@ await ms.racks.group({ strip: "drums", slot: 0 });
 
 ### racks.presets
 
-List the rack presets that come with Signalbox. Ready-made racks with their macros named and mapped: audio effect racks Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher) and Wide beside dry (the sound as it is beside a chorused copy), and instrument racks Piano and strings (two layers), Bass under keys (an upright bass below middle C, an electric piano above) and Choir and bells (two layers). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.
+List the rack presets that come with Signalbox. Ready-made racks with their macros named and mapped: audio effect racks Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher), Low end (a compressor into a bass enhancer for a bass part) and Wide beside dry (the sound as it is beside a chorused copy), and instrument racks Piano and strings (two layers), Bass under keys (an upright bass below middle C, an electric piano above) and Choir and bells (two layers). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -24178,14 +24178,14 @@ await ms.racks.presets({ type: "audio" });
                 "id": "d1",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/amp.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/amp.dsp"
                 }
               },
               {
                 "id": "d2",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/crush.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/crush.dsp"
                 }
               }
             ],
@@ -24261,14 +24261,14 @@ await ms.racks.presets({ type: "audio" });
                 "id": "d1",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/compressor.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/compressor.dsp"
                 }
               },
               {
                 "id": "d2",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/eq.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/eq.dsp"
                 }
               }
             ],
@@ -24322,6 +24322,77 @@ await ms.racks.presets({ type: "audio" });
       "type": "audio"
     },
     {
+      "description": "A compressor into a bass enhancer for a bass part. Tight evens the notes out, Growl adds harmonics a small speaker can play, Depth brings up the bottom octave.",
+      "name": "Low end",
+      "rack": {
+        "chains": [
+          {
+            "devices": [
+              {
+                "id": "d1",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/home/claude/mainspring/modules/effects/compressor.dsp"
+                }
+              },
+              {
+                "id": "d2",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/home/claude/mainspring/modules/effects/bassenhancer.dsp"
+                }
+              }
+            ],
+            "id": "c1",
+            "name": "Low end"
+          }
+        ],
+        "macros": [
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": -28,
+                "min": -8,
+                "param": "threshold"
+              },
+              {
+                "device": "d1",
+                "max": 6,
+                "min": 0,
+                "param": "makeup"
+              }
+            ],
+            "name": "Tight"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 0.9,
+                "min": 0.1,
+                "param": "drive"
+              }
+            ],
+            "name": "Growl"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 0.8,
+                "min": 0.1,
+                "param": "amount"
+              }
+            ],
+            "name": "Depth"
+          }
+        ],
+        "type": "audio"
+      },
+      "type": "audio"
+    },
+    {
       "description": "An echo into a reverb. Space opens the room, Echo brings the repeats up.",
       "name": "Space",
       "rack": {
@@ -24332,14 +24403,14 @@ await ms.racks.presets({ type: "audio" });
                 "id": "d1",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/delay.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/delay.dsp"
                 }
               },
               {
                 "id": "d2",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/reverb.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/reverb.dsp"
                 }
               }
             ],
@@ -24420,14 +24491,14 @@ await ms.racks.presets({ type: "audio" });
                 "id": "d1",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/chorus.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/chorus.dsp"
                 }
               },
               {
                 "id": "d2",
                 "spec": {
                   "kind": "faust",
-                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/reverb.dsp"
+                  "path": "/home/claude/mainspring/modules/effects/reverb.dsp"
                 }
               }
             ],

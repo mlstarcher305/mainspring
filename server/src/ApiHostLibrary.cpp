@@ -732,9 +732,10 @@ void ApiHost::bindLibrary() {
                     throw ApiError(errc::NotFound, "No track " + want);
                 only.push_back(want);
             }
-        // A word of the name and the preset for it. Bass, piano and plain guitar are left dry.
+        // A word of the name and the preset for it. Piano and plain guitar are left dry.
         static const std::vector<std::pair<std::string, std::string>> kWords = {
             {"drums", "Glue"}, {"drum", "Glue"}, {"kit", "Glue"}, {"beat", "Glue"}, {"beats", "Glue"}, {"percussion", "Glue"},
+            {"bass", "Low end"}, {"sub", "Low end"},
             {"electric guitar", "Crunch"}, {"lead guitar", "Crunch"}, {"rhythm guitar", "Crunch"},
             {"lead", "Space"}, {"melody", "Space"}, {"solo", "Space"}, {"vocal", "Space"}, {"vocals", "Space"}, {"vox", "Space"},
             {"voice", "Space"}, {"flute", "Space"}, {"sax", "Space"}, {"trumpet", "Space"}, {"bells", "Space"}, {"kalimba", "Space"},

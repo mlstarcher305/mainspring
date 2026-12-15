@@ -4501,7 +4501,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="tracks.effectsByName"><h3>tracks.effectsByName</h3><p class="sum">Give each track without effects a first effect chain that fits its name</p>
-<p class="desc">Looks at the name of every track that holds MIDI and has no effect after its instrument yet, and loads one of the rack presets that come with Signalbox (`racks.presets`) into the slot after the instrument: a track named Drums, Kit or Beat gets Glue (a compressor and an EQ), Lead, Melody, Solo, Vocal, Flute, Sax, Bells or Kalimba gets Space (an echo into a reverb), Pad, Strings, Choir, Organ, Keys or Synth gets Wide beside dry (a chorused copy with its own reverb beside the sound), and Electric guitar or Lead guitar gets Crunch. Bass, piano and plain guitar tracks, and tracks whose name says nothing, stay dry. Whole words count, in any case. Each chain arrives with its macros, so one or two knobs (its macros, in `racks.get`) take it further or pull it back. A track that already has an effect is left alone. One undo step (&quot;Effects by name&quot;), none when nothing changes; `slot.changed` follows for each track that got a chain. The presets are built from Faust effects: a build without Faust picks nothing. Useful after `tracks.instrumentsByName`, when a sketch has its sounds and is still dry.</p>
+<p class="desc">Looks at the name of every track that holds MIDI and has no effect after its instrument yet, and loads one of the rack presets that come with Signalbox (`racks.presets`) into the slot after the instrument: a track named Drums, Kit or Beat gets Glue (a compressor and an EQ), Lead, Melody, Solo, Vocal, Flute, Sax, Bells or Kalimba gets Space (an echo into a reverb), Pad, Strings, Choir, Organ, Keys or Synth gets Wide beside dry (a chorused copy with its own reverb beside the sound), Electric guitar or Lead guitar gets Crunch, and Bass or Sub gets Low end (a compressor into a bass enhancer). Piano and plain guitar tracks, and tracks whose name says nothing, stay dry. Whole words count, in any case. Each chain arrives with its macros, so one or two knobs (its macros, in `racks.get`) take it further or pull it back. A track that already has an effect is left alone. One undo step (&quot;Effects by name&quot;), none when nothing changes; `slot.changed` follows for each track that got a chain. The presets are built from Faust effects: a build without Faust picks nothing. Useful after `tracks.instrumentsByName`, when a sketch has its sounds and is still dry.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>The tracks to look at. Default: every track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
@@ -17885,7 +17885,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 <div class="lbl">OSC</div><pre>/signalbox/racks/group &quot;drums&quot; 0</pre>
 </section>
 <section class="m" id="racks.presets"><h3>racks.presets</h3><p class="sum">List the rack presets that come with Signalbox.</p>
-<p class="desc">Ready-made racks with their macros named and mapped: audio effect racks Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher) and Wide beside dry (the sound as it is beside a chorused copy), and instrument racks Piano and strings (two layers), Bass under keys (an upright bass below middle C, an electric piano above) and Choir and bells (two layers). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.</p>
+<p class="desc">Ready-made racks with their macros named and mapped: audio effect racks Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher), Low end (a compressor into a bass enhancer for a bass part) and Wide beside dry (the sound as it is beside a chorused copy), and instrument racks Piano and strings (two layers), Bass under keys (an upright bass below middle C, an electric piano above) and Choir and bells (two layers). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.</p>
 <div class="tags"><span class="tag">WebSocket only</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>type</code></td><td><code>&quot;audio&quot; | &quot;instrument&quot;</code></td><td>Only presets of this type. Default: both. <span style="color:var(--muted)">(one of &quot;audio&quot;, &quot;instrument&quot;)</span></td></tr>
@@ -17914,14 +17914,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
                 &quot;id&quot;: &quot;d1&quot;,
                 &quot;spec&quot;: {
                   &quot;kind&quot;: &quot;faust&quot;,
-                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/amp.dsp&quot;
+                  &quot;path&quot;: &quot;/home/claude/mainspring/modules/effects/amp.dsp&quot;
                 }
               },
               {
                 &quot;id&quot;: &quot;d2&quot;,
                 &quot;spec&quot;: {
                   &quot;kind&quot;: &quot;faust&quot;,
-                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/crush.dsp&quot;
+                  &quot;path&quot;: &quot;/home/claude/mainspring/modules/effects/crush.dsp&quot;
                 }
               }
             ],
@@ -17997,14 +17997,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
                 &quot;id&quot;: &quot;d1&quot;,
                 &quot;spec&quot;: {
                   &quot;kind&quot;: &quot;faust&quot;,
-                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/compressor.dsp&quot;
+                  &quot;path&quot;: &quot;/home/claude/mainspring/modules/effects/compressor.dsp&quot;
                 }
               },
               {
                 &quot;id&quot;: &quot;d2&quot;,
                 &quot;spec&quot;: {
                   &quot;kind&quot;: &quot;faust&quot;,
-                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/eq.dsp&quot;
+                  &quot;path&quot;: &quot;/home/claude/mainspring/modules/effects/eq.dsp&quot;
                 }
               }
             ],
@@ -18058,6 +18058,77 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
       &quot;type&quot;: &quot;audio&quot;
     },
     {
+      &quot;description&quot;: &quot;A compressor into a bass enhancer for a bass part. Tight evens the notes out, Growl adds harmonics a small speaker can play, Depth brings up the bottom octave.&quot;,
+      &quot;name&quot;: &quot;Low end&quot;,
+      &quot;rack&quot;: {
+        &quot;chains&quot;: [
+          {
+            &quot;devices&quot;: [
+              {
+                &quot;id&quot;: &quot;d1&quot;,
+                &quot;spec&quot;: {
+                  &quot;kind&quot;: &quot;faust&quot;,
+                  &quot;path&quot;: &quot;/home/claude/mainspring/modules/effects/compressor.dsp&quot;
+                }
+              },
+              {
+                &quot;id&quot;: &quot;d2&quot;,
+                &quot;spec&quot;: {
+                  &quot;kind&quot;: &quot;faust&quot;,
+                  &quot;path&quot;: &quot;/home/claude/mainspring/modules/effects/bassenhancer.dsp&quot;
+                }
+              }
+            ],
+            &quot;id&quot;: &quot;c1&quot;,
+            &quot;name&quot;: &quot;Low end&quot;
+          }
+        ],
+        &quot;macros&quot;: [
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: -28,
+                &quot;min&quot;: -8,
+                &quot;param&quot;: &quot;threshold&quot;
+              },
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: 6,
+                &quot;min&quot;: 0,
+                &quot;param&quot;: &quot;makeup&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Tight&quot;
+          },
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d2&quot;,
+                &quot;max&quot;: 0.9,
+                &quot;min&quot;: 0.1,
+                &quot;param&quot;: &quot;drive&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Growl&quot;
+          },
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d2&quot;,
+                &quot;max&quot;: 0.8,
+                &quot;min&quot;: 0.1,
+                &quot;param&quot;: &quot;amount&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Depth&quot;
+          }
+        ],
+        &quot;type&quot;: &quot;audio&quot;
+      },
+      &quot;type&quot;: &quot;audio&quot;
+    },
+    {
       &quot;description&quot;: &quot;An echo into a reverb. Space opens the room, Echo brings the repeats up.&quot;,
       &quot;name&quot;: &quot;Space&quot;,
       &quot;rack&quot;: {
@@ -18068,14 +18139,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
                 &quot;id&quot;: &quot;d1&quot;,
                 &quot;spec&quot;: {
                   &quot;kind&quot;: &quot;faust&quot;,
-                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/delay.dsp&quot;
+                  &quot;path&quot;: &quot;/home/claude/mainspring/modules/effects/delay.dsp&quot;
                 }
               },
               {
                 &quot;id&quot;: &quot;d2&quot;,
                 &quot;spec&quot;: {
                   &quot;kind&quot;: &quot;faust&quot;,
-                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/reverb.dsp&quot;
+                  &quot;path&quot;: &quot;/home/claude/mainspring/modules/effects/reverb.dsp&quot;
                 }
               }
             ],
@@ -18156,14 +18227,14 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
                 &quot;id&quot;: &quot;d1&quot;,
                 &quot;spec&quot;: {
                   &quot;kind&quot;: &quot;faust&quot;,
-                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/chorus.dsp&quot;
+                  &quot;path&quot;: &quot;/home/claude/mainspring/modules/effects/chorus.dsp&quot;
                 }
               },
               {
                 &quot;id&quot;: &quot;d2&quot;,
                 &quot;spec&quot;: {
                   &quot;kind&quot;: &quot;faust&quot;,
-                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/reverb.dsp&quot;
+                  &quot;path&quot;: &quot;/home/claude/mainspring/modules/effects/reverb.dsp&quot;
                 }
               }
             ],
