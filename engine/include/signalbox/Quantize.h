@@ -226,6 +226,17 @@ int arpeggiateNotes(std::vector<ClipNote>& notes, const std::vector<int>& which 
 // a chord that repeats the one before it is left out.
 std::vector<ChordPoint> chordsFromNotes(const std::vector<ClipNote>& notes);
 
+// A chord chart from parts playing together: one chord a bar, or two when
+// the halves of a bar plainly differ. `barLines` are the quarters where the
+// bars start, with the end of the last bar as its last entry. In each bar the
+// time every note name sounds is added up and the chord that covers most of
+// it wins: time on its tones counts for it, time on other notes against it, a
+// tone that never sounds a little against it, and the lowest note being its
+// root for it. So passing notes and a walking bass do not write a chord of
+// their own. A bar with fewer than three note names keeps the chord before
+// it; a chord that repeats the one before is left out.
+std::vector<ChordPoint> chordsByBar(const std::vector<ClipNote>& notes, const std::vector<double>& barLines);
+
 // Fit to the chords: each note moves to the nearest tone of the chord in
 // force where it starts (ties go down; a slash chord's bass note counts as a
 // tone). `chords` are sorted by quarter on the clock; a note starts on the

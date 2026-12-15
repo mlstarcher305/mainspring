@@ -527,6 +527,38 @@ Example, c then A minor, played as block chords:
 signalbox clocks chords-from-clip drums c1
 ```
 
+### signalbox clocks chords-from-parts
+
+Write a clock's chords from what its parts play together.
+
+```
+signalbox clocks chords-from-parts <clock>
+```
+
+- `<clock>` (string): The clock's id.
+
+Example, a bass note and two notes above it make a chord:
+
+```sh
+signalbox clocks chords-from-parts b
+```
+
+### signalbox clocks key-from-parts
+
+Guess a clock's key from what its parts play together and set it.
+
+```
+signalbox clocks key-from-parts <clock>
+```
+
+- `<clock>` (string): The clock's id.
+
+Example, a bass on E and A under a tune on the white keys reads as A minor:
+
+```sh
+signalbox clocks key-from-parts a
+```
+
 ### signalbox clocks key-from-clip
 
 Guess the key of a MIDI clip from its notes and make it the key of its track's clock.
@@ -2087,6 +2119,20 @@ Example, read the project:
 
 ```sh
 signalbox project get
+```
+
+### signalbox project describe
+
+Describe the whole project in a few lines of text.
+
+```
+signalbox project describe
+```
+
+Example, a short song with one clip:
+
+```sh
+signalbox project describe
 ```
 
 ### signalbox project new

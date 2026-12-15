@@ -934,10 +934,22 @@ public:
     // clip ends takes over again there. One undo step. Returns how many
     // chords were written, or 0 with `error` (not a MIDI clip, no chords in it).
     int chordsFromClip(const std::string& trackId, const std::string& clipId, std::string& error);
+    // A chord chart for a whole clock from what the pitched parts play
+    // together (every MIDI clip that is not muted on tracks that
+    // transposesWithSong and follow the clock, as heard): one chord a bar, or
+    // two when the halves differ (see chordsByBar). Written over the bars
+    // those clips cover, in place of the chords there. One undo step. Returns
+    // how many chords were written, or 0 with `error`.
+    int chordsFromParts(const std::string& clockId, std::string& error);
     // Guesses the key of a MIDI clip from its notes as they are heard (see
     // keyFromNotes) and makes it the key of the track's clock. One undo step.
     // False with `error` when it is not a MIDI clip or holds too few notes.
     bool keyFromClip(const std::string& trackId, const std::string& clipId, std::string& error);
+    // The same guess from every pitched part of a clock together (the clips
+    // chordsFromParts reads), which is steadier than one clip: a bass line or
+    // a short riff alone often names too few notes. One undo step. False with
+    // `error` when there is no such clock or the parts hold too few notes.
+    bool keyFromParts(const std::string& clockId, std::string& error);
     // Puts each pitch of a MIDI clip on a track of its own: a copy of the
     // clip's track (sounds, settings and strip, no clips) per pitch, named
     // after the note, right below it, highest first, each with a clip in the

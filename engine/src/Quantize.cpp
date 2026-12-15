@@ -793,6 +793,84 @@ int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which, Chor
     return moved;
 }
 
+namespace {
+// The best chord for the notes sounding in [a, b): false when fewer than three note names sound.
+bool chordOver(const std::vector<ClipNote>& notes, double a, double b, ChordPoint& out, double& fit) {
+    double held[12] = {};
+    double low[128] = {};
+    for (const auto& n : notes) {
+        const double span = std::min(n.start + n.length, b) - std::max(n.start, a);
+        if (span <= 1e-9 || n.pitch < 0 || n.pitch > 127) continue;
+        held[n.pitch % 12] += span;
+        low[n.pitch] += span;
+    }
+    double total = 0.0;
+    int names = 0;
+    for (const double h : held) {
+        total += h;
+        if (h > (b - a) * 0.02) ++names;
+    }
+    if (names < 3 || !(total > 0.0)) return false;
+    // The bass: the lowest pitch that sounds for a real share of the stretch.
+    int bass = -1;
+    for (int p = 0; p < 128 && bass < 0; ++p)
+        if (low[p] > (b - a) * 0.2) bass = p % 12;
+    double best = -1e18;
+    for (int root = 0; root < 12; ++root)
+        for (const auto& def : kChords) {
+            if (def.mask == 0) continue;
+            double score = 0.0;
+            int tones = 0;
+            for (int n = 0; n < 12; ++n) {
+                const double h = held[(root + n) % 12];
+                if (def.mask & (1u << n)) {
+                    ++tones;
+                    score += h;
+                    if (h <= (b - a) * 0.02) score -= total * 0.12;  // a tone nobody plays
+                } else {
+                    score -= h;
+                }
+            }
+            if (root == bass) score += total * 0.15;
+            // A fourth or fifth tone has to earn its place: a note heard for under a tenth of the time is passing.
+            score -= std::max(0, tones - 3) * total * 0.2 + tones * total * 1e-4;
+            if (score > best) {
+                best = score;
+                out.root = root;
+                out.type = def.id;
+                out.bass = -1;
+            }
+        }
+    out.quarter = a;
+    fit = best / total;  // 1 and a little: every sounding note is a tone of the chord
+    return true;
+}
+}  // namespace
+
+std::vector<ChordPoint> chordsByBar(const std::vector<ClipNote>& notes, const std::vector<double>& barLines) {
+    std::vector<ChordPoint> out;
+    auto add = [&](const ChordPoint& c) {
+        if (!out.empty() && out.back().root == c.root && out.back().type == c.type) return;
+        out.push_back(c);
+    };
+    for (size_t i = 0; i + 1 < barLines.size(); ++i) {
+        const double a = barLines[i], b = barLines[i + 1], mid = (a + b) / 2.0;
+        if (!(b > a)) continue;
+        ChordPoint whole, first, second;
+        double fitWhole = 0.0, fitFirst = 0.0, fitSecond = 0.0;
+        const bool any = chordOver(notes, a, b, whole, fitWhole);
+        // Two chords only when one chord explains the bar plainly worse than a chord for each half does.
+        if (chordOver(notes, a, mid, first, fitFirst) && chordOver(notes, mid, b, second, fitSecond) && first.root != second.root &&
+            (!any || (fitFirst + fitSecond) / 2.0 - fitWhole > 0.25)) {
+            add(first);
+            add(second);
+        } else if (any) {
+            add(whole);
+        }
+    }
+    return out;
+}
+
 std::vector<ChordPoint> chordsFromNotes(const std::vector<ClipNote>& notes) {
     std::vector<ChordPoint> out;
     std::vector<double> starts;

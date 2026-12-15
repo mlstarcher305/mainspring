@@ -219,6 +219,22 @@ describe("clocks.chordsFromClip", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.chordsFromClip", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.chordsFromParts", () => {
+  test("example: A bass note and two notes above it make a chord", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Pad","clock":"b"}},{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":4,"pitch":36,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":4,"notes":[{"start":0,"length":4,"pitch":64,"velocity":0.8},{"start":0,"length":4,"pitch":67,"velocity":0.8}]}}], (s) => expectResult(s, "clocks.chordsFromParts", {"clock":"b"}, {"bar":1,"beat":1,"bpm":90,"chords":[{"at":0,"name":"C","root":0,"type":"maj"}],"id":"b","link":null,"meter":{"denominator":8,"numerator":7},"quarter":0}, ["/chords/0/name"])));
+  test("emits clocks.changed", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Pad","clock":"b"}},{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":4,"pitch":36,"velocity":0.8}]}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":4,"notes":[{"start":0,"length":4,"pitch":64,"velocity":0.8},{"start":0,"length":4,"pitch":67,"velocity":0.8}]}}], (s) => expectEvent(s, "clocks.chordsFromParts", {"clock":"b"}, "clocks.changed")));
+  test("example: No parts, no chords", () => withServer([], (s) => expectError(s, "clocks.chordsFromParts", {"clock":"a"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.chordsFromParts", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.chordsFromParts", { notAParam: 1 }, -32602)));
+});
+
+describe("clocks.keyFromParts", () => {
+  test("example: A bass on E and A under a tune on the white keys reads as A minor", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Bass","clock":"a"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":2,"pitch":57},{"start":2,"length":1,"pitch":59},{"start":3,"length":1,"pitch":60},{"start":4,"length":1,"pitch":62},{"start":5,"length":1,"pitch":64},{"start":6,"length":0.5,"pitch":65},{"start":6.5,"length":0.5,"pitch":67},{"start":7,"length":1,"pitch":69}]}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":8,"notes":[{"start":0,"length":4,"pitch":52},{"start":4,"length":4,"pitch":45}]}}], (s) => expectResult(s, "clocks.keyFromParts", {"clock":"a"}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"key":{"root":9,"scale":"minor","name":"A Minor"}}, ["/key/root","/key/scale"])));
+  test("emits clocks.changed", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Bass","clock":"a"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":2,"pitch":57},{"start":2,"length":1,"pitch":59},{"start":3,"length":1,"pitch":60},{"start":4,"length":1,"pitch":62},{"start":5,"length":1,"pitch":64},{"start":6,"length":0.5,"pitch":65},{"start":6.5,"length":0.5,"pitch":67},{"start":7,"length":1,"pitch":69}]}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":8,"notes":[{"start":0,"length":4,"pitch":52},{"start":4,"length":4,"pitch":45}]}}], (s) => expectEvent(s, "clocks.keyFromParts", {"clock":"a"}, "clocks.changed")));
+  test("example: No parts, no key", () => withServer([], (s) => expectError(s, "clocks.keyFromParts", {"clock":"b"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.keyFromParts", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.keyFromParts", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.keyFromClip", () => {
   test("example: A tune that sits on A, C and E reads as A minor", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":2,"pitch":57},{"start":2,"length":1,"pitch":59},{"start":3,"length":1,"pitch":60},{"start":4,"length":1,"pitch":62},{"start":5,"length":1,"pitch":64},{"start":6,"length":0.5,"pitch":65},{"start":6.5,"length":0.5,"pitch":67},{"start":7,"length":1,"pitch":69},{"start":0,"length":4,"pitch":52},{"start":4,"length":4,"pitch":45}]}}], (s) => expectResult(s, "clocks.keyFromClip", {"track":"drums","clip":"c1"}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"key":{"root":9,"scale":"minor","name":"A Minor"}}, ["/key/root","/key/scale"])));
   test("emits clocks.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":2,"pitch":57},{"start":2,"length":1,"pitch":59},{"start":3,"length":1,"pitch":60},{"start":4,"length":1,"pitch":62},{"start":5,"length":1,"pitch":64},{"start":6,"length":0.5,"pitch":65},{"start":6.5,"length":0.5,"pitch":67},{"start":7,"length":1,"pitch":69},{"start":0,"length":4,"pitch":52},{"start":4,"length":4,"pitch":45}]}}], (s) => expectEvent(s, "clocks.keyFromClip", {"track":"drums","clip":"c1"}, "clocks.changed")));
@@ -898,6 +914,11 @@ describe("project.swing", () => {
 describe("project.get", () => {
   test("example: Read the project", () => withServer([], (s) => expectResult(s, "project.get", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.get", { notAParam: 1 }, -32602)));
+});
+
+describe("project.describe", () => {
+  test("example: A short song with one clip", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C Am | F G"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":0,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectResult(s, "project.describe", {}, {"bars":4,"clips":1,"clocks":2,"seconds":8,"sections":2,"text":"Clock a: 120 BPM, 4/4, no key, 4 chords.\nClock b: 90 BPM, 7/8, no key.\nTracks:\n- drums (drums, midi, clock a): Click; 1 clip.\n- bells (bells, midi, clock b): Basic synth; 0 clips.\nSections on clock a:\nVerse: bars 1 to 2. C Am | F G. drums.\nChorus: bars 3 to 4. G | G. drums.\nThe song is 4 bars long (8 seconds).","tracks":2}, ["/text","/bars","/clips"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.describe", { notAParam: 1 }, -32602)));
 });
 
 describe("project.new", () => {

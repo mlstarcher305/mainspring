@@ -1151,6 +1151,56 @@ export const commands = [
   },
   {
     "namespace": "clocks",
+    "verb": "chords-from-parts",
+    "method": "clocks.chordsFromParts",
+    "summary": "Write a clock's chords from what its parts play together.",
+    "description": "For a song whose parts were played or drawn before any chord was written. Reads the notes of every pitched part on the clock together (MIDI clips that are not muted, on MIDI tracks without a drum rack, as they are heard with loops unrolled) and writes a chart by the bar: in each bar the chord that covers most of what sounds, so a bass line and a pad two tracks apart make their chord and passing notes or a walking bass do not write chords of their own. A bar gets two chords when its halves plainly differ, and a bar with fewer than three note names keeps the chord before it. The chart is as good as what is played: a voicing without its root is named from the notes that are there. The chords replace those over the bars the parts cover; chords before and after stay. One undo step. With the chords on the lane, every chord tool works on the song: `clips.fromChords`, `clocks.chordNumerals`, `clocks.fitParts`. For the chords of one clip exactly as played, use `clocks.chordsFromClip`.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      }
+    ],
+    "example": {
+      "name": "A bass note and two notes above it make a chord",
+      "argv": [
+        "clocks",
+        "chords-from-parts",
+        "b"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
+    "verb": "key-from-parts",
+    "method": "clocks.keyFromParts",
+    "summary": "Guess a clock's key from what its parts play together and set it.",
+    "description": "The guess of `clocks.keyFromClip` made from every pitched part on the clock at once (MIDI clips that are not muted, on MIDI tracks without a drum rack, as they are heard with loops unrolled): how long each note name sounds across the parts is weighed against the usual weight of notes in every major and minor key, and the best fit becomes the clock's key, as `clocks.setKey` would set it. One part alone often says too little (a bass line on two notes, a riff on three); together the parts usually name the key. A relative major and minor share their notes, so check the guess by ear and set the other with `clocks.setKey` when it is wrong. One undo step. Refused when the parts hold notes of fewer than three different names. A good first call on a song that came in as MIDI without a key, before `clocks.chordsFromParts` and `clocks.chordNumerals`.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clock's id."
+      }
+    ],
+    "example": {
+      "name": "A bass on E and A under a tune on the white keys reads as A minor",
+      "argv": [
+        "clocks",
+        "key-from-parts",
+        "a"
+      ]
+    }
+  },
+  {
+    "namespace": "clocks",
     "verb": "key-from-clip",
     "method": "clocks.keyFromClip",
     "summary": "Guess the key of a MIDI clip from its notes and make it the key of its track's clock.",
@@ -5016,6 +5066,21 @@ export const commands = [
       "argv": [
         "project",
         "get"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
+    "verb": "describe",
+    "method": "project.describe",
+    "summary": "Describe the whole project in a few lines of text.",
+    "description": "The first call for a script or an agent that has just connected and needs to know what it is looking at. `text` says, in plain lines: each clock with its tempo, meter and key; each track with its id, kind, instrument, effects and how many clips it holds; the song's sections on the first clock with their bars, chords and the tracks that play in each (as `markers.outline` gives them); and how long the song is. The numbers beside it are the counts and the length, for a quick check without reading the text. Read-only; it never changes anything. For the details behind a line use `tracks.get`, `clocks.get`, `markers.outline` and `clocks.chordNumerals`.",
+    "params": [],
+    "example": {
+      "name": "A short song with one clip",
+      "argv": [
+        "project",
+        "describe"
       ]
     }
   },

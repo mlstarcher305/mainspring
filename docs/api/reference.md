@@ -2215,6 +2215,157 @@ await ms.clocks.chordsFromClip({ track: "drums", clip: "c1" });
 // error 1004
 ```
 
+### clocks.chordsFromParts
+
+Write a clock's chords from what its parts play together. For a song whose parts were played or drawn before any chord was written. Reads the notes of every pitched part on the clock together (MIDI clips that are not muted, on MIDI tracks without a drum rack, as they are heard with loops unrolled) and writes a chart by the bar: in each bar the chord that covers most of what sounds, so a bass line and a pad two tracks apart make their chord and passing notes or a walking bass do not write chords of their own. A bar gets two chords when its halves plainly differ, and a bar with fewer than three note names keeps the chord before it. The chart is as good as what is played: a voicing without its root is named from the notes that are there. The chords replace those over the bars the parts cover; chords before and after stay. One undo step. With the chords on the lane, every chord tool works on the song: `clips.fromChords`, `clocks.chordNumerals`, `clocks.fitParts`. For the chords of one clip exactly as played, use `clocks.chordsFromClip`.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, A bass note and two notes above it make a chord (after tracks.add, clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clocks.chordsFromParts({ clock: "b" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.chordsFromParts",
+  "params": {
+    "clock": "b"
+  }
+}
+```
+
+```json
+{
+  "bar": 1,
+  "beat": 1,
+  "bpm": 90,
+  "chords": [
+    {
+      "at": 0,
+      "name": "C",
+      "root": 0,
+      "type": "maj"
+    }
+  ],
+  "id": "b",
+  "link": null,
+  "meter": {
+    "denominator": 8,
+    "numerator": 7
+  },
+  "quarter": 0
+}
+```
+
+Example, No parts, no chords:
+
+```ts
+await ms.clocks.chordsFromParts({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.chordsFromParts",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
+### clocks.keyFromParts
+
+Guess a clock's key from what its parts play together and set it. The guess of `clocks.keyFromClip` made from every pitched part on the clock at once (MIDI clips that are not muted, on MIDI tracks without a drum rack, as they are heard with loops unrolled): how long each note name sounds across the parts is weighed against the usual weight of notes in every major and minor key, and the best fit becomes the clock's key, as `clocks.setKey` would set it. One part alone often says too little (a bass line on two notes, a riff on three); together the parts usually name the key. A relative major and minor share their notes, so check the guess by ear and set the other with `clocks.setKey` when it is wrong. One undo step. Refused when the parts hold notes of fewer than three different names. A good first call on a song that came in as MIDI without a key, before `clocks.chordsFromParts` and `clocks.chordNumerals`.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | yes | The clock's id. (1 to 64 characters) |
+
+Result: `ClockState`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clocks.changed`
+
+Example, A bass on E and A under a tune on the white keys reads as A minor (after tracks.add, clips.addMidi, clips.addMidi):
+
+```ts
+await ms.clocks.keyFromParts({ clock: "a" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.keyFromParts",
+  "params": {
+    "clock": "a"
+  }
+}
+```
+
+```json
+{
+  "id": "a",
+  "bpm": 120,
+  "meter": {
+    "numerator": 4,
+    "denominator": 4
+  },
+  "link": null,
+  "quarter": 0,
+  "bar": 1,
+  "beat": 1,
+  "key": {
+    "root": 9,
+    "scale": "minor",
+    "name": "A Minor"
+  }
+}
+```
+
+Example, No parts, no key:
+
+```ts
+await ms.clocks.keyFromParts({ clock: "b" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "clocks.keyFromParts",
+  "params": {
+    "clock": "b"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### clocks.keyFromClip
 
 Guess the key of a MIDI clip from its notes and make it the key of its track's clock. Weighs how long each note name sounds in the clip (as it is heard, loops unrolled) against the usual weight of notes in every major and minor key, and sets the best fit as the key of the clock the track follows, as `clocks.setKey` would. A relative major and minor share their notes, so the guess between those two leans on which notes are held longest: check it by ear and set the other with `clocks.setKey` when it is wrong. One undo step. Refused when the clip holds notes of fewer than three different names.
@@ -9549,6 +9700,43 @@ await ms.project.get();
   "path": "",
   "dirty": false,
   "sampleRate": 48000
+}
+```
+
+### project.describe
+
+Describe the whole project in a few lines of text. The first call for a script or an agent that has just connected and needs to know what it is looking at. `text` says, in plain lines: each clock with its tempo, meter and key; each track with its id, kind, instrument, effects and how many clips it holds; the song's sections on the first clock with their bars, chords and the tracks that play in each (as `markers.outline` gives them); and how long the song is. The numbers beside it are the counts and the length, for a quick check without reading the text. Read-only; it never changes anything. For the details behind a line use `tracks.get`, `clocks.get`, `markers.outline` and `clocks.chordNumerals`.
+
+No parameters.
+
+Result: `{ text: string; clocks: number; tracks: number; clips: number; /** Sections on the first clock. */ sections: number; /** The song's length in bars of the first clock; 0 with no clips. */ bars: number; seconds: number; }`
+
+OSC: not available.
+
+Example, A short song with one clip (after clocks.writeChords, clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.project.describe();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.describe",
+  "params": {}
+}
+```
+
+```json
+{
+  "bars": 4,
+  "clips": 1,
+  "clocks": 2,
+  "seconds": 8,
+  "sections": 2,
+  "text": "Clock a: 120 BPM, 4/4, no key, 4 chords.\nClock b: 90 BPM, 7/8, no key.\nTracks:\n- drums (drums, midi, clock a): Click; 1 clip.\n- bells (bells, midi, clock b): Basic synth; 0 clips.\nSections on clock a:\nVerse: bars 1 to 2. C Am | F G. drums.\nChorus: bars 3 to 4. G | G. drums.\nThe song is 4 bars long (8 seconds).",
+  "tracks": 2
 }
 ```
 

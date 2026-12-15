@@ -30,3 +30,30 @@ test("a clip's notes set the key of the clock its track follows", () =>
     assert.match((await s.rpc('clocks.keyFromClip', { track: keys.id, clip: thin.id })).error.message, /Too few notes/);
     assert.ok((await s.rpc('clocks.keyFromClip', { track: keys.id, clip: 'nope' })).error);
   }));
+
+test('the parts of a clock together set its key, where each alone says too little', () =>
+  withServer([], async (s) => {
+    const bass = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass' });
+    const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock: bass.clock });
+    const clockId = (await ok(s, 'tracks.get', { track: bass.id })).clock;
+    // The bass holds D then A; the lead plays F, G, A, Bb, C, D. Neither clip alone has a full picture.
+    const low = await ok(s, 'clips.addMidi', {
+      track: bass.id, start: 0, length: 8,
+      notes: [{ start: 0, length: 6, pitch: 38 }, { start: 6, length: 2, pitch: 45 }],
+    });
+    await ok(s, 'clips.addMidi', {
+      track: lead.id, start: 0, length: 8,
+      notes: [65, 67, 69, 70, 72, 74, 69, 65].map((pitch, i) => ({ start: i, length: 1, pitch })),
+    });
+    assert.match((await s.rpc('clocks.keyFromClip', { track: bass.id, clip: low.id })).error.message, /Too few notes/);
+
+    const clock = await ok(s, 'clocks.keyFromParts', { clock: clockId });
+    assert.equal(clock.id, clockId);
+    assert.deepEqual([clock.key.root, clock.key.scale], [2, 'minor']);
+
+    await ok(s, 'project.undo', {});
+    const back = (await ok(s, 'clocks.list', {})).clocks.find((c) => c.id === clockId);
+    assert.ok(!back.key);
+
+    assert.ok((await s.rpc('clocks.keyFromParts', { clock: 'nope' })).error);
+  }));

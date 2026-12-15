@@ -39,7 +39,7 @@ export const KINDS_IN_BRIEF =
 
 const INSTRUCTIONS = `Signalbox is a desktop audio workstation built around multiple independent clocks.
 These tools call its public API on this computer (ws://127.0.0.1:7400/api by default).
-Start with session_hello and project_get to see what is loaded. Positions of clips and notes are in quarter notes on the track's own clock.
+Start with session_hello and project_describe to see what is loaded (project_describe says it in a few lines: clocks, tracks with their instruments, sections, length). Positions of clips and notes are in quarter notes on the track's own clock.
 Before you build anything that adds to Signalbox, call extending_guide (or docs_read({page: "EXTENDING"})) and pick the kind of thing it is. ${KINDS_IN_BRIEF}
 For programs, views and drivers, docs_read({page: "EXTENSIONS"}) explains how, and docs_read({page: "guides/README"}) lists tutorials.`;
 

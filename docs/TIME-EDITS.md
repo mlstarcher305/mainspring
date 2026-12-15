@@ -183,6 +183,21 @@ a new part has to fit.
 signalbox call markers.outline '{}'
 ```
 
+`project.describe` puts the same lines in a description of the whole project: the clocks with tempo, meter
+and key, the tracks with their instruments, effects and clip counts, the sections, and the song's length
+in bars and seconds. It takes no arguments and changes nothing, so it is a good first call for a script or
+an agent that has just connected:
+
+```
+Clock A: 80 BPM, 4/4, C Major, 16 chords.
+Tracks:
+- Drums (t1, midi, clock A): Drum Machine into Tape; 2 clips.
+- Bass (t2, midi, clock A): Upright Bass; 2 clips.
+Sections on clock A:
+Intro: bars 1 to 4. Dm9 | G13 | Cmaj9 | A7b13. Keys, Guitar.
+The song is 16 bars long (48 seconds).
+```
+
 ```js
 const { marker } = await sb.markers.duplicateSection({ id: "m2" });  // the copy's marker
 await sb.markers.removeSection({ id: marker.id });                    // and out again

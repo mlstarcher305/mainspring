@@ -43,6 +43,16 @@ const clock = await sb.clocks.keyFromClip({ track: 'keys', clip: 'c3' });
 console.log(clock.key.name); // "A Minor"
 ```
 
+One clip often says too little: a bass line on two notes, a riff on three. The key button's menu has
+**From what the parts play**, which makes the same guess from every pitched part on the clock at once (MIDI
+clips that are not muted, on tracks without a drum rack). It is the place to start with a song that came in
+as MIDI without a key; with the key set, **Read the chords from the parts** on the chord lane
+([CHORDS.md](CHORDS.md)) gives the chart, and each chord's tip says what it is in the key.
+
+```js
+const clock = await sb.clocks.keyFromParts({ clock: 'a' });
+```
+
 `root` is 0 for C up to 11 for B. Scales: `major`, `minor`, `dorian`, `phrygian`, `lydian`, `mixolydian`,
 `harmonicMinor`, `melodicMinor`, `locrian`, `majorPentatonic`, `minorPentatonic`, `blues`, `wholeTone`,
 `chromatic`. The list lives in `engine/include/signalbox/Scales.h` and is shared by the Scale effect, the

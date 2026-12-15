@@ -5236,3 +5236,94 @@ TEST_CASE("swing the song: one swing on every MIDI track in one step") {
     CHECK(swingOf(keys).swing == doctest::Approx(0.25));
     CHECK(swingOf(kit).swing == doctest::Approx(0.2));
 }
+
+TEST_CASE("chords from the parts: the tracks together name the chords") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const auto bass = s.addTrack(TrackKind::Midi, "Bass");
+    const auto pad = s.addTrack(TrackKind::Midi, "Pad");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == bass) clock = t.clock;
+    std::string error;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    const size_t empty = s.history().undo.size();
+    CHECK(s.chordsFromParts("nope", error) == 0);
+    CHECK(s.chordsFromParts(clock, error) == 0);  // nothing plays
+    CHECK(s.history().undo.size() == empty);
+
+    // Neither part holds a chord alone: the bass has the root, the pad two notes above it.
+    s.addMidiClip(bass, 4.0, 8.0, {note(0.0, 4.0, 36), note(4.0, 4.0, 45)});
+    s.addMidiClip(pad, 4.0, 8.0, {note(0.0, 4.0, 64), note(0.0, 4.0, 67), note(4.0, 4.0, 60), note(4.0, 4.0, 64)});
+    // Chords outside the parts' stretch stay; the one inside goes.
+    REQUIRE(s.setChords(clock, {ChordPoint{0.0, 5, "maj", -1}, ChordPoint{6.0, 2, "min", -1}, ChordPoint{12.0, 7, "7", -1}}, error));
+    const size_t steps = s.history().undo.size();
+    CHECK(s.chordsFromParts(clock, error) == 2);
+    CHECK(s.history().undo.size() == steps + 1);
+    std::vector<ChordPoint> chords;
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock) chords = c.chords;
+    REQUIRE(chords.size() == 4);
+    CHECK(chords[0] == ChordPoint{0.0, 5, "maj", -1});
+    CHECK(chords[1] == ChordPoint{4.0, 0, "maj", -1});
+    CHECK(chords[2] == ChordPoint{8.0, 9, "min", -1});
+    CHECK(chords[3] == ChordPoint{12.0, 7, "7", -1});
+    s.undo();
+
+    // A muted clip is not heard, and then no chord sounds anywhere.
+    for (const auto& t : s.state().tracks)
+        if (t.id == pad) REQUIRE(s.setClipMuted(pad, t.clips[0].id, true));
+    CHECK(s.chordsFromParts(clock, error) == 0);
+    CHECK(!error.empty());
+}
+
+TEST_CASE("the key from the parts reads every pitched part of the clock together") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == bass) clock = t.clock;
+    auto note = [](double start, double length, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = length;
+        n.pitch = pitch;
+        return n;
+    };
+    std::string error;
+    const size_t empty = s.history().undo.size();
+    CHECK_FALSE(s.keyFromParts(clock, error));
+    CHECK_FALSE(s.keyFromParts("nothing", error));
+    CHECK(s.history().undo.size() == empty);
+    // G and D in the bass, the G major scale above; the kit's notes (all C sharp) are not read.
+    s.addMidiClip(bass, 0.0, 8.0, {note(0, 6, 31), note(6, 2, 38)});
+    const int scale[] = {67, 69, 71, 72, 74, 76, 78, 79};
+    std::vector<ClipNote> tune;
+    for (int i = 0; i < 8; ++i) tune.push_back(note(i, 1, scale[i]));
+    s.addMidiClip(lead, 0.0, 8.0, tune);
+    s.addMidiClip(kit, 0.0, 8.0, {note(0, 8, 37), note(0, 8, 49)});
+    // A muted clip in another key is left out too.
+    const std::string off = s.addMidiClip(lead, 8.0, 8.0, {note(0, 8, 61), note(0, 8, 65), note(0, 8, 68)});
+    s.setClipMuted(lead, off, true);
+    const size_t steps = s.history().undo.size();
+    REQUIRE_MESSAGE(s.keyFromParts(clock, error), error);
+    CHECK(s.history().undo.size() == steps + 1);
+    for (const auto& c : s.state().clocks)
+        if (c.id == clock) {
+            CHECK(c.keyRoot == 7);
+            CHECK(c.keyScale == "major");
+        }
+}

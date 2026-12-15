@@ -46,6 +46,11 @@ so, and the next call connects.
   `clocks_setTempo`, `clips_addMidi`, `extensions_install` and so on. Each
   tool's description comes from the schema, with the errors it can return
   and an example call.
+- **`project_describe`**: the open project in a few lines of text (each clock
+  with its tempo, meter and key, each track with its instrument, effects and
+  clips, the song's sections with their chords and the tracks that play in
+  each, and its length). It is the call to start with, and what answers
+  "What's in my project right now?" in one step.
 - **`events_wait`**: listens for events (for example `clocks.tick` or
   `extensions.log`) for a few seconds and returns what arrived, so the agent
   can see the effect of what it did.

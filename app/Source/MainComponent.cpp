@@ -226,6 +226,7 @@ private:
         m.addSubMenu("Root", roots);
         m.addSubMenu("Scale", scales);
         m.addSeparator();
+        m.addItem(4, "From what the parts play");
         m.addItem(1, "No key", true, !has);
         // A change of key from the bar the playhead is in (not at the very start: that is the key above).
         for (const auto& c : owner_.session_->state().clocks)
@@ -276,6 +277,12 @@ private:
                             if (!safe || r <= 0) return;
                             if (r >= 500) {
                                 safe->chooseTuning(r);
+                                return;
+                            }
+                            if (r == 4) {
+                                std::string error;
+                                if (!safe->owner_.session_->keyFromParts(safe->id_, error))
+                                    safe->owner_.log("Couldn't tell the key: " + juce::String(error));
                                 return;
                             }
                             if (r == 2 || r == 3 || r >= 300) {
