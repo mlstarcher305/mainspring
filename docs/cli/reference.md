@@ -2135,6 +2135,20 @@ Example, a short song with one clip:
 signalbox project describe
 ```
 
+### signalbox project review
+
+List what stands out in the project: silent parts, missing key or chords, notes outside the key.
+
+```
+signalbox project review
+```
+
+Example, notes on a clock without key or chords:
+
+```sh
+signalbox project review
+```
+
 ### signalbox project new
 
 Start a new project: empty, or from a template.

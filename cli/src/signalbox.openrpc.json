@@ -1802,7 +1802,7 @@
     {
       "name": "clocks.chordNumerals",
       "summary": "Read a clock's chords as Roman numerals in its key.",
-      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `\u00b0` is diminished and `\u00f8` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
+      "description": "What each chord on the chord lane is in the key at its place: G7 in C major is `V7`, A minor `vi`, Bb `bVII`. Numerals say how a progression works whatever key it is in, which is what an agent needs to compare it with another, continue it or explain it. The numeral counts the steps of the key's own scale when it has seven notes (in A minor, C is `III`) and of the major scale otherwise; small letters mean a minor third; `°` is diminished and `ø` half diminished. `inKey` says whether every tone of the chord is a note of the scale. A chord where the clock has no key has `numeral`, `inKey` and `key` null. `text` is the numerals in order, one space apart. Read-only.",
       "params": [
         {
           "name": "clock",
@@ -16102,7 +16102,7 @@
             },
             {
               "name": "length",
-              "value": 1e-07
+              "value": 1e-7
             }
           ],
           "x-setup": [
@@ -16885,6 +16885,146 @@
             "/text",
             "/bars",
             "/clips"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "project.review",
+      "summary": "List what stands out in the project: silent parts, missing key or chords, notes outside the key.",
+      "description": "A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or \"Nothing stands out.\". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "findings",
+            "text"
+          ],
+          "properties": {
+            "findings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "text",
+                  "method"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "noInstrument",
+                      "mutedTrack",
+                      "emptyTracks",
+                      "noKey",
+                      "noChords",
+                      "outOfKey",
+                      "noSections",
+                      "emptySection",
+                      "sameThroughout"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The method that usually deals with it."
+                  },
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "tracks": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/TrackId"
+                    }
+                  },
+                  "clock": {
+                    "$ref": "#/components/schemas/ClockId"
+                  },
+                  "marker": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "percent": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                }
+              }
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "errors": [],
+      "x-osc": null,
+      "x-permission": "project",
+      "examples": [
+        {
+          "name": "Notes on a clock without key or chords",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 4,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 4,
+                    "pitch": 60
+                  }
+                ]
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "findings": [
+                {
+                  "kind": "emptyTracks",
+                  "method": "tracks.removeEmpty",
+                  "text": "bells has no clips.",
+                  "tracks": [
+                    "bells"
+                  ]
+                },
+                {
+                  "clock": "a",
+                  "kind": "noKey",
+                  "method": "clocks.keyFromParts",
+                  "text": "Clock a has no key, so the tools that follow the key have nothing to go by."
+                },
+                {
+                  "clock": "a",
+                  "kind": "noChords",
+                  "method": "clocks.chordsFromParts",
+                  "text": "Clock a has no chords written, though its parts play notes."
+                }
+              ],
+              "text": "- bells has no clips.\n- Clock a has no key, so the tools that follow the key have nothing to go by.\n- Clock a has no chords written, though its parts play notes."
+            }
+          },
+          "x-check": [
+            "/text"
           ]
         }
       ]

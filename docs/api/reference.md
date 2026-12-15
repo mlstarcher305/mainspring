@@ -9740,6 +9740,59 @@ await ms.project.describe();
 }
 ```
 
+### project.review
+
+List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
+
+No parameters.
+
+Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noSections" | "emptySection" | "sameThroughout"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
+
+OSC: not available.
+
+Example, Notes on a clock without key or chords (after clips.addMidi):
+
+```ts
+await ms.project.review();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.review",
+  "params": {}
+}
+```
+
+```json
+{
+  "findings": [
+    {
+      "kind": "emptyTracks",
+      "method": "tracks.removeEmpty",
+      "text": "bells has no clips.",
+      "tracks": [
+        "bells"
+      ]
+    },
+    {
+      "clock": "a",
+      "kind": "noKey",
+      "method": "clocks.keyFromParts",
+      "text": "Clock a has no key, so the tools that follow the key have nothing to go by."
+    },
+    {
+      "clock": "a",
+      "kind": "noChords",
+      "method": "clocks.chordsFromParts",
+      "text": "Clock a has no chords written, though its parts play notes."
+    }
+  ],
+  "text": "- bells has no clips.\n- Clock a has no key, so the tools that follow the key have nothing to go by.\n- Clock a has no chords written, though its parts play notes."
+}
+```
+
 ### project.new
 
 Start a new project: empty, or from a template. With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.

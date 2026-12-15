@@ -921,6 +921,11 @@ describe("project.describe", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.describe", { notAParam: 1 }, -32602)));
 });
 
+describe("project.review", () => {
+  test("example: Notes on a clock without key or chords", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":4,"notes":[{"start":0,"length":4,"pitch":60}]}}], (s) => expectResult(s, "project.review", {}, {"findings":[{"kind":"emptyTracks","method":"tracks.removeEmpty","text":"bells has no clips.","tracks":["bells"]},{"clock":"a","kind":"noKey","method":"clocks.keyFromParts","text":"Clock a has no key, so the tools that follow the key have nothing to go by."},{"clock":"a","kind":"noChords","method":"clocks.chordsFromParts","text":"Clock a has no chords written, though its parts play notes."}],"text":"- bells has no clips.\n- Clock a has no key, so the tools that follow the key have nothing to go by.\n- Clock a has no chords written, though its parts play notes."}, ["/text"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.review", { notAParam: 1 }, -32602)));
+});
+
 describe("project.new", () => {
   test("example: New project", () => withServer([], (s) => expectResult(s, "project.new", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path","/dirty"])));
   test("emits project.changed", () => withServer([], (s) => expectEvent(s, "project.new", {}, "project.changed")));

@@ -5087,6 +5087,21 @@ export const commands = [
   },
   {
     "namespace": "project",
+    "verb": "review",
+    "method": "project.review",
+    "summary": "List what stands out in the project: silent parts, missing key or chords, notes outside the key.",
+    "description": "A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or \"Nothing stands out.\". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.",
+    "params": [],
+    "example": {
+      "name": "Notes on a clock without key or chords",
+      "argv": [
+        "project",
+        "review"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
     "verb": "new",
     "method": "project.new",
     "summary": "Start a new project: empty, or from a template.",

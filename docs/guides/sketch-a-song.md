@@ -102,6 +102,9 @@ node sketch.mjs
   (each section with its bars, its chords and the tracks that sound in it,
   and the same as a few lines of text). `clocks.get` shows the chords and
   key, `tracks.list` the tracks, `markers.form` the form as text.
+- Check after you write: `project.review` lists what stands out (a part with
+  no instrument, notes outside the key, sections that are all alike) with the
+  method that usually deals with each.
 - `clips.partsFromChords` fills only tracks that are empty in the stretch, so
   it is safe to call again after deleting a part. For one chosen part on one
   track use `clips.fromChords` (parts: `chords`, `bass`, `arpeggio`, `stabs`,

@@ -3144,6 +3144,21 @@ export type ProjectDescribeResult = {
     bars: number;
     seconds: number;
 };
+/** Result of project.review. */
+export type ProjectReviewResult = {
+    findings: Array<{
+        kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noSections" | "emptySection" | "sameThroughout";
+        text: string;
+        /** The method that usually deals with it. */
+        method: string | null;
+        track?: TrackId;
+        tracks?: TrackId[];
+        clock?: ClockId;
+        marker?: string | null;
+        percent?: number;
+    }>;
+    text: string;
+};
 /** Parameters of project.new. */
 export interface ProjectNewParams {
     /** A template's id from project.templates. Leave out for an empty project. */
@@ -5822,6 +5837,10 @@ export interface Methods {
         params: Record<string, never>;
         result: ProjectDescribeResult;
     };
+    "project.review": {
+        params: Record<string, never>;
+        result: ProjectReviewResult;
+    };
     "project.new": {
         params: ProjectNewParams;
         result: ProjectNewResult;
@@ -7818,6 +7837,11 @@ export declare class GeneratedApi {
          * The first call for a script or an agent that has just connected and needs to know what it is looking at. `text` says, in plain lines: each clock with its tempo, meter and key; each track with its id, kind, instrument, effects and how many clips it holds; the song's sections on the first clock with their bars, chords and the tracks that play in each (as `markers.outline` gives them); and how long the song is. The numbers beside it are the counts and the length, for a quick check without reading the text. Read-only; it never changes anything. For the details behind a line use `tracks.get`, `clocks.get`, `markers.outline` and `clocks.chordNumerals`.
          */
         describe: () => Promise<ProjectDescribeResult>;
+        /**
+         * List what stands out in the project: silent parts, missing key or chords, notes outside the key.
+         * A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noSections` (eight bars or more and no marker), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each). `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
+         */
+        review: () => Promise<ProjectReviewResult>;
         /**
          * Start a new project: empty, or from a template.
          * With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.

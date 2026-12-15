@@ -204,6 +204,17 @@ Intro: bars 1 to 4. Dm9 | G13 | Cmaj9 | A7b13. Keys, Guitar.
 The song is 16 bars long (48 seconds).
 ```
 
+`project.review` is the companion that says what stands out: a track with notes and no instrument, a muted
+track that holds clips, tracks without clips, a clock whose parts play but which has no key or no chords, a
+part that spends a fifth or more of its notes outside the key, a long song without markers, a section where
+nothing plays, and sections that all have the same tracks. Each finding names the track, clock or marker
+and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
+are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.
+
+```sh
+signalbox call project.review '{}'
+```
+
 ```js
 const { marker } = await sb.markers.duplicateSection({ id: "m2" });  // the copy's marker
 await sb.markers.removeSection({ id: marker.id });                    // and out again
