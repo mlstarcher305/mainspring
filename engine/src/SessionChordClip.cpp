@@ -67,24 +67,24 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
             return {};
         }
         notes = bassOnHits(chords, from, to, std::move(hits));
-    } else if (part == ChordPart::Answer) {
-        // The tune to answer: the other pitched part on this clock that sits highest in the stretch.
-        std::vector<std::pair<double, double>> tune;
+    } else if (part == ChordPart::Answer || part == ChordPart::Harmony) {
+        // The tune to answer or to sing under: the other pitched part on this clock that sits highest in the stretch.
+        std::vector<ClipNote> tune;
         double highest = -1.0;
         for (const auto& t : tracks_) {
             if (t.clock != clock->id || t.id == trackId || !transposesWithSong(t.id)) continue;
-            std::vector<std::pair<double, double>> sounding;
+            std::vector<ClipNote> sounding;
             double sum = 0.0;
             for (const auto& c : t.clips) {
                 if (c.type != Clip::Type::Midi || c.muted) continue;
                 std::vector<ClipNote> played;
                 std::vector<ClipControl> controls;
                 heardContent(c, played, controls);
-                for (const auto& n : played) {
-                    const double at = c.start + n.start;
-                    if (at < from - 1e-9 || at >= to - 1e-9) continue;
-                    sounding.emplace_back(at, at + n.length);
+                for (ClipNote n : played) {
+                    n.start += c.start;
+                    if (n.start < from - 1e-9 || n.start >= to - 1e-9) continue;
                     sum += n.pitch;
+                    sounding.push_back(n);
                 }
             }
             if (sounding.empty()) continue;
@@ -98,10 +98,16 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
             error = "no other part plays in that stretch: write a melody first";
             return {};
         }
-        notes = answerInRests(chords, from, to, std::move(tune));
-        if (notes.empty()) {
-            error = "the highest part never rests for a beat in that stretch";
-            return {};
+        if (part == ChordPart::Harmony) {
+            notes = harmonyUnder(chords, from, to, tune);
+        } else {
+            std::vector<std::pair<double, double>> sounding;
+            for (const auto& n : tune) sounding.emplace_back(n.start, n.start + n.length);
+            notes = answerInRests(chords, from, to, std::move(sounding));
+            if (notes.empty()) {
+                error = "the highest part never rests for a beat or holds a long note in that stretch";
+                return {};
+            }
         }
     } else {
         notes = notesFromChords(chords, from, to, part, bar, keyRoot, key ? key->mask : 0, variation);
@@ -118,7 +124,7 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
     }
     const bool bass = part == ChordPart::Bass || part == ChordPart::BassEighths || part == ChordPart::BassFifths ||
                       part == ChordPart::BassWalk || part == ChordPart::BassKick || part == ChordPart::BassOctaves;
-    renameClip(trackId, id, part == ChordPart::Strum ? "Strum" : part == ChordPart::Pedal ? "Pedal note" : bass ? "Bass line" : part == ChordPart::Arpeggio ? "Arpeggio" : part == ChordPart::Melody ? "Melody" : part == ChordPart::Line ? "Line" : part == ChordPart::Answer ? "Answer" : "Chords");
+    renameClip(trackId, id, part == ChordPart::Strum ? "Strum" : part == ChordPart::Pedal ? "Pedal note" : bass ? "Bass line" : part == ChordPart::Arpeggio ? "Arpeggio" : part == ChordPart::Melody ? "Melody" : part == ChordPart::Line ? "Line" : part == ChordPart::Answer ? "Answer" : part == ChordPart::Harmony ? "Harmony" : "Chords");
     return id;
 }
 

@@ -1,6 +1,6 @@
 // The script of docs/guides/sketch-a-song.md, call for call: a template, a chord chart, a part on every
 // track, a whole song from the one section, a break, an ending and a first stereo picture; then the
-// guide's second route, from a whole chart, its longer form, its finishing touches and its sections that differ, by hand and in one call.
+// guide's second route, from a whole chart, its longer form, its finishing touches, its tune and answer, and its sections that differ, by hand and in one call.
 // SPDX-License-Identifier: MIT
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -139,8 +139,8 @@ test('the guide\'s finishing touches: fills, crashes, levels by section name and
     const balance = await ok(s, 'tracks.roughLevels', {});
     assert.deepEqual([...new Set(balance.tracks.map((t) => t.role))].sort(), ['bass', 'support']);
     const after = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
-    // What is left is the audio track nobody has recorded on yet.
-    assert.deepEqual(after, ['emptyTracks']);
+    // What is left is the tune: the audio track nobody has recorded on yet, and no part that carries a melody.
+    assert.deepEqual([...after].sort(), ['emptyTracks', 'noTune']);
   }));
 
 test('the guide\'s longer form: a bridge before the last chorus and that chorus again a tone up', () =>
@@ -233,4 +233,53 @@ test('the guide\'s one call that sets the verses and the last chorus apart', () 
 
     await ok(s, 'project.new', {});
     assert.equal((await s.rpc('markers.varyByName', {})).error?.code, 1004);
+  }));
+
+test('the guide\'s tune and its answer: a melody, a line in its gaps, and the two trading places for a verse', () =>
+  withServer([], async (s) => {
+    const chart = ['Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em',
+                   'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em', 'Outro:', 'C | G'].join('\n');
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.setKey', { clock, root: 7, scale: 'major' });
+    await ok(s, 'clocks.writeChart', { clock, text: chart });
+    await ok(s, 'clips.partsFromChords', { clock });
+
+    const missing = (await ok(s, 'project.review', {})).findings.find((f) => f.kind === 'noTune');
+    assert.equal(missing?.method, 'clips.fromChords');
+    assert.equal(missing.clock, clock);
+    const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock });
+    const tune = await ok(s, 'clips.fromChords', { track: lead.id, part: 'melody' });
+    assert.equal(tune.length, 72, 'the whole chart');
+    const fills = await ok(s, 'tracks.add', { kind: 'midi', name: 'Fills', clock });
+    const answer = await ok(s, 'clips.fromChords', { track: fills.id, part: 'answer' });
+    assert.equal(answer.name, 'Answer');
+    assert.ok(answer.notes.length >= 8);
+    // Every answering note starts while the tune holds a long note or rests: never on a note's first eighth.
+    const starts = new Set(tune.notes.map((n) => n.start));
+    assert.ok(answer.notes.every((n) => !starts.has(n.start)));
+    // All of it lies under the tune.
+    const top = Math.max(...answer.notes.map((n) => n.pitch));
+    assert.ok(top < Math.max(...tune.notes.map((n) => n.pitch)));
+
+    const verse2 = (await ok(s, 'markers.list', {})).markers.filter((m) => m.name === 'Verse')[1];
+    const traded = await ok(s, 'markers.swapParts', { id: verse2.id, track: lead.id, with: fills.id });
+    assert.equal(traded.clips, 2);
+    const names = async (track) => (await ok(s, 'tracks.get', { track })).clips.sort((a, b) => a.start - b.start).map((c) => [Math.round(c.start * 1000) / 1000, c.name]);
+    assert.deepEqual(await names(lead.id), [[0, 'Melody'], [32, 'Answer'], [48, 'Melody']]);
+    assert.deepEqual(await names(fills.id), [[0, 'Answer'], [32, 'Melody'], [48, 'Answer']]);
+
+    // The choruses in two parts: a harmony under whatever sits on top there, which is the tune.
+    const voice = await ok(s, 'tracks.add', { kind: 'midi', name: 'Second voice', clock });
+    const { sections } = await ok(s, 'markers.outline', { clock });
+    for (const chorus of sections.filter((x) => x.name === 'Chorus')) {
+      const from = (chorus.bar - 1) * 4;
+      const harmony = await ok(s, 'clips.fromChords', { track: voice.id, part: 'harmony', from, to: from + chorus.bars * 4 });
+      assert.equal(harmony.length, 16);
+      const sung = tune.notes.filter((n) => n.start >= from && n.start < from + 16);
+      assert.equal(harmony.notes.length, sung.length, 'a note under each note of the tune');
+      assert.ok(harmony.notes.every((n, i) => sung[i].pitch - n.pitch >= 3 && sung[i].pitch - n.pitch <= 9));
+    }
+    assert.deepEqual((await names(voice.id)).map(([start]) => start), [16, 48]);
+    assert.ok(!(await ok(s, 'project.review', {})).findings.some((f) => f.kind === 'noTune'), 'the song has its tune');
   }));

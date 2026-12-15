@@ -737,6 +737,7 @@ private:
             write.addItem(608, "Melody sketch", target != nullptr && !owner_.locked_);
             write.addItem(609, "Another melody sketch", target != nullptr && !owner_.locked_);
             write.addItem(623, "An answering line where the melody rests", target != nullptr && !owner_.locked_);
+            write.addItem(624, "A harmony under the melody", target != nullptr && !owner_.locked_);
             write.addItem(617, "A slow line through the chords", target != nullptr && !owner_.locked_);
             {
                 juce::PopupMenu shapes;
@@ -798,7 +799,7 @@ private:
                 else owner.host_.log("Wrote a part on " + juce::String(static_cast<int>(written.size())) + (written.size() == 1 ? " track" : " tracks"));
                 return;
             }
-            if ((r >= 600 && r <= 609) || (r >= 612 && r <= 619) || r == 621 || r == 622 || r == 623) {
+            if ((r >= 600 && r <= 609) || (r >= 612 && r <= 619) || (r >= 621 && r <= 624)) {
                 auto& owner = safe->owner_;
                 // A time selection picks the stretch; without one, every chord.
                 double from = -1.0, to = -1.0;
@@ -810,8 +811,8 @@ private:
                 const ChordPart parts[] = {ChordPart::Chords, ChordPart::Bass,        ChordPart::Arpeggio,  ChordPart::Stabs,
                                            ChordPart::Offbeat, ChordPart::BassEighths, ChordPart::BassFifths, ChordPart::BassWalk,
                                            ChordPart::Melody, ChordPart::Line,        ChordPart::BassKick, ChordPart::Pedal,
-                                           ChordPart::BassOctaves, ChordPart::Strum, ChordPart::Answer};
-                const ChordPart part = parts[r == 623 ? 14 : r == 622 ? 13 : r == 621 ? 12 : r == 619 ? 11 : r == 618 ? 10 : r == 617 ? 9 : r >= 612 ? 2 : r == 609 ? 8 : r - 600];
+                                           ChordPart::BassOctaves, ChordPart::Strum, ChordPart::Answer, ChordPart::Harmony};
+                const ChordPart part = parts[r == 624 ? 15 : r == 623 ? 14 : r == 622 ? 13 : r == 621 ? 12 : r == 619 ? 11 : r == 618 ? 10 : r == 617 ? 9 : r >= 612 ? 2 : r == 609 ? 8 : r - 600];
                 Session& session = owner.host_.session();
                 // Another melody: the next of the eight tunes, in place of the sketch that is there.
                 int variation = r >= 612 && r <= 616 ? r - 611 : 0;  // the arpeggio's other shapes
@@ -1400,6 +1401,27 @@ private:
                     if (safe && safe->owner_.host_.session().staggerSection(marker.id, out, error) < 0)
                         safe->owner_.host_.log(juce::String(error));
                 });
+            // Two players swap for this section: each pair of tracks that play notes, where at least one plays here.
+            {
+                juce::PopupMenu trades;
+                const auto& tracks = owner_.state_.tracks;
+                const auto here = [&](const TrackInfo& t) { return !owner_.host_.session().clipsBetween({t.id}, sectionFrom, sectionTo).empty(); };
+                for (size_t i = 0; i < tracks.size(); ++i)
+                    for (size_t j = i + 1; j < tracks.size(); ++j) {
+                        const auto& one = tracks[i];
+                        const auto& two = tracks[j];
+                        if (one.kind != "midi" || two.kind != "midi" || one.clock != two.clock) continue;
+                        if (!owner_.host_.session().transposesWithSong(one.id) || !owner_.host_.session().transposesWithSong(two.id)) continue;
+                        if (!here(one) && !here(two)) continue;
+                        trades.addItem(juce::String(one.name.empty() ? one.id : one.name) + " and " + juce::String(two.name.empty() ? two.id : two.name),
+                                       [safe, marker, a = one.id, b = two.id] {
+                                           std::string error;
+                                           if (safe && safe->owner_.host_.session().swapSectionParts(marker.id, a, b, error) < 0)
+                                               safe->owner_.host_.log("Trade parts: " + juce::String(error));
+                                       });
+                    }
+                playing.addSubMenu("Trade parts here", trades, section && trades.getNumItems() > 0);
+            }
             // The tracks with nothing here get a part from the chords under the section.
             if (!owner_.state_.clocks.empty()) {
                 const std::string clockId = owner_.state_.clocks.front().id;

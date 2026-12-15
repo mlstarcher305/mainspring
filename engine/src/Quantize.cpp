@@ -926,6 +926,19 @@ std::vector<ClipNote> answerInRests(const std::vector<ChordPoint>& chords, doubl
         heardUntil = std::max(heardUntil, end);
     }
     if (begun && to - heardUntil >= 1.0 - 1e-9) rests.emplace_back(heardUntil, to);
+    // A long held note leaves room too: the answer moves under it from an eighth after it starts.
+    for (size_t i = 0; i < sounding.size(); ++i) {
+        const double start = sounding[i].first;
+        if (start < from - 1e-9 || start >= to - 1e-9) continue;
+        double end = std::min(sounding[i].second, to);
+        for (size_t j = i + 1; j < sounding.size(); ++j)
+            if (sounding[j].first > start + 1e-9) {
+                end = std::min(end, sounding[j].first);
+                break;
+            }
+        if (end - start >= 1.75 - 1e-9) rests.emplace_back(start + 0.5, end);
+    }
+    std::sort(rests.begin(), rests.end());
     for (const auto& [a, b] : rests) {
         const double first = std::ceil(a * 2.0 - 1e-6) / 2.0;
         const int slots = static_cast<int>(std::floor((b - first) * 2.0 + 1e-6));
@@ -948,6 +961,29 @@ std::vector<ClipNote> answerInRests(const std::vector<ChordPoint>& chords, doubl
             n.pitch = tones[std::min(static_cast<size_t>(step++), tones.size() - 1)];
             n.velocity = i + 1 == count ? 0.7f : 0.6f;
             out.push_back(n);
+        }
+    }
+    return out;
+}
+
+std::vector<ClipNote> harmonyUnder(const std::vector<ChordPoint>& chords, double from, double to, const std::vector<ClipNote>& tune) {
+    std::vector<ClipNote> out;
+    for (const auto& note : tune) {
+        if (note.start < from - 1e-9 || note.start >= to - 1e-9) continue;
+        const ChordPoint* chord = nullptr;
+        for (const auto& c : chords)
+            if (c.quarter <= note.start + 1e-9) chord = &c;
+        const ChordDef* def = chord ? findChord(chord->type) : nullptr;
+        if (!def || def->mask == 0) continue;
+        for (int pitch = note.pitch - 3; pitch >= note.pitch - 9 && pitch >= 0; --pitch) {
+            if (!(def->mask & (1u << ((((pitch - chord->root) % 12) + 12) % 12)))) continue;
+            ClipNote n = note;
+            n.start = note.start - from;
+            n.length = std::min(note.length, to - note.start);
+            n.pitch = pitch;
+            n.velocity = note.velocity * 0.85f;
+            out.push_back(n);
+            break;
         }
     }
     return out;

@@ -229,7 +229,7 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // BassKick is a bass line locked to the kick drum; it needs the kick's hits,
 // so Session::clipFromChords gathers them and calls bassOnHits below
 // (notesFromChords itself writes nothing for it).
-enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick, Pedal, BassOctaves, Strum, Answer };
+enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick, Pedal, BassOctaves, Strum, Answer, Harmony };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0, int variation = 0);
 
@@ -243,11 +243,20 @@ std::vector<ClipNote> bassOnHits(const std::vector<ChordPoint>& chords, double f
 // An answering line: short rising phrases of chord tones in the rests of
 // another part. `sounding` holds that part's notes as [start, end) in quarters
 // of the clock. Wherever it rests for a quarter or more inside [from, to),
-// after its first note, up to four eighth notes climb the chord in force (in
+// after its first note, or holds one note for a quarter and three sixteenths
+// more (then from an eighth after that note starts), up to four eighth notes
+// climb the chord in force (in
 // the octave and a half from G3), the last one held, with an eighth left free
 // before the part comes back in. Note starts are relative to `from`.
 std::vector<ClipNote> answerInRests(const std::vector<ChordPoint>& chords, double from, double to,
                                     std::vector<std::pair<double, double>> sounding);
+
+// A second voice under a tune: for each note of `tune` (starts in quarters of
+// the clock) that begins inside [from, to), a note with the same start and
+// length on the nearest tone of the chord in force that lies a minor third to
+// a major sixth below it, a little softer. A note with no chord under it gets
+// none. Note starts are relative to `from`.
+std::vector<ClipNote> harmonyUnder(const std::vector<ChordPoint>& chords, double from, double to, const std::vector<ClipNote>& tune);
 
 // Chord inversion: in each chord (notes that start within an eighth of a
 // quarter of one another, two or more of them), Up lifts the lowest note by

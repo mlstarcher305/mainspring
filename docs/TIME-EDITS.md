@@ -86,6 +86,11 @@ Right-click a marker:
   end). The clips are cut on those bar lines and the waiting pieces are muted, so **Every track** brings
   everything back. Over the API: `markers.stagger {id, direction}` with `in` or `out`; it needs two tracks
   playing and a section of two bars or more.
+  **Trade parts here** lists the pairs of tracks that play notes, and picking one swaps what the two play
+  in this section alone: the keys take the guitar's line for the bridge and the guitar takes the keys'
+  part, while both play their own parts everywhere else. A track with nothing in the section simply
+  receives the other one's part. Over the API: `markers.swapParts {id, track, with}`, which returns how
+  many clips changed tracks (`tracks.swapClips` trades over the whole song).
   At the bottom, **Write a part on every empty track** gives each track with nothing in the section a part
   from the chords under it, picked by the track's name ([CHORDS.md](CHORDS.md), "A part on every empty
   track"); over the API that is `clips.partsFromChords` with the section's `from` and `to` in quarters.
@@ -341,7 +346,9 @@ The song is 16 bars long (48 seconds).
 `project.review` is the companion that says what stands out: a track with notes and no instrument, a muted
 track that holds clips, tracks without clips, a clock whose parts play but which has no key or no chords, a
 part that spends a fifth or more of its notes outside the key, three or more pitched parts with none of
-them in the bass register (or with two or more crowding it), a part whose notes are all hit equally hard
+them in the bass register (or with two or more crowding it), chords and a bass with no part above them
+that moves a note at a time and no recording that could be the singer (`noTune`; `clips.fromChords` with
+the part `melody` sketches a tune), a part whose notes are all hit equally hard
 (sixteen notes or more with one velocity), a long song without markers, a section where
 nothing plays, sections that all have the same tracks (pointing at `markers.arrangeByName` when the
 sections have names such as Intro and Verse to go by), drums that play straight into every section with

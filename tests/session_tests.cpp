@@ -7156,3 +7156,91 @@ TEST_CASE("an answering line: chord tones climb where the highest other part res
     for (const auto& t : s.state().tracks)
         if (t.id == keys) CHECK(t.clips.empty());
 }
+
+TEST_CASE("two tracks trade parts in one section and keep them everywhere else") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string guitar = s.addTrack(TrackKind::Midi, "Guitar");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    // Keys play 60 through twelve bars; the guitar plays 72 only in the middle four.
+    s.addMidiClip(keys, 0.0, 48.0, {ClipNote{0.0, 1.0, 60, 0.8f}, ClipNote{16.0, 1.0, 60, 0.8f}, ClipNote{32.0, 1.0, 60, 0.8f}});
+    s.addMidiClip(guitar, 16.0, 16.0, {ClipNote{0.0, 1.0, 72, 0.8f}});
+    s.addMidiClip(kit, 0.0, 48.0, {ClipNote{0.0, 0.25, 36, 0.8f}});
+    s.addMarker(0.0, "Verse");
+    const std::string bridge = s.addMarker(s.secondsAt(clock, 16.0), "Bridge");
+    s.addMarker(s.secondsAt(clock, 32.0), "Verse");
+    std::string error;
+    // A drum track cannot trade with a track that plays notes, and nothing is recorded for the attempt.
+    const size_t steps = s.history().undo.size();
+    CHECK(s.swapSectionParts(bridge, keys, kit, error) == -1);
+    CHECK(s.swapSectionParts(bridge, keys, keys, error) == -1);
+    CHECK(s.swapSectionParts("nope", keys, guitar, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+    REQUIRE_MESSAGE(s.swapSectionParts(bridge, keys, guitar, error) == 2, error);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Trade parts in a section");
+    for (const auto& t : s.state().tracks) {
+        if (t.id == keys) {
+            // The verses either side, and the guitar's line in the bridge.
+            REQUIRE(t.clips.size() == 3);
+            for (const auto& c : t.clips) {
+                const bool middle = c.start == doctest::Approx(16.0);
+                REQUIRE(!c.notes.empty());
+                CHECK(c.notes[0].pitch == (middle ? 72 : 60));
+            }
+        }
+        if (t.id == guitar) {
+            REQUIRE(t.clips.size() == 1);
+            CHECK(t.clips[0].start == doctest::Approx(16.0));
+            CHECK(t.clips[0].length == doctest::Approx(16.0));
+            CHECK(t.clips[0].notes[0].pitch == 60);
+        }
+    }
+    s.undo();
+    for (const auto& t : s.state().tracks) {
+        if (t.id == keys) CHECK(t.clips.size() == 1);
+        if (t.id == guitar) CHECK(t.clips.size() == 1);
+    }
+}
+
+TEST_CASE("a harmony under the tune: chord tones a third to a sixth below, note for note") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    const std::string voice = s.addTrack(TrackKind::Midi, "Voice");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == voice) clock = t.clock;
+    std::string error;
+    REQUIRE(s.setChords(clock, {{0.0, 9, "min", -1}, {4.0, 7, "maj", -1}}, error));  // Am, then G
+    const size_t steps = s.history().undo.size();
+    CHECK(s.clipFromChords(voice, ChordPart::Harmony, 0.0, 8.0, error).empty());
+    CHECK(s.history().undo.size() == steps);
+    s.addMidiClip(bass, 0.0, 8.0, {ClipNote{0.0, 4.0, 33, 0.8f}, ClipNote{4.0, 4.0, 31, 0.8f}});
+    // The tune: E5 D5 C5 over Am, then D5 B4 over G.
+    s.addMidiClip(lead, 0.0, 8.0, {ClipNote{0.0, 1.0, 76, 0.8f}, ClipNote{1.0, 1.0, 74, 0.8f}, ClipNote{2.0, 2.0, 72, 0.8f}, ClipNote{4.0, 2.0, 74, 0.8f}, ClipNote{6.0, 2.0, 71, 0.8f}});
+    const std::string id = s.clipFromChords(voice, ChordPart::Harmony, 0.0, 8.0, error);
+    REQUIRE_MESSAGE(!id.empty(), error);
+    CHECK(s.history().undo.size() == steps + 3);
+    for (const auto& t : s.state().tracks) {
+        if (t.id != voice) continue;
+        REQUIRE(t.clips.size() == 1);
+        const auto& c = t.clips[0];
+        CHECK(c.name == "Harmony");
+        REQUIRE(c.notes.size() == 5);
+        const int expected[] = {72, 69, 69, 71, 67};  // C under E, A under D, A under C; B under D, G under B
+        for (size_t i = 0; i < 5; ++i) CHECK(c.notes[i].pitch == expected[i]);
+        CHECK(c.notes[2].start == doctest::Approx(2.0));
+        CHECK(c.notes[2].length == doctest::Approx(2.0));
+        CHECK(c.notes[0].velocity == doctest::Approx(0.68));
+    }
+}

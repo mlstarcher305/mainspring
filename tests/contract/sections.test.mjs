@@ -598,3 +598,32 @@ test("an intro is made of the song's opening bars, the drums and the bass restin
     assert.deepEqual((await ok(s, 'markers.list', {})).markers.map((m) => [m.name, m.seconds === 0]), [['Verse', true], ['Chorus', false]]);
     assert.equal((await s.rpc('markers.addIntro', { bars: 0 })).error?.code, -32602);
   }));
+
+test('two tracks trade parts in one section and keep them in the others', () =>
+  withServer([], async (s) => {
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: 'a' });
+    const guitar = await ok(s, 'tracks.add', { kind: 'midi', name: 'Guitar', clock: 'a' });
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: 'a' });
+    const one = (pitch) => [{ start: 0, length: 1, pitch }];
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 24, notes: [...one(60), { start: 8, length: 1, pitch: 60 }, { start: 16, length: 1, pitch: 60 }] });
+    await ok(s, 'clips.addMidi', { track: guitar.id, start: 8, length: 8, notes: one(72) });
+    await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    const bridge = await ok(s, 'markers.add', { seconds: 4, name: 'Bridge' });   // quarter 8 at 120 BPM
+    await ok(s, 'markers.add', { seconds: 8, name: 'Verse' });
+
+    assert.equal((await s.rpc('markers.swapParts', { id: bridge.id, track: keys.id, with: kit.id })).error?.code, 1004);
+    assert.equal((await s.rpc('markers.swapParts', { id: bridge.id, track: keys.id, with: keys.id })).error?.code, 1004);
+    assert.equal((await s.rpc('markers.swapParts', { id: 'm99', track: keys.id, with: guitar.id })).error?.code, 1001);
+
+    const traded = await ok(s, 'markers.swapParts', { id: bridge.id, track: keys.id, with: guitar.id });
+    assert.equal(traded.clips, 2);
+    assert.equal(traded.marker.name, 'Bridge');
+    const pitchAt = async (track) => (await ok(s, 'tracks.get', { track })).clips
+      .sort((a, b) => a.start - b.start).map((c) => [c.start, c.length, c.notes.find((n) => n.start >= (c.offset ?? 0) - 1e-9 && n.start < (c.offset ?? 0) + c.length)?.pitch]);
+    assert.deepEqual(await pitchAt(keys.id), [[0, 8, 60], [8, 8, 72], [16, 8, 60]]);
+    assert.deepEqual(await pitchAt(guitar.id), [[8, 8, 60]]);
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Trade parts in a section');
+    await ok(s, 'project.undo', {});
+    assert.deepEqual(await starts(s, keys.id), [0]);
+    assert.deepEqual(await starts(s, guitar.id), [8]);
+  }));
