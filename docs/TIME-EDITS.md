@@ -101,7 +101,9 @@ Right-click a marker:
   are the ones under **Add a beat here** ([DRUMS.md](DRUMS.md)).
   The last item of that submenu, **A fill before every section**, does the whole song at once: every marker
   after the start gets a fill in the bar before it, and the four fills take turns so two sections in a row
-  do not start alike. It is one undo step.
+  do not start alike. It is one undo step. Over the API both are `markers.fillBefore`: with a marker's `id`
+  for one fill (and `fill`: `snareRoll`, `tomRun`, `buildUp` or `lastBeat`), without one for the whole song;
+  `track` names the drum track. It returns the pattern clips it wrote.
 - **Export this section...** asks for a file and renders just that stretch of the mix to it, with the
   section's name in the suggested file name. It is the mix as File > Export Mix writes it, cut at the
   section's ends with no tail, so a section that loops cleanly in the song loops cleanly as a file. Over the
@@ -123,7 +125,10 @@ Right-click a marker:
   layouts, and the API takes them as `form`: **A longer song** (`long`: Intro, Verse, Chorus, Verse, Chorus,
   Bridge, Chorus, Outro, the bridge without drums or lead) and **A dance track** (`dance`: Intro, Build, Drop,
   Break, Build, Drop, Outro, where the bass waits for each drop, the lead joins in the builds and the break
-  has no drums). The short song above is `song`.
+  has no drums). The short song above is `song`. The last item, **A form of your own...**, asks for the
+  sections in order (`Intro | Verse | Pre-chorus | Chorus | Solo | Chorus | Outro`) and makes that song: a
+  copy of the section for each name, with parts sitting out by what the names say, as **Let parts sit out by
+  section name** below reads them. Over the API the names go in `sections`, a list of 2 to 24.
 - **Let parts sit out by section name** is on the timeline's own menu (right-click a lane) once the song has
   markers. It reads what the sections are called and thins out the ones whose names say so, the way Sketch
   a song does for the sections it makes: no drums and no bass in a section whose name starts with Intro, no
@@ -270,8 +275,9 @@ track that holds clips, tracks without clips, a clock whose parts play but which
 part that spends a fifth or more of its notes outside the key, three or more pitched parts with none of
 them in the bass register (or with two or more crowding it), a part whose notes are all hit equally hard
 (sixteen notes or more with one velocity), a long song without markers, a section where
-nothing plays, and sections that all have the same tracks (pointing at `markers.arrangeByName` when the
-sections have names such as Intro and Verse to go by). Each finding names the track, clock or marker
+nothing plays, sections that all have the same tracks (pointing at `markers.arrangeByName` when the
+sections have names such as Intro and Verse to go by), and drums that play straight into every section with
+no fill (`markers.fillBefore`). Each finding names the track, clock or marker
 and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
 are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.
 

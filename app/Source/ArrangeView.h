@@ -316,6 +316,8 @@ private:
     // `seconds` is where the pointer was; `free` (Alt) skips snapping.
     void timelineMenu(double seconds, bool free, const std::string& trackId = {});
     void typeSongForm(double seconds, const std::string& now = {});
+    // Asks for a form of the user's own ("Intro | Verse | Chorus") and makes a song of the section at this marker.
+    void typeSketchForm(const std::string& markerId);
 
     ArrangeHost& host_;
     SessionState state_;

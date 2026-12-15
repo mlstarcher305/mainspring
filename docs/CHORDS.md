@@ -183,6 +183,12 @@ end. Use it before End the song on a held chord, so the band slows into the chor
 the slower tempo. It is refused when the tempo already changes in those bars, on a linked clock, and on a
 clock with no clips; it is one undo step, and the tempo changes can be edited afterwards like any others.
 
+**End the song on a repeat that fades out**, on the same menu once the song has markers, is the record
+ending: the last section that has clips plays once more and the repeat fades to silence, as **Duplicate
+this section** and **Fade this section** > Out would do by hand ([Time edits](TIME-EDITS.md)). It is one
+undo step. Over the API this is `markers.fadeOutEnding` with no parameters; it returns the repeat's marker
+and how many strips got the fade.
+
 ```js
 await sb.clocks.slowEnding({ clock: 'A', bars: 2, to: 70 });  // 1 to 8 bars, to 30..95 percent; returns the clock
 ```

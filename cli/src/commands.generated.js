@@ -5436,7 +5436,7 @@ export const commands = [
     "verb": "review",
     "method": "project.review",
     "summary": "List what stands out in the project: silent parts, missing key or chords, notes outside the key.",
-    "description": "A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `text` is the findings as a list, or \"Nothing stands out.\". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.",
+    "description": "A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `noFills` names a drum `track` that plays straight into two or more sections with no fill before any of them (no short clip ending on a marker, no beat with a fill written in); `markers.fillBefore` writes them. `text` is the findings as a list, or \"Nothing stands out.\". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.",
     "params": [],
     "example": {
       "name": "Notes on a clock without key or chords",
@@ -8591,6 +8591,21 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "fade-out-ending",
+    "method": "markers.fadeOutEnding",
+    "summary": "End the song the way records do: the last section once more, fading out.",
+    "description": "Finds the last section that holds clips, plays it once more straight after itself (as `markers.duplicateSection` does, with a marker of the same name) and fades the repeat out on every strip that reaches the mix outputs (as `markers.fadeSection` does). One undo step. It returns the repeat's marker and how many strips got the fade. In the app it is End the song on a repeat that fades out on the timeline's menu. Refused when the song has no markers, when no section holds clips, or when nothing reaches the outputs.",
+    "params": [],
+    "example": {
+      "name": "The chorus once more, fading",
+      "argv": [
+        "markers",
+        "fade-out-ending"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "mute-track",
     "method": "markers.muteTrack",
     "summary": "Silence one track over a section, or bring it back: drop the drums in the intro.",
@@ -8945,6 +8960,56 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "fill-before",
+    "method": "markers.fillBefore",
+    "summary": "Write a drum fill into the bar before a marker, or before every marker.",
+    "description": "The drummer's way of announcing a section: the bar that ends at the marker, on a drum track, is replaced by a one-bar fill written as a pattern clip, so it can be edited as text afterwards (`clips.setPattern`). With no `id` every marker that is not at the start gets one and the fills take turns, so no two sections in a row start alike. `track` is a trigger track or one with the Drum Machine; left out, the first such track is taken. What the track held in that bar is cleared first, as `tracks.clearTime` does; other tracks are untouched. One undo step. The app has this on a marker's menu as Add a drum fill before this section. Refused when there is no drum track, when `track` is not one, or when no marker has a bar before it.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The marker the fill leads into. Left out: every marker after the start."
+      },
+      {
+        "name": "track",
+        "flag": "track",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The drum track. Left out: the first trigger track or track with the Drum Machine."
+      },
+      {
+        "name": "fill",
+        "flag": "fill",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "snareRoll",
+          "tomRun",
+          "buildUp",
+          "lastBeat"
+        ],
+        "description": "Which fill. Left out: they take turns in this order."
+      }
+    ],
+    "example": {
+      "name": "A tom run into the chorus",
+      "argv": [
+        "markers",
+        "fill-before",
+        "--id",
+        "m1",
+        "--fill",
+        "tomRun"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "turnaround",
     "method": "markers.turnaround",
     "summary": "Turn the bar before a section to the chord that pulls into it.",
@@ -9082,7 +9147,7 @@ export const commands = [
     "verb": "sketch-song",
     "method": "markers.sketchSong",
     "summary": "Turn one section into the sketch of a whole song.",
-    "description": "Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.",
+    "description": "Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step. With `sections` the layout is your own: one copy of the section per name, in order (`[\"Intro\", \"Verse\", \"Pre-chorus\", \"Chorus\", \"Solo\", \"Chorus\", \"Outro\"]`), with parts sitting out by the word each name starts with (Intro, Verse, Breakdown, Bridge, Break, Build, Pre, Outro, Ending, as `markers.arrangeByName` reads them); any other name, such as Chorus or Solo, keeps every part, and sections of one name share a colour. In the app this is A form of your own on the same menu.",
     "params": [
       {
         "name": "id",
@@ -9104,6 +9169,14 @@ export const commands = [
           "dance"
         ],
         "description": "The layout of the song. Default song."
+      },
+      {
+        "name": "sections",
+        "flag": "sections",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "A layout of your own in place of `form`: the names of the sections in order, 2 to 24 of them. Parts sit out by the word each name starts with, as `markers.arrangeByName` reads them."
       }
     ],
     "example": {

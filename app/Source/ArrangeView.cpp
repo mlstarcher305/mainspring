@@ -1271,6 +1271,10 @@ private:
                     std::string error;
                     if (safe && safe->owner_.host_.session().sketchSong(marker.id, error, form).empty()) safe->owner_.host_.log(juce::String(error));
                 });
+            forms.addSeparator();
+            forms.addItem("A form of your own...", [safe, marker] {
+                if (safe) safe->owner_.typeSketchForm(marker.id);
+            });
             menu.addSubMenu("Sketch a song from this section", forms, open && section);
         }
         {
@@ -1399,57 +1403,34 @@ private:
         {
             // A drum fill in the bar before this marker, on the selected drum track or the first one
             // (the tracks that do not transpose with the song). What was in that bar of the track goes.
-            std::string drums, drumClock;
+            std::string drums;
             for (const auto& t : owner_.state_.tracks)
                 if (!owner_.host_.session().transposesWithSong(t.id) && t.holdsType("midi") &&
-                    (drums.empty() || t.id == owner_.selectedTrack_)) {
+                    (drums.empty() || t.id == owner_.selectedTrack_))
                     drums = t.id;
-                    drumClock = t.clock;
-                }
             juce::PopupMenu fills;
-            // Writes one fill into the bar that ends at `seconds`; the id of its clip, empty when there is no room.
-            auto putFill = [safe, drums, drumClock](double seconds, const std::string& text) -> std::string {
-                auto& s = safe->owner_.host_.session();
-                const ClockInfo* c = findClock(safe->owner_.state_, drumClock);
-                if (!c || !c->map) return {};
-                const double end = s.quarterAt(drumClock, seconds);
-                const double start = std::max(0.0, c->map->barStartAtOrBefore(end - 1e-3));
-                if (!(end > start + 1e-6)) return {};
-                const double bar = c->map->nextBarAtOrAfter(start + 1e-6) - start;
-                s.clearTime({drums}, s.secondsAt(drumClock, start), seconds);
-                const std::string clip = s.addMidiClip(drums, start, end - start);
-                std::string error;
-                if (!clip.empty() && !s.setClipPattern(drums, clip, text, bar, error)) safe->owner_.host_.log("Fill: " + juce::String(error));
-                return clip;
-            };
-            std::vector<std::string> fillTexts;
+            int fillCount = 0;
             for (const auto& beat : kStarterBeats) {
                 if (!beat.fill) continue;
-                fillTexts.emplace_back(beat.pattern);
-                fills.addItem(beat.name, [safe, marker, putFill, text = std::string(beat.pattern)] {
+                fills.addItem(beat.name, [safe, marker, drums, index = fillCount] {
                     if (!safe) return;
-                    auto& s = safe->owner_.host_.session();
-                    s.beginEdit("Add a fill");
-                    const std::string clip = putFill(marker.seconds, text);
-                    s.endEdit();
-                    if (!clip.empty()) safe->owner_.selectedClip_ = clip;
+                    std::vector<signalbox::Session::ClipRef> written;
+                    std::string error;
+                    if (safe->owner_.host_.session().fillBeforeSections(marker.id, drums, index, written, error) < 0)
+                        safe->owner_.host_.log("Fill: " + juce::String(error));
+                    else if (!written.empty()) safe->owner_.selectedClip_ = written.front().clip;
                     safe->owner_.repaint();
                 });
+                ++fillCount;
             }
             // One click for the whole song: the fills take turns, so no two sections in a row start alike.
             fills.addSeparator();
-            fills.addItem("A fill before every section", !fillTexts.empty(), false, [safe, all, putFill, fillTexts] {
+            fills.addItem("A fill before every section", fillCount > 0, false, [safe, drums] {
                 if (!safe) return;
-                auto& s = safe->owner_.host_.session();
-                std::vector<double> places;
-                for (const auto& x : all)
-                    if (x.seconds > 1e-3) places.push_back(x.seconds);
-                std::sort(places.begin(), places.end());
-                s.beginEdit("Add fills");
-                size_t turn = 0;
-                for (const double seconds : places)
-                    if (!putFill(seconds, fillTexts[turn % fillTexts.size()]).empty()) ++turn;
-                s.endEdit();
+                std::vector<signalbox::Session::ClipRef> written;
+                std::string error;
+                if (safe->owner_.host_.session().fillBeforeSections({}, drums, -1, written, error) < 0)
+                    safe->owner_.host_.log("Fill: " + juce::String(error));
                 safe->owner_.repaint();
             });
             menu.addSubMenu("Add a drum fill before this section", fills, open && !drums.empty() && marker.seconds > 1e-3);
@@ -5068,6 +5049,29 @@ void ArrangeView::typeSongForm(double seconds, const std::string& now) {
     if (auto* field = w->getTextEditor("form")) field->grabKeyboardFocus();
 }
 
+void ArrangeView::typeSketchForm(const std::string& markerId) {
+    auto* w = new juce::AlertWindow("Sketch a song", "The sections in order, with | between them",
+                                    juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor("form", "Intro | Verse | Chorus | Verse | Chorus | Bridge | Chorus | Outro", "Sections");
+    w->addButton("Sketch", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    w->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<ArrangeView>(this), w, markerId](int ok) {
+                           if (!safe || !ok) return;
+                           std::vector<std::string> names;
+                           juce::StringArray parts;
+                           parts.addTokens(w->getTextEditorContents("form"), "|,\n", "");
+                           for (const auto& part : parts)
+                               if (part.trim().isNotEmpty()) names.push_back(part.trim().toStdString());
+                           if (names.empty()) return;
+                           std::string error;
+                           if (safe->host_.session().sketchSong(markerId, error, "song", names).empty()) safe->host_.log("Sketch: " + juce::String(error));
+                           safe->markerLane_->repaint();
+                           safe->repaint();
+                       }),
+                       true);
+    if (auto* field = w->getTextEditor("form")) field->grabKeyboardFocus();
+}
+
 void ArrangeView::timelineMenu(double seconds, bool free, const std::string& trackId) {
     const double at = snapSeconds(std::max(0.0, seconds), free);
     const bool open = !locked_;
@@ -5132,12 +5136,26 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             safe->repaint();
         });
     // A bar of clicks on the drum track before the song starts; everything moves a bar later.
-    m.addItem("Start the song with a count-in", open, false, [safe] {
-        if (!safe) return;
-        std::string error, clip;
-        if (safe->host_.session().addCountIn(safe->referenceClock(), 1, clip, error).empty()) safe->host_.log("Count-in: " + juce::String(error));
-        safe->repaint();
-    });
+    {
+        juce::PopupMenu count;
+        for (const int bars : {1, 2})
+            count.addItem(bars == 1 ? "One bar: one, two, three, four" : "Two bars: one, two, one two three four", [safe, bars] {
+                if (!safe) return;
+                std::string error, clip;
+                if (safe->host_.session().addCountIn(safe->referenceClock(), bars, clip, error).empty()) safe->host_.log("Count-in: " + juce::String(error));
+                safe->repaint();
+            });
+        m.addSubMenu("Start the song with a count-in", count, open);
+    }
+    // The record ending: the last section once more, fading out.
+    if (!host_.session().markers().empty())
+        m.addItem("End the song on a repeat that fades out", open, false, [safe] {
+            if (!safe) return;
+            std::string made, error;
+            if (safe->host_.session().endOnFadingRepeat(made, error) < 0) safe->host_.log("Ending: " + juce::String(error));
+            safe->markerLane_->repaint();
+            safe->repaint();
+        });
     // One last held chord after the last clip, on every track that plays.
     m.addItem("End the song on a held chord", open, false, [safe] {
         if (!safe) return;

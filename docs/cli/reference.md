@@ -3816,6 +3816,20 @@ Example, fade out from the chorus to the end:
 signalbox markers fade-section m1
 ```
 
+### signalbox markers fade-out-ending
+
+End the song the way records do: the last section once more, fading out.
+
+```
+signalbox markers fade-out-ending
+```
+
+Example, the chorus once more, fading:
+
+```sh
+signalbox markers fade-out-ending
+```
+
 ### signalbox markers mute-track
 
 Silence one track over a section, or bring it back: drop the drums in the intro.
@@ -3971,6 +3985,24 @@ Example, a bar of silence before the chorus:
 signalbox markers break-before m2
 ```
 
+### signalbox markers fill-before
+
+Write a drum fill into the bar before a marker, or before every marker.
+
+```
+signalbox markers fill-before [--id <string>] [--track <string>] [--fill <string>]
+```
+
+- `--id` (string): The marker the fill leads into. Left out: every marker after the start.
+- `--track` (string): The drum track. Left out: the first trigger track or track with the Drum Machine.
+- `--fill` ("snareRoll" | "tomRun" | "buildUp" | "lastBeat"): Which fill. Left out: they take turns in this order.
+
+Example, a tom run into the chorus:
+
+```sh
+signalbox markers fill-before --id m1 --fill tomRun
+```
+
 ### signalbox markers turnaround
 
 Turn the bar before a section to the chord that pulls into it.
@@ -4044,11 +4076,12 @@ signalbox markers scale-velocities m1 0.8
 Turn one section into the sketch of a whole song.
 
 ```
-signalbox markers sketch-song <id> [--form <string>]
+signalbox markers sketch-song <id> [--form <string>] [--sections <json>]
 ```
 
 - `<id>` (string): The marker the section starts at.
 - `--form` ("song" | "long" | "dance"): The layout of the song. Default song.
+- `--sections` (json): A layout of your own in place of `form`: the names of the sections in order, 2 to 24 of them. Parts sit out by the word each name starts with, as `markers.arrangeByName` reads them.
 
 Example, a loop becomes six sections:
 

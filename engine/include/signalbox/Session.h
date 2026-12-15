@@ -1071,6 +1071,12 @@ public:
     // with `error` when the marker starts no section or nothing reaches the
     // mix outputs.
     int fadeSection(const std::string& markerId, bool out, std::string& error);
+    // The record ending: the last section that has clips is played once
+    // more (duplicateSection) and the repeat fades out (fadeSection). One
+    // undo step. Returns how many strips got the fade and the repeat's marker
+    // in `marker`; -1 with `error` when there are no markers, no section
+    // holds clips, or nothing reaches the mix outputs.
+    int endOnFadingRepeat(std::string& marker, std::string& error);
     int muteSectionTrack(const std::string& markerId, const std::string& trackId, bool muted, std::string& error);
     // A section thinned to some of its parts in one step, each of the others
     // muted there as muteSectionTrack does and the kept ones brought back:
@@ -1129,6 +1135,16 @@ public:
     // stays. Returns how many clips or pieces went, -1 with `error` when the
     // marker is unknown or at the start, 0 when nothing played there.
     int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error);
+    // A drum fill in the bar that ends at a marker, or before every marker
+    // that is not at the start when `markerId` is empty. `trackId` is the
+    // drum track (a trigger track or one with the Drum Machine); empty takes
+    // the first. `fill` counts the fills of kStarterBeats from 0; -1 lets
+    // them take turns so no two sections in a row start alike. What the track
+    // held in that bar goes and a pattern clip takes its place. One undo
+    // step. Returns the clips written in `out` and their number; -1 with
+    // `error` when the marker, track or fill is unknown, there is no drum
+    // track, or no marker has a bar before it.
+    int fillBeforeSections(const std::string& markerId, const std::string& trackId, int fill, std::vector<ClipRef>& out, std::string& error);
     // A turnaround before a section: the last bar of the first clock before
     // the marker gets the dominant seventh of the chord the section starts on
     // (the chord sounding at the marker, or without chords the tonic of the
@@ -1181,7 +1197,12 @@ public:
     // `form` picks the layout: "song" (the six above), "long" (Intro, Verse,
     // Chorus, Verse, Chorus, Bridge, Chorus, Outro) or "dance" (Intro, Build,
     // Drop, Break, Build, Drop, Outro, where the bass waits for the drop).
-    std::vector<std::string> sketchSong(const std::string& markerId, std::string& error, const std::string& form = "song");
+    // With `names` (2 to 24 of them) the layout is the caller's own: one
+    // section per name, in order, and parts sit out by the word each name
+    // starts with, as arrangeBySectionNames reads them ("Pre-chorus" has no
+    // bass, "Solo" and "Chorus 2" keep every part). Same name, same colour.
+    std::vector<std::string> sketchSong(const std::string& markerId, std::string& error, const std::string& form = "song",
+                                        const std::vector<std::string>& names = {});
     // The arrangement a song's section names ask for, on a song where every
     // part plays throughout (a chart pasted in and a part written on every
     // track): in each section whose marker's name starts with one of these

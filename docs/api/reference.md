@@ -10738,11 +10738,11 @@ await ms.project.describe();
 
 ### project.review
 
-List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
+List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `noFills` names a drum `track` that plays straight into two or more sections with no fill before any of them (no short clip ending on a marker, no beat with a fill written in); `markers.fillBefore` writes them. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
 
 No parameters.
 
-Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
+Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
 
 OSC: not available.
 
@@ -16931,6 +16931,67 @@ await ms.markers.fadeSection({ id: "m9" });
 // error 1001
 ```
 
+### markers.fadeOutEnding
+
+End the song the way records do: the last section once more, fading out. Finds the last section that holds clips, plays it once more straight after itself (as `markers.duplicateSection` does, with a marker of the same name) and fades the repeat out on every strip that reaches the mix outputs (as `markers.fadeSection` does). One undo step. It returns the repeat's marker and how many strips got the fade. In the app it is End the song on a repeat that fades out on the timeline's menu. Refused when the song has no markers, when no section holds clips, or when nothing reaches the outputs.
+
+No parameters.
+
+Result: `{ /** How many groups and tracks got the fade. */ strips: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `markers.changed`, `mixer.changed`
+
+Example, The chorus once more, fading (after clips.addMidi, markers.add):
+
+```ts
+await ms.markers.fadeOutEnding();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.fadeOutEnding",
+  "params": {}
+}
+```
+
+```json
+{
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m2",
+    "name": "Chorus",
+    "seconds": 4
+  },
+  "strips": 1
+}
+```
+
+Example, A song without markers is refused:
+
+```ts
+await ms.markers.fadeOutEnding();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.fadeOutEnding",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### markers.muteTrack
 
 Silence one track over a section, or bring it back: drop the drums in the intro. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The track's clips that cross the section's edges are cut there, and its clips inside the section are muted (or, with `muted: false`, unmuted). The rest of the track plays as before, and nothing is removed, so the part can come back. One undo step; none when the clips were already so. Refused when the marker starts no section.
@@ -17550,6 +17611,163 @@ await ms.markers.breakBefore({ id: "m9" });
 // error 1001
 ```
 
+### markers.fillBefore
+
+Write a drum fill into the bar before a marker, or before every marker. The drummer's way of announcing a section: the bar that ends at the marker, on a drum track, is replaced by a one-bar fill written as a pattern clip, so it can be edited as text afterwards (`clips.setPattern`). With no `id` every marker that is not at the start gets one and the fills take turns, so no two sections in a row start alike. `track` is a trigger track or one with the Drum Machine; left out, the first such track is taken. What the track held in that bar is cleared first, as `tracks.clearTime` does; other tracks are untouched. One undo step. The app has this on a marker's menu as Add a drum fill before this section. Refused when there is no drum track, when `track` is not one, or when no marker has a bar before it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | no | The marker the fill leads into. Left out: every marker after the start. (1 to 64 characters) |
+| `track` | `TrackId` | no | The drum track. Left out: the first trigger track or track with the Drum Machine. (1 to 64 characters) |
+| `fill` | `"snareRoll" \| "tomRun" \| "buildUp" \| "lastBeat"` | no | Which fill. Left out: they take turns in this order. (one of "snareRoll", "tomRun", "buildUp", "lastBeat") |
+
+Result: `{ /** The drum track the fills went on. */ track: TrackId; /** The fills, one pattern clip each, in order. */ clips: Clip[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, A tom run into the chorus (after tracks.add, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.fillBefore({ id: "m1", fill: "tomRun" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.fillBefore",
+  "params": {
+    "id": "m1",
+    "fill": "tomRun"
+  }
+}
+```
+
+```json
+{
+  "clips": [
+    {
+      "id": "c4",
+      "lane": 0,
+      "length": 4,
+      "loop": 4,
+      "muted": false,
+      "name": "Kit",
+      "notes": [
+        {
+          "length": 1,
+          "pitch": 36,
+          "start": 0,
+          "velocity": 0.8
+        },
+        {
+          "length": 0.3333333333333333,
+          "pitch": 42,
+          "start": 0,
+          "velocity": 0.8
+        },
+        {
+          "length": 0.3333333333333333,
+          "pitch": 42,
+          "start": 0.3333333333333333,
+          "velocity": 0.8
+        },
+        {
+          "length": 0.33333333333333337,
+          "pitch": 42,
+          "start": 0.6666666666666666,
+          "velocity": 0.8
+        },
+        {
+          "length": 0.33333333333333326,
+          "pitch": 42,
+          "start": 1,
+          "velocity": 0.8
+        },
+        {
+          "length": 0.25,
+          "pitch": 50,
+          "start": 2,
+          "velocity": 0.8
+        },
+        {
+          "length": 0.25,
+          "pitch": 50,
+          "start": 2.25,
+          "velocity": 0.8
+        },
+        {
+          "length": 0.25,
+          "pitch": 47,
+          "start": 2.5,
+          "velocity": 0.8
+        },
+        {
+          "length": 0.25,
+          "pitch": 47,
+          "start": 2.75,
+          "velocity": 0.8
+        },
+        {
+          "length": 0.25,
+          "pitch": 45,
+          "start": 3,
+          "velocity": 0.8
+        },
+        {
+          "length": 0.25,
+          "pitch": 45,
+          "start": 3.25,
+          "velocity": 0.8
+        },
+        {
+          "length": 0.25,
+          "pitch": 45,
+          "start": 3.5,
+          "velocity": 0.8
+        },
+        {
+          "length": 0.25,
+          "pitch": 45,
+          "start": 3.75,
+          "velocity": 0.8
+        }
+      ],
+      "pattern": {
+        "cycle": 4,
+        "text": "bd ~ ~ ~, hh*4 ~ ~, ~ ~ [ht ht mt mt] [lt lt lt lt]"
+      },
+      "start": 4,
+      "type": "midi"
+    }
+  ],
+  "track": "t3"
+}
+```
+
+Example, Without a drum track it is refused (after markers.add):
+
+```ts
+await ms.markers.fillBefore();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.fillBefore",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### markers.turnaround
 
 Turn the bar before a section to the chord that pulls into it. The harmony's way of setting a section up. The last bar of the first clock before the marker gets the dominant seventh of the chord the section starts on (the chord sounding at the marker, or on a clock without chords the tonic of the key there): G7 before a chorus that starts on C. Chords that were written inside that bar are replaced, the section's first chord is written at the marker when none starts there, and with `fit` (the default) the pitched parts playing in that bar have their notes moved onto the new chord, as `clocks.fitParts` does. One undo step. Refused when the marker is at the start, when the clock has neither chords nor a key, or when the bar already holds that dominant in any colour (G13 or G7b9 before C is left as it is).
@@ -17859,12 +18077,13 @@ await ms.markers.scaleVelocities({ id: "m9", factor: 0.8 });
 
 ### markers.sketchSong
 
-Turn one section into the sketch of a whole song. Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step.
+Turn one section into the sketch of a whole song. Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step. With `sections` the layout is your own: one copy of the section per name, in order (`["Intro", "Verse", "Pre-chorus", "Chorus", "Solo", "Chorus", "Outro"]`), with parts sitting out by the word each name starts with (Intro, Verse, Breakdown, Bridge, Break, Build, Pre, Outro, Ending, as `markers.arrangeByName` reads them); any other name, such as Chorus or Solo, keeps every part, and sections of one name share a colour. In the app this is A form of your own on the same menu.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
 | `form` | `"song" \| "long" \| "dance"` | no | The layout of the song. Default song. (one of "song", "long", "dance") |
+| `sections` | `string[]` | no | A layout of your own in place of `form`: the names of the sections in order, 2 to 24 of them. Parts sit out by the word each name starts with, as `markers.arrangeByName` reads them. (at least 2 items, each 1 to 60 characters) |
 
 Result: `{ /** The sections' markers, in order. */ markers: Marker[]; }`
 

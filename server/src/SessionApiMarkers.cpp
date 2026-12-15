@@ -352,6 +352,33 @@ void SessionApi::bindMarkers() {
                     add("sameThroughout", "The same tracks play in every section, so nothing sets the sections apart.", json::object(),
                         named ? "markers.arrangeByName" : "markers.breakDown");
                 }
+                // Drums that run straight into every section: no clip of a bar or less (a fill) ends on a marker, and no
+                // beat has a fill written into it. Two or more section changes with drums before them.
+                for (const auto& t : state.tracks) {
+                    if (t.kind != "trigger" && (t.kind != "midi" || session_.transposesWithSong(t.id))) continue;
+                    double bar = 4.0;
+                    for (const auto& c : state.clocks)
+                        if (c.id == t.clock) bar = Meter{c.numerator, c.denominator}.quartersPerBar();
+                    int changes = 0;
+                    bool fills = false;
+                    for (const auto& m : session_.markers()) {
+                        if (m.seconds < 1e-3) continue;
+                        const double at = session_.quarterAt(t.clock, m.seconds);
+                        bool before = false;
+                        for (const auto& c : t.clips) {
+                            if (c.muted || c.type != Clip::Type::Midi) continue;
+                            const double end = c.start + c.length;
+                            if (c.start < at - 1e-3 && end > at - bar + 1e-3) before = true;
+                            fills = fills || (std::abs(end - at) < 1e-3 && c.length <= bar + 1e-3) || c.pattern.rfind("<", 0) == 0;
+                        }
+                        if (before) ++changes;
+                    }
+                    if (changes >= 2 && !fills) {
+                        add("noFills", t.name + " plays straight into every section, so nothing announces a change.", json{{"track", t.id}},
+                            "markers.fillBefore");
+                        break;
+                    }
+                }
             }
         }
         if (findings.empty()) text = withClips == 0 ? "Nothing is on the timeline yet." : "Nothing stands out.";
@@ -401,6 +428,12 @@ void SessionApi::bindMarkers() {
         const int strips = session_.fadeSection(id, p.value("direction", std::string("out")) != "in", error);
         if (strips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"strips", strips}, {"marker", markerJson(find(id))}};
+    });
+    api_.on("markers.fadeOutEnding", [this, find](const json&, CallContext&) {
+        std::string made, error;
+        const int strips = session_.endOnFadingRepeat(made, error);
+        if (strips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"strips", strips}, {"marker", markerJson(find(made))}};
     });
     api_.on("markers.muteTrack", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
@@ -456,7 +489,9 @@ void SessionApi::bindMarkers() {
         const std::string id = p["id"].get<std::string>();
         find(id);
         std::string error;
-        const std::vector<std::string> made = session_.sketchSong(id, error, p.value("form", std::string("song")));
+        std::vector<std::string> names;
+        if (p.contains("sections")) names = p["sections"].get<std::vector<std::string>>();
+        const std::vector<std::string> made = session_.sketchSong(id, error, p.value("form", std::string("song")), names);
         if (made.empty()) throw ApiError(errc::InvalidValue, error);
         json markers = json::array();
         for (const auto& m : made) markers.push_back(markerJson(find(m)));
@@ -489,6 +524,22 @@ void SessionApi::bindMarkers() {
         const int removed = session_.breakBeforeSection(id, length != "beat", tracks == "drums" ? 1 : tracks == "others" ? 2 : 0, error);
         if (removed < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"removed", removed}, {"marker", markerJson(find(id))}};
+    });
+    api_.on("markers.fillBefore", [this, find](const json& p, CallContext&) {
+        const std::string id = p.value("id", std::string());
+        if (!id.empty()) find(id);
+        const std::string trackId = p.contains("track") ? track(session_.state(), p["track"]).id : std::string();
+        static const char* const kFills[] = {"snareRoll", "tomRun", "buildUp", "lastBeat"};
+        int fill = -1;
+        if (p.contains("fill"))
+            for (int i = 0; i < 4; ++i)
+                if (p["fill"].get<std::string>() == kFills[i]) fill = i;
+        std::vector<Session::ClipRef> written;
+        std::string error;
+        if (session_.fillBeforeSections(id, trackId, fill, written, error) < 0) throw ApiError(errc::InvalidValue, error);
+        json clips = json::array();
+        for (const auto& w : written) clips.push_back(clipById(w.track, w.clip));
+        return json{{"track", written.empty() ? json(nullptr) : json(written.front().track)}, {"clips", clips}};
     });
     api_.on("markers.turnaround", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();

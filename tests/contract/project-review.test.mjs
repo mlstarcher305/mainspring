@@ -131,3 +131,29 @@ test('a part whose notes are all hit equally hard is pointed out', () =>
     r = await ok(s, 'project.review', {});
     assert.ok(!kinds(r).includes('flatDynamics'));
   }));
+
+test('drums that play straight into every section are noticed until a fill leads into one', () =>
+  withServer([], async (s) => {
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: 'a' });
+    const beat = await ok(s, 'clips.addMidi', { track: kit.id, start: 0, length: 48 });
+    await ok(s, 'clips.setPattern', { track: kit.id, clip: beat.id, pattern: 'bd*4', cycle: 4 });
+    await ok(s, 'markers.writeForm', { text: 'Verse 4 | Chorus 4 | Verse 4', clock: 'a' });
+    let r = await ok(s, 'project.review', {});
+    const found = r.findings.find((f) => f.kind === 'noFills');
+    assert.equal(found.track, kit.id);
+    assert.equal(found.method, 'markers.fillBefore');
+    assert.ok(found.text.startsWith('Kit plays straight into every section'));
+
+    // The method it names deals with it.
+    await ok(s, 'markers.fillBefore', {});
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('noFills'));
+
+    // A song with one section change is too short to say.
+    await ok(s, 'project.undo', {});
+    await ok(s, 'markers.writeForm', { text: 'Verse 4 | Chorus 8', clock: 'a', replace: true });
+    const markers = (await ok(s, 'markers.list', {})).markers;
+    for (const m of markers.filter((x) => x.name === 'End')) await ok(s, 'markers.remove', { id: m.id });
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('noFills'));
+  }));

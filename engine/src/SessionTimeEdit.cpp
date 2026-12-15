@@ -1,6 +1,7 @@
 // Insert, delete and duplicate time: edits that move everything after a moment
 // on the timeline, on every track at once.
 #include "SessionInternal.h"
+#include "signalbox/StarterBeats.h"
 
 #include <algorithm>
 #include <cmath>
@@ -242,7 +243,47 @@ std::string Session::duplicateSection(const std::string& markerId, std::string& 
     return made;
 }
 
-std::vector<std::string> Session::sketchSong(const std::string& markerId, std::string& error, const std::string& form) {
+int Session::endOnFadingRepeat(std::string& marker, std::string& error) {
+    marker.clear();
+    std::vector<std::string> all;
+    for (const auto& t : tracks_) all.push_back(t.id);
+    auto sorted = markers_;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+    std::string last;
+    for (const auto& m : sorted) {
+        double a = 0.0, b = 0.0;
+        if (sectionRange(m.id, a, b) && !clipsBetween(all, a, b).empty()) last = m.id;
+    }
+    if (last.empty()) {
+        error = markers_.empty() ? "The song needs markers to tell its last section: add one where it starts" : "No section holds clips to repeat";
+        return -1;
+    }
+    EditScope editScope(*this, "Fade-out ending");
+    marker = duplicateSection(last, error);
+    if (marker.empty()) return -1;
+    return fadeSection(marker, true, error);
+}
+
+namespace {
+// Which parts a section's name sends out, by the word the name starts with.
+struct SitOutRule {
+    const char* word;
+    bool noDrums, noBass, noLead;
+};
+constexpr SitOutRule kSitOutRules[] = {{"intro", true, true, false},  {"verse", false, false, true}, {"breakdown", true, false, true},
+                                       {"bridge", true, false, true}, {"break", true, false, true},  {"build", false, true, false},
+                                       {"pre", false, true, false},   {"outro", true, false, false}, {"ending", true, false, false}};
+const SitOutRule* sitOutRule(const std::string& name) {
+    std::string lower;
+    for (char ch : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    for (const auto& r : kSitOutRules)
+        if (lower.rfind(r.word, 0) == 0) return &r;
+    return nullptr;
+}
+}  // namespace
+
+std::vector<std::string> Session::sketchSong(const std::string& markerId, std::string& error, const std::string& form,
+                                             const std::vector<std::string>& names) {
     double a = 0.0, b = 0.0;
     if (!sectionRange(markerId, a, b) || b - a < 1e-6) {
         error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
@@ -283,7 +324,7 @@ std::vector<std::string> Session::sketchSong(const std::string& markerId, std::s
     if (lead == bass || pitched < (bass.empty() ? 2 : 3)) lead.clear();
 
     struct Part {
-        const char* name;
+        std::string name;
         int colour;
         bool noDrums, noBass, noLead;
     };
@@ -299,7 +340,26 @@ std::vector<std::string> Session::sketchSong(const std::string& markerId, std::s
         error = "The form is song, long or dance";
         return {};
     }
-    const std::vector<Part>& parts = form == "long" ? kLong : form == "dance" ? kDance : kSong;
+    // The caller's own layout: a section per name, thinned by what each name says.
+    std::vector<Part> own;
+    if (!names.empty()) {
+        if (names.size() < 2 || names.size() > 24) {
+            error = "A song takes 2 to 24 sections";
+            return {};
+        }
+        std::vector<std::string> seen;
+        for (const auto& name : names) {
+            if (name.empty() || name.size() > 60) {
+                error = "Every section needs a name of 60 letters or fewer";
+                return {};
+            }
+            auto found = std::find(seen.begin(), seen.end(), name);
+            if (found == seen.end()) found = seen.insert(seen.end(), name);
+            const SitOutRule* rule = sitOutRule(name);
+            own.push_back({name, static_cast<int>(found - seen.begin()) % 6, rule && rule->noDrums, rule && rule->noBass, rule && rule->noLead});
+        }
+    }
+    const std::vector<Part>& parts = !own.empty() ? own : form == "long" ? kLong : form == "dance" ? kDance : kSong;
     const size_t count = parts.size();
 
     EditScope editScope(*this, "Sketch a song");
@@ -328,24 +388,6 @@ std::vector<std::string> Session::sketchSong(const std::string& markerId, std::s
     error.clear();
     return ids;
 }
-
-namespace {
-// Which parts a section's name sends out, by the word the name starts with.
-struct SitOutRule {
-    const char* word;
-    bool noDrums, noBass, noLead;
-};
-constexpr SitOutRule kSitOutRules[] = {{"intro", true, true, false},  {"verse", false, false, true}, {"breakdown", true, false, true},
-                                       {"bridge", true, false, true}, {"break", true, false, true},  {"build", false, true, false},
-                                       {"pre", false, true, false},   {"outro", true, false, false}, {"ending", true, false, false}};
-const SitOutRule* sitOutRule(const std::string& name) {
-    std::string lower;
-    for (char ch : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-    for (const auto& r : kSitOutRules)
-        if (lower.rfind(r.word, 0) == 0) return &r;
-    return nullptr;
-}
-}  // namespace
 
 bool Session::sectionNameSitsOut(const std::string& name) { return sitOutRule(name) != nullptr; }
 
@@ -685,6 +727,76 @@ int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int 
     const int removed = clearTime(ids, from, at);
     if (removed < 0) error = "The break could not be made";
     return removed;
+}
+
+int Session::fillBeforeSections(const std::string& markerId, const std::string& trackId, int fill, std::vector<ClipRef>& out, std::string& error) {
+    out.clear();
+    std::vector<const char*> fills;
+    for (const auto& beat : kStarterBeats)
+        if (beat.fill) fills.push_back(beat.pattern);
+    if (fill < -1 || fill >= static_cast<int>(fills.size())) {
+        error = "There is no such fill";
+        return -1;
+    }
+    std::vector<double> places;
+    bool found = markerId.empty();
+    for (const auto& m : markers_)
+        if (markerId.empty() ? m.seconds > 1e-3 : m.id == markerId) {
+            places.push_back(m.seconds);
+            found = true;
+        }
+    if (!found) {
+        error = "No marker '" + markerId + "'";
+        return -1;
+    }
+    std::sort(places.begin(), places.end());
+    const auto isDrums = [this](const TrackModel& t) { return t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id)); };
+    const TrackModel* track = nullptr;
+    for (const auto& t : tracks_)
+        if (!track && (trackId.empty() ? isDrums(t) : t.id == trackId)) track = &t;
+    if (!track) {
+        error = trackId.empty() ? "There is no drum track to play a fill" : "No track '" + trackId + "'";
+        return -1;
+    }
+    if (!isDrums(*track)) {
+        error = "A fill goes on a drum track: a trigger track or one with the Drum Machine";
+        return -1;
+    }
+    const std::string drums = track->id, clock = track->clock;
+    std::shared_ptr<const TimeMap> map;
+    for (const auto& info : state().clocks)
+        if (info.id == clock) map = info.map;
+    // The bar that ends at each place, on the drum track's clock.
+    struct Bar {
+        double seconds, start, end, length;
+    };
+    std::vector<Bar> bars;
+    for (const double seconds : places) {
+        if (!map) break;
+        double end = quarterAt(clock, seconds);
+        // A marker on a bar line: seconds and back leaves a hair of error, which would show in the clip's length.
+        const double line = map->nextBarAtOrAfter(end - 1e-6);
+        if (std::abs(line - end) < 1e-6) end = line;
+        const double start = std::max(0.0, map->barStartAtOrBefore(end - 1e-3));
+        if (!(end > start + 1e-6)) continue;
+        bars.push_back({seconds, start, end, map->nextBarAtOrAfter(start + 1e-6) - start});
+    }
+    if (bars.empty()) {
+        error = markerId.empty() ? "No marker has a bar before it for a fill" : "There is no room for a fill before this marker";
+        return -1;
+    }
+    EditScope editScope(*this, bars.size() == 1 ? "Add a fill" : "Add fills");
+    size_t turn = 0;
+    for (const auto& bar : bars) {
+        clearTime({drums}, secondsAt(clock, bar.start), bar.seconds);
+        const std::string clip = addMidiClip(drums, bar.start, bar.end - bar.start);
+        if (clip.empty()) continue;
+        std::string ignored;
+        setClipPattern(drums, clip, fills[fill >= 0 ? static_cast<size_t>(fill) : turn % fills.size()], bar.length, ignored);
+        out.push_back({drums, clip});
+        ++turn;
+    }
+    return static_cast<int>(out.size());
 }
 
 int Session::buildIntoSection(const std::string& markerId, int bars, std::string& error) {

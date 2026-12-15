@@ -4579,6 +4579,34 @@ TEST_CASE("a song sketch in the long and the dance form names its sections and k
     CHECK(muted(kit, 5));
     CHECK(muted(lead, 5));
     CHECK(!muted(bass, 5));
+    s.undo();
+
+    // A form of the caller's own: a section per name, thinned by what each name says.
+    CHECK(s.sketchSong(loop, error, "song", {"Only one"}).empty());
+    CHECK(s.sketchSong(loop, error, "song", {"Intro", ""}).empty());
+    const auto own = s.sketchSong(loop, error, "song", {"Intro", "Verse 1", "Pre-chorus", "Chorus", "Solo", "Chorus", "Ending"});
+    CHECK(names(own) == std::vector<std::string>{"Intro", "Verse 1", "Pre-chorus", "Chorus", "Solo", "Chorus", "Ending"});
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(muted(kit, 0));
+    CHECK(muted(bass, 0));
+    CHECK(muted(lead, 1));
+    CHECK(!muted(kit, 1));
+    CHECK(muted(bass, 2));
+    CHECK(!muted(kit, 2));
+    for (const auto& t : {kit, bass, keys, lead}) {
+        CHECK(!muted(t, 3));
+        CHECK(!muted(t, 4));  // a name with no rule keeps every part
+    }
+    CHECK(muted(kit, 6));
+    CHECK(!muted(bass, 6));
+    // The two choruses share a colour; the solo has its own.
+    std::vector<int> colours;
+    for (const auto& id : own)
+        for (const auto& m : s.markers())
+            if (m.id == id) colours.push_back(m.colour);
+    REQUIRE(colours.size() == 7);
+    CHECK(colours[3] == colours[5]);
+    CHECK(colours[3] != colours[4]);
 }
 
 TEST_CASE("parts from the chords fill every empty track of the clock") {
@@ -6322,4 +6350,124 @@ TEST_CASE("sections with only letters are named by how many tracks play in them"
     same.addMarker(same.secondsAt(clock, 8.0), "B");
     CHECK(same.nameSectionsByParts(clock, error).empty());
     CHECK(error.find("as many tracks") != std::string::npos);
+}
+
+TEST_CASE("a drum fill takes the bar before a marker, or before every marker") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::vector<Session::ClipRef> written;
+    s.addMarker(0.0, "Intro");
+    const std::string verse = s.addMarker(s.secondsAt(clock, 16.0), "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 32.0), "Chorus");
+    CHECK(s.fillBeforeSections(verse, "", -1, written, error) == -1);  // no drum track yet
+    const std::string drums = s.addTrack("trigger", "Kit");
+    const std::string beat = s.addMidiClip(drums, 0.0, 48.0, {});
+    REQUIRE(s.setClipPattern(drums, beat, "bd*4", 4.0, error));
+    CHECK(s.fillBeforeSections("nope", "", -1, written, error) == -1);
+    CHECK(s.fillBeforeSections(verse, keys, -1, written, error) == -1);  // not a drum track
+    CHECK(s.fillBeforeSections(verse, "", 99, written, error) == -1);
+    CHECK(s.fillBeforeSections(s.markers().front().id, "", -1, written, error) == -1);  // nothing before the start
+
+    const auto clipsOf = [&](const std::string& track) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track) return t.clips;
+        return std::vector<Clip>{};
+    };
+    // One fill: bar 4 of the kit becomes a pattern clip of its own, and the beat goes on around it.
+    const size_t steps = s.history().undo.size();
+    REQUIRE(s.fillBeforeSections(verse, "", 1, written, error) == 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Add a fill");
+    CHECK(written[0].track == drums);
+    bool seen = false;
+    for (const auto& c : clipsOf(drums))
+        if (c.id == written[0].clip) {
+            seen = true;
+            CHECK(c.start == doctest::Approx(12.0));
+            CHECK(c.length == doctest::Approx(4.0));
+            CHECK(c.pattern.find("ht") != std::string::npos);  // the tom run
+        }
+    CHECK(seen);
+    CHECK(clipsOf(drums).size() == 3);
+    CHECK(clipsOf(keys).empty());
+    s.undo();
+    CHECK(clipsOf(drums).size() == 1);
+
+    // Before every section: two markers after the start, two fills that differ.
+    REQUIRE(s.fillBeforeSections("", drums, -1, written, error) == 2);
+    CHECK(s.history().undo.back() == "Add fills");
+    std::vector<std::string> patterns;
+    for (const auto& w : written)
+        for (const auto& c : clipsOf(drums))
+            if (c.id == w.clip) patterns.push_back(c.pattern);
+    REQUIRE(patterns.size() == 2);
+    CHECK(patterns[0] != patterns[1]);
+    s.undo();
+    CHECK(clipsOf(drums).size() == 1);
+    (void)chorus;
+}
+
+TEST_CASE("the song ends on its last section once more, fading out") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string track = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, marker, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track) clock = t.clock;
+    auto sec = [&](double quarter) { return s.secondsAt(clock, quarter); };
+    CHECK(s.endOnFadingRepeat(marker, error) == -1);  // no markers yet
+    s.addMarker(sec(0.0), "Verse");
+    CHECK(s.endOnFadingRepeat(marker, error) == -1);  // and no clips
+    s.addMidiClip(track, 0.0, 16.0, {});
+    const std::string chorus = s.addMarker(sec(8.0), "Chorus");
+    s.addMarker(sec(16.0), "End");  // nothing plays after it: not the section to repeat
+
+    const size_t steps = s.history().undo.size();
+    const int strips = s.endOnFadingRepeat(marker, error);
+    CHECK(strips >= 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Fade-out ending");
+    REQUIRE(!marker.empty());
+    CHECK(marker != chorus);
+    // The repeat starts where the chorus ended, has its name, and the End marker moved behind it.
+    bool found = false;
+    for (const auto& m : s.markers()) {
+        if (m.id == marker) {
+            found = true;
+            CHECK(m.name == "Chorus");
+            CHECK(m.seconds == doctest::Approx(sec(16.0)));
+        }
+        if (m.name == "End") CHECK(m.seconds == doctest::Approx(sec(24.0)));
+    }
+    CHECK(found);
+    double end = 0.0;
+    for (const auto& t : s.state().tracks)
+        if (t.id == track)
+            for (const auto& c : t.clips) end = std::max(end, c.start + c.length);
+    CHECK(end == doctest::Approx(24.0));
+    // A gain lane on what reaches the mix.
+    int lanes = 0;
+    for (const auto& bus : s.buses()) {
+        StripInfo info;
+        s.stripInfo(bus.id, info);
+        for (const auto& lane : info.automation)
+            if (lane.target == "gain" && lane.points.size() >= 2) {
+                ++lanes;
+                // Down to silence at the repeat's end (the End marker after it gets the level back).
+                bool silent = false;
+                for (const auto& point : lane.points) silent = silent || point.value < 1e-6;
+                CHECK(silent);
+                CHECK(lane.points.front().value > 0.0);
+            }
+    }
+    CHECK(lanes == strips);
+    s.undo();
+    CHECK(s.markers().size() == 3);
 }
