@@ -545,7 +545,9 @@ public:
     // the middle. Signal tracks are passed over. One undo step. Returns each
     // track whose pan changed with its new pan; nothing and an error when
     // fewer than two tracks are left to put on the sides.
-    std::vector<std::pair<std::string, float>> spreadPans(const std::vector<std::string>& trackIds, double width, std::string& error);
+    // With `apply` false nothing moves: the list says what would.
+    std::vector<std::pair<std::string, float>> spreadPans(const std::vector<std::string>& trackIds, double width, std::string& error,
+                                                          bool apply = true);
     // A first balance by what each part is, for a sketch whose faders nobody
     // has touched: drum tracks at 0.8, the bass (by name, or a MIDI track
     // whose notes lie low) and a track named Lead, Vox, Vocal, Voice, Melody
@@ -558,7 +560,8 @@ public:
         std::string id, role;
         float gain = 0.8f;
     };
-    std::vector<RoughLevel> roughLevels(const std::vector<std::string>& trackIds, std::string& error);
+    // With `apply` false nothing moves: the list says what would.
+    std::vector<RoughLevel> roughLevels(const std::vector<std::string>& trackIds, std::string& error, bool apply = true);
     bool setMuted(const std::string& id, bool muted);
     bool setSolo(const std::string& id, bool solo);
     bool setArmed(const std::string& id, bool armed);

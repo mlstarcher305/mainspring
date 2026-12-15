@@ -427,6 +427,26 @@ void SessionApi::bindMarkers() {
                         "markers.dynamicsByName");
             }
         }
+        {
+            // A mix nobody has started: four or more tracks with clips, every fader at one level or every pan in
+            // the middle, and the first-balance tools would move something.
+            int playing = 0;
+            bool oneLevel = true, centred = true;
+            float level = -1.0f;
+            for (const auto& t : state.tracks) {
+                if (t.holdsSignal || t.clips.empty()) continue;
+                ++playing;
+                if (level < 0.0f) level = t.gain;
+                oneLevel = oneLevel && std::abs(t.gain - level) < 1e-3f;
+                centred = centred && std::abs(t.pan) < 1e-3f;
+            }
+            std::string ignored;
+            if (playing >= 4 && oneLevel && !session_.roughLevels({}, ignored, false).empty())
+                add("evenFaders", "Every track's fader is at the same level, the pad as loud as the drums.", json::object(), "tracks.roughLevels");
+            ignored.clear();
+            if (playing >= 4 && centred && !session_.spreadPans({}, 0.6, ignored, false).empty())
+                add("allCentre", "Every track is panned to the middle.", json::object(), "tracks.spreadPans");
+        }
         if (findings.empty()) text = withClips == 0 ? "Nothing is on the timeline yet." : "Nothing stands out.";
         return json{{"findings", findings}, {"text", text}};
     });

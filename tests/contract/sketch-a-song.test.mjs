@@ -55,6 +55,8 @@ test('the sketch-a-song guide runs from a template to a finished outline', () =>
     assert.ok(loose.clips >= 3 && loose.notes >= loose.clips);
     const spread = await ok(s, 'tracks.spreadPans', {});
     assert.ok(spread.tracks.some((t) => t.pan < 0) && spread.tracks.some((t) => t.pan > 0));
+    const balance = await ok(s, 'tracks.roughLevels', {});
+    assert.ok(balance.tracks.some((t) => t.role === 'bass') && balance.tracks.some((t) => t.role === 'support'));
 
     // Read back: the intro has no bass, the first chorus has every part.
     const outline = await ok(s, 'markers.outline', { clock });
@@ -117,7 +119,7 @@ test('the guide\'s finishing touches: fills, crashes, levels by section name and
     await ok(s, 'clips.partsFromChords', { clock });
     await ok(s, 'markers.arrangeByName', {});
     const before = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
-    for (const kind of ['flatDynamics', 'noFills', 'abruptEnd']) assert.ok(before.includes(kind), kind);
+    for (const kind of ['flatDynamics', 'noFills', 'abruptEnd', 'evenFaders', 'allCentre']) assert.ok(before.includes(kind), kind);
 
     const fills = await ok(s, 'markers.fillBefore', {});
     assert.deepEqual(fills.clips.map((c) => c.start), [4, 20, 36, 52, 68], 'the bar before each section');
@@ -129,6 +131,10 @@ test('the guide\'s finishing touches: fills, crashes, levels by section name and
     assert.ok(levels.sections.every((x) => x.gain > 0.7 && x.gain < 0.9));
     const ending = await ok(s, 'clips.addEnding', { clock });
     assert.equal(ending.from, 80);
+    const spread = await ok(s, 'tracks.spreadPans', {});
+    assert.ok(spread.tracks.length >= 2);
+    const balance = await ok(s, 'tracks.roughLevels', {});
+    assert.deepEqual([...new Set(balance.tracks.map((t) => t.role))].sort(), ['bass', 'support']);
     const after = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
     // What is left is the audio track nobody has recorded on yet.
     assert.deepEqual(after, ['emptyTracks']);

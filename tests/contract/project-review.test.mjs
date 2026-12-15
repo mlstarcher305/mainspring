@@ -212,3 +212,26 @@ test('sections that all play equally hard are noticed until their names set the 
     r = await ok(s, 'project.review', {});
     assert.ok(!kinds(r).includes('evenSections'));
   }));
+
+test('a mix nobody has started is noticed: one level everywhere, everything in the middle', () =>
+  withServer([], async (s) => {
+    const note = (pitch) => [{ start: 0, length: 1, pitch, velocity: 0.8 }];
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: 'a' });
+    const pad = await ok(s, 'tracks.add', { kind: 'midi', name: 'Pad', clock: 'a' });
+    for (const id of ['drums', 'bells', keys.id]) await ok(s, 'clips.addMidi', { track: id, start: 0, length: 4, notes: note(64) });
+    let r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('evenFaders') && !kinds(r).includes('allCentre'), 'three tracks are not yet a mix');
+
+    await ok(s, 'clips.addMidi', { track: pad.id, start: 0, length: 4, notes: note(67) });
+    r = await ok(s, 'project.review', {});
+    assert.equal(r.findings.find((f) => f.kind === 'evenFaders').method, 'tracks.roughLevels');
+    assert.equal(r.findings.find((f) => f.kind === 'allCentre').method, 'tracks.spreadPans');
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Add clip', 'the review moved nothing');
+
+    await ok(s, 'tracks.roughLevels', {});
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('evenFaders') && kinds(r).includes('allCentre'));
+    await ok(s, 'tracks.spreadPans', {});
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('allCentre'));
+  }));
