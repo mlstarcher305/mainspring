@@ -798,6 +798,13 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         const SessionState s = session_.state();
         return clockJson(clock(s, json(id)));
     });
+    api_.on("clocks.keyFromChords", [this](const json& p, CallContext&) {
+        const std::string id = clock(session_.state(), p["clock"]).id;
+        std::string error;
+        if (!session_.keyFromChords(id, error)) throw ApiError(errc::InvalidValue, error, json{{"clock", id}});
+        const SessionState s = session_.state();
+        return clockJson(clock(s, json(id)));
+    });
     api_.on("clocks.chordsFromParts", [this](const json& p, CallContext&) {
         const std::string id = clock(session_.state(), p["clock"]).id;
         std::string error;

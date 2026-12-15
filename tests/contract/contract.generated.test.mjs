@@ -261,6 +261,14 @@ describe("clocks.keyFromParts", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.keyFromParts", { notAParam: 1 }, -32602)));
 });
 
+describe("clocks.keyFromChords", () => {
+  test("example: Am, F, C and G opening on Am read as A minor", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"Am | F | C | G"}}], (s) => expectResult(s, "clocks.keyFromChords", {"clock":"a"}, {"bar":1,"beat":1,"bpm":120,"chords":[{"at":0,"name":"Am","root":9,"type":"min"},{"at":4,"name":"F","root":5,"type":"maj"},{"at":8,"name":"C","root":0,"type":"maj"},{"at":12,"name":"G","root":7,"type":"maj"}],"id":"a","key":{"name":"A Minor","root":9,"scale":"minor"},"link":null,"meter":{"denominator":4,"numerator":4},"quarter":0}, ["/key/root","/key/scale"])));
+  test("emits clocks.changed", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"Am | F | C | G"}}], (s) => expectEvent(s, "clocks.keyFromChords", {"clock":"a"}, "clocks.changed")));
+  test("example: Without chords it is refused", () => withServer([], (s) => expectError(s, "clocks.keyFromChords", {"clock":"a"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "clocks.keyFromChords", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "clocks.keyFromChords", { notAParam: 1 }, -32602)));
+});
+
 describe("clocks.keyFromClip", () => {
   test("example: A tune that sits on A, C and E reads as A minor", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":2,"pitch":57},{"start":2,"length":1,"pitch":59},{"start":3,"length":1,"pitch":60},{"start":4,"length":1,"pitch":62},{"start":5,"length":1,"pitch":64},{"start":6,"length":0.5,"pitch":65},{"start":6.5,"length":0.5,"pitch":67},{"start":7,"length":1,"pitch":69},{"start":0,"length":4,"pitch":52},{"start":4,"length":4,"pitch":45}]}}], (s) => expectResult(s, "clocks.keyFromClip", {"track":"drums","clip":"c1"}, {"id":"a","bpm":120,"meter":{"numerator":4,"denominator":4},"link":null,"quarter":0,"bar":1,"beat":1,"key":{"root":9,"scale":"minor","name":"A Minor"}}, ["/key/root","/key/scale"])));
   test("emits clocks.changed", () => withServer([{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":8,"notes":[{"start":0,"length":2,"pitch":57},{"start":2,"length":1,"pitch":59},{"start":3,"length":1,"pitch":60},{"start":4,"length":1,"pitch":62},{"start":5,"length":1,"pitch":64},{"start":6,"length":0.5,"pitch":65},{"start":6.5,"length":0.5,"pitch":67},{"start":7,"length":1,"pitch":69},{"start":0,"length":4,"pitch":52},{"start":4,"length":4,"pitch":45}]}}], (s) => expectEvent(s, "clocks.keyFromClip", {"track":"drums","clip":"c1"}, "clocks.changed")));

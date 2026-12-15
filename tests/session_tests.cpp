@@ -7422,3 +7422,38 @@ TEST_CASE("levels by listening bring every fader down together when the parts wo
     CHECK(s.history().undo.size() == steps);
     CHECK(s.listenStatus().trim == doctest::Approx(status.trim));
 }
+
+TEST_CASE("the key is read from the chords, and the opening chord settles major against its relative minor") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    const std::string clock = s.state().clocks.front().id;
+    std::string error;
+    CHECK_FALSE(s.keyFromChords("nothing", error));
+    CHECK_FALSE(s.keyFromChords(clock, error));  // no chords yet
+    double end = 0.0;
+    const auto key = [&] {
+        const auto c = s.state().clocks.front();
+        return std::to_string(c.keyRoot) + " " + c.keyScale;
+    };
+    // The same four chords: opening on C they are C major, opening on Am they are A minor.
+    REQUIRE_MESSAGE(s.writeChords(clock, "C | Am | F | G", 0.0, end, error), error);
+    const size_t steps = s.history().undo.size();
+    REQUIRE_MESSAGE(s.keyFromChords(clock, error), error);
+    CHECK(key() == "0 major");
+    CHECK(s.history().undo.size() == steps + 1);
+    REQUIRE(s.writeChords(clock, "Am | F | C | G", 0.0, end, error));
+    REQUIRE(s.keyFromChords(clock, error));
+    CHECK(key() == "9 minor");
+    // Sharps and a seventh: E, A and B7 are E major; Em, C, G, D opening on G are G major.
+    REQUIRE(s.writeChords(clock, "E | A | B7 | E", 0.0, end, error));
+    REQUIRE(s.keyFromChords(clock, error));
+    CHECK(key() == "4 major");
+    REQUIRE(s.writeChords(clock, "G | D | Em | C", 0.0, end, error));
+    REQUIRE(s.keyFromChords(clock, error));
+    CHECK(key() == "7 major");
+    // A minor song with its major dominant.
+    REQUIRE(s.writeChords(clock, "Dm | Gm | A7 | Dm", 0.0, end, error));
+    REQUIRE(s.keyFromChords(clock, error));
+    CHECK(key() == "2 minor");
+}

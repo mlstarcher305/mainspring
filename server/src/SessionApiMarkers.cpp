@@ -594,6 +594,9 @@ void SessionApi::bindMarkers() {
         json done;
         if (written) {
             std::string ignored;
+            // A chart that names no key gets the one its chords point to, so the tune has a scale to walk.
+            for (const auto& c : session_.state().clocks)
+                if (c.id == clockId && c.keyScale.empty()) session_.keyFromChords(clockId, ignored);
             for (const auto& w : session_.partsFromChords(clockId, -1.0, -1.0, ignored)) parts.push_back({{"track", w.track}, {"part", w.part}});
             std::vector<Session::SectionSitOut> rows;
             session_.arrangeBySectionNames(rows, ignored);

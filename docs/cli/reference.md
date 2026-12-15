@@ -617,6 +617,22 @@ Example, a bass on E and A under a tune on the white keys reads as A minor:
 signalbox clocks key-from-parts a
 ```
 
+### signalbox clocks key-from-chords
+
+Guess a clock's key from its chords and set it.
+
+```
+signalbox clocks key-from-chords <clock>
+```
+
+- `<clock>` (string): The clock's id.
+
+Example, am, F, C and G opening on Am read as A minor:
+
+```sh
+signalbox clocks key-from-chords a
+```
+
 ### signalbox clocks key-from-clip
 
 Guess the key of a MIDI clip from its notes and make it the key of its track's clock.

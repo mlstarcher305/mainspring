@@ -77,6 +77,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clocks.chordsFromClip">clocks.chordsFromClip</a>
 <a href="#clocks.chordsFromParts">clocks.chordsFromParts</a>
 <a href="#clocks.keyFromParts">clocks.keyFromParts</a>
+<a href="#clocks.keyFromChords">clocks.keyFromChords</a>
 <a href="#clocks.keyFromClip">clocks.keyFromClip</a>
 <a href="#clocks.tempoFromClip">clocks.tempoFromClip</a>
 <a href="#clocks.setTempoChanges">clocks.setTempoChanges</a>
@@ -2616,6 +2617,79 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;clocks.keyFromParts&quot;,
   &quot;params&quot;: {
     &quot;clock&quot;: &quot;b&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clocks.keyFromChords"><h3>clocks.keyFromChords</h3><p class="sum">Guess a clock's key from its chords and set it.</p>
+<p class="desc">The guess of `clocks.keyFromParts` made from the chord lane, for a song that has a chart and no notes yet: every chord's tones count for as long as the chord lasts, its root twice and the first and last chord twice again, and the best fit among the major and minor keys becomes the clock's key, as `clocks.setKey` would set it. A relative major and minor share their notes; of those two the one the song opens on wins (a chart that starts on Am reads as A minor, one that starts on C as C major). One undo step. Refused when the chords name fewer than three different notes. `project.fromChart` does this by itself for a chart whose first line gives no key, before the parts are written, so the melody and the review have a key to go by.</p>
+<div class="tags"><span class="tag">WebSocket only</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code> <span class="req">required</span></td><td><code>ClockId</code></td><td>The clock's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code><a href="#type-ClockState">ClockState</a></code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Am, F, C and G opening on Am read as A minor <span style="font-weight:400">(after clocks.writeChords)</span></div>
+<pre>await ms.clocks.keyFromChords({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.keyFromChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;bar&quot;: 1,
+  &quot;beat&quot;: 1,
+  &quot;bpm&quot;: 120,
+  &quot;chords&quot;: [
+    {
+      &quot;at&quot;: 0,
+      &quot;name&quot;: &quot;Am&quot;,
+      &quot;root&quot;: 9,
+      &quot;type&quot;: &quot;min&quot;
+    },
+    {
+      &quot;at&quot;: 4,
+      &quot;name&quot;: &quot;F&quot;,
+      &quot;root&quot;: 5,
+      &quot;type&quot;: &quot;maj&quot;
+    },
+    {
+      &quot;at&quot;: 8,
+      &quot;name&quot;: &quot;C&quot;,
+      &quot;root&quot;: 0,
+      &quot;type&quot;: &quot;maj&quot;
+    },
+    {
+      &quot;at&quot;: 12,
+      &quot;name&quot;: &quot;G&quot;,
+      &quot;root&quot;: 7,
+      &quot;type&quot;: &quot;maj&quot;
+    }
+  ],
+  &quot;id&quot;: &quot;a&quot;,
+  &quot;key&quot;: {
+    &quot;name&quot;: &quot;A Minor&quot;,
+    &quot;root&quot;: 9,
+    &quot;scale&quot;: &quot;minor&quot;
+  },
+  &quot;link&quot;: null,
+  &quot;meter&quot;: {
+    &quot;denominator&quot;: 4,
+    &quot;numerator&quot;: 4
+  },
+  &quot;quarter&quot;: 0
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Without chords it is refused</div>
+<pre>await ms.clocks.keyFromChords({ clock: &quot;a&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clocks.keyFromChords&quot;,
+  &quot;params&quot;: {
+    &quot;clock&quot;: &quot;a&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
@@ -12983,7 +13057,7 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div></div>
 </section>
 <section class="m" id="project.fromChart"><h3>project.fromChart</h3><p class="sum">Sketch a whole song from a chord chart, on the tracks that are there.</p>
-<p class="desc">One call from a chart to something to listen to, as a single undo step (&quot;Song from a chart&quot;). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. A first line such as `A Minor, 90 BPM, 3/4` (what `clocks.chordChart` writes at the top) sets the clock's key, tempo and meter as part of the same step, each only when the line gives it; without one, set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs a key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read. With `listen` the last step, the levels, is done by ear when it is needed: the other steps are made first, then `tracks.levelByListening` starts and `listening` is true; its faders arrive when the render ends, as an undo step of their own (&quot;Levels by listening&quot;), so `findings` may still name `evenFaders` until then. Without it, or while an export or another listen runs, the levels are the rough ones by name. With `band` an empty project needs no tracks of its own: when fewer than three tracks on the clock hold MIDI, Drums, Bass, Piano, Strings and Lead are added first (see the parameter) and `added` names them; undoing the song takes them away again.</p>
+<p class="desc">One call from a chart to something to listen to, as a single undo step (&quot;Song from a chart&quot;). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. A first line such as `A Minor, 90 BPM, 3/4` (what `clocks.chordChart` writes at the top) sets the clock's key, tempo and meter as part of the same step, each only when the line gives it; without one, set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs a key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read. With `listen` the last step, the levels, is done by ear when it is needed: the other steps are made first, then `tracks.levelByListening` starts and `listening` is true; its faders arrive when the render ends, as an undo step of their own (&quot;Levels by listening&quot;), so `findings` may still name `evenFaders` until then. Without it, or while an export or another listen runs, the levels are the rough ones by name. With `band` an empty project needs no tracks of its own: when fewer than three tracks on the clock hold MIDI, Drums, Bass, Piano, Strings and Lead are added first (see the parameter) and `added` names them; undoing the song takes them away again. A chart whose first line gives no key, on a clock that has none, gets the key its chords point to (`clocks.keyFromChords`) before the parts are written.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span><span class="tag">sends track.changed</span><span class="tag">sends markers.changed</span><span class="tag">sends clocks.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>text</code> <span class="req">required</span></td><td><code>string</code></td><td>The chart, a row or a section name per line. A first line with the key, the tempo in BPM and the meter is honoured. <span style="color:var(--muted)">(1 to 20000 characters)</span></td></tr>

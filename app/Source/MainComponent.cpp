@@ -227,6 +227,11 @@ private:
         m.addSubMenu("Scale", scales);
         m.addSeparator();
         m.addItem(4, "From what the parts play");
+        m.addItem(5, "From the chords", !owner_.session_->state().clocks.empty() && [this] {
+            for (const auto& c : owner_.session_->state().clocks)
+                if (c.id == id_) return !c.chords.empty();
+            return false;
+        }());
         m.addItem(1, "No key", true, !has);
         // A change of key from the bar the playhead is in (not at the very start: that is the key above).
         for (const auto& c : owner_.session_->state().clocks)
@@ -279,9 +284,9 @@ private:
                                 safe->chooseTuning(r);
                                 return;
                             }
-                            if (r == 4) {
+                            if (r == 4 || r == 5) {
                                 std::string error;
-                                if (!safe->owner_.session_->keyFromParts(safe->id_, error))
+                                if (!(r == 4 ? safe->owner_.session_->keyFromParts(safe->id_, error) : safe->owner_.session_->keyFromChords(safe->id_, error)))
                                     safe->owner_.log("Couldn't tell the key: " + juce::String(error));
                                 return;
                             }
