@@ -7366,6 +7366,53 @@ export const commands = [
   },
   {
     "namespace": "clips",
+    "verb": "call-and-answer",
+    "method": "clips.callAndAnswer",
+    "summary": "Split a part into a call and an answer on two tracks.",
+    "description": "A copy of the clip's track is made right below it, with its sounds, settings and mix strip and without its clips, named after the track (`Lead answer`). The two then trade phrases of `bars` bars, counted from the clip's start: the clip keeps what it plays in the first, third and fifth phrase, and the new track gets a clip in the same place with the phrases between. Both hold the notes as they were heard (loops unrolled; a linked clip is unlinked and a clip written as a pattern becomes plain notes). Give the new track another instrument, an octave (`tracks.transpose`) or a place in the stereo field and one line becomes a conversation. Refused when `bars` is not 1, 2 or 4 or when one side would be left with no notes. One undo step.",
+    "params": [
+      {
+        "name": "track",
+        "flag": "track",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The track's id."
+      },
+      {
+        "name": "clip",
+        "flag": "clip",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The clip's id."
+      },
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "enum": [
+          1,
+          2,
+          4
+        ],
+        "description": "How long each phrase is: 1 (the default), 2 or 4 bars."
+      }
+    ],
+    "example": {
+      "name": "Two bars become a bar each",
+      "argv": [
+        "clips",
+        "call-and-answer",
+        "drums",
+        "c1"
+      ]
+    }
+  },
+  {
+    "namespace": "clips",
     "verb": "from-looper",
     "method": "clips.fromLooper",
     "summary": "Keep a Looper's loop as an audio clip.",

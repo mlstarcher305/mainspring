@@ -167,6 +167,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#clips.transients">clips.transients</a>
 <a href="#clips.toMidi">clips.toMidi</a>
 <a href="#clips.toTracksByPitch">clips.toTracksByPitch</a>
+<a href="#clips.callAndAnswer">clips.callAndAnswer</a>
 <a href="#clips.fromLooper">clips.fromLooper</a>
 <a href="#clips.slice">clips.slice</a>
 <a href="#clips.peaks">clips.peaks</a>
@@ -8072,6 +8073,78 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;clips.toTracksByPitch&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="clips.callAndAnswer"><h3>clips.callAndAnswer</h3><p class="sum">Split a part into a call and an answer on two tracks.</p>
+<p class="desc">A copy of the clip's track is made right below it, with its sounds, settings and mix strip and without its clips, named after the track (`Lead answer`). The two then trade phrases of `bars` bars, counted from the clip's start: the clip keeps what it plays in the first, third and fifth phrase, and the new track gets a clip in the same place with the phrases between. Both hold the notes as they were heard (loops unrolled; a linked clip is unlinked and a clip written as a pattern becomes plain notes). Give the new track another instrument, an octave (`tracks.transpose`) or a place in the stereo field and one line becomes a conversation. Refused when `bars` is not 1, 2 or 4 or when one side would be left with no notes. One undo step.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends tracks.changed</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>track</code> <span class="req">required</span></td><td><code>TrackId</code></td><td>The track's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>clip</code> <span class="req">required</span></td><td><code>ClipId</code></td><td>The clip's id. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>bars</code></td><td><code>1 | 2 | 4</code></td><td>How long each phrase is: 1 (the default), 2 or 4 bars. <span style="color:var(--muted)">(one of 1, 2, 4)</span></td></tr>
+</table>
+<div>Result: <code>{ /** The new track, which plays the answers. */ track: TrackId; /** Its clip. */ clip: Clip; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two bars become a bar each <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.callAndAnswer({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.callAndAnswer&quot;,
+  &quot;params&quot;: {
+    &quot;track&quot;: &quot;drums&quot;,
+    &quot;clip&quot;: &quot;c1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clip&quot;: {
+    &quot;id&quot;: &quot;c2&quot;,
+    &quot;lane&quot;: 0,
+    &quot;length&quot;: 8,
+    &quot;muted&quot;: false,
+    &quot;name&quot;: &quot;drums answer&quot;,
+    &quot;notes&quot;: [
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 64,
+        &quot;start&quot;: 4,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 65,
+        &quot;start&quot;: 5,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 66,
+        &quot;start&quot;: 6,
+        &quot;velocity&quot;: 0.8
+      },
+      {
+        &quot;length&quot;: 0.5,
+        &quot;pitch&quot;: 67,
+        &quot;start&quot;: 7,
+        &quot;velocity&quot;: 0.8
+      }
+    ],
+    &quot;start&quot;: 0,
+    &quot;type&quot;: &quot;midi&quot;
+  },
+  &quot;track&quot;: &quot;t3&quot;
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">One bar is nothing to trade <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.clips.callAndAnswer({ track: &quot;drums&quot;, clip: &quot;c1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;clips.callAndAnswer&quot;,
   &quot;params&quot;: {
     &quot;track&quot;: &quot;drums&quot;,
     &quot;clip&quot;: &quot;c1&quot;

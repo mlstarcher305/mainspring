@@ -2649,6 +2649,14 @@ private:
             m.addItem(23, "Write its chords to the chord lane");
             m.addItem(24, "Set the key from its notes");
             m.addItem(36, "Put each pitch on a track of its own");
+            {
+                // The part split over this track and a copy of it, trading phrases (ids 1380..1382).
+                juce::PopupMenu trade;
+                trade.addItem(1380, "Trading bar for bar");
+                trade.addItem(1381, "Trading two bars each");
+                trade.addItem(1382, "Trading four bars each");
+                m.addSubMenu("Split into a call and an answer", trade);
+            }
             m.addItem(37, "Copy its rhythm");
             m.addItem(38, "Play in the copied rhythm",
                       !owner_.rhythmClip_.empty() && !(owner_.rhythmTrack_ == info_.id && owner_.rhythmClip_ == c.id));
@@ -2878,6 +2886,11 @@ private:
                 std::string error;
                 if (s.clipInRhythm(t, clip.id, safe->owner_.rhythmTrack_, safe->owner_.rhythmClip_, error) < 0)
                     safe->owner_.host_.log("Couldn't play it in that rhythm: " + juce::String(error));
+            }
+            if (r >= 1380 && r <= 1382) {
+                std::string error, answer;
+                if (s.callAndAnswer(t, clip.id, r == 1380 ? 1 : r == 1381 ? 2 : 4, answer, error).empty())
+                    safe->owner_.host_.log("Couldn't split it: " + juce::String(error));
             }
             if (r == 36) {
                 std::string error;

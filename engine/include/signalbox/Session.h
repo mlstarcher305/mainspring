@@ -990,6 +990,19 @@ public:
     // when it is not a MIDI clip or has fewer than 2 or more than 16
     // pitches. One undo step.
     std::vector<std::string> clipToTracksByPitch(const std::string& trackId, const std::string& clipId, std::string& error);
+    // A part split into a call and an answer: a copy of the clip's track
+    // (sounds, settings and strip, no clips) is made right below it, named
+    // "<name> answer", and the two trade phrases of `bars` (1, 2 or 4) bars,
+    // counted from the clip's start in bars of the meter there: the clip
+    // keeps what it plays in the first, third, fifth phrase and the new
+    // track gets a clip in the same place with the phrases between. Both
+    // hold the notes as they were heard (loops unrolled; a linked clip is
+    // unlinked, a pattern clip becomes plain notes). Returns the new track,
+    // with its clip in `answerClip`; empty with `error` when it is not a MIDI
+    // clip, `bars` is not 1, 2 or 4, or one side would be left with no
+    // notes. One undo step, "Call and answer".
+    std::string callAndAnswer(const std::string& trackId, const std::string& clipId, int bars, std::string& answerClip,
+                              std::string& error);
     // ---- time edits across the whole arrangement (SessionTimeEdit.cpp).
     // Times are seconds from the timeline start, so tracks on different
     // clocks move together. Each cuts clips that an edge falls inside, then

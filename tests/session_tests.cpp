@@ -5779,3 +5779,63 @@ TEST_CASE("a section's drums go to half time or double time") {
     CHECK(error.find("drum") != std::string::npos);
     CHECK(s.history().undo.size() == after);
 }
+
+TEST_CASE("a clip is split into a call and an answer on two tracks") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    std::vector<ClipNote> line;
+    for (int q = 0; q < 16; ++q) {
+        ClipNote n;
+        n.start = q;
+        n.length = 0.5;
+        n.pitch = 60 + q;
+        line.push_back(n);
+    }
+    const std::string clip = s.addMidiClip(lead, 8.0, 16.0, line);
+    auto pitches = [&](const std::string& track) {
+        std::string out;
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    for (const auto& n : c.notes) out += std::to_string(n.pitch - 60) + " ";
+        return out;
+    };
+    std::string error, answer;
+    const size_t steps = s.history().undo.size();
+    CHECK(s.callAndAnswer(lead, clip, 3, answer, error).empty());
+    CHECK(s.callAndAnswer(lead, "nothing", 1, answer, error).empty());
+    CHECK(s.history().undo.size() == steps);
+
+    // Bar for bar: the clip keeps bars one and three, the new track right below it plays two and four.
+    const std::string other = s.callAndAnswer(lead, clip, 1, answer, error);
+    REQUIRE(!other.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(pitches(lead) == "0 1 2 3 8 9 10 11 ");
+    CHECK(pitches(other) == "4 5 6 7 12 13 14 15 ");
+    REQUIRE(s.state().tracks.size() == 2);
+    CHECK(s.state().tracks[1].id == other);
+    CHECK(s.state().tracks[1].name == "Lead answer");
+    REQUIRE(s.state().tracks[1].clips.size() == 1);
+    CHECK(s.state().tracks[1].clips[0].id == answer);
+    CHECK(s.state().tracks[1].clips[0].start == doctest::Approx(8.0));
+    CHECK(s.state().tracks[1].clips[0].length == doctest::Approx(16.0));
+    s.undo();
+    CHECK(s.state().tracks.size() == 1);
+    CHECK(pitches(lead).size() > 30);
+
+    // Two bars each.
+    const std::string twos = s.callAndAnswer(lead, clip, 2, answer, error);
+    REQUIRE(!twos.empty());
+    CHECK(pitches(lead) == "0 1 2 3 4 5 6 7 ");
+    CHECK(pitches(twos) == "8 9 10 11 12 13 14 15 ");
+    s.undo();
+
+    // Four bars each leaves the answer nothing in a clip of four bars: refused, nothing made.
+    CHECK(s.callAndAnswer(lead, clip, 4, answer, error).empty());
+    CHECK(error.find("trade") != std::string::npos);
+    CHECK(s.state().tracks.size() == 1);
+    CHECK(s.history().undo.size() == steps);
+}

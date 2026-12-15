@@ -3219,6 +3219,24 @@ Example, a kick and a snare each get a track:
 signalbox clips to-tracks-by-pitch drums c1
 ```
 
+### signalbox clips call-and-answer
+
+Split a part into a call and an answer on two tracks.
+
+```
+signalbox clips call-and-answer <track> <clip> [--bars <integer>]
+```
+
+- `<track>` (string): The track's id.
+- `<clip>` (string): The clip's id.
+- `--bars` (1 | 2 | 4): How long each phrase is: 1 (the default), 2 or 4 bars.
+
+Example, two bars become a bar each:
+
+```sh
+signalbox clips call-and-answer drums c1
+```
+
 ### signalbox clips from-looper
 
 Keep a Looper's loop as an audio clip.

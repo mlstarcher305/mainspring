@@ -3880,6 +3880,22 @@ export type ClipsToTracksByPitchResult = {
     /** The new tracks, from the top: the highest pitch first. */
     tracks: TrackId[];
 };
+/** Parameters of clips.callAndAnswer. */
+export interface ClipsCallAndAnswerParams {
+    /** The track's id. */
+    track: TrackId;
+    /** The clip's id. */
+    clip: ClipId;
+    /** How long each phrase is: 1 (the default), 2 or 4 bars. */
+    bars?: 1 | 2 | 4;
+}
+/** Result of clips.callAndAnswer. */
+export type ClipsCallAndAnswerResult = {
+    /** The new track, which plays the answers. */
+    track: TrackId;
+    /** Its clip. */
+    clip: Clip;
+};
 /** Parameters of clips.fromLooper. */
 export interface ClipsFromLooperParams {
     /** The track's id. */
@@ -6209,6 +6225,10 @@ export interface Methods {
         params: ClipsToTracksByPitchParams;
         result: ClipsToTracksByPitchResult;
     };
+    "clips.callAndAnswer": {
+        params: ClipsCallAndAnswerParams;
+        result: ClipsCallAndAnswerResult;
+    };
     "clips.fromLooper": {
         params: ClipsFromLooperParams;
         result: ClipsFromLooperResult;
@@ -7588,6 +7608,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         toTracksByPitch: (params: ClipsToTracksByPitchParams) => Promise<ClipsToTracksByPitchResult>;
+        /**
+         * Split a part into a call and an answer on two tracks.
+         * A copy of the clip's track is made right below it, with its sounds, settings and mix strip and without its clips, named after the track (`Lead answer`). The two then trade phrases of `bars` bars, counted from the clip's start: the clip keeps what it plays in the first, third and fifth phrase, and the new track gets a clip in the same place with the phrases between. Both hold the notes as they were heard (loops unrolled; a linked clip is unlinked and a clip written as a pattern becomes plain notes). Give the new track another instrument, an octave (`tracks.transpose`) or a place in the stereo field and one line becomes a conversation. Refused when `bars` is not 1, 2 or 4 or when one side would be left with no notes. One undo step.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        callAndAnswer: (params: ClipsCallAndAnswerParams) => Promise<ClipsCallAndAnswerResult>;
         /**
          * Keep a Looper's loop as an audio clip.
          * Writes what the built-in Looper in a track's slot holds to a WAV file in the project's audio folder and adds it as an audio clip: on toTrack, or on the looper's own track when that is an audio track, or else on a new audio track beside it. The clip starts at start, or at the bar line at or before the playhead, is as long as the loop and follows the tempo from the tempo it was looped at. The looper keeps its loop and goes on playing; stop or clear it yourself (its mode and clear parameters). Refused while the loop's first pass is still being recorded. One undo step. See docs/LOOPER.md.
