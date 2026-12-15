@@ -631,6 +631,8 @@ int Session::varySectionsByName(std::vector<SectionVariation>& out, std::string&
         else if (!notes.empty() && notes == first && turnSectionChords(m.id, ChordTurn::Up, {}, ignored, false) > 0)
             plan.push_back({m.id, m.name, "turnedChords"});
     }
+    for (const auto& m : choruses)
+        if (simplerSectionDrums(m.id, ignored, false, true) > 0) plan.push_back({m.id, m.name, "rideCymbal"});
     if (choruses.size() >= 2) {
         const auto& m = choruses.back();
         if (breakBeforeSection(m.id, true, 0, ignored, true, false) > 0) plan.push_back({m.id, m.name, "stop"});
@@ -641,6 +643,7 @@ int Session::varySectionsByName(std::vector<SectionVariation>& out, std::string&
     for (const auto& p : plan) {
         int n = 0;
         if (p.change == "simpleDrums") n = simplerSectionDrums(p.marker, ignored);
+        else if (p.change == "rideCymbal") n = simplerSectionDrums(p.marker, ignored, true, true);
         else if (p.change == "turnedChords") n = turnSectionChords(p.marker, ChordTurn::Up, {}, ignored);
         else if (p.change == "stop") n = breakBeforeSection(p.marker, true, 0, ignored, true);
         else n = doubleSectionOctave(p.marker, {}, ignored);

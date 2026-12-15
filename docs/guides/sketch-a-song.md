@@ -176,7 +176,7 @@ The verse and chorus steps come as one call too, which goes by the markers' name
 still to do:
 
 ```js
-const { sections } = await sb.markers.varyByName({});   // each row: a section and simpleDrums, turnedChords, stop or doubled
+const { sections } = await sb.markers.varyByName({});   // each row: a section and simpleDrums, turnedChords, rideCymbal, stop or doubled
 ```
 
 `project.review` asks for the intro itself: it reports `abruptStart` when a song opens with every part at

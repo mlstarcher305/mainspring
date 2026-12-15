@@ -212,11 +212,12 @@ test('the guide\'s one call that sets the verses and the last chorus apart', () 
 
     const { sections } = await ok(s, 'markers.varyByName', {});
     assert.deepEqual(sections.map((x) => [x.name, x.change]), [
-      ['Verse', 'simpleDrums'], ['Verse', 'simpleDrums'], ['Verse', 'turnedChords'], ['Chorus', 'stop'], ['Chorus', 'doubled'],
+      ['Verse', 'simpleDrums'], ['Verse', 'simpleDrums'], ['Verse', 'turnedChords'], ['Chorus', 'rideCymbal'],
+      ['Chorus', 'rideCymbal'], ['Chorus', 'stop'], ['Chorus', 'doubled'],
     ]);
     const markers = (await ok(s, 'markers.list', {})).markers;
     assert.equal(sections[2].marker, markers[2].id, 'the second verse');
-    assert.equal(sections[3].marker, markers[3].id, 'the last chorus');
+    assert.equal(sections[5].marker, markers[3].id, 'the last chorus');
     const history = (await ok(s, 'project.history', {})).undo;
     assert.equal(history.length, before + 1);
     assert.equal(history.at(-1), 'Set sections apart');

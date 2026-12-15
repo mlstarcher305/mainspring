@@ -250,10 +250,10 @@ Right-click a marker:
 - **Set the verses and the last chorus apart**, on the same menu, uses the section tools in one step for a
   song whose parts play every verse and every chorus alike: each Verse has its drums thinned to the kick
   and snare, a later Verse that plays note for note what the first one plays gets its chords an inversion
-  higher, and when there are two or more sections named Chorus the last one gets a stop in the bar before
-  it and its parts doubled an octave up. Choosing it again changes nothing more. One undo step. Over the
-  API: `markers.varyByName {}`, which returns each change made (`simpleDrums`, `turnedChords`, `stop`,
-  `doubled`) with its section.
+  higher, each Chorus has its hi-hats moved to the ride cymbal, and when there are two or more sections
+  named Chorus the last one gets a stop in the bar before it and its parts doubled an octave up. Choosing
+  it again changes nothing more. One undo step. Over the API: `markers.varyByName {}`, which returns each
+  change made (`simpleDrums`, `turnedChords`, `rideCymbal`, `stop`, `doubled`) with its section.
 - **Add an intro from the opening bars**, on the same menu, gives a song that starts at full strength a
   way in. The first **Two**, **Four** or **Eight bars** are played once more before the song under a new
   marker named Intro, and in that copy the drums and the lowest part rest, so the band comes in where the

@@ -7030,13 +7030,14 @@ TEST_CASE("the verses and the last chorus are set apart by their names in one un
     for (int i = 0; i < 4; ++i) ids.push_back(s.addMarker(s.secondsAt(clock, i * 8.0), names[i]));
     const size_t steps = s.history().undo.size();
 
-    REQUIRE(s.varySectionsByName(rows, error) == 5);
+    REQUIRE(s.varySectionsByName(rows, error) == 7);
     CHECK(s.history().undo.size() == steps + 1);
     CHECK(s.history().undo.back() == "Set sections apart");
     std::vector<std::pair<std::string, std::string>> made;
     for (const auto& r : rows) made.emplace_back(r.marker, r.change);
     CHECK(made == std::vector<std::pair<std::string, std::string>>{
-                      {ids[0], "simpleDrums"}, {ids[2], "simpleDrums"}, {ids[2], "turnedChords"}, {ids[3], "stop"}, {ids[3], "doubled"}});
+                      {ids[0], "simpleDrums"}, {ids[2], "simpleDrums"}, {ids[2], "turnedChords"}, {ids[1], "rideCymbal"},
+                      {ids[3], "rideCymbal"}, {ids[3], "stop"}, {ids[3], "doubled"}});
     // What is heard from a quarter on, by pitch.
     auto heard = [&](const std::string& track, double from, double to) {
         std::vector<int> pitches;
@@ -7052,7 +7053,7 @@ TEST_CASE("the verses and the last chorus are set apart by their names in one un
         return pitches;
     };
     CHECK(heard(kit, 0.0, 4.0) == std::vector<int>{36, 36, 38, 38});         // the first verse without its hats
-    CHECK(heard(kit, 8.0, 9.0).size() == 3);                                 // the chorus keeps them
+    CHECK(heard(kit, 8.0, 9.0) == std::vector<int>{36, 51, 51});             // the chorus has them on the ride
     CHECK(heard(keys, 0.0, 4.0) == std::vector<int>{60, 64, 67});
     CHECK(heard(keys, 16.0, 20.0) == std::vector<int>{64, 67, 72});          // the second verse turned
     CHECK(heard(keys, 20.0, 21.0) == std::vector<int>{64, 67, 72});          // beat one before the stop

@@ -1327,7 +1327,8 @@ public:
     // one step: every Verse has its drums thinned to the kick and snare
     // (`simpleDrums`), a later Verse whose pitched parts play note for note
     // what the first Verse plays gets its chords an inversion higher
-    // (`turnedChords`), and, when the song has two or more sections named
+    // (`turnedChords`), every Chorus, Refrain or Hook has its hi-hats moved
+    // to the ride cymbal (`rideCymbal`), and, when the song has two or more sections named
     // Chorus, Refrain or Hook, the last of them gets a stop before it (`stop`)
     // and its parts doubled an octave up (`doubled`). Each row of `out` is one
     // change made. A second run finds nothing left to do. One undo step,
