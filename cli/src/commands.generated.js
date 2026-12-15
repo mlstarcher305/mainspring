@@ -9350,6 +9350,54 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "turn-chords",
+    "method": "markers.turnChords",
+    "summary": "Play a section's chords in another shape.",
+    "description": "A second verse that should not sound like the first, with the harmony unchanged: the chords the chosen parts play in the section are turned as `clips.turnChords` does. `up` and `down` move each chord one inversion (the lowest note goes up an octave, or the highest comes down), `open` spreads each chord by dropping its second note from the top an octave, `close` brings each back within an octave, and `smooth` moves each chord the least from the one before it. Single notes are not chords and stay, so a bass line or a melody is untouched. Clips are cut at the section's edges and unlinked; clips written as a pattern and looped clips stay as they are. One undo step. `notes` is how many moved: 0 when no chord plays in the section, and then no undo step is taken. Refused when the marker starts no section or a named track is a drum track or holds no MIDI.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "direction",
+        "flag": "direction",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "up",
+          "down",
+          "smooth",
+          "open",
+          "close"
+        ],
+        "description": "`up`, `down`, `smooth`, `open` or `close`. Default `up`."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Only these tracks. Left out, every pitched MIDI track."
+      }
+    ],
+    "example": {
+      "name": "The verse's chord one inversion higher",
+      "argv": [
+        "markers",
+        "turn-chords",
+        "m1"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "sketch-song",
     "method": "markers.sketchSong",
     "summary": "Turn one section into the sketch of a whole song.",

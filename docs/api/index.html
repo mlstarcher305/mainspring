@@ -334,6 +334,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.buildInto">markers.buildInto</a>
 <a href="#markers.scaleVelocities">markers.scaleVelocities</a>
 <a href="#markers.doubleOctave">markers.doubleOctave</a>
+<a href="#markers.turnChords">markers.turnChords</a>
 <a href="#markers.sketchSong">markers.sketchSong</a>
 <a href="#markers.arrangeByName">markers.arrangeByName</a>
 <a href="#markers.dynamicsByName">markers.dynamicsByName</a>
@@ -15966,6 +15967,48 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;markers.doubleOctave&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.turnChords"><h3>markers.turnChords</h3><p class="sum">Play a section's chords in another shape.</p>
+<p class="desc">A second verse that should not sound like the first, with the harmony unchanged: the chords the chosen parts play in the section are turned as `clips.turnChords` does. `up` and `down` move each chord one inversion (the lowest note goes up an octave, or the highest comes down), `open` spreads each chord by dropping its second note from the top an octave, `close` brings each back within an octave, and `smooth` moves each chord the least from the one before it. Single notes are not chords and stay, so a bass line or a melody is untouched. Clips are cut at the section's edges and unlinked; clips written as a pattern and looped clips stay as they are. One undo step. `notes` is how many moved: 0 when no chord plays in the section, and then no undo step is taken. Refused when the marker starts no section or a named track is a drum track or holds no MIDI.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>direction</code></td><td><code>&quot;up&quot; | &quot;down&quot; | &quot;smooth&quot; | &quot;open&quot; | &quot;close&quot;</code></td><td>`up`, `down`, `smooth`, `open` or `close`. Default `up`. <span style="color:var(--muted)">(one of &quot;up&quot;, &quot;down&quot;, &quot;smooth&quot;, &quot;open&quot;, &quot;close&quot;)</span></td></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>Only these tracks. Left out, every pitched MIDI track. <span style="color:var(--muted)">(at least 1 item, each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes moved. */ notes: number; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The verse's chord one inversion higher <span style="font-weight:400">(after clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.turnChords({ id: &quot;m1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.turnChords&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Verse&quot;,
+    &quot;seconds&quot;: 2
+  },
+  &quot;notes&quot;: 1
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.turnChords({ id: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.turnChords&quot;,
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m9&quot;
   }

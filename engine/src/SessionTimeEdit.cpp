@@ -1339,6 +1339,68 @@ int Session::doubleSectionOctave(const std::string& markerId, const std::vector<
     return changed;
 }
 
+int Session::turnSectionChords(const std::string& markerId, ChordTurn turn, const std::vector<std::string>& trackIds, std::string& error) {
+    double from = 0.0, to = 0.0;
+    if (!sectionRange(markerId, from, to) || to - from < 1e-6) {
+        error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
+        return -1;
+    }
+    auto notesClip = [&](const ClipRef& r) -> const Clip* {
+        const TrackModel* m = findModel(r.track);
+        if (!m) return nullptr;
+        for (const auto& c : m->clips)
+            if (c.id == r.clip) return c.type == Clip::Type::Midi && c.pattern.empty() && !c.notes.empty() ? &c : nullptr;
+        return nullptr;
+    };
+    std::vector<std::string> ids;
+    for (const auto& id : trackIds) {
+        const TrackModel* m = findModel(id);
+        if (!m || m->kind != "midi" || !transposesWithSong(id)) {
+            error = "Track '" + id + "' has no chords to turn";
+            return -1;
+        }
+        ids.push_back(id);
+    }
+    if (ids.empty())
+        for (const auto& t : tracks_)
+            if (t.kind == "midi" && transposesWithSong(t.id)) ids.push_back(t.id);
+    // The notes a clip's window shows, by their place in its list.
+    const auto shown = [](const std::vector<ClipNote>& notes, double lo, double hi) {
+        std::vector<int> which;
+        for (size_t i = 0; i < notes.size(); ++i)
+            if (notes[i].start >= lo - 1e-6 && notes[i].start < hi - 1e-6) which.push_back(static_cast<int>(i));
+        return which;
+    };
+    std::vector<ClipRef> touched;
+    for (const auto& r : clipsBetween(ids, from, to))
+        if (const Clip* c = notesClip(r)) {
+            if (c->loopLength > 0.0) continue;  // a looped clip's notes are not one to one with what is heard
+            std::vector<ClipNote> notes = c->notes;
+            const auto which = shown(notes, c->offset, c->offset + c->length);
+            if (!which.empty() && turnChords(notes, which, turn) > 0) touched.push_back(r);
+        }
+    if (touched.empty()) return 0;  // no chords there: no undo step
+    EditScope editScope(*this, "Section voicings");
+    splitClipsAt(touched, {from, to});
+    int changed = 0;
+    for (const auto& r : clipsBetween(ids, from, to)) {
+        const Clip* c = notesClip(r);
+        const TrackModel* m = findModel(r.track);
+        if (!c || !m || c->loopLength > 0.0) continue;
+        const double qa = quarterAt(m->clock, from), qb = quarterAt(m->clock, to);
+        const double start = c->start, offset = c->offset, end = clipEndQuarter(*m, *c);
+        if (start < qa - 1e-4 || end > qb + 1e-4 || !(qb > qa)) continue;
+        if (shown(c->notes, offset, offset + (end - start)).empty()) continue;
+        if (!c->link.empty()) unlinkClips({r});
+        const int n = editClipNotes(r.track, r.clip, "Section voicings", [&](std::vector<ClipNote>& notes) {
+            const auto which = shown(notes, offset, offset + (end - start));
+            return which.empty() ? 0 : turnChords(notes, which, turn);
+        });
+        if (n > 0) changed += n;
+    }
+    return changed;
+}
+
 bool Session::resizeSection(const std::string& markerId, bool longer, std::string& error) {
     double from = 0.0, to = 0.0;
     if (!sectionRange(markerId, from, to) || to - from < 1e-6) {

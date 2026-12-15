@@ -18650,6 +18650,75 @@ await ms.markers.doubleOctave({ id: "m9" });
 // error 1001
 ```
 
+### markers.turnChords
+
+Play a section's chords in another shape. A second verse that should not sound like the first, with the harmony unchanged: the chords the chosen parts play in the section are turned as `clips.turnChords` does. `up` and `down` move each chord one inversion (the lowest note goes up an octave, or the highest comes down), `open` spreads each chord by dropping its second note from the top an octave, `close` brings each back within an octave, and `smooth` moves each chord the least from the one before it. Single notes are not chords and stay, so a bass line or a melody is untouched. Clips are cut at the section's edges and unlinked; clips written as a pattern and looped clips stay as they are. One undo step. `notes` is how many moved: 0 when no chord plays in the section, and then no undo step is taken. Refused when the marker starts no section or a named track is a drum track or holds no MIDI.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `direction` | `"up" \| "down" \| "smooth" \| "open" \| "close"` | no | `up`, `down`, `smooth`, `open` or `close`. Default `up`. (one of "up", "down", "smooth", "open", "close") |
+| `tracks` | `TrackId[]` | no | Only these tracks. Left out, every pitched MIDI track. (at least 1 item, each 1 to 64 characters) |
+
+Result: `{ /** How many notes moved. */ notes: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The verse's chord one inversion higher (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.turnChords({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.turnChords",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m1",
+    "name": "Verse",
+    "seconds": 2
+  },
+  "notes": 1
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.turnChords({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.turnChords",
+  "params": {
+    "id": "m9"
+  }
+}
+```
+
+```json
+// error 1001
+```
+
 ### markers.sketchSong
 
 Turn one section into the sketch of a whole song. Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step. With `sections` the layout is your own: one copy of the section per name, in order (`["Intro", "Verse", "Pre-chorus", "Chorus", "Solo", "Chorus", "Outro"]`), with parts sitting out by the word each name starts with (Intro, Verse, Breakdown, Bridge, Break, Build, Pre, Outro, Ending, as `markers.arrangeByName` reads them); any other name, such as Chorus or Solo, keeps every part, and sections of one name share a colour. In the app this is A form of your own on the same menu.

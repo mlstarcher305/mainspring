@@ -17953,7 +17953,7 @@
             },
             {
               "name": "length",
-              "value": 1e-07
+              "value": 1e-7
             }
           ],
           "x-setup": [
@@ -32575,6 +32575,166 @@
                 "seconds": 2
               },
               "notes": 8
+            }
+          },
+          "x-check": [
+            "/notes",
+            "/marker/name"
+          ]
+        },
+        {
+          "name": "An unknown marker is not found",
+          "params": [
+            {
+              "name": "id",
+              "value": "m9"
+            }
+          ],
+          "x-error": 1001
+        }
+      ]
+    },
+    {
+      "name": "markers.turnChords",
+      "summary": "Play a section's chords in another shape.",
+      "description": "A second verse that should not sound like the first, with the harmony unchanged: the chords the chosen parts play in the section are turned as `clips.turnChords` does. `up` and `down` move each chord one inversion (the lowest note goes up an octave, or the highest comes down), `open` spreads each chord by dropping its second note from the top an octave, `close` brings each back within an octave, and `smooth` moves each chord the least from the one before it. Single notes are not chords and stay, so a bass line or a melody is untouched. Clips are cut at the section's edges and unlinked; clips written as a pattern and looped clips stay as they are. One undo step. `notes` is how many moved: 0 when no chord plays in the section, and then no undo step is taken. Refused when the marker starts no section or a named track is a drum track or holds no MIDI.",
+      "params": [
+        {
+          "name": "id",
+          "description": "The marker the section starts at.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MarkerId"
+          }
+        },
+        {
+          "name": "direction",
+          "description": "`up`, `down`, `smooth`, `open` or `close`. Default `up`.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "smooth",
+              "open",
+              "close"
+            ],
+            "default": "up"
+          }
+        },
+        {
+          "name": "tracks",
+          "description": "Only these tracks. Left out, every pitched MIDI track.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/TrackId"
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "notes",
+            "marker"
+          ],
+          "properties": {
+            "notes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many notes moved."
+            },
+            "marker": {
+              "$ref": "#/components/schemas/Marker"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The verse's chord one inversion higher",
+          "params": [
+            {
+              "name": "id",
+              "value": "m1"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16,
+                "notes": [
+                  {
+                    "start": 4,
+                    "length": 4,
+                    "pitch": 60
+                  },
+                  {
+                    "start": 4,
+                    "length": 4,
+                    "pitch": 64
+                  },
+                  {
+                    "start": 4,
+                    "length": 4,
+                    "pitch": 67
+                  }
+                ]
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 2,
+                "name": "Verse"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "marker": {
+                "colour": null,
+                "end": null,
+                "id": "m1",
+                "name": "Verse",
+                "seconds": 2
+              },
+              "notes": 1
             }
           },
           "x-check": [

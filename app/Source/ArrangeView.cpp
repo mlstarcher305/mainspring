@@ -1566,6 +1566,23 @@ private:
                 else safe->owner_.host_.log(juce::String(notes) + " notes doubled an octave up");
                 safe->owner_.repaint();
             });
+            {
+                const struct {
+                    const char* label;
+                    signalbox::ChordTurn turn;
+                } turns[] = {{"With the chords an inversion higher", signalbox::ChordTurn::Up},
+                             {"With the chords an inversion lower", signalbox::ChordTurn::Down},
+                             {"With the chords opened out", signalbox::ChordTurn::Open}};
+                for (const auto& t : turns)
+                    levels.addItem(t.label, [safe, marker, turn = t.turn] {
+                        if (!safe) return;
+                        std::string error;
+                        const int notes = safe->owner_.host_.session().turnSectionChords(marker.id, turn, {}, error);
+                        if (notes < 0) safe->owner_.host_.log(juce::String(error));
+                        else if (notes == 0) safe->owner_.host_.log("No chords play in this section");
+                        safe->owner_.repaint();
+                    });
+            }
             // The drums at half or twice their pace while the tempo and the other parts stay.
             levels.addSeparator();
             for (const bool half : {true, false})

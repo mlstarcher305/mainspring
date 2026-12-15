@@ -4598,6 +4598,21 @@ export type MarkersDoubleOctaveResult = {
     notes: number;
     marker: Marker;
 };
+/** Parameters of markers.turnChords. */
+export interface MarkersTurnChordsParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** `up`, `down`, `smooth`, `open` or `close`. Default `up`. */
+    direction?: "up" | "down" | "smooth" | "open" | "close";
+    /** Only these tracks. Left out, every pitched MIDI track. */
+    tracks?: TrackId[];
+}
+/** Result of markers.turnChords. */
+export type MarkersTurnChordsResult = {
+    /** How many notes moved. */
+    notes: number;
+    marker: Marker;
+};
 /** Parameters of markers.sketchSong. */
 export interface MarkersSketchSongParams {
     /** The marker the section starts at. */
@@ -6697,6 +6712,10 @@ export interface Methods {
     "markers.doubleOctave": {
         params: MarkersDoubleOctaveParams;
         result: MarkersDoubleOctaveResult;
+    };
+    "markers.turnChords": {
+        params: MarkersTurnChordsParams;
+        result: MarkersTurnChordsResult;
     };
     "markers.sketchSong": {
         params: MarkersSketchSongParams;
@@ -8813,6 +8832,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         doubleOctave: (params: MarkersDoubleOctaveParams) => Promise<MarkersDoubleOctaveResult>;
+        /**
+         * Play a section's chords in another shape.
+         * A second verse that should not sound like the first, with the harmony unchanged: the chords the chosen parts play in the section are turned as `clips.turnChords` does. `up` and `down` move each chord one inversion (the lowest note goes up an octave, or the highest comes down), `open` spreads each chord by dropping its second note from the top an octave, `close` brings each back within an octave, and `smooth` moves each chord the least from the one before it. Single notes are not chords and stay, so a bass line or a melody is untouched. Clips are cut at the section's edges and unlinked; clips written as a pattern and looped clips stay as they are. One undo step. `notes` is how many moved: 0 when no chord plays in the section, and then no undo step is taken. Refused when the marker starts no section or a named track is a drum track or holds no MIDI.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        turnChords: (params: MarkersTurnChordsParams) => Promise<MarkersTurnChordsResult>;
         /**
          * Turn one section into the sketch of a whole song.
          * Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step. With `sections` the layout is your own: one copy of the section per name, in order (`["Intro", "Verse", "Pre-chorus", "Chorus", "Solo", "Chorus", "Outro"]`), with parts sitting out by the word each name starts with (Intro, Verse, Breakdown, Bridge, Break, Build, Pre, Outro, Ending, as `markers.arrangeByName` reads them); any other name, such as Chorus or Solo, keeps every part, and sections of one name share a colour. In the app this is A form of your own on the same menu.

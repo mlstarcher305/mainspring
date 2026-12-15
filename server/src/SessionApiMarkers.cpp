@@ -714,6 +714,23 @@ void SessionApi::bindMarkers() {
         if (notes < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"notes", notes}, {"marker", markerJson(find(id))}};
     });
+    api_.on("markers.turnChords", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::vector<std::string> only;
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) only.push_back(track(session_.state(), t).id);
+        const std::string direction = p.value("direction", std::string("up"));
+        const ChordTurn turn = direction == "down"     ? ChordTurn::Down
+                               : direction == "smooth" ? ChordTurn::Smooth
+                               : direction == "open"   ? ChordTurn::Open
+                               : direction == "close"  ? ChordTurn::Close
+                                                       : ChordTurn::Up;
+        std::string error;
+        const int notes = session_.turnSectionChords(id, turn, only, error);
+        if (notes < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"notes", notes}, {"marker", markerJson(find(id))}};
+    });
     api_.on("markers.resizeSection", [this, find](const json& p, CallContext&) {
         const std::string id = p["id"].get<std::string>();
         find(id);

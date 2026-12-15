@@ -6924,3 +6924,50 @@ TEST_CASE("an intro is the song's opening bars once more, without the drums and 
     CHECK(s.markers().size() == 1);
     for (const auto& t : s.state().tracks) CHECK(t.clips.size() == 1);
 }
+
+TEST_CASE("a section's chords turn to another inversion, single notes and the other sections left") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    std::vector<ClipNote> chords, low;
+    for (int q = 0; q < 16; q += 4) {
+        for (const int pitch : {60, 64, 67}) chords.push_back(ClipNote{double(q), 4.0, pitch, 0.8f});
+        low.push_back(ClipNote{double(q), 4.0, 36, 0.8f});
+    }
+    s.addMidiClip(keys, 0.0, 16.0, chords);
+    s.addMidiClip(bass, 0.0, 16.0, low);
+    s.addMarker(0.0, "Verse");
+    const std::string second = s.addMarker(s.secondsAt(clock, 8.0), "Verse");
+    CHECK(s.turnSectionChords("nothing", ChordTurn::Up, {}, error) == -1);
+    CHECK(s.turnSectionChords(second, ChordTurn::Up, {kit}, error) == -1);
+    // The bass plays single notes: nothing to turn, and no undo step.
+    const size_t steps = s.history().undo.size();
+    CHECK(s.turnSectionChords(second, ChordTurn::Up, {bass}, error) == 0);
+    CHECK(s.history().undo.size() == steps);
+
+    REQUIRE(s.turnSectionChords(second, ChordTurn::Up, {}, error) == 2);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Section voicings");
+    for (const auto& t : s.state().tracks) {
+        if (t.id == bass) CHECK(t.clips.size() == 1);
+        if (t.id != keys) continue;
+        REQUIRE(t.clips.size() == 2);
+        for (const auto& c : t.clips) {
+            std::vector<int> heard;
+            for (const auto& n : c.notes)
+                if (n.start >= c.offset - 1e-6 && n.start < c.offset + c.length - 1e-6) heard.push_back(n.pitch);
+            std::sort(heard.begin(), heard.end());
+            if (c.start < 4.0) CHECK(heard == std::vector<int>{60, 60, 64, 64, 67, 67});
+            else CHECK(heard == std::vector<int>{64, 64, 67, 67, 72, 72});
+        }
+    }
+    s.undo();
+    for (const auto& t : s.state().tracks)
+        if (t.id != kit) CHECK(t.clips.size() == 1);
+}

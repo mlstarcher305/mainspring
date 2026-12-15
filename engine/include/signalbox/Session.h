@@ -1263,6 +1263,16 @@ public:
     // the notes added, 0 when none (no undo step), or -1 with `error` when
     // the marker starts no section or a named track is not a pitched one.
     int doubleSectionOctave(const std::string& markerId, const std::vector<std::string>& trackIds, std::string& error);
+    // The same chords in another shape for one section, so a second verse
+    // does not sound like the first: on the tracks named (or every pitched
+    // MIDI track) the chords in the section are turned as turnClipChords
+    // does (an inversion up or down, opened out, closed up, or each moved
+    // the least from the one before). Single notes stay, so a bass line or a
+    // melody is untouched. Clips are cut at the section's edges and unlinked;
+    // pattern and looped clips stay. One undo step, "Section voicings".
+    // Returns the notes moved, 0 when no chord plays there (no undo step), or
+    // -1 with `error`.
+    int turnSectionChords(const std::string& markerId, ChordTurn turn, const std::vector<std::string>& trackIds, std::string& error);
     // Turns one section, a loop with every part playing, into the sketch of
     // a song: five copies follow it and the six sections are named Intro,
     // Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out

@@ -198,6 +198,10 @@ Right-click a marker:
   the pitched parts there (the bass left out) gets a copy an octave above, a little softer. Notes that
   already have their octave are left, so choosing it twice changes nothing more. Over the API this is
   `markers.doubleOctave` with the marker's `id` and, to pick the parts yourself, `tracks`.
+  **With the chords an inversion higher**, **an inversion lower** or **opened out** plays the same chords
+  in another shape, which is the quiet way to make a second verse differ from the first; bass lines and
+  melodies, being single notes, stay. Over the API this is `markers.turnChords` with the marker's `id`,
+  a `direction` (`up`, `down`, `open`, `close` or `smooth`) and, to pick the parts, `tracks`.
   Under those, **With the drums in half time** and **With the drums in double time** change the pace of
   the drums alone: the tempo and the other parts stay. Half time spreads what each drum clip plays in the
   section over twice the time, so the backbeat lands half as often (a heavy chorus, a breakdown); double
