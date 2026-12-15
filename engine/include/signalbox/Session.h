@@ -1108,6 +1108,16 @@ public:
     // repeat's marker in `marker`; -1 with `error` when no section is named
     // for a chorus, the marker starts no section, or it holds no clips.
     int repeatSectionLifted(const std::string& markerId, int semitones, std::string& marker, std::string& error);
+    // An intro made of the song's own opening: its first `bars` (1 to 16, of
+    // the first clock) are played once more before the song (duplicateTime)
+    // under a new marker "Intro", and in that copy the drum tracks and the
+    // lowest pitched part rest (muteSectionTrack), unless that would leave
+    // it silent. The marker the song started with moves to where the song now
+    // starts; without one a marker "Section" is put there. One undo step,
+    // "Add an intro". Returns the intro's marker id and the resting tracks in
+    // `out`; empty with `error` when nothing plays in those bars or the song
+    // already starts with a section named Intro.
+    std::string addIntro(int bars, std::vector<std::string>& out, std::string& error);
     // A bridge before a chorus: an empty section of `bars` bars (4, 8 or 16)
     // named Bridge opens before the marker (`beforeMarkerId`; empty: the last
     // marker named Chorus, Refrain or Hook), gets four chords of the key that
@@ -1153,6 +1163,15 @@ public:
     // or "Double-time drums". Returns the clips changed, or -1 with `error`
     // when the marker starts no section or no drum clip plays in it.
     int sectionDrumFeel(const std::string& markerId, bool halfTime, std::string& error);
+    // A section's drums thinned to the beat's bones: on each drum track the
+    // clips are cut at the section's edges and only the kick, rim, snare and
+    // clap (notes 35 to 40) and a crash (49, 57) stay; the hats, rides, toms
+    // and the rest go. A clip written as a pattern, a looped or a linked one
+    // becomes plain notes there. A clip that would fall silent, or has nothing
+    // to lose, is left alone. One undo step, "Simpler drums". Returns the
+    // clips changed (0 and no undo step when none), or -1 with `error` when
+    // the marker starts no section or no drum clip plays in it.
+    int simplerSectionDrums(const std::string& markerId, std::string& error);
     // Takes a section out with its marker (deleteTime over it). One undo step.
     bool deleteSection(const std::string& markerId, std::string& error);
     // Swaps a section with the one after it (`later`) or before it, with
@@ -1176,8 +1195,11 @@ public:
     // the Drum Machine), 2 every track but the drums. Clips are cut at the
     // edges and what lies inside is removed, as clearTime does; automation
     // stays. Returns how many clips or pieces went, -1 with `error` when the
-    // marker is unknown or at the start, 0 when nothing played there.
-    int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error);
+    // marker is unknown or at the start, 0 when nothing played there. With
+    // `afterOne` it is a stop: the last bar keeps its first beat, so everyone
+    // lands on it together, and the rest of the bar is silent (undo step
+    // "Stop before a section").
+    int breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error, bool afterOne = false);
     // A drum fill in the bar that ends at a marker, or before every marker
     // that is not at the start when `markerId` is empty. `trackId` is the
     // drum track (a trigger track or one with the Drum Machine); empty takes
@@ -1231,6 +1253,16 @@ public:
     // the notes changed, 0 when none play there (no undo step), or -1 with
     // `error`.
     int sectionDynamics(const std::string& markerId, double factor, std::string& error);
+    // A bigger section without new parts: on the tracks named (or, with none,
+    // every pitched MIDI track whose notes there average middle range or
+    // higher, so the bass stays single) each note in the section gets a copy
+    // an octave above, a little softer. A note that already has its octave
+    // above, or is itself the upper note of such a pair, is left, so a second
+    // run adds nothing. Clips are cut at the section's edges and unlinked;
+    // pattern and looped clips stay. One undo step, "Octave doubling". Returns
+    // the notes added, 0 when none (no undo step), or -1 with `error` when
+    // the marker starts no section or a named track is not a pitched one.
+    int doubleSectionOctave(const std::string& markerId, const std::vector<std::string>& trackIds, std::string& error);
     // Turns one section, a loop with every part playing, into the sketch of
     // a song: five copies follow it and the six sections are named Intro,
     // Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out

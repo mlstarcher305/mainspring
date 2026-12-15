@@ -392,6 +392,77 @@ const SitOutRule* sitOutRule(const std::string& name) {
 }
 }  // namespace
 
+std::string Session::addIntro(int bars, std::vector<std::string>& out, std::string& error) {
+    out.clear();
+    const auto clocks = state().clocks;
+    if (bars < 1 || bars > 16) {
+        error = "An intro is 1 to 16 bars";
+        return {};
+    }
+    if (clocks.empty()) {
+        error = "There is no clock to count the bars on";
+        return {};
+    }
+    const auto& info = clocks.front();
+    const Meter meter = info.map ? info.map->meterAt(0.0) : Meter{info.numerator, info.denominator};
+    const double length = secondsAt(info.id, bars * meter.quartersPerBar());
+    MarkerInfo first;
+    for (const auto& m : markers_)
+        if (m.seconds < 1e-3) first = m;
+    if (const SitOutRule* rule = first.id.empty() ? nullptr : sitOutRule(first.name); rule && std::string(rule->word) == "intro") {
+        error = "The song already starts with an intro";
+        return {};
+    }
+    // The parts the opening bars hold: the drums and the lowest pitched part will rest.
+    std::vector<std::string> playing, resting;
+    std::string bass;
+    double bassPitch = 48.0;
+    for (const auto& t : tracks_) {
+        const auto refs = clipsBetween({t.id}, 0.0, length);
+        if (refs.empty()) continue;
+        playing.push_back(t.id);
+        if (t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id))) {
+            resting.push_back(t.id);
+            continue;
+        }
+        if (t.kind != "midi") continue;
+        double sum = 0.0;
+        int count = 0;
+        for (const auto& r : refs)
+            for (const auto& c : t.clips)
+                if (c.id == r.clip)
+                    for (const auto& n : c.notes) sum += n.pitch, ++count;
+        if (count > 0 && sum / count < bassPitch) bassPitch = sum / count, bass = t.id;
+    }
+    if (playing.empty()) {
+        error = "Nothing plays in the song's first bars to make an intro of";
+        return {};
+    }
+    if (!bass.empty()) resting.push_back(bass);
+    EditScope editScope(*this, "Add an intro");
+    if (!duplicateTime(0.0, length, error)) return {};
+    // The section the song used to start with now starts after the intro.
+    if (!first.id.empty()) {
+        for (auto m : markers_)
+            if (m.id == first.id) {
+                if (m.end > m.seconds) m.end += length;
+                m.seconds = length;
+                updateMarker(m, error, true);
+            }
+    } else {
+        addMarker(length, "Section");
+    }
+    const std::string intro = addMarker(0.0, "Intro", 0);
+    // Never a silent intro: something has to be left playing.
+    if (resting.size() < playing.size())
+        for (const auto& track : resting) {
+            std::string ignored;
+            if (muteSectionTrack(intro, track, true, ignored) > 0) out.push_back(track);
+        }
+    error.clear();
+    return intro;
+}
+
 std::vector<std::string> Session::sketchSong(const std::string& markerId, std::string& error, const std::string& form,
                                              const std::vector<std::string>& names) {
     double a = 0.0, b = 0.0;
@@ -908,7 +979,7 @@ int Session::pickupIntoSection(const std::string& markerId, const std::string& t
     return static_cast<int>(notes.size());
 }
 
-int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error) {
+int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int who, std::string& error, bool afterOne) {
     const MarkerInfo* marker = nullptr;
     for (const auto& m : markers_)
         if (m.id == markerId) marker = &m;
@@ -923,8 +994,11 @@ int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int 
         const auto& info = clocks.front();
         const double q = quarterAt(info.id, at);
         const Meter meter = info.map ? info.map->meterAt(std::max(0.0, q - 1e-6)) : Meter{info.numerator, info.denominator};
-        const double span = wholeBar ? meter.quartersPerBar() : 4.0 / std::max(1, meter.denominator);
-        if (q - span > -1e-9) from = secondsAt(info.id, std::max(0.0, q - span));
+        const double beat = 4.0 / std::max(1, meter.denominator);
+        const double span = wholeBar || afterOne ? meter.quartersPerBar() : beat;
+        // A stop keeps the bar's first beat: everyone lands on it and then leaves the rest empty.
+        const double kept = afterOne && span > beat + 1e-9 ? beat : 0.0;
+        if (q - span > -1e-9) from = secondsAt(info.id, std::max(0.0, q - span) + kept);
     }
     if (from < 0.0 || !(at > from + 1e-6)) {
         error = "There is no room for a break before this marker";
@@ -936,7 +1010,7 @@ int Session::breakBeforeSection(const std::string& markerId, bool wholeBar, int 
         if (who == 0 || (who == 1) == drums) ids.push_back(t.id);
     }
     if (ids.empty() || clipsBetween(ids, from, at).empty()) return 0;  // nothing there: no undo step
-    EditScope editScope(*this, "Break before a section");
+    EditScope editScope(*this, afterOne ? "Stop before a section" : "Break before a section");
     const int removed = clearTime(ids, from, at);
     if (removed < 0) error = "The break could not be made";
     return removed;
@@ -1175,6 +1249,91 @@ int Session::shapeSectionVelocities(double from, double at, double gainFrom, dou
             }
             return count;
         });
+        if (n > 0) changed += n;
+    }
+    return changed;
+}
+
+int Session::doubleSectionOctave(const std::string& markerId, const std::vector<std::string>& trackIds, std::string& error) {
+    double from = 0.0, to = 0.0;
+    if (!sectionRange(markerId, from, to) || to - from < 1e-6) {
+        error = "No section starts at marker '" + markerId + "': it is unknown or nothing comes after it";
+        return -1;
+    }
+    auto notesClip = [&](const ClipRef& r) -> const Clip* {
+        const TrackModel* m = findModel(r.track);
+        if (!m) return nullptr;
+        for (const auto& c : m->clips)
+            if (c.id == r.clip) return c.type == Clip::Type::Midi && c.pattern.empty() && !c.notes.empty() ? &c : nullptr;
+        return nullptr;
+    };
+    // The parts to thicken: those asked for, or every pitched part that is not down in the bass.
+    std::vector<std::string> ids;
+    for (const auto& id : trackIds) {
+        const TrackModel* m = findModel(id);
+        if (!m || m->kind != "midi" || !transposesWithSong(id)) {
+            error = "Track '" + id + "' has no pitched notes to double";
+            return -1;
+        }
+        ids.push_back(id);
+    }
+    if (ids.empty())
+        for (const auto& t : tracks_) {
+            if (t.kind != "midi" || !transposesWithSong(t.id)) continue;
+            double sum = 0.0;
+            int count = 0;
+            for (const auto& r : clipsBetween({t.id}, from, to))
+                if (const Clip* c = notesClip(r)) {
+                    std::vector<ClipNote> heard;
+                    std::vector<ClipControl> controls;
+                    heardContent(*c, heard, controls);
+                    for (const auto& n : heard) sum += n.pitch, ++count;
+                }
+            if (count > 0 && sum / count >= 48.0) ids.push_back(t.id);
+        }
+    // A note is doubled when nothing sounds an octave above it at the same moment and it is not
+    // itself the upper note of such a pair, so a second run adds nothing.
+    const auto doubled = [](std::vector<ClipNote>& notes, double lo, double hi) {
+        std::vector<ClipNote> added;
+        const auto has = [&](const ClipNote& n, int pitch) {
+            for (const auto& o : notes)
+                if (o.pitch == pitch && std::abs(o.start - n.start) < 1e-6) return true;
+            return false;
+        };
+        for (const auto& n : notes) {
+            if (n.start < lo - 1e-6 || n.start >= hi - 1e-6 || n.pitch + 12 > 127) continue;
+            if (has(n, n.pitch + 12) || has(n, n.pitch - 12)) continue;
+            ClipNote up = n;
+            up.pitch = n.pitch + 12;
+            up.velocity = std::clamp(n.velocity * 0.8f, 0.02f, 1.0f);
+            added.push_back(up);
+        }
+        notes.insert(notes.end(), added.begin(), added.end());
+        return static_cast<int>(added.size());
+    };
+    std::vector<ClipRef> touched;
+    for (const auto& r : clipsBetween(ids, from, to))
+        if (const Clip* c = notesClip(r)) {
+            std::vector<ClipNote> heard;
+            std::vector<ClipControl> controls;
+            heardContent(*c, heard, controls);
+            if (doubled(heard, 0.0, c->length) > 0) touched.push_back(r);
+        }
+    if (touched.empty()) return 0;  // nothing to add: no undo step
+    EditScope editScope(*this, "Octave doubling");
+    splitClipsAt(touched, {from, to});
+    int changed = 0;
+    for (const auto& r : clipsBetween(ids, from, to)) {
+        const Clip* c = notesClip(r);
+        const TrackModel* m = findModel(r.track);
+        if (!c || !m) continue;
+        const double qa = quarterAt(m->clock, from), qb = quarterAt(m->clock, to);
+        const double start = c->start, offset = c->offset, end = clipEndQuarter(*m, *c);
+        if (start < qa - 1e-4 || end > qb + 1e-4 || !(qb > qa)) continue;
+        if (c->loopLength > 0.0) continue;  // a looped clip's notes are not one to one with what is heard
+        if (!c->link.empty()) unlinkClips({r});
+        const int n = editClipNotes(r.track, r.clip, "Octave doubling",
+                                    [&](std::vector<ClipNote>& notes) { return doubled(notes, offset, offset + (end - start)); });
         if (n > 0) changed += n;
     }
     return changed;
@@ -1735,6 +1894,79 @@ int Session::sectionDrumFeel(const std::string& markerId, bool halfTime, std::st
                 if (k.quarter < length - 1e-9) controls.push_back(k);
             }
         }
+        c->notes = std::move(notes);
+        c->controls = std::move(controls);
+        c->offset = 0.0;
+        c->loopLength = 0.0;
+        clipsChanged(*m);
+        ++changed;
+    }
+    return changed;
+}
+
+int Session::simplerSectionDrums(const std::string& markerId, std::string& error) {
+    double a = 0.0, b = 0.0;
+    if (!sectionRange(markerId, a, b)) {
+        error = "No section starts at marker '" + markerId + "'";
+        return -1;
+    }
+    // The kick, the rim, the snare and the clap carry the beat; a crash stays where it marks a start.
+    const auto kept = [](int pitch) { return (pitch >= 35 && pitch <= 40) || pitch == 49 || pitch == 57; };
+    const auto drumClips = [&] {
+        std::vector<ClipRef> out;
+        for (const auto& t : tracks_) {
+            if (t.kind != "trigger" && !(t.kind == "midi" && !transposesWithSong(t.id))) continue;
+            for (const auto& r : clipsBetween({t.id}, a, b))
+                for (const auto& c : t.clips)
+                    if (c.id == r.clip && c.type == Clip::Type::Midi && !c.notes.empty()) out.push_back(r);
+        }
+        return out;
+    };
+    const auto findClip = [](std::vector<Clip>& clips, const std::string& id) -> Clip* {
+        for (auto& x : clips)
+            if (x.id == id) return &x;
+        return nullptr;
+    };
+    // What a clip plays, and whether thinning it leaves something and takes something.
+    const auto thins = [&](const Clip& c, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls) {
+        std::vector<ClipNote> heard;
+        heardContent(c, heard, controls);
+        for (const auto& n : heard)
+            if (kept(n.pitch)) notes.push_back(n);
+        return !notes.empty() && notes.size() < heard.size();
+    };
+    if (drumClips().empty()) {
+        error = "No drum clip plays in the section";
+        return -1;
+    }
+    // Only the clips with something to lose are cut at the section's edges.
+    std::vector<ClipRef> toCut;
+    for (const auto& r : drumClips()) {
+        TrackModel* m = findModel(r.track);
+        const Clip* c = m ? findClip(m->clips, r.clip) : nullptr;
+        std::vector<ClipNote> notes;
+        std::vector<ClipControl> controls;
+        if (c && thins(*c, notes, controls)) toCut.push_back(r);
+    }
+    if (toCut.empty()) return 0;
+    EditScope editScope(*this, "Simpler drums");
+    splitClipsAt(toCut, {a, b});
+    int changed = 0;
+    for (const auto& r : drumClips()) {
+        TrackModel* m = findModel(r.track);
+        Clip* c = m ? findClip(m->clips, r.clip) : nullptr;
+        if (!c) continue;
+        if (secondsAt(m->clock, c->start) < a - 1e-4 || secondsAt(m->clock, clipEndQuarter(*m, *c)) > b + 1e-4) continue;
+        std::vector<ClipNote> notes;
+        std::vector<ClipControl> controls;
+        if (!thins(*c, notes, controls)) continue;
+        if (!c->link.empty()) {
+            unlinkClips({r});
+            m = findModel(r.track);
+            c = m ? findClip(m->clips, r.clip) : nullptr;
+            if (!c) continue;
+        }
+        c->pattern.clear();
         c->notes = std::move(notes);
         c->controls = std::move(controls);
         c->offset = 0.0;

@@ -17120,6 +17120,73 @@ await ms.markers.repeatLifted();
 // error 1004
 ```
 
+### markers.addIntro
+
+Add an intro made of the song's opening bars. A song that starts at full strength gets a way in: its first `bars` (of the first clock) are played once more before it under a new marker named Intro, and in that copy the drum tracks and the lowest pitched part rest (their clips there are muted, as `markers.muteTrack` does), so the band comes in where the song used to start. Chords, key changes, automation and everything after move later with the song. The marker the song started with moves to where it now starts; a song without one gets a marker named Section there. Nothing is muted when that would leave the intro silent. One undo step. Refused when nothing plays in those bars or the song already starts with a section named Intro.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `bars` | `number` | no | How many bars the intro takes. Default 4. (≥ 1, ≤ 16) |
+
+Result: `{ marker: Marker; /** The tracks that rest in the intro. */ out: TrackId[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `markers.changed`
+
+Example, Two bars of intro without the drums (after tracks.add, clips.addMidi, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.addIntro({ bars: 2 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.addIntro",
+  "params": {
+    "bars": 2
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "colour": 0,
+    "end": null,
+    "id": "m2",
+    "name": "Intro",
+    "seconds": 0
+  },
+  "out": [
+    "t3"
+  ]
+}
+```
+
+Example, A song that already starts with an intro is left alone (after markers.add):
+
+```ts
+await ms.markers.addIntro();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.addIntro",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### markers.addBridge
 
 Add a bridge before the last chorus: new bars, chords of the key and a part on every track. A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.
@@ -17498,12 +17565,12 @@ await ms.markers.stagger({ id: "m9" });
 
 ### markers.drumFeel
 
-Put a section's drums in half time or double time. A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.
+Put a section's drums in half time or double time, or thin them to the kick and snare. A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
-| `feel` | `"half" \| "double"` | no | `half` (the default) or `double`. (one of "half", "double") |
+| `feel` | `"half" \| "double" \| "simple"` | no | `half` (the default), `double` or `simple`. (one of "half", "double", "simple") |
 
 Result: `{ /** How many drum clips were changed. */ clips: number; marker: Marker; }`
 
@@ -17540,6 +17607,37 @@ await ms.markers.drumFeel({ id: "m1", feel: "half" });
     "seconds": 2,
     "colour": null,
     "end": null
+  }
+}
+```
+
+Example, A verse with only the kick and snare (after tracks.add, clips.addMidi, clips.addMidi, markers.add):
+
+```ts
+await ms.markers.drumFeel({ id: "m1", feel: "simple" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.drumFeel",
+  "params": {
+    "id": "m1",
+    "feel": "simple"
+  }
+}
+```
+
+```json
+{
+  "clips": 1,
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m1",
+    "name": "Chorus",
+    "seconds": 2
   }
 }
 ```
@@ -17838,12 +17936,12 @@ await ms.markers.insertSection({ before: "m9" });
 
 ### markers.breakBefore
 
-Silence the last beat or bar before a marker, so its section lands harder. A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.
+Silence the last beat or bar before a marker, so its section lands harder. A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. With `length` `stop` the last bar keeps its first beat and the rest of it is cleared, so everyone lands on beat one together and then leaves a gap (the undo step is then named "Stop before a section"). `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `id` | `MarkerId` | yes | The marker the break leads into. (1 to 64 characters) |
-| `length` | `"beat" \| "bar"` | no | How much goes silent. Default bar. (one of "beat", "bar") |
+| `length` | `"beat" \| "bar" \| "stop"` | no | How much goes silent: the last `bar`, the last `beat`, or with `stop` the last bar after its first beat. Default bar. (one of "beat", "bar", "stop") |
 | `tracks` | `"all" \| "drums" \| "others"` | no | What stops. Default all. (one of "all", "drums", "others") |
 
 Result: `{ removed: number; marker: Marker; }`
@@ -17881,6 +17979,37 @@ await ms.markers.breakBefore({ id: "m2" });
     "colour": null,
     "end": null
   }
+}
+```
+
+Example, A stop: beat one, then silence, before the chorus (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.breakBefore({ id: "m2", length: "stop" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.breakBefore",
+  "params": {
+    "id": "m2",
+    "length": "stop"
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m2",
+    "name": "Chorus",
+    "seconds": 4
+  },
+  "removed": 1
 }
 ```
 
@@ -18445,6 +18574,74 @@ await ms.markers.scaleVelocities({ id: "m9", factor: 0.8 });
   "params": {
     "id": "m9",
     "factor": 0.8
+  }
+}
+```
+
+```json
+// error 1001
+```
+
+### markers.doubleOctave
+
+Double a section's parts an octave up. A chorus that should sound bigger than the verse before it, without adding a track: every note the chosen parts play in the section gets a copy an octave above, at four fifths of its velocity. A note that already has its octave above at the same moment, or is itself the upper note of such a pair, is left alone, so calling again adds nothing. Clips are cut at the section's edges and unlinked; clips written as a pattern and looped clips stay as they are. One undo step. `notes` is how many were added: 0 when there was nothing to double, and then no undo step is taken. Refused when the marker starts no section or a named track is a drum track or holds no MIDI.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | `MarkerId` | yes | The marker the section starts at. (1 to 64 characters) |
+| `tracks` | `TrackId[]` | no | Only these tracks are doubled. Left out, every pitched MIDI track whose notes in the section average C3 (48) or higher, so the bass stays single. (at least 1 item, each 1 to 64 characters) |
+
+Result: `{ /** How many notes were added. */ notes: number; marker: Marker; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The verse's notes get their octave above (after clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.doubleOctave({ id: "m1" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.doubleOctave",
+  "params": {
+    "id": "m1"
+  }
+}
+```
+
+```json
+{
+  "marker": {
+    "colour": null,
+    "end": null,
+    "id": "m1",
+    "name": "Verse",
+    "seconds": 2
+  },
+  "notes": 8
+}
+```
+
+Example, An unknown marker is not found:
+
+```ts
+await ms.markers.doubleOctave({ id: "m9" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.doubleOctave",
+  "params": {
+    "id": "m9"
   }
 }
 ```

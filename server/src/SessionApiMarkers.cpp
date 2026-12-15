@@ -512,6 +512,13 @@ void SessionApi::bindMarkers() {
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(made))}};
     });
+    api_.on("markers.addIntro", [this, find](const json& p, CallContext&) {
+        std::vector<std::string> resting;
+        std::string error;
+        const std::string made = session_.addIntro(p.value("bars", 4), resting, error);
+        if (made.empty()) throw ApiError(errc::InvalidValue, error);
+        return json{{"marker", markerJson(find(made))}, {"out", resting}};
+    });
     api_.on("markers.addBridge", [this, find](const json& p, CallContext&) {
         const std::string before = p.value("before", std::string());
         if (!before.empty()) find(before);
@@ -552,7 +559,8 @@ void SessionApi::bindMarkers() {
         const std::string id = p["id"].get<std::string>();
         find(id);
         std::string error;
-        const int clips = session_.sectionDrumFeel(id, p.value("feel", std::string("half")) != "double", error);
+        const std::string feel = p.value("feel", std::string("half"));
+        const int clips = feel == "simple" ? session_.simplerSectionDrums(id, error) : session_.sectionDrumFeel(id, feel != "double", error);
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(id))}};
     });
@@ -618,7 +626,7 @@ void SessionApi::bindMarkers() {
         find(id);
         const std::string length = p.value("length", std::string("bar")), tracks = p.value("tracks", std::string("all"));
         std::string error;
-        const int removed = session_.breakBeforeSection(id, length != "beat", tracks == "drums" ? 1 : tracks == "others" ? 2 : 0, error);
+        const int removed = session_.breakBeforeSection(id, length != "beat", tracks == "drums" ? 1 : tracks == "others" ? 2 : 0, error, length == "stop");
         if (removed < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"removed", removed}, {"marker", markerJson(find(id))}};
     });
@@ -681,6 +689,17 @@ void SessionApi::bindMarkers() {
         find(id);
         std::string error;
         const int notes = session_.sectionDynamics(id, p["factor"].get<double>(), error);
+        if (notes < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"notes", notes}, {"marker", markerJson(find(id))}};
+    });
+    api_.on("markers.doubleOctave", [this, find](const json& p, CallContext&) {
+        const std::string id = p["id"].get<std::string>();
+        find(id);
+        std::vector<std::string> only;
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) only.push_back(track(session_.state(), t).id);
+        std::string error;
+        const int notes = session_.doubleSectionOctave(id, only, error);
         if (notes < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"notes", notes}, {"marker", markerJson(find(id))}};
     });

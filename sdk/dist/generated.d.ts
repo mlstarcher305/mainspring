@@ -4342,6 +4342,17 @@ export type MarkersRepeatLiftedResult = {
     /** The repeat's marker. */
     marker: Marker;
 };
+/** Parameters of markers.addIntro. */
+export interface MarkersAddIntroParams {
+    /** How many bars the intro takes. Default 4. */
+    bars?: number;
+}
+/** Result of markers.addIntro. */
+export type MarkersAddIntroResult = {
+    marker: Marker;
+    /** The tracks that rest in the intro. */
+    out: TrackId[];
+};
 /** Parameters of markers.addBridge. */
 export interface MarkersAddBridgeParams {
     /** The marker the bridge leads into. Left out: the last marker named Chorus, Refrain or Hook. */
@@ -4407,8 +4418,8 @@ export type MarkersStaggerResult = {
 export interface MarkersDrumFeelParams {
     /** The marker the section starts at. */
     id: MarkerId;
-    /** `half` (the default) or `double`. */
-    feel?: "half" | "double";
+    /** `half` (the default), `double` or `simple`. */
+    feel?: "half" | "double" | "simple";
 }
 /** Result of markers.drumFeel. */
 export type MarkersDrumFeelResult = {
@@ -4479,8 +4490,8 @@ export type MarkersInsertSectionResult = {
 export interface MarkersBreakBeforeParams {
     /** The marker the break leads into. */
     id: MarkerId;
-    /** How much goes silent. Default bar. */
-    length?: "beat" | "bar";
+    /** How much goes silent: the last `bar`, the last `beat`, or with `stop` the last bar after its first beat. Default bar. */
+    length?: "beat" | "bar" | "stop";
     /** What stops. Default all. */
     tracks?: "all" | "drums" | "others";
 }
@@ -4571,6 +4582,19 @@ export interface MarkersScaleVelocitiesParams {
 }
 /** Result of markers.scaleVelocities. */
 export type MarkersScaleVelocitiesResult = {
+    notes: number;
+    marker: Marker;
+};
+/** Parameters of markers.doubleOctave. */
+export interface MarkersDoubleOctaveParams {
+    /** The marker the section starts at. */
+    id: MarkerId;
+    /** Only these tracks are doubled. Left out, every pitched MIDI track whose notes in the section average C3 (48) or higher, so the bass stays single. */
+    tracks?: TrackId[];
+}
+/** Result of markers.doubleOctave. */
+export type MarkersDoubleOctaveResult = {
+    /** How many notes were added. */
     notes: number;
     marker: Marker;
 };
@@ -6602,6 +6626,10 @@ export interface Methods {
         params: MarkersRepeatLiftedParams;
         result: MarkersRepeatLiftedResult;
     };
+    "markers.addIntro": {
+        params: MarkersAddIntroParams;
+        result: MarkersAddIntroResult;
+    };
     "markers.addBridge": {
         params: MarkersAddBridgeParams;
         result: MarkersAddBridgeResult;
@@ -6665,6 +6693,10 @@ export interface Methods {
     "markers.scaleVelocities": {
         params: MarkersScaleVelocitiesParams;
         result: MarkersScaleVelocitiesResult;
+    };
+    "markers.doubleOctave": {
+        params: MarkersDoubleOctaveParams;
+        result: MarkersDoubleOctaveResult;
     };
     "markers.sketchSong": {
         params: MarkersSketchSongParams;
@@ -8674,6 +8706,12 @@ export declare class GeneratedApi {
          */
         repeatLifted: (params?: MarkersRepeatLiftedParams) => Promise<MarkersRepeatLiftedResult>;
         /**
+         * Add an intro made of the song's opening bars.
+         * A song that starts at full strength gets a way in: its first `bars` (of the first clock) are played once more before it under a new marker named Intro, and in that copy the drum tracks and the lowest pitched part rest (their clips there are muted, as `markers.muteTrack` does), so the band comes in where the song used to start. Chords, key changes, automation and everything after move later with the song. The marker the song started with moves to where it now starts; a song without one gets a marker named Section there. Nothing is muted when that would leave the intro silent. One undo step. Refused when nothing plays in those bars or the song already starts with a section named Intro.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        addIntro: (params?: MarkersAddIntroParams) => Promise<MarkersAddIntroResult>;
+        /**
          * Add a bridge before the last chorus: new bars, chords of the key and a part on every track.
          * A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.
          * Errors: NotFound, InvalidValue, ShowLocked.
@@ -8698,8 +8736,8 @@ export declare class GeneratedApi {
          */
         stagger: (params: MarkersStaggerParams) => Promise<MarkersStaggerResult>;
         /**
-         * Put a section's drums in half time or double time.
-         * A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.
+         * Put a section's drums in half time or double time, or thin them to the kick and snare.
+         * A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         drumFeel: (params: MarkersDrumFeelParams) => Promise<MarkersDrumFeelResult>;
@@ -8729,7 +8767,7 @@ export declare class GeneratedApi {
         insertSection: (params: MarkersInsertSectionParams) => Promise<MarkersInsertSectionResult>;
         /**
          * Silence the last beat or bar before a marker, so its section lands harder.
-         * A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.
+         * A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. With `length` `stop` the last bar keeps its first beat and the rest of it is cleared, so everyone lands on beat one together and then leaves a gap (the undo step is then named "Stop before a section"). `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         breakBefore: (params: MarkersBreakBeforeParams) => Promise<MarkersBreakBeforeResult>;
@@ -8769,6 +8807,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         scaleVelocities: (params: MarkersScaleVelocitiesParams) => Promise<MarkersScaleVelocitiesResult>;
+        /**
+         * Double a section's parts an octave up.
+         * A chorus that should sound bigger than the verse before it, without adding a track: every note the chosen parts play in the section gets a copy an octave above, at four fifths of its velocity. A note that already has its octave above at the same moment, or is itself the upper note of such a pair, is left alone, so calling again adds nothing. Clips are cut at the section's edges and unlinked; clips written as a pattern and looped clips stay as they are. One undo step. `notes` is how many were added: 0 when there was nothing to double, and then no undo step is taken. Refused when the marker starts no section or a named track is a drum track or holds no MIDI.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        doubleOctave: (params: MarkersDoubleOctaveParams) => Promise<MarkersDoubleOctaveResult>;
         /**
          * Turn one section into the sketch of a whole song.
          * Start from a loop with every part playing, marked as a section. Five copies follow it and the six sections are named Intro, Verse, Chorus, Breakdown, Chorus and Outro, with parts sitting out: no drums and no bass in the intro, no lead in the verse, no drums and no lead in the breakdown, no drums in the outro. A part sits out by having its clips in that section muted, the way `markers.muteTrack` does it, so `markers.muteTrack` brings it back or sends another out. Drums are trigger tracks and tracks with a Drum Machine; the bass is the MIDI track with the lowest notes and the lead the one with the highest, when enough other parts remain. A section is never left silent. That is the form `song`. `long` gives eight sections (Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro; the bridge plays without drums or lead) and `dance` seven (Intro, Build, Drop, Break, Build, Drop, Outro), where the bass waits for each drop, the lead joins in the builds and the break has no drums. What came after the section moves later. Refused when fewer than two tracks have clips in the section. One undo step. With `sections` the layout is your own: one copy of the section per name, in order (`["Intro", "Verse", "Pre-chorus", "Chorus", "Solo", "Chorus", "Outro"]`), with parts sitting out by the word each name starts with (Intro, Verse, Breakdown, Bridge, Break, Build, Pre, Outro, Ending, as `markers.arrangeByName` reads them); any other name, such as Chorus or Solo, keeps every part, and sections of one name share a colour. In the app this is A form of your own on the same menu.

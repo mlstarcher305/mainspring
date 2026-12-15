@@ -159,11 +159,13 @@ Right-click a marker:
   to be renamed and filled. This is how a bridge or a longer intro gets its room. Over the API this is
   `markers.insertSection` with `before` (the marker), `bars` (default 4) and `name`.
 - **A break before this section** stops the music just before the marker so the section lands harder:
-  **Everything stops for a beat**, **Everything stops for a bar**, **The drums stop for a bar** or **Only
-  the drums play the bar**. The clips are cut and the piece before the marker is removed (by the first
-  clock's beat or bar), so reverb and delay tails ring into the gap. Over the API this is
-  `markers.breakBefore` with the marker's `id`, `length` (`bar` or `beat`) and `tracks` (`all`, `drums` or
-  `others`); it returns how many pieces were `removed`.
+  **Everything stops for a beat**, **Everything stops for a bar**, **Everyone hits beat one, then
+  silence**, **The drums stop for a bar** or **Only the drums play the bar**. The clips are cut and the
+  piece before the marker is removed (by the first clock's beat or bar), so reverb and delay tails ring
+  into the gap. The stop keeps the first beat of the last bar, so the band lands on it together and the
+  rest of the bar is empty. Over the API this is `markers.breakBefore` with the marker's `id`, `length`
+  (`bar`, `beat` or `stop`) and `tracks` (`all`, `drums` or `others`); it returns how many pieces were
+  `removed`.
 - **A turnaround before this section** is the harmony's way in: the bar before the marker gets the
   dominant seventh of the chord the section starts on, G7 before a chorus that starts on C (without chords,
   the dominant of the key there). Chords written inside that bar are replaced, the section's first chord
@@ -192,6 +194,10 @@ Right-click a marker:
   they are (**Fade this section** and gain lanes are for those). Over the API this is
   `markers.scaleVelocities` with the marker's `id` and a `factor` from 0.25 to 2; it returns how many
   `notes` changed.
+  **With the parts doubled an octave up** makes the section bigger without a new track: every note of
+  the pitched parts there (the bass left out) gets a copy an octave above, a little softer. Notes that
+  already have their octave are left, so choosing it twice changes nothing more. Over the API this is
+  `markers.doubleOctave` with the marker's `id` and, to pick the parts yourself, `tracks`.
   Under those, **With the drums in half time** and **With the drums in double time** change the pace of
   the drums alone: the tempo and the other parts stay. Half time spreads what each drum clip plays in the
   section over twice the time, so the backbeat lands half as often (a heavy chorus, a breakdown); double
@@ -199,6 +205,11 @@ Right-click a marker:
   section's edges; a clip written as a pattern keeps its text and gets a cycle twice or half as long, and
   other clips are unlinked and become plain notes. Over the API this is `markers.drumFeel` with the
   marker's `id` and `feel` `half` or `double`; it returns how many `clips` changed.
+  **With only the kick and snare** thins the drums there instead: the kick, rim, snare and clap stay
+  (and a crash), the hats, rides and toms go, which suits a verse that should leave room or a breakdown
+  that keeps its pulse. A clip written as a pattern becomes plain notes in the section; a clip that
+  would fall silent is left alone. Over the API this is the same method with `feel` `simple`, and
+  `clips` is 0 when the drums there are already that thin.
 - **Make this section** has **Twice as long** and **Half as long**. Twice as long repeats everything in
   the section straight after it and leaves the marker where it is, so the verse simply goes round again.
   Half as long takes the second half out; the cut sits on the bar line nearest the middle (by the first
@@ -229,6 +240,12 @@ Right-click a marker:
   right after itself, and the repeat and everything after it go up **A semitone higher** or **A whole tone
   higher**, chords and key included. An outro after the chorus moves later and stays in the new key. Over
   the API: `markers.repeatLifted {id?, semitones?}`, where `id` picks another section to repeat.
+- **Add an intro from the opening bars**, on the same menu, gives a song that starts at full strength a
+  way in. The first **Two**, **Four** or **Eight bars** are played once more before the song under a new
+  marker named Intro, and in that copy the drums and the lowest part rest, so the band comes in where the
+  song used to start. The marker the song started with moves along with it. One undo step; refused when
+  the song already starts with a section named Intro. Over the API: `markers.addIntro {bars?}`, which
+  returns the intro's marker and the tracks that sit `out`.
 - **Add a bridge before the last chorus**, on the same menu, gives a verse and chorus song the one place it
   goes somewhere else. Eight empty bars named Bridge open before the last section called Chorus (the rest
   of the song moves later), four chords of the key are written over them that leave home and end on the

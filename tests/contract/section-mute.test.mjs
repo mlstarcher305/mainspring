@@ -110,6 +110,18 @@ test("a section's drums go to half time and double time", () =>
     assert.deepEqual((await heard()).slice(0, 3), ['0:36', '0.5:38', '1:36']);
     await ok(s, 'project.undo', {});
 
+    // Simple: hats added over the verse go again, the kick and snare stay; a second call finds nothing to do.
+    const hats = Array.from({ length: 16 }, (_, e) => ({ start: e / 2, length: 0.25, pitch: 42 }));
+    const top = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Top', clock: clock.id });
+    await ok(s, 'clips.addMidi', { track: top.id, start: 8, length: 8, notes: [...hats, { start: 0, length: 0.25, pitch: 36 }] });
+    const steps = (await ok(s, 'project.history', {})).undo.length;
+    assert.equal((await ok(s, 'markers.drumFeel', { id: verse.id, feel: 'simple' })).clips, 1);
+    assert.deepEqual((await ok(s, 'tracks.get', { track: top.id })).clips[0].notes.map((n) => n.pitch), [36]);
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Simpler drums');
+    assert.equal((await ok(s, 'markers.drumFeel', { id: verse.id, feel: 'simple' })).clips, 0);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, steps + 1);
+    await ok(s, 'tracks.remove', { track: top.id });
+
     assert.equal((await s.rpc('markers.drumFeel', { id: 'nothing' })).error?.code, 1001);
     assert.equal((await s.rpc('markers.drumFeel', { id: verse.id, feel: 'triple' })).error?.code, -32602);
     await ok(s, 'tracks.remove', { track: kit.id });
@@ -235,4 +247,37 @@ test('dynamics by section name set the verse and the intro under the chorus', ()
     // Without a section at full level that has notes there is nothing to measure against.
     await ok(s, 'markers.update', { id: solo.id, name: 'Outro' });
     assert.equal((await s.rpc('markers.dynamicsByName', {})).error?.code, 1004);
+  }));
+
+test("a section's parts are doubled an octave up", () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: clock.id });
+    const bass = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass', clock: clock.id });
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: clock.id });
+    const bars = [0, 4, 8, 12];
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 0, length: 16, notes: bars.flatMap((q) => [60, 67].map((pitch) => ({ start: q, length: 4, pitch, velocity: 0.5 }))) });
+    await ok(s, 'clips.addMidi', { track: bass.id, start: 0, length: 16, notes: bars.map((q) => ({ start: q, length: 4, pitch: 36 })) });
+    await ok(s, 'clips.addMidi', { track: kit.id, start: 0, length: 16, notes: bars.map((q) => ({ start: q, length: 0.25, pitch: 36 })) });
+    await ok(s, 'markers.add', { seconds: 0, name: 'Verse' });
+    const chorus = await ok(s, 'markers.add', { seconds: 4, name: 'Chorus' });   // quarter 8
+    const steps = (await ok(s, 'project.history', {})).undo.length;
+
+    const made = await ok(s, 'markers.doubleOctave', { id: chorus.id });
+    assert.equal(made.notes, 4);
+    assert.equal(made.marker.name, 'Chorus');
+    const clips = (await ok(s, 'tracks.get', { track: keys.id })).clips.sort((a, b) => a.start - b.start);
+    assert.deepEqual(clips.map((c) => [c.start, c.length]), [[0, 8], [8, 8]]);
+    const heard = (c) => c.notes.filter((n) => n.start >= (c.offset ?? 0) && n.start < (c.offset ?? 0) + c.length);
+    assert.deepEqual(heard(clips[0]).map((n) => n.pitch).sort(), [60, 60, 67, 67]);
+    assert.deepEqual(heard(clips[1]).map((n) => n.pitch).sort((a, b) => a - b), [60, 60, 67, 67, 72, 72, 79, 79]);
+    assert.ok(heard(clips[1]).filter((n) => n.pitch > 70).every((n) => Math.abs(n.velocity - 0.4) < 1e-6));
+    assert.equal((await ok(s, 'tracks.get', { track: bass.id })).clips.length, 1, 'the bass stays single');
+    assert.equal((await ok(s, 'project.history', {})).undo.at(-1), 'Octave doubling');
+
+    assert.equal((await ok(s, 'markers.doubleOctave', { id: chorus.id })).notes, 0);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, steps + 1);
+    assert.equal((await ok(s, 'markers.doubleOctave', { id: chorus.id, tracks: [bass.id] })).notes, 2);
+    assert.equal((await s.rpc('markers.doubleOctave', { id: chorus.id, tracks: [kit.id] })).error?.code, 1004);
+    assert.equal((await s.rpc('markers.doubleOctave', { id: 'm99' })).error?.code, 1001);
   }));

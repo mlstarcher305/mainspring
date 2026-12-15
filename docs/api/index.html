@@ -316,6 +316,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.fadeSection">markers.fadeSection</a>
 <a href="#markers.fadeOutEnding">markers.fadeOutEnding</a>
 <a href="#markers.repeatLifted">markers.repeatLifted</a>
+<a href="#markers.addIntro">markers.addIntro</a>
 <a href="#markers.addBridge">markers.addBridge</a>
 <a href="#markers.muteTrack">markers.muteTrack</a>
 <a href="#markers.breakDown">markers.breakDown</a>
@@ -332,6 +333,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.pickup">markers.pickup</a>
 <a href="#markers.buildInto">markers.buildInto</a>
 <a href="#markers.scaleVelocities">markers.scaleVelocities</a>
+<a href="#markers.doubleOctave">markers.doubleOctave</a>
 <a href="#markers.sketchSong">markers.sketchSong</a>
 <a href="#markers.arrangeByName">markers.arrangeByName</a>
 <a href="#markers.dynamicsByName">markers.dynamicsByName</a>
@@ -14945,6 +14947,46 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
+<section class="m" id="markers.addIntro"><h3>markers.addIntro</h3><p class="sum">Add an intro made of the song's opening bars.</p>
+<p class="desc">A song that starts at full strength gets a way in: its first `bars` (of the first clock) are played once more before it under a new marker named Intro, and in that copy the drum tracks and the lowest pitched part rest (their clips there are muted, as `markers.muteTrack` does), so the band comes in where the song used to start. Chords, key changes, automation and everything after move later with the song. The marker the song started with moves to where it now starts; a song without one gets a marker named Section there. Nothing is muted when that would leave the intro silent. One undo step. Refused when nothing plays in those bars or the song already starts with a section named Intro.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span><span class="tag">sends markers.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>bars</code></td><td><code>number</code></td><td>How many bars the intro takes. Default 4. <span style="color:var(--muted)">(≥ 1, ≤ 16)</span></td></tr>
+</table>
+<div>Result: <code>{ marker: Marker; /** The tracks that rest in the intro. */ out: TrackId[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Two bars of intro without the drums <span style="font-weight:400">(after tracks.add, clips.addMidi, clips.addMidi, markers.add)</span></div>
+<pre>await ms.markers.addIntro({ bars: 2 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.addIntro&quot;,
+  &quot;params&quot;: {
+    &quot;bars&quot;: 2
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;marker&quot;: {
+    &quot;colour&quot;: 0,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m2&quot;,
+    &quot;name&quot;: &quot;Intro&quot;,
+    &quot;seconds&quot;: 0
+  },
+  &quot;out&quot;: [
+    &quot;t3&quot;
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A song that already starts with an intro is left alone <span style="font-weight:400">(after markers.add)</span></div>
+<pre>await ms.markers.addIntro();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.addIntro&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
 <section class="m" id="markers.addBridge"><h3>markers.addBridge</h3><p class="sum">Add a bridge before the last chorus: new bars, chords of the key and a part on every track.</p>
 <p class="desc">A song of verses and choruses wants to go somewhere else once before the end. This opens an empty section of `bars` bars named Bridge before the marker `before` (left out: the last marker whose name starts with Chorus, Refrain or Hook), as `markers.insertSection` does, so everything from there on moves later. It then writes four chords of the key over it on the first clock, each for a quarter of the bridge, that leave home and end on the chord that leads back: `vi | IV | ii | V` in a major key, `VI | VII | iv | V` in a minor one (`chords` returns them as written, to read or to change with `clocks.writeChords`). Last, every track gets a part from those chords, as `clips.partsFromChords` does; `clips` lists them and is empty when no track could take one. One undo step. `markers.arrangeByName` afterwards lets the drums and the lead sit out of it, and `markers.dynamicsByName` brings it down. The app has this on the timeline's menu as Add a bridge before the last chorus. Refused when no section is named for a chorus and no `before` is given, when the first clock has no key at the marker, or when the key's scale has no such chords.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span><span class="tag">sends markers.changed</span><span class="tag">sends clocks.changed</span></div>
@@ -15213,12 +15255,12 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
-<section class="m" id="markers.drumFeel"><h3>markers.drumFeel</h3><p class="sum">Put a section's drums in half time or double time.</p>
-<p class="desc">A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.</p>
+<section class="m" id="markers.drumFeel"><h3>markers.drumFeel</h3><p class="sum">Put a section's drums in half time or double time, or thin them to the kick and snare.</p>
+<p class="desc">A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>feel</code></td><td><code>&quot;half&quot; | &quot;double&quot;</code></td><td>`half` (the default) or `double`. <span style="color:var(--muted)">(one of &quot;half&quot;, &quot;double&quot;)</span></td></tr>
+<tr><td><code>feel</code></td><td><code>&quot;half&quot; | &quot;double&quot; | &quot;simple&quot;</code></td><td>`half` (the default), `double` or `simple`. <span style="color:var(--muted)">(one of &quot;half&quot;, &quot;double&quot;, &quot;simple&quot;)</span></td></tr>
 </table>
 <div>Result: <code>{ /** How many drum clips were changed. */ clips: number; marker: Marker; }</code></div>
 <div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
@@ -15241,6 +15283,27 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;seconds&quot;: 2,
     &quot;colour&quot;: null,
     &quot;end&quot;: null
+  }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A verse with only the kick and snare <span style="font-weight:400">(after tracks.add, clips.addMidi, clips.addMidi, markers.add)</span></div>
+<pre>await ms.markers.drumFeel({ id: &quot;m1&quot;, feel: &quot;simple&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.drumFeel&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;feel&quot;: &quot;simple&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: 1,
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Chorus&quot;,
+    &quot;seconds&quot;: 2
   }
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
@@ -15419,11 +15482,11 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>
 <section class="m" id="markers.breakBefore"><h3>markers.breakBefore</h3><p class="sum">Silence the last beat or bar before a marker, so its section lands harder.</p>
-<p class="desc">A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.</p>
+<p class="desc">A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. With `length` `stop` the last bar keeps its first beat and the rest of it is cleared, so everyone lands on beat one together and then leaves a gap (the undo step is then named &quot;Stop before a section&quot;). `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.</p>
 <div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
 <table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the break leads into. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
-<tr><td><code>length</code></td><td><code>&quot;beat&quot; | &quot;bar&quot;</code></td><td>How much goes silent. Default bar. <span style="color:var(--muted)">(one of &quot;beat&quot;, &quot;bar&quot;)</span></td></tr>
+<tr><td><code>length</code></td><td><code>&quot;beat&quot; | &quot;bar&quot; | &quot;stop&quot;</code></td><td>How much goes silent: the last `bar`, the last `beat`, or with `stop` the last bar after its first beat. Default bar. <span style="color:var(--muted)">(one of &quot;beat&quot;, &quot;bar&quot;, &quot;stop&quot;)</span></td></tr>
 <tr><td><code>tracks</code></td><td><code>&quot;all&quot; | &quot;drums&quot; | &quot;others&quot;</code></td><td>What stops. Default all. <span style="color:var(--muted)">(one of &quot;all&quot;, &quot;drums&quot;, &quot;others&quot;)</span></td></tr>
 </table>
 <div>Result: <code>{ removed: number; marker: Marker; }</code></div>
@@ -15447,6 +15510,27 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
     &quot;colour&quot;: null,
     &quot;end&quot;: null
   }
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A stop: beat one, then silence, before the chorus <span style="font-weight:400">(after clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.breakBefore({ id: &quot;m2&quot;, length: &quot;stop&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.breakBefore&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m2&quot;,
+    &quot;length&quot;: &quot;stop&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m2&quot;,
+    &quot;name&quot;: &quot;Chorus&quot;,
+    &quot;seconds&quot;: 4
+  },
+  &quot;removed&quot;: 1
 }</pre></div></div>
 <div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
 <pre>await ms.markers.breakBefore({ id: &quot;m9&quot; });</pre>
@@ -15843,6 +15927,47 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;params&quot;: {
     &quot;id&quot;: &quot;m9&quot;,
     &quot;factor&quot;: 0.8
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
+</section>
+<section class="m" id="markers.doubleOctave"><h3>markers.doubleOctave</h3><p class="sum">Double a section's parts an octave up.</p>
+<p class="desc">A chorus that should sound bigger than the verse before it, without adding a track: every note the chosen parts play in the section gets a copy an octave above, at four fifths of its velocity. A note that already has its octave above at the same moment, or is itself the upper note of such a pair, is left alone, so calling again adds nothing. Clips are cut at the section's edges and unlinked; clips written as a pattern and looped clips stay as they are. One undo step. `notes` is how many were added: 0 when there was nothing to double, and then no undo step is taken. Refused when the marker starts no section or a named track is a drum track or holds no MIDI.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>id</code> <span class="req">required</span></td><td><code>MarkerId</code></td><td>The marker the section starts at. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>Only these tracks are doubled. Left out, every pitched MIDI track whose notes in the section average C3 (48) or higher, so the bass stays single. <span style="color:var(--muted)">(at least 1 item, each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many notes were added. */ notes: number; marker: Marker; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The verse's notes get their octave above <span style="font-weight:400">(after clips.addMidi, markers.add, markers.add)</span></div>
+<pre>await ms.markers.doubleOctave({ id: &quot;m1&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.doubleOctave&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m1&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;marker&quot;: {
+    &quot;colour&quot;: null,
+    &quot;end&quot;: null,
+    &quot;id&quot;: &quot;m1&quot;,
+    &quot;name&quot;: &quot;Verse&quot;,
+    &quot;seconds&quot;: 2
+  },
+  &quot;notes&quot;: 8
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">An unknown marker is not found</div>
+<pre>await ms.markers.doubleOctave({ id: &quot;m9&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.doubleOctave&quot;,
+  &quot;params&quot;: {
+    &quot;id&quot;: &quot;m9&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1001 (NotFound)</pre></div></div>
 </section>

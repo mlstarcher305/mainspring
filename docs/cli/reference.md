@@ -3865,6 +3865,22 @@ Example, the chorus once more, a tone up:
 signalbox markers repeat-lifted
 ```
 
+### signalbox markers add-intro
+
+Add an intro made of the song's opening bars.
+
+```
+signalbox markers add-intro [--bars <integer>]
+```
+
+- `--bars` (integer): How many bars the intro takes. Default 4.
+
+Example, two bars of intro without the drums:
+
+```sh
+signalbox markers add-intro --bars 2
+```
+
 ### signalbox markers add-bridge
 
 Add a bridge before the last chorus: new bars, chords of the key and a part on every track.
@@ -3936,14 +3952,14 @@ signalbox markers stagger m1 --direction in
 
 ### signalbox markers drum-feel
 
-Put a section's drums in half time or double time.
+Put a section's drums in half time or double time, or thin them to the kick and snare.
 
 ```
 signalbox markers drum-feel <id> [--feel <string>]
 ```
 
 - `<id>` (string): The marker the section starts at.
-- `--feel` ("half" | "double"): `half` (the default) or `double`.
+- `--feel` ("half" | "double" | "simple"): `half` (the default), `double` or `simple`.
 
 Example, the chorus in half time:
 
@@ -4028,7 +4044,7 @@ signalbox markers break-before <id> [--length <string>] [--tracks <string>]
 ```
 
 - `<id>` (string): The marker the break leads into.
-- `--length` ("beat" | "bar"): How much goes silent. Default bar.
+- `--length` ("beat" | "bar" | "stop"): How much goes silent: the last `bar`, the last `beat`, or with `stop` the last bar after its first beat. Default bar.
 - `--tracks` ("all" | "drums" | "others"): What stops. Default all.
 
 Example, a bar of silence before the chorus:
@@ -4138,6 +4154,23 @@ Example, the verse plays softer:
 
 ```sh
 signalbox markers scale-velocities m1 0.8
+```
+
+### signalbox markers double-octave
+
+Double a section's parts an octave up.
+
+```
+signalbox markers double-octave <id> [--tracks <json>]
+```
+
+- `<id>` (string): The marker the section starts at.
+- `--tracks` (json): Only these tracks are doubled. Left out, every pitched MIDI track whose notes in the section average C3 (48) or higher, so the bass stays single.
+
+Example, the verse's notes get their octave above:
+
+```sh
+signalbox markers double-octave m1
 ```
 
 ### signalbox markers sketch-song

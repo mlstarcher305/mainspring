@@ -8678,6 +8678,32 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "add-intro",
+    "method": "markers.addIntro",
+    "summary": "Add an intro made of the song's opening bars.",
+    "description": "A song that starts at full strength gets a way in: its first `bars` (of the first clock) are played once more before it under a new marker named Intro, and in that copy the drum tracks and the lowest pitched part rest (their clips there are muted, as `markers.muteTrack` does), so the band comes in where the song used to start. Chords, key changes, automation and everything after move later with the song. The marker the song started with moves to where it now starts; a song without one gets a marker named Section there. Nothing is muted when that would leave the intro silent. One undo step. Refused when nothing plays in those bars or the song already starts with a section named Intro.",
+    "params": [
+      {
+        "name": "bars",
+        "flag": "bars",
+        "required": false,
+        "positional": false,
+        "type": "integer",
+        "description": "How many bars the intro takes. Default 4."
+      }
+    ],
+    "example": {
+      "name": "Two bars of intro without the drums",
+      "argv": [
+        "markers",
+        "add-intro",
+        "--bars",
+        "2"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "add-bridge",
     "method": "markers.addBridge",
     "summary": "Add a bridge before the last chorus: new bars, chords of the key and a part on every track.",
@@ -8840,8 +8866,8 @@ export const commands = [
     "namespace": "markers",
     "verb": "drum-feel",
     "method": "markers.drumFeel",
-    "summary": "Put a section's drums in half time or double time.",
-    "description": "A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.",
+    "summary": "Put a section's drums in half time or double time, or thin them to the kick and snare.",
+    "description": "A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.",
     "params": [
       {
         "name": "id",
@@ -8859,9 +8885,10 @@ export const commands = [
         "type": "string",
         "enum": [
           "half",
-          "double"
+          "double",
+          "simple"
         ],
-        "description": "`half` (the default) or `double`."
+        "description": "`half` (the default), `double` or `simple`."
       }
     ],
     "example": {
@@ -9024,7 +9051,7 @@ export const commands = [
     "verb": "break-before",
     "method": "markers.breakBefore",
     "summary": "Silence the last beat or bar before a marker, so its section lands harder.",
-    "description": "A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.",
+    "description": "A break is the oldest trick for making a chorus hit: everything stops just before it. This clears the last bar (or, with `length` `beat`, the last beat) of the first clock before the marker. With `length` `stop` the last bar keeps its first beat and the rest of it is cleared, so everyone lands on beat one together and then leaves a gap (the undo step is then named \"Stop before a section\"). `tracks` picks what stops: `all` (the default), `drums` (only trigger tracks and tracks with the Drum Machine, so the band plays on without them) or `others` (everything but the drums, which play the bar alone). Clips are cut at the edges and what lies inside is removed, as `clips.clear` does, so reverb and delay tails still ring into the gap; automation and the marker stay. One undo step. `removed` is how many clips or pieces went: 0 when nothing played there, and then no undo step is taken.",
     "params": [
       {
         "name": "id",
@@ -9042,9 +9069,10 @@ export const commands = [
         "type": "string",
         "enum": [
           "beat",
-          "bar"
+          "bar",
+          "stop"
         ],
-        "description": "How much goes silent. Default bar."
+        "description": "How much goes silent: the last `bar`, the last `beat`, or with `stop` the last bar after its first beat. Default bar."
       },
       {
         "name": "tracks",
@@ -9284,6 +9312,39 @@ export const commands = [
         "scale-velocities",
         "m1",
         "0.8"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
+    "verb": "double-octave",
+    "method": "markers.doubleOctave",
+    "summary": "Double a section's parts an octave up.",
+    "description": "A chorus that should sound bigger than the verse before it, without adding a track: every note the chosen parts play in the section gets a copy an octave above, at four fifths of its velocity. A note that already has its octave above at the same moment, or is itself the upper note of such a pair, is left alone, so calling again adds nothing. Clips are cut at the section's edges and unlinked; clips written as a pattern and looped clips stay as they are. One undo step. `notes` is how many were added: 0 when there was nothing to double, and then no undo step is taken. Refused when the marker starts no section or a named track is a drum track or holds no MIDI.",
+    "params": [
+      {
+        "name": "id",
+        "flag": "id",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The marker the section starts at."
+      },
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "Only these tracks are doubled. Left out, every pitched MIDI track whose notes in the section average C3 (48) or higher, so the bass stays single."
+      }
+    ],
+    "example": {
+      "name": "The verse's notes get their octave above",
+      "argv": [
+        "markers",
+        "double-octave",
+        "m1"
       ]
     }
   },

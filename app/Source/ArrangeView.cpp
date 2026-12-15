@@ -1481,15 +1481,17 @@ private:
                 const char* label;
                 bool bar;
                 int who;
-            } kinds[] = {{"Everything stops for a beat", false, 0},
-                         {"Everything stops for a bar", true, 0},
-                         {"The drums stop for a bar", true, 1},
-                         {"Only the drums play the bar", true, 2}};
+                bool stop;
+            } kinds[] = {{"Everything stops for a beat", false, 0, false},
+                         {"Everything stops for a bar", true, 0, false},
+                         {"Everyone hits beat one, then silence", true, 0, true},
+                         {"The drums stop for a bar", true, 1, false},
+                         {"Only the drums play the bar", true, 2, false}};
             for (const auto& kind : kinds)
-                breaks.addItem(kind.label, [safe, marker, bar = kind.bar, who = kind.who] {
+                breaks.addItem(kind.label, [safe, marker, bar = kind.bar, who = kind.who, stop = kind.stop] {
                     if (!safe) return;
                     std::string error;
-                    const int removed = safe->owner_.host_.session().breakBeforeSection(marker.id, bar, who, error);
+                    const int removed = safe->owner_.host_.session().breakBeforeSection(marker.id, bar, who, error, stop);
                     if (removed < 0) safe->owner_.host_.log(juce::String(error));
                     else if (removed == 0) safe->owner_.host_.log("Nothing plays there to stop");
                     safe->owner_.repaint();
@@ -1555,6 +1557,15 @@ private:
                     else safe->owner_.host_.log(juce::String(notes) + (factor < 1.0 ? " notes play softer" : " notes play louder"));
                     safe->owner_.repaint();
                 });
+            levels.addItem("With the parts doubled an octave up", [safe, marker] {
+                if (!safe) return;
+                std::string error;
+                const int notes = safe->owner_.host_.session().doubleSectionOctave(marker.id, {}, error);
+                if (notes < 0) safe->owner_.host_.log(juce::String(error));
+                else if (notes == 0) safe->owner_.host_.log("Nothing here is left to double");
+                else safe->owner_.host_.log(juce::String(notes) + " notes doubled an octave up");
+                safe->owner_.repaint();
+            });
             // The drums at half or twice their pace while the tempo and the other parts stay.
             levels.addSeparator();
             for (const bool half : {true, false})
@@ -1564,6 +1575,14 @@ private:
                     if (safe->owner_.host_.session().sectionDrumFeel(marker.id, half, error) < 0) safe->owner_.host_.log(juce::String(error));
                     safe->owner_.repaint();
                 });
+            levels.addItem("With only the kick and snare", [safe, marker] {
+                if (!safe) return;
+                std::string error;
+                const int clips = safe->owner_.host_.session().simplerSectionDrums(marker.id, error);
+                if (clips < 0) safe->owner_.host_.log(juce::String(error));
+                else if (clips == 0) safe->owner_.host_.log("The drums here are already down to the kick and snare");
+                safe->owner_.repaint();
+            });
             menu.addSubMenu("Play this section", levels, open && section);
         }
         }
@@ -5206,6 +5225,20 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                 safe->repaint();
             });
         m.addSubMenu("Start the song with a count-in", count, open);
+    }
+    // A way in: the song's opening bars once more before it, the drums and the bass resting.
+    {
+        juce::PopupMenu intro;
+        for (const int bars : {2, 4, 8})
+            intro.addItem(bars == 2 ? "Two bars" : bars == 4 ? "Four bars" : "Eight bars", [safe, bars] {
+                if (!safe) return;
+                std::vector<std::string> resting;
+                std::string error;
+                if (safe->host_.session().addIntro(bars, resting, error).empty()) safe->host_.log("Intro: " + juce::String(error));
+                safe->markerLane_->repaint();
+                safe->repaint();
+            });
+        m.addSubMenu("Add an intro from the opening bars", intro, open);
     }
     // Somewhere else before the last chorus: eight new bars with chords of the key and a part on every track.
     if (!host_.session().markers().empty())

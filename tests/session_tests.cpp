@@ -4809,6 +4809,15 @@ TEST_CASE("a break before a section: the bar or the beat before a marker goes si
     CHECK(!plays(kit, 7.0, 8.0));
     CHECK(plays(keys, 6.0, 7.0));
     s.undo();
+    // A stop: everyone plays the last bar's first beat and leaves the rest of it empty.
+    CHECK(s.breakBeforeSection(chorus, true, 0, error, true) == 2);
+    CHECK(s.history().undo.back() == "Stop before a section");
+    CHECK(plays(keys, 4.0, 5.0));
+    CHECK(plays(kit, 4.0, 5.0));
+    CHECK(!plays(keys, 5.0, 8.0));
+    CHECK(!plays(kit, 5.0, 8.0));
+    CHECK(plays(keys, 8.0, 9.0));
+    s.undo();
     // Only the drums play the bar.
     CHECK(s.breakBeforeSection(chorus, true, 2, error) == 1);
     CHECK(!plays(keys, 4.0, 8.0));
@@ -6725,4 +6734,193 @@ TEST_CASE("a bridge opens before the last chorus with chords of the key and a pa
     CHECK(found);
     s.undo();
     CHECK(s.markers().size() == 2);
+}
+
+TEST_CASE("a section's drums thin to the kick and snare, a pattern clip too") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string hats = s.addTrack("trigger", "Hats");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) clock = t.clock;
+    std::vector<ClipNote> beat, ticks;
+    for (int e = 0; e < 32; ++e) {
+        if (e % 2 == 0) beat.push_back(ClipNote{e * 0.5, 0.25, e % 4 == 0 ? 36 : 38, 0.8f});
+        beat.push_back(ClipNote{e * 0.5, 0.25, 42, 0.6f});
+        ticks.push_back(ClipNote{e * 0.5, 0.25, 42, 0.6f});
+    }
+    s.addMidiClip(kit, 0.0, 16.0, beat);
+    s.addMidiClip(hats, 0.0, 16.0, ticks);
+    s.addMidiClip(keys, 0.0, 16.0, {ClipNote{0.0, 16.0, 60, 0.8f}});
+    s.addMarker(0.0, "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    s.addMarker(s.secondsAt(clock, 16.0), "End");
+    CHECK(s.simplerSectionDrums("nothing", error) == -1);
+    const size_t steps = s.history().undo.size();
+
+    // The kit loses its hats in the chorus; the hats track would fall silent, so it stays.
+    REQUIRE(s.simplerSectionDrums(chorus, error) == 1);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Simpler drums");
+    for (const auto& t : s.state().tracks) {
+        if (t.id == hats) CHECK(t.clips.size() == 1);
+        if (t.id == keys) CHECK(t.clips.size() == 1);
+        if (t.id != kit) continue;
+        REQUIRE(t.clips.size() == 2);
+        for (const auto& c : t.clips) {
+            int heard = 0, hat = 0;
+            for (const auto& n : c.notes)
+                if (n.start >= c.offset - 1e-6 && n.start < c.offset + c.length - 1e-6) {
+                    ++heard;
+                    if (n.pitch == 42) ++hat;
+                }
+            if (c.start < 4.0) {
+                CHECK(heard == 24);
+                CHECK(hat == 16);
+            } else {
+                CHECK(c.start == doctest::Approx(8.0));
+                CHECK(heard == 8);
+                CHECK(hat == 0);
+            }
+        }
+    }
+    // Already thin: nothing to do and no undo step.
+    CHECK(s.simplerSectionDrums(chorus, error) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    for (const auto& t : s.state().tracks)
+        if (t.id == kit) CHECK(t.clips.size() == 1);
+
+    // A beat written as a pattern becomes plain notes where it is thinned.
+    const std::string pat = s.addMidiClip(hats, 16.0, 8.0, {});
+    REQUIRE(s.setClipPattern(hats, pat, "[bd,hh] hh [sd,hh] hh", 4.0, error));
+    const std::string last = s.addMarker(s.secondsAt(clock, 24.0), "After");
+    std::string end;
+    for (const auto& m : s.markers())
+        if (m.name == "End") end = m.id;
+    REQUIRE(s.simplerSectionDrums(end, error) == 1);
+    for (const auto& t : s.state().tracks)
+        if (t.id == hats)
+            for (const auto& c : t.clips)
+                if (c.id == pat) {
+                    CHECK(c.pattern.empty());
+                    CHECK(c.notes.size() == 4);
+                }
+    (void)last;
+}
+
+TEST_CASE("a section's parts are doubled an octave up, the bass and the drums left single") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    std::vector<ClipNote> chords, low, hits;
+    for (int q = 0; q < 16; q += 4) {
+        chords.push_back(ClipNote{double(q), 4.0, 60, 0.8f});
+        chords.push_back(ClipNote{double(q), 4.0, 64, 0.8f});
+        low.push_back(ClipNote{double(q), 4.0, 36, 0.8f});
+        hits.push_back(ClipNote{double(q), 0.25, 36, 0.8f});
+    }
+    s.addMidiClip(keys, 0.0, 16.0, chords);
+    s.addMidiClip(bass, 0.0, 16.0, low);
+    s.addMidiClip(kit, 0.0, 16.0, hits);
+    s.addMarker(0.0, "Verse");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 8.0), "Chorus");
+    CHECK(s.doubleSectionOctave("nothing", {}, error) == -1);
+    CHECK(s.doubleSectionOctave(chorus, {kit}, error) == -1);
+    const size_t steps = s.history().undo.size();
+
+    REQUIRE(s.doubleSectionOctave(chorus, {}, error) == 4);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Octave doubling");
+    for (const auto& t : s.state().tracks) {
+        if (t.id != keys) {
+            CHECK(t.clips.size() == 1);
+            continue;
+        }
+        REQUIRE(t.clips.size() == 2);
+        for (const auto& c : t.clips) {
+            int heard = 0, high = 0;
+            for (const auto& n : c.notes)
+                if (n.start >= c.offset - 1e-6 && n.start < c.offset + c.length - 1e-6) {
+                    ++heard;
+                    if (n.pitch >= 72) {
+                        ++high;
+                        CHECK(n.velocity == doctest::Approx(0.64f));
+                    }
+                }
+            CHECK(heard == (c.start < 4.0 ? 4 : 8));
+            CHECK(high == (c.start < 4.0 ? 0 : 4));
+        }
+    }
+    // A second run finds every note paired and takes no undo step.
+    CHECK(s.doubleSectionOctave(chorus, {}, error) == 0);
+    CHECK(s.history().undo.size() == steps + 1);
+    // The bass only when it is asked for by name.
+    CHECK(s.doubleSectionOctave(chorus, {bass}, error) == 2);
+    s.undo();
+    s.undo();
+    for (const auto& t : s.state().tracks) CHECK(t.clips.size() == 1);
+}
+
+TEST_CASE("an intro is the song's opening bars once more, without the drums and the bass") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string clock = s.state().tracks.front().clock;
+    std::string error;
+    std::vector<std::string> out;
+    CHECK(s.addIntro(4, out, error).empty());  // nothing plays yet
+    s.addMidiClip(keys, 0.0, 32.0, {ClipNote{0.0, 4.0, 60, 0.8f}, ClipNote{16.0, 4.0, 64, 0.8f}});
+    s.addMidiClip(bass, 0.0, 32.0, {ClipNote{0.0, 4.0, 36, 0.8f}});
+    s.addMidiClip(kit, 0.0, 32.0, {ClipNote{0.0, 0.25, 36, 0.8f}});
+    const std::string verse = s.addMarker(0.0, "Verse");
+    CHECK(s.addIntro(40, out, error).empty());
+    const size_t steps = s.history().undo.size();
+
+    const std::string intro = s.addIntro(4, out, error);
+    REQUIRE(!intro.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Add an intro");
+    CHECK(out == std::vector<std::string>{kit, bass});
+    REQUIRE(s.markers().size() == 2);
+    for (const auto& m : s.markers()) {
+        if (m.id == intro) {
+            CHECK(m.name == "Intro");
+            CHECK(m.seconds == doctest::Approx(0.0));
+        }
+        if (m.id == verse) CHECK(m.seconds == doctest::Approx(s.secondsAt(clock, 16.0)));
+    }
+    // Each track: a piece over the intro, muted on the kit and the bass, and the song after it.
+    for (const auto& t : s.state().tracks) {
+        double end = 0.0;
+        for (const auto& c : t.clips) {
+            end = std::max(end, c.start + c.length);
+            if (c.start < 16.0 - 1e-6) {
+                CHECK(c.start + c.length <= 16.0 + 1e-6);
+                CHECK(c.muted == (t.id != keys));
+            } else {
+                CHECK(!c.muted);
+            }
+        }
+        CHECK(end == doctest::Approx(48.0));
+    }
+    // A song that starts with an intro does not get another.
+    CHECK(s.addIntro(4, out, error).empty());
+    s.undo();
+    CHECK(s.markers().size() == 1);
+    for (const auto& t : s.state().tracks) CHECK(t.clips.size() == 1);
 }
