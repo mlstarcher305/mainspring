@@ -5318,6 +5318,37 @@ export const tools = [
     }
   },
   {
+    "name": "project_fromChart",
+    "method": "project.fromChart",
+    "description": "Sketch a whole song from a chord chart, on the tracks that are there.\n\nOne call from a chart to something to listen to, as a single undo step (\"Song from a chart\"). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. Set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs the key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (The band template plays a song of six sections): {\"text\":\"Intro:\\nG | C\\nVerse:\\nG | Em | C | D\\nChorus:\\nC | D | G | Em\\nVerse:\\nG | Em | C | D\\nChorus:\\nC | D | G | Em\\nOutro:\\nC | G\"}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000,
+          "description": "The chart, a row or a section name per line."
+        },
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The clock whose chords to write. Default: the first clock."
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "project_new",
     "method": "project.new",
     "description": "Start a new project: empty, or from a template.\n\nWith no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1006 Failed; 1010 Show-safe mode is on.",

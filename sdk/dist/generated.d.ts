@@ -3329,6 +3329,46 @@ export type ProjectFinishResult = {
     }>;
     text: string;
 };
+/** Parameters of project.fromChart. */
+export interface ProjectFromChartParams {
+    /** The chart, a row or a section name per line. */
+    text: string;
+    /** The clock whose chords to write. Default: the first clock. */
+    clock?: ClockId;
+}
+/** Result of project.fromChart. */
+export type ProjectFromChartResult = {
+    clock: ClockId;
+    /** The markers made for the named sections, in order. Empty when the chart names none. */
+    markers: Marker[];
+    /** The part each track got. */
+    parts: Array<{
+        track: TrackId;
+        part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat";
+    }>;
+    /** The quarter of the clock where the chart ends. */
+    end: number;
+    /** What was done, in order. */
+    steps: Array<{
+        step: "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels";
+        /** The method that does this step on its own. */
+        method: string;
+        /** How much it changed, as that method counts. */
+        count: number;
+    }>;
+    findings: Array<{
+        kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre";
+        text: string;
+        /** The method that usually deals with it. */
+        method: string | null;
+        track?: TrackId;
+        tracks?: TrackId[];
+        clock?: ClockId;
+        marker?: string | null;
+        percent?: number;
+    }>;
+    text: string;
+};
 /** Parameters of project.new. */
 export interface ProjectNewParams {
     /** A template's id from project.templates. Leave out for an empty project. */
@@ -6325,6 +6365,10 @@ export interface Methods {
         params: Record<string, never>;
         result: ProjectFinishResult;
     };
+    "project.fromChart": {
+        params: ProjectFromChartParams;
+        result: ProjectFromChartResult;
+    };
     "project.new": {
         params: ProjectNewParams;
         result: ProjectNewResult;
@@ -8472,6 +8516,12 @@ export declare class GeneratedApi {
          * Errors: ShowLocked.
          */
         finish: () => Promise<ProjectFinishResult>;
+        /**
+         * Sketch a whole song from a chord chart, on the tracks that are there.
+         * One call from a chart to something to listen to, as a single undo step ("Song from a chart"). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. Set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs the key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        fromChart: (params: ProjectFromChartParams) => Promise<ProjectFromChartResult>;
         /**
          * Start a new project: empty, or from a template.
          * With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.

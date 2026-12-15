@@ -491,7 +491,7 @@ void SessionApi::bindMarkers() {
     api_.on("project.review", [review](const json&, CallContext&) { return review(); });
     // The finishing touches a sketch still lacks, in one undo step: only what the review and the tools' own
     // looks say is still to do, so a second call changes nothing.
-    api_.on("project.finish", [this, review](const json&, CallContext&) {
+    const auto finish = [this, review]() -> json {
         const json before = review();
         const auto found = [&](const char* kind) {
             for (const auto& f : before["findings"])
@@ -527,6 +527,48 @@ void SessionApi::bindMarkers() {
         json after = review();
         after["steps"] = steps;
         return after;
+    };
+    api_.on("project.finish", [finish](const json&, CallContext&) { return finish(); });
+    // From a chord chart to a whole song on the tracks that are there, in one undo step: the chart and its
+    // sections, a part on every track, the parts sitting out by section name, and the finishing touches.
+    api_.on("project.fromChart", [this, find, finish](const json& p, CallContext&) {
+        const SessionState state = session_.state();
+        if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
+        const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
+        bool canPlay = false;
+        for (const auto& t : state.tracks) {
+            if (t.clock != clockId) continue;
+            if (!t.clips.empty())
+                throw ApiError(errc::InvalidValue, t.name + " already has clips: a song is sketched on empty tracks (clocks.writeChart writes a chart alone)",
+                               json{{"track", t.id}});
+            canPlay = canPlay || t.holdsType("midi");
+        }
+        if (!canPlay) throw ApiError(errc::InvalidValue, "No track on clock " + clockId + " holds MIDI clips: add tracks, or start from a template", json{{"clock", clockId}});
+        const std::string text = p["text"].get<std::string>();
+        std::string error;
+        std::vector<std::string> ids;
+        double end = 0.0;
+        if (!session_.writeChordChart(clockId, text, 0.0, ids, end, error, false)) throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});
+        session_.beginEdit("Song from a chart");
+        const bool written = session_.writeChordChart(clockId, text, 0.0, ids, end, error);
+        json parts = json::array();
+        json done;
+        if (written) {
+            std::string ignored;
+            for (const auto& w : session_.partsFromChords(clockId, -1.0, -1.0, ignored)) parts.push_back({{"track", w.track}, {"part", w.part}});
+            std::vector<Session::SectionSitOut> rows;
+            session_.arrangeBySectionNames(rows, ignored);
+            done = finish();
+        }
+        session_.endEdit();
+        if (!written) throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});
+        json made = json::array();
+        for (const auto& id : ids) made.push_back(markerJson(find(id)));
+        done["clock"] = clockId;
+        done["markers"] = made;
+        done["parts"] = parts;
+        done["end"] = end;
+        return done;
     });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {
         MarkerInfo m = find(p["id"].get<std::string>());

@@ -5489,6 +5489,39 @@ export const commands = [
   },
   {
     "namespace": "project",
+    "verb": "from-chart",
+    "method": "project.fromChart",
+    "summary": "Sketch a whole song from a chord chart, on the tracks that are there.",
+    "description": "One call from a chart to something to listen to, as a single undo step (\"Song from a chart\"). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. Set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs the key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read.",
+    "params": [
+      {
+        "name": "text",
+        "flag": "text",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "description": "The chart, a row or a section name per line."
+      },
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The clock whose chords to write. Default: the first clock."
+      }
+    ],
+    "example": {
+      "name": "The band template plays a song of six sections",
+      "argv": [
+        "project",
+        "from-chart",
+        "Intro:\nG | C\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nOutro:\nC | G"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
     "verb": "new",
     "method": "project.new",
     "summary": "Start a new project: empty, or from a template.",

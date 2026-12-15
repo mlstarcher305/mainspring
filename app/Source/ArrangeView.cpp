@@ -5275,6 +5275,18 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
             else safe->host_.log("Made " + juce::String(changes) + (changes == 1 ? " change" : " changes") + " to the verses and the last chorus");
             safe->repaint();
         });
+    // Before anything is written: the chord chart on the clipboard becomes a whole song on the tracks that are there.
+    {
+        bool blank = !state_.tracks.empty();
+        for (const auto& t : state_.tracks) blank = blank && t.clips.empty();
+        if (blank)
+            m.addItem("Sketch a song from the chord chart on the clipboard", open && juce::SystemClipboard::getTextFromClipboard().containsNonWhitespaceChars(),
+                      false, [safe] {
+                          if (!safe) return;
+                          safe->host_.songFromChart(juce::SystemClipboard::getTextFromClipboard());
+                          safe->repaint();
+                      });
+    }
     // Everything the review would still ask for that has one plain answer: fills, crashes, levels, an ending, a first mix.
     if (!host_.session().markers().empty())
         m.addItem("Give the song its finishing touches", open, false, [safe] {

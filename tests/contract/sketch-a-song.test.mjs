@@ -319,3 +319,38 @@ test('the guide\'s finishing touches in one call: every step once, nothing the s
     const back = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
     for (const kind of ['noFills', 'abruptEnd', 'evenFaders', 'allCentre']) assert.ok(back.includes(kind), kind);
   }));
+
+test('the guide\'s one call from a chart to a song: sections, parts, finishing touches, one undo step', () =>
+  withServer([], async (s) => {
+    const chart = ['Intro:', 'G | C', 'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em',
+                   'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em', 'Outro:', 'C | G'].join('\n');
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.setKey', { clock, root: 7, scale: 'major' });
+    const steps = (await ok(s, 'project.history', {})).undo.length;
+    // A chart that cannot be read changes nothing and takes no undo step.
+    assert.equal((await s.rpc('project.fromChart', { text: 'Verse:' })).error?.code, 1004);
+    assert.equal((await s.rpc('project.fromChart', { text: 'G | Xyz' })).error?.code, 1004);
+    assert.equal((await ok(s, 'project.history', {})).undo.length, steps);
+
+    const song = await ok(s, 'project.fromChart', { text: chart });
+    assert.equal(song.clock, clock);
+    assert.deepEqual(song.markers.map((m) => m.name), ['Intro', 'Verse', 'Chorus', 'Verse', 'Chorus', 'Outro']);
+    assert.deepEqual(song.parts.map((x) => x.part).sort(), ['bassFifths', 'beat', 'chords', 'line', 'strum']);
+    assert.equal(song.end, 80);
+    assert.deepEqual(song.steps.map((x) => x.step), ['setApart', 'fills', 'crashes', 'ending', 'dynamics', 'pans', 'levels']);
+    assert.deepEqual(song.findings.map((f) => f.kind).sort(), ['emptyTracks', 'noTune']);
+    const history = (await ok(s, 'project.history', {})).undo;
+    assert.equal(history.length, steps + 1);
+    assert.equal(history.at(-1), 'Song from a chart');
+    // The intro is thinner than the first chorus, and the song runs two bars past the chart for its ending.
+    const outline = await ok(s, 'markers.outline', { clock });
+    assert.ok(outline.sections[0].tracks.length < outline.sections[2].tracks.length);
+
+    // It is for empty tracks: a second call is refused, and one undo clears the song.
+    assert.equal((await s.rpc('project.fromChart', { text: chart })).error?.code, 1004);
+    await ok(s, 'project.undo', {});
+    const tracks = await Promise.all((await ok(s, 'tracks.list', {})).tracks.map((t) => ok(s, 'tracks.get', { track: t.id })));
+    assert.ok(tracks.every((t) => t.clips.length === 0));
+    assert.equal((await ok(s, 'markers.list', {})).markers.length, 0);
+  }));

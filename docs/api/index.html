@@ -251,6 +251,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.describe">project.describe</a>
 <a href="#project.review">project.review</a>
 <a href="#project.finish">project.finish</a>
+<a href="#project.fromChart">project.fromChart</a>
 <a href="#project.new">project.new</a>
 <a href="#project.templates">project.templates</a>
 <a href="#project.saveTemplate">project.saveTemplate</a>
@@ -12885,6 +12886,161 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   ],
   &quot;text&quot;: &quot;- Vocal has no clips.\n- No part on clock A carries a tune: the parts above the bass play chords or long notes.&quot;
 }</pre></div></div>
+</section>
+<section class="m" id="project.fromChart"><h3>project.fromChart</h3><p class="sum">Sketch a whole song from a chord chart, on the tracks that are there.</p>
+<p class="desc">One call from a chart to something to listen to, as a single undo step (&quot;Song from a chart&quot;). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. Set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs the key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span><span class="tag">sends track.changed</span><span class="tag">sends markers.changed</span><span class="tag">sends clocks.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>text</code> <span class="req">required</span></td><td><code>string</code></td><td>The chart, a row or a section name per line. <span style="color:var(--muted)">(1 to 20000 characters)</span></td></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock whose chords to write. Default: the first clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; /** The markers made for the named sections, in order. Empty when the chart names none. */ markers: Marker[]; /** The part each track got. */ parts: Array&lt;{ track: TrackId; part: &quot;chords&quot; | &quot;arpeggio&quot; | &quot;melody&quot; | &quot;strum&quot; | &quot;line&quot; | &quot;bassFifths&quot; | &quot;beat&quot;; }&gt;; /** The quarter of the clock where the chart ends. */ end: number; /** What was done, in order. */ steps: Array&lt;{ step: &quot;setApart&quot; | &quot;fills&quot; | &quot;crashes&quot; | &quot;ending&quot; | &quot;dynamics&quot; | &quot;pans&quot; | &quot;levels&quot;; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }&gt;; findings: Array&lt;{ kind: &quot;noInstrument&quot; | &quot;mutedTrack&quot; | &quot;emptyTracks&quot; | &quot;noKey&quot; | &quot;noChords&quot; | &quot;outOfKey&quot; | &quot;noBass&quot; | &quot;lowClash&quot; | &quot;noTune&quot; | &quot;flatDynamics&quot; | &quot;noSections&quot; | &quot;emptySection&quot; | &quot;sameThroughout&quot; | &quot;noFills&quot; | &quot;abruptEnd&quot; | &quot;abruptStart&quot; | &quot;sameVerses&quot; | &quot;evenSections&quot; | &quot;evenFaders&quot; | &quot;allCentre&quot;; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }&gt;; text: string; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The band template plays a song of six sections <span style="font-weight:400">(after project.new, clocks.setKey)</span></div>
+<pre>await ms.project.fromChart({ text: &quot;Intro:\nG | C\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nOutro:\nC | G&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.fromChart&quot;,
+  &quot;params&quot;: {
+    &quot;text&quot;: &quot;Intro:\nG | C\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nOutro:\nC | G&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: &quot;A&quot;,
+  &quot;end&quot;: 80,
+  &quot;findings&quot;: [
+    {
+      &quot;kind&quot;: &quot;emptyTracks&quot;,
+      &quot;method&quot;: &quot;tracks.removeEmpty&quot;,
+      &quot;text&quot;: &quot;Vocal has no clips.&quot;,
+      &quot;tracks&quot;: [
+        &quot;t6&quot;
+      ]
+    },
+    {
+      &quot;clock&quot;: &quot;A&quot;,
+      &quot;kind&quot;: &quot;noTune&quot;,
+      &quot;method&quot;: &quot;clips.fromChords&quot;,
+      &quot;text&quot;: &quot;No part on clock A carries a tune: the parts above the bass play chords or long notes.&quot;
+    }
+  ],
+  &quot;markers&quot;: [
+    {
+      &quot;colour&quot;: 0,
+      &quot;end&quot;: null,
+      &quot;id&quot;: &quot;m1&quot;,
+      &quot;name&quot;: &quot;Intro&quot;,
+      &quot;seconds&quot;: 0
+    },
+    {
+      &quot;colour&quot;: 1,
+      &quot;end&quot;: null,
+      &quot;id&quot;: &quot;m2&quot;,
+      &quot;name&quot;: &quot;Verse&quot;,
+      &quot;seconds&quot;: 4.363636363636363
+    },
+    {
+      &quot;colour&quot;: 2,
+      &quot;end&quot;: null,
+      &quot;id&quot;: &quot;m3&quot;,
+      &quot;name&quot;: &quot;Chorus&quot;,
+      &quot;seconds&quot;: 13.090909090909092
+    },
+    {
+      &quot;colour&quot;: 1,
+      &quot;end&quot;: null,
+      &quot;id&quot;: &quot;m4&quot;,
+      &quot;name&quot;: &quot;Verse&quot;,
+      &quot;seconds&quot;: 21.818181818181817
+    },
+    {
+      &quot;colour&quot;: 2,
+      &quot;end&quot;: null,
+      &quot;id&quot;: &quot;m5&quot;,
+      &quot;name&quot;: &quot;Chorus&quot;,
+      &quot;seconds&quot;: 30.545454545454547
+    },
+    {
+      &quot;colour&quot;: 3,
+      &quot;end&quot;: null,
+      &quot;id&quot;: &quot;m6&quot;,
+      &quot;name&quot;: &quot;Outro&quot;,
+      &quot;seconds&quot;: 39.27272727272727
+    }
+  ],
+  &quot;parts&quot;: [
+    {
+      &quot;part&quot;: &quot;chords&quot;,
+      &quot;track&quot;: &quot;t4&quot;
+    },
+    {
+      &quot;part&quot;: &quot;strum&quot;,
+      &quot;track&quot;: &quot;t3&quot;
+    },
+    {
+      &quot;part&quot;: &quot;line&quot;,
+      &quot;track&quot;: &quot;t5&quot;
+    },
+    {
+      &quot;part&quot;: &quot;bassFifths&quot;,
+      &quot;track&quot;: &quot;t2&quot;
+    },
+    {
+      &quot;part&quot;: &quot;beat&quot;,
+      &quot;track&quot;: &quot;t1&quot;
+    }
+  ],
+  &quot;steps&quot;: [
+    {
+      &quot;count&quot;: 7,
+      &quot;method&quot;: &quot;markers.varyByName&quot;,
+      &quot;step&quot;: &quot;setApart&quot;
+    },
+    {
+      &quot;count&quot;: 4,
+      &quot;method&quot;: &quot;markers.fillBefore&quot;,
+      &quot;step&quot;: &quot;fills&quot;
+    },
+    {
+      &quot;count&quot;: 4,
+      &quot;method&quot;: &quot;markers.crash&quot;,
+      &quot;step&quot;: &quot;crashes&quot;
+    },
+    {
+      &quot;count&quot;: 5,
+      &quot;method&quot;: &quot;clips.addEnding&quot;,
+      &quot;step&quot;: &quot;ending&quot;
+    },
+    {
+      &quot;count&quot;: 337,
+      &quot;method&quot;: &quot;markers.dynamicsByName&quot;,
+      &quot;step&quot;: &quot;dynamics&quot;
+    },
+    {
+      &quot;count&quot;: 2,
+      &quot;method&quot;: &quot;tracks.spreadPans&quot;,
+      &quot;step&quot;: &quot;pans&quot;
+    },
+    {
+      &quot;count&quot;: 4,
+      &quot;method&quot;: &quot;tracks.roughLevels&quot;,
+      &quot;step&quot;: &quot;levels&quot;
+    }
+  ],
+  &quot;text&quot;: &quot;- Vocal has no clips.\n- No part on clock A carries a tune: the parts above the bass play chords or long notes.&quot;
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A chart with no chords is refused <span style="font-weight:400">(after project.new, clocks.setKey)</span></div>
+<pre>await ms.project.fromChart({ text: &quot;Verse:&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.fromChart&quot;,
+  &quot;params&quot;: {
+    &quot;text&quot;: &quot;Verse:&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
 <section class="m" id="project.new"><h3>project.new</h3><p class="sum">Start a new project: empty, or from a template.</p>
 <p class="desc">With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.</p>

@@ -2326,6 +2326,34 @@ Example, a song sketched from a chart gets fills, an ending, levels and a first 
 signalbox project finish
 ```
 
+### signalbox project from-chart
+
+Sketch a whole song from a chord chart, on the tracks that are there.
+
+```
+signalbox project from-chart <text> [--clock <string>]
+```
+
+- `<text>` (string): The chart, a row or a section name per line.
+- `--clock` (string): The clock whose chords to write. Default: the first clock.
+
+Example, the band template plays a song of six sections:
+
+```sh
+signalbox project from-chart 'Intro:
+G | C
+Verse:
+G | Em | C | D
+Chorus:
+C | D | G | Em
+Verse:
+G | Em | C | D
+Chorus:
+C | D | G | Em
+Outro:
+C | G'
+```
+
 ### signalbox project new
 
 Start a new project: empty, or from a template.

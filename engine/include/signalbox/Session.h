@@ -1636,8 +1636,9 @@ public:
     // markers' ids and `end` the quarter where the chart ends. False with
     // `error` when the clock is unknown, the chart has no chords, or a word
     // in a row of chords is not a chord.
+    // With `apply` false the chart is only read: true when it could be written, and nothing changes.
     bool writeChordChart(const std::string& clock, const std::string& text, double at, std::vector<std::string>& markers, double& end,
-                         std::string& error);
+                         std::string& error, bool apply = true);
     bool removeMarker(const std::string& id);
     // Bumped by every marker change (to notice them without a listener).
     uint64_t markersGeneration() const { return markersGen_; }

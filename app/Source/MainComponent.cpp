@@ -1671,6 +1671,18 @@ void MainComponent::finishSong() {
     }
 }
 
+void MainComponent::songFromChart(const juce::String& chart) {
+    if (!api_) return;
+    try {
+        api::CallContext ctx;
+        const api::json made = api_->api().call("project.fromChart", api::json{{"text", chart.toStdString()}}, ctx);
+        const int sections = static_cast<int>(made["markers"].size()), parts = static_cast<int>(made["parts"].size());
+        log("Sketched a song: " + juce::String(sections) + (sections == 1 ? " section, " : " sections, ") + juce::String(parts) + (parts == 1 ? " part" : " parts"));
+    } catch (const std::exception& e) {
+        log("Song from a chart: " + juce::String(e.what()));
+    }
+}
+
 void MainComponent::exportMix(double fromSeconds, double toSeconds, const juce::String& part) {
     if (session_->exportStatus().running) {
         session_->cancelExport();
