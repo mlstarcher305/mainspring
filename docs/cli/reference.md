@@ -3665,6 +3665,22 @@ Example, the bells come in at bar 3:
 signalbox markers from-clips
 ```
 
+### signalbox markers name-by-parts
+
+Name sections that only have letters, from how many tracks play in each.
+
+```
+signalbox markers name-by-parts [--clock <string>]
+```
+
+- `--clock` (string): The clock whose bars are counted. The first clock when left out.
+
+Example, the drums alone, then everyone:
+
+```sh
+signalbox markers name-by-parts
+```
+
 ### signalbox markers form
 
 Read the song's sections back as text.

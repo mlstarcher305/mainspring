@@ -1403,6 +1403,15 @@ public:
     // new markers' ids in order; empty with `error` when the song has markers
     // already, holds no clips, or the same tracks play from start to end.
     std::vector<std::string> markSectionsFromClips(const std::string& clock, std::string& error);
+    // Gives sections that have only a letter (or "Section 3", "Marker 2") a
+    // name from how many tracks play in them, read on `clock`: the fullest
+    // are "Chorus", thinner ones "Verse", a thinner first section "Intro", a
+    // thinner last one "Outro", and a middle section with half the tracks or
+    // fewer after a chorus "Breakdown". Markers with a name of their own keep
+    // it. Same name, same colour. One undo step. Returns the ids of the
+    // markers renamed; empty with `error` when there are fewer than two
+    // sections, every section has as many tracks, or every one has a name.
+    std::vector<std::string> nameSectionsByParts(const std::string& clock, std::string& error);
     // Lays a song's form out as markers: one at the start of each section of
     // `text` (see parseSongForm in SongForm.h), counted in bars of `clock`
     // from the bar line at or after `atSeconds`, and one named "End" where the

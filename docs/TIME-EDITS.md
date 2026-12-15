@@ -216,6 +216,14 @@ verse that comes back shows as one, and a stretch of silence gets no marker. Ren
 section tool on a marker's menu works from there. Over the API this is `markers.fromClips {clock?}`; it is
 refused when the same tracks play from start to end.
 
+**Name the sections by how full they are**, on the same menu once there are two markers or more, makes a
+first guess at those names. The sections with the most tracks playing become Chorus and thinner ones Verse;
+a thinner first section is the Intro, a thinner last one the Outro, and a section in the middle with half
+the tracks or fewer, after a chorus, a Breakdown. Only sections with a letter for a name (or "Section 3",
+"Marker 2") are renamed, so a name you chose stays, and sections of one name share a colour. It is one undo
+step and a guess to correct by renaming. Over the API this is `markers.nameByParts {clock?}`, which returns
+the markers it renamed; it is refused when every section has a name or as many tracks play in each.
+
 Once there are markers, the same menu has **Edit the song's sections...**: the form the markers make now is
 already in the box (`Intro 4 | Verse 8 | Chorus 8`), so making the second verse twice as long or adding a
 bridge is a matter of changing the text. It is written again from the first marker and replaces every marker there was. Only the markers move;

@@ -304,6 +304,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#markers.add">markers.add</a>
 <a href="#markers.writeForm">markers.writeForm</a>
 <a href="#markers.fromClips">markers.fromClips</a>
+<a href="#markers.nameByParts">markers.nameByParts</a>
 <a href="#markers.form">markers.form</a>
 <a href="#markers.outline">markers.outline</a>
 <a href="#markers.update">markers.update</a>
@@ -14482,6 +14483,51 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;jsonrpc&quot;: &quot;2.0&quot;,
   &quot;id&quot;: 1,
   &quot;method&quot;: &quot;markers.fromClips&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="markers.nameByParts"><h3>markers.nameByParts</h3><p class="sum">Name sections that only have letters, from how many tracks play in each.</p>
+<p class="desc">The step after `markers.fromClips`, or for markers dropped in without names: a section whose name is a single letter, `Section 3` or `Marker 2` gets a name from how full it is on the clock. The sections with the most tracks playing become `Chorus`, thinner ones `Verse`, a thinner first section `Intro`, a thinner last one `Outro`, and a section in the middle with half the tracks or fewer, after a chorus, `Breakdown`. A marker with a name somebody chose keeps it, and markers of one name share a colour. It is a first guess to correct with `markers.update`; the names then steer `markers.arrangeByName`, `markers.fillSections` and the chord chart. One undo step. Refused when there are fewer than two sections, when every section already has a name, or when as many tracks play in every section.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends markers.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock whose bars are counted. The first clock when left out. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; /** The markers that were renamed, in order. */ markers: Marker[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The drums alone, then everyone <span style="font-weight:400">(after tracks.add, clips.addMidi, clips.addMidi, markers.fromClips)</span></div>
+<pre>await ms.markers.nameByParts();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.nameByParts&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;markers&quot;: [
+    {
+      &quot;colour&quot;: 0,
+      &quot;end&quot;: null,
+      &quot;id&quot;: &quot;m1&quot;,
+      &quot;name&quot;: &quot;Intro&quot;,
+      &quot;seconds&quot;: 0
+    },
+    {
+      &quot;colour&quot;: 2,
+      &quot;end&quot;: null,
+      &quot;id&quot;: &quot;m2&quot;,
+      &quot;name&quot;: &quot;Chorus&quot;,
+      &quot;seconds&quot;: 4
+    }
+  ]
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A song without sections is refused</div>
+<pre>await ms.markers.nameByParts();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;markers.nameByParts&quot;,
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

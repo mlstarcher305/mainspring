@@ -16377,6 +16377,78 @@ await ms.markers.fromClips();
 // error 1004
 ```
 
+### markers.nameByParts
+
+Name sections that only have letters, from how many tracks play in each. The step after `markers.fromClips`, or for markers dropped in without names: a section whose name is a single letter, `Section 3` or `Marker 2` gets a name from how full it is on the clock. The sections with the most tracks playing become `Chorus`, thinner ones `Verse`, a thinner first section `Intro`, a thinner last one `Outro`, and a section in the middle with half the tracks or fewer, after a chorus, `Breakdown`. A marker with a name somebody chose keeps it, and markers of one name share a colour. It is a first guess to correct with `markers.update`; the names then steer `markers.arrangeByName`, `markers.fillSections` and the chord chart. One undo step. Refused when there are fewer than two sections, when every section already has a name, or when as many tracks play in every section.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `clock` | `ClockId` | no | The clock whose bars are counted. The first clock when left out. (1 to 64 characters) |
+
+Result: `{ clock: ClockId; /** The markers that were renamed, in order. */ markers: Marker[]; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `markers.changed`
+
+Example, The drums alone, then everyone (after tracks.add, clips.addMidi, clips.addMidi, markers.fromClips):
+
+```ts
+await ms.markers.nameByParts();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.nameByParts",
+  "params": {}
+}
+```
+
+```json
+{
+  "clock": "a",
+  "markers": [
+    {
+      "colour": 0,
+      "end": null,
+      "id": "m1",
+      "name": "Intro",
+      "seconds": 0
+    },
+    {
+      "colour": 2,
+      "end": null,
+      "id": "m2",
+      "name": "Chorus",
+      "seconds": 4
+    }
+  ]
+}
+```
+
+Example, A song without sections is refused:
+
+```ts
+await ms.markers.nameByParts();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.nameByParts",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### markers.form
 
 Read the song's sections back as text. The markers as a form, `Intro 4 | Verse 8 | Chorus 8`: each marker's name and how many bars of the clock lie between it and the next marker (to the nearest bar, one at least). A last marker named `End` closes the form and is not a section; without one, the last section runs to the end of the last clip, and has no number when nothing follows its marker. Change the text and hand it to `markers.writeForm` with `at` to lay the song out again. Changes nothing. `text` is empty when the project has no markers.

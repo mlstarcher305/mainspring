@@ -1590,6 +1590,13 @@ describe("markers.fromClips", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.fromClips", { notAParam: 1 }, -32602)));
 });
 
+describe("markers.nameByParts", () => {
+  test("example: The drums alone, then everyone", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Keys","clock":"a"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16,"notes":[{"start":0,"length":1,"pitch":60}]}},{"method":"clips.addMidi","params":{"track":"t3","start":8,"length":8,"notes":[{"start":0,"length":1,"pitch":64}]}},{"method":"markers.fromClips","params":{}}], (s) => expectResult(s, "markers.nameByParts", {}, {"clock":"a","markers":[{"colour":0,"end":null,"id":"m1","name":"Intro","seconds":0},{"colour":2,"end":null,"id":"m2","name":"Chorus","seconds":4}]}, ["/markers/0/name","/markers/1/name"])));
+  test("emits markers.changed", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Keys","clock":"a"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16,"notes":[{"start":0,"length":1,"pitch":60}]}},{"method":"clips.addMidi","params":{"track":"t3","start":8,"length":8,"notes":[{"start":0,"length":1,"pitch":64}]}},{"method":"markers.fromClips","params":{}}], (s) => expectEvent(s, "markers.nameByParts", {}, "markers.changed")));
+  test("example: A song without sections is refused", () => withServer([], (s) => expectError(s, "markers.nameByParts", {}, 1004)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.nameByParts", { notAParam: 1 }, -32602)));
+});
+
 describe("markers.form", () => {
   test("example: Two sections and an End marker at 120 BPM in 4/4", () => withServer([{"method":"markers.add","params":{"seconds":2,"name":"Verse"}},{"method":"markers.add","params":{"seconds":10,"name":"Chorus"}},{"method":"markers.add","params":{"seconds":26,"name":"End"}}], (s) => expectResult(s, "markers.form", {}, {"clock":"a","text":"Verse 4 | Chorus 8","at":2}, ["/clock","/text","/at"])));
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "markers.form", { notAParam: 1 }, -32602)));

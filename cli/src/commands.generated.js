@@ -8306,6 +8306,30 @@ export const commands = [
   },
   {
     "namespace": "markers",
+    "verb": "name-by-parts",
+    "method": "markers.nameByParts",
+    "summary": "Name sections that only have letters, from how many tracks play in each.",
+    "description": "The step after `markers.fromClips`, or for markers dropped in without names: a section whose name is a single letter, `Section 3` or `Marker 2` gets a name from how full it is on the clock. The sections with the most tracks playing become `Chorus`, thinner ones `Verse`, a thinner first section `Intro`, a thinner last one `Outro`, and a section in the middle with half the tracks or fewer, after a chorus, `Breakdown`. A marker with a name somebody chose keeps it, and markers of one name share a colour. It is a first guess to correct with `markers.update`; the names then steer `markers.arrangeByName`, `markers.fillSections` and the chord chart. One undo step. Refused when there are fewer than two sections, when every section already has a name, or when as many tracks play in every section.",
+    "params": [
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The clock whose bars are counted. The first clock when left out."
+      }
+    ],
+    "example": {
+      "name": "The drums alone, then everyone",
+      "argv": [
+        "markers",
+        "name-by-parts"
+      ]
+    }
+  },
+  {
+    "namespace": "markers",
     "verb": "form",
     "method": "markers.form",
     "summary": "Read the song's sections back as text.",
