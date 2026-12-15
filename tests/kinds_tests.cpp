@@ -124,8 +124,11 @@ TEST_SUITE("kinds") {
 
     TEST_CASE("a new MIDI track starts with the default instrument, not one its kind names") {
         Session s;
-        // The built-in synth unless changed.
-        const TrackInfo* t = trackById(s.state(), s.addTrack("midi"));
+        // The built-in synth unless changed. (Added first: the order of a
+        // call's arguments is up to the compiler.)
+        const std::string first = s.addTrack("midi");
+        const auto st0 = s.state();
+        const TrackInfo* t = trackById(st0, first);
         REQUIRE(t);
         CHECK(t->slots[0].spec.kind == "builtin");
         CHECK(t->slots[0].spec.name == "synth");
