@@ -2020,6 +2020,25 @@ Example, up a whole tone:
 signalbox project transpose 2
 ```
 
+### signalbox project humanize
+
+Loosen the timing and velocities of every part, so a sketch sounds less like a machine.
+
+```
+signalbox project humanize [--timing <number>] [--velocity <number>] [--seed <integer>] [--tracks <json>]
+```
+
+- `--timing` (number): The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm.
+- `--velocity` (number): The furthest a velocity moves, either way.
+- `--seed` (integer): A number that fixes the chance: the same seed on the same notes gives the same result.
+- `--tracks` (json): Loosen the clips on these tracks only. Default: every track.
+
+Example, every part a little looser:
+
+```sh
+signalbox project humanize
+```
+
 ### signalbox project get
 
 Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.

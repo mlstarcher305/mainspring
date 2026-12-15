@@ -5136,3 +5136,62 @@ TEST_CASE("arpeggio shapes from the chords: six orders for the same tones") {
     CHECK(seventh[5].pitch == seventh[1].pitch);
     CHECK(seventh[6].pitch == seventh[0].pitch);
 }
+
+TEST_CASE("humanize the song: every part loosens, each clip by its own chances") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const auto keys = s.addTrack(TrackKind::Midi, "Keys");
+    const auto bass = s.addTrack(TrackKind::Midi, "Bass");
+    std::vector<ClipNote> notes;
+    for (int i = 0; i < 8; ++i) {
+        ClipNote n;
+        n.start = 1.0 + i;
+        n.length = 0.5;
+        n.velocity = 0.7f;
+        notes.push_back(n);
+    }
+    const auto a = s.addMidiClip(keys, 0.0, 16.0, notes);
+    const auto b = s.addMidiClip(bass, 0.0, 16.0, notes);
+    const auto copy = s.duplicateClip(keys, a, 16.0);
+    std::string error;
+    REQUIRE(s.linkClips({Session::ClipRef{keys, a}, Session::ClipRef{keys, copy}}, error));
+    int changed = 0;
+
+    const size_t steps = s.history().undo.size();
+    CHECK(s.humanizeSong(0.0, 0.0f, 1, {}, changed, error) == -1);
+    CHECK(s.humanizeSong(0.5, 0.1f, 1, {}, changed, error) == -1);
+    CHECK(s.humanizeSong(0.02, 0.1f, 1, {"nope"}, changed, error) == -1);
+    CHECK(s.history().undo.size() == steps);
+
+    auto notesOf = [&](const std::string& track, const std::string& clip) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (c.id == clip) return c.notes;
+        return std::vector<ClipNote>{};
+    };
+    // The linked pair counts once; the two parts move differently.
+    CHECK(s.humanizeSong(0.02, 0.08f, 5, {}, changed, error) == 2);
+    CHECK(changed == 16);
+    CHECK(s.history().undo.size() == steps + 1);
+    const auto ka = notesOf(keys, a), kc = notesOf(keys, copy), kb = notesOf(bass, b);
+    REQUIRE(ka.size() == 8);
+    bool apart = false;
+    for (size_t i = 0; i < 8; ++i) {
+        CHECK(std::abs(ka[i].start - (1.0 + i)) <= 0.02 + 1e-9);
+        CHECK(std::abs(ka[i].velocity - 0.7f) <= 0.08f + 1e-6f);
+        CHECK(kc[i].start == doctest::Approx(ka[i].start));  // the link follows
+        apart = apart || std::abs(ka[i].start - kb[i].start) > 1e-9;
+    }
+    CHECK(apart);
+    s.undo();
+    CHECK(notesOf(keys, a)[0].start == doctest::Approx(1.0));
+
+    // Only the velocities, on one track.
+    CHECK(s.humanizeSong(0.0, 0.1f, 5, {bass}, changed, error) == 1);
+    CHECK(changed == 8);
+    CHECK(notesOf(bass, b)[3].start == doctest::Approx(4.0));
+    CHECK(notesOf(keys, a)[3].velocity == doctest::Approx(0.7f));
+}

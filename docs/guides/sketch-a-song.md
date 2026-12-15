@@ -83,7 +83,8 @@ for (const m of markers.filter((m) => m.name === 'Chorus')) {
 await sb.clocks.slowEnding({ clock, bars: 2 });
 await sb.clips.addEnding({ clock, bars: 2 });
 
-// A first stereo picture, then listen.
+// Loosen the playing a little, give the parts a first stereo picture, then listen.
+await sb.project.humanize({ timing: 0.01, velocity: 0.05 });
 await sb.tracks.spreadPans({});
 await sb.transport.play({});
 sb.close();

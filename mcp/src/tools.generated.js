@@ -4722,6 +4722,55 @@ export const tools = [
     }
   },
   {
+    "name": "project_humanize",
+    "method": "project.humanize",
+    "description": "Loosen the timing and velocities of every part, so a sketch sounds less like a machine.\n\nParts written from the chords or drawn on the grid start exactly on time at the same few velocities. This moves the start of every note in every MIDI clip up to `timing` quarters early or late and its velocity up to `velocity` up or down, by chance, as `clips.humanize` does for one clip. Each clip gets its own chances, so parts written alike do not stay locked together; the same `seed` on the same song gives the same result. Linked clips share their notes, so one of each link is changed and the others follow; clips written as a pattern stay as written; audio clips do not change. Name `tracks` to loosen only some. One undo step; with no notes to change it returns zeros and takes none.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1004 Invalid value; 1010 Show-safe mode is on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "timing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.25,
+          "default": 0.02,
+          "description": "The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm."
+        },
+        "velocity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5,
+          "default": 0.08,
+          "description": "The furthest a velocity moves, either way."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "default": 1,
+          "description": "A number that fixes the chance: the same seed on the same notes gives the same result."
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A track's id, such as \"drums\"."
+          },
+          "maxItems": 1024,
+          "description": "Loosen the clips on these tracks only. Default: every track."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "project_get",
     "method": "project.get",
     "description": "Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.",

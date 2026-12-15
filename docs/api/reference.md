@@ -9306,6 +9306,69 @@ await ms.project.transpose({ semitones: 0 });
 // error 1004
 ```
 
+### project.humanize
+
+Loosen the timing and velocities of every part, so a sketch sounds less like a machine. Parts written from the chords or drawn on the grid start exactly on time at the same few velocities. This moves the start of every note in every MIDI clip up to `timing` quarters early or late and its velocity up to `velocity` up or down, by chance, as `clips.humanize` does for one clip. Each clip gets its own chances, so parts written alike do not stay locked together; the same `seed` on the same song gives the same result. Linked clips share their notes, so one of each link is changed and the others follow; clips written as a pattern stay as written; audio clips do not change. Name `tracks` to loosen only some. One undo step; with no notes to change it returns zeros and takes none.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `timing` | `number` | no | The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm. (≥ 0, ≤ 0.25) |
+| `velocity` | `number` | no | The furthest a velocity moves, either way. (≥ 0, ≤ 0.5) |
+| `seed` | `number` | no | A number that fixes the chance: the same seed on the same notes gives the same result. (≥ 0, ≤ 4294967295) |
+| `tracks` | `TrackId[]` | no | Loosen the clips on these tracks only. Default: every track. (each 1 to 64 characters) |
+
+Result: `{ /** How many clips changed. */ clips: number; /** How many notes changed. */ notes: number; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, Every part a little looser (after clips.addMidi):
+
+```ts
+await ms.project.humanize();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.humanize",
+  "params": {}
+}
+```
+
+```json
+{
+  "clips": 1,
+  "notes": 4
+}
+```
+
+Example, No change at all is refused:
+
+```ts
+await ms.project.humanize({ timing: 0, velocity: 0 });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.humanize",
+  "params": {
+    "timing": 0,
+    "velocity": 0
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### project.get
 
 Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.

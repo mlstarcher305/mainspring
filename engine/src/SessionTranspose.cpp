@@ -111,4 +111,48 @@ int Session::transposeSong(int semitones, const std::vector<std::string>& trackI
     return clips;
 }
 
+int Session::humanizeSong(double timing, float velocity, uint32_t seed, const std::vector<std::string>& trackIds, int& notes,
+                          std::string& error) {
+    notes = 0;
+    if (!std::isfinite(timing) || !std::isfinite(velocity) || timing < 0.0 || timing > 0.25 || velocity < 0.0f || velocity > 0.5f ||
+        (timing == 0.0 && velocity == 0.0f)) {
+        error = "Starts move by up to a sixteenth (0.25) and velocities by up to 0.5, and one of the two is above 0";
+        return -1;
+    }
+    for (const auto& id : trackIds)
+        if (!findModel(id)) {
+            error = "No track '" + id + "'";
+            return -1;
+        }
+    // Worked out first, so a song with nothing to loosen takes no undo step.
+    struct Change {
+        std::string track, clip;
+        std::vector<ClipNote> notes;
+    };
+    std::vector<Change> changes;
+    std::set<std::string> linksDone;
+    uint32_t turn = 0;
+    for (const auto& t : tracks_) {
+        if (!trackIds.empty() && std::find(trackIds.begin(), trackIds.end(), t.id) == trackIds.end()) continue;
+        for (const auto& c : t.clips) {
+            if (c.type != Clip::Type::Midi || c.notes.empty() || !c.pattern.empty()) continue;
+            if (!c.link.empty() && !linksDone.insert(c.link).second) continue;
+            auto loose = c.notes;
+            // Each clip gets its own chances, or parts written alike would stay locked together.
+            const int n = humanizeNotes(loose, {}, timing, velocity, seed + 7919u * turn++);
+            if (n <= 0) continue;
+            notes += n;
+            changes.push_back({t.id, c.id, std::move(loose)});
+        }
+    }
+    if (changes.empty()) return 0;
+    EditScope editScope(*this, "Humanize song");
+    for (auto& change : changes)
+        editClipNotes(change.track, change.clip, "Humanize song", [&](std::vector<ClipNote>& now) {
+            now = std::move(change.notes);
+            return 1;
+        });
+    return static_cast<int>(changes.size());
+}
+
 }  // namespace signalbox

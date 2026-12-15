@@ -3780,6 +3780,23 @@ juce::PopupMenu MainComponent::menuNamed(const juce::String& name) {
                     if (session_->transposeSong(steps, {}, error) < 0) log("Transpose: " + juce::String(error));
                 });
             m.addSubMenu("Transpose the Song", key);
+            juce::PopupMenu loose;
+            const struct {
+                const char* label;
+                double timing;
+                float velocity;
+            } amounts[] = {{"A little", 0.01, 0.05f}, {"More", 0.025, 0.1f}, {"Only the velocities", 0.0, 0.08f}};
+            for (const auto& amount : amounts)
+                loose.addItem(amount.label, !showShown_, false, [this, amount] {
+                    std::string error;
+                    int notes = 0;
+                    const auto seed = static_cast<uint32_t>(juce::Random::getSystemRandom().nextInt());
+                    const int clips = session_->humanizeSong(amount.timing, amount.velocity, seed, {}, notes, error);
+                    if (clips < 0) log("Humanize: " + juce::String(error));
+                    else if (clips == 0) log("Humanize: no notes to loosen");
+                    else log("Humanize: " + juce::String(notes) + " notes in " + juce::String(clips) + " clips");
+                });
+            m.addSubMenu("Humanize the Song", loose);
         }
         m.addSeparator();
         m.addCommandItem(c, cmdBounceNew);

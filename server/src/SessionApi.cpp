@@ -1392,6 +1392,17 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"semitones", p["semitones"].get<int>()}, {"clips", clips}};
     });
+    api_.on("project.humanize", [this](const json& p, CallContext&) {
+        std::vector<std::string> tracks;
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) tracks.push_back(t.get<std::string>());
+        std::string error;
+        int notes = 0;
+        const int clips = session_.humanizeSong(p.value("timing", 0.02), p.value("velocity", 0.08f), p.value("seed", uint32_t{1}),
+                                                tracks, notes, error);
+        if (clips < 0) throw ApiError(errc::InvalidValue, error);
+        return json{{"clips", clips}, {"notes", notes}};
+    });
     api_.on("project.get", [this](const json& p, CallContext&) {
         return projectJson(session_.state(), p.value("document", false));
     });

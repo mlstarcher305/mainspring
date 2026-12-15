@@ -21,6 +21,13 @@ The same menu has the tools that go the other way, off the grid on purpose, and 
 - **Humanize timing and velocity** and **Legato: each note lasts until the next.** From the API:
   `clips.humanize {track, clip, timing?, velocity?, seed?, notes?}` (the same `seed` gives the same result)
   and `clips.legato {track, clip, notes?}`.
+- **Edit > Humanize the Song** does the same for every MIDI clip of the project in one undo step, which
+  is the quick way to take the stiffness out of parts written from the chords: **A little**, **More**, or
+  **Only the velocities**. Each clip gets its own chances, so two parts written alike drift apart a
+  little, as two players would; linked clips change together and clips written as a pattern stay as
+  written. From the API: `project.humanize {timing?, velocity?, seed?, tracks?}` returns the `clips` and
+  `notes` changed (`timing` up to 0.25 quarter, `velocity` up to 0.5; the same `seed` on the same song
+  gives the same result). The engine function is `Session::humanizeSong`.
 - **Glide: slide each note into the next.** Each note bends into the pitch of the one after it over its last
   sixteenth. See [MPE.md](MPE.md); from the API it is `clips.glide`.
 

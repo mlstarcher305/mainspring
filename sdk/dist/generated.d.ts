@@ -3056,6 +3056,24 @@ export type ProjectTransposeResult = {
     /** How many clips changed. */
     clips: number;
 };
+/** Parameters of project.humanize. */
+export interface ProjectHumanizeParams {
+    /** The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm. */
+    timing?: number;
+    /** The furthest a velocity moves, either way. */
+    velocity?: number;
+    /** A number that fixes the chance: the same seed on the same notes gives the same result. */
+    seed?: number;
+    /** Loosen the clips on these tracks only. Default: every track. */
+    tracks?: TrackId[];
+}
+/** Result of project.humanize. */
+export type ProjectHumanizeResult = {
+    /** How many clips changed. */
+    clips: number;
+    /** How many notes changed. */
+    notes: number;
+};
 /** Parameters of project.get. */
 export interface ProjectGetParams {
     /** True to include the full project document (the same JSON as project.json on disk). Default false. */
@@ -5701,6 +5719,10 @@ export interface Methods {
         params: ProjectTransposeParams;
         result: ProjectTransposeResult;
     };
+    "project.humanize": {
+        params: ProjectHumanizeParams;
+        result: ProjectHumanizeResult;
+    };
     "project.get": {
         params: ProjectGetParams;
         result: ProjectGetResult;
@@ -7658,6 +7680,12 @@ export declare class GeneratedApi {
          * Errors: InvalidValue, ShowLocked.
          */
         transpose: (params: ProjectTransposeParams) => Promise<ProjectTransposeResult>;
+        /**
+         * Loosen the timing and velocities of every part, so a sketch sounds less like a machine.
+         * Parts written from the chords or drawn on the grid start exactly on time at the same few velocities. This moves the start of every note in every MIDI clip up to `timing` quarters early or late and its velocity up to `velocity` up or down, by chance, as `clips.humanize` does for one clip. Each clip gets its own chances, so parts written alike do not stay locked together; the same `seed` on the same song gives the same result. Linked clips share their notes, so one of each link is changed and the others follow; clips written as a pattern stay as written; audio clips do not change. Name `tracks` to loosen only some. One undo step; with no notes to change it returns zeros and takes none.
+         * Errors: InvalidValue, ShowLocked.
+         */
+        humanize: (params?: ProjectHumanizeParams) => Promise<ProjectHumanizeResult>;
         /**
          * Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
          */

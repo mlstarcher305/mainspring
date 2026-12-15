@@ -232,6 +232,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.deleteTime">project.deleteTime</a>
 <a href="#project.duplicateTime">project.duplicateTime</a>
 <a href="#project.transpose">project.transpose</a>
+<a href="#project.humanize">project.humanize</a>
 <a href="#project.get">project.get</a>
 <a href="#project.new">project.new</a>
 <a href="#project.templates">project.templates</a>
@@ -11565,6 +11566,42 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;project.transpose&quot;,
   &quot;params&quot;: {
     &quot;semitones&quot;: 0
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="project.humanize"><h3>project.humanize</h3><p class="sum">Loosen the timing and velocities of every part, so a sketch sounds less like a machine.</p>
+<p class="desc">Parts written from the chords or drawn on the grid start exactly on time at the same few velocities. This moves the start of every note in every MIDI clip up to `timing` quarters early or late and its velocity up to `velocity` up or down, by chance, as `clips.humanize` does for one clip. Each clip gets its own chances, so parts written alike do not stay locked together; the same `seed` on the same song gives the same result. Linked clips share their notes, so one of each link is changed and the others follow; clips written as a pattern stay as written; audio clips do not change. Name `tracks` to loosen only some. One undo step; with no notes to change it returns zeros and takes none.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>timing</code></td><td><code>number</code></td><td>The furthest a start moves, in quarters, either way. 0.02 is about ten milliseconds at 120 bpm. <span style="color:var(--muted)">(≥ 0, ≤ 0.25)</span></td></tr>
+<tr><td><code>velocity</code></td><td><code>number</code></td><td>The furthest a velocity moves, either way. <span style="color:var(--muted)">(≥ 0, ≤ 0.5)</span></td></tr>
+<tr><td><code>seed</code></td><td><code>number</code></td><td>A number that fixes the chance: the same seed on the same notes gives the same result. <span style="color:var(--muted)">(≥ 0, ≤ 4294967295)</span></td></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>Loosen the clips on these tracks only. Default: every track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ /** How many clips changed. */ clips: number; /** How many notes changed. */ notes: number; }</code></div>
+<div style="margin-top:6px">Errors: <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">Every part a little looser <span style="font-weight:400">(after clips.addMidi)</span></div>
+<pre>await ms.project.humanize();</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.humanize&quot;,
+  &quot;params&quot;: {}
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: 1,
+  &quot;notes&quot;: 4
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">No change at all is refused</div>
+<pre>await ms.project.humanize({ timing: 0, velocity: 0 });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.humanize&quot;,
+  &quot;params&quot;: {
+    &quot;timing&quot;: 0,
+    &quot;velocity&quot;: 0
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>
