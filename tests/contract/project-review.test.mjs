@@ -187,3 +187,28 @@ test('a song that just stops is noticed until something closes it', () =>
     r = await ok(s, 'project.review', {});
     assert.ok(!kinds(r).includes('abruptEnd'));
   }));
+
+test('sections that all play equally hard are noticed until their names set the levels', () =>
+  withServer([], async (s) => {
+    const notes = [];
+    for (let i = 0; i < 24; i++) notes.push({ start: i, length: 0.5, pitch: 60 + (i % 3), velocity: 0.8 });
+    await ok(s, 'clips.addMidi', { track: 'drums', start: 0, length: 24, notes });
+    await ok(s, 'markers.add', { seconds: 0, name: 'A' });
+    await ok(s, 'markers.add', { seconds: 4, name: 'B' });
+    const third = await ok(s, 'markers.add', { seconds: 8, name: 'C' });
+    let r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('evenSections'), 'names that say nothing give no levels to go by');
+
+    const ids = (await ok(s, 'markers.list', {})).markers.map((m) => m.id);
+    await ok(s, 'markers.update', { id: ids[0], name: 'Intro' });
+    await ok(s, 'markers.update', { id: ids[1], name: 'Verse' });
+    await ok(s, 'markers.update', { id: third.id, name: 'Chorus' });
+    r = await ok(s, 'project.review', {});
+    const found = r.findings.find((f) => f.kind === 'evenSections');
+    assert.equal(found.method, 'markers.dynamicsByName');
+    assert.ok(r.text.includes(found.text));
+
+    await ok(s, 'markers.dynamicsByName', {});
+    r = await ok(s, 'project.review', {});
+    assert.ok(!kinds(r).includes('evenSections'));
+  }));

@@ -1241,8 +1241,11 @@ public:
     struct SectionLevel {
         std::string marker, name;
         double gain = 1.0;
+        double mean = 0.0;  // the mean velocity of its plain notes before the change
     };
-    int dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string& error);
+    // With `apply` false nothing changes: `out` gets every section with notes (gain 1 where it would be left)
+    // and the count of sections that would change is returned.
+    int dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string& error, bool apply = true);
     // Whether arrangeBySectionNames has a rule for a section of this name.
     static bool sectionNameSitsOut(const std::string& name);
     // Moves the whole song to another key: every clock's key, key changes and

@@ -490,7 +490,7 @@ const LevelRule* levelRule(const std::string& name) {
 }
 }  // namespace
 
-int Session::dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string& error) {
+int Session::dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string& error, bool apply) {
     out.clear();
     struct Planned {
         MarkerInfo marker;
@@ -552,6 +552,17 @@ int Session::dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string&
         if (std::abs(gain - 1.0) < 0.04) continue;
         changes.push_back({p, gain});
     }
+    if (!apply) {
+        // A look without a change: every section with notes, how hard it plays and what it would be scaled by.
+        for (const auto& p : sections) {
+            if (p.notes == 0) continue;
+            double gain = 1.0;
+            for (const auto& c : changes)
+                if (c.section.marker.id == p.marker.id) gain = c.gain;
+            out.push_back({p.marker.id, p.marker.name, gain, p.mean});
+        }
+        return static_cast<int>(changes.size());
+    }
     if (changes.empty()) return 0;  // already shaped: no undo step
     EditScope editScope(*this, "Dynamics by section name");
     int notes = 0;
@@ -559,7 +570,7 @@ int Session::dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string&
         const int n = shapeSectionVelocities(c.section.from, c.section.to, c.gain, c.gain, "Dynamics by section name");
         if (n <= 0) continue;
         notes += n;
-        out.push_back({c.section.marker.id, c.section.marker.name, c.gain});
+        out.push_back({c.section.marker.id, c.section.marker.name, c.gain, c.section.mean});
     }
     return notes;
 }

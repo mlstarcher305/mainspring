@@ -414,6 +414,18 @@ void SessionApi::bindMarkers() {
                 }
             }
         }
+        {
+            // Sections that all play equally hard although their names tell a verse from a chorus.
+            std::vector<Session::SectionLevel> levels;
+            std::string ignored;
+            if (session_.dynamicsBySectionNames(levels, ignored, false) > 0 && levels.size() >= 3) {
+                double low = 1.0, high = 0.0;
+                for (const auto& l : levels) low = std::min(low, l.mean), high = std::max(high, l.mean);
+                if (high - low < 0.03)
+                    add("evenSections", "Every section is played equally hard, the verses as loud as the choruses.", json::object(),
+                        "markers.dynamicsByName");
+            }
+        }
         if (findings.empty()) text = withClips == 0 ? "Nothing is on the timeline yet." : "Nothing stands out.";
         return json{{"findings", findings}, {"text", text}};
     });
