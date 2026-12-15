@@ -471,7 +471,7 @@ std::string Session::chordChart(const std::string& clock, bool numerals) const {
 }
 
 bool Session::writeChordChart(const std::string& clock, const std::string& text, double at, std::vector<std::string>& markers,
-                              double& end, std::string& error) {
+                              double& end, std::string& error, bool apply) {
     markers.clear();
     const ClockModel* c = findClockModel(clock);
     if (!c) {
@@ -569,6 +569,7 @@ bool Session::writeChordChart(const std::string& clock, const std::string& text,
         error = named || !sections.empty() ? "the chart names sections but has no chords" : "no chords in the chart";
         return false;
     }
+    if (!apply) return true;
     EditScope editScope(*this, "Chord chart");
     if (!writeChords(clock, combined, at, end, error)) return false;
     if (sections.empty()) return true;

@@ -10851,6 +10851,276 @@ await ms.project.review();
 }
 ```
 
+### project.finish
+
+Give a sketched song its finishing touches in one step. Does what `project.review` would send a script to do, for the findings that have one plain answer, as a single undo step ("Finishing touches"). In this order, and each only when it is still to do: the verses and the last chorus are set apart (`markers.varyByName`); when the drums play straight into every section (`noFills`) a fill is written before each section and a crash where the drums start one (`markers.fillBefore`, `markers.crash`); a song that just stops (`abruptEnd`) gets a held last chord of two bars (`clips.addEnding`); the sections are levelled by their names (`markers.dynamicsByName`); and a mix nobody has started gets a first stereo picture and a first balance (`allCentre`: `tracks.spreadPans`; `evenFaders`: `tracks.roughLevels`). `steps` lists what was done, each with the method it stands for and a `count` (changes, clips, notes or tracks, as that method counts them); it is empty, and no undo step is taken, when there was nothing to do, so a second call changes nothing. `findings` and `text` are the review afterwards: what is left is for a person to decide (a tune to write, an empty track, notes that are all hit equally hard). It goes by names, notes and settings, not by listening.
+
+No parameters.
+
+Result: `{ /** What was done, in order. */ steps: Array<{ step: "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels"; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }>; findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
+
+Errors: 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `track.changed`
+
+Example, A song sketched from a chart gets fills, an ending, levels and a first mix (after project.new, clocks.setKey, clocks.writeChart, clips.partsFromChords, markers.arrangeByName):
+
+```ts
+await ms.project.finish();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.finish",
+  "params": {}
+}
+```
+
+```json
+{
+  "findings": [
+    {
+      "kind": "emptyTracks",
+      "method": "tracks.removeEmpty",
+      "text": "Vocal has no clips.",
+      "tracks": [
+        "t6"
+      ]
+    },
+    {
+      "clock": "A",
+      "kind": "noTune",
+      "method": "clips.fromChords",
+      "text": "No part on clock A carries a tune: the parts above the bass play chords or long notes."
+    }
+  ],
+  "steps": [
+    {
+      "count": 7,
+      "method": "markers.varyByName",
+      "step": "setApart"
+    },
+    {
+      "count": 4,
+      "method": "markers.fillBefore",
+      "step": "fills"
+    },
+    {
+      "count": 4,
+      "method": "markers.crash",
+      "step": "crashes"
+    },
+    {
+      "count": 5,
+      "method": "clips.addEnding",
+      "step": "ending"
+    },
+    {
+      "count": 337,
+      "method": "markers.dynamicsByName",
+      "step": "dynamics"
+    },
+    {
+      "count": 2,
+      "method": "tracks.spreadPans",
+      "step": "pans"
+    },
+    {
+      "count": 4,
+      "method": "tracks.roughLevels",
+      "step": "levels"
+    }
+  ],
+  "text": "- Vocal has no clips.\n- No part on clock A carries a tune: the parts above the bass play chords or long notes."
+}
+```
+
+### project.fromChart
+
+Sketch a whole song from a chord chart, on the tracks that are there. One call from a chart to something to listen to, as a single undo step ("Song from a chart"). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. Set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs the key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `text` | `string` | yes | The chart, a row or a section name per line. (1 to 20000 characters) |
+| `clock` | `ClockId` | no | The clock whose chords to write. Default: the first clock. (1 to 64 characters) |
+
+Result: `{ clock: ClockId; /** The markers made for the named sections, in order. Empty when the chart names none. */ markers: Marker[]; /** The part each track got. */ parts: Array<{ track: TrackId; part: "chords" | "arpeggio" | "melody" | "strum" | "line" | "bassFifths" | "beat"; }>; /** The quarter of the clock where the chart ends. */ end: number; /** What was done, in order. */ steps: Array<{ step: "setApart" | "fills" | "crashes" | "ending" | "dynamics" | "pans" | "levels"; /** The method that does this step on its own. */ method: string; /** How much it changed, as that method counts. */ count: number; }>; findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "noTune" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "abruptStart" | "sameVerses" | "evenSections" | "evenFaders" | "allCentre"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`, `track.changed`, `markers.changed`, `clocks.changed`
+
+Example, The band template plays a song of six sections (after project.new, clocks.setKey):
+
+```ts
+await ms.project.fromChart({ text: "Intro:\nG | C\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nOutro:\nC | G" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.fromChart",
+  "params": {
+    "text": "Intro:\nG | C\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nOutro:\nC | G"
+  }
+}
+```
+
+```json
+{
+  "clock": "A",
+  "end": 80,
+  "findings": [
+    {
+      "kind": "emptyTracks",
+      "method": "tracks.removeEmpty",
+      "text": "Vocal has no clips.",
+      "tracks": [
+        "t6"
+      ]
+    },
+    {
+      "clock": "A",
+      "kind": "noTune",
+      "method": "clips.fromChords",
+      "text": "No part on clock A carries a tune: the parts above the bass play chords or long notes."
+    }
+  ],
+  "markers": [
+    {
+      "colour": 0,
+      "end": null,
+      "id": "m1",
+      "name": "Intro",
+      "seconds": 0
+    },
+    {
+      "colour": 1,
+      "end": null,
+      "id": "m2",
+      "name": "Verse",
+      "seconds": 4.363636363636363
+    },
+    {
+      "colour": 2,
+      "end": null,
+      "id": "m3",
+      "name": "Chorus",
+      "seconds": 13.090909090909092
+    },
+    {
+      "colour": 1,
+      "end": null,
+      "id": "m4",
+      "name": "Verse",
+      "seconds": 21.818181818181817
+    },
+    {
+      "colour": 2,
+      "end": null,
+      "id": "m5",
+      "name": "Chorus",
+      "seconds": 30.545454545454547
+    },
+    {
+      "colour": 3,
+      "end": null,
+      "id": "m6",
+      "name": "Outro",
+      "seconds": 39.27272727272727
+    }
+  ],
+  "parts": [
+    {
+      "part": "chords",
+      "track": "t4"
+    },
+    {
+      "part": "strum",
+      "track": "t3"
+    },
+    {
+      "part": "line",
+      "track": "t5"
+    },
+    {
+      "part": "bassFifths",
+      "track": "t2"
+    },
+    {
+      "part": "beat",
+      "track": "t1"
+    }
+  ],
+  "steps": [
+    {
+      "count": 7,
+      "method": "markers.varyByName",
+      "step": "setApart"
+    },
+    {
+      "count": 4,
+      "method": "markers.fillBefore",
+      "step": "fills"
+    },
+    {
+      "count": 4,
+      "method": "markers.crash",
+      "step": "crashes"
+    },
+    {
+      "count": 5,
+      "method": "clips.addEnding",
+      "step": "ending"
+    },
+    {
+      "count": 337,
+      "method": "markers.dynamicsByName",
+      "step": "dynamics"
+    },
+    {
+      "count": 2,
+      "method": "tracks.spreadPans",
+      "step": "pans"
+    },
+    {
+      "count": 4,
+      "method": "tracks.roughLevels",
+      "step": "levels"
+    }
+  ],
+  "text": "- Vocal has no clips.\n- No part on clock A carries a tune: the parts above the bass play chords or long notes."
+}
+```
+
+Example, A chart with no chords is refused (after project.new, clocks.setKey):
+
+```ts
+await ms.project.fromChart({ text: "Verse:" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.fromChart",
+  "params": {
+    "text": "Verse:"
+  }
+}
+```
+
+```json
+// error 1004
+```
+
 ### project.new
 
 Start a new project: empty, or from a template. With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.
@@ -17565,7 +17835,7 @@ await ms.markers.stagger({ id: "m9" });
 
 ### markers.drumFeel
 
-Put a section's drums in half time or double time, thin them to the kick and snare, or move the hats to the ride. A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. `ride` moves the closed and pedal hi-hats (notes 42 and 44) to the ride cymbal (51) and leaves the rest, which lifts a chorus the way a drummer's right hand does; `clips` is 0 with no undo step when no hi-hat plays there. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.
+Put a section's drums in half time or double time, thin them to the kick and snare, or move the hats to the ride. A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. `ride` moves the closed and pedal hi-hats (notes 42 and 44) to the ride cymbal (51) and leaves the rest, which lifts a chorus the way a drummer's right hand does; `clips` is 0 with no undo step when no hi-hat plays there. Both pass over a fill (a clip of a bar or less that runs up to the section's end) and a clip named Crash, so fills and crashes written before stay as they are. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|

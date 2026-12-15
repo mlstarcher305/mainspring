@@ -1171,6 +1171,8 @@ public:
     // to lose, is left alone. One undo step, "Simpler drums". Returns the
     // clips changed (0 and no undo step when none), or -1 with `error` when
     // the marker starts no section or no drum clip plays in it.
+    // A fill (a clip of a bar or less that runs up to the section's end without starting it) and a clip
+    // named Crash are passed over, so fills and crashes written earlier stay as they are.
     // With `apply` false nothing changes and the clips that would be thinned are counted.
     // With `toRide` nothing is taken out: the closed and pedal hi-hats (42, 44) move to the ride cymbal (51)
     // instead, the lift a chorus gets from a drummer's right hand (undo step "Ride cymbal").
@@ -1634,8 +1636,9 @@ public:
     // markers' ids and `end` the quarter where the chart ends. False with
     // `error` when the clock is unknown, the chart has no chords, or a word
     // in a row of chords is not a chord.
+    // With `apply` false the chart is only read: true when it could be written, and nothing changes.
     bool writeChordChart(const std::string& clock, const std::string& text, double at, std::vector<std::string>& markers, double& end,
-                         std::string& error);
+                         std::string& error, bool apply = true);
     bool removeMarker(const std::string& id);
     // Bumped by every marker change (to notice them without a listener).
     uint64_t markersGeneration() const { return markersGen_; }

@@ -2150,13 +2150,24 @@ int Session::simplerSectionDrums(const std::string& markerId, std::string& error
     }
     // The kick, the rim, the snare and the clap carry the beat; a crash stays where it marks a start.
     const auto kept = [](int pitch) { return (pitch >= 35 && pitch <= 40) || pitch == 49 || pitch == 57; };
+    const auto clockInfos = state().clocks;
+    // A fill (a clip of a bar or less that runs up to the section's end) and a crash on a section's first beat
+    // are there to be heard as written: they are passed over.
     const auto drumClips = [&] {
         std::vector<ClipRef> out;
         for (const auto& t : tracks_) {
             if (t.kind != "trigger" && !(t.kind == "midi" && !transposesWithSong(t.id))) continue;
+            double bar = 4.0;
+            for (const auto& info : clockInfos)
+                if (info.id == t.clock) bar = Meter{info.numerator, info.denominator}.quartersPerBar();
             for (const auto& r : clipsBetween({t.id}, a, b))
-                for (const auto& c : t.clips)
-                    if (c.id == r.clip && c.type == Clip::Type::Midi && !c.notes.empty()) out.push_back(r);
+                for (const auto& c : t.clips) {
+                    if (c.id != r.clip || c.type != Clip::Type::Midi || c.notes.empty()) continue;
+                    const bool fill = c.length <= bar + 1e-6 && std::abs(secondsAt(t.clock, clipEndQuarter(t, c)) - b) < 1e-3 &&
+                                      secondsAt(t.clock, c.start) > a + 1e-3;
+                    if (fill || c.name == "Crash") continue;
+                    out.push_back(r);
+                }
         }
         return out;
     };

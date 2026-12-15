@@ -139,6 +139,19 @@ In the app the same three steps are **Paste a chord chart here**, **Write a part
 (both on a chord's menu) and **Let parts sit out by section name** (right-click the timeline). With a key
 set, the chart can be written by the chords' places in the key instead: `I | IV` for the intro above.
 
+The whole route, with the finishing touches described further down, is also one call and one undo step
+on a project whose tracks are still empty:
+
+```js
+await sb.project.new({ template: 'band' });
+await sb.clocks.setKey({ clock: 'A', root: 7, scale: 'major' });
+const song = await sb.project.fromChart({ text: chart });
+console.log(song.parts, song.steps, song.text);   // which part each track got, what was finished, what is left
+```
+
+In the app: copy the chart, open a template and pick **Sketch a song from the chord chart on the
+clipboard** (right-click the timeline; it is offered while no track has a clip).
+
 ## A bridge and a lifted last chorus
 
 A song of verses and choruses often wants one new idea before the end and a last chorus that stands
@@ -234,12 +247,19 @@ await sb.tracks.roughLevels({});      // drums in front, the bass just under, th
 console.log((await sb.project.review({})).text);
 ```
 
+All seven come as one call too, which does only what is still to do and takes one undo step:
+
+```js
+const { steps, text } = await sb.project.finish({});   // steps: what it did; text: what the review still says
+```
+
 What the review still lists after these is the tune: the Vocal track is empty (`emptyTracks`) and no part
 carries a melody (`noTune`). Record one, or sketch one as in "A tune and its answer" above.
 
 Write the fills and crashes after the parts sit out, so the crashes land only where the drums really
 come in.
-In the app these are **Set the verses and the last chorus apart** (right-click the timeline), **Add a drum fill before this section** > **A fill before every section** and
+In the app the one call is **Give the song its finishing touches** (right-click the timeline). One by one
+they are **Set the verses and the last chorus apart** (right-click the timeline), **Add a drum fill before this section** > **A fill before every section** and
 **A crash cymbal on** > **Every section's first beat** (right-click a marker), **Play the sections softer
 or louder by their names** and **End the song on a held chord** (right-click the timeline), then **Pan the
 tracks apart** and **Set rough levels by part** (right-click a track header). For a key

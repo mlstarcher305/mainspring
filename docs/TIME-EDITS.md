@@ -362,6 +362,23 @@ more tracks with every fader at one level (`tracks.roughLevels`) or every pan in
 and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
 are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.
 
+`project.finish` acts on the findings that have one plain answer, as a single undo step: it sets the verses
+and the last chorus apart, writes fills and crashes when the drums play straight into every section,
+closes a song that just stops with a held chord, levels the sections by their names, and gives an untouched mix a
+first stereo picture and a first balance. Each step is taken only when it is still to do, so a second call
+changes nothing. It returns the `steps` it took and the review as it stands afterwards. In the app it is
+**Give the song its finishing touches** on the timeline's right-click menu (shown once the song has
+markers); the log line says what was done.
+
+`project.fromChart {text, clock?}` goes all the way from a chord chart to a song in one undo step, on a
+project whose tracks are still empty (a template just opened): the chart and its section markers
+(`clocks.writeChart`), a part on every track (`clips.partsFromChords`), parts sitting out by section name
+(`markers.arrangeByName`) and the finishing touches (`project.finish`). It returns the `markers`, the
+`parts` each track got, the `steps` of the finishing touches and the review of the result. It is refused
+when a track on the clock already has a clip or the chart cannot be read. In the app it is **Sketch a song
+from the chord chart on the clipboard** on the timeline's right-click menu, offered while no track has a
+clip. The guide [Sketch a song](guides/sketch-a-song.md) walks through the same steps one by one.
+
 ```sh
 signalbox call project.review '{}'
 ```

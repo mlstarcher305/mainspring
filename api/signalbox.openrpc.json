@@ -17955,7 +17955,7 @@
             },
             {
               "name": "length",
-              "value": 1e-07
+              "value": 1e-7
             }
           ],
           "x-setup": [
@@ -18890,6 +18890,654 @@
           "x-check": [
             "/text"
           ]
+        }
+      ]
+    },
+    {
+      "name": "project.finish",
+      "summary": "Give a sketched song its finishing touches in one step.",
+      "description": "Does what `project.review` would send a script to do, for the findings that have one plain answer, as a single undo step (\"Finishing touches\"). In this order, and each only when it is still to do: the verses and the last chorus are set apart (`markers.varyByName`); when the drums play straight into every section (`noFills`) a fill is written before each section and a crash where the drums start one (`markers.fillBefore`, `markers.crash`); a song that just stops (`abruptEnd`) gets a held last chord of two bars (`clips.addEnding`); the sections are levelled by their names (`markers.dynamicsByName`); and a mix nobody has started gets a first stereo picture and a first balance (`allCentre`: `tracks.spreadPans`; `evenFaders`: `tracks.roughLevels`). `steps` lists what was done, each with the method it stands for and a `count` (changes, clips, notes or tracks, as that method counts them); it is empty, and no undo step is taken, when there was nothing to do, so a second call changes nothing. `findings` and `text` are the review afterwards: what is left is for a person to decide (a tune to write, an empty track, notes that are all hit equally hard). It goes by names, notes and settings, not by listening.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "steps",
+            "findings",
+            "text"
+          ],
+          "properties": {
+            "steps": {
+              "type": "array",
+              "description": "What was done, in order.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "step",
+                  "method",
+                  "count"
+                ],
+                "properties": {
+                  "step": {
+                    "type": "string",
+                    "enum": [
+                      "setApart",
+                      "fills",
+                      "crashes",
+                      "ending",
+                      "dynamics",
+                      "pans",
+                      "levels"
+                    ]
+                  },
+                  "method": {
+                    "type": "string",
+                    "description": "The method that does this step on its own."
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "How much it changed, as that method counts."
+                  }
+                }
+              }
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "text",
+                  "method"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "noInstrument",
+                      "mutedTrack",
+                      "emptyTracks",
+                      "noKey",
+                      "noChords",
+                      "outOfKey",
+                      "noBass",
+                      "lowClash",
+                      "noTune",
+                      "flatDynamics",
+                      "noSections",
+                      "emptySection",
+                      "sameThroughout",
+                      "noFills",
+                      "abruptEnd",
+                      "abruptStart",
+                      "sameVerses",
+                      "evenSections",
+                      "evenFaders",
+                      "allCentre"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The method that usually deals with it."
+                  },
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "tracks": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/TrackId"
+                    }
+                  },
+                  "clock": {
+                    "$ref": "#/components/schemas/ClockId"
+                  },
+                  "marker": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "percent": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                }
+              }
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed",
+        "track.changed"
+      ],
+      "x-permission": "project",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "A song sketched from a chart gets fills, an ending, levels and a first mix",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "project.new",
+              "params": {
+                "template": "band"
+              }
+            },
+            {
+              "method": "clocks.setKey",
+              "params": {
+                "clock": "A",
+                "root": 7,
+                "scale": "major"
+              }
+            },
+            {
+              "method": "clocks.writeChart",
+              "params": {
+                "clock": "A",
+                "text": "Intro:\nG | C\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nOutro:\nC | G"
+              }
+            },
+            {
+              "method": "clips.partsFromChords",
+              "params": {
+                "clock": "A"
+              }
+            },
+            {
+              "method": "markers.arrangeByName",
+              "params": {}
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "findings": [
+                {
+                  "kind": "emptyTracks",
+                  "method": "tracks.removeEmpty",
+                  "text": "Vocal has no clips.",
+                  "tracks": [
+                    "t6"
+                  ]
+                },
+                {
+                  "clock": "A",
+                  "kind": "noTune",
+                  "method": "clips.fromChords",
+                  "text": "No part on clock A carries a tune: the parts above the bass play chords or long notes."
+                }
+              ],
+              "steps": [
+                {
+                  "count": 7,
+                  "method": "markers.varyByName",
+                  "step": "setApart"
+                },
+                {
+                  "count": 4,
+                  "method": "markers.fillBefore",
+                  "step": "fills"
+                },
+                {
+                  "count": 4,
+                  "method": "markers.crash",
+                  "step": "crashes"
+                },
+                {
+                  "count": 5,
+                  "method": "clips.addEnding",
+                  "step": "ending"
+                },
+                {
+                  "count": 337,
+                  "method": "markers.dynamicsByName",
+                  "step": "dynamics"
+                },
+                {
+                  "count": 2,
+                  "method": "tracks.spreadPans",
+                  "step": "pans"
+                },
+                {
+                  "count": 4,
+                  "method": "tracks.roughLevels",
+                  "step": "levels"
+                }
+              ],
+              "text": "- Vocal has no clips.\n- No part on clock A carries a tune: the parts above the bass play chords or long notes."
+            }
+          },
+          "x-check": [
+            "/steps/0/step",
+            "/text"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "project.fromChart",
+      "summary": "Sketch a whole song from a chord chart, on the tracks that are there.",
+      "description": "One call from a chart to something to listen to, as a single undo step (\"Song from a chart\"). The chart is written from the start of the clock with a marker for each section it names (`clocks.writeChart`: rows of chords, four bars to a line or with bar lines, and lines such as `Verse:` between them); every track gets a part from the chords, picked by the track's name, the drum track a beat (`clips.partsFromChords`); the parts sit out by section name, so the intro and the verses are thinner than the choruses (`markers.arrangeByName`); and the song gets its finishing touches (`project.finish`). `markers` are the sections, `parts` says which part each track got, `steps` what the finishing touches did, and `findings` and `text` are the review of the result: what is left is for a person, as a rule the tune. Set the tempo and the key first (`clocks.setKey`; a chart written in Roman numerals needs the key). It is for a project whose tracks are still empty, such as a template just opened: refused when a track on the clock already has a clip, when no track there holds MIDI, or when the chart cannot be read.",
+      "params": [
+        {
+          "name": "text",
+          "description": "The chart, a row or a section name per line.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          }
+        },
+        {
+          "name": "clock",
+          "description": "The clock whose chords to write. Default: the first clock.",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clock",
+            "markers",
+            "parts",
+            "end",
+            "steps",
+            "findings",
+            "text"
+          ],
+          "properties": {
+            "clock": {
+              "$ref": "#/components/schemas/ClockId"
+            },
+            "markers": {
+              "type": "array",
+              "description": "The markers made for the named sections, in order. Empty when the chart names none.",
+              "items": {
+                "$ref": "#/components/schemas/Marker"
+              }
+            },
+            "parts": {
+              "type": "array",
+              "description": "The part each track got.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "track",
+                  "part"
+                ],
+                "properties": {
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "part": {
+                    "type": "string",
+                    "enum": [
+                      "chords",
+                      "arpeggio",
+                      "melody",
+                      "strum",
+                      "line",
+                      "bassFifths",
+                      "beat"
+                    ]
+                  }
+                }
+              }
+            },
+            "end": {
+              "type": "number",
+              "description": "The quarter of the clock where the chart ends."
+            },
+            "steps": {
+              "type": "array",
+              "description": "What was done, in order.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "step",
+                  "method",
+                  "count"
+                ],
+                "properties": {
+                  "step": {
+                    "type": "string",
+                    "enum": [
+                      "setApart",
+                      "fills",
+                      "crashes",
+                      "ending",
+                      "dynamics",
+                      "pans",
+                      "levels"
+                    ]
+                  },
+                  "method": {
+                    "type": "string",
+                    "description": "The method that does this step on its own."
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "How much it changed, as that method counts."
+                  }
+                }
+              }
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "text",
+                  "method"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "noInstrument",
+                      "mutedTrack",
+                      "emptyTracks",
+                      "noKey",
+                      "noChords",
+                      "outOfKey",
+                      "noBass",
+                      "lowClash",
+                      "noTune",
+                      "flatDynamics",
+                      "noSections",
+                      "emptySection",
+                      "sameThroughout",
+                      "noFills",
+                      "abruptEnd",
+                      "abruptStart",
+                      "sameVerses",
+                      "evenSections",
+                      "evenFaders",
+                      "allCentre"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The method that usually deals with it."
+                  },
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "tracks": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/TrackId"
+                    }
+                  },
+                  "clock": {
+                    "$ref": "#/components/schemas/ClockId"
+                  },
+                  "marker": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "percent": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                }
+              }
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed",
+        "track.changed",
+        "markers.changed",
+        "clocks.changed"
+      ],
+      "x-permission": "project",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The band template plays a song of six sections",
+          "params": [
+            {
+              "name": "text",
+              "value": "Intro:\nG | C\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nVerse:\nG | Em | C | D\nChorus:\nC | D | G | Em\nOutro:\nC | G"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "project.new",
+              "params": {
+                "template": "band"
+              }
+            },
+            {
+              "method": "clocks.setKey",
+              "params": {
+                "clock": "A",
+                "root": 7,
+                "scale": "major"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clock": "A",
+              "end": 80,
+              "findings": [
+                {
+                  "kind": "emptyTracks",
+                  "method": "tracks.removeEmpty",
+                  "text": "Vocal has no clips.",
+                  "tracks": [
+                    "t6"
+                  ]
+                },
+                {
+                  "clock": "A",
+                  "kind": "noTune",
+                  "method": "clips.fromChords",
+                  "text": "No part on clock A carries a tune: the parts above the bass play chords or long notes."
+                }
+              ],
+              "markers": [
+                {
+                  "colour": 0,
+                  "end": null,
+                  "id": "m1",
+                  "name": "Intro",
+                  "seconds": 0
+                },
+                {
+                  "colour": 1,
+                  "end": null,
+                  "id": "m2",
+                  "name": "Verse",
+                  "seconds": 4.363636363636363
+                },
+                {
+                  "colour": 2,
+                  "end": null,
+                  "id": "m3",
+                  "name": "Chorus",
+                  "seconds": 13.090909090909092
+                },
+                {
+                  "colour": 1,
+                  "end": null,
+                  "id": "m4",
+                  "name": "Verse",
+                  "seconds": 21.818181818181817
+                },
+                {
+                  "colour": 2,
+                  "end": null,
+                  "id": "m5",
+                  "name": "Chorus",
+                  "seconds": 30.545454545454547
+                },
+                {
+                  "colour": 3,
+                  "end": null,
+                  "id": "m6",
+                  "name": "Outro",
+                  "seconds": 39.27272727272727
+                }
+              ],
+              "parts": [
+                {
+                  "part": "chords",
+                  "track": "t4"
+                },
+                {
+                  "part": "strum",
+                  "track": "t3"
+                },
+                {
+                  "part": "line",
+                  "track": "t5"
+                },
+                {
+                  "part": "bassFifths",
+                  "track": "t2"
+                },
+                {
+                  "part": "beat",
+                  "track": "t1"
+                }
+              ],
+              "steps": [
+                {
+                  "count": 7,
+                  "method": "markers.varyByName",
+                  "step": "setApart"
+                },
+                {
+                  "count": 4,
+                  "method": "markers.fillBefore",
+                  "step": "fills"
+                },
+                {
+                  "count": 4,
+                  "method": "markers.crash",
+                  "step": "crashes"
+                },
+                {
+                  "count": 5,
+                  "method": "clips.addEnding",
+                  "step": "ending"
+                },
+                {
+                  "count": 337,
+                  "method": "markers.dynamicsByName",
+                  "step": "dynamics"
+                },
+                {
+                  "count": 2,
+                  "method": "tracks.spreadPans",
+                  "step": "pans"
+                },
+                {
+                  "count": 4,
+                  "method": "tracks.roughLevels",
+                  "step": "levels"
+                }
+              ],
+              "text": "- Vocal has no clips.\n- No part on clock A carries a tune: the parts above the bass play chords or long notes."
+            }
+          },
+          "x-check": [
+            "/clock",
+            "/markers/0/name",
+            "/parts/0/part",
+            "/steps/0/step"
+          ]
+        },
+        {
+          "name": "A chart with no chords is refused",
+          "params": [
+            {
+              "name": "text",
+              "value": "Verse:"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "project.new",
+              "params": {
+                "template": "band"
+              }
+            },
+            {
+              "method": "clocks.setKey",
+              "params": {
+                "clock": "A",
+                "root": 7,
+                "scale": "major"
+              }
+            }
+          ],
+          "x-error": 1004
         }
       ]
     },
@@ -30237,7 +30885,7 @@
     {
       "name": "markers.drumFeel",
       "summary": "Put a section's drums in half time or double time, thin them to the kick and snare, or move the hats to the ride.",
-      "description": "A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. `ride` moves the closed and pedal hi-hats (notes 42 and 44) to the ride cymbal (51) and leaves the rest, which lifts a chorus the way a drummer's right hand does; `clips` is 0 with no undo step when no hi-hat plays there. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.",
+      "description": "A half-time chorus or a double-time last verse without rewriting the beat. On each drum track (trigger tracks and tracks with a Drum Machine) the clips are cut at the section's edges, and what they play inside it is changed: `half` spreads it over twice the time, so the first half of each clip fills the clip and the backbeat lands half as often; `double` plays it twice, each time in half the time. A clip written as a pattern keeps its text and gets a cycle twice or half as long; other clips are unlinked and become plain notes. `simple` thins the drums instead: only the kick, rim, snare and clap (notes 35 to 40) and a crash (49, 57) stay, the hats, rides and toms go, and a clip written as a pattern becomes plain notes; a clip that would fall silent or has nothing to lose is left alone, and `clips` is 0 with no undo step when that is all of them. `ride` moves the closed and pedal hi-hats (notes 42 and 44) to the ride cymbal (51) and leaves the rest, which lifts a chorus the way a drummer's right hand does; `clips` is 0 with no undo step when no hi-hat plays there. Both pass over a fill (a clip of a bar or less that runs up to the section's end) and a clip named Crash, so fills and crashes written before stay as they are. The tempo, the other tracks and the drums outside the section stay as they are. One undo step. Refused when the marker starts no section or no drum clip plays in it.",
       "params": [
         {
           "name": "id",

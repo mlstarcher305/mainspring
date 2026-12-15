@@ -1652,6 +1652,37 @@ void MainComponent::addDrumTrack() {
 // section, normalize, groups to bounce), then a file name. A marker's
 // "Export this section..." gives the stretch and the section's name. While an
 // export runs, the same command cancels it.
+void MainComponent::finishSong() {
+    if (!api_) return;
+    try {
+        api::CallContext ctx;
+        const api::json done = api_->api().call("project.finish", api::json::object(), ctx);
+        // What was done, in a line: "Finishing touches: fills, crashes, an ending".
+        const std::pair<const char*, const char*> words[] = {{"setApart", "sections set apart"}, {"fills", "fills"},      {"crashes", "crashes"},
+                                                             {"dynamics", "levels by section"},  {"ending", "an ending"}, {"pans", "tracks panned apart"},
+                                                             {"levels", "a rough balance"}};
+        juce::StringArray said;
+        for (const auto& step : done["steps"])
+            for (const auto& [key, word] : words)
+                if (step["step"] == key) said.add(word);
+        log(said.isEmpty() ? juce::String("The song already has its finishing touches") : "Finishing touches: " + said.joinIntoString(", "));
+    } catch (const std::exception& e) {
+        log("Finishing touches: " + juce::String(e.what()));
+    }
+}
+
+void MainComponent::songFromChart(const juce::String& chart) {
+    if (!api_) return;
+    try {
+        api::CallContext ctx;
+        const api::json made = api_->api().call("project.fromChart", api::json{{"text", chart.toStdString()}}, ctx);
+        const int sections = static_cast<int>(made["markers"].size()), parts = static_cast<int>(made["parts"].size());
+        log("Sketched a song: " + juce::String(sections) + (sections == 1 ? " section, " : " sections, ") + juce::String(parts) + (parts == 1 ? " part" : " parts"));
+    } catch (const std::exception& e) {
+        log("Song from a chart: " + juce::String(e.what()));
+    }
+}
+
 void MainComponent::exportMix(double fromSeconds, double toSeconds, const juce::String& part) {
     if (session_->exportStatus().running) {
         session_->cancelExport();
