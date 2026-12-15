@@ -1341,6 +1341,25 @@ private:
                     if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error, true, true) < 0)
                         safe->owner_.host_.log(juce::String(error));
                 });
+            // One player's lift: a single part an octave away over the section, chords and key untouched.
+            transpose.addSeparator();
+            for (const int by : {12, -12}) {
+                juce::PopupMenu parts;
+                for (const auto& t : owner_.state_.tracks) {
+                    if (t.kind != "midi" || !owner_.host_.session().transposesWithSong(t.id)) continue;
+                    bool sounding = false;
+                    for (const auto& r : owner_.host_.session().clipsBetween({t.id}, sectionFrom, sectionTo))
+                        for (const auto& c : t.clips)
+                            if (c.id == r.clip && !c.muted) sounding = true;
+                    if (!sounding) continue;
+                    parts.addItem(juce::String(t.name.empty() ? t.id : t.name), [safe, marker, by, id = t.id] {
+                        std::string error;
+                        if (safe && safe->owner_.host_.session().transposeSection(marker.id, by, error, false, false, {id}) < 0)
+                            safe->owner_.host_.log(juce::String(error));
+                    });
+                }
+                transpose.addSubMenu(by > 0 ? "One part an octave up" : "One part an octave down", parts, parts.getNumItems() > 0);
+            }
             menu.addSubMenu("Transpose this section", transpose, open && section);
         }
         {
@@ -4384,6 +4403,14 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
             const auto moved = safe->host_.session().spreadPans({}, 0.6, error);
             if (!error.empty()) safe->host_.log("Pan: " + juce::String(error));
             else safe->host_.log(moved.empty() ? juce::String("The tracks are already panned apart") : "Panned " + juce::String(static_cast<int>(moved.size())) + " tracks");
+        });
+        // And a first balance: drums and the tune in front, the bass just under, the accompaniment further back.
+        m.addItem("Set rough levels by part", open, false, [safe] {
+            if (!safe) return;
+            std::string error;
+            const auto moved = safe->host_.session().roughLevels({}, error);
+            if (!error.empty()) safe->host_.log("Levels: " + juce::String(error));
+            else safe->host_.log(moved.empty() ? juce::String("The tracks already sit at these levels") : "Set the level of " + juce::String(static_cast<int>(moved.size())) + (moved.size() == 1 ? " track" : " tracks"));
         });
         // The track's own colour: one of the theme's six, or its kind's.
         int colour = -1;

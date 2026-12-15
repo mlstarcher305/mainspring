@@ -546,6 +546,19 @@ public:
     // track whose pan changed with its new pan; nothing and an error when
     // fewer than two tracks are left to put on the sides.
     std::vector<std::pair<std::string, float>> spreadPans(const std::vector<std::string>& trackIds, double width, std::string& error);
+    // A first balance by what each part is, for a sketch whose faders nobody
+    // has touched: drum tracks at 0.8, the bass (by name, or a MIDI track
+    // whose notes lie low) and a track named Lead, Vox, Vocal, Voice, Melody
+    // or Solo at 0.7, and every other track with clips at 0.5. Tracks named
+    // in `trackIds` only, or every track; signal tracks and tracks without
+    // clips are passed over. One undo step, "Rough levels". Returns each track
+    // whose gain changed with its role; nothing and an error when fewer than
+    // two tracks have clips. It goes by names and notes, not by listening.
+    struct RoughLevel {
+        std::string id, role;
+        float gain = 0.8f;
+    };
+    std::vector<RoughLevel> roughLevels(const std::vector<std::string>& trackIds, std::string& error);
     bool setMuted(const std::string& id, bool muted);
     bool setSolo(const std::string& id, bool solo);
     bool setArmed(const std::string& id, bool armed);
@@ -1060,7 +1073,10 @@ public:
     // With `toEnd` everything from the marker to the end of the song moves,
     // not only its section: the lift into the last chorus that stays up. No
     // chord or key is put back afterwards.
-    int transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey = false, bool toEnd = false);
+    // With `onlyTracks` only those tracks' notes move (one part up an octave
+    // for the last chorus): chords and keys stay, and a drum track is refused.
+    int transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey = false, bool toEnd = false,
+                         const std::vector<std::string>& onlyTracks = {});
     // Silences (or brings back) one track over a section: its clips are cut
     // at the section's edges and those inside are muted or unmuted. Returns
     // how many clips changed (0 when they were already so), or -1 with
@@ -1241,8 +1257,11 @@ public:
     struct SectionLevel {
         std::string marker, name;
         double gain = 1.0;
+        double mean = 0.0;  // the mean velocity of its plain notes before the change
     };
-    int dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string& error);
+    // With `apply` false nothing changes: `out` gets every section with notes (gain 1 where it would be left)
+    // and the count of sections that would change is returned.
+    int dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string& error, bool apply = true);
     // Whether arrangeBySectionNames has a rule for a section of this name.
     static bool sectionNameSitsOut(const std::string& name);
     // Moves the whole song to another key: every clock's key, key changes and
@@ -1483,6 +1502,7 @@ public:
         int bar = 1, bars = 0;
         std::string chords;
         std::vector<std::string> tracks;
+        double level = -1.0;  // mean velocity (0..1) of the notes that start in it; -1 without notes
     };
     std::vector<SectionOutline> songOutline(const std::string& clock) const;
     // The song's chords as a chart to read from, play from or paste into a

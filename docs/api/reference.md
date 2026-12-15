@@ -5012,6 +5012,68 @@ await ms.tracks.spreadPans();
 // error 1004
 ```
 
+### tracks.roughLevels
+
+Set a first balance of the tracks by what each part is. A sketch whose faders nobody has touched has every part equally loud. This sets each track's `gain`, as `tracks.update` does, by its `role`: drum tracks (a trigger track, a track with the Drum Machine, or one named Kick, Snare, Drums, Kit, Perc or Beat) at 0.8, the `bass` (a track named Bass or Sub, or a MIDI track whose notes lie low) and the `lead` (a track named Lead, Vox, Vocal, Voice, Melody or Solo) at 0.7, and every other track with clips, the `support`, at 0.5. Tracks named in `tracks` only, or every track; signal tracks and tracks without clips are passed over. One undo step. It returns the tracks whose gain changed; an empty list means they were already there. It goes by names and notes and does not listen: it is a place to start mixing from, not a mix. `tracks.spreadPans` is its companion for left and right. In the app it is Set rough levels by part on a track header's menu. Refused when fewer than two tracks have clips.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `tracks` | `TrackId[]` | no | The tracks to balance. Default: every track. (each 1 to 64 characters) |
+
+Result: `{ /** The tracks whose gain changed. */ tracks: Array<{ id: TrackId; role: "drums" | "bass" | "lead" | "support"; gain: number; }>; }`
+
+Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
+
+OSC: not available.
+
+Sends: `track.changed`
+
+Example, The keys step back behind the drums (after tracks.add, clips.addMidi, clips.addMidi):
+
+```ts
+await ms.tracks.roughLevels();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.roughLevels",
+  "params": {}
+}
+```
+
+```json
+{
+  "tracks": [
+    {
+      "gain": 0.5,
+      "id": "bells",
+      "role": "support"
+    }
+  ]
+}
+```
+
+Example, With clips on fewer than two tracks it is refused:
+
+```ts
+await ms.tracks.roughLevels();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tracks.roughLevels",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### tracks.setInput
 
 Choose a track's inputs.
@@ -10738,11 +10800,11 @@ await ms.project.describe();
 
 ### project.review
 
-List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `noFills` names a drum `track` that plays straight into two or more sections with no fill before any of them (no short clip ending on a marker, no beat with a fill written in); `markers.fillBefore` writes them. `abruptEnd` says a song of eight bars or more stops with two or more tracks playing to the last moment and nothing closing it (no clip named Ending, no fade to silence, no tempo change); `clips.addEnding` writes a held last chord, `markers.fadeOutEnding` a repeat that fades and `clocks.slowEnding` slows into the end. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
+List what stands out in the project: silent parts, missing key or chords, notes outside the key. A second pair of ears for a script or an agent between edits. Each finding has a `kind`, a line of `text`, the ids it is about and the `method` that usually deals with it (null when there is none): `noInstrument` (a track has notes and nothing in its first slot), `mutedTrack` (a muted track holds clips), `emptyTracks` (tracks without clips beside tracks with them), `noKey` and `noChords` (a clock's pitched parts play and it has no key, or no chord, written), `outOfKey` (a pitched track spends a fifth or more of its notes' time outside the clock's key; `percent` says how much; not reported on clocks with key changes), `noBass` and `lowClash` (on a clock with three or more pitched parts, none of them plays mostly below C3, or two or more do; `tracks` names the ones that crowd the low end and `clips.foldNotes` moves one up), `flatDynamics` (a track's sixteen or more notes, outside clips written as a pattern, all have one velocity; `clips.humanize` or `clips.setVelocities` gives them life), `noSections` (eight bars or more and no marker; `markers.fromClips` finds the sections where the tracks change and `markers.writeForm` writes them from text), `emptySection` (nothing plays in a section that is not the last) and `sameThroughout` (three or more sections with the same two or more tracks playing in each), which `markers.arrangeByName` deals with when a section is called Intro, Verse, Bridge, Outro or the like, and `markers.breakDown` section by section otherwise. `noFills` names a drum `track` that plays straight into two or more sections with no fill before any of them (no short clip ending on a marker, no beat with a fill written in); `markers.fillBefore` writes them. `abruptEnd` says a song of eight bars or more stops with two or more tracks playing to the last moment and nothing closing it (no clip named Ending, no fade to silence, no tempo change); `clips.addEnding` writes a held last chord, `markers.fadeOutEnding` a repeat that fades and `clocks.slowEnding` slows into the end. `evenSections` says three or more sections play equally hard although their names tell a verse or an intro from a chorus; `markers.dynamicsByName` sets them by name. `text` is the findings as a list, or "Nothing stands out.". They are things to look at, not errors: a blues is out of its key on purpose. Read-only; it never changes anything. See `project.describe` for what the project holds.
 
 No parameters.
 
-Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
+Result: `{ findings: Array<{ kind: "noInstrument" | "mutedTrack" | "emptyTracks" | "noKey" | "noChords" | "outOfKey" | "noBass" | "lowClash" | "flatDynamics" | "noSections" | "emptySection" | "sameThroughout" | "noFills" | "abruptEnd" | "evenSections"; text: string; /** The method that usually deals with it. */ method: string | null; track?: TrackId; tracks?: TrackId[]; clock?: ClockId; marker?: string | null; percent?: number; }>; text: string; }`
 
 OSC: not available.
 
@@ -16494,7 +16556,7 @@ Read the song as sections: where each is, its chords and which tracks play in it
 |---|---|---|---|
 | `clock` | `ClockId` | no | The clock whose bars and chords to read. Default: the first clock. (1 to 64 characters) |
 
-Result: `{ clock: ClockId; sections: Array<{ /** The marker the section starts at; null for what lies before the first marker. */ marker: MarkerId | null; /** The marker's name; empty without a marker. */ name: string; /** Where it starts, in seconds. */ from: number; /** Where it ends, in seconds. */ to: number; /** Its first bar, counted from 1. */ bar: number; /** How many bars it touches. */ bars: number; /** The chords in it, bar by bar. */ chords: string; /** The tracks that sound in it. */ tracks: TrackId[]; }>; /** The outline as text, one line a section. */ text: string; }`
+Result: `{ clock: ClockId; sections: Array<{ /** The marker the section starts at; null for what lies before the first marker. */ marker: MarkerId | null; /** The marker's name; empty without a marker. */ name: string; /** Where it starts, in seconds. */ from: number; /** Where it ends, in seconds. */ to: number; /** Its first bar, counted from 1. */ bar: number; /** How many bars it touches. */ bars: number; /** The chords in it, bar by bar. */ chords: string; /** The tracks that sound in it. */ tracks: TrackId[]; /** How hard it is played: the mean velocity of the notes that start in it, to three places. Left out when no note does. Compare the sections to see whether the verses sit under the choruses (`markers.dynamicsByName`). */ level?: number; }>; /** The outline as text, one line a section. */ text: string; }`
 
 Errors: 1001 Not found (Names the clock or track that does not exist.); 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.)
 
@@ -16794,7 +16856,7 @@ await ms.markers.fillSections({ id: "m9" });
 
 ### markers.transposeSection
 
-Move one section up or down by semitones: its notes and its chords. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay unless `key` is true; audio clips are not changed. One undo step. Refused when the marker starts no section. With `toEnd` the move does not stop at the section's end: every clip, chord and (with `key`) key change from the marker to the end of the song moves, and nothing is put back afterwards. That is the lift into a last chorus that stays up; in the app it is From here to the end on the same menu.
+Move one section up or down by semitones: its notes and its chords. A section runs from the marker to the next marker in time, or to the end of the last clip when the marker is the last. The notes of the MIDI clips in it move by `semitones` on every MIDI track without a drum machine, and so do the chords over it on every clock: the last chorus a tone higher in one call. Clips that cross the section's edges are cut there, a linked clip in the section becomes its own, and the chord lane gets a chord at each edge where one is needed so the chords outside read as before. Keys and key changes stay unless `key` is true; audio clips are not changed. One undo step. Refused when the marker starts no section. With `toEnd` the move does not stop at the section's end: every clip, chord and (with `key`) key change from the marker to the end of the song moves, and nothing is put back afterwards. That is the lift into a last chorus that stays up; in the app it is From here to the end on the same menu. With `tracks` only those tracks' notes move and the chords and keys stay where they are, whatever `key` says: one part an octave higher for the last chorus. A track with a drum machine is refused there.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -16802,6 +16864,7 @@ Move one section up or down by semitones: its notes and its chords. A section ru
 | `semitones` | `number` | yes | How far to move, -24 to 24, not 0. (≥ -24, ≤ 24) |
 | `key` | `boolean` | no | Move the key too over the section, on every clock that has one: a key change at the section's start and one back at its end (the clock's own key when the section starts the song). The app's menu does. Default false. |
 | `toEnd` | `boolean` | no | Move everything from the marker to the end of the song, not only its section. Default false. |
+| `tracks` | `TrackId[]` | no | Move only these tracks' notes, and leave the chords and keys alone. Left out: every pitched MIDI track, and the chords. (at least 1 item, each 1 to 64 characters) |
 
 Result: `{ /** How many clips had notes moved. */ clips: number; marker: Marker; }`
 

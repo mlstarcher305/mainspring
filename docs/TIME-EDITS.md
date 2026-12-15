@@ -220,6 +220,10 @@ Right-click a marker:
   The last two items of the submenu, **From here to the end, up a semitone** and **up a whole tone**, are
   the key change that stays: everything from the marker to the end of the song moves, with the key, and
   nothing is put back afterwards. Over the API that is `toEnd: true`.
+  **One part an octave up** and **One part an octave down** list the pitched tracks that play in the
+  section and move just the one chosen: the lead an octave higher for the last chorus, or the bass an octave
+  lower in the bridge. The chords and the key stay as they are. Over the API that is `tracks: [...]`, with
+  any number of semitones.
 
 The last marker's section ends where the last clip ends. Each is one step to undo, and they move exactly
 what the time edits above move.
@@ -258,7 +262,8 @@ hand back to `markers.writeForm` with `replace: true`, which also clears the mar
 
 `markers.outline {clock?}` returns the arrangement in one read: every section with its marker and name, where
 it is in seconds, its first bar and length in bars, the chords sounding in it bar by bar, and the ids of the
-tracks that sound in it (a clip there that is not muted). What lies before the first marker is a section
+tracks that sound in it (a clip there that is not muted). A section with notes also has a `level`, the
+mean velocity of the notes that start in it from 0 to 1, so the dynamics can be read across the song. What lies before the first marker is a section
 without a marker, and a song with no markers is one section. `text` says the same in a line a section:
 
 ```
@@ -296,8 +301,9 @@ them in the bass register (or with two or more crowding it), a part whose notes 
 (sixteen notes or more with one velocity), a long song without markers, a section where
 nothing plays, sections that all have the same tracks (pointing at `markers.arrangeByName` when the
 sections have names such as Intro and Verse to go by), drums that play straight into every section with
-no fill (`markers.fillBefore`), and a song that just stops with its parts still playing (`clips.addEnding`,
-or `markers.fadeOutEnding` for a fade). Each finding names the track, clock or marker
+no fill (`markers.fillBefore`), a song that just stops with its parts still playing (`clips.addEnding`,
+or `markers.fadeOutEnding` for a fade), and three or more sections that all play equally hard although
+their names tell a verse from a chorus (`markers.dynamicsByName`). Each finding names the track, clock or marker
 and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
 are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.
 

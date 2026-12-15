@@ -111,6 +111,7 @@ void SessionApi::bindMarkers() {
                                 {"bars", section.bars},
                                 {"chords", section.chords},
                                 {"tracks", tracks}});
+            if (section.level >= 0.0) sections.back()["level"] = std::round(section.level * 1000.0) / 1000.0;
             // One line a section: "Verse: bars 5 to 12. Am F | C G. Drums, Bass, Keys."
             text += (text.empty() ? "" : "\n") + (section.name.empty() ? std::string("(no name)") : section.name) + ": " +
                     (section.bars == 1 ? "bar " + std::to_string(section.bar)
@@ -414,6 +415,18 @@ void SessionApi::bindMarkers() {
                 }
             }
         }
+        {
+            // Sections that all play equally hard although their names tell a verse from a chorus.
+            std::vector<Session::SectionLevel> levels;
+            std::string ignored;
+            if (session_.dynamicsBySectionNames(levels, ignored, false) > 0 && levels.size() >= 3) {
+                double low = 1.0, high = 0.0;
+                for (const auto& l : levels) low = std::min(low, l.mean), high = std::max(high, l.mean);
+                if (high - low < 0.03)
+                    add("evenSections", "Every section is played equally hard, the verses as loud as the choruses.", json::object(),
+                        "markers.dynamicsByName");
+            }
+        }
         if (findings.empty()) text = withClips == 0 ? "Nothing is on the timeline yet." : "Nothing stands out.";
         return json{{"findings", findings}, {"text", text}};
     });
@@ -450,7 +463,10 @@ void SessionApi::bindMarkers() {
         const std::string id = p["id"].get<std::string>();
         find(id);
         std::string error;
-        const int clips = session_.transposeSection(id, p["semitones"].get<int>(), error, p.value("key", false), p.value("toEnd", false));
+        std::vector<std::string> only;
+        if (p.contains("tracks"))
+            for (const auto& t : p["tracks"]) only.push_back(track(session_.state(), t).id);
+        const int clips = session_.transposeSection(id, p["semitones"].get<int>(), error, p.value("key", false), p.value("toEnd", false), only);
         if (clips < 0) throw ApiError(errc::InvalidValue, error);
         return json{{"clips", clips}, {"marker", markerJson(find(id))}};
     });

@@ -243,6 +243,25 @@ await sb.tracks.spreadPans({ tracks: ['keys', 'guitar'], width: 1 });   // two t
 `tracks.spreadPans {tracks?, width?}` returns the tracks whose pan changed; an empty list means they were
 already there. It refuses (1004) when fewer than two tracks are left for the sides.
 
+## A first balance
+
+The same sketch has every fader where it started, so the pad is as loud as the drums. **Set rough levels by
+part**, under Pan the tracks apart on a track header's menu, moves the faders by what each track is: drum
+tracks stay at the front (0.8), the bass (a track named Bass or Sub, or a MIDI track whose notes lie low)
+and the tune (a track named Lead, Vox, Vocal, Voice, Melody or Solo) sit just under them (0.7), and every
+other track that has clips steps back (0.5). Tracks without clips and signal tracks are left alone. It is
+one undo step. It goes by names and notes and does not listen to anything, so treat it as the place to
+start mixing from; an export with Normalize ([Export](#export)) is still the way to check a level.
+
+```js
+const { tracks } = await sb.tracks.roughLevels({});   // [{ id, role: 'bass', gain: 0.7 }, ...]
+await sb.tracks.roughLevels({ tracks: ['keys', 'pad'] });
+```
+
+`tracks.roughLevels {tracks?}` returns the tracks whose gain changed, each with its `role` (`drums`, `bass`,
+`lead` or `support`); an empty list means they were already there. It refuses (1004) when fewer than two
+tracks have clips.
+
 ## Meters and loudness
 
 `mixer.meters` gives every strip's peak (held, falling 20 dB a second) and RMS (about 300 ms) per channel

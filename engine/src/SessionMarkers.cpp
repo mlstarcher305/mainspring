@@ -9,6 +9,7 @@
 
 #include "signalbox/SongForm.h"
 #include "signalbox/Session.h"
+#include "SessionInternal.h"
 
 namespace signalbox {
 
@@ -379,6 +380,23 @@ std::vector<Session::SectionOutline> Session::songOutline(const std::string& clo
                 for (const auto& clip : t.clips) sounds = sounds || (clip.id == ref.clip && !clip.muted);
             if (sounds) section.tracks.push_back(t.id);
         }
+        // How hard it is played: the mean velocity of the notes that start in it.
+        double sum = 0.0;
+        int count = 0;
+        for (const auto& t : tracks_) {
+            const double qa = quarterAt(t.clock, section.from), qb = quarterAt(t.clock, section.to);
+            for (const auto& clip : t.clips) {
+                if (clip.type != Clip::Type::Midi || clip.muted || clip.start >= qb || clip.start + clip.length <= qa) continue;
+                std::vector<ClipNote> notes;
+                std::vector<ClipControl> controls;
+                heardContent(clip, notes, controls);
+                for (const auto& n : notes) {
+                    const double on = clip.start + n.start;
+                    if (on >= qa - 1e-6 && on < qb - 1e-6) sum += n.velocity, ++count;
+                }
+            }
+        }
+        if (count > 0) section.level = sum / count;
     }
     return out;
 }

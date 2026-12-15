@@ -490,7 +490,7 @@ const LevelRule* levelRule(const std::string& name) {
 }
 }  // namespace
 
-int Session::dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string& error) {
+int Session::dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string& error, bool apply) {
     out.clear();
     struct Planned {
         MarkerInfo marker;
@@ -552,6 +552,17 @@ int Session::dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string&
         if (std::abs(gain - 1.0) < 0.04) continue;
         changes.push_back({p, gain});
     }
+    if (!apply) {
+        // A look without a change: every section with notes, how hard it plays and what it would be scaled by.
+        for (const auto& p : sections) {
+            if (p.notes == 0) continue;
+            double gain = 1.0;
+            for (const auto& c : changes)
+                if (c.section.marker.id == p.marker.id) gain = c.gain;
+            out.push_back({p.marker.id, p.marker.name, gain, p.mean});
+        }
+        return static_cast<int>(changes.size());
+    }
     if (changes.empty()) return 0;  // already shaped: no undo step
     EditScope editScope(*this, "Dynamics by section name");
     int notes = 0;
@@ -559,7 +570,7 @@ int Session::dynamicsBySectionNames(std::vector<SectionLevel>& out, std::string&
         const int n = shapeSectionVelocities(c.section.from, c.section.to, c.gain, c.gain, "Dynamics by section name");
         if (n <= 0) continue;
         notes += n;
-        out.push_back({c.section.marker.id, c.section.marker.name, c.gain});
+        out.push_back({c.section.marker.id, c.section.marker.name, c.gain, c.section.mean});
     }
     return notes;
 }
@@ -1163,7 +1174,8 @@ int Session::fillSameSections(const std::string& markerId, std::string& error) {
     return static_cast<int>(targets.size());
 }
 
-int Session::transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey, bool toEnd) {
+int Session::transposeSection(const std::string& markerId, int semitones, std::string& error, bool withKey, bool toEnd,
+                              const std::vector<std::string>& onlyTracks) {
     double a = 0.0, b = 0.0;
     if (!sectionRange(markerId, a, b)) {
         error = "No section starts at marker '" + markerId + "'";
@@ -1173,6 +1185,18 @@ int Session::transposeSection(const std::string& markerId, int semitones, std::s
         error = "A section moves by 1 to 24 semitones up or down";
         return -1;
     }
+    // One part on its own: only those tracks' notes move, and the chords and keys stay where they are.
+    for (const auto& id : onlyTracks) {
+        if (!findModel(id)) {
+            error = "No track '" + id + "'";
+            return -1;
+        }
+        if (!transposesWithSong(id)) {
+            error = "A drum track's notes are its drums: they do not move with a section";
+            return -1;
+        }
+    }
+    const bool part = !onlyTracks.empty();
     auto wrap12 = [](int note) { return ((note % 12) + 12) % 12; };
     if (toEnd) {  // to the end of the last clip, and past every chord and key change
         for (const auto& t : tracks_)
@@ -1180,12 +1204,12 @@ int Session::transposeSection(const std::string& markerId, int semitones, std::s
         b += 1.0;
     }
     const double kNoEnd = 1e15;
-    EditScope editScope(*this, toEnd ? "Key change to the end" : "Transpose section");
+    EditScope editScope(*this, part ? "Transpose a part" : toEnd ? "Key change to the end" : "Transpose section");
 
     // The chords over the section, with one at each edge so those outside stay as they were.
     std::vector<std::string> clockIds;
     for (const auto& c : clocks_) clockIds.push_back(c.id);
-    for (const auto& id : clockIds) {
+    for (const auto& id : part ? std::vector<std::string>{} : clockIds) {
         const ClockModel* c = findClockModel(id);
         if (!c || c->chords.empty()) continue;
         auto chords = c->chords;
@@ -1220,7 +1244,7 @@ int Session::transposeSection(const std::string& markerId, int semitones, std::s
     }
 
     // The key over the section, where a clock has one.
-    for (const auto& id : withKey ? clockIds : std::vector<std::string>{}) {
+    for (const auto& id : withKey && !part ? clockIds : std::vector<std::string>{}) {
         const ClockModel* c = findClockModel(id);
         if (!c || (c->keyScale.empty() && c->keyChanges.empty())) continue;
         const double qa = quarterAt(id, a), qb = toEnd ? kNoEnd : quarterAt(id, b);
@@ -1261,7 +1285,7 @@ int Session::transposeSection(const std::string& markerId, int semitones, std::s
     // The notes of what lies inside.
     std::vector<std::string> moving;
     for (const auto& t : tracks_)
-        if (transposesWithSong(t.id)) moving.push_back(t.id);
+        if (transposesWithSong(t.id) && (!part || std::find(onlyTracks.begin(), onlyTracks.end(), t.id) != onlyTracks.end())) moving.push_back(t.id);
     splitClipsAt(clipsBetween(moving, a, b), {a, b});
     int clips = 0;
     for (const auto& r : clipsBetween(moving, a, b)) {
