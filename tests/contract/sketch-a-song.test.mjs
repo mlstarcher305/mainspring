@@ -1,6 +1,6 @@
 // The script of docs/guides/sketch-a-song.md, call for call: a template, a chord chart, a part on every
 // track, a whole song from the one section, a break, an ending and a first stereo picture; then the
-// guide's second route, from a whole chart, its longer form and its finishing touches.
+// guide's second route, from a whole chart, its longer form, its finishing touches and its sections that differ.
 // SPDX-License-Identifier: MIT
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -168,4 +168,33 @@ test('the guide\'s longer form: a bridge before the last chorus and that chorus 
     assert.deepEqual(outline.sections[4].tracks.map((id) => named[id]), ['Bass', 'Guitar', 'Piano']);
     assert.deepEqual(outline.sections[5].tracks.map((id) => named[id]), ['Drums', 'Bass', 'Guitar', 'Piano', 'Organ']);
     assert.deepEqual((await ok(s, 'clocks.get', { clock })).keyChanges.map((k) => [k.at, k.name]), [[104, 'A Major']]);
+  }));
+
+test('the guide\'s sections that differ: thin verse drums, a turned second verse, a stop and a doubled last chorus', () =>
+  withServer([], async (s) => {
+    const chart = ['Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em',
+                   'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em', 'Outro:', 'C | G'].join('\n');
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.setKey', { clock, root: 7, scale: 'major' });
+    await ok(s, 'clocks.writeChart', { clock, text: chart });
+    await ok(s, 'clips.partsFromChords', { clock });
+    assert.ok((await ok(s, 'project.review', {})).findings.some((f) => f.kind === 'abruptStart'));
+
+    const intro = await ok(s, 'markers.addIntro', { bars: 2 });
+    assert.equal(intro.out.length, 2, 'the drums and the bass wait for the verse');
+    const { markers } = await ok(s, 'markers.list', {});
+    assert.deepEqual(markers.map((m) => m.name), ['Intro', 'Verse', 'Chorus', 'Verse', 'Chorus', 'Outro']);
+    const verses = markers.filter((m) => m.name === 'Verse');
+    const lastChorus = markers.filter((m) => m.name === 'Chorus').at(-1);
+    for (const verse of verses) assert.ok((await ok(s, 'markers.drumFeel', { id: verse.id, feel: 'simple' })).clips >= 1);
+    assert.ok((await ok(s, 'markers.turnChords', { id: verses[1].id })).notes > 0);
+    assert.equal((await ok(s, 'markers.breakBefore', { id: lastChorus.id, length: 'stop' })).removed, 5, 'every part stops after beat one');
+    assert.ok((await ok(s, 'markers.doubleOctave', { id: lastChorus.id })).notes > 0);
+
+    const after = (await ok(s, 'project.review', {})).findings.map((f) => f.kind);
+    assert.ok(!after.includes('abruptStart'));
+    const outline = await ok(s, 'markers.outline', { clock });
+    assert.deepEqual(outline.sections.map((x) => [x.name, x.bar]), [['Intro', 1], ['Verse', 3], ['Chorus', 7], ['Verse', 11], ['Chorus', 15], ['Outro', 19]]);
+    assert.equal(outline.sections[0].tracks.length, 3);
   }));

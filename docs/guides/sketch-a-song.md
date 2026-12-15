@@ -155,6 +155,30 @@ drums and the highest part rest through it once `arrangeByName` has run. Everyth
 chorus moves up with it, so the outro above ends in A Major. In the app these are **Add a bridge before
 the last chorus** and **Repeat the last chorus** (right-click the timeline).
 
+## Sections that differ
+
+Parts written from a chart play every verse alike and every chorus alike. A few calls, each on one
+section, give the song a shape a listener can follow: a way in, verses that leave room, a second verse
+that is not the first again, and a last chorus that arrives and is bigger than the ones before.
+
+```js
+await sb.markers.addIntro({ bars: 2 });   // the opening bars once more before the song, drums and bass resting
+const { markers } = await sb.markers.list({});
+const verses = markers.filter((m) => m.name === 'Verse');
+const lastChorus = markers.filter((m) => m.name === 'Chorus').at(-1);
+for (const verse of verses) await sb.markers.drumFeel({ id: verse.id, feel: 'simple' });  // kick and snare only
+await sb.markers.turnChords({ id: verses[1].id });                        // the second verse's chords an inversion higher
+await sb.markers.breakBefore({ id: lastChorus.id, length: 'stop' });      // beat one, then silence
+await sb.markers.doubleOctave({ id: lastChorus.id });                     // its parts doubled an octave up
+```
+
+`project.review` asks for the intro itself: it reports `abruptStart` when a song opens with every part at
+once. In the app these are **Add an intro from the opening bars** (right-click the timeline) and, on a
+marker's menu, **Play this section** > **With only the kick and snare**, **With the chords an inversion
+higher** and **With the parts doubled an octave up**, and **A break before this section** > **Everyone
+hits beat one, then silence**. When the song also gets a fill before every section (below), make the stop
+after the fills: a fill written later would play through the silence.
+
 ## Finishing touches
 
 An arrangement made this way still plays like a machine: every note at one strength, the drums running
