@@ -910,6 +910,49 @@ std::vector<ClipNote> bassOnHits(const std::vector<ChordPoint>& chords, double f
     return out;
 }
 
+std::vector<ClipNote> answerInRests(const std::vector<ChordPoint>& chords, double from, double to,
+                                    std::vector<std::pair<double, double>> sounding) {
+    std::vector<ClipNote> out;
+    std::sort(sounding.begin(), sounding.end());
+    // The rests: from where everything heard so far has ended to the next start.
+    std::vector<std::pair<double, double>> rests;
+    bool begun = false;
+    double heardUntil = from;
+    for (const auto& [start, end] : sounding) {
+        if (end <= from + 1e-9) continue;
+        if (start >= to - 1e-9) break;
+        if (begun && start - heardUntil >= 1.0 - 1e-9) rests.emplace_back(heardUntil, start);
+        begun = true;
+        heardUntil = std::max(heardUntil, end);
+    }
+    if (begun && to - heardUntil >= 1.0 - 1e-9) rests.emplace_back(heardUntil, to);
+    for (const auto& [a, b] : rests) {
+        const double first = std::ceil(a * 2.0 - 1e-6) / 2.0;
+        const int slots = static_cast<int>(std::floor((b - first) * 2.0 + 1e-6));
+        const int count = std::min(4, slots >= 3 ? slots - 1 : slots);
+        int step = 0;
+        for (int i = 0; i < count; ++i) {
+            const double at = first + i * 0.5;
+            const ChordPoint* chord = nullptr;
+            for (const auto& c : chords)
+                if (c.quarter <= at + 1e-9) chord = &c;
+            const ChordDef* def = chord ? findChord(chord->type) : nullptr;
+            if (!def || def->mask == 0) continue;
+            std::vector<int> tones;
+            for (int pitch = 55; pitch <= 74; ++pitch)
+                if (def->mask & (1u << ((((pitch - chord->root) % 12) + 12) % 12))) tones.push_back(pitch);
+            if (tones.empty()) continue;
+            ClipNote n;
+            n.start = at - from;
+            n.length = i + 1 == count ? std::max(0.25, std::min(1.5, b - at - (slots >= 3 ? 0.5 : 0.0)) * 0.9) : 0.45;
+            n.pitch = tones[std::min(static_cast<size_t>(step++), tones.size() - 1)];
+            n.velocity = i + 1 == count ? 0.7f : 0.6f;
+            out.push_back(n);
+        }
+    }
+    return out;
+}
+
 int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which, ChordTurn turn) {
     auto chosen = chosenNotes(notes, which);
     std::stable_sort(chosen.begin(), chosen.end(), [&](size_t a, size_t b) { return notes[a].start < notes[b].start; });

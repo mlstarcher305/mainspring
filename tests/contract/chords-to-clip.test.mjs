@@ -111,6 +111,33 @@ test('a bass line on the kick drum follows the drum track and the chords', () =>
     assert.equal((await ok(s, 'tracks.get', { track: bass.id })).clips.length, 0);
   }));
 
+test('an answering line plays where the highest other part rests', () =>
+  withServer([], async (s) => {
+    const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock: 'a' });
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: 'a' });
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | F' });
+    const none = await s.rpc('clips.fromChords', { track: keys.id, part: 'answer' });
+    assert.equal(none.error?.code, 1004);
+    assert.match(none.error.message, /melody/);
+
+    // A tune that sings for two beats of each bar and rests for the other two.
+    const sung = (start, pitch) => ({ start, length: 1, pitch });
+    await ok(s, 'clips.addMidi', { track: lead.id, start: 0, length: 8, notes: [sung(0, 76), sung(1, 79), sung(4, 77), sung(5, 81)] });
+    const line = await ok(s, 'clips.fromChords', { track: keys.id, part: 'answer' });
+    assert.equal(line.name, 'Answer');
+    // Three eighths up the C chord from G3 in the first rest, three up the F chord in the second.
+    assert.deepEqual(line.notes.map((n) => [n.start, n.pitch]), [[2, 55], [2.5, 60], [3, 64], [6, 57], [6.5, 60], [7, 65]]);
+    assert.ok(line.notes[2].start + line.notes[2].length <= 3.5 + 1e-6, 'an eighth stays free before the tune');
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'tracks.get', { track: keys.id })).clips.length, 0);
+
+    // A tune that never rests gives the line nothing to answer.
+    await ok(s, 'clips.addMidi', { track: lead.id, start: 0, length: 8, notes: [{ start: 0, length: 8, pitch: 84 }] });
+    const full = await s.rpc('clips.fromChords', { track: keys.id, part: 'answer' });
+    assert.equal(full.error?.code, 1004);
+    assert.match(full.error.message, /rests/);
+  }));
+
 test('a pedal note holds the key note under every chord', () =>
   withServer([], async (s) => {
     const bass = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass', clock: 'a' });

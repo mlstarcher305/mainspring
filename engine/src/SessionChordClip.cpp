@@ -67,6 +67,42 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
             return {};
         }
         notes = bassOnHits(chords, from, to, std::move(hits));
+    } else if (part == ChordPart::Answer) {
+        // The tune to answer: the other pitched part on this clock that sits highest in the stretch.
+        std::vector<std::pair<double, double>> tune;
+        double highest = -1.0;
+        for (const auto& t : tracks_) {
+            if (t.clock != clock->id || t.id == trackId || !transposesWithSong(t.id)) continue;
+            std::vector<std::pair<double, double>> sounding;
+            double sum = 0.0;
+            for (const auto& c : t.clips) {
+                if (c.type != Clip::Type::Midi || c.muted) continue;
+                std::vector<ClipNote> played;
+                std::vector<ClipControl> controls;
+                heardContent(c, played, controls);
+                for (const auto& n : played) {
+                    const double at = c.start + n.start;
+                    if (at < from - 1e-9 || at >= to - 1e-9) continue;
+                    sounding.emplace_back(at, at + n.length);
+                    sum += n.pitch;
+                }
+            }
+            if (sounding.empty()) continue;
+            const double mean = sum / static_cast<double>(sounding.size());
+            if (mean > highest) {
+                highest = mean;
+                tune = std::move(sounding);
+            }
+        }
+        if (tune.empty()) {
+            error = "no other part plays in that stretch: write a melody first";
+            return {};
+        }
+        notes = answerInRests(chords, from, to, std::move(tune));
+        if (notes.empty()) {
+            error = "the highest part never rests for a beat in that stretch";
+            return {};
+        }
     } else {
         notes = notesFromChords(chords, from, to, part, bar, keyRoot, key ? key->mask : 0, variation);
     }
@@ -82,7 +118,7 @@ std::string Session::clipFromChords(const std::string& trackId, ChordPart part, 
     }
     const bool bass = part == ChordPart::Bass || part == ChordPart::BassEighths || part == ChordPart::BassFifths ||
                       part == ChordPart::BassWalk || part == ChordPart::BassKick || part == ChordPart::BassOctaves;
-    renameClip(trackId, id, part == ChordPart::Strum ? "Strum" : part == ChordPart::Pedal ? "Pedal note" : bass ? "Bass line" : part == ChordPart::Arpeggio ? "Arpeggio" : part == ChordPart::Melody ? "Melody" : part == ChordPart::Line ? "Line" : "Chords");
+    renameClip(trackId, id, part == ChordPart::Strum ? "Strum" : part == ChordPart::Pedal ? "Pedal note" : bass ? "Bass line" : part == ChordPart::Arpeggio ? "Arpeggio" : part == ChordPart::Melody ? "Melody" : part == ChordPart::Line ? "Line" : part == ChordPart::Answer ? "Answer" : "Chords");
     return id;
 }
 
