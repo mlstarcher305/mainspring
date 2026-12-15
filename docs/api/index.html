@@ -100,6 +100,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#tracks.unfreeze">tracks.unfreeze</a>
 <a href="#tracks.update">tracks.update</a>
 <a href="#tracks.spreadPans">tracks.spreadPans</a>
+<a href="#tracks.instrumentsByName">tracks.instrumentsByName</a>
 <a href="#tracks.roughLevels">tracks.roughLevels</a>
 <a href="#tracks.levelByListening">tracks.levelByListening</a>
 <a href="#tracks.listening">tracks.listening</a>
@@ -4390,6 +4391,38 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;tracks.spreadPans&quot;,
   &quot;params&quot;: {}
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="tracks.instrumentsByName"><h3>tracks.instrumentsByName</h3><p class="sum">Give each track that still plays the default instrument one that fits its name</p>
+<p class="desc">Looks at the name of every track that holds MIDI and still plays the instrument a new track starts with (or has an empty instrument slot), and loads an installed instrument that fits it: Bass gets the bass guitar, Upright bass the upright, Piano the piano, Keys or Rhodes the electric piano, Organ, Guitar, Strings or Pad, Cello, Flute, Sax, Brass or Horns, Choir, Lead or Melody, Bells, Marimba or Vibes and so on; a track named after any installed instrument gets that one, and one named Drums, Kit or Beat gets the Drum Machine. Whole words count, in any case. Only instruments this build can load are picked. Tracks whose instrument somebody already chose are left alone unless `replace` is true; tracks whose name says nothing are left alone always. One undo step (&quot;Instruments by name&quot;), none when nothing changes. Useful after importing a MIDI file, or before `project.fromChart` on tracks just added and named.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends slot.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>tracks</code></td><td><code>TrackId[]</code></td><td>The tracks to look at. Default: every track. <span style="color:var(--muted)">(each 1 to 64 characters)</span></td></tr>
+<tr><td><code>replace</code></td><td><code>boolean</code></td><td>Also change tracks whose instrument is not the default one.</td></tr>
+</table>
+<div>Result: <code>{ /** The tracks that got an instrument. */ tracks: { id: TrackId; /** The instrument's name. */ instrument: string; /** The slot kind it was loaded as (`faust`, `wasm`, `drums`). */ kind: string; /** The module's file; empty for the Drum Machine. */ path: string; }[]; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A track named Drums gets the Drum Machine <span style="font-weight:400">(after tracks.add)</span></div>
+<pre>await ms.tracks.instrumentsByName({ tracks: [&quot;t3&quot;] });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;tracks.instrumentsByName&quot;,
+  &quot;params&quot;: {
+    &quot;tracks&quot;: [
+      &quot;t3&quot;
+    ]
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;tracks&quot;: [
+    {
+      &quot;id&quot;: &quot;t3&quot;,
+      &quot;instrument&quot;: &quot;Drum Machine&quot;,
+      &quot;kind&quot;: &quot;drums&quot;,
+      &quot;path&quot;: &quot;&quot;
+    }
+  ]
+}</pre></div></div>
 </section>
 <section class="m" id="tracks.roughLevels"><h3>tracks.roughLevels</h3><p class="sum">Set a first balance of the tracks by what each part is.</p>
 <p class="desc">A sketch whose faders nobody has touched has every part equally loud. This sets each track's `gain`, as `tracks.update` does, by its `role`: drum tracks (a trigger track, a track with the Drum Machine, or one named Kick, Snare, Drums, Kit, Perc or Beat) at 0.8, the `bass` (a track named Bass or Sub, or a MIDI track whose notes lie low) and the `lead` (a track named Lead, Vox, Vocal, Voice, Melody or Solo) at 0.7, and every other track with clips, the `support`, at 0.5. Tracks named in `tracks` only, or every track; signal tracks and tracks without clips are passed over. One undo step. It returns the tracks whose gain changed; an empty list means they were already there. It goes by names and notes and does not listen: it is a place to start mixing from, not a mix. `tracks.spreadPans` is its companion for left and right. In the app it is Set rough levels by part on a track header's menu. Refused when fewer than two tracks have clips.</p>

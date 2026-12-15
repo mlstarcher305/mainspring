@@ -100,6 +100,27 @@ track does not move with it. To move the whole song use Edit > Transpose the Son
 await sb.tracks.transpose({ track: "bass", semitones: -12 });   // { clips, track }
 ```
 
+## Instruments by the tracks' names
+
+A track you add, or one a MIDI file brought, plays the instrument every new track starts with. **Choose
+instruments by the tracks' names** on a track header's menu gives each such track an installed instrument
+that fits what it is called: Bass the bass guitar, Upright bass the upright, Piano, Keys or Rhodes, Organ,
+Guitar, Strings or Pad, Cello, Flute, Sax, Brass or Horns, Choir, Lead or Melody, Bells, Marimba or Vibes
+and so on. A track named after any installed instrument gets that one, and one named Drums, Kit or Beat
+gets the Drum Machine. Whole words count, in any case. A track whose instrument you already chose is left
+alone, and so is one whose name says nothing. It is one undo step.
+
+```js
+await sb.tracks.add({ kind: 'midi', name: 'Bass', clock: 'a' });
+await sb.tracks.add({ kind: 'midi', name: 'Strings', clock: 'a' });
+const { tracks } = await sb.tracks.instrumentsByName({});
+// [{ id: 't3', instrument: 'Bass Guitar', kind: 'faust', path: '.../bassguitar.dsp' }, ...]
+```
+
+`tracks.instrumentsByName {tracks?, replace?}` returns the tracks that got an instrument; `replace: true`
+also changes tracks whose instrument is not the default one. It needs the `slots` permission and sends
+`slot.changed` for each. It goes well before `project.fromChart` on tracks just added and named.
+
 ## Two tracks trade parts
 
 Right-click a track's header and choose **Trade parts with**, then another track: every clip of the one

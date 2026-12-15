@@ -4463,6 +4463,10 @@ juce::PopupMenu ArrangeView::headerMenu(const std::string& trackId) {
                     });
                 });
         }
+        // Sounds first: a track named Bass or Strings that still plays the default instrument gets one that fits.
+        m.addItem("Choose instruments by the tracks' names", open, false, [safe] {
+            if (safe) safe->host_.instrumentsByName();
+        });
         // A first stereo picture for the whole song: drums, bass and lead in the middle, the rest either side.
         m.addItem("Pan the tracks apart", open, false, [safe] {
             if (!safe) return;

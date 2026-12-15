@@ -1683,6 +1683,19 @@ void MainComponent::finishSong() {
     }
 }
 
+void MainComponent::instrumentsByName() {
+    if (!api_) return;
+    try {
+        api::CallContext ctx;
+        const api::json done = api_->api().call("tracks.instrumentsByName", api::json::object(), ctx);
+        juce::StringArray said;
+        for (const auto& t : done["tracks"]) said.add(juce::String(t.value("instrument", std::string())));
+        log(said.isEmpty() ? juce::String("No track's name asks for another instrument") : "Instruments by name: " + said.joinIntoString(", "));
+    } catch (const std::exception& e) {
+        log("Instruments: " + juce::String(e.what()));
+    }
+}
+
 void MainComponent::songFromChart(const juce::String& chart) {
     if (!api_) return;
     try {

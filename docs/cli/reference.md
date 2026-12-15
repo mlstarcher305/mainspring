@@ -1008,6 +1008,23 @@ Example, two keyboards either side of the drums:
 signalbox tracks spread-pans --width 0.5
 ```
 
+### signalbox tracks instruments-by-name
+
+Give each track that still plays the default instrument one that fits its name
+
+```
+signalbox tracks instruments-by-name [--tracks <json>] [--replace]
+```
+
+- `--tracks` (json): The tracks to look at. Default: every track.
+- `--replace` (boolean): Also change tracks whose instrument is not the default one.
+
+Example, a track named Drums gets the Drum Machine:
+
+```sh
+signalbox tracks instruments-by-name --tracks '["t3"]'
+```
+
 ### signalbox tracks rough-levels
 
 Set a first balance of the tracks by what each part is.

@@ -438,6 +438,12 @@ describe("tracks.spreadPans", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.spreadPans", { notAParam: 1 }, -32602)));
 });
 
+describe("tracks.instrumentsByName", () => {
+  test("example: A track named Drums gets the Drum Machine", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Drums","clock":"a"}}], (s) => expectResult(s, "tracks.instrumentsByName", {"tracks":["t3"]}, {"tracks":[{"id":"t3","instrument":"Drum Machine","kind":"drums","path":""}]}, ["/tracks"])));
+  test("emits slot.changed", () => withServer([{"method":"tracks.add","params":{"kind":"midi","name":"Drums","clock":"a"}}], (s) => expectEvent(s, "tracks.instrumentsByName", {"tracks":["t3"]}, "slot.changed")));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "tracks.instrumentsByName", { notAParam: 1 }, -32602)));
+});
+
 describe("tracks.roughLevels", () => {
   test("example: The keys step back behind the drums", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":72,"velocity":0.8}]}}], (s) => expectResult(s, "tracks.roughLevels", {}, {"tracks":[{"gain":0.5,"id":"bells","role":"support"}]}, ["/tracks"])));
   test("emits track.changed", () => withServer([{"method":"tracks.add","params":{"kind":"trigger","name":"Kit","clock":"a"}},{"method":"clips.addMidi","params":{"track":"t3","start":0,"length":4}},{"method":"clips.addMidi","params":{"track":"bells","start":0,"length":4,"notes":[{"start":0,"length":1,"pitch":72,"velocity":0.8}]}}], (s) => expectEvent(s, "tracks.roughLevels", {}, "track.changed")));

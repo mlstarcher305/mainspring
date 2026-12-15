@@ -2229,6 +2229,40 @@ export const commands = [
   },
   {
     "namespace": "tracks",
+    "verb": "instruments-by-name",
+    "method": "tracks.instrumentsByName",
+    "summary": "Give each track that still plays the default instrument one that fits its name",
+    "description": "Looks at the name of every track that holds MIDI and still plays the instrument a new track starts with (or has an empty instrument slot), and loads an installed instrument that fits it: Bass gets the bass guitar, Upright bass the upright, Piano the piano, Keys or Rhodes the electric piano, Organ, Guitar, Strings or Pad, Cello, Flute, Sax, Brass or Horns, Choir, Lead or Melody, Bells, Marimba or Vibes and so on; a track named after any installed instrument gets that one, and one named Drums, Kit or Beat gets the Drum Machine. Whole words count, in any case. Only instruments this build can load are picked. Tracks whose instrument somebody already chose are left alone unless `replace` is true; tracks whose name says nothing are left alone always. One undo step (\"Instruments by name\"), none when nothing changes. Useful after importing a MIDI file, or before `project.fromChart` on tracks just added and named.",
+    "params": [
+      {
+        "name": "tracks",
+        "flag": "tracks",
+        "required": false,
+        "positional": false,
+        "type": "json",
+        "description": "The tracks to look at. Default: every track."
+      },
+      {
+        "name": "replace",
+        "flag": "replace",
+        "required": false,
+        "positional": false,
+        "type": "boolean",
+        "description": "Also change tracks whose instrument is not the default one."
+      }
+    ],
+    "example": {
+      "name": "A track named Drums gets the Drum Machine",
+      "argv": [
+        "tracks",
+        "instruments-by-name",
+        "--tracks",
+        "[\"t3\"]"
+      ]
+    }
+  },
+  {
+    "namespace": "tracks",
     "verb": "rough-levels",
     "method": "tracks.roughLevels",
     "summary": "Set a first balance of the tracks by what each part is.",
