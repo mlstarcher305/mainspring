@@ -23943,6 +23943,344 @@ await ms.racks.group({ strip: "drums", slot: 0 });
 }
 ```
 
+### racks.presets
+
+List the rack presets that come with Signalbox. Ready-made racks with their macros named and mapped: Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher) and Wide beside dry (the sound as it is beside a chorused copy). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `type` | `"audio" \| "instrument"` | no | Only presets of this type. Default: both. (one of "audio", "instrument") |
+
+Result: `{ presets: Array<{ name: string; description: string; type: "audio" | "instrument"; rack: Rack; }>; }`
+
+OSC: not available.
+
+Example, The audio racks:
+
+```ts
+await ms.racks.presets({ type: "audio" });
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "racks.presets",
+  "params": {
+    "type": "audio"
+  }
+}
+```
+
+```json
+{
+  "presets": [
+    {
+      "description": "An amp with a bit crusher after it. Drive pushes the amp, Dirt lowers the bits, Bright opens the top.",
+      "name": "Crunch",
+      "rack": {
+        "chains": [
+          {
+            "devices": [
+              {
+                "id": "d1",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/amp.dsp"
+                }
+              },
+              {
+                "id": "d2",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/crush.dsp"
+                }
+              }
+            ],
+            "id": "c1",
+            "name": "Crunch"
+          }
+        ],
+        "macros": [
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": 0.9,
+                "min": 0.15,
+                "param": "gain"
+              },
+              {
+                "device": "d1",
+                "max": -9,
+                "min": 0,
+                "param": "level"
+              }
+            ],
+            "name": "Drive"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 0.7,
+                "min": 0,
+                "param": "mix"
+              },
+              {
+                "device": "d2",
+                "max": 5,
+                "min": 12,
+                "param": "bits"
+              }
+            ],
+            "name": "Dirt"
+          },
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": 0.85,
+                "min": 0.3,
+                "param": "treble"
+              },
+              {
+                "device": "d1",
+                "max": 0.7,
+                "min": 0.1,
+                "param": "presence"
+              }
+            ],
+            "name": "Bright"
+          }
+        ],
+        "type": "audio"
+      },
+      "type": "audio"
+    },
+    {
+      "description": "A compressor and an EQ for a group or the mix. Squeeze presses harder, Air and Weight lift the top and the bottom.",
+      "name": "Glue",
+      "rack": {
+        "chains": [
+          {
+            "devices": [
+              {
+                "id": "d1",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/compressor.dsp"
+                }
+              },
+              {
+                "id": "d2",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/eq.dsp"
+                }
+              }
+            ],
+            "id": "c1",
+            "name": "Glue"
+          }
+        ],
+        "macros": [
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": -30,
+                "min": -6,
+                "param": "threshold"
+              },
+              {
+                "device": "d1",
+                "max": 8,
+                "min": 0,
+                "param": "makeup"
+              }
+            ],
+            "name": "Squeeze"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 6,
+                "min": 0,
+                "param": "high gain"
+              }
+            ],
+            "name": "Air"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 6,
+                "min": 0,
+                "param": "low gain"
+              }
+            ],
+            "name": "Weight"
+          }
+        ],
+        "type": "audio"
+      },
+      "type": "audio"
+    },
+    {
+      "description": "An echo into a reverb. Space opens the room, Echo brings the repeats up.",
+      "name": "Space",
+      "rack": {
+        "chains": [
+          {
+            "devices": [
+              {
+                "id": "d1",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/delay.dsp"
+                }
+              },
+              {
+                "id": "d2",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/reverb.dsp"
+                }
+              }
+            ],
+            "id": "c1",
+            "name": "Space"
+          }
+        ],
+        "macros": [
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 0.6,
+                "min": 0.05,
+                "param": "mix"
+              },
+              {
+                "device": "d2",
+                "max": 5,
+                "min": 0.8,
+                "param": "decay"
+              }
+            ],
+            "name": "Space"
+          },
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": 0.5,
+                "min": 0,
+                "param": "mix"
+              },
+              {
+                "device": "d1",
+                "max": 0.7,
+                "min": 0.2,
+                "param": "feedback"
+              }
+            ],
+            "name": "Echo"
+          },
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": 12000,
+                "min": 1500,
+                "param": "tone"
+              },
+              {
+                "device": "d2",
+                "max": 14000,
+                "min": 2500,
+                "param": "damping"
+              }
+            ],
+            "name": "Tone"
+          }
+        ],
+        "type": "audio"
+      },
+      "type": "audio"
+    },
+    {
+      "description": "The sound as it is beside a chorused copy with its own reverb. Width brings the second chain up.",
+      "name": "Wide beside dry",
+      "rack": {
+        "chains": [
+          {
+            "devices": [],
+            "id": "c1",
+            "name": "Dry"
+          },
+          {
+            "devices": [
+              {
+                "id": "d1",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/chorus.dsp"
+                }
+              },
+              {
+                "id": "d2",
+                "spec": {
+                  "kind": "faust",
+                  "path": "/Applications/Signalbox.app/Contents/Resources/modules/effects/reverb.dsp"
+                }
+              }
+            ],
+            "id": "c2",
+            "name": "Wide"
+          }
+        ],
+        "macros": [
+          {
+            "maps": [
+              {
+                "device": "d1",
+                "max": 0.9,
+                "min": 0.2,
+                "param": "depth"
+              },
+              {
+                "device": "d1",
+                "max": 1,
+                "min": 0.5,
+                "param": "spread"
+              }
+            ],
+            "name": "Width"
+          },
+          {
+            "maps": [
+              {
+                "device": "d2",
+                "max": 0.5,
+                "min": 0,
+                "param": "mix"
+              }
+            ],
+            "name": "Room"
+          }
+        ],
+        "type": "audio"
+      },
+      "type": "audio"
+    }
+  ]
+}
+```
+
 ### midifx.list
 
 The MIDI effects on a track, in the order notes meet them. MIDI effects sit in front of the instrument and change notes as they pass: clip notes, live playing and the track's pattern alike. What comes out of the last one is what the instrument, the inserts and the track's MIDI output get. Recordings keep what was played in, before the effects.

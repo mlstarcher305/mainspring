@@ -384,6 +384,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#racks.get">racks.get</a>
 <a href="#racks.set">racks.set</a>
 <a href="#racks.group">racks.group</a>
+<a href="#racks.presets">racks.presets</a>
 <h2>midifx</h2>
 <a href="#midifx.list">midifx.list</a>
 <a href="#midifx.add">midifx.add</a>
@@ -17746,6 +17747,330 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;errors&quot;: {}
 }</pre></div></div>
 <div class="lbl">OSC</div><pre>/signalbox/racks/group &quot;drums&quot; 0</pre>
+</section>
+<section class="m" id="racks.presets"><h3>racks.presets</h3><p class="sum">List the rack presets that come with Signalbox.</p>
+<p class="desc">Ready-made racks with their macros named and mapped: Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher) and Wide beside dry (the sound as it is beside a chorused copy). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.</p>
+<div class="tags"><span class="tag">WebSocket only</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>type</code></td><td><code>&quot;audio&quot; | &quot;instrument&quot;</code></td><td>Only presets of this type. Default: both. <span style="color:var(--muted)">(one of &quot;audio&quot;, &quot;instrument&quot;)</span></td></tr>
+</table>
+<div>Result: <code>{ presets: Array&lt;{ name: string; description: string; type: &quot;audio&quot; | &quot;instrument&quot;; rack: Rack; }&gt;; }</code></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The audio racks</div>
+<pre>await ms.racks.presets({ type: &quot;audio&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;racks.presets&quot;,
+  &quot;params&quot;: {
+    &quot;type&quot;: &quot;audio&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;presets&quot;: [
+    {
+      &quot;description&quot;: &quot;An amp with a bit crusher after it. Drive pushes the amp, Dirt lowers the bits, Bright opens the top.&quot;,
+      &quot;name&quot;: &quot;Crunch&quot;,
+      &quot;rack&quot;: {
+        &quot;chains&quot;: [
+          {
+            &quot;devices&quot;: [
+              {
+                &quot;id&quot;: &quot;d1&quot;,
+                &quot;spec&quot;: {
+                  &quot;kind&quot;: &quot;faust&quot;,
+                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/amp.dsp&quot;
+                }
+              },
+              {
+                &quot;id&quot;: &quot;d2&quot;,
+                &quot;spec&quot;: {
+                  &quot;kind&quot;: &quot;faust&quot;,
+                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/crush.dsp&quot;
+                }
+              }
+            ],
+            &quot;id&quot;: &quot;c1&quot;,
+            &quot;name&quot;: &quot;Crunch&quot;
+          }
+        ],
+        &quot;macros&quot;: [
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: 0.9,
+                &quot;min&quot;: 0.15,
+                &quot;param&quot;: &quot;gain&quot;
+              },
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: -9,
+                &quot;min&quot;: 0,
+                &quot;param&quot;: &quot;level&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Drive&quot;
+          },
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d2&quot;,
+                &quot;max&quot;: 0.7,
+                &quot;min&quot;: 0,
+                &quot;param&quot;: &quot;mix&quot;
+              },
+              {
+                &quot;device&quot;: &quot;d2&quot;,
+                &quot;max&quot;: 5,
+                &quot;min&quot;: 12,
+                &quot;param&quot;: &quot;bits&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Dirt&quot;
+          },
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: 0.85,
+                &quot;min&quot;: 0.3,
+                &quot;param&quot;: &quot;treble&quot;
+              },
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: 0.7,
+                &quot;min&quot;: 0.1,
+                &quot;param&quot;: &quot;presence&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Bright&quot;
+          }
+        ],
+        &quot;type&quot;: &quot;audio&quot;
+      },
+      &quot;type&quot;: &quot;audio&quot;
+    },
+    {
+      &quot;description&quot;: &quot;A compressor and an EQ for a group or the mix. Squeeze presses harder, Air and Weight lift the top and the bottom.&quot;,
+      &quot;name&quot;: &quot;Glue&quot;,
+      &quot;rack&quot;: {
+        &quot;chains&quot;: [
+          {
+            &quot;devices&quot;: [
+              {
+                &quot;id&quot;: &quot;d1&quot;,
+                &quot;spec&quot;: {
+                  &quot;kind&quot;: &quot;faust&quot;,
+                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/compressor.dsp&quot;
+                }
+              },
+              {
+                &quot;id&quot;: &quot;d2&quot;,
+                &quot;spec&quot;: {
+                  &quot;kind&quot;: &quot;faust&quot;,
+                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/eq.dsp&quot;
+                }
+              }
+            ],
+            &quot;id&quot;: &quot;c1&quot;,
+            &quot;name&quot;: &quot;Glue&quot;
+          }
+        ],
+        &quot;macros&quot;: [
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: -30,
+                &quot;min&quot;: -6,
+                &quot;param&quot;: &quot;threshold&quot;
+              },
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: 8,
+                &quot;min&quot;: 0,
+                &quot;param&quot;: &quot;makeup&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Squeeze&quot;
+          },
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d2&quot;,
+                &quot;max&quot;: 6,
+                &quot;min&quot;: 0,
+                &quot;param&quot;: &quot;high gain&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Air&quot;
+          },
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d2&quot;,
+                &quot;max&quot;: 6,
+                &quot;min&quot;: 0,
+                &quot;param&quot;: &quot;low gain&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Weight&quot;
+          }
+        ],
+        &quot;type&quot;: &quot;audio&quot;
+      },
+      &quot;type&quot;: &quot;audio&quot;
+    },
+    {
+      &quot;description&quot;: &quot;An echo into a reverb. Space opens the room, Echo brings the repeats up.&quot;,
+      &quot;name&quot;: &quot;Space&quot;,
+      &quot;rack&quot;: {
+        &quot;chains&quot;: [
+          {
+            &quot;devices&quot;: [
+              {
+                &quot;id&quot;: &quot;d1&quot;,
+                &quot;spec&quot;: {
+                  &quot;kind&quot;: &quot;faust&quot;,
+                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/delay.dsp&quot;
+                }
+              },
+              {
+                &quot;id&quot;: &quot;d2&quot;,
+                &quot;spec&quot;: {
+                  &quot;kind&quot;: &quot;faust&quot;,
+                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/reverb.dsp&quot;
+                }
+              }
+            ],
+            &quot;id&quot;: &quot;c1&quot;,
+            &quot;name&quot;: &quot;Space&quot;
+          }
+        ],
+        &quot;macros&quot;: [
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d2&quot;,
+                &quot;max&quot;: 0.6,
+                &quot;min&quot;: 0.05,
+                &quot;param&quot;: &quot;mix&quot;
+              },
+              {
+                &quot;device&quot;: &quot;d2&quot;,
+                &quot;max&quot;: 5,
+                &quot;min&quot;: 0.8,
+                &quot;param&quot;: &quot;decay&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Space&quot;
+          },
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: 0.5,
+                &quot;min&quot;: 0,
+                &quot;param&quot;: &quot;mix&quot;
+              },
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: 0.7,
+                &quot;min&quot;: 0.2,
+                &quot;param&quot;: &quot;feedback&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Echo&quot;
+          },
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: 12000,
+                &quot;min&quot;: 1500,
+                &quot;param&quot;: &quot;tone&quot;
+              },
+              {
+                &quot;device&quot;: &quot;d2&quot;,
+                &quot;max&quot;: 14000,
+                &quot;min&quot;: 2500,
+                &quot;param&quot;: &quot;damping&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Tone&quot;
+          }
+        ],
+        &quot;type&quot;: &quot;audio&quot;
+      },
+      &quot;type&quot;: &quot;audio&quot;
+    },
+    {
+      &quot;description&quot;: &quot;The sound as it is beside a chorused copy with its own reverb. Width brings the second chain up.&quot;,
+      &quot;name&quot;: &quot;Wide beside dry&quot;,
+      &quot;rack&quot;: {
+        &quot;chains&quot;: [
+          {
+            &quot;devices&quot;: [],
+            &quot;id&quot;: &quot;c1&quot;,
+            &quot;name&quot;: &quot;Dry&quot;
+          },
+          {
+            &quot;devices&quot;: [
+              {
+                &quot;id&quot;: &quot;d1&quot;,
+                &quot;spec&quot;: {
+                  &quot;kind&quot;: &quot;faust&quot;,
+                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/chorus.dsp&quot;
+                }
+              },
+              {
+                &quot;id&quot;: &quot;d2&quot;,
+                &quot;spec&quot;: {
+                  &quot;kind&quot;: &quot;faust&quot;,
+                  &quot;path&quot;: &quot;/Applications/Signalbox.app/Contents/Resources/modules/effects/reverb.dsp&quot;
+                }
+              }
+            ],
+            &quot;id&quot;: &quot;c2&quot;,
+            &quot;name&quot;: &quot;Wide&quot;
+          }
+        ],
+        &quot;macros&quot;: [
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: 0.9,
+                &quot;min&quot;: 0.2,
+                &quot;param&quot;: &quot;depth&quot;
+              },
+              {
+                &quot;device&quot;: &quot;d1&quot;,
+                &quot;max&quot;: 1,
+                &quot;min&quot;: 0.5,
+                &quot;param&quot;: &quot;spread&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Width&quot;
+          },
+          {
+            &quot;maps&quot;: [
+              {
+                &quot;device&quot;: &quot;d2&quot;,
+                &quot;max&quot;: 0.5,
+                &quot;min&quot;: 0,
+                &quot;param&quot;: &quot;mix&quot;
+              }
+            ],
+            &quot;name&quot;: &quot;Room&quot;
+          }
+        ],
+        &quot;type&quot;: &quot;audio&quot;
+      },
+      &quot;type&quot;: &quot;audio&quot;
+    }
+  ]
+}</pre></div></div>
 </section>
 <h2 class="sec">midifx</h2>
 <section class="m" id="midifx.list"><h3>midifx.list</h3><p class="sum">The MIDI effects on a track, in the order notes meet them.</p>

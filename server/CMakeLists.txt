@@ -42,6 +42,16 @@ add_custom_command(
   DEPENDS ${template_files} "${CMAKE_CURRENT_SOURCE_DIR}/embed-themes.cmake"
   COMMENT "Embedding the built-in project templates")
 
+# The rack presets that come with Signalbox, the same way.
+file(GLOB rack_files CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/racks/*.json")
+set(racks_header "${CMAKE_CURRENT_BINARY_DIR}/generated/SignalboxRacks.h")
+add_custom_command(
+  OUTPUT "${racks_header}"
+  COMMAND ${CMAKE_COMMAND} -DDIR=${PROJECT_SOURCE_DIR}/racks -DOUT=${racks_header} -DKIND=RackPreset -DFOLDER=racks
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/embed-themes.cmake"
+  DEPENDS ${rack_files} "${CMAKE_CURRENT_SOURCE_DIR}/embed-themes.cmake"
+  COMMENT "Embedding the built-in rack presets")
+
 add_library(signalbox_api STATIC
   src/Api.cpp
   src/Schema.cpp
@@ -65,7 +75,8 @@ add_library(signalbox_api STATIC
   "${schema_header}"
   "${themes_header}"
   "${layouts_header}"
-  "${templates_header}")
+  "${templates_header}"
+  "${racks_header}")
 add_library(signalbox::api ALIAS signalbox_api)
 target_include_directories(signalbox_api
   PUBLIC include

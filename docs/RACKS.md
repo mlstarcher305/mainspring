@@ -27,6 +27,11 @@ and its macro knobs each move any number of the devices' parameters at once.
 - **Save rack as preset...** in the slot menu writes the rack, with each
   device's settings, to `~/.signalbox/racks/<name>.json`. Saved racks are
   listed under **rack presets** in the slot menus.
+- Four racks come with Signalbox, at the top of the same list, each with its macros named and mapped:
+  **Space** (an echo into a reverb: Space, Echo, Tone), **Glue** (a compressor and an EQ for a group or
+  the mix: Squeeze, Air, Weight), **Crunch** (an amp into a bit crusher: Drive, Dirt, Bright) and **Wide
+  beside dry** (the sound as it is beside a chorused copy with its own reverb: Width, Room). They are
+  files in the repository's `racks/` folder; a pull request that adds one there adds it for everyone.
 
 ## Open-ended chains
 
@@ -108,7 +113,9 @@ like any other device's, as `param:SLOT:ID`:
 
 ## API
 
-`racks.get`, `racks.set` and `racks.group` (see [api](api/)). A rack is a
+`racks.get`, `racks.set`, `racks.group` and `racks.presets` (see [api](api/)). `racks.presets {type?}` lists
+the racks that come with Signalbox, each with a `description` of its macros and the whole `rack`: make a
+rack with `slots.set` and send that `rack` to `racks.set` to load one. A rack is a
 slot of kind `rack` whose `code` holds the rack's JSON; `slots.set` with
 kind `rack`, name `audio` or `instrument` and no code loads an empty one.
 `racks.set` takes the whole rack back: devices whose id and source stay the

@@ -11845,6 +11845,36 @@ export const commands = [
     }
   },
   {
+    "namespace": "racks",
+    "verb": "presets",
+    "method": "racks.presets",
+    "summary": "List the rack presets that come with Signalbox.",
+    "description": "Ready-made racks with their macros named and mapped: Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher) and Wide beside dry (the sound as it is beside a chorused copy). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.",
+    "params": [
+      {
+        "name": "type",
+        "flag": "type",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "enum": [
+          "audio",
+          "instrument"
+        ],
+        "description": "Only presets of this type. Default: both."
+      }
+    ],
+    "example": {
+      "name": "The audio racks",
+      "argv": [
+        "racks",
+        "presets",
+        "--type",
+        "audio"
+      ]
+    }
+  },
+  {
     "namespace": "midifx",
     "verb": "list",
     "method": "midifx.list",

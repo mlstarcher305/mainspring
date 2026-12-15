@@ -1569,6 +1569,15 @@ public:
     const std::string& templateFolder() const { return templateFolder_; }
     // `jsonText` is a project document; its "template" object gives the name and description.
     void addBuiltinTemplate(const std::string& id, const std::string& jsonText);
+    // The rack presets that come with Signalbox (racks/*.json), registered at
+    // start-up with their devices' paths made whole. `rack` is a RackSpec as
+    // JSON text. Adding one with a name that is there replaces it.
+    struct RackPreset {
+        std::string name, description, type;  // type: "audio" or "instrument"
+        std::string rack;
+    };
+    void addRackPreset(const RackPreset& preset);
+    const std::vector<RackPreset>& rackPresets() const { return rackPresets_; }
     std::vector<TemplateInfo> templates() const;  // built-in first, then the person's by name
     // Starts a new, unsaved project from a template (like newProject: the undo history starts empty).
     bool newFromTemplate(const std::string& id, std::string& error);
@@ -2375,6 +2384,7 @@ private:
     std::string scratchDir_;
     std::string templateFolder_;
     std::vector<std::pair<TemplateInfo, std::string>> builtinTemplates_;
+    std::vector<RackPreset> rackPresets_;
     bool dirty_ = false;
     uint64_t generation_ = 1;
 

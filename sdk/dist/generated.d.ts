@@ -5485,6 +5485,20 @@ export interface RacksGroupParams {
 }
 /** Result of racks.group. */
 export type RacksGroupResult = Rack;
+/** Parameters of racks.presets. */
+export interface RacksPresetsParams {
+    /** Only presets of this type. Default: both. */
+    type?: "audio" | "instrument";
+}
+/** Result of racks.presets. */
+export type RacksPresetsResult = {
+    presets: Array<{
+        name: string;
+        description: string;
+        type: "audio" | "instrument";
+        rack: Rack;
+    }>;
+};
 /** Parameters of midifx.list. */
 export interface MidifxListParams {
     /** The track's id. */
@@ -7144,6 +7158,10 @@ export interface Methods {
     "racks.group": {
         params: RacksGroupParams;
         result: RacksGroupResult;
+    };
+    "racks.presets": {
+        params: RacksPresetsParams;
+        result: RacksPresetsResult;
     };
     "midifx.list": {
         params: MidifxListParams;
@@ -9246,6 +9264,11 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         group: (params: RacksGroupParams) => Promise<RacksGroupResult>;
+        /**
+         * List the rack presets that come with Signalbox.
+         * Ready-made racks with their macros named and mapped: Space (an echo into a reverb), Glue (a compressor and an EQ for a group or the mix), Crunch (an amp into a bit crusher) and Wide beside dry (the sound as it is beside a chorused copy). Each has its `name`, a `description` of what the macros do, its `type` and the whole `rack`. To load one, make a rack with `slots.set` (kind `rack`, name `audio` or `instrument` to match the `type`) and send the preset's `rack` to `racks.set`; the macros are then the slot's parameters `macro1`, `macro2` and so on (`mixer.parameters`). In the app they are at the top of the rack presets in the slot menus, above the ones saved with Save rack as preset. A preset whose devices are not installed is left out of the list.
+         */
+        presets: (params?: RacksPresetsParams) => Promise<RacksPresetsResult>;
     };
     readonly midifx: {
         /**

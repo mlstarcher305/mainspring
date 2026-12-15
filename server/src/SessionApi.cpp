@@ -1144,6 +1144,17 @@ SessionApi::SessionApi(Api& api, Session& session, std::string appVersion, std::
         if (!session_.setRack(strip, slot, spec, error)) throw ApiError(errc::InvalidValue, error);
         return rackJson(strip, slot);
     });
+    // The rack presets that come with Signalbox: load one with slots.set (kind "rack") and racks.set.
+    api_.on("racks.presets", [this](const json& p, CallContext&) {
+        const std::string type = p.value("type", std::string());
+        json out = json::array();
+        for (const auto& preset : session_.rackPresets()) {
+            if (!type.empty() && preset.type != type) continue;
+            out.push_back({{"name", preset.name}, {"description", preset.description}, {"type", preset.type},
+                           {"rack", json::parse(preset.rack, nullptr, false)}});
+        }
+        return json{{"presets", out}};
+    });
     api_.on("racks.group", [this](const json& p, CallContext&) {
         const std::string strip = p["strip"].get<std::string>();
         stripJson(strip);

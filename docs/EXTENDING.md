@@ -69,7 +69,7 @@ No code. Each is a file or folder the matching part of Signalbox reads.
 | Content | Where | Read |
 | --- | --- | --- |
 | Drum kit for the Drum Machine | `~/.signalbox/drum-kits/` (JSON, or a folder of samples) | [DRUMS.md](DRUMS.md) |
-| Rack preset (devices side by side or split by key, with macros) | `~/.signalbox/racks/` | [RACKS.md](RACKS.md) |
+| Rack preset (devices side by side or split by key, with macros) | `racks/` (bundled), `~/.signalbox/racks/` (your own) | [RACKS.md](RACKS.md) |
 | Samples | Any folder added to the sample library | [SAMPLES.md](SAMPLES.md) |
 | Plugin presets | Saved from the plugin's slot | [PLUGINS.md](PLUGINS.md) |
 | Presets for an instrument or effect module | `NAME.presets.json` beside the module, or saved from its slot into `~/.signalbox/presets/` | [PRESETS.md](PRESETS.md) |
