@@ -317,4 +317,8 @@ struct SessionFreezer {
 };
 
 
+// The notes and controllers of a MIDI clip as they are heard, in quarters
+// from the clip start (SessionClipOps.cpp).
+void heardContent(const Clip& c, std::vector<ClipNote>& notes, std::vector<ClipControl>& controls);
+
 }  // namespace signalbox

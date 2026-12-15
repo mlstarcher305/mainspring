@@ -71,7 +71,7 @@ signalbox clocks set-chords A '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,
 ## Chords as notes
 
 `clips.fromChords {track, part?, from?, to?}` makes a MIDI clip on the track from the chords of its clock.
-`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths`, `bassWalk`, `melody` or `line`; `from` and `to` are quarters of the clock and default
+`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths`, `bassWalk`, `bassKick`, `melody` or `line`; `from` and `to` are quarters of the clock and default
 to the first chord and the end of the bar the last chord starts in. It returns the clip. The notes are
 ordinary notes afterwards, so the other note tools ([QUANTIZE.md](QUANTIZE.md)) work on them.
 
@@ -80,6 +80,11 @@ signalbox clocks write-chords a "Dm9 G13 | Cmaj9 A7"
 signalbox clips from-chords keys --part chords
 signalbox clips from-chords bass --part bass
 ```
+
+`bassKick` locks the bass to the drums: it plays the chord's bass note on every kick that the drum tracks
+on the same clock play in the stretch (note 36, the `bd` of a pattern), each held until the next kick or
+for a quarter. Change the beat and write it again to get the new rhythm. It needs a kick to follow, so it
+is refused on a stretch without one; in the chord menu it is **Bass line on the kick drum**.
 
 `line` writes one long note a chord: the chord's third or its seventh (the sixth or the fifth when there is
 no seventh), whichever is nearest the note before. Those are the two tones that tell one chord from the

@@ -88,3 +88,25 @@ test('chords written by name become block chords, a bass line and an arpeggio', 
     const audio = await ok(s, 'tracks.add', { kind: 'audio', name: 'Voice' });
     assert.equal((await s.rpc('clips.fromChords', { track: audio.id })).error?.code, 1004);
   }));
+
+test('a bass line on the kick drum follows the drum track and the chords', () =>
+  withServer([], async (s) => {
+    const kit = await ok(s, 'tracks.add', { kind: 'trigger', name: 'Kit', clock: 'a' });
+    const bass = await ok(s, 'tracks.add', { kind: 'midi', name: 'Bass', clock: 'a' });
+    await ok(s, 'clocks.writeChords', { clock: 'a', text: 'C | F' });
+    const none = await s.rpc('clips.fromChords', { track: bass.id, part: 'bassKick' });
+    assert.equal(none.error?.code, 1004);
+    assert.match(none.error.message, /kick/);
+
+    // Kick on 1 and the and of 2, snare on 2 and 4, one bar looped over two.
+    const hit = (start, pitch) => ({ start, length: 0.25, pitch });
+    const beat = await ok(s, 'clips.addMidi', { track: kit.id, start: 0, length: 4, notes: [hit(0, 36), hit(1, 38), hit(1.5, 36), hit(3, 38)] });
+    await ok(s, 'clips.duplicate', { track: kit.id, clip: beat.id, start: 4 });
+
+    const line = await ok(s, 'clips.fromChords', { track: bass.id, part: 'bassKick' });
+    assert.equal(line.name, 'Bass line');
+    assert.deepEqual(line.notes.map((n) => [n.start, n.pitch]), [[0, 36], [1.5, 36], [4, 29], [5.5, 29]]);  // C1, then F0
+    assert.ok(Math.abs(line.notes[0].length - 0.9) < 1e-6);
+    await ok(s, 'project.undo', {});
+    assert.equal((await ok(s, 'tracks.get', { track: bass.id })).clips.length, 0);
+  }));

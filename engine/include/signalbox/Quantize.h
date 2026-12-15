@@ -194,9 +194,19 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // line moves by a step or stays where a tone is shared (Dm7 G7 Cmaj7 gives
 // F, F, E). It starts on the third nearest the F above middle C and stays
 // between the A below middle C and the G an octave and a half above it.
-enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line };
+// BassKick is a bass line locked to the kick drum; it needs the kick's hits,
+// so Session::clipFromChords gathers them and calls bassOnHits below
+// (notesFromChords itself writes nothing for it).
+enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line, BassKick };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0, int variation = 0);
+
+// A bass note on every hit: at each of `hits` (quarters of the clock, any
+// order; those within a hundredth of a quarter count once) inside [from, to)
+// the bass note of the chord in force there, low as for the Bass part, held
+// until the next hit or for a quarter, whichever is shorter. Hits before the
+// first chord write nothing. Note starts are relative to `from`.
+std::vector<ClipNote> bassOnHits(const std::vector<ChordPoint>& chords, double from, double to, std::vector<double> hits);
 
 // Chord inversion: in each chord (notes that start within an eighth of a
 // quarter of one another, two or more of them), Up lifts the lowest note by

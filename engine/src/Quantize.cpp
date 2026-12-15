@@ -765,6 +765,30 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
     return out;
 }
 
+std::vector<ClipNote> bassOnHits(const std::vector<ChordPoint>& chords, double from, double to, std::vector<double> hits) {
+    std::vector<ClipNote> out;
+    std::sort(hits.begin(), hits.end());
+    hits.erase(std::unique(hits.begin(), hits.end(), [](double a, double b) { return std::abs(a - b) < 0.01; }), hits.end());
+    for (size_t i = 0; i < hits.size(); ++i) {
+        const double at = hits[i];
+        if (at < from - 1e-9 || at >= to - 1e-9) continue;
+        const ChordPoint* chord = nullptr;
+        for (const auto& c : chords)
+            if (c.quarter <= at + 1e-9) chord = &c;
+        const ChordDef* def = chord ? findChord(chord->type) : nullptr;
+        if (!def || def->mask == 0) continue;
+        const int pitchClass = chord->bass >= 0 ? chord->bass : chord->root;
+        const double next = std::min(i + 1 < hits.size() ? hits[i + 1] : to, to);
+        ClipNote n;
+        n.start = std::max(0.0, at - from);
+        n.length = std::max(0.125, std::min(1.0, next - at) * 0.9);
+        n.pitch = 28 + (((pitchClass - 28) % 12) + 12) % 12;
+        n.velocity = 0.85f;
+        out.push_back(n);
+    }
+    return out;
+}
+
 int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which, ChordTurn turn) {
     auto chosen = chosenNotes(notes, which);
     std::stable_sort(chosen.begin(), chosen.end(), [&](size_t a, size_t b) { return notes[a].start < notes[b].start; });
