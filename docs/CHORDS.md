@@ -71,7 +71,7 @@ signalbox clocks set-chords A '[{"at":0,"root":0,"type":"maj"},{"at":4,"root":9,
 ## Chords as notes
 
 `clips.fromChords {track, part?, from?, to?}` makes a MIDI clip on the track from the chords of its clock.
-`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths`, `bassWalk` or `melody`; `from` and `to` are quarters of the clock and default
+`part` is `chords` (the default), `bass`, `arpeggio`, `stabs`, `offbeat`, `bassEighths`, `bassFifths`, `bassWalk`, `melody` or `line`; `from` and `to` are quarters of the clock and default
 to the first chord and the end of the bar the last chord starts in. It returns the clip. The notes are
 ordinary notes afterwards, so the other note tools ([QUANTIZE.md](QUANTIZE.md)) work on them.
 
@@ -80,6 +80,12 @@ signalbox clocks write-chords a "Dm9 G13 | Cmaj9 A7"
 signalbox clips from-chords keys --part chords
 signalbox clips from-chords bass --part bass
 ```
+
+`line` writes one long note a chord: the chord's third or its seventh (the sixth or the fifth when there is
+no seventh), whichever is nearest the note before. Those are the two tones that tell one chord from the
+next, so the line says the harmony with a single voice and moves by a step or holds where two chords share
+a tone: Dm7 G7 Cmaj7 gives F, F, E. It suits strings, a pad or a soft lead under the tune, in the chord menu
+as **A slow line through the chords**.
 
 `melody` writes a first tune above the chords: four-bar phrases whose long notes land on tones of the chord
 sounding there and whose short notes step between them through the clock's key (through the chord when the

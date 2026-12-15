@@ -614,6 +614,34 @@ std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, dou
         if (!(end > start + 1e-9)) continue;
         const ChordDef* def = findChord(c.type);
         if (!def || def->mask == 0) continue;
+        if (part == ChordPart::Line) {
+            // The two tones that tell one chord from another: its third (or what stands in for it) and its seventh.
+            auto first = [&](std::initializer_list<int> steps) {
+                for (int step : steps)
+                    if (def->mask & (1u << step)) return step;
+                return 0;
+            };
+            const int third = first({4, 3, 5, 2}), seventh = first({10, 11, 9, 7, 8, 6});
+            const bool opening = out.empty();
+            const int near = opening ? 65 : out.back().pitch;
+            int best = -1;
+            for (int step : {third, seventh}) {
+                if (opening && step != third) continue;
+                for (int pitch = 57; pitch <= 79; ++pitch) {
+                    if ((pitch - c.root - step) % 12 != 0) continue;
+                    // The nearer one; of two as near, the lower, as these lines tend to fall.
+                    if (best < 0 || std::abs(pitch - near) < std::abs(best - near)) best = pitch;
+                }
+            }
+            if (best < 0) continue;
+            ClipNote n;
+            n.start = start - from;
+            n.length = std::max((end - start) * 0.5, end - start - 0.0625);
+            n.pitch = best;
+            n.velocity = 0.6f;
+            out.push_back(n);
+            continue;
+        }
         std::vector<int> pitches;
         const bool low = part == ChordPart::Bass || part == ChordPart::BassEighths || part == ChordPart::BassFifths ||
                          part == ChordPart::BassWalk;

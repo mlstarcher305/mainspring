@@ -51,6 +51,12 @@ test('chords written by name become block chords, a bass line and an arpeggio', 
     assert.deepEqual((await shape(3)).slice(0, 4).map((n) => n.pitch), [60, 67, 64, 67]);
     assert.equal((await shape(4)).length, 16);
     assert.deepEqual((await shape(5)).slice(0, 6).map((n) => n.pitch), [60, 64, 67, 72, 76, 79]);
+    // A slow line: one long note a chord, its third or seventh.
+    const line = await ok(s, 'clips.fromChords', { track: keys.id, part: 'line' });
+    assert.equal(line.name, 'Line');
+    assert.ok(line.notes.length >= 2);
+    for (let i = 1; i < line.notes.length; ++i) assert.ok(Math.abs(line.notes[i].pitch - line.notes[i - 1].pitch) <= 4);
+    await ok(s, 'project.undo', {});
     // The rhythm parts: the chord on each quarter, and the bass note with its fifth.
     const stabs = await ok(s, 'clips.fromChords', { track: keys.id, part: 'stabs', to: 4 });
     assert.deepEqual([...new Set(stabs.notes.map((n) => n.start))], [0, 1, 2, 3]);

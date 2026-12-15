@@ -188,7 +188,13 @@ int changeNoteVelocities(std::vector<ClipNote>& notes, const std::vector<int>& w
 // For Arpeggio `variation` picks the shape: up (0), down (1), up and down
 // (2), broken as low, top, middle, top (3), up in sixteenths (4), up over two
 // octaves (5); past 5 it starts over.
-enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody };
+// Line writes one long note a chord, the kind of slow inner line strings or a
+// pad voice play: the chord's third or its seventh (the sixth or the fifth
+// when it has no seventh), whichever lies nearest the note before, so the
+// line moves by a step or stays where a tone is shared (Dm7 G7 Cmaj7 gives
+// F, F, E). It starts on the third nearest the F above middle C and stays
+// between the A below middle C and the G an octave and a half above it.
+enum class ChordPart { Chords, Bass, Arpeggio, Stabs, Offbeat, BassEighths, BassFifths, BassWalk, Melody, Line };
 std::vector<ClipNote> notesFromChords(const std::vector<ChordPoint>& chords, double from, double to, ChordPart part,
                                       double bar = 4.0, int keyRoot = 0, uint16_t keyMask = 0, int variation = 0);
 

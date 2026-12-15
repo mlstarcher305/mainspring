@@ -5327,3 +5327,30 @@ TEST_CASE("the key from the parts reads every pitched part of the clock together
             CHECK(c.keyScale == "major");
         }
 }
+
+TEST_CASE("a slow line from the chords: thirds and sevenths, each the nearest to the last") {
+    using namespace signalbox;
+    // Dm7 G7 Cmaj7 A7: F holds over the first two, falls to E, then to C sharp.
+    const std::vector<ChordPoint> song = {{0.0, 2, "m7", -1}, {4.0, 7, "7", -1}, {8.0, 0, "maj7", -1}, {12.0, 9, "7", -1}};
+    const auto line = notesFromChords(song, 0.0, 16.0, ChordPart::Line, 4.0);
+    REQUIRE(line.size() == 4);
+    CHECK(line[0].pitch == 65);
+    CHECK(line[1].pitch == 65);
+    CHECK(line[2].pitch == 64);
+    CHECK(line[3].pitch == 61);
+    for (size_t i = 0; i < line.size(); ++i) {
+        CHECK(line[i].start == doctest::Approx(4.0 * static_cast<double>(i)));
+        CHECK(line[i].length == doctest::Approx(4.0 - 0.0625));
+    }
+    // Triads have no seventh: the fifth stands in, and no step is wider than a third.
+    const std::vector<ChordPoint> plain = {{0.0, 0, "maj", -1}, {4.0, 5, "maj", -1}, {8.0, 7, "maj", -1}, {12.0, 9, "min", -1}};
+    const auto simple = notesFromChords(plain, 0.0, 16.0, ChordPart::Line, 4.0);
+    REQUIRE(simple.size() == 4);
+    CHECK(simple[0].pitch == 64);  // E, the third of C
+    for (size_t i = 1; i < simple.size(); ++i) CHECK(std::abs(simple[i].pitch - simple[i - 1].pitch) <= 4);
+    // A stretch that starts inside a chord starts its note there.
+    const auto part = notesFromChords(song, 2.0, 8.0, ChordPart::Line, 4.0);
+    REQUIRE(part.size() == 2);
+    CHECK(part[0].start == doctest::Approx(0.0));
+    CHECK(part[1].start == doctest::Approx(2.0));
+}
