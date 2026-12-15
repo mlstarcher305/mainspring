@@ -4,8 +4,10 @@
 //
 // The markers.* methods: named places on the timeline.
 #include <algorithm>
+#include <cmath>
 
 #include "signalbox/api/Api.h"
+#include "signalbox/Scales.h"
 #include "signalbox/api/SessionApi.h"
 
 namespace signalbox::api {
@@ -66,12 +68,9 @@ void SessionApi::bindMarkers() {
         const std::string text = session_.songForm(clockId, at);
         return json{{"clock", clockId}, {"text", text}, {"at", at}};
     });
-    api_.on("markers.outline", [this](const json& p, CallContext&) {
-        const SessionState state = session_.state();
-        if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
-        const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
+    // The song's sections on a clock as JSON and as text, one line a section.
+    auto outline = [this](const SessionState& state, const std::string& clockId, std::string& text) {
         json sections = json::array();
-        std::string text;
         for (const auto& section : session_.songOutline(clockId)) {
             json tracks = json::array();
             std::string names;
@@ -94,7 +93,82 @@ void SessionApi::bindMarkers() {
                                        : "bars " + std::to_string(section.bar) + " to " + std::to_string(section.bar + section.bars - 1)) +
                     "." + (section.chords.empty() ? "" : " " + section.chords + ".") + (names.empty() ? " Nothing plays." : " " + names + ".");
         }
+        return sections;
+    };
+    api_.on("markers.outline", [this, outline](const json& p, CallContext&) {
+        const SessionState state = session_.state();
+        if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
+        const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
+        std::string text;
+        const json sections = outline(state, clockId, text);
         return json{{"clock", clockId}, {"sections", sections}, {"text", text}};
+    });
+    // The whole project in a few lines, for a script or an agent that has just connected.
+    api_.on("project.describe", [this, outline](const json&, CallContext&) {
+        const SessionState state = session_.state();
+        auto number = [](double v) {
+            std::string s = std::to_string(std::round(v * 100.0) / 100.0);
+            s.erase(s.find_last_not_of('0') + 1);
+            if (!s.empty() && s.back() == '.') s.pop_back();
+            return s;
+        };
+        std::string text;
+        for (const auto& c : state.clocks) {
+            const auto key = c.keyAt(0.0);
+            const ScaleDef* scale = findScale(key.second);
+            text += "Clock " + c.id + ": " + number(c.bpm) + " BPM, " + std::to_string(c.numerator) + "/" + std::to_string(c.denominator) +
+                    (scale ? std::string(", ") + kNoteNames[static_cast<size_t>(((key.first % 12) + 12) % 12)] + " " + scale->name : ", no key") +
+                    (c.chords.empty() ? "" : ", " + std::to_string(c.chords.size()) + (c.chords.size() == 1 ? " chord" : " chords")) + ".\n";
+        }
+        int clips = 0;
+        text += state.tracks.empty() ? "No tracks.\n" : "Tracks:\n";
+        for (const auto& t : state.tracks) {
+            auto named = [](const SlotSpec& spec, const std::string& loaded) {
+                if (!loaded.empty()) return loaded;
+                if (!spec.name.empty()) return spec.name;
+                if (!spec.path.empty()) {
+                    const auto slash = spec.path.find_last_of("/\\");
+                    const std::string file = slash == std::string::npos ? spec.path : spec.path.substr(slash + 1);
+                    return file.substr(0, file.find_last_of('.'));
+                }
+                return spec.kind;
+            };
+            std::string sound, effects;
+            for (const auto& slot : t.slots) {
+                if (slot.spec.empty()) continue;
+                if (slot.index == 0) sound = named(slot.spec, slot.loadedName);
+                else effects += (effects.empty() ? "" : ", ") + named(slot.spec, slot.loadedName);
+            }
+            const int n = static_cast<int>(t.clips.size());
+            clips += n;
+            text += "- " + t.name + " (" + t.id + ", " + t.kind + ", clock " + t.clock + ")" + (sound.empty() ? "" : ": " + sound) +
+                    (effects.empty() ? "" : " into " + effects) + "; " + std::to_string(n) + (n == 1 ? " clip" : " clips") +
+                    (t.muted ? "; muted" : "") + (t.frozen ? "; frozen" : "") + ".\n";
+        }
+        json sections = json::array();
+        double seconds = 0.0;
+        int bars = 0;
+        if (!state.clocks.empty()) {
+            std::string lines;
+            sections = outline(state, state.clocks.front().id, lines);
+            for (const auto& s : sections) {
+                seconds = std::max(seconds, s["to"].get<double>());
+                bars = std::max(bars, s["bar"].get<int>() + s["bars"].get<int>() - 1);
+            }
+            if (clips > 0 || !session_.markers().empty()) text += "Sections on clock " + state.clocks.front().id + ":\n" + lines + "\n";
+        }
+        if (clips == 0) {
+            seconds = 0.0;
+            bars = 0;
+        }
+        text += clips == 0 ? "Nothing is on the timeline yet." : "The song is " + std::to_string(bars) + (bars == 1 ? " bar" : " bars") + " long (" + number(seconds) + " seconds).";
+        return json{{"text", text},
+                    {"clocks", state.clocks.size()},
+                    {"tracks", state.tracks.size()},
+                    {"clips", clips},
+                    {"sections", sections.size()},
+                    {"bars", bars},
+                    {"seconds", seconds}};
     });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {
         MarkerInfo m = find(p["id"].get<std::string>());

@@ -96,7 +96,9 @@ node sketch.mjs
 
 ## For agents
 
-- Read before you write: `markers.outline` gives the whole song in one call
+- Read before you write: `project.describe` says what the project holds
+  (clocks, tracks with their instruments, sections, length), and
+  `markers.outline` gives the whole song in one call
   (each section with its bars, its chords and the tracks that sound in it,
   and the same as a few lines of text). `clocks.get` shows the chords and
   key, `tracks.list` the tracks, `markers.form` the form as text.

@@ -3118,6 +3118,18 @@ export interface ProjectGetParams {
 }
 /** Result of project.get. */
 export type ProjectGetResult = ProjectState;
+/** Result of project.describe. */
+export type ProjectDescribeResult = {
+    text: string;
+    clocks: number;
+    tracks: number;
+    clips: number;
+    /** Sections on the first clock. */
+    sections: number;
+    /** The song's length in bars of the first clock; 0 with no clips. */
+    bars: number;
+    seconds: number;
+};
 /** Parameters of project.new. */
 export interface ProjectNewParams {
     /** A template's id from project.templates. Leave out for an empty project. */
@@ -5772,6 +5784,10 @@ export interface Methods {
         params: ProjectGetParams;
         result: ProjectGetResult;
     };
+    "project.describe": {
+        params: Record<string, never>;
+        result: ProjectDescribeResult;
+    };
     "project.new": {
         params: ProjectNewParams;
         result: ProjectNewResult;
@@ -7747,6 +7763,11 @@ export declare class GeneratedApi {
          * Read the project: where it is saved, whether it has unsaved changes, and optionally the whole project document.
          */
         get: (params?: ProjectGetParams) => Promise<ProjectGetResult>;
+        /**
+         * Describe the whole project in a few lines of text.
+         * The first call for a script or an agent that has just connected and needs to know what it is looking at. `text` says, in plain lines: each clock with its tempo, meter and key; each track with its id, kind, instrument, effects and how many clips it holds; the song's sections on the first clock with their bars, chords and the tracks that play in each (as `markers.outline` gives them); and how long the song is. The numbers beside it are the counts and the length, for a quick check without reading the text. Read-only; it never changes anything. For the details behind a line use `tracks.get`, `clocks.get`, `markers.outline` and `clocks.chordNumerals`.
+         */
+        describe: () => Promise<ProjectDescribeResult>;
         /**
          * Start a new project: empty, or from a template.
          * With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.

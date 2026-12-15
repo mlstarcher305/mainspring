@@ -5021,6 +5021,21 @@ export const commands = [
   },
   {
     "namespace": "project",
+    "verb": "describe",
+    "method": "project.describe",
+    "summary": "Describe the whole project in a few lines of text.",
+    "description": "The first call for a script or an agent that has just connected and needs to know what it is looking at. `text` says, in plain lines: each clock with its tempo, meter and key; each track with its id, kind, instrument, effects and how many clips it holds; the song's sections on the first clock with their bars, chords and the tracks that play in each (as `markers.outline` gives them); and how long the song is. The numbers beside it are the counts and the length, for a quick check without reading the text. Read-only; it never changes anything. For the details behind a line use `tracks.get`, `clocks.get`, `markers.outline` and `clocks.chordNumerals`.",
+    "params": [],
+    "example": {
+      "name": "A short song with one clip",
+      "argv": [
+        "project",
+        "describe"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
     "verb": "new",
     "method": "project.new",
     "summary": "Start a new project: empty, or from a template.",

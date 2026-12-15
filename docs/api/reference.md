@@ -9552,6 +9552,43 @@ await ms.project.get();
 }
 ```
 
+### project.describe
+
+Describe the whole project in a few lines of text. The first call for a script or an agent that has just connected and needs to know what it is looking at. `text` says, in plain lines: each clock with its tempo, meter and key; each track with its id, kind, instrument, effects and how many clips it holds; the song's sections on the first clock with their bars, chords and the tracks that play in each (as `markers.outline` gives them); and how long the song is. The numbers beside it are the counts and the length, for a quick check without reading the text. Read-only; it never changes anything. For the details behind a line use `tracks.get`, `clocks.get`, `markers.outline` and `clocks.chordNumerals`.
+
+No parameters.
+
+Result: `{ text: string; clocks: number; tracks: number; clips: number; /** Sections on the first clock. */ sections: number; /** The song's length in bars of the first clock; 0 with no clips. */ bars: number; seconds: number; }`
+
+OSC: not available.
+
+Example, A short song with one clip (after clocks.writeChords, clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.project.describe();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "project.describe",
+  "params": {}
+}
+```
+
+```json
+{
+  "bars": 4,
+  "clips": 1,
+  "clocks": 2,
+  "seconds": 8,
+  "sections": 2,
+  "text": "Clock a: 120 BPM, 4/4, no key, 4 chords.\nClock b: 90 BPM, 7/8, no key.\nTracks:\n- drums (drums, midi, clock a): Click; 1 clip.\n- bells (bells, midi, clock b): Basic synth; 0 clips.\nSections on clock a:\nVerse: bars 1 to 2. C Am | F G. drums.\nChorus: bars 3 to 4. G | G. drums.\nThe song is 4 bars long (8 seconds).",
+  "tracks": 2
+}
+```
+
 ### project.new
 
 Start a new project: empty, or from a template. With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.

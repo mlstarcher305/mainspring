@@ -900,6 +900,11 @@ describe("project.get", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.get", { notAParam: 1 }, -32602)));
 });
 
+describe("project.describe", () => {
+  test("example: A short song with one clip", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C Am | F G"}},{"method":"clips.addMidi","params":{"track":"drums","start":0,"length":16}},{"method":"markers.add","params":{"seconds":0,"name":"Verse"}},{"method":"markers.add","params":{"seconds":4,"name":"Chorus"}}], (s) => expectResult(s, "project.describe", {}, {"bars":4,"clips":1,"clocks":2,"seconds":8,"sections":2,"text":"Clock a: 120 BPM, 4/4, no key, 4 chords.\nClock b: 90 BPM, 7/8, no key.\nTracks:\n- drums (drums, midi, clock a): Click; 1 clip.\n- bells (bells, midi, clock b): Basic synth; 0 clips.\nSections on clock a:\nVerse: bars 1 to 2. C Am | F G. drums.\nChorus: bars 3 to 4. G | G. drums.\nThe song is 4 bars long (8 seconds).","tracks":2}, ["/text","/bars","/clips"])));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.describe", { notAParam: 1 }, -32602)));
+});
+
 describe("project.new", () => {
   test("example: New project", () => withServer([], (s) => expectResult(s, "project.new", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path","/dirty"])));
   test("emits project.changed", () => withServer([], (s) => expectEvent(s, "project.new", {}, "project.changed")));

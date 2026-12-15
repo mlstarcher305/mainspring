@@ -2089,6 +2089,20 @@ Example, read the project:
 signalbox project get
 ```
 
+### signalbox project describe
+
+Describe the whole project in a few lines of text.
+
+```
+signalbox project describe
+```
+
+Example, a short song with one clip:
+
+```sh
+signalbox project describe
+```
+
 ### signalbox project new
 
 Start a new project: empty, or from a template.
