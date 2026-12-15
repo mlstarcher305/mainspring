@@ -273,6 +273,38 @@ TEST_CASE("chord inversion moves one note of each chord past the others") {
     CHECK(turnChords(notes, {6}, ChordTurn::Up) == 0);
 }
 
+TEST_CASE("open and close voicings spread a chord and gather it again") {
+    using namespace signalbox;
+    auto note = [](double start, int pitch) {
+        ClipNote n;
+        n.start = start;
+        n.length = 1.0;
+        n.pitch = pitch;
+        return n;
+    };
+    // Cmaj7 close, a two-note chord, and a triad with its root doubled on top.
+    std::vector<ClipNote> notes = {note(0, 60), note(0, 64), note(0, 67), note(0, 71), note(4, 60), note(4, 67),
+                                   note(8, 60), note(8, 64), note(8, 67), note(8, 72)};
+    auto pitches = [&] {
+        std::vector<int> out;
+        for (const auto& n : notes) out.push_back(n.pitch);
+        return out;
+    };
+    CHECK(turnChords(notes, {}, ChordTurn::Open) == 2);
+    // The G of Cmaj7 and the G under the doubled C drop an octave; two notes are not a chord to open.
+    CHECK(pitches() == std::vector<int>{60, 64, 55, 71, 60, 67, 60, 64, 55, 72});
+    CHECK(turnChords(notes, {}, ChordTurn::Close) == 1);
+    // Gathered above each chord's lowest note, now a G: only the B has to come down. The doubled C would land on
+    // the C that is there, so it stays.
+    CHECK(pitches() == std::vector<int>{60, 64, 55, 59, 60, 67, 60, 64, 55, 72});
+    // A chord spread over three octaves comes into one.
+    std::vector<ClipNote> wide = {note(0, 48), note(0, 64), note(0, 79), note(0, 84)};
+    CHECK(turnChords(wide, {}, ChordTurn::Close) == 3);
+    CHECK(wide[1].pitch == 52);
+    CHECK(wide[2].pitch == 55);
+    CHECK(wide[3].pitch == 60);  // the doubled root, an octave above the lowest
+}
+
 TEST_CASE("smooth chord inversion keeps each chord close to the one before") {
     using namespace signalbox;
     auto note = [](double start, int pitch) {

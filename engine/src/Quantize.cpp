@@ -829,6 +829,39 @@ int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which, Chor
             haveCentre = true;
             continue;
         }
+        if (turn == ChordTurn::Open || turn == ChordTurn::Close) {
+            auto taken = [&](size_t but, int pitch) {
+                for (size_t k = first; k <= last; ++k)
+                    if (chosen[k] != but && notes[chosen[k]].pitch == pitch) return true;
+                return false;
+            };
+            if (turn == ChordTurn::Open) {
+                // The second pitch from the top, counting each pitch once.
+                std::vector<size_t> byPitch;
+                for (size_t k = first; k <= last; ++k) byPitch.push_back(chosen[k]);
+                std::sort(byPitch.begin(), byPitch.end(), [&](size_t a, size_t b) { return notes[a].pitch > notes[b].pitch; });
+                byPitch.erase(std::unique(byPitch.begin(), byPitch.end(), [&](size_t a, size_t b) { return notes[a].pitch == notes[b].pitch; }),
+                              byPitch.end());
+                if (byPitch.size() < 3) continue;
+                const size_t second = byPitch[1];
+                const int pitch = notes[second].pitch - 12;
+                if (pitch < 0 || taken(second, pitch)) continue;
+                notes[second].pitch = pitch;
+                ++moved;
+            } else {
+                const int floor = notes[low].pitch;
+                for (size_t k = first; k <= last; ++k) {
+                    const size_t at = chosen[k];
+                    if (at == low || notes[at].pitch == floor) continue;
+                    const int step = (notes[at].pitch - floor) % 12;
+                    const int pitch = floor + (step == 0 ? 12 : step);
+                    if (pitch == notes[at].pitch || pitch > 127 || taken(at, pitch)) continue;
+                    notes[at].pitch = pitch;
+                    ++moved;
+                }
+            }
+            continue;
+        }
         if (turn == ChordTurn::Up) {
             int pitch = notes[low].pitch;
             while (pitch <= notes[high].pitch) pitch += 12;

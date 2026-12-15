@@ -3047,7 +3047,7 @@ export const tools = [
   {
     "name": "clips_turnChords",
     "method": "clips.turnChords",
-    "description": "Chord inversion: turn the chords of a MIDI clip into their next shape up or down.\n\nIn each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. `smooth` leads one chord into the next: each note of a chord goes to the octave nearest the middle of the chord before it (the first chord stays), so the chords sit close together. Single notes stay, and so does a note that would leave the MIDI range. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (C major to its first inversion; the single note stays): {\"track\":\"drums\",\"clip\":\"c1\"}",
+    "description": "Chord inversion: turn the chords of a MIDI clip into their next shape up or down.\n\nIn each chord (notes that start within an eighth of a quarter of one another, two or more of them), `up` lifts the lowest note by octaves until it sits on top, and `down` drops the highest note under the rest: the same chord in another shape, a little higher or lower. Call it again for the next inversion. `smooth` leads one chord into the next: each note of a chord goes to the octave nearest the middle of the chord before it (the first chord stays), so the chords sit close together. `open` spreads each chord of three or more pitches by dropping the second note from the top an octave (a drop 2 voicing), and `close` gathers each chord into the octave above its lowest note; neither moves a note onto a pitch the chord already holds. Single notes stay, and so does a note that would leave the MIDI range. One undo step.\n\nRefused while show-safe mode is on (show.set).\n\nCan fail with: 1001 Not found; 1004 Invalid value; 1010 Show-safe mode is on.\n\nExample (C major to its first inversion; the single note stays): {\"track\":\"drums\",\"clip\":\"c1\"}",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3068,9 +3068,11 @@ export const tools = [
           "enum": [
             "up",
             "down",
-            "smooth"
+            "smooth",
+            "open",
+            "close"
           ],
-          "description": "`up`, `down` or `smooth`. Default `up`."
+          "description": "`up`, `down`, `smooth`, `open` or `close`. Default `up`."
         },
         "notes": {
           "type": "array",

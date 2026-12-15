@@ -154,6 +154,14 @@ test('chord inversion turns each chord to its next shape and leaves single notes
     const down = await ok(s, 'clips.turnChords', { track: track.id, clip: clip.id, direction: 'down' });
     assert.deepEqual(down.clip.notes.map((x) => x.pitch), [60, 64, 55, 62]);
     await ok(s, 'project.undo', {});
+    // Open drops the second note from the top an octave; close gathers the chord again.
+    const open = await ok(s, 'clips.turnChords', { track: track.id, clip: clip.id, direction: 'open' });
+    assert.equal(open.changed, 1);
+    assert.deepEqual(open.clip.notes.map((x) => x.pitch), [60, 52, 67, 62]);
+    const close = await ok(s, 'clips.turnChords', { track: track.id, clip: clip.id, direction: 'close' });
+    assert.deepEqual(close.clip.notes.map((x) => x.pitch), [60, 52, 55, 62]);
+    await ok(s, 'project.undo', {});
+    await ok(s, 'project.undo', {});
     // Smooth: a chord a fourth up comes to sit beside the first.
     const prog = await ok(s, 'clips.addMidi', { track: track.id, start: 8, length: 8, notes: [n(0, 60), n(0, 64), n(0, 67), n(4, 65), n(4, 69), n(4, 72)] });
     const smooth = await ok(s, 'clips.turnChords', { track: track.id, clip: prog.id, direction: 'smooth' });

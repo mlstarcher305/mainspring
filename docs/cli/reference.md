@@ -1304,7 +1304,7 @@ signalbox clips turn-chords <track> <clip> [--direction <string>] [--notes <json
 
 - `<track>` (string): The track's id.
 - `<clip>` (string): The clip's id.
-- `--direction` ("up" | "down" | "smooth"): `up`, `down` or `smooth`. Default `up`.
+- `--direction` ("up" | "down" | "smooth" | "open" | "close"): `up`, `down`, `smooth`, `open` or `close`. Default `up`.
 - `--notes` (json): Indices into the clip's notes to work on. Leave out for every note.
 
 Example, c major to its first inversion; the single note stays:

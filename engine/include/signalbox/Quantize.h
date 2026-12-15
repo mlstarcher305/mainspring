@@ -215,8 +215,13 @@ std::vector<ClipNote> bassOnHits(const std::vector<ChordPoint>& chords, double f
 // range stays. Smooth leads one chord into the next: each note of a chord
 // goes to the octave nearest the middle of the chord before it (the first
 // chord stays), so the chords sit close together and the hands hardly move.
+// Open spreads a chord of three or more pitches: the second note from the top
+// drops an octave (a "drop 2" voicing), which lets a close chord breathe;
+// Close gathers every note into the octave above the chord's lowest note (a
+// note that doubles the lowest sits an octave above it). Neither moves a note
+// onto a pitch the chord already holds.
 // Returns how many notes moved.
-enum class ChordTurn { Up, Down, Smooth };
+enum class ChordTurn { Up, Down, Smooth, Open, Close };
 int turnChords(std::vector<ClipNote>& notes, const std::vector<int>& which = {}, ChordTurn turn = ChordTurn::Up);
 
 // Arpeggiate: each chord (as for chord inversion: chosen notes that start

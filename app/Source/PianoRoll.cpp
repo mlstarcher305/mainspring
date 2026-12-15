@@ -1660,6 +1660,9 @@ void PianoRoll::showTools() {
         turn.addItem(77, "Up: the lowest note goes on top");
         turn.addItem(78, "Down: the highest note goes underneath");
         turn.addItem(79, "Smooth: keep each chord close to the one before");
+        turn.addSeparator();
+        turn.addItem(250, "Open: drop the second note from the top an octave");
+        turn.addItem(251, "Close: gather each chord into one octave");
         m.addSubMenu("Chord inversion", turn);
     }
     {
@@ -1837,9 +1840,13 @@ void PianoRoll::showTools() {
                                          kind == 0 ? ArpOrder::Up : kind == 1 ? ArpOrder::Down : ArpOrder::UpDown, which);
             return;
         }
-        if (r >= 77 && r <= 79) {
+        if ((r >= 77 && r <= 79) || r == 250 || r == 251) {
             self.session_.turnClipChords(self.trackId_, self.clipId_,
-                                         r == 77 ? ChordTurn::Up : r == 78 ? ChordTurn::Down : ChordTurn::Smooth,
+                                         r == 77    ? ChordTurn::Up
+                                         : r == 78  ? ChordTurn::Down
+                                         : r == 250 ? ChordTurn::Open
+                                         : r == 251 ? ChordTurn::Close
+                                                    : ChordTurn::Smooth,
                                          std::vector<int>(self.selected_.begin(), self.selected_.end()));
             return;
         }
