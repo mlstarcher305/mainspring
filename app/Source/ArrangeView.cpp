@@ -5105,6 +5105,18 @@ void ArrangeView::timelineMenu(double seconds, bool free, const std::string& tra
                 safe->host_.log("Mark sections: " + juce::String(error));
             safe->markerLane_->repaint();
         });
+    // A song whose parts all play throughout: the sections' names say who sits out where.
+    if (!host_.session().markers().empty())
+        m.addItem("Let parts sit out by section name", open, false, [safe] {
+            if (!safe) return;
+            std::vector<signalbox::Session::SectionSitOut> rows;
+            std::string error;
+            const int clips = safe->host_.session().arrangeBySectionNames(rows, error);
+            if (clips < 0) safe->host_.log("Arrange: " + juce::String(error));
+            else if (clips == 0) safe->host_.log("The sections are already arranged by their names");
+            else safe->host_.log("Parts now sit out in " + juce::String(static_cast<int>(rows.size())) + (rows.size() == 1 ? " section" : " sections"));
+            safe->repaint();
+        });
     // A bar of clicks on the drum track before the song starts; everything moves a bar later.
     m.addItem("Start the song with a count-in", open, false, [safe] {
         if (!safe) return;

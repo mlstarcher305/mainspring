@@ -31025,6 +31025,158 @@
       ]
     },
     {
+      "name": "markers.arrangeByName",
+      "summary": "Let parts sit out in each section by what the section is called.",
+      "description": "For a song whose parts all play from start to end (a chart written with `clocks.writeChart` and a part on every track from `clips.partsFromChords`): the sections' names say who sits out where, as `markers.sketchSong` arranges its sections. A section whose marker's name starts with one of these words, in any case, loses parts: Intro has no drums and no bass; Verse has no lead; Breakdown, Bridge and Break have no drums and no lead; Build and Pre (as in Pre-chorus) have no bass; Outro and Ending have no drums. Chorus, Hook, Drop, Refrain and names it does not know keep everything. The parts are told over the whole song: the drum tracks, the pitched MIDI track with the lowest notes (a mean under C3) as the bass, and the one with the highest as the lead, when a third pitched part is left to carry a verse. A part's clips are cut at the section's edges and muted there, as `markers.muteTrack` does, so nothing is removed. Parts are only taken out, never brought back, and a section is never left silent, so calling it again changes nothing. One undo step; none when nothing changes. Refused with 1004 when no marker with a name starts a section or fewer than two tracks play.",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clips",
+            "sections"
+          ],
+          "properties": {
+            "clips": {
+              "type": "integer",
+              "description": "How many clips or pieces were muted."
+            },
+            "sections": {
+              "type": "array",
+              "description": "The sections that changed, in song order.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "marker",
+                  "name",
+                  "out"
+                ],
+                "properties": {
+                  "marker": {
+                    "$ref": "#/components/schemas/MarkerId"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "out": {
+                    "type": "array",
+                    "description": "The tracks that now sit out in the section.",
+                    "items": {
+                      "$ref": "#/components/schemas/TrackId"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The bass waits for the chorus",
+          "params": [],
+          "x-setup": [
+            {
+              "method": "tracks.add",
+              "params": {
+                "kind": "midi",
+                "name": "Keys",
+                "clock": "a"
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "drums",
+                "start": 0,
+                "length": 16,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 36,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "clips.addMidi",
+              "params": {
+                "track": "t3",
+                "start": 0,
+                "length": 16,
+                "notes": [
+                  {
+                    "start": 0,
+                    "length": 1,
+                    "pitch": 64,
+                    "velocity": 0.8
+                  }
+                ]
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 0,
+                "name": "Intro"
+              }
+            },
+            {
+              "method": "markers.add",
+              "params": {
+                "seconds": 4,
+                "name": "Chorus"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": 1,
+              "sections": [
+                {
+                  "marker": "m1",
+                  "name": "Intro",
+                  "out": [
+                    "drums"
+                  ]
+                }
+              ]
+            }
+          },
+          "x-check": [
+            "/clips",
+            "/sections/0/name",
+            "/sections/0/out/0"
+          ]
+        },
+        {
+          "name": "A song without sections is refused",
+          "params": [],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "mixer.controls",
       "summary": "List a strip's controls: its faders, knobs and toggles, with their units and values.",
       "params": [

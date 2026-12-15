@@ -6202,3 +6202,63 @@ TEST_CASE("a chord chart typed as text becomes chords and section markers") {
     CHECK(s.markers().size() == 3);
     CHECK(names().rfind("0:Dm 4:G7 8:C ", 0) == 0);
 }
+
+TEST_CASE("parts sit out by what the sections are called") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::vector<Session::SectionSitOut> rows;
+    std::string error;
+    CHECK(s.arrangeBySectionNames(rows, error) == -1);  // nothing plays
+    // Everything plays through sixteen bars.
+    s.addMidiClip(kit, 0.0, 64.0, {{0.0, 0.5, 36, 0.9f}});
+    s.addMidiClip(bass, 0.0, 64.0, {{0.0, 1.0, 36, 0.8f}});
+    s.addMidiClip(keys, 0.0, 64.0, {{0.0, 1.0, 60, 0.8f}});
+    s.addMidiClip(lead, 0.0, 64.0, {{0.0, 1.0, 76, 0.8f}});
+    CHECK(s.arrangeBySectionNames(rows, error) == -1);  // no named sections
+    const std::string intro = s.addMarker(0.0, "Intro");
+    const std::string verse = s.addMarker(s.secondsAt(clock, 16.0), "verse 1");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 32.0), "Chorus");
+    const std::string solo = s.addMarker(s.secondsAt(clock, 48.0), "Solo");
+    const size_t steps = s.history().undo.size();
+    const int clips = s.arrangeBySectionNames(rows, error);
+    CHECK(clips == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Arrange by section name");
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].marker == intro);
+    CHECK(rows[0].tracks == std::vector<std::string>{kit, bass});
+    CHECK(rows[1].marker == verse);
+    CHECK(rows[1].tracks == std::vector<std::string>{lead});
+    // What sounds where: muted pieces inside the section, the rest as before.
+    auto sounds = [&](const std::string& track, double q) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (!c.muted && c.start <= q + 1e-9 && q < c.start + c.length - 1e-9) return true;
+        return false;
+    };
+    CHECK_FALSE(sounds(kit, 4.0));
+    CHECK_FALSE(sounds(bass, 4.0));
+    CHECK(sounds(keys, 4.0));
+    CHECK(sounds(lead, 4.0));
+    CHECK(sounds(kit, 20.0));
+    CHECK_FALSE(sounds(lead, 20.0));
+    CHECK(sounds(lead, 36.0));
+    CHECK(sounds(kit, 52.0));
+    // Again: nothing more to take out, and no undo step.
+    CHECK(s.arrangeBySectionNames(rows, error) == 0);
+    CHECK(rows.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(sounds(kit, 4.0));
+    CHECK(sounds(lead, 20.0));
+}

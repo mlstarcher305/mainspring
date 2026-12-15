@@ -9092,6 +9092,21 @@ export const commands = [
     }
   },
   {
+    "namespace": "markers",
+    "verb": "arrange-by-name",
+    "method": "markers.arrangeByName",
+    "summary": "Let parts sit out in each section by what the section is called.",
+    "description": "For a song whose parts all play from start to end (a chart written with `clocks.writeChart` and a part on every track from `clips.partsFromChords`): the sections' names say who sits out where, as `markers.sketchSong` arranges its sections. A section whose marker's name starts with one of these words, in any case, loses parts: Intro has no drums and no bass; Verse has no lead; Breakdown, Bridge and Break have no drums and no lead; Build and Pre (as in Pre-chorus) have no bass; Outro and Ending have no drums. Chorus, Hook, Drop, Refrain and names it does not know keep everything. The parts are told over the whole song: the drum tracks, the pitched MIDI track with the lowest notes (a mean under C3) as the bass, and the one with the highest as the lead, when a third pitched part is left to carry a verse. A part's clips are cut at the section's edges and muted there, as `markers.muteTrack` does, so nothing is removed. Parts are only taken out, never brought back, and a section is never left silent, so calling it again changes nothing. One undo step; none when nothing changes. Refused with 1004 when no marker with a name starts a section or fewer than two tracks play.",
+    "params": [],
+    "example": {
+      "name": "The bass waits for the chorus",
+      "argv": [
+        "markers",
+        "arrange-by-name"
+      ]
+    }
+  },
+  {
     "namespace": "mixer",
     "verb": "controls",
     "method": "mixer.controls",

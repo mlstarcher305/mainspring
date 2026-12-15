@@ -4040,6 +4040,20 @@ Example, a loop becomes six sections:
 signalbox markers sketch-song m1
 ```
 
+### signalbox markers arrange-by-name
+
+Let parts sit out in each section by what the section is called.
+
+```
+signalbox markers arrange-by-name
+```
+
+Example, the bass waits for the chorus:
+
+```sh
+signalbox markers arrange-by-name
+```
+
 ## mixer
 
 ### signalbox mixer controls

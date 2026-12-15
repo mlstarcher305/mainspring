@@ -124,6 +124,15 @@ Right-click a marker:
   Bridge, Chorus, Outro, the bridge without drums or lead) and **A dance track** (`dance`: Intro, Build, Drop,
   Break, Build, Drop, Outro, where the bass waits for each drop, the lead joins in the builds and the break
   has no drums). The short song above is `song`.
+- **Let parts sit out by section name** is on the timeline's own menu (right-click a lane) once the song has
+  markers. It reads what the sections are called and thins out the ones whose names say so, the way Sketch
+  a song does for the sections it makes: no drums and no bass in a section whose name starts with Intro, no
+  lead in a Verse, no drums and no lead in a Breakdown, Bridge or Break, no bass in a Build or a Pre-chorus,
+  no drums in an Outro or Ending. "Verse 2" counts as a verse; a Chorus, a Drop and any other name keep
+  every part. It only mutes clips, never leaves a section silent, and is one undo step, so running it on a
+  song typed with **Type the song's sections** or pasted as a chord chart gives a first arrangement to
+  shape by hand with **Tracks in this section**. Over the API this is `markers.arrangeByName` with no
+  parameters; it returns `clips` (how many it muted) and `sections`, each with the tracks sent `out`.
 - **Insert a section before this one** opens 1, 2, 4, 8 or 16 empty bars where the marker is: the marker
   and everything after it move later on every track, and a new marker called Section starts the gap, ready
   to be renamed and filled. This is how a bridge or a longer intro gets its room. Over the API this is

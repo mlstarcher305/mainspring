@@ -329,6 +329,98 @@ std::vector<std::string> Session::sketchSong(const std::string& markerId, std::s
     return ids;
 }
 
+int Session::arrangeBySectionNames(std::vector<SectionSitOut>& out, std::string& error) {
+    out.clear();
+    // The parts over the whole song.
+    std::vector<std::string> playing, drums;
+    std::string bass, lead;
+    double bassPitch = 48.0, leadPitch = -1.0;
+    int pitched = 0;
+    for (const auto& t : tracks_) {
+        bool sounding = false;
+        double sum = 0.0;
+        int count = 0;
+        for (const auto& c : t.clips) {
+            if (c.muted) continue;
+            sounding = true;
+            for (const auto& n : c.notes) sum += n.pitch, ++count;
+        }
+        if (!sounding) continue;
+        playing.push_back(t.id);
+        if (t.kind == "trigger" || (t.kind == "midi" && !transposesWithSong(t.id))) {
+            drums.push_back(t.id);
+            continue;
+        }
+        if (t.kind != "midi" || count == 0) continue;
+        ++pitched;
+        const double mean = sum / count;
+        if (mean < bassPitch) bassPitch = mean, bass = t.id;
+        if (mean > leadPitch) leadPitch = mean, lead = t.id;
+    }
+    if (playing.size() < 2) {
+        error = "The song needs clips on two tracks or more to arrange";
+        return -1;
+    }
+    if (lead == bass || pitched < (bass.empty() ? 2 : 3)) lead.clear();
+    struct Rule {
+        const char* word;
+        bool noDrums, noBass, noLead;
+    };
+    static constexpr Rule kRules[] = {{"intro", true, true, false},     {"verse", false, false, true}, {"breakdown", true, false, true},
+                                      {"bridge", true, false, true},    {"break", true, false, true},  {"build", false, true, false},
+                                      {"pre", false, true, false},      {"outro", true, false, false}, {"ending", true, false, false}};
+    struct Planned {
+        MarkerInfo marker;
+        std::vector<std::string> tracks;
+    };
+    std::vector<Planned> plan;
+    bool anyNamed = false;
+    auto sorted = markers_;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const MarkerInfo& x, const MarkerInfo& y) { return x.seconds < y.seconds; });
+    for (const auto& m : sorted) {
+        double a = 0.0, b = 0.0;
+        if (m.name.empty() || !sectionRange(m.id, a, b) || b - a < 1e-6) continue;
+        anyNamed = true;
+        std::string lower;
+        for (char ch : m.name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        const Rule* rule = nullptr;
+        for (const auto& r : kRules)
+            if (!rule && lower.rfind(r.word, 0) == 0) rule = &r;
+        if (!rule) continue;
+        // What still sounds in the section, and which of it the name sends out.
+        std::vector<std::string> here, leaving;
+        for (const auto& t : tracks_) {
+            bool sounds = false;
+            for (const auto& ref : clipsBetween({t.id}, a, b))
+                for (const auto& c : t.clips) sounds = sounds || (c.id == ref.clip && !c.muted);
+            if (!sounds) continue;
+            here.push_back(t.id);
+            const bool isDrums = std::find(drums.begin(), drums.end(), t.id) != drums.end();
+            if ((rule->noDrums && isDrums) || (rule->noBass && t.id == bass) || (rule->noLead && t.id == lead)) leaving.push_back(t.id);
+        }
+        // Never a silent section: something has to be left playing.
+        if (leaving.empty() || leaving.size() >= here.size()) continue;
+        plan.push_back({m, leaving});
+    }
+    if (!anyNamed) {
+        error = "The song has no named sections: add markers and name them Intro, Verse, Chorus";
+        return -1;
+    }
+    if (plan.empty()) return 0;  // already arranged: no undo step
+    EditScope editScope(*this, "Arrange by section name");
+    int clips = 0;
+    for (const auto& p : plan) {
+        SectionSitOut row{p.marker.id, p.marker.name, {}};
+        for (const auto& track : p.tracks) {
+            std::string ignored;
+            const int n = muteSectionTrack(p.marker.id, track, true, ignored);
+            if (n > 0) clips += n, row.tracks.push_back(track);
+        }
+        if (!row.tracks.empty()) out.push_back(std::move(row));
+    }
+    return clips;
+}
+
 std::string Session::insertSection(const std::string& beforeMarkerId, int bars, const std::string& name, std::string& error) {
     const MarkerInfo* before = nullptr;
     for (const auto& m : markers_)

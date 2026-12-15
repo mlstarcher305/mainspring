@@ -17889,6 +17889,69 @@ await ms.markers.sketchSong({ id: "m9" });
 // error 1001
 ```
 
+### markers.arrangeByName
+
+Let parts sit out in each section by what the section is called. For a song whose parts all play from start to end (a chart written with `clocks.writeChart` and a part on every track from `clips.partsFromChords`): the sections' names say who sits out where, as `markers.sketchSong` arranges its sections. A section whose marker's name starts with one of these words, in any case, loses parts: Intro has no drums and no bass; Verse has no lead; Breakdown, Bridge and Break have no drums and no lead; Build and Pre (as in Pre-chorus) have no bass; Outro and Ending have no drums. Chorus, Hook, Drop, Refrain and names it does not know keep everything. The parts are told over the whole song: the drum tracks, the pitched MIDI track with the lowest notes (a mean under C3) as the bass, and the one with the highest as the lead, when a third pitched part is left to carry a verse. A part's clips are cut at the section's edges and muted there, as `markers.muteTrack` does, so nothing is removed. Parts are only taken out, never brought back, and a section is never left silent, so calling it again changes nothing. One undo step; none when nothing changes. Refused with 1004 when no marker with a name starts a section or fewer than two tracks play.
+
+No parameters.
+
+Result: `{ /** How many clips or pieces were muted. */ clips: number; /** The sections that changed, in song order. */ sections: { marker: MarkerId; name: string; /** The tracks that now sit out in the section. */ out: TrackId[]; }[]; }`
+
+Errors: 1004 Invalid value (A value is allowed by its type but not by the current state, such as a loop that ends before it starts or a file that cannot be read.); 1010 Show-safe mode is on (Structural edits are refused while show-safe mode is on; turn it off with show.set.)
+
+OSC: not available.
+
+Sends: `clips.changed`
+
+Example, The bass waits for the chorus (after tracks.add, clips.addMidi, clips.addMidi, markers.add, markers.add):
+
+```ts
+await ms.markers.arrangeByName();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.arrangeByName",
+  "params": {}
+}
+```
+
+```json
+{
+  "clips": 1,
+  "sections": [
+    {
+      "marker": "m1",
+      "name": "Intro",
+      "out": [
+        "drums"
+      ]
+    }
+  ]
+}
+```
+
+Example, A song without sections is refused:
+
+```ts
+await ms.markers.arrangeByName();
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "markers.arrangeByName",
+  "params": {}
+}
+```
+
+```json
+// error 1004
+```
+
 ### mixer.controls
 
 List a strip's controls: its faders, knobs and toggles, with their units and values. Audio and MIDI tracks have gain (dB), pan, mute, solo and a knob per send in use; buses and master gain, pan and mute; VCA groups gain and mute. An extension's track kind declares its own list, and any parameter can be pinned.
