@@ -20307,6 +20307,201 @@
       ]
     },
     {
+      "name": "project.restyle",
+      "summary": "Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.",
+      "description": "A song sketched as a rock song can be heard as a swing tune or a bossa nova without starting over. On the clock's tracks, every drum clip named for a stock beat a style uses (Backbeat, Half-time, Disco, One drop, Bossa nova, Ride swing) gets the new style's beat, every clip named Chords gets the style's chord part and every clip named Bass line its bass, each from the chords under it and in its own place, so the sections, the rests and the clips' lengths stay as they are. A drum clip that was thinned to its kick and snare, or had its hats moved to the ride, is thinned or moved the same way again. Everything else is left: the tune, a strum, an arpeggio, fills, crashes, and pitched clips that are looped, linked or written as a pattern. Notes changed by hand in a clip named Chords or Bass line are replaced, and so are their dynamics (`markers.dynamicsByName` puts those back). Going to `swing` gives the clock's pitched MIDI tracks that play straight swung eighths, a third of the way; leaving swing straightens the tracks swung that way (those tracks then send `track.changed` as well). One undo step (\"Song style\"). `was` is the style the drums played before (null when no drum clip was named for a style's beat). Refused when the clock has no chords, when the song already plays in that style, or when it has nothing a style decides. The app has this on the timeline's menu as Play the song as.",
+      "params": [
+        {
+          "name": "style",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "rock",
+              "ballad",
+              "disco",
+              "reggae",
+              "bossa",
+              "swing"
+            ]
+          },
+          "description": "The style to play the song in, as on `clips.partsFromChords`."
+        },
+        {
+          "name": "clock",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/ClockId"
+          },
+          "description": "The clock whose song to change. Default: the first clock."
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clock",
+            "style",
+            "was",
+            "clips"
+          ],
+          "properties": {
+            "clock": {
+              "$ref": "#/components/schemas/ClockId"
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "rock",
+                "ballad",
+                "disco",
+                "reggae",
+                "bossa",
+                "swing"
+              ],
+              "description": "The style the song plays in now."
+            },
+            "was": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "rock",
+                "ballad",
+                "disco",
+                "reggae",
+                "bossa",
+                "swing",
+                null
+              ],
+              "description": "The style the drums played before, or null."
+            },
+            "clips": {
+              "type": "array",
+              "description": "The clips written again, with the part each now plays.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "track",
+                  "part",
+                  "clip"
+                ],
+                "properties": {
+                  "track": {
+                    "$ref": "#/components/schemas/TrackId"
+                  },
+                  "part": {
+                    "type": "string",
+                    "enum": [
+                      "beat",
+                      "chords",
+                      "offbeat",
+                      "stabs",
+                      "bass",
+                      "bassFifths",
+                      "bassOctaves",
+                      "bassWalk"
+                    ]
+                  },
+                  "clip": {
+                    "$ref": "#/components/schemas/ClipId"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/InvalidValue"
+        },
+        {
+          "$ref": "#/components/errors/ShowLocked"
+        }
+      ],
+      "x-osc": null,
+      "x-emits": [
+        "clips.changed"
+      ],
+      "x-permission": "clips",
+      "x-show-lock": true,
+      "examples": [
+        {
+          "name": "The same song as a disco track",
+          "params": [
+            {
+              "name": "style",
+              "value": "disco"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.writeChords",
+              "params": {
+                "clock": "a",
+                "text": "C F | G C"
+              }
+            },
+            {
+              "method": "clips.partsFromChords",
+              "params": {
+                "clock": "a"
+              }
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "clips": [
+                {
+                  "clip": "c1",
+                  "part": "beat",
+                  "track": "drums"
+                }
+              ],
+              "clock": "a",
+              "style": "disco",
+              "was": "rock"
+            }
+          },
+          "x-check": [
+            "/clock",
+            "/style",
+            "/was",
+            "/clips/0/part",
+            "/clips/0/track"
+          ]
+        },
+        {
+          "name": "A song with nothing a style decides",
+          "params": [
+            {
+              "name": "style",
+              "value": "swing"
+            }
+          ],
+          "x-setup": [
+            {
+              "method": "clocks.writeChords",
+              "params": {
+                "clock": "a",
+                "text": "C F | G C"
+              }
+            }
+          ],
+          "x-error": 1004
+        }
+      ]
+    },
+    {
       "name": "project.new",
       "summary": "Start a new project: empty, or from a template.",
       "description": "With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.",

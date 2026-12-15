@@ -1047,6 +1047,14 @@ describe("project.fromChart", () => {
   test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.fromChart", { notAParam: 1 }, -32602)));
 });
 
+describe("project.restyle", () => {
+  test("example: The same song as a disco track", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C F | G C"}},{"method":"clips.partsFromChords","params":{"clock":"a"}}], (s) => expectResult(s, "project.restyle", {"style":"disco"}, {"clips":[{"clip":"c1","part":"beat","track":"drums"}],"clock":"a","style":"disco","was":"rock"}, ["/clock","/style","/was","/clips/0/part","/clips/0/track"])));
+  test("emits clips.changed", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C F | G C"}},{"method":"clips.partsFromChords","params":{"clock":"a"}}], (s) => expectEvent(s, "project.restyle", {"style":"disco"}, "clips.changed")));
+  test("example: A song with nothing a style decides", () => withServer([{"method":"clocks.writeChords","params":{"clock":"a","text":"C F | G C"}}], (s) => expectError(s, "project.restyle", {"style":"swing"}, 1004)));
+  test('missing required params are refused', () => withServer([], (s) => expectError(s, "project.restyle", {}, -32602)));
+  test('unknown params are refused', () => withServer([], (s) => expectError(s, "project.restyle", { notAParam: 1 }, -32602)));
+});
+
 describe("project.new", () => {
   test("example: New project", () => withServer([], (s) => expectResult(s, "project.new", {}, {"path":"","dirty":false,"sampleRate":48000}, ["/path","/dirty"])));
   test("emits project.changed", () => withServer([], (s) => expectEvent(s, "project.new", {}, "project.changed")));

@@ -3476,6 +3476,27 @@ export type ProjectFromChartResult = {
         slot: number;
     }[];
 };
+/** Parameters of project.restyle. */
+export interface ProjectRestyleParams {
+    /** The style to play the song in, as on `clips.partsFromChords`. */
+    style: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing";
+    /** The clock whose song to change. Default: the first clock. */
+    clock?: ClockId;
+}
+/** Result of project.restyle. */
+export type ProjectRestyleResult = {
+    clock: ClockId;
+    /** The style the song plays in now. */
+    style: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing";
+    /** The style the drums played before, or null. */
+    was: "rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing" | null;
+    /** The clips written again, with the part each now plays. */
+    clips: Array<{
+        track: TrackId;
+        part: "beat" | "chords" | "offbeat" | "stabs" | "bass" | "bassFifths" | "bassOctaves" | "bassWalk";
+        clip: ClipId;
+    }>;
+};
 /** Parameters of project.new. */
 export interface ProjectNewParams {
     /** A template's id from project.templates. Leave out for an empty project. */
@@ -6512,6 +6533,10 @@ export interface Methods {
         params: ProjectFromChartParams;
         result: ProjectFromChartResult;
     };
+    "project.restyle": {
+        params: ProjectRestyleParams;
+        result: ProjectRestyleResult;
+    };
     "project.new": {
         params: ProjectNewParams;
         result: ProjectNewResult;
@@ -8700,6 +8725,12 @@ export declare class GeneratedApi {
          * Errors: NotFound, InvalidValue, ShowLocked.
          */
         fromChart: (params: ProjectFromChartParams) => Promise<ProjectFromChartResult>;
+        /**
+         * Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.
+         * A song sketched as a rock song can be heard as a swing tune or a bossa nova without starting over. On the clock's tracks, every drum clip named for a stock beat a style uses (Backbeat, Half-time, Disco, One drop, Bossa nova, Ride swing) gets the new style's beat, every clip named Chords gets the style's chord part and every clip named Bass line its bass, each from the chords under it and in its own place, so the sections, the rests and the clips' lengths stay as they are. A drum clip that was thinned to its kick and snare, or had its hats moved to the ride, is thinned or moved the same way again. Everything else is left: the tune, a strum, an arpeggio, fills, crashes, and pitched clips that are looped, linked or written as a pattern. Notes changed by hand in a clip named Chords or Bass line are replaced, and so are their dynamics (`markers.dynamicsByName` puts those back). Going to `swing` gives the clock's pitched MIDI tracks that play straight swung eighths, a third of the way; leaving swing straightens the tracks swung that way (those tracks then send `track.changed` as well). One undo step ("Song style"). `was` is the style the drums played before (null when no drum clip was named for a style's beat). Refused when the clock has no chords, when the song already plays in that style, or when it has nothing a style decides. The app has this on the timeline's menu as Play the song as.
+         * Errors: NotFound, InvalidValue, ShowLocked.
+         */
+        restyle: (params: ProjectRestyleParams) => Promise<ProjectRestyleResult>;
         /**
          * Start a new project: empty, or from a template.
          * With no template: one clock, one audio track, one MIDI track. With `template`, a copy of that template (see project.templates); the new project is unsaved, so the template itself is never changed. Unsaved changes in the current project are lost.

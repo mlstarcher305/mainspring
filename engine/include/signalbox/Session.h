@@ -996,6 +996,21 @@ public:
     // (a song sketched as a swing tune has a clip named "Ride swing"). Empty
     // when no clip is named for a style's beat.
     std::string songStyleInUse(const std::string& clockId) const;
+    // A song that already plays, played another way: every part a style
+    // decides is written again in `style` where it stands. On the clock's
+    // MIDI tracks, a drum clip named for a stock beat a style uses gets the
+    // new style's beat (a clip thinned to its kick and snare, or with its
+    // hats on the ride, is thinned or moved the same way again); a clip
+    // named "Chords" gets the style's chord part and one named "Bass line"
+    // its bass, from the chords under it. Looped, linked and pattern
+    // clips on pitched tracks are left, and so is every other clip
+    // (the tune, a strum, fills, crashes). Going to "swing" gives the
+    // clock's pitched tracks that play straight swung eighths (a third);
+    // leaving it straightens the ones swung that way. One undo step, "Song
+    // style". `changed` lists the clips written. Returns how many, or -1
+    // with `error` for an unknown style, a clock without chords, a song
+    // already in that style, or one with nothing a style decides.
+    int restyleSong(const std::string& clockId, const std::string& style, std::vector<ChordPartClip>& changed, std::string& error);
     // An ending: at the bar line after the last MIDI clip on the clock, every
     // track that plays MIDI clips gets one last clip `bars` (1 to 8) long. The
     // pitched ones hold the home chord (the tonic chord of the key there, or

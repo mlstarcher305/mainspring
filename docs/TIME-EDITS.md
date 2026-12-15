@@ -408,6 +408,21 @@ third of the way, as the ride cymbal plays them. In the app the menu item is a s
 rock song**, **As a ballad**, **As a disco track**, **As a reggae tune**, **As a bossa nova**, **As a swing
 tune**.
 
+A song that already plays can change its feel without starting over. **Play the song as** (right-click the
+timeline; it is there once the drums play one of the styles' beats, with a tick beside the feel the song has
+now) writes the beat, the chords and the bass again where they stand: every drum clip named for a style's
+beat gets the new beat, every clip named Chords the style's chord part and every clip named Bass line its
+bass, each from the chords under it. The sections, the rests, the fills, the crashes, the tune and the
+strummed guitar stay as they are, and a verse whose drums were thinned to the kick and snare is thinned the
+same way in the new beat. Going to a swing tune swings the pitched tracks, and leaving it straightens them.
+Notes changed by hand in a Chords or Bass line clip are replaced, so it is one to use before the detail
+work; it is one undo step. Over the API: `project.restyle {style, clock?}` returns the `style`, the one it
+`was` and the `clips` written, and refuses a song already in that style or one with nothing a style decides.
+
+```sh
+signalbox call project.restyle '{"style": "bossa"}'
+```
+
 ```sh
 signalbox call project.review '{}'
 ```

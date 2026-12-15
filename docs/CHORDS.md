@@ -176,6 +176,9 @@ every style:
 await sb.clips.partsFromChords({ clock: 'A', style: 'reggae' });   // one drop, offbeat chords, held roots
 ```
 
+`project.restyle {style}` changes the style of parts that are already written: see
+[TIME-EDITS.md](TIME-EDITS.md).
+
 For agents: a template with instruments on its tracks, `clocks.writeChords` and this call give a sketch to
 play in three steps. To choose the parts yourself, call `clips.fromChords` once per track.
 

@@ -257,6 +257,7 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;mar
 <a href="#project.review">project.review</a>
 <a href="#project.finish">project.finish</a>
 <a href="#project.fromChart">project.fromChart</a>
+<a href="#project.restyle">project.restyle</a>
 <a href="#project.new">project.new</a>
 <a href="#project.templates">project.templates</a>
 <a href="#project.saveTemplate">project.saveTemplate</a>
@@ -13361,6 +13362,49 @@ ms.on('clocks.tick', (t) =&gt; console.log(t.clocks.map((c) =&gt; `${c.id} ${c.b
   &quot;method&quot;: &quot;project.fromChart&quot;,
   &quot;params&quot;: {
     &quot;text&quot;: &quot;Verse:&quot;
+  }
+}</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
+</section>
+<section class="m" id="project.restyle"><h3>project.restyle</h3><p class="sum">Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.</p>
+<p class="desc">A song sketched as a rock song can be heard as a swing tune or a bossa nova without starting over. On the clock's tracks, every drum clip named for a stock beat a style uses (Backbeat, Half-time, Disco, One drop, Bossa nova, Ride swing) gets the new style's beat, every clip named Chords gets the style's chord part and every clip named Bass line its bass, each from the chords under it and in its own place, so the sections, the rests and the clips' lengths stay as they are. A drum clip that was thinned to its kick and snare, or had its hats moved to the ride, is thinned or moved the same way again. Everything else is left: the tune, a strum, an arpeggio, fills, crashes, and pitched clips that are looped, linked or written as a pattern. Notes changed by hand in a clip named Chords or Bass line are replaced, and so are their dynamics (`markers.dynamicsByName` puts those back). Going to `swing` gives the clock's pitched MIDI tracks that play straight swung eighths, a third of the way; leaving swing straightens the tracks swung that way (those tracks then send `track.changed` as well). One undo step (&quot;Song style&quot;). `was` is the style the drums played before (null when no drum clip was named for a style's beat). Refused when the clock has no chords, when the song already plays in that style, or when it has nothing a style decides. The app has this on the timeline's menu as Play the song as.</p>
+<div class="tags"><span class="tag">refused in show-safe mode</span><span class="tag">WebSocket only</span><span class="tag">sends clips.changed</span></div>
+<table><tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>style</code> <span class="req">required</span></td><td><code>&quot;rock&quot; | &quot;ballad&quot; | &quot;disco&quot; | &quot;reggae&quot; | &quot;bossa&quot; | &quot;swing&quot;</code></td><td>The style to play the song in, as on `clips.partsFromChords`. <span style="color:var(--muted)">(one of &quot;rock&quot;, &quot;ballad&quot;, &quot;disco&quot;, &quot;reggae&quot;, &quot;bossa&quot;, &quot;swing&quot;)</span></td></tr>
+<tr><td><code>clock</code></td><td><code>ClockId</code></td><td>The clock whose song to change. Default: the first clock. <span style="color:var(--muted)">(1 to 64 characters)</span></td></tr>
+</table>
+<div>Result: <code>{ clock: ClockId; /** The style the song plays in now. */ style: &quot;rock&quot; | &quot;ballad&quot; | &quot;disco&quot; | &quot;reggae&quot; | &quot;bossa&quot; | &quot;swing&quot;; /** The style the drums played before, or null. */ was: &quot;rock&quot; | &quot;ballad&quot; | &quot;disco&quot; | &quot;reggae&quot; | &quot;bossa&quot; | &quot;swing&quot; | null; /** The clips written again, with the part each now plays. */ clips: Array&lt;{ track: TrackId; part: &quot;beat&quot; | &quot;chords&quot; | &quot;offbeat&quot; | &quot;stabs&quot; | &quot;bass&quot; | &quot;bassFifths&quot; | &quot;bassOctaves&quot; | &quot;bassWalk&quot;; clip: ClipId; }&gt;; }</code></div>
+<div style="margin-top:6px">Errors: <code>1001</code> Not found, <code>1004</code> Invalid value, <code>1010</code> Show-safe mode is on</div>
+<div class="lbl" style="margin-top:14px;font-weight:600">The same song as a disco track <span style="font-weight:400">(after clocks.writeChords, clips.partsFromChords)</span></div>
+<pre>await ms.project.restyle({ style: &quot;disco&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.restyle&quot;,
+  &quot;params&quot;: {
+    &quot;style&quot;: &quot;disco&quot;
+  }
+}</pre></div><div><div class="lbl">Result</div><pre>{
+  &quot;clips&quot;: [
+    {
+      &quot;clip&quot;: &quot;c1&quot;,
+      &quot;part&quot;: &quot;beat&quot;,
+      &quot;track&quot;: &quot;drums&quot;
+    }
+  ],
+  &quot;clock&quot;: &quot;a&quot;,
+  &quot;style&quot;: &quot;disco&quot;,
+  &quot;was&quot;: &quot;rock&quot;
+}</pre></div></div>
+<div class="lbl" style="margin-top:14px;font-weight:600">A song with nothing a style decides <span style="font-weight:400">(after clocks.writeChords)</span></div>
+<pre>await ms.project.restyle({ style: &quot;swing&quot; });</pre>
+<div class="ex"><div><div class="lbl">Request</div>
+<pre>{
+  &quot;jsonrpc&quot;: &quot;2.0&quot;,
+  &quot;id&quot;: 1,
+  &quot;method&quot;: &quot;project.restyle&quot;,
+  &quot;params&quot;: {
+    &quot;style&quot;: &quot;swing&quot;
   }
 }</pre></div><div><div class="lbl">Error</div><pre>error 1004 (InvalidValue)</pre></div></div>
 </section>

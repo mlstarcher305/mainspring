@@ -5727,6 +5727,47 @@ export const commands = [
   },
   {
     "namespace": "project",
+    "verb": "restyle",
+    "method": "project.restyle",
+    "summary": "Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.",
+    "description": "A song sketched as a rock song can be heard as a swing tune or a bossa nova without starting over. On the clock's tracks, every drum clip named for a stock beat a style uses (Backbeat, Half-time, Disco, One drop, Bossa nova, Ride swing) gets the new style's beat, every clip named Chords gets the style's chord part and every clip named Bass line its bass, each from the chords under it and in its own place, so the sections, the rests and the clips' lengths stay as they are. A drum clip that was thinned to its kick and snare, or had its hats moved to the ride, is thinned or moved the same way again. Everything else is left: the tune, a strum, an arpeggio, fills, crashes, and pitched clips that are looped, linked or written as a pattern. Notes changed by hand in a clip named Chords or Bass line are replaced, and so are their dynamics (`markers.dynamicsByName` puts those back). Going to `swing` gives the clock's pitched MIDI tracks that play straight swung eighths, a third of the way; leaving swing straightens the tracks swung that way (those tracks then send `track.changed` as well). One undo step (\"Song style\"). `was` is the style the drums played before (null when no drum clip was named for a style's beat). Refused when the clock has no chords, when the song already plays in that style, or when it has nothing a style decides. The app has this on the timeline's menu as Play the song as.",
+    "params": [
+      {
+        "name": "style",
+        "flag": "style",
+        "required": true,
+        "positional": true,
+        "type": "string",
+        "enum": [
+          "rock",
+          "ballad",
+          "disco",
+          "reggae",
+          "bossa",
+          "swing"
+        ],
+        "description": "The style to play the song in, as on `clips.partsFromChords`."
+      },
+      {
+        "name": "clock",
+        "flag": "clock",
+        "required": false,
+        "positional": false,
+        "type": "string",
+        "description": "The clock whose song to change. Default: the first clock."
+      }
+    ],
+    "example": {
+      "name": "The same song as a disco track",
+      "argv": [
+        "project",
+        "restyle",
+        "disco"
+      ]
+    }
+  },
+  {
+    "namespace": "project",
     "verb": "new",
     "method": "project.new",
     "summary": "Start a new project: empty, or from a template.",

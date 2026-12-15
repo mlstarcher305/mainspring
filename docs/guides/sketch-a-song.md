@@ -176,6 +176,13 @@ In the app: copy the chart and open **Sketch a song from the chord chart on the 
 the timeline; it is offered while no track has a clip), then pick the feel, from **As a rock song** to
 **As a swing tune**. On a new project it adds the band; on a template it uses the tracks that are there.
 
+Changed your mind once the song is there? `project.restyle` plays the finished song in another style where
+it stands (in the app: **Play the song as**, on the same menu):
+
+```js
+const heard = await sb.project.restyle({ style: 'bossa' });   // { style: 'bossa', was: 'rock', clips: [...] }
+```
+
 ## A bridge and a lifted last chorus
 
 A song of verses and choruses often wants one new idea before the end and a last chorus that stands

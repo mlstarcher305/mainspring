@@ -2442,6 +2442,23 @@ Outro:
 C | G'
 ```
 
+### signalbox project restyle
+
+Play a song that already exists in another style: the beat, the chords and the bass are written again where they stand.
+
+```
+signalbox project restyle <style> [--clock <string>]
+```
+
+- `<style>` ("rock" | "ballad" | "disco" | "reggae" | "bossa" | "swing"): The style to play the song in, as on `clips.partsFromChords`.
+- `--clock` (string): The clock whose song to change. Default: the first clock.
+
+Example, the same song as a disco track:
+
+```sh
+signalbox project restyle disco
+```
+
 ### signalbox project new
 
 Start a new project: empty, or from a template.
