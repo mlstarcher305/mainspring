@@ -575,6 +575,7 @@ void SessionApi::bindMarkers() {
         if (!session_.writeChordChart(clockId, text, 0.0, ids, end, error, false, true)) throw ApiError(errc::InvalidValue, error, json{{"clock", clockId}});
         session_.beginEdit("Song from a chart");
         json added = json::array();
+        json effects = json::array();
         if (band) {
             // A track is there already when a word of its name says so ("Bass 2" is a bass).
             const auto named = [&](const std::string& word) {
@@ -597,6 +598,11 @@ void SessionApi::bindMarkers() {
             if (!added.empty()) {
                 try {
                     api_.call("tracks.instrumentsByName", json{{"tracks", added}}, ctx);
+                } catch (const std::exception&) {
+                }
+                // And a first effect chain where a name asks for one: space on the lead, width on the strings.
+                try {
+                    effects = api_.call("tracks.effectsByName", json{{"tracks", added}}, ctx).value("tracks", json::array());
                 } catch (const std::exception&) {
                 }
             }
@@ -623,6 +629,7 @@ void SessionApi::bindMarkers() {
         done["parts"] = parts;
         done["end"] = end;
         done["added"] = added;
+        done["effects"] = effects;
         return done;
     });
     api_.on("markers.update", [this, find](const json& p, CallContext&) {

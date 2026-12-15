@@ -80,7 +80,13 @@ test('a chart with band brings the players an empty project lacks, inside the sa
     if (faust) {
       const bass = await ok(s, 'tracks.get', { track: made.added[0] });
       assert.equal(bass.slots[0].kind, 'faust');
-    }
+      // The strings and the lead also arrive with a first effect chain; the bass and the piano stay dry.
+      assert.deepEqual(made.effects, [
+        { id: made.added[2], preset: 'Wide beside dry', slot: 1 },
+        { id: made.added[3], preset: 'Space', slot: 1 },
+      ]);
+      assert.equal((await ok(s, 'tracks.get', { track: made.added[3] })).slots[1].kind, 'rack');
+    } else assert.deepEqual(made.effects, []);
     // One step, and undoing it takes the tracks away with the song.
     const history = (await ok(s, 'project.history', {})).undo;
     assert.equal(history.length, steps + 1);

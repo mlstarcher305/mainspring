@@ -2419,7 +2419,7 @@ signalbox project from-chart <text> [--clock <string>] [--listen] [--band]
 - `<text>` (string): The chart, a row or a section name per line. A first line with the key, the tempo in BPM and the meter is honoured.
 - `--clock` (string): The clock whose chords to write. Default: the first clock.
 - `--listen` (boolean): Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false.
-- `--band` (boolean): Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`), all inside the same undo step. With three or more such tracks nothing is added. Default false.
+- `--band` (boolean): Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`) and, where a name asks for one, a first effect chain (`tracks.effectsByName`; `effects` lists them), all inside the same undo step. With three or more such tracks nothing is added. Default false.
 
 Example, the band template plays a song of six sections:
 

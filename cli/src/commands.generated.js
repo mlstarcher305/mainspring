@@ -5665,7 +5665,7 @@ export const commands = [
         "required": false,
         "positional": false,
         "type": "boolean",
-        "description": "Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`), all inside the same undo step. With three or more such tracks nothing is added. Default false."
+        "description": "Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`) and, where a name asks for one, a first effect chain (`tracks.effectsByName`; `effects` lists them), all inside the same undo step. With three or more such tracks nothing is added. Default false."
       }
     ],
     "example": {

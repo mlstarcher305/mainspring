@@ -3818,7 +3818,7 @@ export interface ProjectFromChartParams {
   clock?: ClockId;
   /** Set the levels by ear instead of by name: `tracks.levelByListening` starts when the other steps are in. Default false. */
   listen?: boolean;
-  /** Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`), all inside the same undo step. With three or more such tracks nothing is added. Default false. */
+  /** Bring the players too: when fewer than three tracks on the clock hold MIDI clips, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already) and given instruments by name (`tracks.instrumentsByName`) and, where a name asks for one, a first effect chain (`tracks.effectsByName`; `effects` lists them), all inside the same undo step. With three or more such tracks nothing is added. Default false. */
   band?: boolean;
 }
 
@@ -3858,6 +3858,12 @@ export type ProjectFromChartResult = {
   listening: boolean;
   /** The tracks `band` added, in order. Empty without it. */
   added?: TrackId[];
+  /** The added tracks that also got a first effect chain by their names (`tracks.effectsByName`): the rack preset and its slot. Empty without `band`, and in a build without Faust. */
+  effects?: {
+    id: TrackId;
+    preset: string;
+    slot: number;
+  }[];
 };
 
 /** Parameters of project.new. */

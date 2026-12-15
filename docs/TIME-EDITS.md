@@ -392,7 +392,8 @@ through the same steps one by one.
 
 With `band: true` the project needs no tracks of its own. When fewer than three tracks on the clock hold
 MIDI, tracks named Drums, Bass, Piano, Strings and Lead are added (those no track is named for already)
-and given instruments by their names (`tracks.instrumentsByName`), inside the same undo step; `added`
+and given instruments by their names (`tracks.instrumentsByName`) and, where a name asks for one, a
+first effect chain (`tracks.effectsByName`, listed in `effects`), inside the same undo step; `added`
 lists them. A project that has its players, such as a template, is left as it is.
 
 ```sh
