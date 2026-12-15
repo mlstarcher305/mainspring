@@ -158,3 +158,44 @@ test("a section's tracks come in one by one, or leave one by one", () =>
     await ok(s, 'tracks.remove', { track: low.id });
     assert.equal((await s.rpc('markers.stagger', { id: intro.id })).error?.code, 1004, 'one track is nothing to stagger');
   }));
+
+test('parts sit out by what the sections are called', () =>
+  withServer([], async (s) => {
+    const clock = await ok(s, 'clocks.add', { bpm: 120 });
+    const held = (pitch) => [{ start: 0, length: 4, pitch, velocity: 0.8 }];
+    const add = async (name, pitch) => {
+      const track = await ok(s, 'tracks.add', { kind: 'midi', name, clock: clock.id });
+      await ok(s, 'clips.addMidi', { track: track.id, start: 0, length: 24, notes: held(pitch) });  // 0 to 12 s
+      return track.id;
+    };
+    const bass = await add('Bass', 36);
+    const keys = await add('Keys', 60);
+    const lead = await add('Lead', 79);
+
+    // Without named sections there is nothing to go by.
+    assert.equal((await s.rpc('markers.arrangeByName', {})).error?.code, 1004);
+
+    const intro = await ok(s, 'markers.add', { seconds: 0, name: 'Intro' });
+    const verse = await ok(s, 'markers.add', { seconds: 4, name: 'Verse 1' });
+    await ok(s, 'markers.add', { seconds: 8, name: 'Chorus' });
+
+    const done = await ok(s, 'markers.arrangeByName', {});
+    assert.equal(done.clips, 2);
+    assert.deepEqual(done.sections, [
+      { marker: intro.id, name: 'Intro', out: [bass] },
+      { marker: verse.id, name: 'Verse 1', out: [lead] },
+    ]);
+    assert.deepEqual(await pieces(s, bass), [[0, 8, true], [8, 16, false]]);
+    assert.deepEqual(await pieces(s, lead), [[0, 8, false], [8, 8, true], [16, 8, false]]);
+    assert.equal((await pieces(s, keys)).length, 1);
+
+    // A second run finds the parts already out and changes nothing.
+    const again = await ok(s, 'markers.arrangeByName', {});
+    assert.equal(again.clips, 0);
+    assert.deepEqual(again.sections, []);
+
+    // One undo step brings everything back.
+    await ok(s, 'project.undo', {});
+    assert.equal((await pieces(s, bass)).length, 1);
+    assert.equal((await pieces(s, lead)).length, 1);
+  }));

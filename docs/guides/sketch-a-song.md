@@ -95,6 +95,41 @@ sb.close();
 node sketch.mjs
 ```
 
+## From a whole chart
+
+When the song already exists on paper, start from its chart instead of from one loop. A chart is rows of
+chords with a line naming each section, the same text **Copy the chord chart** gives and **Paste a chord
+chart here** takes (right-click a chord). Three calls turn it into an arrangement: the chart becomes the
+chords and the section markers, every empty track gets a part across the whole song, and the parts then
+sit out where the section names say so (no drums or bass in the intro, the highest part resting in the
+verses, no drums in the outro).
+
+```js
+const chart = `Intro:
+G | C
+Verse:
+G | Em | C | D
+Chorus:
+C | D | G | Em
+Verse:
+G | Em | C | D
+Chorus:
+C | D | G | Em
+Outro:
+C | G`;
+
+await sb.project.new({ template: 'band' });
+await sb.clocks.setKey({ clock: 'A', root: 7, scale: 'major' });
+await sb.clocks.writeChart({ clock: 'A', text: chart });
+await sb.clips.partsFromChords({ clock: 'A' });
+const { sections } = await sb.markers.arrangeByName({});
+console.log((await sb.markers.outline({ clock: 'A' })).text);
+```
+
+In the app the same three steps are **Paste a chord chart here**, **Write a part on every empty track**
+(both on a chord's menu) and **Let parts sit out by section name** (right-click the timeline). With a key
+set, the chart can be written by the chords' places in the key instead: `I | IV` for the intro above.
+
 ## For agents
 
 - Read before you write: `project.describe` says what the project holds

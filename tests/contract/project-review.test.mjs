@@ -69,6 +69,12 @@ test('notes outside the key, a song without sections, and sections that are all 
     r = await ok(s, 'project.review', {});
     assert.ok(!kinds(r).includes('noSections'));
     assert.ok(kinds(r).includes('sameThroughout'));
+    // The names say who could sit out, so the finding points at the tool that reads them.
+    assert.equal(r.findings.find((f) => f.kind === 'sameThroughout').method, 'markers.arrangeByName');
+    await ok(s, 'markers.writeForm', { text: 'One 2 | Two 2 | Three 2 | Four 2', clock: 'a', replace: true });
+    r = await ok(s, 'project.review', {});
+    assert.equal(r.findings.find((f) => f.kind === 'sameThroughout').method, 'markers.breakDown');
+    await ok(s, 'markers.writeForm', { text: 'Verse 2 | Chorus 2 | Verse 2 | Outro 2', clock: 'a', replace: true });
 
     // With the lead out of the first verse the sections differ.
     const verse = (await ok(s, 'markers.list', {})).markers.find((m) => m.name === 'Verse');

@@ -124,6 +124,15 @@ Right-click a marker:
   Bridge, Chorus, Outro, the bridge without drums or lead) and **A dance track** (`dance`: Intro, Build, Drop,
   Break, Build, Drop, Outro, where the bass waits for each drop, the lead joins in the builds and the break
   has no drums). The short song above is `song`.
+- **Let parts sit out by section name** is on the timeline's own menu (right-click a lane) once the song has
+  markers. It reads what the sections are called and thins out the ones whose names say so, the way Sketch
+  a song does for the sections it makes: no drums and no bass in a section whose name starts with Intro, no
+  lead in a Verse, no drums and no lead in a Breakdown, Bridge or Break, no bass in a Build or a Pre-chorus,
+  no drums in an Outro or Ending. "Verse 2" counts as a verse; a Chorus, a Drop and any other name keep
+  every part. It only mutes clips, never leaves a section silent, and is one undo step, so running it on a
+  song typed with **Type the song's sections** or pasted as a chord chart gives a first arrangement to
+  shape by hand with **Tracks in this section**. Over the API this is `markers.arrangeByName` with no
+  parameters; it returns `clips` (how many it muted) and `sections`, each with the tracks sent `out`.
 - **Insert a section before this one** opens 1, 2, 4, 8 or 16 empty bars where the marker is: the marker
   and everything after it move later on every track, and a new marker called Section starts the gap, ready
   to be renamed and filled. This is how a bridge or a longer intro gets its room. Over the API this is
@@ -207,6 +216,14 @@ verse that comes back shows as one, and a stretch of silence gets no marker. Ren
 section tool on a marker's menu works from there. Over the API this is `markers.fromClips {clock?}`; it is
 refused when the same tracks play from start to end.
 
+**Name the sections by how full they are**, on the same menu once there are two markers or more, makes a
+first guess at those names. The sections with the most tracks playing become Chorus and thinner ones Verse;
+a thinner first section is the Intro, a thinner last one the Outro, and a section in the middle with half
+the tracks or fewer, after a chorus, a Breakdown. Only sections with a letter for a name (or "Section 3",
+"Marker 2") are renamed, so a name you chose stays, and sections of one name share a colour. It is one undo
+step and a guess to correct by renaming. Over the API this is `markers.nameByParts {clock?}`, which returns
+the markers it renamed; it is refused when every section has a name or as many tracks play in each.
+
 Once there are markers, the same menu has **Edit the song's sections...**: the form the markers make now is
 already in the box (`Intro 4 | Verse 8 | Chorus 8`), so making the second verse twice as long or adding a
 bridge is a matter of changing the text. It is written again from the first marker and replaces every marker there was. Only the markers move;
@@ -253,7 +270,8 @@ track that holds clips, tracks without clips, a clock whose parts play but which
 part that spends a fifth or more of its notes outside the key, three or more pitched parts with none of
 them in the bass register (or with two or more crowding it), a part whose notes are all hit equally hard
 (sixteen notes or more with one velocity), a long song without markers, a section where
-nothing plays, and sections that all have the same tracks. Each finding names the track, clock or marker
+nothing plays, and sections that all have the same tracks (pointing at `markers.arrangeByName` when the
+sections have names such as Intro and Verse to go by). Each finding names the track, clock or marker
 and the `method` that usually deals with it, and `text` lists them (or says "Nothing stands out."). They
 are things to look at, and some are meant: a blues leaves its key on purpose. It changes nothing.
 

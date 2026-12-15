@@ -95,3 +95,33 @@ test('markers.fromClips marks the sections where the playing tracks change', () 
     assert.equal(same.error?.code, 1004);
     assert.match(same.error.message, /same tracks/);
   }));
+
+test('markers.nameByParts names lettered sections by how full they are', () =>
+  withServer([], async (s) => {
+    assert.equal((await s.rpc('markers.nameByParts', {})).error?.code, 1004);
+    const keys = await ok(s, 'tracks.add', { kind: 'midi', name: 'Keys', clock: 'a' });
+    const lead = await ok(s, 'tracks.add', { kind: 'midi', name: 'Lead', clock: 'a' });
+    const n = [{ start: 0, length: 1, pitch: 60 }];
+    // Bars of 120 BPM 4/4: drums alone for 2, with keys for 2, all three for 2, drums and keys for 2.
+    await ok(s, 'clips.addMidi', { track: 'drums', start: 0, length: 32, notes: n });
+    await ok(s, 'clips.addMidi', { track: keys.id, start: 8, length: 24, notes: n });
+    await ok(s, 'clips.addMidi', { track: lead.id, start: 16, length: 8, notes: n });
+    await ok(s, 'markers.fromClips', {});
+
+    const named = await ok(s, 'markers.nameByParts', {});
+    assert.equal(named.clock, 'a');
+    assert.deepEqual(named.markers.map((m) => [m.name, m.seconds]), [['Intro', 0], ['Verse', 4], ['Chorus', 8], ['Outro', 12]]);
+    assert.equal((await ok(s, 'markers.form', {})).text, 'Intro 2 | Verse 2 | Chorus 2 | Outro 2');
+    // Named sections are left alone, and one undo brings the letters back.
+    assert.equal((await s.rpc('markers.nameByParts', {})).error?.code, 1004);
+    await ok(s, 'project.undo', {});
+    const letters = (await ok(s, 'markers.list', {})).markers;
+    assert.deepEqual(letters.map((m) => m.name), ['A', 'B', 'C', 'B']);
+
+    // A name somebody chose stays.
+    await ok(s, 'markers.update', { id: letters[1].id, name: 'Groove' });
+    const some = await ok(s, 'markers.nameByParts', {});
+    assert.deepEqual(some.markers.map((m) => m.name), ['Intro', 'Chorus', 'Outro']);
+    assert.deepEqual((await ok(s, 'markers.list', {})).markers.map((m) => m.name), ['Intro', 'Groove', 'Chorus', 'Outro']);
+    assert.equal((await s.rpc('markers.nameByParts', { clock: 'zz' })).error?.code, 1001);
+  }));

@@ -1182,6 +1182,28 @@ public:
     // Chorus, Verse, Chorus, Bridge, Chorus, Outro) or "dance" (Intro, Build,
     // Drop, Break, Build, Drop, Outro, where the bass waits for the drop).
     std::vector<std::string> sketchSong(const std::string& markerId, std::string& error, const std::string& form = "song");
+    // The arrangement a song's section names ask for, on a song where every
+    // part plays throughout (a chart pasted in and a part written on every
+    // track): in each section whose marker's name starts with one of these
+    // words, any case, parts sit out as sketchSong has them. Intro: no drums,
+    // no bass. Verse: no lead. Breakdown, Bridge, Break: no drums, no lead.
+    // Build, Pre: no bass. Outro, Ending: no drums. Chorus, Hook, Drop,
+    // Refrain and names it does not know: everything plays. The parts are
+    // told over the whole song: the drum tracks, the pitched MIDI track
+    // with the lowest notes (mean under C3) as the bass and the one with the
+    // highest as the lead (only when a third pitched part is left to carry
+    // a verse). Parts are only ever taken out (muteSectionTrack), never
+    // brought back, and a section is never left silent. One undo step,
+    // "Arrange by section name". `out` gets a row per section changed.
+    // Returns the clips muted: 0 when every section already is so, -1 with
+    // `error` when the song has no named sections or fewer than two parts.
+    struct SectionSitOut {
+        std::string marker, name;
+        std::vector<std::string> tracks;
+    };
+    int arrangeBySectionNames(std::vector<SectionSitOut>& out, std::string& error);
+    // Whether arrangeBySectionNames has a rule for a section of this name.
+    static bool sectionNameSitsOut(const std::string& name);
     // Moves the whole song to another key: every clock's key, key changes and
     // chords, and the notes of every MIDI clip on `trackIds`, by `semitones`
     // (-24 to 24, not 0). With no tracks named, every track that
@@ -1381,6 +1403,15 @@ public:
     // new markers' ids in order; empty with `error` when the song has markers
     // already, holds no clips, or the same tracks play from start to end.
     std::vector<std::string> markSectionsFromClips(const std::string& clock, std::string& error);
+    // Gives sections that have only a letter (or "Section 3", "Marker 2") a
+    // name from how many tracks play in them, read on `clock`: the fullest
+    // are "Chorus", thinner ones "Verse", a thinner first section "Intro", a
+    // thinner last one "Outro", and a middle section with half the tracks or
+    // fewer after a chorus "Breakdown". Markers with a name of their own keep
+    // it. Same name, same colour. One undo step. Returns the ids of the
+    // markers renamed; empty with `error` when there are fewer than two
+    // sections, every section has as many tracks, or every one has a name.
+    std::vector<std::string> nameSectionsByParts(const std::string& clock, std::string& error);
     // Lays a song's form out as markers: one at the start of each section of
     // `text` (see parseSongForm in SongForm.h), counted in bars of `clock`
     // from the bar line at or after `atSeconds`, and one named "End" where the

@@ -73,6 +73,17 @@ void SessionApi::bindMarkers() {
         for (const auto& id : ids) made.push_back(markerJson(find(id)));
         return json{{"clock", clockId}, {"markers", made}};
     });
+    api_.on("markers.nameByParts", [this, find](const json& p, CallContext&) {
+        const SessionState state = session_.state();
+        if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
+        const std::string clockId = p.contains("clock") ? clock(state, p["clock"]).id : state.clocks.front().id;
+        std::string error;
+        const auto ids = session_.nameSectionsByParts(clockId, error);
+        if (ids.empty()) throw ApiError(errc::InvalidValue, error);
+        json renamed = json::array();
+        for (const auto& id : ids) renamed.push_back(markerJson(find(id)));
+        return json{{"clock", clockId}, {"markers", renamed}};
+    });
     api_.on("markers.form", [this](const json& p, CallContext&) {
         const SessionState state = session_.state();
         if (state.clocks.empty()) throw ApiError(errc::InvalidValue, "The project has no clock");
@@ -334,9 +345,13 @@ void SessionApi::bindMarkers() {
                             json{{"marker", s.marker.empty() ? json(nullptr) : json(s.marker)}}, "markers.fillSections");
                     same = same && s.tracks == sections.front().tracks && !s.tracks.empty();
                 }
-                if (same && sections.front().tracks.size() >= 2)
+                if (same && sections.front().tracks.size() >= 2) {
+                    // Names such as Intro and Verse say which parts could sit out; without them it is a choice per section.
+                    bool named = false;
+                    for (const auto& s : sections) named = named || Session::sectionNameSitsOut(s.name);
                     add("sameThroughout", "The same tracks play in every section, so nothing sets the sections apart.", json::object(),
-                        "markers.breakDown");
+                        named ? "markers.arrangeByName" : "markers.breakDown");
+                }
             }
         }
         if (findings.empty()) text = withClips == 0 ? "Nothing is on the timeline yet." : "Nothing stands out.";
@@ -446,6 +461,15 @@ void SessionApi::bindMarkers() {
         json markers = json::array();
         for (const auto& m : made) markers.push_back(markerJson(find(m)));
         return json{{"markers", markers}};
+    });
+    api_.on("markers.arrangeByName", [this](const json&, CallContext&) {
+        std::vector<Session::SectionSitOut> rows;
+        std::string error;
+        const int clips = session_.arrangeBySectionNames(rows, error);
+        if (clips < 0) throw ApiError(errc::InvalidValue, error);
+        json sections = json::array();
+        for (const auto& r : rows) sections.push_back(json{{"marker", r.marker}, {"name", r.name}, {"out", r.tracks}});
+        return json{{"clips", clips}, {"sections", sections}};
     });
     api_.on("markers.insertSection", [this, find](const json& p, CallContext&) {
         const std::string before = p["before"].get<std::string>();

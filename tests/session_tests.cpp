@@ -6202,3 +6202,124 @@ TEST_CASE("a chord chart typed as text becomes chords and section markers") {
     CHECK(s.markers().size() == 3);
     CHECK(names().rfind("0:Dm 4:G7 8:C ", 0) == 0);
 }
+
+TEST_CASE("parts sit out by what the sections are called") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string kit = s.addTrack("trigger", "Kit");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    const std::string lead = s.addTrack(TrackKind::Midi, "Lead");
+    std::string clock;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    std::vector<Session::SectionSitOut> rows;
+    std::string error;
+    CHECK(s.arrangeBySectionNames(rows, error) == -1);  // nothing plays
+    // Everything plays through sixteen bars.
+    s.addMidiClip(kit, 0.0, 64.0, {{0.0, 0.5, 36, 0.9f}});
+    s.addMidiClip(bass, 0.0, 64.0, {{0.0, 1.0, 36, 0.8f}});
+    s.addMidiClip(keys, 0.0, 64.0, {{0.0, 1.0, 60, 0.8f}});
+    s.addMidiClip(lead, 0.0, 64.0, {{0.0, 1.0, 76, 0.8f}});
+    CHECK(s.arrangeBySectionNames(rows, error) == -1);  // no named sections
+    const std::string intro = s.addMarker(0.0, "Intro");
+    const std::string verse = s.addMarker(s.secondsAt(clock, 16.0), "verse 1");
+    const std::string chorus = s.addMarker(s.secondsAt(clock, 32.0), "Chorus");
+    const std::string solo = s.addMarker(s.secondsAt(clock, 48.0), "Solo");
+    const size_t steps = s.history().undo.size();
+    const int clips = s.arrangeBySectionNames(rows, error);
+    CHECK(clips == 3);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Arrange by section name");
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].marker == intro);
+    CHECK(rows[0].tracks == std::vector<std::string>{kit, bass});
+    CHECK(rows[1].marker == verse);
+    CHECK(rows[1].tracks == std::vector<std::string>{lead});
+    // What sounds where: muted pieces inside the section, the rest as before.
+    auto sounds = [&](const std::string& track, double q) {
+        for (const auto& t : s.state().tracks)
+            if (t.id == track)
+                for (const auto& c : t.clips)
+                    if (!c.muted && c.start <= q + 1e-9 && q < c.start + c.length - 1e-9) return true;
+        return false;
+    };
+    CHECK_FALSE(sounds(kit, 4.0));
+    CHECK_FALSE(sounds(bass, 4.0));
+    CHECK(sounds(keys, 4.0));
+    CHECK(sounds(lead, 4.0));
+    CHECK(sounds(kit, 20.0));
+    CHECK_FALSE(sounds(lead, 20.0));
+    CHECK(sounds(lead, 36.0));
+    CHECK(sounds(kit, 52.0));
+    // Again: nothing more to take out, and no undo step.
+    CHECK(s.arrangeBySectionNames(rows, error) == 0);
+    CHECK(rows.empty());
+    CHECK(s.history().undo.size() == steps + 1);
+    s.undo();
+    CHECK(sounds(kit, 4.0));
+    CHECK(sounds(lead, 20.0));
+}
+
+TEST_CASE("sections with only letters are named by how many tracks play in them") {
+    using namespace signalbox;
+    Session s;
+    s.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(s.state().tracks)) s.removeTrack(t.id);
+    const std::string drums = s.addTrack("trigger", "Kit");
+    const std::string bass = s.addTrack(TrackKind::Midi, "Bass");
+    const std::string keys = s.addTrack(TrackKind::Midi, "Keys");
+    std::string clock, error;
+    for (const auto& t : s.state().tracks)
+        if (t.id == keys) clock = t.clock;
+    // Bars: keys alone for 2, with the bass for 4, everyone for 4, keys alone for 2, everyone for 4, keys and bass for 2.
+    s.addMidiClip(keys, 0.0, 72.0, {});
+    s.addMidiClip(bass, 8.0, 32.0, {});
+    s.addMidiClip(bass, 48.0, 24.0, {});
+    s.addMidiClip(drums, 24.0, 16.0, {});
+    s.addMidiClip(drums, 48.0, 16.0, {});
+    CHECK(s.nameSectionsByParts(clock, error).empty());  // no sections yet
+    REQUIRE(s.markSectionsFromClips(clock, error).size() == 6);
+    CHECK(s.nameSectionsByParts("nope", error).empty());
+
+    const size_t steps = s.history().undo.size();
+    CHECK(s.nameSectionsByParts(clock, error).size() == 6);
+    CHECK(s.history().undo.size() == steps + 1);
+    CHECK(s.history().undo.back() == "Name sections");
+    const char* names[] = {"Intro", "Verse", "Chorus", "Breakdown", "Chorus", "Outro"};
+    auto markers = s.markers();
+    REQUIRE(markers.size() == 6);
+    for (size_t i = 0; i < 6; ++i) CHECK(markers[i].name == names[i]);
+    CHECK(markers[2].colour == markers[4].colour);
+    CHECK(markers[0].colour != markers[1].colour);
+
+    // Every section has a name now.
+    CHECK(s.nameSectionsByParts(clock, error).empty());
+    CHECK(error.find("names already") != std::string::npos);
+
+    // A name somebody chose is kept; the letters around it are named.
+    s.undo();
+    markers = s.markers();
+    CHECK(markers[1].name == "B");
+    MarkerInfo mine = markers[1];
+    mine.name = "First part";
+    REQUIRE(s.updateMarker(mine, error));
+    CHECK(s.nameSectionsByParts(clock, error).size() == 5);
+    CHECK(s.markers()[1].name == "First part");
+    CHECK(s.markers()[2].name == "Chorus");
+
+    // With as many tracks in every section there is nothing to tell them apart by.
+    Session same;
+    same.prepare(kRate, kBlock, 0, 2);
+    for (const auto& t : std::vector<TrackInfo>(same.state().tracks)) same.removeTrack(t.id);
+    const std::string one = same.addTrack(TrackKind::Midi, "One");
+    for (const auto& t : same.state().tracks)
+        if (t.id == one) clock = t.clock;
+    same.addMidiClip(one, 0.0, 16.0, {});
+    same.addMarker(0.0, "A");
+    same.addMarker(same.secondsAt(clock, 8.0), "B");
+    CHECK(same.nameSectionsByParts(clock, error).empty());
+    CHECK(error.find("as many tracks") != std::string::npos);
+}

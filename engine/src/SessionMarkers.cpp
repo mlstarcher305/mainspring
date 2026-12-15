@@ -137,6 +137,72 @@ std::vector<std::string> Session::writeSongForm(const std::string& clock, const 
     return ids;
 }
 
+std::vector<std::string> Session::nameSectionsByParts(const std::string& clock, std::string& error) {
+    if (!findClockModel(clock)) {
+        error = "no clock '" + clock + "'";
+        return {};
+    }
+    // A letter, or the word a tool gave it: a name nobody chose.
+    const auto plain = [](const std::string& name) {
+        if (name.size() <= 1) return true;
+        std::string lower;
+        for (char ch : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        for (const char* word : {"section", "marker"}) {
+            const std::string w = word;
+            if (lower.rfind(w, 0) != 0) continue;
+            const std::string rest = lower.substr(w.size());
+            if (rest.find_first_not_of(" 0123456789") == std::string::npos) return true;
+        }
+        return false;
+    };
+    std::vector<SectionOutline> sections;
+    for (const auto& s : songOutline(clock))
+        if (!s.marker.empty() && s.to - s.from > 1e-6) sections.push_back(s);
+    if (sections.size() < 2) {
+        error = "the song needs two sections or more to name: add markers where the sections start";
+        return {};
+    }
+    size_t full = 0, least = sections.front().tracks.size();
+    bool anyPlain = false;
+    for (const auto& s : sections) {
+        full = std::max(full, s.tracks.size());
+        least = std::min(least, s.tracks.size());
+        anyPlain = anyPlain || plain(s.name);
+    }
+    if (!anyPlain) {
+        error = "the sections have names already";
+        return {};
+    }
+    if (full == least) {
+        error = "as many tracks play in every section, so nothing tells a verse from a chorus";
+        return {};
+    }
+    static const char* const kNames[] = {"Intro", "Verse", "Chorus", "Breakdown", "Outro"};
+    EditScope editScope(*this, "Name sections");
+    std::vector<std::string> ids;
+    bool chorusBefore = false;
+    for (size_t i = 0; i < sections.size(); ++i) {
+        const size_t count = sections[i].tracks.size();
+        int name = count == full ? 2 : 1;
+        if (count < full) {
+            if (i == 0) name = 0;
+            else if (i + 1 == sections.size()) name = 4;
+            else if (chorusBefore && count * 2 <= full) name = 3;
+        }
+        chorusBefore = chorusBefore || name == 2;
+        if (!plain(sections[i].name)) continue;
+        for (const auto& m : std::vector<MarkerInfo>(markers_))
+            if (m.id == sections[i].marker) {
+                MarkerInfo renamed = m;
+                renamed.name = kNames[name];
+                renamed.colour = name;
+                std::string ignored;
+                if (updateMarker(renamed, ignored)) ids.push_back(m.id);
+            }
+    }
+    return ids;
+}
+
 std::vector<std::string> Session::markSectionsFromClips(const std::string& clock, std::string& error) {
     const ClockModel* c = findClockModel(clock);
     if (!c) {

@@ -1,5 +1,6 @@
 // The script of docs/guides/sketch-a-song.md, call for call: a template, a chord chart, a part on every
-// track, a whole song from the one section, a break, an ending and a first stereo picture.
+// track, a whole song from the one section, a break, an ending and a first stereo picture; then the
+// guide's second route, from a whole chart.
 // SPDX-License-Identifier: MIT
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -64,4 +65,37 @@ test('the sketch-a-song guide runs from a template to a finished outline', () =>
     const bass = await ok(s, 'tracks.get', { track: tracks.find((t) => t.name === 'Bass').id });
     const end = Math.max(...bass.clips.map((c) => c.start + c.length));
     assert.equal(end, 6 * length + 8, 'six sections of four bars and a two-bar ending');
+  }));
+
+test('the guide\'s whole chart becomes chords, sections, parts and an arrangement', () =>
+  withServer([], async (s) => {
+    const chart = ['Intro:', 'G | C', 'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em',
+                   'Verse:', 'G | Em | C | D', 'Chorus:', 'C | D | G | Em', 'Outro:', 'C | G'].join('\n');
+    await ok(s, 'project.new', { template: 'band' });
+    const clock = 'A';
+    await ok(s, 'clocks.setKey', { clock, root: 7, scale: 'major' });
+    const written = await ok(s, 'clocks.writeChart', { clock, text: chart });
+    assert.deepEqual(written.markers.map((m) => m.name), ['Intro', 'Verse', 'Chorus', 'Verse', 'Chorus', 'Outro']);
+    assert.equal(written.end, 80, 'twenty bars');
+
+    const { clips } = await ok(s, 'clips.partsFromChords', { clock });
+    assert.equal(clips.length, 5);
+    assert.ok(clips.every((c) => c.clip.start === 0 && c.clip.length === 80), 'each part runs the whole song');
+
+    const named = Object.fromEntries((await ok(s, 'tracks.list', {})).tracks.map((t) => [t.id, t.name]));
+    const { sections } = await ok(s, 'markers.arrangeByName', {});
+    assert.deepEqual(sections.map((x) => [x.name, x.out.map((id) => named[id])]), [
+      ['Intro', ['Drums', 'Bass']], ['Verse', ['Organ']], ['Verse', ['Organ']], ['Outro', ['Drums']],
+    ]);
+
+    const outline = await ok(s, 'markers.outline', { clock });
+    const playing = outline.sections.map((x) => x.tracks.map((id) => named[id]));
+    assert.deepEqual(playing[0], ['Guitar', 'Piano', 'Organ']);
+    assert.deepEqual(playing[2], ['Drums', 'Bass', 'Guitar', 'Piano', 'Organ']);
+    assert.equal(outline.sections[1].chords, 'G | Em | C | D');
+    assert.equal(outline.sections[5].bars, 2);
+
+    // With the key set, the same intro can be typed by the chords' places in it.
+    const numerals = await ok(s, 'clocks.writeChart', { clock, text: 'Intro:\nI | IV' });
+    assert.deepEqual(numerals.clock.chords.slice(0, 2).map((c) => c.name), ['G', 'C']);
   }));
